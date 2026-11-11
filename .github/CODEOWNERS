@@ -1,0 +1,29 @@
+# Review ownership. Keep this short: only where extra eyes genuinely help.
+# Replace the placeholders with real GitHub handles or teams before B03.
+
+*                                   @guestit/reservations-maintainers
+
+# Security sensitive
+/docs/security/                     @guestit/security
+/src/**/identity/                   @guestit/security
+/src/**/auth/                       @guestit/security
+/src/**/authorization/              @guestit/security
+/.github/workflows/                 @guestit/security @guestit/reservations-maintainers
+
+# Data integrity
+/src/**/migrations/                 @guestit/db-owners
+/docs/database/                     @guestit/db-owners
+
+# Tenant isolation and capacity: the two places where mistakes cost most
+/src/**/tenancy/                    @guestit/security @guestit/reservations-maintainers
+/src/**/capacity/                   @guestit/reservations-maintainers
+/docs/multistore/                   @guestit/reservations-maintainers
+
+# AI import: the boundary between proposal and write
+/src/**/import/                     @guestit/reservations-maintainers @guestit/security
+/docs/ai/                           @guestit/reservations-maintainers
+
+# Canonical documentation
+/docs/product/PRODUCT-DECISIONS.md  @guestit/product
+/docs/implementation/BUILD-PLAN.md  @guestit/product @guestit/reservations-maintainers
+/docs/engineering/                  @guestit/product @guestit/reservations-maintainers

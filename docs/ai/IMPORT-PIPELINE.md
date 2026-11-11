@@ -1,0 +1,107 @@
+# Import: the deterministic pipeline
+
+> The AI-assisted interpretation layer (schema discovery, semantic mapping,
+> entity resolution, confidence) lives in `AI-MIGRATION-ARCHITECTURE.md`. This
+> document describes the deterministic pipeline underneath: applying a
+> mapping, validating, dry run, writing, rollback and reporting. They belong
+> together; `AI-MIGRATION-ARCHITECTURE.md` leads where they overlap.
+
+Goal: a restaurant migrates from another reservation system to Guestit
+without data loss and without risking silent corruption of production data.
+New main section in Settings: **Data Import**.
+
+## Flow
+
+```mermaid
+flowchart LR
+  U[Upload CSV/XLSX] --> D[Detect format]
+  D --> P[Parse]
+  P --> M[Map columns]
+  M --> V[Row validation]
+  V --> PR[Preview]
+  PR --> DUP[Detect duplicates]
+  DUP --> C[Show conflicts]
+  C --> DR[Dry run]
+  DR --> OK{Confirm}
+  OK -->|yes| I[Import as a job]
+  OK -->|no| M
+  I --> VER[Verification]
+  VER --> R[Import report]
+```
+
+**Hard rule:** no step before "Confirm" changes production data. The dry run
+only writes `ImportRecord` rows holding the intended result.
+
+## Canonical import schema
+
+External formats are translated into one canonical schema; new vendors get an
+**adapter** later without Reservations changing.
+
+```
+GuestRow        { externalId, name, firstName, lastName, email, phone,
+                  language, tags[], notes, marketingConsent, dietary?, blocked }
+ReservationRow  { externalId, guestRef, date, time, partySize, status,
+                  source, areaOrTable, durationMin?, note, tags[],
+                  cancelledAt?, noShow?, createdAt? }
+```
+
+- `dietary` (allergy/diet) is special category personal data: import it only
+  when the customer has a legal basis; **off** by default, with explicit
+  opt-in per import job (`../security/SECURITY-PLAN.md`, privacy; D9).
+- Status values are converted through a mapping table into Guestit statuses
+  (`confirmed|request|cancelled|no_show`); unknown values produce a row error,
+  never a guess.
+- Date and time are read in the **location timezone**; the businessDate
+  follows from the service (`../product/PRODUCT-DECISIONS.md` §5).
+
+## Mapping
+
+- Column recognition is done by the AI layer
+  (`AI-MIGRATION-ARCHITECTURE.md` §4) or, for a known platform, by an adapter;
+  manual correction is always possible and is also the fallback when the AI
+  layer is unavailable.
+- The mapping is stored on the job (`mapping_json`) and is reusable, so a
+  second file from the same vendor runs deterministically.
+- Mandatory fields per entity are checked before validation.
+
+## Validation and duplicates
+
+| Check | Behaviour |
+|---|---|
+| Mandatory field empty | row error `required_field` |
+| Invalid date/time/count | row error `invalid_value` |
+| Unknown status or source | row error `unmapped_value` |
+| Guest already exists (email or phone within the organisation) | merge: fill missing fields, do not overwrite existing ones unless chosen |
+| Reservation already exists (`externalSystem` + `externalId`) | skip (`duplicate`) |
+| Reservation clashes with existing occupancy | show the conflict; import without a table or skip, chosen per job |
+| Future reservation outside the current services | import and flag `SERVICE_TIME_CONFLICT`, never move silently |
+
+## Job, idempotency and rollback
+
+- Every import is an `ImportJob` with status, progress and counters.
+- Per row an `ImportRecord` with raw and normalised data, result and messages;
+  failed rows are downloadable as an error report.
+- **Idempotent:** restarting the same job processes only rows without a
+  `created` record; the row key is `(importJobId, rowNumber)` and additionally
+  `(externalSystem, externalId)`.
+- **Rollback:** everything a job created carries `import_job_id`. Rolling back
+  means cancelling created reservations and archiving created guests (not hard
+  deletion), with an audit record per action. Updated existing records follow
+  the version-safe contract in ADR 0006: they are reverted only when no human
+  changed them afterwards.
+- History stays traceable through `external_system`, `external_id`,
+  `import_job_id`.
+
+## Security
+
+CSV, XLS/XLSX, JSON and XML only; size and content checks; storage outside the
+web root with a limited lifetime; formula escaping on export; the import
+always runs through the domain services (so the same validation as manual
+entry), never with direct SQL. Permission: `import.execute` (location_manager
+or higher). Every job emits audit events (`import.started`, `import.committed`,
+`import.rolled_back`).
+
+## Import report
+
+Counts per result, the list of errors, the chosen mapping, duration, actor and
+timestamp; downloadable as CSV and kept with the job.

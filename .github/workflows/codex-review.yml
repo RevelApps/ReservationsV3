@@ -1,0 +1,80 @@
+name: Codex review loop
+
+# Automated review round inside the build block. Runs once the required CI
+# checks are green and publishes the result as a PR comment plus a
+# version-controlled review file. See docs/engineering/REVIEW-LOOP.md.
+#
+# Two provider routes are supported; choose one in B02 and record it in an ADR:
+#
+#   1. Codex code review in GitHub (recommended) — install Codex for the
+#      organisation or repository. Reviews are triggered when a PR is opened,
+#      a draft is marked ready, or someone comments "@codex review". No API key
+#      lives in CI. This workflow then only captures the bot's findings into
+#      reviews/BXX-REVIEW-RESULT-<n>.md so the evidence is version controlled.
+#   2. openai/codex-action — the review runs inside this workflow using the
+#      request from prepare_review.py and an OPENAI_API_KEY secret. Use this
+#      when you want to steer the review with your own prompt (the block from
+#      BUILD-PLAN.md plus the Architecture Constitution).
+#
+# Either way the round may not continue without an independent review: the
+# review step fails visibly when no provider is configured.
+
+on:
+  workflow_run:
+    workflows: ["PR checks"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number"
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  review:
+    name: codex-review
+    if: github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Build the review request
+        id: prep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.inputs.pr || github.event.workflow_run.pull_requests[0].number }}
+        run: python3 scripts/prepare_review.py --pr "$PR"
+        # Writes reviews/BXX-CODEX-REVIEW.md with repository, PR, block,
+        # base/head SHA, iteration number and the block's focus points.
+
+      - name: Independent review
+        id: codex
+        env:
+          # Route 2 only; leave unset when using Codex code review in GitHub
+          # and set REVIEW_PROVIDER=github-app instead.
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          REVIEW_PROVIDER: ${{ vars.REVIEW_PROVIDER }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.inputs.pr || github.event.workflow_run.pull_requests[0].number }}
+        run: python3 scripts/run_codex_review.py --request "${{ steps.prep.outputs.request }}"
+        # Produces reviews/BXX-REVIEW-RESULT-<n>.md with findings, severities
+        # and the status line. Fails visibly when no provider is configured:
+        # a round must not proceed without an independent review.
+
+      - name: Publish findings on the Pull Request
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.inputs.pr || github.event.workflow_run.pull_requests[0].number }}
+        run: python3 scripts/post_review.py --result "${{ steps.codex.outputs.result }}"
+        # Posts the summary as a PR comment, commits the review file and sets
+        # the label review:pass, review:changes-required or review:escalated.
+
+      - name: Enforce the iteration limit
+        run: python3 scripts/check_review_loop.py
+        # Fails on more than three iterations without PASS: status ESCALATED,
+        # human judgement required.

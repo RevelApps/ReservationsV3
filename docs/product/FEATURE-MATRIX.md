@@ -1,0 +1,69 @@
+# Feature matrix
+
+Every feature linked to UI, API, service, database, permission, tests and
+build block. A gap in a column is visible work. Feature descriptions:
+`FEATURE-INVENTORY.md`. Build blocks:
+`../implementation/BUILD-PLAN.md`.
+
+| Feature | UI | API | Service (module) | Database | Permission | Tests | Block |
+|---|---|---|---|---|---|---|---|
+| RES-001 | Reservations → new | `POST /reservations` | Reservations, Capacity | Reservation, Guest | `reservation.create` | `acc`, `t_capaciteit`, `e2e_flows` | B15, B17 |
+| RES-002 | Widget | `GET /availability`, `POST /reservations` | Reservations, Availability | Reservation, Guest | public | `e2e_instellingen`, `t_widget8` | B15, B16 |
+| RES-003 | Reservation editor | `PATCH /reservations/:id` | Reservations, Capacity | Reservation | `reservation.modify` | `t_capaciteit`, `acc` | B17 |
+| RES-004 | Editor → cancel | `POST /reservations/:id/cancel` | Reservations | Reservation | `reservation.cancel` | `t_dienstid`, `e2e_toewijzen` | B17 |
+| RES-005 | Editor → no-show | `PATCH /reservations/:id` | Reservations | Reservation | `reservation.cancel` | `e2e_flows` §9 | B17 |
+| RES-006 | Editor, matrix | `PATCH /reservations/:id` | Reservations | Reservation | `reservation.modify` | `acc`, `tregr` | B17 |
+| RES-007 | — (job) | internal | Reservations (job) | Reservation | system | `t_middernacht` | B09, B22 |
+| RES-008 | Reservations → walk-in | `POST /reservations` | Reservations, Tables | Reservation | `reservation.create`, `table.assign` | `e2e_instellingen` §4 | B18 |
+| RES-009 | Waitlist | `GET/POST /waitlist` | Reservations | WaitlistEntry | `reservation.create` | `acc` §20/21 | B17 |
+| RES-010 | Reservations → search/filters | `GET /reservations` | Reservations | Reservation | `reservation.read` | `acc` | B16 |
+| RES-011 | Day view, time matrix | `GET /reservations?businessDate=` | Reservations | Reservation | `reservation.read` | `tfase7`, `e2e_apparaten` | B16 |
+| RES-012 | Service view | `GET /operational-day` | Services, Reservations | Service, Reservation | `reservation.read` | `e2e_dienst`, `e2e_dienstid` | B09, B16 |
+| RES-013 | Guest manage page | `GET/POST /manage/:token` | Reservations, Identity (token) | Reservation | public met token | `e2e_annuleren` | B15 |
+| RES-014 | Widget (large party) | `POST /reservations` | Reservations | Reservation | public | `e2e_instellingen` §1 | B15 |
+| CAP-001 | Arrival settings, editor | server-side check | Capacity | Service, Reservation | `capacity.modify` (instellen) | `t_dienstid`, `t_ronde13` §4 | B12 |
+| CAP-002 | Zone settings, editor | server-side check | Capacity | Zone, Reservation | `capacity.modify` | `t_capaciteit`, `e2e_capaciteit` | B12 |
+| CAP-003 | Table picker, matrix | server-side check | Capacity, Tables | Table, Reservation | — | `t_capaciteit`, `tregr` | B12, B10 |
+| CAP-004 | Floor & time matrix | `PATCH /locations/:id/zones/:id` | Capacity | Zone | `capacity.modify` | `e2e_overboeken` | B12 |
+| CAP-005 | Arrival settings | `PATCH /services/...` | Capacity | ArrivalWindow | `capacity.modify` | `t_inst` | B12 |
+| CAP-006 | Widget, host stand | `GET /availability[/month]` | Availability | — (derived) | public/`reservation.read` | `e2e_kalender`, `t_widget8` | B14 |
+| CAP-007 | Override prompt | `POST /reservations` (`override`) | Capacity, Audit | AuditEvent | `reservation.overbook` | `t_inst`, `e2e_ronde13` | B12, B07 |
+| SVC-001 | Opening hours | `PUT /services/:id` | Services | Service | `settings.modify` | `e2e_middernacht` | B09 |
+| SVC-002 | Service editor → channels | `PUT /services/:id` | Services | ServiceChannelPolicy | `settings.modify` | `t_ronde13` §1, `e2e_ronde13` | B09 |
+| SVC-003 | Service editor → limit | `PUT /services/:id` | Services, Capacity | Service | `capacity.modify` | `t_ronde13` §4 | B12, B09 |
+| SVC-004 | Availability → exception | `POST /service-exceptions` | Services | ServiceException | `settings.modify` | `t_ronde13` §2 | B09 |
+| SVC-005 | everywhere (derived) | `GET /operational-day` | Services | — (derived) | — | `t_middernacht`, `t_ronde13` §3 | B09 |
+| SVC-006 | Service editor → archive | `PUT /services/:id` | Services | Service | `settings.modify` | `t_ronde13` §7 | B09 |
+| SVC-007 | Stay duration | `PUT /settings/stay` | Services | StayRule | `settings.modify` | `t_inst` | B09 |
+| TABLE-001 | Tables & zones | `CRUD /zones` | Tables | Zone | `settings.modify` | `e2e_capaciteit` | B10 |
+| TABLE-002 | Tables & zones | `CRUD /tables` | Tables | Table | `settings.modify` | `t_ids`, `e2e_capaciteit` | B10 |
+| TABLE-003 | Combinations | `CRUD /table-combinations` | Tables | TableCombination | `settings.modify` | `e2e_combinaties` | B10 |
+| TABLE-004 | Editor, assignment panel | `PATCH /reservations/:id` | Tables, Capacity | Reservation | `table.assign` | `e2e_toewijzen` | B18 |
+| TABLE-005 | To be assigned | `GET /reservations?unassigned` | Reservations | Reservation | `table.assign` | `e2e_toewijzen`, `e2e_dienstid` | B18 |
+| TABLE-006 | Floor overview | `GET /floor` | Tables | Zone, Table | `reservation.read` | `acc` | B10 |
+| GUEST-001..004 | Guests | `CRUD /guests` | Guests | Guest, GuestTag | `guest.*` | `t_ids`, `acc` | B08 |
+| SET-001..007 | Settings | `CRUD /settings/*` | Settings | Setting, Offer, Template | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B22 |
+| REP-001..003 | Reporting | `GET /reports/*` | Reporting | — (queries) | `report.read` | `t_rap` | B21 |
+| REP-004 | HQ reporting | `GET /reports/*?scope=org` | Reporting | — | `report.read` (org) | new | B21 |
+| AUTH-001..008 | Sign-in, user management | `/auth/*`, `/users/*` | Identity | User, Membership, Session, LoginToken | `user.manage` | new (B05/B06) | B05, B06 |
+| HQ-001..005 | HQ environment | `/organisations/*`, `/locations/*` | Tenancy | Organisation, Location, ConfigOverride | `location.manage` | new | B04, B22 |
+| IMPORT-001..010 | Settings → Data Import | `/imports/*` | Imports | ImportJob, ImportRecord | `import.execute` | new | B25 |
+| AUDIT-001..003 | History in editor, audit search | `GET /audit` | Audit | AuditEvent | `audit.read` | `t_audit` | B07 |
+| AIMIG-001..004 | Settings → Data Import | `POST /imports`, `/imports/:id/analyze\|map` | Imports + AI Interpretation | ImportJob, ImportSource, ImportMapping | `import.execute` | new (B23) | B23 |
+| AIMIG-005..007 | Import → review | `/imports/:id/resolve\|validate` | Imports | EntityResolutionCandidate, ImportRecord | `import.execute`, `guest.merge` | new (B24) | B24 |
+| AIMIG-008..009 | Import → preview | `/imports/:id/dry-run` | Imports | ImportRecord | `import.execute` | new (B24) | B24 |
+| AIMIG-010..013 | Import → commit, report | `/imports/:id/commit\|rollback\|report` | Migration Service | ImportJob, Provenance, AuditEvent | `import.execute` | new (B25) | B25 |
+| AIMIG-014 | — | adapter layer | Imports | — | `import.execute` | later | B25 |
+| OPT-001 | — (internal) | `POST /assignments/feasible` | Constraint Engine | Table, Zone, Service | internal | `t_capaciteit` → unit | B11 |
+| OPT-002..003 | Floor overview, dienstweergave | `POST /assignments/plan` | Optimizer | TableAssignment, OptimizerConfig | internal | new | B19 |
+| OPT-004 | Reservation editor | `PATCH /reservations/:id` | Optimizer + Reservations | TableAssignment | `table.assign` | new | B19 |
+| OPT-005..006 | Recommendations panel | `GET /assignments/recommendations`, `POST /apply` | Optimizer | OptimizerDecision | `table.assign` | new | B20 |
+| OPT-007 | Floor map, editor | `POST /assignments/:id/lock\|unlock` | Optimizer | TableAssignment | `table.lock` | new | B20 |
+| OPT-008..009 | Explanation view, reporting | `GET /assignments/:id/explain`, `GET /optimizer/decisions` | Optimizer + Audit | OptimizerDecision | `reservation.read`, `audit.read` | new | B20, B07 |
+| OPT-010 | Reporting | `GET /reports/optimizer` | Reporting | OptimizerDecision | `report.read` | new | B21 |
+| OPT-011 | Settings → optimization | `PUT /optimizer/config` | Optimizer | OptimizerConfig | `optimizer.configure` | new | B19 |
+| OPT-012 | Tables & zones | `CRUD /table-blocks` | Tables | TableBlock | `settings.modify` | new | B11 |
+| PRED-001..005 | Duration and demand hints in the UI | `GET /predictions/*` | Prediction Service | Prediction | `prediction.read` | new | B21 |
+| CAP-008 | — | server-side | Capacity | Reservation | — | `t_capaciteit` → unit | B12 |
+| TABLE-007..009 | Floor overview, table editor | `CRUD /tables`, `/table-blocks` | Tables | Table, TableBlock | `table.assign`, `settings.modify` | new | B11 |
+| SYS-001..003 | — | internal | Notifications, Platform | Notification, JobRun | system | new | B22, B26 |

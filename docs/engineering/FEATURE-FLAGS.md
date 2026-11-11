@@ -1,0 +1,34 @@
+# Feature flags
+
+Flags exist for controlled rollout, not for permanent postponement.
+
+## Every flag has
+
+| Field | Meaning |
+|---|---|
+| `key` | `reservations.optimizer.auto_replan` |
+| Owner | person or role allowed to change it |
+| Purpose | internal test · per-location rollout · progressive rollout · kill switch |
+| Default state | what applies without configuration (usually **off**) |
+| Scope | platform · organisation · location |
+| Removal condition | when do the flag *and* the old code disappear? |
+| Expiry date | the deadline for that removal |
+
+## Expected flags in v1.0
+
+| Flag | Purpose | Default | Remove when |
+|---|---|---|---|
+| `reservations.optimizer.recommendations` | enable the optimizer per location | off | after baseline measurement and sign-off per location |
+| `reservations.optimizer.auto_replan` | automatic replanning before cutoff | off | only after demonstrated trust; decision D13 |
+| `reservations.import.ai_mapping` | AI mapping during import | on | stays; kill switch for provider problems |
+| `reservations.import.pii_sharing` | full PII to the AI provider | off | decision D12 |
+| `reservations.predictions` | show predictions | off | after calibration per location |
+
+## Rules
+
+- A flag without an owner or removal condition is a finding (MINOR).
+- Kill switches can **always** be flipped in production without a deploy.
+- Removing a flag means removing the dead path too; a flag living past its
+  expiry becomes an issue.
+- Flags never bypass security: a disabled flag may never skip an authorization
+  check.

@@ -1,0 +1,44 @@
+name: Full regression
+
+# Full suite: on main, on a release tag, nightly, and on any PR labelled
+# full-regression (mandatory for B26 and for every block touching the
+# capacity, isolation or import layers).
+on:
+  push:
+    branches: [main]
+    tags: ["v*", "b*-merged"]
+  schedule:
+    - cron: "0 2 * * *"
+  pull_request:
+    types: [labeled]
+
+jobs:
+  full:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'full-regression'
+    name: full-regression
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+        ports: ["5432:5432"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Documentation validation
+        run: python3 scripts/validate_docs.py --junit
+      - name: Full production test suite
+        run: |
+          if [ -f package.json ]; then
+            npm ci && npm run test:all
+          else
+            echo "No toolchain yet (before B02)."
+          fi
+      - name: Prototype suite (reference behaviour)
+        run: |
+          pip install playwright && playwright install --with-deps chromium
+          cd prototype/tests && python3 alles.py

@@ -1,0 +1,512 @@
+# Feature inventory
+
+All capabilities from the prototype, with stable IDs. The IDs never change;
+they are the key in `FEATURE-MATRIX.md` and
+`../implementation/TRACEABILITY-MATRIX.md`.
+
+**Status values:** `PROTOTYPE VERIFIED` (working and tested in the prototype) ·
+`CONTRACT ONLY` (specified, not yet working) · `NEW IN PRODUCTION` (does not
+exist yet, must be built).
+
+Common rules that apply to **every** feature and are not repeated below:
+- every call runs within an organisation and location scope
+  (`../multistore/MULTI-TENANT-ARCHITECTURE.md`);
+- the backend authorizes every action itself; hiding in the frontend is not
+  security (`../security/AUTHORIZATION-MATRIX.md`);
+- input validation happens server-side regardless of the client
+  (`../api/API-CONTRACT.md`);
+- mutations are idempotent on `requestId` and return stable error codes
+  (`../architecture/CONCURRENCY-AND-TIME.md`);
+- every mutation writes an audit event (`../database/DATA-MODEL.md`,
+  AuditEvent).
+
+---
+
+## Domain: Reservations (RES)
+
+### RES-001 — Create reservation (host stand)
+- **Role:** host, reservation manager · **Permission:** `reservation.create`
+- **Description:** a staff member records a reservation with date, time, party
+  size and optionally a table or zone.
+- **Business rules:** PRODUCT-DECISIONS §1–§5; capacity at three levels (§4);
+  without a table a zone is mandatory; the server decides authoritatively.
+- **Inputs:** date, time, pax, seatId or zoneId, guest (name, phone, email),
+  note, tags, source, offerId.
+- **Outputs:** reservation with id, businessDate, service, status
+  `confirmed`/`request`.
+- **Validations:** service open for the channel, lead time, horizon, table
+  free including turn time, table size, zone capacity, service limit.
+- **Dependencies:** SVC-001, CAP-001..003, TABLE-001, GUEST-001.
+- **API:** `POST /reservations` · **Entities:** Reservation, Guest.
+- **UI states:** empty draft, validating, error per field, override prompt,
+  saved, undo.
+- **Edge cases:** service past midnight; double click; the last seat taken
+  concurrently by someone else (`CAPACITY_CHANGED`); party larger than the
+  online maximum.
+- **Errors:** `closed`, `outside-service`, `lead`, `horizon`, `arrival-cap`,
+  `service-cap`, `zone-cap`, `too-small`, `overlap`, `no-table`, `no-zone`.
+- **Audit:** `reservation.create` with before `null`.
+- **Tests:** `acc`, `t_capaciteit`, `e2e_flows`, `t_ronde13` §8/§9.
+- **Acceptance:** a booking exceeding the service limit is refused with
+  `service-cap`; with a valid override it is accepted **and** audited; the same
+  `requestId` returns the same reservation.
+- **Status:** PROTOTYPE VERIFIED
+
+### RES-002 — Create reservation (guest, online)
+- **Role:** guest · **Permission:** none (public, per location)
+- **Description:** booking through the widget: party, date, time, details.
+- **Business rules:** online channel window (§2), lead and horizon, offer
+  mandatory when configured, marketing consent optional.
+- **API:** `GET /availability`, `POST /reservations` (channel `online`).
+- **Edge cases:** double click on confirm; failed deposit; a party above the
+  online maximum becomes a request (RES-014).
+- **Audit:** `reservation.create` with actor type `guest`.
+- **Tests:** `e2e_instellingen`, `e2e_kalender`, `t_widget8`.
+- **Acceptance:** a double click produces exactly one reservation; a failed
+  deposit produces none.
+- **Status:** PROTOTYPE VERIFIED
+
+### RES-003 — Change reservation (date, time, party)
+- **Permission:** `reservation.modify` · **API:** `PATCH /reservations/:id`
+- **Business rules:** any change touching capacity re-runs the full check; a
+  refused change leaves the reservation entirely intact (§4, §6).
+- **Edge cases:** moving between services and to another businessDate;
+  simultaneous change by a second staff member (`STALE_VERSION`).
+- **Tests:** `t_capaciteit`, `acc`, `e2e_flows`. **Status:** PROTOTYPE VERIFIED
+
+### RES-004 — Cancel reservation
+- **Permission:** `reservation.cancel` · **API:** `POST /reservations/:id/cancel`
+- **Business rules:** frees service, zone and table capacity immediately;
+  cancelled never counts; cancelling again is idempotent.
+- **Tests:** `t_dienstid` §I, `e2e_toewijzen`. **Status:** PROTOTYPE VERIFIED
+
+### RES-005 — Record a no-show
+- **Permission:** `reservation.cancel`
+- **Business rules:** amount = `noShowFee × pax`, basis recorded in the audit.
+- **Tests:** `e2e_flows` §9. **Status:** PROTOTYPE VERIFIED
+
+### RES-006 — Track visit status (expected → arrived → seated → finished)
+- **Permission:** `reservation.modify`
+- **Business rules:** booking status and visit status are two axes; reverting
+  is refused when the table is meanwhile occupied.
+- **Tests:** `acc`, `tregr`. **Status:** PROTOTYPE VERIFIED
+
+### RES-007 — Automatic checkout
+- **Business rules:** exactly the configured interval after the planned end
+  time; idempotent; works across the day boundary.
+- **Production:** server-side job in the location timezone (`CONTRACT ONLY`
+  for the job, behaviour PROTOTYPE VERIFIED). **Tests:** `t_middernacht`.
+
+### RES-008 — Register a walk-in
+- **Permission:** `reservation.create` + `table.assign`
+- **Tests:** `e2e_instellingen` §4. **Status:** PROTOTYPE VERIFIED
+
+### RES-009 — Manage the waitlist
+- **Description:** put a guest on the list, offer a table, process the answer,
+  convert to a reservation. **Tests:** `acc` §20/21.
+- **Status:** PROTOTYPE VERIFIED
+
+### RES-010 — Search and filter reservations
+- **Description:** search by name, table or phone; filters on status, visit
+  status, zone and "no table yet". **Status:** PROTOTYPE VERIFIED
+
+### RES-011 — Day view (list and time matrix)
+- **Description:** one calendar day; dragging and resizing in the matrix.
+- **Tests:** `tfase7`, `e2e_apparaten`. **Status:** PROTOTYPE VERIFIED
+
+### RES-012 — Service view
+- **Description:** one service, including arrivals after midnight marked "+1"
+  and planned departure; totals and filters follow the service.
+- **Tests:** `e2e_dienst`, `e2e_dienstid`. **Status:** PROTOTYPE VERIFIED
+
+### RES-013 — Guest manages their own reservation (self-service)
+- **Business rules:** 128-bit token; free cancellation up to and including
+  exactly `cancelHrs` hours before arrival; after that, referral to the
+  restaurant.
+- **API:** `GET /manage/:token`, `POST /manage/:token/cancel`.
+- **Security:** store the token hashed, expiry, rate limiting.
+- **Tests:** `e2e_annuleren`. **Status:** PROTOTYPE VERIFIED
+
+### RES-014 — Booking request for large parties
+- **Business rules:** larger than the online maximum arrives as `request`,
+  without a table but with a zone; the team judges service and arrival limits.
+- **Tests:** `e2e_instellingen` §1. **Status:** PROTOTYPE VERIFIED
+
+---
+
+## Domain: Capacity (CAP)
+
+### CAP-001 — Enforce the service limit
+- **Business rules:** §4; counts all guests of the operational service
+  regardless of channel; overridable with `reservation.overbook` and an audit
+  record.
+- **Tests:** `t_dienstid`, `t_ronde13` §4. **Status:** PROTOTYPE VERIFIED
+
+### CAP-002 — Enforce zone capacity
+- **Business rules:** highest simultaneous load, with and without a table,
+  including turn time; the margin applies only without a table.
+- **Tests:** `t_capaciteit`, `e2e_capaciteit`. **Status:** PROTOTYPE VERIFIED
+
+### CAP-003 — Enforce table occupancy
+- **Business rules:** hard, never overridable; a combination blocks its
+  underlying tables. **Tests:** `t_capaciteit`, `tregr`.
+- **Status:** PROTOTYPE VERIFIED
+
+### CAP-004 — Overbooking margin per zone
+- **Business rules:** 0–30%, only for bookings without a table, with a global
+  master switch. **Permission:** `capacity.modify`.
+- **Tests:** `e2e_overboeken`. **Status:** PROTOTYPE VERIFIED
+
+### CAP-005 — Arrival pacing per time window
+- **Description:** maximum guests per quarter hour or per window.
+- **Tests:** `t_inst`. **Status:** PROTOTYPE VERIFIED
+
+### CAP-006 — Compute availability
+- **Description:** per day and per time, per channel and party size;
+  indicative in the client.
+- **API:** `GET /availability`, `GET /availability/month`.
+- **Tests:** `e2e_kalender`, `t_widget8`. **Status:** PROTOTYPE VERIFIED
+
+### CAP-007 — Capacity override with a reason
+- **Business rules:** overridable codes are `outside-service`, `arrival-cap`,
+  `service-cap`; table and zone limits never.
+- **Audit:** `capacity.override` with a mandatory reason.
+- **Status:** PROTOTYPE VERIFIED (mandatory reason: `NEW IN PRODUCTION`)
+
+### CAP-008 — Capacity claim separate from table assignment
+A reservation claims service and zone capacity even without a (final) table.
+**Acceptance:** capacity is correct even when no reservation has a final
+table. **Status:** `NEW IN PRODUCTION`
+
+---
+
+## Domain: Services and time (SVC)
+
+### SVC-001 — Manage week services (name, times, active)
+- **Permission:** `settings.modify` · **Business rules:** §1.
+- **Status:** PROTOTYPE VERIFIED
+
+### SVC-002 — Channel policy per service
+- **Business rules:** §2 and §3 (inherit / own / closed, clamped to the
+  service). **Tests:** `t_ronde13` §1, `e2e_ronde13`.
+- **Status:** PROTOTYPE VERIFIED
+
+### SVC-003 — Capacity limit per service
+- **Business rules:** inherit / own / unlimited. **Status:** PROTOTYPE VERIFIED
+
+### SVC-004 — Date exception (close or amend times, per channel)
+- **Business rules:** takes precedence over the week policy (§2).
+- **Tests:** `t_ronde13` §2. **Status:** PROTOTYPE VERIFIED
+
+### SVC-005 — Services past midnight and businessDate
+- **Business rules:** §5; absolute minutes; priority on overlap.
+- **Tests:** `t_middernacht`, `t_ronde13` §3. **Status:** PROTOTYPE VERIFIED
+
+### SVC-006 — Archive a service
+- **Business rules:** §7; not bookable, still classifying and counting.
+- **Tests:** `t_ronde13` §7. **Status:** PROTOTYPE VERIFIED
+
+### SVC-007 — Stay duration per party size and turn time
+- **Status:** PROTOTYPE VERIFIED
+
+---
+
+## Domain: Floor (TABLE)
+
+### TABLE-001 — Manage zones (including archiving)
+### TABLE-002 — Manage tables (name, seats, bookable online, archiving)
+### TABLE-003 — Manage table combinations (through `tableIds` only)
+### TABLE-004 — Assign a table to a reservation
+- **Business rules:** assigning consumes no extra guest capacity; proposals
+  show only what the engine accepts.
+### TABLE-005 — "To be assigned" work list with a "this service" filter
+### TABLE-006 — Floor overview (map with status)
+- **Permission:** `table.assign` (004/005), `settings.modify` (001–003).
+- **Tests:** `e2e_combinaties`, `e2e_toewijzen`, `t_ids`.
+- **Status:** all PROTOTYPE VERIFIED
+
+### TABLE-007 — Provisional table plan visible to the team
+### TABLE-008 — Manage table blocks (maintenance, private hire)
+### TABLE-009 — Table attributes (window, wheelchair accessible, quiet)
+- **Permission:** `table.assign` (007), `settings.modify` (008, 009).
+- **Acceptance:** attributes act as a hard requirement when the reservation
+  requires them (accessibility) and otherwise as a preference in the score.
+- **Status:** `NEW IN PRODUCTION`
+
+---
+
+## Domain: Guests (GUEST)
+
+### GUEST-001 — Create and link a guest profile
+- **Business rules:** match on email or phone, never on name alone.
+### GUEST-002 — Guest attributes and preferences
+### GUEST-003 — Guest history and repeat visits
+### GUEST-004 — Record marketing consent
+- **Permission:** `guest.read`, `guest.modify`, `guest.export`.
+- **Privacy:** see `../security/SECURITY-PLAN.md` (retention, export,
+  deletion). **Status:** PROTOTYPE VERIFIED
+
+---
+
+## Domain: Configuration (SET)
+
+### SET-001 — Reservation rules (lead, horizon, maximum party, slot length)
+### SET-002 — Opening hours and closing days
+### SET-003 — Booking widget (style, requested fields, show offers)
+### SET-004 — Offers (time window, party size, channel, usage)
+### SET-005 — Email and SMS templates
+### SET-006 — Reservation attributes and phases
+### SET-007 — No-show and deposit settings
+- **Permission:** `settings.modify` · **Audit:** `settings.update`
+- **Status:** PROTOTYPE VERIFIED (actual sending: CONTRACT ONLY)
+
+---
+
+## Domain: Reporting (REP)
+
+### REP-001 — Daily report (guests, no-shows, cancellations, occupancy)
+### REP-002 — Occupancy and table turn per service
+### REP-003 — Repeat visits
+### REP-004 — Cross-location reporting
+- **Permission:** `report.read` (organisation scope for REP-004)
+- **Status:** REP-001..003 PROTOTYPE VERIFIED; REP-004 `NEW IN PRODUCTION`
+
+---
+
+## Domain: Identity and access (AUTH)
+
+### AUTH-001 — Passwordless sign-in (magic link or OTP)
+### AUTH-002 — Session management, rotation and sign-out
+### AUTH-003 — Revoke sessions and devices
+### AUTH-004 — Invite a user to an organisation or location
+### AUTH-005 — Remove or deactivate a staff member
+### AUTH-006 — Assign roles and permissions (capability-based)
+### AUTH-007 — Account recovery and email change
+### AUTH-008 — Detect and throttle suspicious sign-ins
+- **Status:** all `NEW IN PRODUCTION` — see `../security/AUTHENTICATION.md`
+  and `../security/AUTHORIZATION-MATRIX.md`.
+- The prototype only has a simulated role switch with permission keys; that is
+  not security.
+
+---
+
+## Domain: Multi-store and HQ (HQ)
+
+### HQ-001 — Manage an organisation with several locations
+### HQ-002 — Create and configure a location
+### HQ-003 — Inherit configuration from HQ with a local override
+### HQ-004 — Location switcher for users with access to several locations
+### HQ-005 — Shared guest data within an organisation
+- **Status:** `NEW IN PRODUCTION`; model and rules in
+  `../multistore/MULTI-TENANT-ARCHITECTURE.md`. The prototype carries
+  `locationId` everywhere but has no management screens.
+
+---
+
+## Domain: Import (IMPORT)
+
+### IMPORT-001 — Upload a file (CSV, XLSX) and detect the format
+### IMPORT-002 — Map columns to the canonical schema
+### IMPORT-003 — Row validation and error report
+### IMPORT-004 — Duplicate detection (guests and reservations)
+### IMPORT-005 — Dry run with preview and conflicts
+### IMPORT-006 — Run the import as a job with progress
+### IMPORT-007 — Preserve provenance (`externalSystem`, `externalId`, `importJobId`)
+### IMPORT-008 — Rollback or compensation of an import job
+### IMPORT-009 — Download the import report
+### IMPORT-010 — Adapters for specific external platforms
+- **Permission:** `import.execute` · **Status:** `NEW IN PRODUCTION`
+- Full design: `../ai/IMPORT-PIPELINE.md`.
+
+---
+
+## Domain: AI migration (AIMIG)
+
+Architecture: `../ai/AI-MIGRATION-ARCHITECTURE.md`. Rules for technique
+selection and the AI boundary: `../ai/AI-GOVERNANCE.md`. Every feature below
+is `NEW IN PRODUCTION`, permission `import.execute`, scope organisation +
+location.
+
+### AIMIG-001 — Source analysis and schema discovery
+Format, encoding, sheets, columns, inferred types and sample values from CSV,
+XLS/XLSX, JSON and XML. **Acceptance:** an unknown file yields a
+`SourceSchema` with type, fill rate and uniqueness per column; unsupported
+formats are refused with an explanation. **Tests:** unit per format +
+fixtures.
+
+### AIMIG-002 — AI semantic mapping with confidence
+A proposal for field and value mapping, with a score and rationale.
+**Business rules:** output is untrusted; strict schema; allowlist of target
+fields. **Acceptance:** a model answer with an unknown target field is
+rejected and produces no mapping; if the AI layer is unavailable, manual
+mapping is possible.
+
+### AIMIG-003 — Deterministic mapping validation
+Schema, types, mandatory fields, sample over N rows. **Acceptance:** a mapping
+that fails on the sample drops to LOW and goes to review.
+
+### AIMIG-004 — Normalisation (phone, date/time, status, text)
+E.164, timezone of the target location, status mapping through a table.
+**Acceptance:** `00316…`, `06…` and `+316…` produce the same normalised value;
+an unknown status yields `unmapped_value`, never a guess.
+
+### AIMIG-005 — Entity resolution (guest recognition)
+Several weighted signals; never merge automatically below the threshold.
+**Acceptance:** an exact match on email or normalised phone gives HIGH and is
+merged automatically; name similarity alone gives MEDIUM and goes to review;
+every merge is recorded in provenance.
+
+### AIMIG-006 — Duplicate detection for reservations
+On `externalSystem`+`externalId` and on (guest, date, time, party size).
+**Acceptance:** offering the same file twice warns and creates no second
+reservation.
+
+### AIMIG-007 — Relation reconstruction
+Guest ↔ reservation ↔ visit history ↔ table/area ↔ tags, notes, preferences,
+channel, status, cancellation, no-show. **Acceptance:** an unknown table name
+produces a reservation without a table plus a notice; a table is never created
+from import data.
+
+### AIMIG-008 — Confidence model and exception-based review
+HIGH automatic, MEDIUM as a proposal, LOW/CONFLICT requires a human.
+**Acceptance:** at 97.8% automatic mapping the user sees only the remaining
+cases, grouped by cause.
+
+### AIMIG-009 — Import preview with figures and consequences
+Records, unique guests, importable reservations, duplicates, conflicts,
+invalid records, mapping percentage, warnings. **Acceptance:** the preview is
+identical to what a commit would do (the same dry-run results).
+
+### AIMIG-010 — Controlled write by the Migration Service
+Deterministic, transactional, with tenant and location scope, business rules,
+referential integrity and idempotency. **Acceptance:** no code path exists in
+which model output executes a query (checked statically in review).
+
+### AIMIG-011 — Resumable jobs, retry and rollback
+Batches with their own commit, resume after an abort, rollback of exactly what
+the job created. **Acceptance:** an aborted job resumes without duplicate
+records; rollback cancels the created reservations and archives the created
+guests.
+
+### AIMIG-012 — Provenance and audit
+`externalSystem`, `externalId`, `importJobId`, merge decisions with signals
+and score, model version. **Acceptance:** for every imported record the origin
+and the decision are retrievable.
+
+### AIMIG-013 — Post-import reconciliation and report
+Source totals against imported records; downloadable report with errors.
+**Acceptance:** differences are reported, not omitted.
+
+### AIMIG-014 — Adapters for known platforms
+An optional layer mapping a known export directly onto the canonical schema
+(replacing AIMIG-002 for that source). **Status:** later; the core stays
+system-agnostic.
+
+---
+
+## Domain: Table optimization (OPT)
+
+Architecture: `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`.
+
+### OPT-001 — Constraint engine (valid assignments)
+Deterministic; the same rules as reservation validation. **Permission:**
+internal. **Acceptance:** the engine never returns an assignment validation
+would refuse; if it fails, nothing is assigned. **Tests:** reuse
+`t_capaciteit`, `tregr`. **Status:** partly PROTOTYPE VERIFIED (the rules
+exist), the engine itself `NEW IN PRODUCTION`.
+
+### OPT-002 — Scoring model with visible weights
+Components from `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §2, configurable
+per location. **Acceptance:** the same input with the same `optimizerVersion`
+gives the same outcome; every score breaks down into components.
+
+### OPT-003 — Planning a whole service
+Optimising across all reservations of a service, not per booking.
+**Acceptance:** a plan respects every hard constraint and measurably improves
+the score over first-fitting-table.
+
+### OPT-004 — Provisional versus final assignment
+Capacity claim, provisional assignment, cutoff, final assignment.
+**Acceptance:** a booking far ahead claims capacity without a final table;
+after the cutoff the optimizer changes nothing by itself.
+
+### OPT-005 — Replanning on events
+Triggers from `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §5, in advice or
+automatic mode. **Acceptance:** in advice mode nothing changes without a
+click; in automatic mode only provisional, unlocked assignments before the
+cutoff change, and never anything affecting the guest.
+
+### OPT-006 — Recommendations with explanation and one-click apply
+**Acceptance:** every recommendation names the reservation, from-table,
+to-table, reason and effect; ignoring one is recorded.
+
+### OPT-007 — Manual assignment, lock and unlock
+**Permission:** `table.assign`, `table.lock`. **Acceptance:** a locked
+assignment is never moved by the optimizer; unlocking needs the same
+permission and is audited.
+
+### OPT-008 — Explainability (decision metadata)
+Candidates, discard reasons, score components, predictions used, versions.
+**Acceptance:** for every assignment you can retrieve why the alternatives
+were discarded.
+
+### OPT-009 — Decision log and learning loop
+All fields from `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §8, including real
+arrival, seating and departure. **Acceptance:** for every optimizer decision,
+plan versus reality is comparable afterwards.
+
+### OPT-010 — Optimizer KPIs
+§9; RevPASH only with reliable revenue data. **Acceptance:** without POS data
+the screen omits the RevPASH KPI rather than showing an estimate.
+
+### OPT-011 — Configuration per location (weights, cutoff, mode)
+**Permission:** `optimizer.configure`. **Acceptance:** a location may deviate
+from the organisation default; the values used are recorded in the decision
+log.
+
+### OPT-012 — Temporarily take a table out of service (block)
+**Acceptance:** a blocked table drops out of the valid solutions and existing
+reservations on it are shown as a conflict, not moved.
+
+---
+
+## Domain: Prediction (PRED)
+
+Architecture: `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §3. All features
+`NEW IN PRODUCTION`; until models exist they deliver historical baselines.
+
+### PRED-001 — Stay-duration prediction
+Influence: may adjust the planned duration within the min/max of the stay
+rules; visible in the UI. **Acceptance:** without a model the service falls
+back to the historical baseline and then to the configured default duration.
+
+### PRED-002 — Demand prediction per date, time slot, party size and area
+Influence: feeds `futureValue` in the score. **Acceptance:** a prediction
+never blocks a booking.
+
+### PRED-003 — No-show prediction (advisory)
+**Acceptance:** a confirmed reservation is never automatically ignored, moved
+or double-booked on the basis of this score.
+
+### PRED-004 — Cancellation probability (advisory)
+Same rule as PRED-003.
+
+### PRED-005 — Calibration and model versioning
+Measure predicted versus actual per location; every prediction carries
+`modelVersion`. **Acceptance:** calibration figures are retrievable per
+location.
+
+---
+
+## Domain: Audit and system (AUDIT / SYS)
+
+### AUDIT-001 — Record every mutation with actor, time, before and after
+### AUDIT-002 — Search and filter the audit log
+### AUDIT-003 — Show history inside the reservation editor
+- **Permission:** `audit.read` · **Status:** PROTOTYPE VERIFIED (append-only
+  storage: `NEW IN PRODUCTION`)
+
+### SYS-001 — Send email and SMS with delivery status
+### SYS-002 — Scheduled jobs (auto checkout, day rollover, reminders)
+### SYS-003 — Health, metrics and structured logging
+- **Status:** `NEW IN PRODUCTION`; the prototype simulates sending.

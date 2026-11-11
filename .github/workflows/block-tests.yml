@@ -1,0 +1,52 @@
+name: Block tests
+
+# Block-specific and heavier suites. The set is derived from the block id in
+# the PR title; see docs/implementation/GITHUB-WORKFLOW.md.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  select:
+    name: select-suites
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.pick.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - id: pick
+        name: Determine the required suites for this block
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/select_suites.py >> "$GITHUB_OUTPUT"
+
+  run:
+    name: ${{ matrix.suite }}
+    needs: select
+    if: needs.select.outputs.suites != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.select.outputs.suites) }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+        ports: ["5432:5432"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run suite
+        run: |
+          if [ -f package.json ]; then
+            npm ci && npm run test:${{ matrix.suite }}
+          else
+            echo "No toolchain yet (before B02) — skipping suite ${{ matrix.suite }}."
+          fi

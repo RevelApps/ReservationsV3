@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+.vscode/
+prototype/tests/tussenresultaat.json
+reviews/artifacts/**/*.xml
+!reviews/artifacts/README.md
+build/

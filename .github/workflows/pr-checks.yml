@@ -1,0 +1,57 @@
+name: PR checks
+
+# Fast checks on every Pull Request. A failure blocks the merge.
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  docs-validate:
+    name: docs-validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Validate documentation and build plan
+        run: python3 scripts/validate_docs.py --junit
+      - name: Store the validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report
+          path: build/validation-report.*
+
+  pr-hygiene:
+    name: pr-hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Check PR title, branch and commits
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/check_pr.py
+
+  build-lint-unit:
+    name: build-lint-unit
+    runs-on: ubuntu-latest
+    # Active once B02 has delivered the toolchain.
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, lint and unit tests
+        run: |
+          if [ -f package.json ]; then
+            npm ci && npm run verify
+          else
+            echo "No toolchain yet (before B02) — skipping."
+          fi

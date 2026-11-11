@@ -1,0 +1,387 @@
+{
+ "totaal": {
+  "ok": 1230,
+  "fout": 0,
+  "overgeslagen": 0,
+  "niet_uitgevoerd": 0,
+  "tijd": "2026-09-23 14:52",
+  "afhankelijkheden": {
+   "playwright": "ok",
+   "chromium": "141.0.7390.37",
+   "node": "v22.22.2"
+  },
+  "chromium": "141.0.7390.37",
+  "klok": "2026-09-19T20:00:00"
+ },
+ "suites": [
+  {
+   "suite": "e2e_instellingen",
+   "categorie": "browser",
+   "wat": "Iedere instelling aan en uit via de interface, met de bijbehorende flow",
+   "ok": 66,
+   "fout": 0,
+   "over": 0,
+   "sec": 136
+  },
+  {
+   "suite": "e2e_aanbod",
+   "categorie": "browser",
+   "wat": "Aanbieding volledig via de editor; effect in de widget",
+   "ok": 27,
+   "fout": 0,
+   "over": 0,
+   "sec": 33
+  },
+  {
+   "suite": "e2e_flows",
+   "categorie": "browser",
+   "wat": "No-show, uitchecken, tafel wijzigen, hernoemen, capaciteit, dubbelklik, aanbetaling",
+   "ok": 58,
+   "fout": 0,
+   "over": 0,
+   "sec": 136
+  },
+  {
+   "suite": "e2e_apparaten",
+   "categorie": "browser",
+   "wat": "Mobiel 390×844 touch, tablet 1024×768 touch, desktop 1440/1920, toetsenbord",
+   "ok": 56,
+   "fout": 0,
+   "over": 0,
+   "sec": 24
+  },
+  {
+   "suite": "e2e_combinaties",
+   "categorie": "browser",
+   "wat": "Combinatie aanmaken, tafels, zone, gebruiken, hernoemen, wijzigen met reserveringen, verwijderen",
+   "ok": 26,
+   "fout": 0,
+   "over": 0,
+   "sec": 19
+  },
+  {
+   "suite": "e2e_middernacht",
+   "categorie": "browser",
+   "wat": "Dienst 18:00–01:00 via de editor, widget en balie, sluiting, uitchecken over middernacht, vier klokken",
+   "ok": 48,
+   "fout": 0,
+   "over": 0,
+   "sec": 30
+  },
+  {
+   "suite": "e2e_toewijzen",
+   "categorie": "browser",
+   "wat": "Nog toe te wijzen: filters, sortering, voorstel, zelf kiezen, zone, vol, annuleren, mobiel en tablet",
+   "ok": 40,
+   "fout": 0,
+   "over": 0,
+   "sec": 45
+  },
+  {
+   "suite": "e2e_overboeken",
+   "categorie": "browser",
+   "wat": "Overboekmarge per zone: 0/15/30%, ongeldige invoer, hoofdschakelaar, grens, fysieke tafel",
+   "ok": 27,
+   "fout": 0,
+   "over": 0,
+   "sec": 30
+  },
+  {
+   "suite": "e2e_annuleren",
+   "categorie": "browser",
+   "wat": "Gast annuleert zelf: termijn exact en één minuut erbinnen, codes, dubbelklik, capaciteit",
+   "ok": 27,
+   "fout": 0,
+   "over": 0,
+   "sec": 39
+  },
+  {
+   "suite": "e2e_capaciteit",
+   "categorie": "browser",
+   "wat": "Zonecapaciteit bij gemengde boekingen: zone en tafel via de UI, weigering, toewijzen, annuleren",
+   "ok": 18,
+   "fout": 0,
+   "over": 0,
+   "sec": 24
+  },
+  {
+   "suite": "e2e_kalender",
+   "categorie": "browser",
+   "wat": "Kalender tot de horizon: >60 dagen, laatste/verboden datum, jaarwisseling, sluiting, vol, toetsenbord, touch",
+   "ok": 40,
+   "fout": 0,
+   "over": 0,
+   "sec": 30
+  },
+  {
+   "suite": "e2e_dienst",
+   "categorie": "browser",
+   "wat": "Dag/Dienst: dienst over middernacht, +1, vertrek, totalen, filters, dezelfde reservering, tablet, mobiel, dagwissel",
+   "ok": 40,
+   "fout": 0,
+   "over": 0,
+   "sec": 82
+  },
+  {
+   "suite": "e2e_diensten",
+   "categorie": "browser",
+   "wat": "Kanaalsluitingen en dienstweergave, gewijzigde openingstijden, 'Deze dienst' bij toewijzen; tablet en mobiel",
+   "ok": 55,
+   "fout": 0,
+   "over": 0,
+   "sec": 69
+  },
+  {
+   "suite": "e2e_dienstid",
+   "categorie": "browser",
+   "wat": "Eén dienst met kanaalvensters: gedeelde limiet, sluiting, middernacht, hernoemen, 'Deze dienst'; tablet en mobiel",
+   "ok": 47,
+   "fout": 0,
+   "over": 0,
+   "sec": 100
+  },
+  {
+   "suite": "e2e_ronde13",
+   "categorie": "browser",
+   "wat": "Kanaalbeleid en bovengrens per weekdienst, precedence met datumuitzondering, conflict na configuratiewijziging, dienst archiveren",
+   "ok": 26,
+   "fout": 0,
+   "over": 0,
+   "sec": 30
+  },
+  {
+   "suite": "tfase7",
+   "categorie": "gemengd",
+   "wat": "Browserflows per formaat; opzet deels via state",
+   "ok": 82,
+   "fout": 0,
+   "over": 0,
+   "sec": 117
+  },
+  {
+   "suite": "tfase1",
+   "categorie": "gemengd",
+   "wat": "Datumkiezer",
+   "ok": 14,
+   "fout": 0,
+   "over": 0,
+   "sec": 7
+  },
+  {
+   "suite": "tfase3",
+   "categorie": "gemengd",
+   "wat": "Focusstack en lagen",
+   "ok": 27,
+   "fout": 0,
+   "over": 0,
+   "sec": 13
+  },
+  {
+   "suite": "tfase4",
+   "categorie": "gemengd",
+   "wat": "Toegankelijke namen",
+   "ok": 4,
+   "fout": 0,
+   "over": 0,
+   "sec": 8
+  },
+  {
+   "suite": "tfase5",
+   "categorie": "gemengd",
+   "wat": "Toetsenbordbediening",
+   "ok": 13,
+   "fout": 0,
+   "over": 0,
+   "sec": 10
+  },
+  {
+   "suite": "tfase6",
+   "categorie": "gemengd",
+   "wat": "Rich text en sanitizer",
+   "ok": 29,
+   "fout": 0,
+   "over": 0,
+   "sec": 15
+  },
+  {
+   "suite": "klem",
+   "categorie": "gemengd",
+   "wat": "Kopbalk op 14 breedtes (DOM-meting)",
+   "ok": 14,
+   "fout": 0,
+   "over": 0,
+   "sec": 41
+  },
+  {
+   "suite": "a11y",
+   "categorie": "gemengd",
+   "wat": "Knoppen zonder naam of type op 27 schermen (DOM-inspectie)",
+   "ok": 28,
+   "fout": 0,
+   "over": 0,
+   "sec": 7
+  },
+  {
+   "suite": "t_ids",
+   "categorie": "engine",
+   "wat": "Stabiele ids, kwaadaardige invoer, integriteit",
+   "ok": 19,
+   "fout": 0,
+   "over": 0,
+   "sec": 7
+  },
+  {
+   "suite": "t_audit",
+   "categorie": "engine",
+   "wat": "Auditlogging",
+   "ok": 6,
+   "fout": 0,
+   "over": 0,
+   "sec": 6
+  },
+  {
+   "suite": "t_rap",
+   "categorie": "engine",
+   "wat": "Rapportage op vaste data",
+   "ok": 12,
+   "fout": 0,
+   "over": 0,
+   "sec": 5
+  },
+  {
+   "suite": "t_inst",
+   "categorie": "engine",
+   "wat": "Instellingen in de engine",
+   "ok": 26,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "t_widget8",
+   "categorie": "engine",
+   "wat": "Widgetinstellingen in de engine",
+   "ok": 12,
+   "fout": 0,
+   "over": 0,
+   "sec": 19
+  },
+  {
+   "suite": "t_aanbod",
+   "categorie": "engine",
+   "wat": "Aanbiedingen in de engine",
+   "ok": 40,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "tregr",
+   "categorie": "engine",
+   "wat": "Regressievoorwaarden",
+   "ok": 15,
+   "fout": 0,
+   "over": 0,
+   "sec": 8
+  },
+  {
+   "suite": "acc",
+   "categorie": "engine",
+   "wat": "Acceptatiescenario's",
+   "ok": 40,
+   "fout": 0,
+   "over": 0,
+   "sec": 14
+  },
+  {
+   "suite": "t_middernacht",
+   "categorie": "engine",
+   "wat": "Diensten over middernacht, overlap, dienstcapaciteit, sluiting, uitchecken over de daggrens",
+   "ok": 33,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "t_ronde9",
+   "categorie": "engine",
+   "wat": "Migratie combinaties en overboeken, atomaire toewijzing, tokens, annuleringsgrens",
+   "ok": 11,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "t_capaciteit",
+   "categorie": "engine",
+   "wat": "Capaciteitslek: beide volgordes, combinatie, groep, verplaatsen, zonewissel, omdektijd, middernacht, serviceCap per kanaal",
+   "ok": 22,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "t_diensten",
+   "categorie": "engine",
+   "wat": "Diensten per kanaal, operationeel overzicht, overlappende diensten, dienstcapaciteit en prioriteit",
+   "ok": 31,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "t_dienstid",
+   "categorie": "engine",
+   "wat": "Dienstidentiteit en kanaalvensters: gedeelde capaciteit, sluitingen, overlap, hernoemen, annuleren en toewijzen",
+   "ok": 32,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "t_ronde13",
+   "categorie": "engine",
+   "wat": "Kanaalbeleid, precedence, businessDate en tijdzone, dienstcapaciteit, conflictcodes, archiveren, idempotency, concurrency, locatie",
+   "ok": 46,
+   "fout": 0,
+   "over": 0,
+   "sec": 4
+  },
+  {
+   "suite": "t_prestatie",
+   "categorie": "engine",
+   "wat": "Prestatiemeting bij 100, 500 en 1000 reserveringen",
+   "ok": 24,
+   "fout": 0,
+   "over": 0,
+   "sec": 6
+  },
+  {
+   "suite": "check",
+   "categorie": "statisch",
+   "wat": "Syntax van alle inline scripts (node)",
+   "ok": 2,
+   "fout": 0,
+   "over": 0,
+   "sec": 0
+  },
+  {
+   "suite": "controleer_pakket",
+   "categorie": "statisch",
+   "wat": "Elk vereist opleverbestand aanwezig, niet leeg en leesbaar",
+   "ok": 17,
+   "fout": 0,
+   "over": 0,
+   "sec": 0
+  },
+  {
+   "suite": "scan",
+   "categorie": "statisch",
+   "wat": "Onafhankelijke zoekcontrole; schrijft docs/SCAN-RAPPORT.md",
+   "ok": 30,
+   "fout": 0,
+   "over": 0,
+   "sec": 7
+  }
+ ]
+}
