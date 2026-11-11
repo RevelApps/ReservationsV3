@@ -1,5 +1,9 @@
 # Multi-tenant and multi-store
 
+Version 2.0 (2026-11-11): Guestit Reservations owns its organisations and
+locations in its own database (ADR 0013). Restaurants get there through three
+channels (B4); HQ users may act across their group (B8).
+
 ## Hierarchy
 
 ```mermaid
@@ -13,9 +17,28 @@ flowchart TD
   G -.link.- R1
 ```
 
-A single restaurant is an organisation with one location. A group has dozens
-to hundreds. There is no separate "single store" mode: one location is the
-trivial case of the same model.
+A single restaurant is an organisation with one location. A group ("restaurant
+group" in decision B8) is an organisation with several locations, dozens to
+hundreds. There is no separate "single store" mode: one location is the trivial
+case of the same model.
+
+## How an organisation comes into existence (B4)
+
+Three channels, all through one onboarding service in the Onboarding module, so
+the rules (validation, duplicate detection, owner membership, audit) exist once:
+
+1. **Guestit Admin creates it** in the Guestit Admin console (`organisation.create`)
+   — available first (block B27).
+2. **The restaurant registers itself** online with a verified email address and
+   starts a 30-day trial (FEAT-002, B5) — after the core works and before public
+   marketing (block B28).
+3. **Imported and linked from the third-party restaurant system**, once its API
+   is verified (register DR-02): a Guestit Admin verifies each link (B6,
+   block B34).
+
+Possible duplicates (same name and town, same external record, same owner
+address) are detected in all three channels; the user is offered an invitation
+or a link to the existing organisation instead of a second one.
 
 ## Scope per entity — and why
 
@@ -40,6 +63,12 @@ Not everything blindly gets a `locationId`. The deliberate choice per entity:
 | ImportJob / ImportRecord | `organisationId` + `locationId` | an import touches one location, but HQ wants oversight |
 | AuditEvent | `organisationId` + `locationId` (nullable for HQ actions) | HQ actions have no location |
 | Notification | `locationId` | sent on behalf of a location |
+| TrustedDevice | `locationId` | a shared device belongs to one room |
+| TrialState | `organisationId` | the trial is per customer |
+| ExternalRestaurantLink | `organisationId` + `locationId` | links a location to its record in the third-party system |
+| PosConnection, PosEvent | `locationId` | a POS serves one room |
+| ReservationAttachment | `organisationId` + `locationId` | files follow their reservation |
+| BookingExperience, Redemption | `locationId` | experiences are per location |
 
 **Rule:** every table with operational data has `location_id NOT NULL`; every
 table with tenant-wide data has `organisation_id NOT NULL`. Tables with
@@ -71,8 +100,10 @@ requires a decision in review.
   (`../security/AUTHORIZATION-MATRIX.md`).
 - HQ sees cross-location reporting (REP-004) and can set configuration at
   organisation level.
-- HQ **cannot** simply mutate a location's reservations unless the role
-  explicitly allows it; that is a separate permission, not an automatic right.
+- HQ users with `reservation.group_manage` may **create, edit and cancel
+  reservations at every location** of their organisation (B8). Each such action
+  is audited with the HQ actor and the target location. Without that permission
+  HQ only reads.
 
 ## Configuration: inheritance and override
 
@@ -96,12 +127,14 @@ organisation default  →  location override  →  effective value
   (REP-004).
 - **Guests:** organisation-wide; a guest who dines in Haarlem is recognised in
   Utrecht. Notes meant for one location only live in `GuestLocationData`.
-- **Reservations across locations:** not supported. A reservation belongs to
-  exactly one location. **DECISION REQUIRED** (D7) if a group later wants
-  "book with us at another location": options are (a) refer with a link,
-  (b) a central search across locations, (c) full cross-location availability.
-  Recommended default: (a), because it does not touch the capacity rules.
-  Blocks: B22 only if it comes into scope.
+- **Reservations across locations (B8, B15):** a reservation always belongs to
+  exactly one location. In V1:
+  - the public booking page suggests the group's **other locations** with links
+    (for example when a date is full);
+  - authorised HQ staff create, edit and cancel reservations at any location of
+    the group (above).
+  Whether V1 also gets a **unified search across locations** is open (register
+  DR-01); it is not built until decided.
 
 ## Auditing and tenancy
 
@@ -124,7 +157,7 @@ templates and models trained on the organisation's own data.
 **Location level:** stay duration, floor layout, peak times, no-show patterns,
 opening hours and operational rules.
 
-Data from different organisations is not combined uncontrolled. A
-platform-wide model is allowed only on aggregated, anonymised data and with
-explicit consent (open decision D11). The AI interpretation layer receives
+Data from different organisations is not combined uncontrolled. Learning across
+restaurants uses only appropriately anonymised data, is **opt-in and off by
+default** (B12). The AI interpretation layer receives
 data from exactly one organisation and one location per call.

@@ -1,12 +1,22 @@
 # Data model
 
+Version 2.0 (2026-11-11): own identity with passwords, PINs and trusted devices
+(ADR 0013); time model with UTC instants (ADR 0016); holds (T11); integrations
+(ADR 0015); notifications with an SMS usage ledger (T15); deposit-ready fields
+(B19); retention per B9. Migrations are plain SQL run by **dbmate** only; queries
+go through Kysely (ADR 0014).
+
 Production model. Functional rules: `../product/PRODUCT-DECISIONS.md`. Scope
 choices: `../multistore/MULTI-TENANT-ARCHITECTURE.md`. Differences from the
 prototype are listed at the end.
 
-Conventions: `id` = UUID v7 (sortable), timestamps `timestamptz` in UTC, local
-dates as `date` and times as `time`/`text HH:MM` in location time, soft delete
-through `archived_at` unless stated otherwise.
+Conventions: `id` = UUID v7 (sortable); instants as `timestamptz` (UTC); local
+business dates as `date` together with the location's IANA zone; configured
+local times (opening hours, service times) as `time` in location time; soft
+delete through `archived_at` unless stated otherwise. Candidate entities below
+are refined block by block; a block never finalises a table without checking
+the feature requirements and the open items in
+`../decisions/DECISION-REGISTER.md`.
 
 ## ER diagram (core)
 
@@ -17,6 +27,10 @@ erDiagram
   ORGANISATION ||--o{ MEMBERSHIP : grants
   USER ||--o{ MEMBERSHIP : has
   USER ||--o{ SESSION : has
+  USER ||--o| PASSWORD_CREDENTIAL : has
+  USER ||--o| STAFF_PIN : has
+  LOCATION ||--o{ TRUSTED_DEVICE : trusts
+  TRUSTED_DEVICE ||--o{ SESSION : hosts
   MEMBERSHIP }o--|| ROLE : uses
   ROLE ||--o{ ROLE_PERMISSION : contains
   LOCATION ||--o{ SERVICE : defines
@@ -34,25 +48,54 @@ erDiagram
   LOCATION ||--o{ IMPORT_JOB : runs
   IMPORT_JOB ||--o{ IMPORT_RECORD : contains
   ORGANISATION ||--o{ AUDIT_EVENT : records
+  ORGANISATION ||--o| TRIAL_STATE : has
+  LOCATION ||--o{ CAPACITY_HOLD : holds
+  RESERVATION ||--o{ NOTIFICATION : triggers
+  LOCATION ||--o| EXTERNAL_RESTAURANT_LINK : linked_by
+  LOCATION ||--o{ POS_CONNECTION : has
+  POS_CONNECTION ||--o{ POS_EVENT : receives
 ```
 
 ## Entities
 
 ### Organisation
 Purpose: the tenant (restaurant group or single restaurant).
-Fields: `id`, `name`, `slug` (uniek), `country`, `created_at`, `archived_at`.
-PK `id`. No tenant scope (root). Audit: yes. Retention: unlimited.
+Fields: `id`, `name`, `slug` (unique), `country`, `onboarding_channel`
+(`admin|self_registration|external_import`), `created_at`, `archived_at`.
+PK `id`. No tenant scope (root). Audit: yes. Retention: unlimited, except an
+expired, unconverted trial (see TrialState).
+
+### TrialState (B5, B9)
+Fields: `organisation_id` (PK), `state` (`pending_verification|trial|grace|
+read_only|active|deletion_scheduled|deleted`), `verified_at`, `trial_ends_at`
+(verification + 30 days), `grace_ends_at` (+ 7 days), `deletion_due_at`
+(`grace_ends_at` + 90 days), `notices_json` (which notices went out when),
+`converted_at`, `converted_by` (a Guestit Admin). In `read_only` public booking
+is closed and staff can read but not change. Deletion follows notice and an
+export opportunity; statutory exceptions per register DR-09.
 
 ### Location
 Purpose: one location; carrier of all operational configuration.
 Fields: `id`, `organisation_id` (FK), `name`, `slug`, `timezone` (IANA, mandatory), `address`, `phone`, `email`, `settings_json`, `archived_at`.
-Index: `(organisation_id, slug)` uniek. Lifecycle: archive, never hard-delete while reservations exist.
+`public_slug` is unique across the whole platform and forms the public address
+`reserve.guestit.com/book/<public_slug>` (B17, FEAT-009 O2).
+Index: `(organisation_id, slug)` unique; `public_slug` unique. Lifecycle:
+archive, never hard-delete while reservations exist.
 
 ### User
-Purpose: a person (staff, HQ, support). Global, not tenant-bound.
-Fields: `id`, `email` (citext, uniek), `name`, `locale`, `status`
-(`active|disabled`), `last_login_at`, `created_at`.
-No password field: sign-in is passwordless (`../security/AUTHENTICATION.md`).
+Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
+Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`
+(`nl|en`, UI language; Dutch default for restaurant staff), `status`
+(`active|disabled|locked`), `failed_login_count`, `locked_until`,
+`last_login_at`, `created_at`.
+
+### PasswordCredential / StaffPin / TrustedDevice (ADR 0013)
+PasswordCredential: `user_id` (PK), `password_hash` (Argon2id), `changed_at`.
+StaffPin: `user_id` (PK), `pin_hash` (Argon2id), `set_at`.
+TrustedDevice: `id`, `location_id`, `label`, `device_token_hash`,
+`trusted_by`, `trusted_at`, `revoked_at`, `last_seen_at`.
+PinFailure: `(device_id, user_id)`, `failures`, `disabled_until_password_at`.
+Never stored in clear; never logged (`../security/AUTHENTICATION.md`).
 
 ### Membership
 Purpose: links a user to an organisation and optionally a location, with a role.
@@ -67,13 +110,15 @@ Permission: `key` (e.g. `reservation.create`), `description`.
 RolePermission: `(role_id, permission_key)`.
 See `../security/AUTHORIZATION-MATRIX.md`.
 
-### Session / LoginToken
-Session: `id`, `user_id`, `active_organisation_id`, `created_at`,
-`last_seen_at`, `expires_at`, `revoked_at`, `ip`, `user_agent`,
-`rotated_from`.
-LoginToken: `id`, `email`, `type` (`magic|otp`), `token_hash`, `expires_at`,
-`consumed_at`, `attempts`, `ip`, `organisation_hint`.
-Store tokens **hashed** only; single use.
+### Session / OneTimeToken
+Session: `id` (stored as a hash of the opaque cookie value), `user_id`,
+`active_organisation_id`, `active_location_id`, `auth_method` (`password|pin`),
+`trusted_device_id` (nullable), `step_up_at`, `csrf_secret_hash`, `created_at`,
+`last_seen_at`, `idle_expires_at` (+7 days on use), `absolute_expires_at`
+(created + 30 days), `revoked_at`, `ip`, `user_agent`, `rotated_from`.
+OneTimeToken: `id`, `user_id` or `email`, `purpose`
+(`password_reset|email_verification|invitation`), `token_hash`, `expires_at`,
+`consumed_at`. Single use; stored **hashed** only.
 
 ### Service (week service)
 Purpose: a block in which guests may arrive.
@@ -111,33 +156,50 @@ CombinationTable: `(combination_id, table_id)` — the only link.
 
 ### Reservation
 Purpose: the booking itself.
-Fields: `id`, `location_id`, `organisation_id` (denormalised for reporting), `guest_id` (nullable), `reservation_date` (calendar date of arrival), `arrival_time`, `duration_min`, `party_size`, `seat_type`
-(`table|combination|none`), `table_id`, `combination_id`, `zone_id`,
-`booking_status` (`confirmed|request|cancelled|no_show`), `visit_status`
-(`expected|arrived|seated|done`), `source` (`widget|google|thefork|phone|
-walkin|manual`), `channel` (`online|counter`), `note`, `tags`, `offer_id`,
-`marketing_consent`, `no_show_fee`, `manage_token_hash`, `request_id`,
-`version` (int, optimistic locking), `external_system`, `external_id`,
-`import_job_id`, `created_at`, `updated_at`, `cancelled_at`.
-- Derived, not stored: `business_date` and the operational service —
-  **DECISION REQUIRED** (D3): compute it (always consistent with the current
-  configuration) or denormalise it (faster reporting, but frozen on change).
-  Recommended default: compute **and** fill a denormalised `business_date`
-  column on write for reporting indexes, with a recompute job. Blocks
-  B09/B21.
+Fields: `id`, `location_id`, `organisation_id` (denormalised for reporting),
+`guest_id` (nullable), `start_at` (UTC instant, ADR 0016), `business_date`
+(local service day, stored), `time_zone` (IANA zone used), `duration_min`,
+`party_size`, `seat_type` (`table|combination|none`), `table_id`,
+`combination_id`, `zone_id`, `booking_status` (`confirmed|request|cancelled|
+no_show`), `visit_status` (`expected|arrived|seated|done`), `source` (`widget|
+google|thefork|phone|walkin|manual`), `source_detail` (for example `google` from
+`?ref=google`, `pos` for a walk-in imported from a POS), `channel`
+(`online|counter`), `language` (`nl|en`, for messages to the guest),
+`reservation_type_id` (FEAT-003), `occasion` (free text; stays alongside types,
+B13), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
+`deposit_amount`, `deposit_currency`, `deposit_status` (`none|required|waived`;
+payment statuses arrive with online payments after launch, B19), `no_show_fee`,
+`manage_token_hash`, `request_id`, `version` (int, optimistic locking),
+`external_system`, `external_id`, `import_job_id`, `created_at`, `updated_at`,
+`cancelled_at`.
+- `business_date` is stored on write and recomputed by a job when a service
+  changes (decision T10; former D3). The local wall-clock time is derived from
+  `start_at` and `time_zone`.
 - Invariants: `seat_type='none'` ⇒ `zone_id NOT NULL`; otherwise
   `table_id`/`combination_id NOT NULL`; `party_size >= 1`.
-- Indexes: `(location_id, reservation_date)`, `(location_id, business_date)`,
-  `(guest_id)`, `(request_id)` unique per location,
-  `(table_id, reservation_date)`.
+- Indexes: `(location_id, business_date)`, `(location_id, start_at)`,
+  `(guest_id)`, `(request_id)` unique per location, `(table_id, start_at)`,
+  unique `(external_system, external_id)` where filled.
 - Exclusion constraint (PostgreSQL, `btree_gist`) on table occupancy including
   turn time, so double occupancy is impossible even under a race.
-- Lifecycle: cancelling is a status, not a delete. Retention: see privacy.
+- Lifecycle: cancelling is a status, not a delete. A request (`request`) counts
+  toward capacity and caps (B14). Retention: see below.
+
+### CapacityHold (T11)
+Fields: `id`, `location_id`, `business_date`, `service_id`, `start_at`,
+`party_size`, `zone_id`, `table_id` or `combination_id` (nullable), `channel`,
+`created_by_session` or `widget_session_id`, `expires_at`,
+`consumed_by_reservation_id`, `released_at`. Claimed and released inside the
+capacity transaction; expired holds are released by a job. Durations and release
+rules: register DR-04.
 
 ### Guest
-Fields: `id`, `organisation_id`, `name`, `email`, `phone`, `language`,
-`marketing_consent`, `tags`, `notes`, `blocked`, `external_system`,
-`external_id`, `created_at`, `archived_at`.
+Fields: `id`, `organisation_id`, `name`, `email`, `phone`, `language`
+(preferred language for messages, B7), `marketing_consent`, `tags`, `notes`,
+`blocked`, `external_system`, `external_id`, `last_activity_at`,
+`anonymised_at`, `created_at`, `archived_at`.
+`ConsentEvent`: `id`, `guest_id`, `kind` (`marketing|sms`), `granted`, `source`,
+`occurred_at` — consent and opt-out are recorded, never overwritten.
 Unique: `(organisation_id, email)` and `(organisation_id, phone)` where filled.
 `GuestLocationData`: `(guest_id, location_id, notes, tags, visits, no_shows)`.
 
@@ -192,12 +254,12 @@ Invariant: at most one active assignment per reservation; a `final` or
 replan`), `reservation_id`, `candidates_json` (candidates with discard reason),
 `constraints_json`, `scores_json` (components and weights),
 `predicted_duration_min`, `prediction_ids`, `chosen_assignment_id`,
-`optimizer_version`, `confidence`, `mode` (`advice|automatic`),
+`optimizer_version`, `confidence`, `mode` (`advice`; V1 has no automatic mode, B11),
 `staff_override` (bool), `override_reason`, plus the reality afterwards:
 `actual_table_id`, `actual_arrival_at`, `actual_seated_at`,
 `actual_departed_at`, `final_status`. Append-only, like the audit.
 
-**OptimizerConfig** — `id`, `organisation_id`, `location_id` (null = organisation default), `weights_json`, `cutoff_minutes`, `mode`,
+**OptimizerConfig** — `id`, `organisation_id`, `location_id` (null = organisation default), `weights_json`, `cutoff_minutes`,
 `walk_in_buffer`, `time_budget_ms`, `updated_by`, `updated_at`.
 
 **Prediction** — `id`, `organisation_id`, `location_id`, `kind`
@@ -216,15 +278,56 @@ Fields: `id`, `organisation_id`, `location_id` (nullable), `actor_type`
 `entity_type`, `entity_id`, `before_json`, `after_json`, `reason`,
 `correlation_id`, `request_id`.
 Append-only: no UPDATE/DELETE for application roles; partitioned per month.
-Retention: at least 24 months (**DECISION REQUIRED** (D5): exact term, and
-whether audit data is anonymised after a guest is deleted; recommended: 24
-months, guest data in `before/after` pseudonymised after a deletion request;
-blocks B07).
+Retention: 60 months, like the guest data it describes (B9); guest data in
+`before/after` is pseudonymised after a deletion request or anonymisation.
 
-### Notification
-`id`, `location_id`, `reservation_id`, `channel` (`email|sms`), `template`,
-`to_masked`, `status` (`queued|sent|delivered|failed`), `provider_ref`,
-`error`, `sent_at`.
+### Notification, delivery events and SMS usage (B18, T15)
+Notification: `id`, `location_id`, `reservation_id`, `channel` (`email|sms`),
+`template`, `language` (`nl|en`), `to_masked`, `status`
+(`queued|sent|delivered|failed`), `provider`, `provider_message_id`, `attempts`,
+`next_attempt_at`, `segments` (SMS), `error_code`, `sent_at`. Created in the same
+transaction as the change that causes it; a failure never changes the
+reservation.
+NotificationDeliveryEvent: `id`, `notification_id`, `provider_event_id`
+(unique per provider), `status`, `occurred_at`, `raw_ref`.
+SmsUsageLedger: `id`, `location_id`, `month`, `segments`, `messages`,
+`billable_units`, `closed_at` — the basis for the monthly manual invoice.
+SMS is off by default per location (setting `sms.enabled`).
+
+### Integration entities (ADR 0015; details unverified, register DR-02, DR-03)
+ExternalRestaurantLink: `id`, `organisation_id`, `location_id`,
+`external_restaurant_id`, `status` (`proposed|verified|rejected|unlinked`),
+`verified_by`, `verified_at`.
+ExternalSyncRun: `id`, `link_id`, `kind` (`reference|products|revenue`),
+`started_at`, `finished_at`, `checkpoint`, `result`, `counts_json`, `error_code`.
+ExternalProduct: `id`, `organisation_id`, `location_id`, `external_id`, `name`,
+`group_external_id`, `active`, `synced_at` (normalised; read-only in Guestit).
+RevenueRecord: `id`, `location_id`, `business_date`, `external_id`, `amount`,
+`currency`, `table_ref`, `reservation_id` (matched, nullable), `synced_at`.
+PosConnection: `id`, `location_id`, `provider`, `mode`
+(`self_service|admin_managed`), `credential_ref` (encrypted secret), `status`,
+`created_by`, `last_event_at`.
+PosEvent: `id`, `connection_id`, `external_event_id` (unique per connection),
+`kind` (`walk_in`), `received_at`, `payload_ref`, `result`
+(`created|duplicate|rejected|error`), `reservation_id`.
+
+### Feature entities (defined in their specifications)
+ReservationType (FEAT-003 P1) · ReservationAttachment with scan state and object
+key (FEAT-005 P1, T12) · ReservationInvoiceDetails and the organisation's saved
+company details (FEAT-006 P1) · BookingExperience, ExperienceAgreement and
+Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents under
+`../features/`; this file does not repeat them.
+
+## Retention (B9)
+
+- **Guest data:** 60 months after the guest's last activity, then identifying
+  details are anonymised; non-identifying statistics stay. The exact start point
+  and statutory exceptions are part of the legal review (register DR-09).
+- **Audit:** same period; guest data inside audit records is pseudonymised.
+- **Expired trials:** all data deleted 90 days after the 7-day grace period,
+  after notices and an export opportunity (TrialState).
+- **Attachments and invoice details:** follow their reservation.
+- **Sessions, holds, one-time tokens:** removed after expiry by a job.
 
 ## Differences from the prototype model
 
@@ -233,7 +336,7 @@ blocks B07).
 | `S.week[day].svc[]` with inline channel policy | `Service` + `ServiceChannelPolicy` per weekday | queryable, per location, migratable |
 | Everything in one `S` object in the browser | normalised tables with tenant scope | isolation, integrity, scale |
 | `locationId` as a loose field | `location_id NOT NULL` + RLS | enforced instead of agreed |
-| No users/roles (simulated role switch) | User, Membership, Role, Permission | real authorization |
+| No users/roles (simulated role switch); the demo site used a simulated email-code sign-in | User, PasswordCredential, StaffPin, TrustedDevice, Membership, Role, Permission | real authentication and authorization (ADR 0013) |
 | Manage token readable in state | `manage_token_hash` + expiry | security |
 | No import | ImportJob/ImportRecord + ImportSource, ImportMapping, EntityResolutionCandidate, Provenance | AI-assisted migration with traceability (`../ai/AI-MIGRATION-ARCHITECTURE.md`) |
 | First fitting table (`suggestSeats`) | Constraint Engine + TableAssignment + OptimizerDecision | planning across a whole service, with explanation and a learning loop (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`) |

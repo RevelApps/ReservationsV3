@@ -431,10 +431,10 @@ Capacity claim, provisional assignment, cutoff, final assignment.
 after the cutoff the optimizer changes nothing by itself.
 
 ### OPT-005 — Replanning on events
-Triggers from `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §5, in advice or
-automatic mode. **Acceptance:** in advice mode nothing changes without a
-click; in automatic mode only provisional, unlocked assignments before the
-cutoff change, and never anything affecting the guest.
+Triggers from `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §5, as suggestions
+(decision B11). **Acceptance:** nothing changes without a staff confirmation; a
+confirmed assignment is never moved silently, and nothing affecting the guest
+changes. Automatic replanning after a settings change is deferred (B15).
 
 ### OPT-006 — Recommendations with explanation and one-click apply
 **Acceptance:** every recommendation names the reservation, from-table,

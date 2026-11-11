@@ -1,5 +1,9 @@
 # Security plan
 
+Version 2.0 (2026-11-11): password and PIN sign-in (B1, B2, T7), adaptive
+captcha (B10), retention (B9), private file storage with fail-closed scanning
+(T12), inbound integrations (ADR 0015).
+
 Concrete, not general principles. Threats and residual risks:
 `THREAT-MODEL.md`.
 
@@ -13,9 +17,12 @@ Concrete, not general principles. Threats and residual risks:
 - Automated test per module: A may see nothing of B (B04, repeated in B26).
 
 ## Authentication and sessions
-See `AUTHENTICATION.md`: passwordless, hashed single-use tokens, rate
-limiting, session rotation, server-side revocation, device overview. Cookies:
-`httpOnly`, `Secure`, `SameSite=Lax`, `__Host-` prefix.
+See `AUTHENTICATION.md`: email and password (Argon2id), personal PINs on
+trusted devices only, rate limits and lockout for passwords and PINs, step-up for
+sensitive actions, opaque server-side sessions (7 days idle, 30 days absolute),
+rotation, central revocation, CSRF tokens. Cookies: `HttpOnly`, `Secure`,
+`SameSite=Lax`, `__Host-` prefix. A second factor for Guestit Admin accounts is
+open (register DR-17).
 
 ## Authorization
 See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
@@ -48,12 +55,18 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
 - Secrets from a secret manager, never in the repository or in frontend
   bundles. Rotation documented.
 - TLS 1.2+ everywhere; HSTS. Database connections encrypted.
-- At rest: full disk encryption; manage tokens and login tokens hashed only;
-  guest email and phone are personal data (see privacy).
+- At rest: full disk encryption; passwords, PINs, session identifiers, reset
+  links and manage tokens stored hashed only; integration credentials
+  encrypted; guest email and phone are personal data (see privacy).
 
 ## Upload and import
-- CSV, XLS/XLSX, JSON and XML only; MIME **and** content check, maximum size,
-  virus scan where available.
+- Reservation attachments (FEAT-005): private EU object storage; uploads land in
+  **quarantine** and are released only after a clean malware scan; a scanner
+  failure keeps the file in quarantine (**fail closed**); short-lived authorised
+  download links; limits 10 MB per file, 10 files per reservation, 2 GB per
+  location (B13, T12).
+- Import files: CSV, XLS/XLSX, JSON and XML only; MIME **and** content check,
+  maximum size, malware scan.
 - Files outside the web root, with a random name and limited lifetime;
   downloading only through an authorized route.
 - Import never writes directly into domain tables: always through the domain
@@ -71,10 +84,15 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
 - Rights: access, export and deletion per guest; deletion anonymises the
   reservation history instead of erasing it (operational figures stay
   correct).
-- Retention: reservations active for 24 months, then anonymised
-  (**DECISION REQUIRED** (D5), depending on the customer's policy; blocks
-  B07/B26).
-- Processor agreements with email, SMS and payment providers.
+- Retention (B9): personal guest data is kept **60 months**, then identifying
+  details are anonymised while non-identifying statistics stay; data of an
+  expired trial is deleted **90 days after the 7-day grace period**, with notice
+  and an export opportunity first. Statutory exceptions (for example invoice
+  retention) and the legal review are open (register DR-09).
+- Allergy and dietary data is special-category data: imported only with
+  explicit authorisation and a lawful basis (B12).
+- Processor agreements with email, SMS, storage, monitoring and AI providers
+  (register DR-06, DR-08, DR-23); payment providers once deposits go live.
 
 ## Dependencies, backup and incidents
 - Pinned versions, automated vulnerability scans, update policy.

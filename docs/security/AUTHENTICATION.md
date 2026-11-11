@@ -1,101 +1,161 @@
-# Authentication (Guestit Identity)
+# Authentication
 
-One identity layer for all Guestit modules (Reservations, CMS, POS
-management, KDS, HQ, Support, Reporting). Reservations is the first consumer;
-the design is not reservation-specific (ADR 0001).
+Version 2.0 (2026-11-11). Guestit Reservations has **its own accounts and
+sessions** (ADR 0013). Staff sign in with email and password; on trusted shared
+devices they switch user with a personal PIN (decisions B1, B2, T7). Guests do
+not sign in: they use the public booking pages and a personal manage link
+(RES-013).
 
-**No home-grown cryptography.** Use a proven provider or library for tokens,
-hashing and sessions (an OIDC provider, or a server framework with a tested
-session and token implementation). Build only the domain logic around it:
-memberships, roles, invitations.
+**No home-grown cryptography.** Use proven libraries for password and PIN
+hashing (Argon2id), random tokens and constant-time comparison. Build only the
+domain logic around them: memberships, roles, invitations, devices.
 
 ## Identity model
 
 ```mermaid
 flowchart LR
-  U[User<br/>email, global] --> M[Membership]
+  U[User<br/>email, global] --> PW[PasswordCredential<br/>Argon2id hash]
+  U --> PIN[StaffPin<br/>Argon2id hash]
+  U --> M[Membership]
   M --> O[Organisation]
   M -.optional.-> L[Location]
   M --> R[Role]
   U --> S[Session]
-  U --> T[LoginToken<br/>magic link or OTP]
+  D[TrustedDevice<br/>per location] --> S
 ```
 
-- **User** is global and has no password.
+- **User** is global (one email address, verified) and holds one password
+  credential and, optionally, one personal PIN.
 - **Membership** links a user to an organisation, optionally to one location,
   with exactly one role. Several memberships are allowed.
-- **Session** belongs to a user and carries the active organisation.
+- **Session** belongs to a user, carries the active organisation and location,
+  and records whether it was opened by password or by PIN.
+- **TrustedDevice** is a shared device (for example the host-stand iPad) that a
+  location manager has marked as trusted for PIN switching.
 
-## Sign-in flow (passwordless)
+## Sign-in with email and password
 
 ```mermaid
 sequenceDiagram
-  participant G as User
+  participant U as Staff member
   participant FE as App
   participant API
-  participant M as Mail/SMS
-  G->>FE: enters email address
-  FE->>API: POST /auth/request-link {email}
-  API->>API: rate limit per email, IP and global
-  API->>API: generate token, store HASH, TTL 10 min
-  API->>M: magic link + 6-digit code
-  API-->>FE: 202 (always the same answer, also for unknown addresses)
-  G->>FE: clicks the link or types the code
-  FE->>API: POST /auth/verify {token|code}
-  API->>API: compare hash, mark single-use, count attempts
-  API-->>FE: session cookie (httpOnly, Secure, SameSite=Lax)
-  FE->>API: GET /me → profile, memberships, permissions
+  U->>FE: email + password
+  FE->>API: POST /auth/login {email, password}
+  API->>API: rate limit per account and per IP
+  API->>API: verify Argon2id hash (constant time)
+  API-->>FE: session cookie (HttpOnly, Secure, SameSite=Lax) + CSRF token
+  FE->>API: GET /me → profile, memberships, permissions, active location
 ```
 
 **Rules**
-- Token: at least 128 bits of entropy, stored **hashed** only (SHA-256 or
-  Argon2id), TTL 10 minutes, **single use**.
-- OTP: 6 digits, same TTL, at most 5 attempts, then invalidated.
-- The answer is always identical, including for an unknown email address (no
-  account enumeration).
-- Rate limiting: per email (5/hour), per IP (20/hour) and global; exponential
-  backoff on repeated failures.
-- The magic link works only in the same browser, or it asks for the code; that
-  prevents a forwarded link granting immediate access.
-  **DECISION REQUIRED** (D1): allow link-in-another-browser (convenience) or
-  always ask for the code (safer). Recommended default: ask for the code on a
-  different browser or IP subnet. Blocks B05.
+- The answer to a failed sign-in is identical for an unknown address and a
+  wrong password (no account enumeration).
+- Rate limiting: 5 failed attempts per account per 15 minutes, then a temporary
+  lock with growing delay; 20 attempts per IP per 15 minutes; a global limit.
+  The account owner gets an email when the account is locked.
+- Passwords are hashed with Argon2id; never logged, never sent back, never
+  stored in clear.
+- **Password policy (default, changeable in Phase 0 without a product
+  decision):** at least 12 characters; common and breached passwords refused
+  where a list is available; no forced periodic change.
 
 ## Sessions
 
-- Stored server-side (session table); the cookie holds only a session
-  identifier. The identifier rotates on sign-in and on privilege change
-  (switching organisation).
-- Lifetime: 12 hours of activity, extended on use; absolute limit 30 days.
-  Host-stand devices in the restaurant: a longer session with device binding —
-  **DECISION REQUIRED** (D2), recommended: 7 days with mandatory
-  re-confirmation for sensitive actions. Blocks B05.
-- `GET /auth/sessions` lists devices (IP, user agent, last seen); revocation
-  is per session or all at once.
+- Stored server-side in PostgreSQL; the cookie holds only an opaque, random
+  identifier (at least 128 bits), stored hashed.
+- **Lifetime (B2):** expires after **7 days without use**, and after **30 days**
+  at most, whatever the use.
+- The identifier **rotates** on sign-in, on PIN switch, on step-up and on a
+  change of privilege or active organisation.
+- **CSRF protection** on every state-changing request: SameSite cookie plus a
+  per-session token checked by the API.
+- `GET /auth/sessions` lists the user's sessions (device, IP, last seen);
+  revocation per session or all at once. Deactivating a user, a password reset
+  and a password change revoke all of that user's sessions (**central
+  revocation**).
 - Signing out revokes the session server-side; a stolen cookie is worthless
   afterwards.
 
+## PIN quick switch on shared devices
+
+Restaurants often share one tablet at the host stand. PIN switching lets each
+staff member work under their own name without typing a password during
+service (B1, B15).
+
+1. A location manager marks a device as **trusted** for that location
+   (`POST /auth/devices`); the device receives a long-lived device token in its
+   own cookie. Trust can be revoked at any time.
+2. A staff member sets a personal **PIN** after a password sign-in
+   (`PUT /auth/pin`). It is stored as an Argon2id hash.
+3. On a trusted device the app shows the people with a membership at that
+   location; a staff member picks their name and enters their PIN
+   (`POST /auth/pin-switch`). The API opens a new, PIN-based session for that
+   person on that device; the previous person's session on the device is ended.
+4. A PIN works only on trusted devices of locations where the person has a
+   membership.
+
+**PIN defaults** (register DR-18, to be confirmed before block B05 closes):
+6 digits; 5 wrong PINs disable PIN switching for that person on that device
+until they sign in with their password; PIN attempts rate-limited per device
+and per person.
+
+A PIN-based session can do the daily work its role allows. It can **never**
+perform a sensitive action without step-up.
+
+## Step-up for sensitive actions
+
+Sensitive actions ask for the password again and then do not ask again for 10
+minutes (B2). The minimum list:
+
+- deleting a guest, exporting guest data;
+- changing a user's role, inviting or deactivating a user;
+- trusting or untrusting a device, changing security settings;
+- adding or changing integration credentials (POS, external data);
+- Guestit Admin actions: creating or deleting an organisation, verifying an
+  external restaurant link, converting a trial.
+
+`POST /auth/step-up {password}` marks the session as recently confirmed. A
+second factor for Guestit Admin and support accounts is recommended but not
+decided (register DR-17).
+
 ## Account management
 
-- **Invite:** `user.manage` invites by email with a role and scope; the
-  invitation is single-use and expires after 7 days.
-- **Remove/deactivate:** revoke the membership (`revoked_at`) and revoke that
-  user's active sessions for that organisation. The user continues to exist
-  for other organisations.
-- **Email change:** confirmation on both the old and the new address; sessions
-  remain, tokens expire.
-- **Account recovery:** there is no password, so recovery equals access to the
-  mailbox. If someone loses that, an administrator changes the email address
-  (audited). For the last administrator of an organisation: support with a
-  four-eyes procedure.
-- **Suspicious sign-in:** new device or new country → email notification and
-  an extra code confirmation; too many failed attempts → temporary block.
+- **Invite:** a user with `user.manage` invites by email with a role and scope.
+  The invitation link is single-use, expires after 7 days, and lets the invitee
+  set their password.
+- **Remove or deactivate:** revoke the membership (`revoked_at`) and that user's
+  sessions for the organisation. The user continues to exist for other
+  organisations.
+- **Email verification:** a new address is confirmed by a single-use link before
+  it is used to sign in; self-registration (FEAT-002) starts the trial only
+  after this confirmation.
+- **Password reset:** "forgot password" sends a single-use link (token stored
+  hashed, valid 30 minutes). The answer is identical for known and unknown
+  addresses. A reset revokes all sessions and all PIN-based sessions of that
+  user.
+- **Email change:** password step-up, then confirmation on both the old and the
+  new address.
+- **Last administrator** of an organisation who loses access: Guestit support
+  with a four-eyes procedure, audited.
+- **Suspicious sign-in:** too many failed attempts → temporary lock and an email
+  to the owner of the address.
 
 ## Audit
-`auth.login`, `auth.login_failed`, `auth.logout`, `auth.session_revoked`,
-`auth.invite_sent`, `auth.invite_accepted`, `auth.membership_revoked`,
-`auth.email_changed`, `auth.role_changed`. Never log tokens or codes.
 
-## What Reservations uses from this
-Only `GET /me` (identity, memberships, permissions) and the session cookie.
-Reservations contains no sign-in logic of its own.
+`auth.login`, `auth.login_failed`, `auth.logout`, `auth.session_revoked`,
+`auth.pin_set`, `auth.pin_switch`, `auth.pin_failed`, `auth.pin_locked`,
+`auth.device_trusted`, `auth.device_untrusted`, `auth.step_up`,
+`auth.password_changed`, `auth.password_reset_requested`,
+`auth.password_reset_completed`, `auth.invite_sent`, `auth.invite_accepted`,
+`auth.membership_revoked`, `auth.email_changed`, `auth.role_changed`. Never log
+passwords, PINs, tokens or codes.
+
+## Endpoints
+
+`POST /auth/login` · `POST /auth/logout` · `GET /auth/sessions` ·
+`DELETE /auth/sessions/{id}` · `POST /auth/password/forgot` ·
+`POST /auth/password/reset` · `PUT /auth/password` · `PUT /auth/pin` ·
+`POST /auth/devices` · `DELETE /auth/devices/{id}` · `GET /auth/devices/{id}/staff` ·
+`POST /auth/pin-switch` · `POST /auth/step-up` · `POST /auth/email/verify` ·
+`GET /me`. Contracts: `../api/API-CONTRACT.md`; build: block B05.

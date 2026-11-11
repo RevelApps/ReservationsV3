@@ -1,15 +1,28 @@
 # API contract
 
-REST over HTTPS, JSON. All routes are location-scoped unless stated
-otherwise. Functional rules: `../product/PRODUCT-DECISIONS.md`. The frontend
-in this repository consumes exactly this contract; nothing is validated only
-client-side.
+Version 2.0 (2026-11-11). REST over HTTPS, JSON, served by the NestJS API. All
+routes are location-scoped unless stated otherwise. Functional rules:
+`../product/PRODUCT-DECISIONS.md`. The frontend in this repository consumes
+exactly this contract; nothing is validated only client-side.
+
+**Source of truth (T3):** the Zod schemas in `packages/contracts` are written
+**before** the code of each block; the OpenAPI document and the typed frontend
+client are generated from them, and CI fails when the implementation and the
+generated contract differ. This page is the human-readable overview: route
+groups, rules and the two central requests. Final paths and payloads are fixed
+in the contract package during each block's schema design and review; where
+they differ from this page, the reviewed contract wins and this page is
+updated in the same pull request. Every mutation defines authentication, scope,
+permission, idempotency, error responses, transaction boundary and audit.
+Validation never replaces authorization or business rules.
 
 ## Common
 
-- **Authentication:** session cookie (httpOnly, SameSite=Lax, Secure) for the
-  apps; `Authorization: Bearer` for machine-to-machine. Public widget: no
-  session, but location scope in the path and rate limiting.
+- **Authentication:** opaque session cookie (HttpOnly, SameSite=Lax, Secure)
+  plus a CSRF token header on every state-changing request for the apps;
+  per-connection credentials or signatures for POS events and provider
+  webhooks. Public booking pages: no session, location scope by public slug,
+  rate limiting and adaptive captcha (B10).
 - **Authorization:** every route names the required permission and scope
   (`../security/AUTHORIZATION-MATRIX.md`). The server always checks for
   itself.
@@ -42,10 +55,23 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | Method | Route | Auth | Permission / scope | Purpose |
 |---|---|---|---|---|
 | GET | `/me` | session | — | profile, memberships, effective permissions |
-| POST | `/auth/request-link` | none | rate limited | request a magic link or OTP |
-| POST | `/auth/verify` | none | rate limited | exchange token/OTP for a session |
+| POST | `/auth/login` | none | rate limited | email + password → session |
 | POST | `/auth/logout` | session | — | revoke the session |
-| GET | `/auth/sessions` · DELETE `/auth/sessions/:id` | session | own | list and revoke devices |
+| GET | `/auth/sessions` · DELETE `/auth/sessions/:id` | session | own | list and revoke sessions |
+| POST | `/auth/password/forgot` · `/auth/password/reset` · PUT `/auth/password` | none / token / session + step-up | rate limited | password reset and change |
+| POST | `/auth/email/verify` | token | — | confirm an email address |
+| PUT | `/auth/pin` | session (password) | own | set or change the personal PIN |
+| POST | `/auth/devices` · DELETE `/auth/devices/:id` | session + step-up | `device.trust` | trust or untrust a shared device |
+| GET | `/auth/devices/:id/staff` | trusted device | — | people who may PIN-switch on this device |
+| POST | `/auth/pin-switch` | trusted device | rate limited | switch user with a PIN |
+| POST | `/auth/step-up` | session | own | re-confirm the password for sensitive actions |
+| POST | `/onboarding/registrations` · POST `/onboarding/registrations/:id/verify` | none | rate limited, captcha | self-registration (FEAT-002) |
+| GET/POST | `/admin/organisations` · POST `/admin/organisations/:o/convert` | session + step-up | `organisation.create`, `trial.convert` | Guestit Admin console |
+| GET/POST | `/admin/external-links` · POST `/admin/external-links/:id/verify` | session + step-up | `external_link.verify` | link a location to its third-party record |
+| GET/POST | `/…/:l/pos-connections` · DELETE `/…/pos-connections/:id` | session + step-up | `integration.manage` | connect a POS (T9) |
+| POST | `/integrations/pos/:connectionId/events` | connection credential or signature | — | inbound POS walk-in events (idempotent on event id) |
+| POST | `/integrations/messaging/:provider/webhook` | provider signature | — | email and SMS delivery events |
+| GET | `/public/book/:slug` · `/public/book/:slug/availability` · POST `/public/book/:slug/holds` · POST `/public/book/:slug/reservations` | none | rate limited, captcha when suspicious | public booking pages (B17) |
 | GET | `/orgs/:o/locations` | session | `location.read` (org) | locations the user may access |
 | GET/PUT | `/orgs/:o/settings` | session | `settings.modify` (org) | HQ defaults |
 | GET/PUT | `/…/locations/:l/settings` | session | `settings.modify` | local override |
@@ -57,7 +83,9 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | GET | `/…/:l/reservations/:id` | session | `reservation.read` | detail + conflicts |
 | PATCH | `/…/:l/reservations/:id` | session | `reservation.modify` (+ `.overbook` on override, `table.assign` on table change) | recomputes everything |
 | POST | `/…/:l/reservations/:id/cancel` | session | `reservation.cancel` | idempotent |
-| POST | `/…/:l/reservations/:id/visit` | session | `reservation.modify` | visit status |
+| POST | `/…/:l/reservations/:id/visit` | session | `reservation.service` | visit status: arrived, seated, done (Floor Staff may) |
+| POST | `/…/:l/reservations/:id/redemptions` | session | `reservation.service` | record a reward as used (FEAT-007) |
+| POST | `/…/:l/holds` · DELETE `/…/:l/holds/:id` | session | `reservation.create` | short-lived hold while booking (T11) |
 | GET/POST | `/…/:l/waitlist` · POST `/…/waitlist/:id/offer` · `/answer` | session | `reservation.create` | waitlist |
 | CRUD | `/…/:l/zones`, `/tables`, `/table-combinations` | session | `settings.modify` | floor |
 | CRUD | `/…/:l/services`, `/service-exceptions` | session | `settings.modify` | services and channel policy |
@@ -65,6 +93,7 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | GET | `/…/:l/reports/*` · `?scope=org` | session | `report.read` | reporting |
 | POST | `/…/:l/imports` · GET `/imports/:id` · POST `/imports/:id/map|validate|dry-run|commit|rollback` | session | `import.execute` | see `../ai/IMPORT-PIPELINE.md` |
 | GET | `/orgs/:o/audit?entity&actor&from&to` | session | `audit.read` | audit log |
+| GET/POST/PATCH | `/orgs/:o/reservations` (with `locationId`) | session | `reservation.group_manage` (org) | HQ actions across locations (B8) |
 | POST | `/…/:l/imports` | session | `import.execute` | upload a file; starts the job |
 | POST | `/…/:l/imports/:id/analyze` | session | `import.execute` | source analysis + schema discovery |
 | POST | `/…/:l/imports/:id/map` | session | `import.execute` | record the AI mapping proposal or a manual mapping |
@@ -78,7 +107,7 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | GET | `/…/:l/assignments/recommendations?businessDate` | session | `table.assign` | recommendations with explanation |
 | POST | `/…/:l/assignments/:id/apply` · `/lock` · `/unlock` | session | `table.assign`, `table.lock` | apply, lock, unlock |
 | GET | `/…/:l/assignments/:id/explain` | session | `reservation.read` | candidates, discard reasons, score components |
-| GET/PUT | `/…/:l/optimizer/config` | session | `optimizer.configure` | weights, cutoff, mode |
+| GET/PUT | `/…/:l/optimizer/config` | session | `optimizer.configure` | weights and cutoff; suggestions always need staff confirmation (B11) |
 | GET | `/…/:l/optimizer/decisions?from&to` | session | `audit.read` | decision log |
 | GET | `/…/:l/predictions?kind&date` | session | `prediction.read` | duration, demand, no-show (advisory) |
 | GET | `/manage/:token` · POST `/manage/:token/cancel` | token | — | guest self-service |
@@ -88,7 +117,8 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 
 **Request**
 ```json
-{ "requestId":"01J9…", "date":"2026-09-26", "time":"00:30", "partySize":4,
+{ "requestId":"01J9…", "date":"2026-09-26", "time":"00:30", "occurrence":null, "partySize":4,
+  "holdId":null, "language":"nl", "reservationTypeId":null, "occasion":null,
   "seat": {"type":"table","id":"tbl_…"} ,
   "guest": {"name":"…","email":"…","phone":"…","marketingConsent":false},
   "note":"…", "tags":["birthday"], "offerId":null,
@@ -102,9 +132,15 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
   "visitStatus":"expected", "version":1, "manageUrl":"…" } }
 ```
 
+Local date and time are interpreted in the location's IANA zone (ADR 0016): a
+non-existent time returns `422 nonexistent-local-time`; an ambiguous time
+without `occurrence` (`first|second`) returns `422 ambiguous-local-time` with
+both options. A `holdId` is consumed atomically; an expired hold returns
+`409 HOLD_EXPIRED` with fresh offers.
+
 **Errors:** `422` with validation codes · `409 CAPACITY_CHANGED` when
-capacity disappeared between looking and writing · `403` without permission ·
-`404` for a location or table outside the scope.
+capacity disappeared between looking and writing · `409 HOLD_EXPIRED` · `403`
+without permission · `404` for a location or table outside the scope.
 **Override:** only `outside-service`, `arrival-cap` and `service-cap` are
 overridable, with `reservation.overbook` and a mandatory reason; table and
 zone limits never.
@@ -145,5 +181,22 @@ can redraw. A refused change leaves the reservation entirely intact
   `plan`/`recommendations` return `503 OPTIMIZER_UNAVAILABLE`; the UI shows
   ordinary manual assignment (`../architecture/ARCHITECTURE.md` §Failure
   modes).
+- `apply` is always a staff action: the optimizer never applies a plan by
+  itself, and a confirmed assignment is never moved silently (B11).
 - New conflict codes: `ASSIGNMENT_LOCKED`, `DUPLICATE_IMPORT`,
   `OPTIMIZER_UNAVAILABLE`, `MERGE_CONFIDENCE_TOO_LOW`.
+
+## Integration endpoints — behaviour (ADR 0015)
+
+- **Inbound only.** No endpoint writes to the third-party .NET system or to a
+  POS. Provider fields are mapped to internal models inside the adapter.
+- **POS events:** authenticated per connection; replay-safe on
+  `(connectionId, externalEventId)`; a walk-in event creates a local walk-in
+  reservation (`source=walkin`, `sourceDetail=pos`); malformed or unknown events
+  are rejected and logged. Event payloads are unverified (register DR-03): until
+  verified in a sandbox, the endpoint stays disabled in production.
+- **Messaging webhooks:** provider signature checked; idempotent on the
+  provider's event id; update delivery status and the SMS usage ledger only.
+- **External restaurant data:** fetched by the worker on a schedule; there is no
+  inbound endpoint from the third-party system unless its documentation offers
+  notifications (register DR-02).

@@ -16,6 +16,8 @@ The rule: **the client looks, the server decides** (PRODUCT-DECISIONS §8).
 | C7 | Stale frontend data (table now taken) | the server re-checks; the UI refetches after `409` | clear message, no silent overwrite |
 | C8 | Auto checkout runs twice | status check inside the job, idempotent | one status change, one audit record |
 | C9 | Configuration changes mid-booking flow | the server computes with the current configuration | validation error with explanation, no silent adjustment |
+| C10 | A guest holds a slot while filling in details, and the hold expires | server-controlled short-lived hold with an expiry; confirmation re-validates inside the transaction; an expired hold is released automatically (T11) | the guest is told the time is no longer held and gets fresh offers |
+| C11 | A POS walk-in event or provider webhook is delivered twice | unique `(connection_id, external_event_id)`; replay returns the first result | one walk-in, one delivery update |
 
 ## Which mechanism where
 
@@ -28,6 +30,7 @@ The rule: **the client looks, the server decides** (PRODUCT-DECISIONS §8).
 | Unique constraint on `(location_id, request_id)` | idempotency |
 | Optimistic locking (`version`) | every `PATCH` |
 | Unique constraint on `(provider, provider_ref)` | webhooks |
+| Hold row with `expires_at`, claimed and released inside the capacity transaction | holds (T11); durations and release rules: register DR-04 |
 
 ## Idempotency contract
 
@@ -55,14 +58,25 @@ the first writer wins, the second gets a conflict code) and §8 (idempotency).
 
 ## Time and businessDate
 
-See `../product/PRODUCT-DECISIONS.md` §5 for the rules and ADR 0007 for the
-decision. Additionally for production:
+See `../product/PRODUCT-DECISIONS.md` §5 for the rules, ADR 0007 for the
+business date and ADR 0016 for storage and DST (decision T10):
 
-- Storage: the location's local date and time **plus** its timezone; the UTC
-  time as a derived column for sorting and reporting.
+- Storage: an unambiguous **UTC instant**, the location's **local business
+  date** and its **IANA time zone**; the local wall-clock time is derived for
+  display. Server-local time is never used for restaurant logic.
 - `businessDate` is determined by the service, not by the calendar date.
-- DST: the server computes service boundaries per day in the location
-  timezone; a service crossing the transition is an hour longer or shorter. A
-  local time that occurs twice resolves to the **first** occurrence (decision
-  D4 if the client wants otherwise).
+- DST: the server computes service boundaries per day in the location time zone;
+  a service crossing the change is an hour longer or shorter. A local time that
+  **does not exist** is rejected; a local time that **occurs twice** needs an
+  explicit choice of occurrence.
 - Opening hours and booking windows are always local time.
+
+## Holds (T11)
+
+The server is the only authority for bookable offers. When capacity must be
+reserved while a guest or staff member completes a booking, the server creates a
+**short-lived hold** with an expiry. Confirmation consumes the hold atomically
+inside the capacity transaction and re-validates everything; expired holds are
+released automatically by a job. Pending requests (status `request`) count toward
+capacity and caps (B14). The exact durations and release rules are open
+(register DR-04) and must be approved before block B12 closes.

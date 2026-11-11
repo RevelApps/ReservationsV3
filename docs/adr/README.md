@@ -26,10 +26,18 @@ consequences for other modules.
 
 | ADR | Title | Status |
 |---|---|---|
-| 0001 | Reservations uses the Guestit Identity layer | Accepted |
+| 0001 | Reservations uses the Guestit Identity layer | Superseded by 0013 |
 | 0002 | Tenant isolation with three locks | Accepted |
 | 0003 | Shared lock domain for overlapping services | Accepted |
 | 0004 | TableAssignment is the single source for table assignment | Accepted |
 | 0005 | AI interprets, deterministic code writes | Accepted |
 | 0006 | Version-safe import rollback | Accepted |
-| 0007 | Local time plus timezone as storage, businessDate derived | Accepted |
+| 0007 | Local time plus timezone as storage, businessDate derived | Accepted, amended by 0016 |
+| 0008 | Booking Experience cap enforcement (FEAT-007) | to be written in block B32 |
+| 0009, 0010 | POS event feed and module clients (FEAT-008) | deferred with the POS-facing API (post-launch) |
+| 0011 | Google adapter as an integration module (FEAT-009) | to be written in block B33 |
+| 0012 | Public widget domain and slug (FEAT-009) | to be written in block B17 |
+| 0013 | Standalone application with its own identity | Accepted |
+| 0014 | Technology stack | Accepted |
+| 0015 | Inbound-only integration adapters | Accepted |
+| 0016 | Time model: UTC instants, local business date, IANA zone | Accepted |

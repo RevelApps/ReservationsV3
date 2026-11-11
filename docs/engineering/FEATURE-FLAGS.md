@@ -19,9 +19,11 @@ Flags exist for controlled rollout, not for permanent postponement.
 | Flag | Purpose | Default | Remove when |
 |---|---|---|---|
 | `reservations.optimizer.recommendations` | enable the optimizer per location | off | after baseline measurement and sign-off per location |
-| `reservations.optimizer.auto_replan` | automatic replanning before cutoff | off | only after demonstrated trust; decision D13 |
 | `reservations.import.ai_mapping` | AI mapping during import | on | stays; kill switch for provider problems |
-| `reservations.import.pii_sharing` | full PII to the AI provider | off | decision D12 |
+| `reservations.import.pii_sharing` | full personal values to the AI provider, as a requested exception per organisation | off | decision B12 |
+| `reservations.sms` | SMS to guests for a location | off | stays; per-restaurant setting (B18) |
+| `reservations.pos_walkins` | import POS walk-in events for a location | off | after the provider is verified (register DR-03) |
+| `reservations.external_data` | import from the third-party restaurant API | off | after the API is verified (register DR-02) |
 | `reservations.predictions` | show predictions | off | after calibration per location |
 
 ## Rules

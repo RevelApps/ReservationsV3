@@ -180,9 +180,10 @@ On top of `IMPORT-PIPELINE.md` §Security:
   validated afterwards anyway, so a successful injection yields at most a
   rejected mapping.
 - **Data minimisation:** the model receives column names, types and **masked**
-  sample values (email → `j***@g***.com`, phone → last two digits). Full PII
-  never goes to an external provider unless the customer explicitly consents;
-  off by default (D12).
+  sample values (email → `j***@g***.com`, phone → last two digits). Personal identifiers are
+  **masked before every external AI call** (decision B12); full values go to a
+  provider only as an explicitly requested exception per organisation, off by
+  default.
 - **Provider retention:** use only providers with zero retention or a
   processor agreement; record which model, which version and which region.
 - **File safety:** allowed formats only, size and content checks, formula
@@ -191,7 +192,7 @@ On top of `IMPORT-PIPELINE.md` §Security:
   within one organisation and location; an import job can never write to
   another tenant.
 - **Dietary and allergy data** are special category personal data: import only
-  with explicit opt-in per job (open decision D9).
+  with explicit authorisation per job and a lawful basis (decision B12).
 
 ## 10. Safety net for the job
 

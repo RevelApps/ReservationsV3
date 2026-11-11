@@ -1,19 +1,35 @@
 # GUESTIT — Implementation Master Specification
 
-**Status:** Planning decisions B1–B22 and T1–T17 confirmed (39/39).  
+**Status:** Planning decisions B1–B22 and T1–T17 confirmed (39/39). **Version 1.1** (2026-11-11): four product-owner clarifications applied; see §0.  
 **Audience:** Product owner, engineering team, Claude Code.  
 **Purpose:** Authoritative implementation brief for Guestit Reservations.  
 **Important:** An approved planning decision does **not** mean every provider, endpoint, schema, workflow or UI detail has been verified. See the decision register. Do not invent missing requirements.
 
+**Naming:** in this file B1–B22 are *business decisions* and T1–T17 *technical decisions*. Build blocks are written with two digits and the word "block" (block B01–B36, `docs/implementation/BUILD-PLAN.md`). The live register is `docs/decisions/DECISION-REGISTER.md`.
+
+## 0. Change log
+
+**Version 1.1 — 2026-11-11.** The product owner answered four questions about places where version 1.0 contradicted the approved specifications. Applied:
+
+| # | Topic | Version 1.0 said | Version 1.1 (product owner, 2026-11-11) |
+|---|---|---|---|
+| 1 | Documentation (T16) | this file is the single document for Claude Code | this file is the **authoritative decision record on top** of a full documentation package (docs, build plan, feature specifications, website, handover files), which is updated to match it |
+| 2 | POS scope (B16) | POS → Guestit read-only | unchanged for V1 (walk-ins in, nothing written to the POS); in addition, the **POS-facing API of FEAT-008** (POS reads reservations and applies rewards through Guestit) is explicitly **post-launch**, until the POS supplier commits to building its side |
+| 3 | Reservation email (B13) | "Staff can manually enter a guest name for reservation email" | the **reservation type's name** (no colour) appears in the confirmation email and on the guest's manage page; guest names work as before |
+| 4 | Large groups (B14) | "no special large-group workflow in V1" | the approved large-party **booking request (RES-014) stays**; large-group requests only receive **no Booking Experience offers** |
+
+Also corrected, as consequences of the four answers and of the source review: "loyalty" in version 1.0 means the **rewards of Booking Experiences (FEAT-007)** with their redemption history — FEAT-007 states explicitly that it is not a loyalty or points system, so there are no loyalty accounts in V1 (register DR-20); DR-10 and DR-15 were checked against the source documents (§12). Interpretations that still need confirmation are listed in the register as DR-16 to DR-21.
+
 ## 1. Product vision and system boundaries
 
-Guestit is a multi-tenant restaurant reservation and guest-management platform with public booking experiences, restaurant staff interfaces, cross-location/group administration, reservations and capacity management, optional loyalty/rewards, notification delivery, reporting, external restaurant-data imports and POS integrations.
+Guestit is a multi-tenant restaurant reservation and guest-management platform with public booking experiences, restaurant staff interfaces, cross-location/group administration, reservations and capacity management, optional Booking Experience rewards, notification delivery, reporting, external restaurant-data imports and POS integrations.
 
 ### Ownership boundaries
 
 - **Guestit is authoritative for:** restaurant-configured hours, services/experiences, tables, zones, capacity, guests, reservations, restaurant staff and staff permissions.
 - **External .NET restaurant API → Guestit, one-way:** restaurant reference data, product catalog and revenue; an administrator verifies and links external restaurant records. Provider schema and operations remain unverified.
-- **POS → Guestit, read-only:** import POS-originated walk-in events (polling or authenticated webhooks) and create local Guestit walk-in records, without writing to POS. Actual POS support for required event data is unverified.
+- **POS → Guestit, read-only:** import POS-originated walk-in events (polling or authenticated webhooks) and create local Guestit walk-in records, without writing to POS. Actual POS support for required event data is unverified. The POS-facing API of FEAT-008 (the POS reading reservations and applying rewards through Guestit) is **post-launch**, until the POS supplier commits; Guestit never builds POS-side functionality.
+- **Rewards:** Booking Experience rewards (FEAT-007) are recorded by staff in Guestit, as redemption records. No loyalty accounts or points in V1.
 - **Payments:** deposit-capable data architecture in V1; actual online deposit collection, refunds and reconciliation follow after initial launch.
 
 ## 2. Non-negotiable implementation principles
@@ -66,16 +82,16 @@ Restaurant-configurable controlled overbooking margins. Suggested table assignme
 Import allergy/dietary data only with explicit authorization and a lawful basis. Cross-restaurant AI learning from appropriately anonymized data is **opt-in, off by default**. Mask personal identifiers before external AI calls; apply GDPR safeguards.
 
 ### B13 — Reservation information, attachments and invoices
-Staff can manually enter a guest name for reservation email. Reservation types are configured per location. Include a free-text **Occasion** field and display it in relevant reservation views. Authorized staff may upload reservation attachments, subject to **10 MB/file, 10 files/reservation and 2 GB/location**; ensure validation, malware scanning and tenant isolation. HQ invoice visibility follows its reservation access. Remember company invoice details per organization. Exact file types and invoice-specific UI details need implementation definition.
+The reservation type's name (not its colour) appears in the confirmation email and on the guest's manage page. Reservation types are configured per location. Include a free-text **Occasion** field and display it in relevant reservation views. Authorized staff may upload reservation attachments, subject to **10 MB/file, 10 files/reservation and 2 GB/location**; ensure validation, malware scanning and tenant isolation. HQ invoice visibility follows its reservation access. Remember company invoice details per organization. Exact file types and invoice-specific UI details need implementation definition.
 
 ### B14 — Booking Experiences and promotional rules
-Experience/campaign limits include **daily caps and campaign-wide caps**. Staff decide whether promotional rewards survive reservation changes, with a warning. **Guestit widget only** for V1; no native Google/TheFork booking flows in V1. No special large-group workflow or HQ experience templates in V1. Campaigns remain inactive until configured and published. Pending requests count toward capacity; precise hold expiry/release rules need formalization consistent with T11.
+Experience/campaign limits include **daily caps and campaign-wide caps**. Staff decide whether promotional rewards survive reservation changes, with a warning. **Guestit widget only** for V1; no native Google/TheFork booking flows in V1. Large-group requests receive no Booking Experience offers, and there are no HQ experience templates in V1; the approved large-party booking request (RES-014) remains in V1. Campaigns remain inactive until configured and published. Pending requests count toward capacity; precise hold expiry/release rules need formalization consistent with T11.
 
 ### B15 — V1 scope boundaries
 V1 includes staff PIN switching and cross-location bookings. Defer recurring reservations, the two-calendar-day overnight grid, automatic replanning following settings changes and named import adapters. Preserve B6/B8 commitments. **Clarify** B8/B15 definition of cross-location booking before building a unified search experience.
 
 ### B16 — POS and loyalty
-POS integration reads provider data but **does not write to POS**. Import POS-originated walk-ins into Guestit where provider capabilities allow. Loyalty party size is based on current party size and must never fall below the count of already redeemed rewards. Additional POS brands follow later. Require authentication, idempotency and offline/retry handling. T9 resolves the read-only versus walk-in distinction by creating Guestit-local records from incoming POS data, not pushing records to POS.
+POS integration reads provider data but **does not write to POS**. Import POS-originated walk-ins into Guestit where provider capabilities allow. The POS-facing API of FEAT-008 (reservations and rewards offered to the POS) is post-launch, until the POS supplier commits. Per-person reward quantities follow the current party size and must never fall below the count of already redeemed rewards. Additional POS brands follow later. Require authentication, idempotency and offline/retry handling. T9 resolves the read-only versus walk-in distinction by creating Guestit-local records from incoming POS data, not pushing records to POS.
 
 ### B17 — Public URL and Google partner exploration
 Proposed public URL: `https://reserve.guestit.com/book/restaurant-name`, using internationally readable slugs. Start investigating Google booking partner application and requirements during development. **Do not claim** domain ownership, partner acceptance or a working Google integration without verification.
@@ -155,7 +171,7 @@ Docker images and GitHub Actions CI/CD, isolated staging, approved production pr
 Separate transactional email and SMS providers behind NestJS adapters, selected only after EU/GDPR, pricing and capability review. pg-boss scheduling/retries, authenticated provider delivery webhooks, verified sending domain, consent/opt-out compliance and secure credentials. Email default on; SMS per-restaurant default off. Record provider message IDs, segments and actual billable usage for monthly manual-invoice reports. Notification failure never rolls back reservations.
 
 ### T16 — Final documentation
-**This file** is the single comprehensive master Markdown document for Claude Code. Include approved business/technical decisions, architecture, implementation phases, acceptance criteria, tests and an explicit unresolved decision/dependency register. Clearly label approved, deferred, pending verification and unresolved requirements. Do not fabricate details.
+**This file** is the authoritative master document for Claude Code: approved business/technical decisions, architecture, implementation phases, acceptance criteria, tests and the unresolved decision/dependency register. The full v2.0 documentation package (docs, build plan, feature specifications, website, handover files) is updated to match it; where a document conflicts with this file, this file wins and the conflict is logged in the register. Clearly label approved, deferred, pending verification and unresolved requirements. Do not fabricate details.
 
 ### T17 — Production localization
 Stop standalone English-to-Dutch translation of the existing prototype. Implement production Dutch/English i18n from the first frontend block with translation keys, pluralization, locale-aware date/time/currency formatting, translated validation, language switching and localized server notifications. **Dutch default** for restaurant-facing UI, English selectable; public booking respects guest preference/browser language. Do not lose unsaved form state when switching languages.
@@ -176,7 +192,7 @@ NestJS API (authentication, authorization, tenant context)
   ├── Guests and consent/privacy
   ├── Reservation lifecycle and availability engine
   ├── Tables, zones, hours, services and experiences
-  ├── Loyalty/rewards
+  ├── Booking Experiences and rewards
   ├── Notifications, invoices and reporting
   ├── File metadata and authorized access
   ├── External .NET API adapter (inbound only)
@@ -206,7 +222,7 @@ Design relational entities and migrations incrementally; these are **candidate c
 - Guests, guest identifiers/contact preferences, consent events, privacy retention and anonymization state.
 - Tables, zones, table capacity, opening hours, exceptions, services and experience campaigns.
 - Reservations, status history, parties, occasions, reservation types, table assignments, pending requests and capacity holds.
-- Loyalty accounts, rewards and redemption history; enforce B16 redeemed-count floor.
+- Booking Experience rewards and redemption history (FEAT-007); enforce the B16 redeemed-count floor. No loyalty accounts or points in V1.
 - Reservation attachments, scan state, object keys, quotas and access/audit records.
 - Notification templates, notification intents/jobs, provider message IDs, delivery events and SMS usage ledger.
 - External restaurant links, source snapshots, catalog/revenue imports, sync checkpoints, errors and idempotency keys.
@@ -242,8 +258,8 @@ Restaurant configures zones, tables, hours, exceptions and controlled overbookin
 ### 7.5 Group/HQ workflows
 Authorized HQ users can act across the group's locations with audit logs. Public pages can link guests to sibling locations. **Do not implement unified cross-location availability/search until the B8/B15 scope conflict is explicitly resolved.**
 
-### 7.6 Experiences and loyalty
-Experience campaigns require explicit configuration/publication and enforce both daily and campaign caps. Staff control reward preservation after booking changes with warnings. Loyalty party size cannot be less than already redeemed reward count. No dedicated large-group workflow in V1.
+### 7.6 Experiences and rewards
+Experience campaigns require explicit configuration/publication and enforce both daily and campaign caps. Staff control reward preservation after booking changes with warnings. Per-person reward quantities cannot fall below the count of already redeemed rewards. Large-party booking requests (RES-014) remain; they receive no experience offers.
 
 ### 7.7 Files and invoice context
 Authorized staff attach reservation files; quarantine, scan and authorize downloads. HQ invoice access follows reservation access. Store reusable company invoice details per organization. Avoid assuming tax rates, invoice provider, statutory format or payment implementation not confirmed by requirements.
@@ -280,42 +296,49 @@ These phases are an **implementation recommendation**, not additional product de
 - **Gate:** no unapproved assumptions about blocked features.
 
 ### Phase 1 — Foundation (human review #1)
+*Build plan v2.0: blocks B01–B07 and B16.*
 - npm workspaces; React/Vite web, NestJS API, shared Zod/OpenAPI, dbmate/Kysely, PostgreSQL and CI.
 - Tenant/location/group foundations, role model, server sessions and secure staff authentication.
 - Dutch/English i18n infrastructure, Docker staging baseline, structured logging and health checks.
 - **Acceptance:** clean setup, migration reproducibility, tenant-isolation tests, auth/PIN tests, language switching, CI passing.
 
 ### Phase 2 — Reservation engine (human review #2)
+*Build plan v2.0: blocks B08–B15.*
 - Hours/exceptions, tables/zones/capacity, reservation statuses, UTC/local-time model, offers and transaction-safe booking.
 - Holds/expiry, controlled overbooking, staff table assignment confirmation, pending requests and lifecycle audit.
 - **Acceptance:** no double booking under simultaneous requests, valid DST behavior, correct capacity across channels, holds expire/release safely, role checks enforced.
 
 ### Phase 3 — Guest booking and restaurant workspace (human review #3)
+*Build plan v2.0: blocks B17, B18, B22, B27, B29, B28.*
 - Public widget and restaurant booking page; staff reservation grid/workflows; guest details and occasions.
 - Reservation types, check-in/seating, cancellation/rescheduling policy implementation from confirmed product rules, multilingual notifications.
 - Group/HQ authorized actions within approved cross-location scope; trial and self-registration when core is stable.
 - **Acceptance:** Playwright booking lifecycle, role/tenant isolation, Dutch/English flows, trial transitions and notification non-blocking behavior.
 
-### Phase 4 — Experiences, loyalty, attachments and reporting
-- Campaign publication, daily/campaign caps, reward-change decisions, loyalty constraints.
+### Phase 4 — Experiences, rewards, attachments, optimization and reporting
+*Build plan v2.0: blocks B19–B21, B30–B33.*
+- Campaign publication, daily/campaign caps, reward-change decisions, the redeemed-count floor for rewards.
 - Secure file uploads/quarantine/scanning, organization invoice details and authorized HQ visibility.
 - Reporting foundation and deposit-ready schema without live deposit processing.
 - **Acceptance:** campaign caps enforce correctly, loyalty redemption floor holds, infected/unscanned files never downloadable, file quotas and retention tested.
 
 ### Phase 5 — External integrations (human review #4)
+*Build plan v2.0: blocks B34–B36, B23–B25.*
 - External .NET API adapter and admin-verified restaurant links, normalized catalog/revenue imports.
 - POS connection onboarding (hybrid), provider adapters and inbound walk-in creation only where event capabilities are confirmed.
 - Provider delivery webhooks, SMS usage reconciliation, integration retries and dashboards.
 - **Acceptance:** contract/sandbox tests against verified providers, idempotent replay, no cross-tenant import, no unauthorized POS writes, observable failures.
 
 ### Phase 6 — Hardening and launch (human review #5)
+*Build plan v2.0: block B26.*
 - Security review, GDPR/provider verification, monitoring alert tests, performance/load and concurrency tests.
 - Staging-to-production promotion, rollback rehearsal, database/file restore drill, runbooks and incident process.
 - **Acceptance:** all critical tests pass, open blockers explicitly approved or deferred, backup restoration demonstrated, launch checklist signed off.
 
 ### Post-launch
 - Live deposit collection/refunds/reconciliation.
-- Deferred recurring bookings, overnight two-day grid, automatic replanning, additional named import adapters/POS brands and any separately approved Google/TheFork native integration.
+- POS-facing API of FEAT-008 (reservations and rewards offered to the POS), once the POS supplier commits.
+- Deferred recurring bookings, overnight two-day grid, automatic replanning, additional named import adapters/POS brands and any separately approved Google/TheFork native integration (FEAT-009 phases 2–3 once Google accepts Guestit as a partner).
 
 ## 11. Testing and acceptance matrix
 
@@ -327,7 +350,7 @@ These phases are an **implementation recommendation**, not additional product de
 | Time | Amsterdam spring/fall DST, ambiguous/nonexistent local time, UTC conversion, cross-location calendar |
 | Booking lifecycle | Create, check-in, seat, modify/cancel as authorized, audit records, notification failure isolation |
 | Campaigns | Daily and overall caps, publication state, reward-retention warning |
-| Loyalty | Party-size floor relative to redeemed reward count |
+| Rewards | Party-size floor relative to redeemed reward count |
 | Files | 10 MB/file, 10 files/reservation, 2 GB/location, quarantine, scan fail-closed, download permissions |
 | Integrations | Credential handling, tenant linking, mapping, replay/idempotency, retries, malformed event rejection |
 | Notifications | Localized templates, retries, provider webhook authenticity, SMS segment usage, booking persists on send failure |
@@ -349,18 +372,19 @@ These phases are an **implementation recommendation**, not additional product de
 | DR-07 | **PENDING VERIFICATION** | Managed PostgreSQL provider PITR capability, EU residency, RPO/RTO, object storage versioning and backup recovery. | Select vendors, document targets and perform restore drill. |
 | DR-08 | **PENDING VERIFICATION** | EU object storage, malware scanner and error-monitoring provider residency, terms and subprocessors. | Complete vendor/security review before production data. |
 | DR-09 | **PENDING LEGAL REVIEW** | GDPR 60-month retention/anonymization, expired-trial deletion, special-category allergy data and statutory invoice retention exceptions. | Legal review, privacy notices, consent and deletion/anonymization procedures. |
-| DR-10 | **UNRESOLVED DETAIL** | Complete reservation statuses, service durations, table combinability, role matrix beyond Floor Staff, cancellation/rescheduling rules and exact public/staff UI. | Derive from original approved feature documentation where available; seek explicit approval for gaps. |
+| DR-10 | **SOURCE-REVIEWED** | Complete reservation statuses, service durations, table combinability, role matrix beyond Floor Staff, cancellation/rescheduling rules and exact public/staff UI. | Checked 2026-11-11: specified in the approved v1.0 documents carried into v2.0 — statuses in `docs/database/DATA-MODEL.md`, durations SVC-007, combinations TABLE-003, roles `docs/security/AUTHORIZATION-MATRIX.md`, cancellation RES-004/RES-013, UI in the reference prototype. Gaps found while building are logged per block. |
 | DR-11 | **UNRESOLVED DETAIL** | Trial billing/conversion operational process and invoice-specific tax/numbering requirements. | Specify workflows before production billing features; B5 manual conversion remains authoritative. |
 | DR-12 | **DEFERRED** | Actual deposit payments, refunds and reconciliation. | Build deposit-ready boundaries only in V1; implement payments after launch. |
 | DR-13 | **DEFERRED** | Recurring bookings, overnight two-calendar-day grid, automatic replanning after settings changes, named import adapters, additional POS brands. | Keep future-ready data model where practical; do not implement as V1 deliverables. |
 | DR-14 | **DEFERRED** | Native Google/TheFork booking flows, dedicated large-group workflow and HQ campaign templates. | No V1 implementation absent a new approval. |
-| DR-15 | **PENDING SOURCE REVIEW** | Original detailed feature proposals and prototype screens are not reproduced in this decision record. | Review actual source artifacts before asserting complete field-by-field specifications or UI parity. |
+| DR-15 | **SOURCE-REVIEWED** | Original detailed feature proposals and prototype screens are not reproduced in this decision record. | Checked 2026-11-11: the feature specifications FEAT-002…FEAT-009 and the reference prototype are part of the v2.0 package, each with a v2.0 decision update at the top. Field-by-field detail lives there, not here. |
+| DR-16 … DR-21 | see register | Interpretations applied in v2.0 that need confirmation (process details of B21, second factor for Guestit Admin, PIN defaults, FEAT-007 "shown" counting, reward scope, prediction-driven overbooking). | `docs/decisions/DECISION-REGISTER.md`. |
 
 ## 13. Claude Code operating instructions
 
 Use this section as the working directive when handing the file to Claude Code.
 
-1. **Read this entire file first.** Treat B1–B22 and T1–T17 as approved. If other project documents conflict, apply B22 precedence and report the conflict.
+1. **Read this entire file first.** Treat B1–B22 and T1–T17 as approved. If other project documents conflict, apply B22 precedence and report the conflict. Then follow `CLAUDE.md` (working rules), `DEVELOPMENT-STATUS.md` (where work stands) and `docs/implementation/BUILD-PLAN.md` (blocks B01–B36).
 2. **Do not begin with a giant one-shot build.** Start with repository audit, available source/prototype inventory, unresolved dependency triage and a phase-by-phase execution plan.
 3. **Before implementing a phase**, identify required inputs, migrations, contracts, role checks, acceptance tests and unresolved blockers. Ask for approval if requirements are missing or high-risk/destructive operations are proposed.
 4. **Use the agreed stack:** React/Vite, NestJS, npm workspaces, Zod/OpenAPI, Kysely, dbmate, PostgreSQL, pg-boss, Vitest, Supertest, Testcontainers, Playwright, Docker/GitHub Actions.

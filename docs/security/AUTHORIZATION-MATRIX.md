@@ -1,5 +1,8 @@
 # Authorization matrix
 
+Version 2.0 (2026-11-11): adds the Floor Staff role (decision B3), explicit HQ
+cross-location rights (B8) and the Guestit Admin permissions (B4, B5, B6, T9).
+
 Authentication says **who** you are (`AUTHENTICATION.md`); authorization says
 **what** you may do. Permissions are capability-based; roles are bundles. The
 backend authorizes every action; hiding something in the frontend is never
@@ -18,13 +21,14 @@ sufficient.
 
 | Role | For whom | Scope | Core |
 |---|---|---|---|
+| `floor_staff` | waiters, floor team | own_location | check guests in, seat them, record rewards; **never** change or cancel a reservation (B3) |
 | `host` | host staff | own_location | run the day, not configure |
 | `reservation_manager` | shift lead | own_location | plus adjusting capacity and overbooking |
 | `location_manager` | location manager | own_location | plus settings, team, import |
-| `organisation_admin` | HQ administration | organisation | all locations, HQ configuration |
+| `organisation_admin` | HQ administration; the person who registers a restaurant (FEAT-002) | organisation | all locations, HQ configuration, cross-location reservations (B8) |
 | `read_only` | trainee, accountant | own_location or organisation | read only |
 | `support` | Guestit support | platform, temporary and audited | read plus limited assist actions |
-| `platform_admin` | Guestit internal | platform | everything, a strictly limited number of people |
+| `platform_admin` | Guestit Admin (internal) | platform | everything, a strictly limited number of people; the Guestit Admin console |
 
 An organisation may compose its own roles from the same permissions.
 
@@ -33,34 +37,56 @@ An organisation may compose its own roles from the same permissions.
 Legend: ● = allowed · ○ = not allowed · ◐ = allowed with a reason (audit
 mandatory)
 
-| Permission | host | reservation_manager | location_manager | organisation_admin | read_only | support | platform_admin |
-|---|---|---|---|---|---|---|---|
-| `reservation.read` | ● | ● | ● | ● | ● | ● | ● |
-| `reservation.create` | ● | ● | ● | ● | ○ | ○ | ● |
-| `reservation.modify` | ● | ● | ● | ● | ○ | ○ | ● |
-| `reservation.cancel` | ● | ● | ● | ● | ○ | ○ | ● |
-| `reservation.overbook` | ○ | ◐ | ◐ | ◐ | ○ | ○ | ◐ |
-| `table.assign` | ● | ● | ● | ● | ○ | ○ | ● |
-| `capacity.modify` | ○ | ● | ● | ● | ○ | ○ | ● |
-| `settings.modify` | ○ | ○ | ● | ● | ○ | ○ | ● |
-| `guest.read` | ● | ● | ● | ● | ● | ● | ● |
-| `guest.modify` | ● | ● | ● | ● | ○ | ○ | ● |
-| `guest.export` | ○ | ○ | ● | ● | ○ | ○ | ◐ |
-| `guest.merge` | ○ | ○ | ● | ● | ○ | ○ | ◐ |
-| `table.lock` | ● | ● | ● | ● | ○ | ○ | ● |
-| `optimizer.configure` | ○ | ○ | ● | ● | ○ | ○ | ● |
-| `prediction.read` | ● | ● | ● | ● | ● | ● | ● |
-| `import.execute` | ○ | ○ | ● | ● | ○ | ○ | ● |
-| `user.manage` | ○ | ○ | ● | ● | ○ | ○ | ● |
-| `location.manage` | ○ | ○ | ○ | ● | ○ | ○ | ● |
-| `report.read` | ● | ● | ● | ● | ● | ● | ● |
-| `audit.read` | ○ | ○ | ● | ● | ○ | ● | ● |
+| Permission | floor_staff | host | reservation_manager | location_manager | organisation_admin | read_only | support | platform_admin |
+|---|---|---|---|---|---|---|---|---|
+| `reservation.read` | ● | ● | ● | ● | ● | ● | ● | ● |
+| `reservation.create` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
+| `reservation.modify` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
+| `reservation.cancel` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
+| `reservation.overbook` | ○ | ○ | ◐ | ◐ | ◐ | ○ | ○ | ◐ |
+| `table.assign` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
+| `capacity.modify` | ○ | ○ | ● | ● | ● | ○ | ○ | ● |
+| `settings.modify` | ○ | ○ | ○ | ● | ● | ○ | ○ | ● |
+| `guest.read` | ● | ● | ● | ● | ● | ● | ● | ● |
+| `guest.modify` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
+| `guest.export` | ○ | ○ | ○ | ● | ● | ○ | ○ | ◐ |
+| `guest.merge` | ○ | ○ | ○ | ● | ● | ○ | ○ | ◐ |
+| `table.lock` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
+| `optimizer.configure` | ○ | ○ | ○ | ● | ● | ○ | ○ | ● |
+| `prediction.read` | ○ | ● | ● | ● | ● | ● | ● | ● |
+| `import.execute` | ○ | ○ | ○ | ● | ● | ○ | ○ | ● |
+| `user.manage` | ○ | ○ | ○ | ● | ● | ○ | ○ | ● |
+| `location.manage` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ● |
+| `report.read` | ○ | ● | ● | ● | ● | ● | ● | ● |
+| `audit.read` | ○ | ○ | ○ | ● | ● | ○ | ● | ● |
+| `reservation.service` | ● | ● | ● | ● | ● | ○ | ○ | ● |
+| `reservation.group_manage` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ● |
+| `device.trust` | ○ | ○ | ○ | ● | ● | ○ | ○ | ● |
+| `integration.manage` | ○ | ○ | ○ | ● | ● | ○ | ◐ | ● |
+| `organisation.create` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
+| `external_link.verify` | ○ | ○ | ○ | ○ | ○ | ○ | ◐ | ● |
+| `trial.convert` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
+
+`reservation.service` covers the floor work of decision B3: visit status
+(arrived, seated, finished) and recording a reward as a redemption. Changing
+date, time, party, table or status, and cancelling, need `reservation.modify` or
+`reservation.cancel`, which Floor Staff do not have. A walk-in is a new
+reservation (`reservation.create`). `reservation.group_manage` lets HQ users
+create, edit and cancel reservations at every location of their organisation;
+each such action is audited with the HQ actor and the target location (B8).
+`device.trust` marks a shared device for PIN switching (`AUTHENTICATION.md`).
+`integration.manage` connects a POS where the provider supports self-service;
+otherwise a Guestit Admin does it (T9). `organisation.create`,
+`external_link.verify` and `trial.convert` belong to the Guestit Admin console
+(B4, B5, B6). Feature-specific permissions (attachments, invoice details,
+Booking Experiences) are defined in their feature specifications.
 
 `guest.merge` covers merging guest profiles, including when an import
 proposes one: the import never performs an uncertain merge by itself.
 `table.lock` fixes a table assignment so the optimizer cannot move it.
-`optimizer.configure` controls weights, cutoff and the mode (advice or
-automatic) per location.
+`optimizer.configure` controls weights and cutoff per location. Suggested
+table assignments always need staff confirmation, and a confirmed assignment is
+never moved silently (B11).
 
 Scope per role applies on top of the permission: a `location_manager` with
 `settings.modify` may change only their **own** location; an

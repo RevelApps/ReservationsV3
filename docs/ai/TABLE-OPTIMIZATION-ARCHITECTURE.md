@@ -80,9 +80,9 @@ Advisory signals, with explicit influence:
 | **No-show** | **advisory only** | a confirmed reservation is **never** automatically ignored, moved or double-booked |
 | **Cancellation probability** | advisory only | same rule |
 
-Overbooking based on a no-show prediction is allowed only as explicit, audited
-configuration per location, within the existing overbooking margin
-(PRODUCT-DECISIONS §4) — and is **off** by default (open decision D10).
+No-show predictions never add bookings by themselves: overbooking happens only
+through the margins each restaurant configures (CAP-004, decision B11; register
+DR-21).
 
 Until models exist, the service delivers **baselines**: historical averages
 per (location, weekday, time window, party size). Those are enough for the
@@ -106,12 +106,11 @@ Staff always see the current provisional plan and can intervene.
 Triggers: early departure, staying longer, cancellation, running late,
 no-show, walk-in, table out of service, manual change, new reservation.
 
-Two modes, explicit per location:
-
-| Mode | Behaviour | Allowed for |
-|---|---|---|
-| **Advice** (default) | the optimizer shows recommendations; nothing changes without a click | all changes |
-| **Automatic** | the optimizer replans by itself | only **provisional** assignments before the cutoff, never fixed or locked ones, and never a change that affects the guest (time, party, service) |
+One mode in V1 — **advice** (decision B11): the optimizer shows suggestions, and
+nothing changes until a staff member confirms. A confirmed assignment is never
+rearranged silently. The automatic mode of version 1.0 (replanning provisional
+assignments by itself before the cutoff) is not built; automatic replanning
+after settings changes is deferred (B15).
 
 A recommendation in plain language:
 
@@ -167,9 +166,9 @@ rather than inventing an estimate.
 - **Location level:** own stay durations, floor layout, peak times, no-show
   patterns, opening hours and rules; the optimizer always runs with the local
   constraints.
-- Data from different organisations is **not** combined uncontrolled. A
-  platform-wide model is allowed only on aggregated, anonymised data and with
-  explicit consent (open decision D11).
+- Data from different organisations is **not** combined uncontrolled. Learning
+  across restaurants uses appropriately anonymised data only, opt-in and off by
+  default (decision B12).
 
 ## 11. Failure and fallback
 

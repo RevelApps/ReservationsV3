@@ -47,7 +47,8 @@ ReservationRow  { externalId, guestRef, date, time, partySize, status,
 
 - `dietary` (allergy/diet) is special category personal data: import it only
   when the customer has a legal basis; **off** by default, with explicit
-  opt-in per import job (`../security/SECURITY-PLAN.md`, privacy; D9).
+  authorisation per import job and a lawful basis (`../security/SECURITY-PLAN.md`,
+  privacy; decision B12).
 - Status values are converted through a mapping table into Guestit statuses
   (`confirmed|request|cancelled|no_show`); unknown values produce a row error,
   never a guess.

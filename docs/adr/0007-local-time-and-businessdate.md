@@ -1,6 +1,8 @@
 # 0007 — Local time plus timezone as storage, businessDate derived
 
-- **Status:** Accepted · **Date:** 2026-09-23 · **Owner:** Architecture
+- **Status:** Accepted, amended by 0016 (2026-11-11) · **Date:** 2026-09-23 · **Owner:** Architecture
+
+> **Amended.** The business-date rule below stands. Storage and DST handling follow ADR 0016 (decision T10): UTC instants plus the local business date and the IANA zone; non-existent local times are rejected; an ambiguous local time needs an explicit choice instead of "first occurrence".
 - **Affects:** B09, B12, B13, B21
 
 ## Context
