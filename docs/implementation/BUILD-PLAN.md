@@ -125,8 +125,8 @@ starts before the review is approved.
 
 **Paths.** `apps/api/src/modules/<module>/`, `apps/worker/src/jobs/<job>/`,
 `apps/web/src/features/<feature>/`, `packages/contracts/src/<area>/`,
-`db/migrations/<timestamp>_<name>.sql`. Module names follow
-`../architecture/ARCHITECTURE.md` § Backend modules.
+`db/migrations/<timestamp>_<name>.sql`. Module folders follow the "Code folders"
+column in `../architecture/ARCHITECTURE.md` § Backend modules.
 
 ## Phase 0 — Specification check (no code)
 

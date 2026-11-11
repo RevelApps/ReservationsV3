@@ -238,7 +238,7 @@ rejected|pending`), `decided_by`, `decided_at`.
 back to its source row.
 
 `ImportJob` (from `../ai/IMPORT-PIPELINE.md`) gains: `ai_enabled`, `model_version`,
-`pii_sharing_opt_in`, `resume_cursor`, `reconciliation_json`.
+`resume_cursor`, `reconciliation_json` (no personal-data sharing option: identifiers are always masked, decision B12).
 
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 

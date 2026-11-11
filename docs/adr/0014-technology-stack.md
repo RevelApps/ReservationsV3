@@ -31,7 +31,7 @@ application (ADR 0013) the stack is decided directly (decisions T1–T6, T14).
 ## Alternatives considered
 | Alternative | Why not chosen |
 |---|---|
-| Fastify or Express without a framework | structure for modules, guards and validation would be hand-built and drift over 36 blocks |
+| Fastify or Express without a framework | structure for modules, guards and validation would be hand-built and drift over 37 blocks |
 | Prisma or TypeORM | own migration systems clash with dbmate; row-level security is awkward |
 | BullMQ with Redis | an extra server to run, secure and back up |
 | Contract generated after the code | the contract would follow mistakes instead of preventing them |

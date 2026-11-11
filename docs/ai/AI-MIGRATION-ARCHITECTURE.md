@@ -144,7 +144,7 @@ Rules:
 Where possible the importer rebuilds the relations from
 `../database/DATA-MODEL.md`: organisation → location → guest → reservation →
 visit history, plus table/area, notes, tags, preferences, dietary/allergy
-(only with opt-in), source/channel, status, cancellations and no-shows.
+(only with explicit authorisation and a lawful basis, decision B12), source/channel, status, cancellations and no-shows.
 
 - Table or area names are matched against existing zones and tables of the
   **target location**; no match → import the reservation **without** a table,
@@ -181,9 +181,9 @@ On top of `IMPORT-PIPELINE.md` §Security:
   rejected mapping.
 - **Data minimisation:** the model receives column names, types and **masked**
   sample values (email → `j***@g***.com`, phone → last two digits). Personal identifiers are
-  **masked before every external AI call** (decision B12); full values go to a
-  provider only as an explicitly requested exception per organisation, off by
-  default.
+  **masked before every external AI call** (decision B12), without exception:
+  no setting sends names, email addresses or phone numbers to a provider
+  unmasked.
 - **Provider retention:** use only providers with zero retention or a
   processor agreement; record which model, which version and which region.
 - **File safety:** allowed formats only, size and content checks, formula

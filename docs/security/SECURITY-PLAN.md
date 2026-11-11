@@ -116,13 +116,14 @@ Full detail: `../ai/AI-MIGRATION-ARCHITECTURE.md` §9 and
 - **Prompt injection:** file content goes to the model as quoted data, never
   as instructions; instructions inside cell values are ignored and would at
   worst produce a rejected mapping.
-- **Data minimisation:** column names, types and masked sample values. Full
-  PII only with explicit opt-in per organisation; off by default.
+- **Data minimisation:** column names, types and masked sample values.
+  Personal identifiers are always masked before an external AI call (decision
+  B12); no option sends them unmasked.
 - **Provider:** zero retention or a processor agreement; model, version and
   region recorded per import job.
 - **No cross-tenant training or context:** models and decision logs stay
-  within the organisation; platform-wide models only on aggregated, anonymised
-  data with consent (open decision D11).
+  within the organisation; learning across restaurants only on anonymised
+  data, opt-in and off by default (decision B12).
 - **Merges:** an uncertain merge requires `guest.merge` and a human; every
   merge is recorded with signals and score in provenance and audit.
 - **Files:** CSV, XLS/XLSX, JSON, XML only; size and content checks, formula

@@ -64,29 +64,32 @@ flowchart LR
 
 ## Backend modules (bounded contexts)
 
-| Module | Responsible for | Must not |
-|---|---|---|
-| Identity | users, password credentials, sessions, personal PINs, trusted devices, step-up | know reservation business rules |
-| Tenancy | organisations (groups), locations, memberships, configuration inheritance | mutate reservations |
-| Onboarding | Guestit Admin creation, self-registration, trial lifecycle, duplicate detection | bypass Tenancy services |
-| Services | week services, channel policy, exceptions, business date, time model (ADR 0016) | count capacity |
-| Capacity | service, zone and table limits, overbooking margins, holds, overrides | present availability |
-| Availability | compute bookable offers and day status (read-only) | write |
-| Reservations | lifecycle, requests, waitlist, walk-ins, types, invoice details | invent its own capacity rules |
-| Tables | zones, tables, combinations, assignment | create reservations |
-| Guests | profiles, attributes, consent, retention state | reservation rules |
-| Experiences | Booking Experiences, frozen agreements, caps, reward redemptions | change availability or capacity rules |
-| Files | attachment metadata, quarantine and scan state, authorised access | serve a file that is not scanned clean |
-| Notifications | email and SMS intents, templates (NL/EN), delivery events, SMS usage ledger | roll back a reservation on failure |
-| Integrations | inbound adapters: external restaurant data, POS walk-ins, Google link status | write to external systems |
-| Imports | upload, mapping, validation, import jobs | write into domain tables outside the domain services |
-| Audit | immutable events | domain logic |
-| Reporting | read models and aggregates | write |
-| Settings | configuration per location, with HQ inheritance | — |
-| Constraint Engine | valid table assignments (`FeasibleSet`) | decide preference or scores |
-| Table Optimization Engine | best plan within the valid set, suggestions, decision log | violate hard rules or apply a plan without staff confirmation |
-| Prediction Service | duration, demand, no-show, cancellation — with uncertainty | assign tables, block bookings or add bookings |
-| AI Interpretation Layer | propose meaning for unknown import data | write, validate or decide |
+One NestJS module per bounded context; the last column names the code folders
+the build plan uses. Background jobs live in `apps/worker/src/jobs/<job>/`.
+
+| Module | Responsible for | Must not | Code folders (`apps/api/src/modules/…`) |
+|---|---|---|---|
+| Identity | users, password credentials, sessions, personal PINs, trusted devices, step-up | know reservation business rules | `identity`, `authorization` |
+| Tenancy | organisations (groups), locations, memberships, configuration inheritance | mutate reservations | `tenancy`, `hq` |
+| Onboarding | Guestit Admin creation, self-registration, trial lifecycle, duplicate detection | bypass Tenancy services | `onboarding`, `admin` |
+| Services | week services, channel policy, exceptions, business date, time model (ADR 0016) | count capacity | `services`, `time` |
+| Capacity | service, zone and table limits, overbooking margins, holds, overrides | present availability | `capacity` |
+| Availability | compute bookable offers and day status (read-only) | write | `availability` |
+| Reservations | lifecycle, requests, waitlist, walk-ins, types, invoice details | invent its own capacity rules | `reservations`, `public-booking`, `waitlist`, `reservation-types`, `invoice-details` |
+| Tables | zones, tables, combinations, assignment | create reservations | `floor`, `assignments` |
+| Guests | profiles, attributes, consent, retention state | reservation rules | `guests` |
+| Experiences | Booking Experiences, frozen agreements, caps, reward redemptions | change availability or capacity rules | `experiences` |
+| Files | attachment metadata, quarantine and scan state, authorised access | serve a file that is not scanned clean | `files` |
+| Notifications | email and SMS intents, templates (NL/EN), delivery events, SMS usage ledger | roll back a reservation on failure | `notifications` |
+| Integrations | inbound adapters: external restaurant data, POS walk-ins, Google link status | write to external systems | `integrations/external-restaurant`, `integrations/pos`, `integrations/google` |
+| Imports | upload, mapping, validation, import jobs | write into domain tables outside the domain services | `import` |
+| Audit | immutable events | domain logic | `audit` |
+| Reporting | read models and aggregates | write | `reporting` |
+| Settings | configuration per location, with HQ inheritance | — | `settings` |
+| Constraint Engine | valid table assignments (`FeasibleSet`) | decide preference or scores | `constraints` |
+| Table Optimization Engine | best plan within the valid set, suggestions, decision log | violate hard rules or apply a plan without staff confirmation | `optimizer` |
+| Prediction Service | duration, demand, no-show, cancellation — with uncertainty | assign tables, block bookings or add bookings | `predictions` |
+| AI Interpretation Layer | propose meaning for unknown import data | write, validate or decide | inside `import` |
 
 **Dependency direction:** Reservations → (Services, Capacity, Tables, Guests,
 Audit). Availability reads from Services + Capacity + Tables. Nobody reads back

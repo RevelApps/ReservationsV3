@@ -48,7 +48,9 @@ use the codes from the prototype (`service-cap`, `zone-cap`, `overlap`,
 `maxpax`, `arrival-cap`, `offer-required`, `offer-invalid`, `no-offer`).
 Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 `SERVICE_TIME_CONFLICT`, `TABLE_CONFLICT`, `ZONE_CONFLICT`,
-`CONFIGURATION_CONFLICT`, `CANCEL_WINDOW_CLOSED`.
+`CONFIGURATION_CONFLICT`, `CANCEL_WINDOW_CLOSED`, `HOLD_EXPIRED`,
+`IDEMPOTENCY_MISMATCH` (same key, different body). Time validation (ADR 0016):
+`nonexistent-local-time`, `ambiguous-local-time`.
 
 ## Endpoints
 

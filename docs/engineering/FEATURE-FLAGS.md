@@ -6,7 +6,7 @@ Flags exist for controlled rollout, not for permanent postponement.
 
 | Field | Meaning |
 |---|---|
-| `key` | `reservations.optimizer.auto_replan` |
+| `key` | for example `reservations.optimizer.recommendations` |
 | Owner | person or role allowed to change it |
 | Purpose | internal test · per-location rollout · progressive rollout · kill switch |
 | Default state | what applies without configuration (usually **off**) |
@@ -14,17 +14,20 @@ Flags exist for controlled rollout, not for permanent postponement.
 | Removal condition | when do the flag *and* the old code disappear? |
 | Expiry date | the deadline for that removal |
 
-## Expected flags in v1.0
+## Expected flags in V1
 
 | Flag | Purpose | Default | Remove when |
 |---|---|---|---|
 | `reservations.optimizer.recommendations` | enable the optimizer per location | off | after baseline measurement and sign-off per location |
 | `reservations.import.ai_mapping` | AI mapping during import | on | stays; kill switch for provider problems |
-| `reservations.import.pii_sharing` | full personal values to the AI provider, as a requested exception per organisation | off | decision B12 |
-| `reservations.sms` | SMS to guests for a location | off | stays; per-restaurant setting (B18) |
+| `reservations.sms` | SMS to guests for a location | off | stays; per-restaurant setting (decision B18) |
 | `reservations.pos_walkins` | import POS walk-in events for a location | off | after the provider is verified (register DR-03) |
 | `reservations.external_data` | import from the third-party restaurant API | off | after the API is verified (register DR-02) |
 | `reservations.predictions` | show predictions | off | after calibration per location |
+
+There is deliberately no flag that sends unmasked personal identifiers to an
+AI provider (decision B12), and no flag for an automatic optimizer mode
+(decision B11).
 
 ## Rules
 
