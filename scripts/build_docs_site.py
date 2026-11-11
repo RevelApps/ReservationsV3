@@ -965,7 +965,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid var(--border)}
 thead th{background:var(--surface-2);font-weight:600;white-space:nowrap;position:sticky;top:0}
 tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
-td code{font-size:12.5px}
+td code{font-size:12.5px;white-space:nowrap;overflow-wrap:normal}
 tbody td:first-child{white-space:nowrap}
 hr{border:0;border-top:1px solid var(--border);margin:2em 0}
 .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;line-height:20px;white-space:nowrap;border:1px solid transparent}
