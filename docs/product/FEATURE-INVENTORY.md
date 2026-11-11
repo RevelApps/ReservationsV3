@@ -305,7 +305,7 @@ table. **Status:** `NEW IN PRODUCTION`
 ### AUTH-006 — Assign roles and permissions (capability-based)
 ### AUTH-007 — Password reset and email change (modified in v2.0; recovery is a password reset)
 ### AUTH-008 — Detect and throttle suspicious sign-ins
-### AUTH-009 — Step-up re-confirmation for sensitive actions (new in v2.0, B2)
+### AUTH-009 — Step-up re-confirmation for sensitive actions (new in v2.0, decision B2)
 ### AUTH-010 — Personal PIN quick switch on trusted shared devices (new in v2.0, decisions B1, B15)
 - **Status:** all `NEW IN PRODUCTION` — rules, defaults and audit events in
   `../security/AUTHENTICATION.md`; roles in
@@ -438,7 +438,9 @@ B15; register DR-13); the core stays system-agnostic.
 
 ## Domain: Table optimization (OPT)
 
-Architecture: `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`.
+Architecture: `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`. Apart from OPT-001,
+every feature below is `NEW IN PRODUCTION`: the optimizer is not part of the
+prototype.
 
 ### OPT-001 — Constraint engine (valid assignments)
 Deterministic; the same rules as reservation validation. **Permission:**

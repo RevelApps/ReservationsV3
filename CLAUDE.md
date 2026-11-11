@@ -97,7 +97,9 @@ yourself.
 7. **Run locally**: `npm run verify`, plus the integration and E2E suites the
    block touches.
 8. **Update in the same pull request**: contracts, affected documents,
-   `DEVELOPMENT-STATUS.md`, and the register for any new gap.
+   `DEVELOPMENT-STATUS.md`, the register for any new gap, and the
+   documentation website (`python3 scripts/build_docs_site.py`; CI checks that
+   it matches the documents).
 9. **Commit** as `BXX: <what changes>`; open the pull request `[BXX] <Block
    name>` with the template filled in and the evidence attached.
 10. **Report**: what changed, migrations, test results, remaining risks, the
