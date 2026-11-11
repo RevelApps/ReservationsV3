@@ -18,6 +18,19 @@ English.
 Last run: 2026-09-23, with a fixed browser clock (2026-09-19T20:00:00).
 Measured dependencies: Playwright, Chromium 141, Node 22.
 
+## Re-run on 2026-11-11
+
+The full suite was run again while preparing documentation v2.0, on a copy of
+`prototype/` in a sandbox: **1,217 passed, 12 failed, 0 skipped**.
+
+- 5 failures in `tfase7`: console errors from an external resource the sandbox
+  cannot reach (`net::ERR_TUNNEL_CONNECTION_FAILED`) — environmental.
+- 7 failures in `controleer_pakket`: repository files outside the copied
+  folder — a consequence of running on a copy. Run in place in the repository,
+  the package check passes 16 of 16 (after the DEF-008 fix, register
+  `../handover/HANDOVER-REGISTER.md` § 3).
+- Every behaviour suite (browser, engine) passed.
+
 ## How to read it
 
 - The unit is **checks (assertions)**. A suite executing zero checks counts as

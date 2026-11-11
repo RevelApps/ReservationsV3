@@ -48,7 +48,8 @@ B01 (`DEVELOPMENT-STATUS.md`).
 ### Fixed
 - DEF-001 (missing prototype reading guide), DEF-005 (check count), DEF-006
   (gate dated twice, now obsolete), DEF-007 (review-loop scripts that would
-  fail at runtime).
+  fail at runtime), DEF-008 (the prototype's package check expected the
+  archived handover report).
 
 ### Archived
 - The version 1.0 handover report, backend compatibility review, integration

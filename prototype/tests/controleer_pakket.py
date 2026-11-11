@@ -7,7 +7,7 @@ VEREIST = ["guestit-reservations-round13.html", "PROTOTYPE-START-HERE.md",
            "docs/FINAL-STATUS.md", "docs/TEST-REPORT.md", "docs/CHANGELOG.md",
            "tests/README.md", "tests/alles.py",
            "../README.md", "../CLAUDE.md", "../CODEX-REVIEW-GUIDE.md",
-           "../START-HERE.md", "../FINAL-HANDOVER-REPORT.md",
+           "../START-HERE.md", "../FINAL-HANDOVER.md",  # v2.0: replaces FINAL-HANDOVER-REPORT.md (now in archive/v1.0/), DEF-008
            "../docs/product/PRODUCT-DECISIONS.md",
            "../docs/implementation/BUILD-PLAN.md"]
 ok = fout = 0

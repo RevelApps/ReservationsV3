@@ -46,7 +46,8 @@ implementation status.
 
 DEF-001 (missing prototype reading guide), DEF-005 (wrong check count),
 DEF-006 (gate dated twice — obsolete), DEF-007 (review-loop scripts that would
-fail at runtime). DEF-002 to DEF-004 concern the frozen prototype; block B17
+fail at runtime), DEF-008 (the prototype's package check expected the archived
+handover report). DEF-002 to DEF-004 concern the frozen prototype; block B17
 carries explicit checks so they do not return in production.
 
 ## Still open

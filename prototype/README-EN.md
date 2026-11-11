@@ -40,6 +40,14 @@ python3 alles.py                      # all suites ("alles" = everything)
 python3 alles.py --alleen=t_ronde13   # one suite ("alleen" = only)
 ```
 
+One change was made to the suite in version 2.0: the package check
+(`tests/controleer_pakket.py`) now expects `../FINAL-HANDOVER.md` instead of the
+archived `../FINAL-HANDOVER-REPORT.md` (register DEF-008). No behaviour check
+and no Dutch text was changed.
+
+The latest results, including a re-run on 2026-11-11, are summarised in English
+in `../docs/testing/PROTOTYPE-TEST-REPORT.md`.
+
 ## Where the prototype's own documents went
 
 `PROTOTYPE-START-HERE.md` (Dutch) refers to documents that now live, in
