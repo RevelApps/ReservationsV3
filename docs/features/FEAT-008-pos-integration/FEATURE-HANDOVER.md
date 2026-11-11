@@ -7,13 +7,23 @@
 
 | | |
 |---|---|
-| Specification status | **Approved** — requirements specified by the Product Owner on 2026-11-05 (S1–S11); the proposals (P1–P13) are ours and apply unless overruled |
-| Handover status | **Not handed over** — awaiting the Product Owner's instruction |
+| Specification status | **Approved with a reduced V1 scope (v2.0, 2026-11-11; decisions B16, T9; master v1.1)** |
+| Handover status | **Part of handover-002** (prepared, awaiting the product owner's confirmation) |
 | Implementation status | **Not started** (Reservations side and POS side) |
 | Previous handover | handover-001 (the baseline) |
 | Depends on | FEAT-007 v1.1 Booking Experiences (approved, not handed over) for experience rewards; agreed benefits work without it |
 | Open points | O1–O9; O1–O4 must be agreed with the POS team before the POS-facing endpoints are built; none blocks the start of the Reservations side |
 | Required ADRs | ADR 0009 — location event feed (prompt § 6.3); ADR 0010 — Guestit module clients: installation credentials and acting user (§ 6.6) |
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Specification status:** Approved with a reduced V1 scope (v2.0, 2026-11-11; decisions B16, T9; master v1.1); handover: part of handover-002 (prepared); implementation: not started
+
+The full update — answers to the open points and scope changes — is at the top of `FEATURE-PROMPT.md` in this directory.
 
 ---
 

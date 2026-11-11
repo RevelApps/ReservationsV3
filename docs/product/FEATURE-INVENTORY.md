@@ -1,12 +1,24 @@
 # Feature inventory
 
+Version 2.0 (2026-11-11). Changed by the decisions of 2026-11-11: sign-in
+(AUTH-001, AUTH-007), new identity features (AUTH-009, AUTH-010), notification
+policy (SYS-001), deposits (SET-007), and the features added in v2.0 at the end
+of this file (FEAT-002 to FEAT-009, Guestit Admin, external data,
+localization). Deferred items are listed in
+`../implementation/KNOWN-LIMITATIONS-AND-DECISIONS.md`. Nothing here is
+implemented in production code yet.
+
 All capabilities from the prototype, with stable IDs. The IDs never change;
 they are the key in `FEATURE-MATRIX.md` and
 `../implementation/TRACEABILITY-MATRIX.md`.
 
 **Status values:** `PROTOTYPE VERIFIED` (working and tested in the prototype) ·
 `CONTRACT ONLY` (specified, not yet working) · `NEW IN PRODUCTION` (does not
-exist yet, must be built).
+exist yet, must be built) · `NEW IN V2.0` (added by the decisions of
+2026-11-11 or by an approved feature specification) · `DEFERRED` (not in V1) ·
+`PENDING` (built only after an external dependency is verified). Every status
+refers to the prototype or the specification; **no feature is implemented in
+production code yet.**
 
 Common rules that apply to **every** feature and are not repeated below:
 - every call runs within an organisation and location scope
@@ -258,6 +270,10 @@ table. **Status:** `NEW IN PRODUCTION`
 ### SET-006 — Reservation attributes and phases
 ### SET-007 — No-show and deposit settings
 - **Permission:** `settings.modify` · **Audit:** `settings.update`
+- **V2.0 (decision B19):** the data model is deposit-ready (deposit required,
+  amount, status `none|required|waived`); **no online payment in V1**. The
+  RES-002 criterion "a failed deposit produces none" applies once online
+  payments go live after launch (register DR-12).
 - **Status:** PROTOTYPE VERIFIED (actual sending: CONTRACT ONLY)
 
 ---
@@ -275,16 +291,25 @@ table. **Status:** `NEW IN PRODUCTION`
 
 ## Domain: Identity and access (AUTH)
 
-### AUTH-001 — Passwordless sign-in (magic link or OTP)
+### AUTH-001 — Sign-in with email and password (modified in v2.0, decision B1; was passwordless)
 ### AUTH-002 — Session management, rotation and sign-out
 ### AUTH-003 — Revoke sessions and devices
 ### AUTH-004 — Invite a user to an organisation or location
 ### AUTH-005 — Remove or deactivate a staff member
 ### AUTH-006 — Assign roles and permissions (capability-based)
-### AUTH-007 — Account recovery and email change
+### AUTH-007 — Password reset and email change (modified in v2.0; recovery is a password reset)
 ### AUTH-008 — Detect and throttle suspicious sign-ins
-- **Status:** all `NEW IN PRODUCTION` — see `../security/AUTHENTICATION.md`
-  and `../security/AUTHORIZATION-MATRIX.md`.
+### AUTH-009 — Step-up re-confirmation for sensitive actions (new in v2.0, B2)
+### AUTH-010 — Personal PIN quick switch on trusted shared devices (new in v2.0, B1, B15)
+- **Status:** all `NEW IN PRODUCTION` — rules, defaults and audit events in
+  `../security/AUTHENTICATION.md`; roles in
+  `../security/AUTHORIZATION-MATRIX.md` (including Floor Staff, B3). Block B05.
+- **Acceptance (summary):** a wrong password and an unknown address give the
+  same answer; 5 failures lock the account temporarily; sessions end after 7
+  idle days and at 30 days; a PIN works only on a trusted device of the user's
+  location and never for a sensitive action; 5 wrong PINs disable PIN on that
+  device until a password sign-in; step-up is asked for every sensitive action
+  and holds for 10 minutes; password reset revokes all sessions.
 - The prototype only has a simulated role switch with permission keys; that is
   not security.
 
@@ -510,3 +535,74 @@ location.
 ### SYS-002 — Scheduled jobs (auto checkout, day rollover, reminders)
 ### SYS-003 — Health, metrics and structured logging
 - **Status:** `NEW IN PRODUCTION`; the prototype simulates sending.
+- **V2.0 (decisions B18, T15, T6, T13):** email on by default; SMS per
+  location, **off by default**; templates in Dutch and English, sent in the
+  guest's language; delivery status from authenticated provider webhooks;
+  retries with backoff through pg-boss; a failed message never changes or
+  cancels a committed reservation. Providers are chosen after an EU/GDPR, price
+  and capability review (register DR-06). Blocks B22 and B36.
+
+---
+
+## Features added in v2.0
+
+Added by approved feature specifications (FEAT-002 to FEAT-009) or by the
+decisions of 2026-11-11. Where a feature specification exists, its business
+rules, edge cases and acceptance criteria live there — together with its v2.0
+decision update at the top — and are not repeated here.
+
+| ID | Feature | Source | Status | Block |
+|---|---|---|---|---|
+| ONB-001…ONB-007 | Self-registration: public sign-up, organisation and location created, email verified by link, password set, duplicate handling, getting-started checklist, abuse controls | FEAT-002, B4, B5 | NEW IN V2.0 | B28 |
+| ONB-008 | Trial lifecycle: 30 days from verification, 7-day grace, then read-only with public booking closed; manual conversion; deletion 90 days after grace with notice and export | FEAT-002, B5, B9 | NEW IN V2.0 | B28 |
+| ADM-001 | Guestit Admin console: create organisations and locations, support access, trial conversion | B4, B5 | NEW IN V2.0 | B27 |
+| ADM-002 | Verify a link between a location and its third-party restaurant record | B6 | NEW IN V2.0 | B27, B34 |
+| ADM-003 | Manage POS connections where the provider has no self-service | T9 | NEW IN V2.0 | B27, B35 |
+| RES-015 | Reservation types with colours, chosen in the widget; type name in emails | FEAT-003, B13 | NEW IN V2.0 | B29 |
+| RES-016 | Paperclip indicator for additional information | FEAT-004 | NEW IN V2.0 | B31 |
+| RES-017 | Screenshots and documents on reservations, quarantined and scanned | FEAT-005, B13, T12 | NEW IN V2.0 | B30 |
+| RES-018 | Invoice details on a reservation; company details remembered per organisation | FEAT-006, B13 | NEW IN V2.0 | B31 |
+| CAP-009 | Server-controlled short-lived holds while a booking is completed | T11 | NEW IN V2.0 (durations: DR-04) | B12, B14 |
+| HQ-006 | HQ users create, edit and cancel reservations across the group's locations, audited | B8 | NEW IN V2.0 | B22 |
+| HQ-007 | Public booking page links to the group's other locations | B8 | NEW IN V2.0 | B22 |
+| HQ-008 | Unified availability search across a group's locations | B8, B15 | UNRESOLVED (DR-01) | — |
+| EXP-001 | Booking Experiences: offers for quieter times, frozen agreements, daily and campaign caps, rewards recorded as redemptions, reporting | FEAT-007, B14 | NEW IN V2.0 | B32 |
+| POS-001 | Import POS walk-in events as local walk-in reservations | FEAT-008, B16, T9 | PENDING (DR-03) | B35 |
+| POS-002 | POS-facing API: reservations and rewards offered to the POS | FEAT-008 | DEFERRED (post-launch) | — |
+| GGL-001 | Google reservation link per location, origin tracking (`?ref=google`), derived status, pause, Google as a reporting channel | FEAT-009 phase 1, B17 | NEW IN V2.0 | B33 |
+| GGL-002 | Business Link feed and conversion tracking | FEAT-009 phase 2 | PENDING (Google acceptance, DR-05) | — |
+| GGL-003 | Booking inside Google (end-to-end) | FEAT-009 phase 3 | DEFERRED (B14: no native Google booking in V1) | — |
+| EXT-001 | Import restaurant reference data from the third-party system | B6, T8 | PENDING (DR-02) | B34 |
+| EXT-002 | Import the product catalogue (for rewards) | B6, T8 | PENDING (DR-02) | B34 |
+| EXT-003 | Import revenue for reports | B6, T8 | PENDING (DR-02) | B34 |
+| SYS-004 | Dutch and English throughout; Dutch default for restaurants; guest's language for messages | B7, T17 | NEW IN V2.0 | B16 onwards |
+| SYS-005 | SMS usage ledger and monthly report for manual invoicing | B18, T15 | NEW IN V2.0 | B36 |
+
+**Rules and acceptance for the features without a feature specification:**
+
+- **ADM-001 to ADM-003** — every action needs step-up and is audited; organisation
+  creation runs the same onboarding service and duplicate check as
+  self-registration. Acceptance: a Guestit Admin creates an organisation with one
+  location and an owner invitation; a duplicate name and town is warned about;
+  only `platform_admin` can convert a trial; a support user cannot.
+- **CAP-009** — a hold has an expiry; confirmation consumes it inside the capacity
+  transaction and re-validates; an expired hold is released by a job; two holds
+  never claim the same last capacity. Acceptance: concurrent holds on the last
+  table → one succeeds; an expired hold returns `409 HOLD_EXPIRED` with fresh
+  offers. Durations: register DR-04.
+- **HQ-006, HQ-007** — HQ actions need `reservation.group_manage`, are audited
+  with the HQ actor and the target location, and use the same engine as
+  location staff. Acceptance: an HQ user of organisation A can act on every
+  location of A and on none of B; a sibling link appears on the public page of
+  a full date.
+- **EXT-001 to EXT-003** — inbound only; a Guestit Admin verifies each link
+  first; imported values are read-only in Guestit; sync runs are logged with
+  retries; Reservations keeps working on the last copy. Details:
+  `../integrations/EXTERNAL-RESTAURANT-DATA.md`.
+- **SYS-004** — see `../architecture/ARCHITECTURE.md` § Localization.
+  Acceptance: every screen in both languages with no untranslated key; switching
+  language keeps unsaved input; a guest who booked in English gets English
+  messages.
+- **SYS-005** — one ledger row per location and month from provider segment
+  counts; closed months are immutable. Acceptance: the monthly report equals the
+  sum of billable segments from delivery events.

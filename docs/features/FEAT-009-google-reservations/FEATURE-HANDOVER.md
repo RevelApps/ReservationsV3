@@ -7,14 +7,24 @@
 
 | | |
 |---|---|
-| Specification status | **Approved** — requirements specified by the Product Owner on 2026-11-06 (S1–S14); the proposals (P1–P15) are ours and apply unless overruled |
-| Handover status | **Not handed over** — awaiting the Product Owner's instruction |
+| Specification status | **Approved (v2.0, 2026-11-11; decisions T1, B14, B17)** |
+| Handover status | **Part of handover-002** (prepared, awaiting the product owner's confirmation) |
 | Implementation status | **Not started** |
 | Previous handover | handover-001 (the baseline) |
 | Depends on | Phase 1: nothing. POS origin and revenue: FEAT-008 (approved, not handed over). Real-time updates: the location event feed proposed in FEAT-008 (ADR 0009) |
 | Open points | O1–O12; **O1 (stack) and O2 (public domain and slug) are decisions required before Phase 1 starts**; O3–O8 concern Google onboarding and do not block Phase 1 |
 | Required ADRs | ADR 0011 — Google adapter as an integration module; ADR 0012 — public widget domain and slug |
 | Externally blocked | Phase 2 and 3 activation: Google Actions Center partner access and credentials (prompt § 12, § 13) |
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Specification status:** Approved (v2.0, 2026-11-11; decisions T1, B14, B17); handover: part of handover-002 (prepared); implementation: not started
+
+The full update — answers to the open points and scope changes — is at the top of `FEATURE-PROMPT.md` in this directory.
 
 ---
 

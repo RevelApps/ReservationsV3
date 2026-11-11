@@ -7,12 +7,22 @@
 
 | | |
 |---|---|
-| Specification status | **Approved** — requirements specified by the Product Owner on 2026-11-05; the proposals (P1–P18) are ours and apply unless overruled |
-| Handover status | **Not handed over** — awaiting the Product Owner's instruction |
+| Specification status | **Approved (v2.0, 2026-11-11; decision B14)** |
+| Handover status | **Part of handover-002** (prepared, awaiting the product owner's confirmation) |
 | Implementation status | **Not started** |
 | Previous handover | handover-001 (the baseline) |
 | Open points | O1–O10, none blocking |
 | Required ADR | ADR 0008 — cap enforcement under the experience row lock (prompt § 6.5) |
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Specification status:** Approved (v2.0, 2026-11-11; decision B14); handover: part of handover-002 (prepared); implementation: not started
+
+The full update — answers to the open points and scope changes — is at the top of `FEATURE-PROMPT.md` in this directory.
 
 ---
 

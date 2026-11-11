@@ -71,7 +71,7 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | GET/POST | `/…/:l/pos-connections` · DELETE `/…/pos-connections/:id` | session + step-up | `integration.manage` | connect a POS (T9) |
 | POST | `/integrations/pos/:connectionId/events` | connection credential or signature | — | inbound POS walk-in events (idempotent on event id) |
 | POST | `/integrations/messaging/:provider/webhook` | provider signature | — | email and SMS delivery events |
-| GET | `/public/book/:slug` · `/public/book/:slug/availability` · POST `/public/book/:slug/holds` · POST `/public/book/:slug/reservations` | none | rate limited, captcha when suspicious | public booking pages (B17) |
+| GET | `/public/book/:slug` · `/public/book/:slug/availability` · POST `/public/book/:slug/holds` · POST `/public/book/:slug/reservations` | none | rate limited, captcha when suspicious | public booking pages (decision B17, block B37) |
 | GET | `/orgs/:o/locations` | session | `location.read` (org) | locations the user may access |
 | GET/PUT | `/orgs/:o/settings` | session | `settings.modify` (org) | HQ defaults |
 | GET/PUT | `/…/locations/:l/settings` | session | `settings.modify` | local override |

@@ -14,7 +14,7 @@ CONFIRMATION` (an interpretation is applied and must be confirmed) ·
 documents) · `RESOLVED` (closed, with evidence).
 
 **Naming:** decisions B1–B22 and T1–T17; build blocks always two digits with
-the word "block" (block B01–B36).
+the word "block" (block B01–B37).
 
 ---
 
@@ -34,14 +34,14 @@ All 39 decisions were confirmed by the product owner on 2026-11-11; version
 | B7 | Dutch and English everywhere; guest's language for messages | `docs/architecture/ARCHITECTURE.md` § Localization, block B16 |
 | B8 | Sibling-location links; HQ may create, edit and cancel across locations | `docs/multistore/MULTI-TENANT-ARCHITECTURE.md`, blocks B06, B22 |
 | B9 | Guest data 60 months, then anonymised; expired trials deleted 90 days after grace | `docs/database/DATA-MODEL.md` § Retention, blocks B07, B28 |
-| B10 | Adaptive captcha, rate limits, duplicate protection | `docs/security/SECURITY-PLAN.md`, blocks B15, B26 |
+| B10 | Adaptive captcha, rate limits, duplicate protection | `docs/security/SECURITY-PLAN.md`, blocks B15, B37, B26 |
 | B11 | Configurable overbooking margins; suggested tables need staff confirmation | `docs/product/PRODUCT-DECISIONS.md` § 11, blocks B12, B18, B20 |
 | B12 | Allergy import only with authorisation; opt-in anonymised learning; masked AI calls | `docs/ai/AI-GOVERNANCE.md`, blocks B21, B23, B24 |
 | B13 | Types per location; Occasion field stays; type name in emails; attachment limits; invoice access | FEAT-003, FEAT-005, FEAT-006 (v2.0 updates), blocks B29–B31 |
 | B14 | Daily and campaign caps; widget only; requests count toward caps | FEAT-007 (v2.0 update), block B32 |
 | B15 | V1 includes PIN switching and cross-location bookings; four items deferred | `docs/implementation/KNOWN-LIMITATIONS-AND-DECISIONS.md` |
 | B16 | POS read-only: walk-ins in; POS-facing API post-launch; reward floor | FEAT-008 (v2.0 update), block B35 |
-| B17 | `reserve.guestit.com/book/<slug>`; investigate Google partnership | FEAT-009 (v2.0 update), blocks B17, B33 |
+| B17 | `reserve.guestit.com/book/<slug>`; investigate Google partnership | FEAT-009 (v2.0 update), blocks B37, B33 |
 | B18 | Email on; SMS per restaurant, off by default; usage billed manually | `docs/product/FEATURE-INVENTORY.md` SYS-001, blocks B22, B36 |
 | B19 | Deposit-ready data model; payments post-launch | `docs/database/DATA-MODEL.md`, blocks B13, B22 |
 | B20 | Self-managed VPS plus managed PostgreSQL in the EU | `docs/operations/DEPLOYMENT-AND-OPERATIONS.md` |
@@ -74,11 +74,11 @@ the decisions on 2026-11-11.
 
 | ID | Status | Issue | Impact and required action | Owner | Blocks |
 |---|---|---|---|---|---|
-| DR-01 | UNRESOLVED | Cross-location booking (B8/B15): a unified multi-location availability and search flow, or separate location booking reached through group links? | Sibling links and HQ cross-location staff actions are approved and built. No unified search until this is decided. | product owner | B22, B17 |
+| DR-01 | UNRESOLVED | Cross-location booking (B8/B15): a unified multi-location availability and search flow, or separate location booking reached through group links? | Sibling links and HQ cross-location staff actions are approved and built. No unified search until this is decided. | product owner | B22, B37 |
 | DR-02 | PENDING VERIFICATION | External .NET API: endpoints, authentication, schemas, rate limits, sync cadence, source ids. | Block B34 is built against a simulated API until documentation and sample payloads arrive; production import stays off. | product owner → provider | B34 |
 | DR-03 | PENDING VERIFICATION | POS support for walk-in events: identifiers, timestamps, party, table. | If unsupported, automatic walk-in import stays blocked; it is never simulated in production. | product owner → POS supplier | B35 |
 | DR-04 | UNRESOLVED DETAIL | Hold expiry, release rules and capacity accounting for pending requests and holds (B14/T11). | The engine supports holds; durations and release rules must be approved before block B12 closes. | product owner | B12, B13, B14 |
-| DR-05 | PENDING VERIFICATION | Google partner eligibility and application; control of `reserve.guestit.com`. | Phase 1 of FEAT-009 needs only the domain; phases 2–3 need Google's acceptance. | product owner | B17, B33 |
+| DR-05 | PENDING VERIFICATION | Google partner eligibility and application; control of `reserve.guestit.com`. | Phase 1 of FEAT-009 needs only the domain; phases 2–3 need Google's acceptance. | product owner | B37, B33 |
 | DR-06 | PENDING VERIFICATION | Email and SMS providers: EU processing, delivery in the Netherlands, sender rules, segment billing, prices. | Adapters are built provider-neutral; staging needs a chosen email provider. | product owner | B22, B36 |
 | DR-07 | PENDING VERIFICATION | Managed PostgreSQL: point-in-time recovery, EU residency, recovery targets; object-storage versioning. | Choose vendors, document targets, run a restore drill before launch. | product owner | B02, B26 |
 | DR-08 | PENDING VERIFICATION | Object storage, malware scanner and error monitoring: residency, terms, subprocessors. | Vendor and security review before production data. | product owner | B02, B30 |

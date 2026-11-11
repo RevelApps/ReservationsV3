@@ -1,5 +1,8 @@
 # Feature matrix
 
+Version 2.0 (2026-11-11): public booking pages are block B37; identity follows
+ADR 0013; rows for the features added in v2.0 at the end.
+
 Every feature linked to UI, API, service, database, permission, tests and
 build block. A gap in a column is visible work. Feature descriptions:
 `FEATURE-INVENTORY.md`. Build blocks:
@@ -8,7 +11,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | Feature | UI | API | Service (module) | Database | Permission | Tests | Block |
 |---|---|---|---|---|---|---|---|
 | RES-001 | Reservations → new | `POST /reservations` | Reservations, Capacity | Reservation, Guest | `reservation.create` | `acc`, `t_capaciteit`, `e2e_flows` | B15, B17 |
-| RES-002 | Widget | `GET /availability`, `POST /reservations` | Reservations, Availability | Reservation, Guest | public | `e2e_instellingen`, `t_widget8` | B15, B16 |
+| RES-002 | Public booking pages (`/book/:slug`) | `GET /public/book/:slug/availability`, `POST /public/book/:slug/holds`, `POST /public/book/:slug/reservations` | Reservations, Availability | Reservation, Guest, CapacityHold | public | `e2e_instellingen`, `t_widget8` | B15, B37 |
 | RES-003 | Reservation editor | `PATCH /reservations/:id` | Reservations, Capacity | Reservation | `reservation.modify` | `t_capaciteit`, `acc` | B17 |
 | RES-004 | Editor → cancel | `POST /reservations/:id/cancel` | Reservations | Reservation | `reservation.cancel` | `t_dienstid`, `e2e_toewijzen` | B17 |
 | RES-005 | Editor → no-show | `PATCH /reservations/:id` | Reservations | Reservation | `reservation.cancel` | `e2e_flows` §9 | B17 |
@@ -19,7 +22,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | RES-010 | Reservations → search/filters | `GET /reservations` | Reservations | Reservation | `reservation.read` | `acc` | B16 |
 | RES-011 | Day view, time matrix | `GET /reservations?businessDate=` | Reservations | Reservation | `reservation.read` | `tfase7`, `e2e_apparaten` | B16 |
 | RES-012 | Service view | `GET /operational-day` | Services, Reservations | Service, Reservation | `reservation.read` | `e2e_dienst`, `e2e_dienstid` | B09, B16 |
-| RES-013 | Guest manage page | `GET/POST /manage/:token` | Reservations, Identity (token) | Reservation | public met token | `e2e_annuleren` | B15 |
+| RES-013 | Guest manage page | `GET/POST /manage/:token` | Reservations (manage token) | Reservation | public with token | `e2e_annuleren` | B15, B37 |
 | RES-014 | Widget (large party) | `POST /reservations` | Reservations | Reservation | public | `e2e_instellingen` §1 | B15 |
 | CAP-001 | Arrival settings, editor | server-side check | Capacity | Service, Reservation | `capacity.modify` (instellen) | `t_dienstid`, `t_ronde13` §4 | B12 |
 | CAP-002 | Zone settings, editor | server-side check | Capacity | Zone, Reservation | `capacity.modify` | `t_capaciteit`, `e2e_capaciteit` | B12 |
@@ -45,7 +48,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | SET-001..007 | Settings | `CRUD /settings/*` | Settings | Setting, Offer, Template | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B22 |
 | REP-001..003 | Reporting | `GET /reports/*` | Reporting | — (queries) | `report.read` | `t_rap` | B21 |
 | REP-004 | HQ reporting | `GET /reports/*?scope=org` | Reporting | — | `report.read` (org) | new | B21 |
-| AUTH-001..008 | Sign-in, user management | `/auth/*`, `/users/*` | Identity | User, Membership, Session, LoginToken | `user.manage` | new (B05/B06) | B05, B06 |
+| AUTH-001..010 | Sign-in with password, PIN switch, step-up, user management | `/auth/*`, `/users/*` | Identity | User, PasswordCredential, StaffPin, TrustedDevice, Membership, Session, OneTimeToken | `user.manage`, `device.trust` | new | B05, B06, B16 |
 | HQ-001..005 | HQ environment | `/organisations/*`, `/locations/*` | Tenancy | Organisation, Location, ConfigOverride | `location.manage` | new | B04, B22 |
 | IMPORT-001..010 | Settings → Data Import | `/imports/*` | Imports | ImportJob, ImportRecord | `import.execute` | new | B25 |
 | AUDIT-001..003 | History in editor, audit search | `GET /audit` | Audit | AuditEvent | `audit.read` | `t_audit` | B07 |
@@ -67,3 +70,17 @@ build block. A gap in a column is visible work. Feature descriptions:
 | CAP-008 | — | server-side | Capacity | Reservation | — | `t_capaciteit` → unit | B12 |
 | TABLE-007..009 | Floor overview, table editor | `CRUD /tables`, `/table-blocks` | Tables | Table, TableBlock | `table.assign`, `settings.modify` | new | B11 |
 | SYS-001..003 | — | internal | Notifications, Platform | Notification, JobRun | system | new | B22, B26 |
+| ONB-001..008 | Sign-up pages, trial banners | `/onboarding/*` | Onboarding, Tenancy, Identity | Organisation, TrialState, User | public, then owner | new | B28 |
+| ADM-001..003 | Guestit Admin console | `/admin/*` | Onboarding, Integrations | Organisation, ExternalRestaurantLink, PosConnection | `organisation.create`, `external_link.verify`, `trial.convert`, `integration.manage` | new | B27 |
+| RES-015 | Widget type step, editor type chips, list colours | per FEAT-003 | Reservations, Settings | ReservationType | `settings.modify`, `reservation.modify` | `e2e_klantwensen` (prototype) | B29 |
+| RES-016 | Paperclip in list and editor | — (derived) | Reservations | — | `reservation.read` | `e2e_klantwensen` (prototype) | B31 |
+| RES-017 | Attachments section | per FEAT-005 | Files | ReservationAttachment | per FEAT-005 P8 | `e2e_klantwensen` (prototype) | B30 |
+| RES-018 | Invoice details section | per FEAT-006 | Reservations, Guests | ReservationInvoiceDetails | per FEAT-006 P6 | `e2e_klantwensen` (prototype) | B31 |
+| CAP-009 | — | `POST /holds`, `POST /public/book/:slug/holds` | Capacity | CapacityHold | `reservation.create` / public | new | B12, B14, B37 |
+| HQ-006..007 | HQ reservations, sibling links | `/orgs/:o/reservations`, `/public/book/:slug` | Reservations, Tenancy | Reservation | `reservation.group_manage` / public | new | B22 |
+| EXP-001 | Experience editor, widget offer card, reports | per FEAT-007 | Experiences, Availability | BookingExperience, ExperienceAgreement, Redemption | per FEAT-007 P10 | `e2e_experiences`, `t_experiences` (prototype) | B32 |
+| POS-001 | POS connections (settings) | `/integrations/pos/:id/events`, `/…/pos-connections` | Integrations | PosConnection, PosEvent | `integration.manage` | new | B35 |
+| GGL-001 | Google page in settings, origin in lists and reports | per FEAT-009 phase 1 | Integrations, Reporting | Reservation.source_detail | `settings.modify`, `report.read` | `e2e_google`, `t_google` (prototype) | B33 |
+| EXT-001..003 | Admin console links, sync status | worker jobs; `/admin/external-links` | Integrations | ExternalRestaurantLink, ExternalSyncRun, ExternalProduct, RevenueRecord | `external_link.verify` | new | B34 |
+| SYS-004 | Language switch, locale files | — | Web app, Notifications | User.locale, Guest.language, Reservation.language | — | new | B16 |
+| SYS-005 | SMS usage report | `/admin/sms-usage` | Notifications | SmsUsageLedger | `platform_admin` | new | B36 |

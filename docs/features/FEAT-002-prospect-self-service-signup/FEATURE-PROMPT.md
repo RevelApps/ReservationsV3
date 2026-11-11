@@ -3,9 +3,31 @@
 **Feature ID:** FEAT-002
 **Module:** Identity and access (AUTH) / Onboarding (proposed new domain ONB)
 **Affects build blocks:** B05, B16, B22, plus a new block to be allocated
-**Specification status:** Draft — not approved, not handed over, not implemented
+**Specification status:** Approved (v2.0, 2026-11-11; decisions B1, B4, B5, B9); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
 **Depends on:** FEAT-001
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved.** Built in **block B28**, after the core works and before public marketing (decision B5).
+
+| § 6 decision | Answer (2026-11-11) |
+|---|---|
+| DP-1 trial length | **30 days**, starting when the email address is verified |
+| DP-2 when the trial ends | **7-day grace period**, then **read-only** access with public booking **closed** until conversion; data **deleted 90 days after the grace period**, after notice and an export opportunity (decision B9; legal review DR-09) |
+| DP-3 conversion | **manual, by a Guestit Admin**; there is no billing in the system (operational process: DR-11) |
+| DP-4 verification bar | a **verified email** activates the trial automatically, within the abuse limits of ONB-007 |
+| DP-5 duplicate restaurants | **detect possible duplicates** and offer an invitation or a link to the existing organisation instead of a second one |
+
+Other changes:
+
+- **ONB-003 is modified:** the email address is verified with a single-use link, and the registrant **sets a password** at sign-up (decision B1). The one-time code of FEAT-001 and "no password" no longer apply.
+- "Depends on FEAT-001" is replaced by: depends on the v2.0 identity (block B05). The registrant becomes `organisation_admin` of the new organisation.
+- ONB-008 (trial lifecycle) is added to the inventory; registration shares one onboarding service with Guestit Admin creation (block B27) and, later, external import (block B34) — decision B4.
 
 ---
 

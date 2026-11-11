@@ -3,9 +3,24 @@
 **Feature ID:** FEAT-006 · **Version:** 2.2 (requirements customer-confirmed 2026-11-05; proposals refined while building the demo — see § 13; build-block references corrected — see § 14; v1 "Structured allergies and invoice details" is superseded — the allergy part was withdrawn by the customer)
 **Module:** Reservations (RES) · Guests (GUEST)
 **Affects build blocks:** B13/B15 (reservation domain and API), B17 (back-office UI), B08 (guests)
-**Specification status:** Approved — requirements confirmed by the customer and forwarded by the Product Owner on 2026-11-05; not handed over; not implemented
+**Specification status:** Approved (v2.0, 2026-11-11; decision B13); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
 **Related:** FEAT-004 (filled invoice details are a proposed trigger for the paperclip), FEAT-005 (the screenshot of the e-mail that contained these details)
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved.** Built in **block B31**.
+
+| Open point | Answer (2026-11-11) |
+|---|---|
+| O1 HQ access | HQ visibility **follows the reservation access** (decision B13) |
+| O2 remembered company details | **Per organisation** (decision B13) |
+
+Not in scope: invoice generation, tax rates, numbering or a billing provider (register DR-11).
 
 ---
 

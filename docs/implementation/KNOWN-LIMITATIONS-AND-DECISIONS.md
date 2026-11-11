@@ -1,5 +1,10 @@
 # Known limitations and open decisions
 
+Version 2.0 (2026-11-11). The thirteen open product decisions of version 1.0
+(D1–D13) were answered on 2026-11-11; where each answer went is listed in
+`../decisions/DECISION-REGISTER.md` § 3. Everything still open lives in that
+register (DR-01 onwards), not here.
+
 ## Limits of the prototype (the specification source)
 
 The prototype proves behaviour, not production. The full list is in
@@ -13,53 +18,58 @@ The prototype proves behaviour, not production. The full list is in
 - Only Chromium tested; Safari, Firefox and physical devices are not.
 - Performance limits: list view ~1.1 s at 1,000 reservations; the "to be
   assigned" list shows at most 100 rows at a time.
+- The reference demo (`reference-demo/` in the package) signs in with a
+  simulated email code. Production signs in with email, password and PIN
+  (decision B1); the demo is not a model for authentication.
 
-## Deliberately not built (out of scope until decided)
+## Scope of version 1 (decision B15 and master v1.1)
 
-Recurring reservations · PIN/screen lock · Google Reserve · a service matrix
-spanning two calendar days · replanning assistance after a configuration
-change · cross-location reservations · import adapters for specific vendors
-(AIMIG-014).
+**In version 1**, although version 1.0 had left them out: personal **PIN quick
+switching** on shared devices, and **cross-location bookings** in the form
+decision B8 approves (links to the group's other locations; HQ staff acting on
+any location of the group). The large-party booking request (RES-014) stays.
+
+**Deferred — not built in version 1:**
+
+| Item | Decision | Register |
+|---|---|---|
+| Recurring reservations | B15 | DR-13 |
+| A service grid spanning two calendar days (overnight grid) | B15, T10 | DR-13 |
+| Automatic replanning of existing bookings after a settings change | B15 | DR-13 |
+| Import adapters for named reservation systems (AIMIG-014, IMPORT-010) | B15 | DR-13 |
+| Additional POS brands | B16 | DR-13 |
+| Online deposit payments, refunds, reconciliation (deposit-ready model only) | B19 | DR-12 |
+| Booking inside Google or TheFork; HQ experience templates | B14 | DR-14 |
+| POS-facing API of FEAT-008 (reservations and rewards offered to the POS) | B16, master v1.1 | DR-14 |
+| Loyalty accounts or points | master v1.1 | DR-20 |
+
+**Undecided:** a unified availability search across a group's locations
+(DR-01) — not built until decided.
+
+**Pending verification:** external restaurant data (DR-02), POS walk-in import
+(DR-03), Google partner phases 2–3 (DR-05). Each is built against a simulated
+counterpart and stays switched off in production until verified (ADR 0015).
 
 ## Limits of the new components
 
 - **AI migration** is no guarantee: with an exotic or dirty file a larger
   share ends up in the review list. The pipeline still works, just more
-  manually.
+  manually. Personal identifiers are masked before every external AI call
+  (decision B12).
 - **Predictions** start as historical baselines; without data they are no
-  better than the current fixed duration.
-- **The optimizer** is only as good as its weights. Set wrongly it produces
-  unwanted moves; that is why it starts in advice mode.
+  better than the current fixed duration. They are advisory: they never block,
+  assign or add bookings (B11, DR-21).
+- **The optimizer** is only as good as its weights. It only suggests; staff
+  confirm every assignment (B11).
 - **Explainability** covers optimizer decisions. For future ML predictions the
   explanation is limited to input features and uncertainty.
 - Neither component is proven in the prototype: they are `CONTRACT ONLY` and
   must be demonstrated in their blocks.
 
-## DECISION REQUIRED
+## How open items are handled
 
-| # | Topic | Options | Consequence | Recommended default | Blocks |
-|---|---|---|---|---|---|
-| D1 | Magic link in another browser | (a) allow (b) always require the code | convenience versus account takeover | (b) require the code on another device/IP subnet | B05 |
-| D2 | Session duration on host-stand devices | (a) 12 hours (b) 7 days with device binding | convenience versus theft risk | (b) with re-confirmation for sensitive actions | B05 |
-| D3 | Store or derive `business_date` | (a) derive only (b) also store | consistency versus reporting speed | (b) store on write + recompute job | B09, B21 |
-| D4 | Ambiguous local time at autumn DST | (a) first occurrence (b) second (c) refuse | rare but confusing | (a) first occurrence, flagged in the UI | B09 |
-| D5 | Retention of reservation and audit data | 12 / 24 / 36 months | privacy versus reporting | 24 months, then anonymise | B07, B25 |
-| D6 | Captcha on the public widget | (a) never (b) on anomalous behaviour (c) always | conversion versus bot abuse | (b) adaptive | B26 |
-| D7 | Cross-location booking | (a) refer (b) central search (c) full availability | (c) touches the capacity model | (a) refer | B22 |
-| D8 | May HQ mutate a location's reservations? | (a) no (b) yes with a separate permission | governance | (b) separate permission, audited | B22 |
-| D9 | Import of dietary/allergy data | (a) no (b) with explicit opt-in | special category personal data | (b) opt-in per import job | B24 |
-| D10 | Overbooking on a no-show prediction | (a) never (b) within the existing margin, per location | revenue versus an overfull room and guest experience | (a) never in v1; (b) only after proven calibration | B21 |
-| D11 | Platform-wide model across organisations | (a) never (b) only aggregated and anonymised with consent | better predictions versus data separation | (b), off by default | B21 |
-| D12 | Full PII to the AI provider during import | (a) never (b) opt-in per organisation | better mapping versus privacy | (a) masked, with (b) as the exception | B23 |
-| D13 | Automatic replanning on or off by default | (a) advice (b) automatic before cutoff | convenience versus surprises for the team | (a) advice as default | B20 |
-
-Resolve a decision before the block it blocks. Record the answer in
-`../product/PRODUCT-DECISIONS.md` (or the relevant architecture document) and
-remove the row here.
-
-## Assumptions that must be checked
-
-- The existing Guestit backend already has organisations, locations and guest
-  data; B01 verifies this before new tables are built.
-- The identity layer is shared with other Guestit modules; align the session
-  model before B05 (ADR 0001).
+- A block whose Definition of Ready depends on an open register item does not
+  start until the item is resolved, or the product owner explicitly defers it
+  and the block's scope says what is built without it.
+- Claude Code adds newly found gaps to the register with an id, status, impact
+  and owner; it never fills a gap by assumption.

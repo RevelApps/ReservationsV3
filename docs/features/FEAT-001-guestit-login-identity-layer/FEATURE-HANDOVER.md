@@ -6,14 +6,24 @@
 
 | | |
 |---|---|
-| Specification status | **Draft** — written, demonstrated in a prototype, not yet approved |
-| Handover status | **Not handed over** |
+| Specification status | **Superseded (2026-11-11, decision B1) — not to be built** |
+| Handover status | **Part of handover-002** (prepared, awaiting the product owner's confirmation) |
 | Implementation status | **Not started** in the production codebase |
 | Previous handover | handover-001 (the baseline) |
 | Target handover | not scheduled |
 
 Nothing in this document claims production code exists. What has been verified
 is stated with its evidence; everything else is marked open.
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Specification status:** Superseded (2026-11-11, decision B1) — not to be built; handover: part of handover-002 (prepared); implementation: not started
+
+The full update — answers to the open points and scope changes — is at the top of `FEATURE-PROMPT.md` in this directory.
 
 ---
 

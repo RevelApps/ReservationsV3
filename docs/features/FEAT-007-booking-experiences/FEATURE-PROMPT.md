@@ -3,9 +3,32 @@
 **Feature ID:** FEAT-007 · **Version:** 1.1 (specified by the Product Owner on 2026-11-05; proposals worked out while building the prototype the same day; 1.1 of the same day records the reward's use as redemptions shared with FEAT-008 — see § 13)
 **Module:** Booking widget (RES-002, SET-003) · Reservations (RES) · Configuration (SET) · Capacity (CAP, consumed, never changed) · Reporting (REP)
 **Affects build blocks:** B13 (reservation domain: the experience snapshot), B12 (capacity engine and concurrency: cap enforcement under lock), B14 (availability service: computing offers), B15 (reservation API), B17 (reservation workflow UI, including the public widget), B18 (table assignment, read only, Smart Optimization), B21 (reporting), B22 (settings and confirmation templates), B07 (audit events)
-**Specification status:** Approved — requirements specified by the Product Owner on 2026-11-05; not handed over; not implemented
+**Specification status:** Approved (v2.0, 2026-11-11; decision B14); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
 **Related:** FEAT-003 (reservation types — a reservation can carry a type and an experience), FEAT-008 (POS integration — applying the reward at the table and at checkout)
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved.** Built in **block B32**; ADR 0008 is written in that block.
+
+| Open point | Answer (2026-11-11) |
+|---|---|
+| O1 caps | **Daily caps and campaign-wide caps** |
+| O2 reward after a change | **Staff decide**, with a warning |
+| O3 phone and host-stand bookings | **No** — Guestit widget only in V1 |
+| O4 partner flows (Google, TheFork) | **No** native partner flows in V1; guests who reach our own widget from Google do see offers |
+| O5 large groups | Large-group requests receive **no offers**; the large-party request itself (RES-014) stays |
+| O6 HQ templates | **Not in V1** |
+| O7 floor-staff permission | Floor Staff record rewards with `reservation.service` (decision B3) |
+| O8 default | Campaigns stay **inactive until configured and published** (new experiences start paused, P15) |
+| O9 counting "shown" | **Open** (register DR-19); proposal P13 applies until decided |
+| O10 requests and caps | Pending requests **count** toward caps; hold expiry rules per T11 (register DR-04) |
+
+Rewards are recorded as redemption records (version 1.1). Per-person quantities follow the current party size and never fall below what was already redeemed (decision B16). This is **not a loyalty system**: no accounts or points (register DR-20). Other FEAT-008 benefit types applied through the POS move to post-launch.
 
 ---
 

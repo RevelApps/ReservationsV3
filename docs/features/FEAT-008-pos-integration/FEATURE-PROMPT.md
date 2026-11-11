@@ -3,9 +3,29 @@
 **Feature ID:** FEAT-008 · **Version:** 1.0 (specified by the Product Owner on 2026-11-05; proposals worked out while building the prototype the same day)
 **Module:** Integrations (new) · Reservations (RES) · Booking Experiences (FEAT-007) · Guests (GUEST, read only) · Tables (TABLE, read only) · Audit (AUDIT)
 **Affects build blocks (Reservations):** B13/B15 (reservation domain and API: benefits, redemptions, POS links, source `pos`), B12 (concurrency: one redemption at a time), B11/B18 (feasible table assignments offered to the POS client, read only), B05/B06 (machine clients, acting user, permissions), B07 (audit), B17 (back office: agreed benefits), B22 (integration settings), plus a new integration surface (event feed). Two ADRs are required (§ 6.3, § 6.6). **The POS application itself is not in this repository**: its part is specified here as requirements and a contract for the POS team.
-**Specification status:** Approved — requirements specified by the Product Owner on 2026-11-05; not handed over; not implemented
+**Specification status:** Approved with a reduced V1 scope (v2.0, 2026-11-11; decisions B16, T9; master v1.1); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
 **Depends on:** FEAT-007 Booking Experiences (approved, not handed over) for experience rewards. Agreed discounts and free products entered by staff (§ 4, P3) work without FEAT-007.
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved; V1 = inbound walk-ins only.** Built in **block B35** (feature POS-001).
+
+**In V1:**
+
+- POS connections in a **hybrid** model: the restaurant connects its POS itself where the provider supports it, otherwise a Guestit Admin does (decision T9).
+- **Inbound walk-in events** (polling or authenticated webhooks) create **local Guestit walk-in reservations** (O6: yes). Encrypted credentials, provider-specific adapters, tenant mapping, event authentication, idempotency, retries, audit and monitoring.
+- **No writes to the POS**, ever (ADR 0015).
+- Provider capability is unverified (register DR-03): if the POS cannot deliver the walk-in data, automatic import stays **blocked** — it is never simulated in production.
+- Rewards are recorded by staff in Guestit (FEAT-007); per-person quantities follow the current party size and never fall below what was already redeemed (O8: yes).
+
+**Deferred to post-launch**, until the POS supplier commits to building its side (master v1.1, register DR-14): the POS-facing API — reservations shown in the POS, benefits applied in the POS, the offline-first POS cache and outbox, the event feed, installation credentials for module clients (proposals P1, P4–P12; ADR 0009 and 0010) — and the supplier questions O1–O5 that go with it. **O9:** other POS brands later.
+
+Nothing in this document creates a task for the POS supplier or for the third-party .NET system.
 
 ---
 

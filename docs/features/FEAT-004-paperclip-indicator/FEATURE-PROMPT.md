@@ -3,9 +3,20 @@
 **Feature ID:** FEAT-004 · **Version:** 2.2 (requirements customer-confirmed 2026-11-05; proposals refined while building the demo — see § 13; build-block references corrected — see § 14; v1 "Visual indicators for remarks and allergies" is superseded)
 **Module:** Reservations (RES) · Back-office UI
 **Affects build blocks:** B17 (back-office UI); B13/B15 read-only (list read model)
-**Specification status:** Approved — requirements confirmed by the customer and forwarded by the Product Owner on 2026-11-05; not handed over; not implemented
+**Specification status:** Approved (v2.0, 2026-11-11); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
 **Related:** FEAT-005 (attachments are one of the triggers), FEAT-006 (invoice details are shown behind the same indicator)
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved.** Built in **block B31**, after attachments (block B30), because the paperclip counts them.
+
+- O1 (show the paperclip on kitchen and phase views) was not addressed by a decision; proposal P2 applies under decision B22: the paperclip appears **wherever the reservation row is rendered**.
+- Triggers: a remark, an attachment (FEAT-005) and, as proposed, invoice details (FEAT-006).
 
 ---
 

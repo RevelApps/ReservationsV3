@@ -3,8 +3,20 @@
 **Feature ID:** FEAT-001
 **Module:** Identity and access (AUTH)
 **Affects build blocks:** B05 (primary), B16 (sign-in UI), B06 and B22 (context only)
-**Specification status:** Draft — not approved, not handed over, not implemented
+**Specification status:** Superseded (2026-11-11, decision B1) — not to be built; handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: superseded — do not build.** Guestit Reservations became a standalone application with its own identity (ADR 0013, which supersedes ADR 0001), and decision B1 chose **email and password with personal PIN quick switching** instead of the passwordless Guestit Login module this feature adopts.
+
+- What survives elsewhere: step-up re-confirmation for sensitive actions (now AUTH-009, decision B2) and the location chooser at sign-in, both in block B05 and `../../security/AUTHENTICATION.md`.
+- Not used: the Guestit Login module, its server contract and its 20 behaviour tests. Decision D1 (sign-in link in another browser) is obsolete; D2 is answered by decision B2 (7 days idle, 30 days absolute).
+- This document is kept for history only.
 
 ---
 

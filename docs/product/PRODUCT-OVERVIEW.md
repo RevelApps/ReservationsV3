@@ -1,5 +1,9 @@
 # Product overview
 
+Version 2.0 (2026-11-11). Guestit Reservations is a **standalone
+application** with its own backend, database, frontend and sign-in, in Dutch and
+English. Decisions: `../../GUESTIT-IMPLEMENTATION-MASTER.md`.
+
 ## Why it exists
 
 A restaurant sells time and seats. Reservations decide whether the room is
@@ -17,7 +21,9 @@ full without overflowing. Guestit Reservations does two things at once:
 | Guest | booking, managing, cancelling |
 | Host | running the day: arrival, tables, walk-ins, waitlist |
 | Restaurant manager | services, capacity, zones and tables, reporting |
-| HQ / organisation admin | several locations, shared configuration, overview |
+| HQ / organisation admin | several locations, shared configuration, overview, reservations across the group |
+| Floor staff | checking guests in, seating them, recording rewards |
+| Guestit Admin | creating restaurants, linking external records, converting trials, support |
 | Support (Guestit) | assisting with limited rights |
 
 ## Core concepts (in plain words)
@@ -62,17 +68,20 @@ full without overflowing. Guestit Reservations does two things at once:
   scarce tables kept free for large parties, and room left for walk-ins. The
   system explains why, and the host decides.
 
-## What it does not do (yet)
+## What version 1 does not do
 
-Recurring reservations, a PIN/screen lock, real payments, real email and SMS,
-Google Reserve, and an HQ management screen. See
-`../implementation/KNOWN-LIMITATIONS-AND-DECISIONS.md`.
+Recurring reservations, the two-day overnight grid, automatic replanning after a
+settings change, import adapters for named systems, online deposit payments,
+booking inside Google or TheFork, and the POS-facing API (the POS reading
+reservations from Guestit). Undecided: a unified search across a group's
+locations. See `../implementation/KNOWN-LIMITATIONS-AND-DECISIONS.md`.
 
 ## From prototype to production
 
 The prototype proves the behaviour in a single HTML file with no server.
-Production adds: real storage, authentication and authorization,
-multi-tenancy, an authoritative server on write, import, notifications and
-auditing — built as a **backend and a frontend** by Claude Code. The
+Production adds: real storage, sign-in with password and PIN, authorization,
+multi-tenancy, an authoritative server on write, import, notifications,
+integrations and auditing — built by Claude Code as a NestJS backend with
+PostgreSQL and a React frontend (ADR 0014). The
 functional behaviour does not change; it is fixed in `PRODUCT-DECISIONS.md`
 and guarded through `../implementation/TRACEABILITY-MATRIX.md`.

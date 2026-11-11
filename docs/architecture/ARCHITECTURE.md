@@ -132,7 +132,7 @@ never undoes the reservation (B18).
   files.
 - **Routing:** location-scoped routes (`/l/:locationId/...`), HQ routes
   (`/org/...`), Guestit Admin (`/admin/...`) and the public booking pages
-  (`/book/:slug`, served at `reserve.guestit.com`, B17).
+  (`/book/:slug`, served at `reserve.guestit.com`, decision B17; block B37).
 - **API client:** generated from the shared Zod contracts
   (`packages/contracts`), automatic `Idempotency-Key` on mutations, CSRF token
   on every state-changing request, uniform error handling.

@@ -3,9 +3,25 @@
 **Feature ID:** FEAT-005 · **Version:** 2.2 (requirements customer-confirmed 2026-11-05; proposals refined while building the demo — see § 13; build-block references corrected — see § 14)
 **Module:** Reservations (RES) · Security · Storage
 **Affects build blocks:** B13/B15 (reservation domain and API), B17 (UI), B06 (permissions), B07 (audit events), plus a storage component the baseline does not have
-**Specification status:** Approved — requirements confirmed by the customer and forwarded by the Product Owner on 2026-11-05; not handed over; not implemented
+**Specification status:** Approved (v2.0, 2026-11-11; decisions B13, T12); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
 **Related:** FEAT-004 (the paperclip indicator), FEAT-006 (invoice details — the worked example below ends there)
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved.** Built in **block B30**.
+
+| Open point | Answer (2026-11-11) |
+|---|---|
+| O1 guest uploads | **No:** only authorised staff upload (decision B13) |
+| O2 limits | **10 MB per file, 10 files per reservation, 2 GB per location** (decision B13) |
+| O3 storage | **Private EU S3-compatible object storage** with metadata in PostgreSQL; uploads go to **quarantine** and are released only after a clean malware scan; a scanner failure keeps them there (**fail closed**); short-lived authorised download links; tenant-scoped object keys (decision T12) |
+
+File types: proposal P3 (JPEG, PNG, WebP, HEIC/HEIF, PDF) is the definition decision B13 asks for; confirm it at the start of block B30. Content is validated, never interpreted (P12).
 
 ---
 

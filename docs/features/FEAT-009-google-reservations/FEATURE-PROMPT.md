@@ -3,9 +3,30 @@
 **Feature ID:** FEAT-009 · **Version:** 1.0 (specified by the Product Owner on 2026-11-06; proposals worked out while building the prototype the same day)
 **Module:** Integrations (Google adapter, new) · Booking widget · Reservations · Reporting · POS link (FEAT-008) · HQ and platform monitoring
 **Affects build blocks (Reservations):** B14 (availability, read only), B15 (reservation API: Google origin, attribution), B12 (concurrency: Google bookings in the same lock domain), B17 (widget route, editor origin line), B21 (reporting: Google as a channel), B22 (settings → integrations, HQ), B05/B06 (permissions, platform roles), B07 (audit). A new integration module (the Google adapter) with its own ADRs (§ 6.9).
-**Specification status:** Approved — requirements specified by the Product Owner on 2026-11-06; not handed over; not implemented
+**Specification status:** Approved (v2.0, 2026-11-11; decisions T1, B14, B17); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
 **Depends on:** nothing for Phase 1. FEAT-008 (POS integration, approved, not handed over) for the POS view and the revenue figure; FEAT-007 (Booking Experiences) is untouched but must keep working on the Google route.
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved; V1 = phase 1.** Public booking pages in **block B37**, the Google page and reporting in **block B33** (feature GGL-001). ADR 0011 is written in block B33, ADR 0012 in block B37.
+
+| Open point | Answer (2026-11-11) |
+|---|---|
+| O1 stack | **Closed:** the Google adapter is a module of the NestJS backend (decision T1) |
+| O2 domain and route | **`https://reserve.guestit.com/book/<slug>`** with readable slugs unique across the platform (decision B17); domain control still to be verified (register DR-05) |
+| O3–O9, O11 | Pending Google and legal (register DR-05, DR-09); investigate the partner application during development (decision B17) |
+| O10 Google Offers | Later |
+| O12 POS revenue | Revenue now comes from the third-party import (EXT-003), not from a POS settlement message |
+
+- **V1:** phase 1 — the reservation link per location with `?ref=google`, derived status, pause and switch-off, Google as a reporting channel.
+- **Pending** Google's acceptance: phase 2 (Business Link feed, conversion tracking).
+- **Deferred:** phase 3 (booking inside Google) — no native Google booking in V1 (decision B14).
+- P10 (origin shown in the POS) moves with the POS-facing API to post-launch. Do not claim domain ownership, partner acceptance or a working Google integration without verification.
 
 ---
 

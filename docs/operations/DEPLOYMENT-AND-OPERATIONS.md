@@ -1,0 +1,121 @@
+# Deployment and operations
+
+Version 2.0 (2026-11-11). Decisions B20 (hosting), T6 (workers), T13
+(observability), T14 (CI/CD and recovery). Provider choices are open
+(register DR-06, DR-07, DR-08); this page describes what any choice must
+provide, not a vendor.
+
+## Environments
+
+| Environment | Purpose | Data | Who deploys |
+|---|---|---|---|
+| Local | development and tests | seeds and Testcontainers | each developer / Claude Code |
+| CI | every pull request | throwaway PostgreSQL per run | GitHub Actions |
+| Staging | acceptance, demos, release rehearsal | synthetic or anonymised data, never production copies with personal data | GitHub Actions on merge to `main` |
+| Production | restaurants and guests | live data, EU only | promotion of a tested staging release after approval |
+
+Staging and production are fully separated: own database, own object storage,
+own secrets, own provider accounts or sub-accounts.
+
+## Topology (B20)
+
+- **web** — the built React app, static files behind a web server with TLS.
+- **api** — NestJS HTTP, one or more containers behind a reverse proxy.
+- **worker** — NestJS pg-boss consumers: reminders, automatic check-out,
+  notifications, external data sync, POS event processing, file-scan
+  orchestration, retention clean-up.
+- **Database** — managed PostgreSQL (version pinned in block B01) with
+  `btree_gist`, encrypted connections, automated backups and point-in-time
+  recovery where the provider supports it.
+- **Object storage** — private EU S3-compatible buckets for attachments:
+  quarantine and clean areas, versioning on.
+- **Malware scanner** — a scanning service reachable only from the worker.
+- Web, api and worker run as Docker containers on **self-managed VPS or
+  dedicated servers**; all components and providers in the EU.
+
+Server responsibilities that come with self-management: OS patching, firewall
+(only 443 public; database reachable only from application servers), SSH key
+access, container runtime updates, disk and certificate monitoring.
+
+## Build and release (T14)
+
+1. Every pull request: lint, typecheck, unit, integration (Testcontainers),
+   contract, migration up/down, documentation validation, dependency scan.
+2. Merge to `main`: build three images (web, api, worker), tag with the commit
+   SHA, push to the registry, deploy to staging, run migrations, run smoke
+   tests (health, sign-in, availability, a booking on a test location).
+3. Production: promote the **same images** after approval; migrations first
+   (expand), then the new version; health checks gate traffic.
+4. Rollback: redeploy the previous image tag; migrations follow
+   expand → migrate → contract, so the previous version still works on the
+   expanded schema (`../engineering/MIGRATION-STANDARD.md`).
+
+## Database migrations (dbmate)
+
+- dbmate is the **only** migration tool (T2). Migrations live in
+  `db/migrations` as versioned plain SQL, each with `-- migrate:up` and
+  `-- migrate:down`.
+- Two database roles: a **migration role** (DDL) used only by the migration
+  step, and an **application role** without DDL and without UPDATE/DELETE on
+  audit tables.
+- Commands (from the repository root, defined in block B01):
+  `npm run db:up` (dbmate up) · `npm run db:down` (one step back) ·
+  `npm run db:new <name>` · `npm run db:status` · after each migration
+  `npm run db:types` regenerates the Kysely types.
+
+## Configuration and environment variables
+
+Names below are the configuration contract for blocks B01 and B02; values
+differ per environment and come from a secret store, never from the
+repository. Integration credentials per restaurant (POS) are stored encrypted
+in the database, not as environment variables.
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `NODE_ENV` | all | `development`, `test`, `staging`, `production` |
+| `DATABASE_URL` | api, worker | application role connection (TLS) |
+| `DATABASE_MIGRATION_URL` | migration step | migration role connection |
+| `APP_BASE_URL` | api, worker | staff app address, for links in emails |
+| `PUBLIC_BOOKING_BASE_URL` | api, web | public pages, proposed `https://reserve.guestit.com` (decision B17; domain control: DR-05) |
+| `SESSION_COOKIE_NAME` | api | `__Host-` prefixed cookie name |
+| `CSRF_SECRET` | api | key for CSRF tokens |
+| `ENCRYPTION_KEY` | api, worker | encrypts integration credentials at rest (rotation documented) |
+| `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_BUCKET_QUARANTINE`, `OBJECT_STORAGE_BUCKET_CLEAN`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | api, worker | attachment storage (T12) |
+| `MALWARE_SCANNER_URL` | worker | scanning service (T12) |
+| `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_WEBHOOK_SECRET` | worker, api | transactional email (T15) |
+| `SMS_PROVIDER`, `SMS_PROVIDER_API_KEY`, `SMS_SENDER_ID`, `SMS_WEBHOOK_SECRET` | worker, api | SMS (T15); unused while every location has SMS off |
+| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | web, api | adaptive captcha (B10) |
+| `ERROR_MONITORING_DSN` | all | EU-hosted error monitoring (T13) |
+| `LOG_LEVEL` | all | `info` in production |
+| `EXTERNAL_RESTAURANT_API_BASE_URL`, `EXTERNAL_RESTAURANT_API_CREDENTIALS` | worker | third-party .NET API (unverified, DR-02) |
+| `AI_PROVIDER`, `AI_PROVIDER_API_KEY`, `AI_PROVIDER_REGION` | worker | import column matching (DR-23); masked data only |
+| `TZ` | all | always `UTC`; restaurant logic uses each location's IANA zone |
+
+## Backups and recovery (T14, DR-07)
+
+- Managed PostgreSQL: daily backups and point-in-time recovery where supported;
+  retention per the recovery targets.
+- Object storage: versioning plus a separate backup copy.
+- **Restore drills** on a schedule (proposed: quarterly) and before launch: a
+  database restore to a point in time and a file restore, timed and recorded.
+- Recovery targets (RPO and RTO) are set when the vendors are chosen and are
+  written here; until then they are open (DR-07).
+
+## Monitoring and alerting (T13)
+
+- Structured JSON logs with correlation ids; no passwords, PINs, tokens,
+  cookies, full email addresses or phone numbers.
+- EU-hosted error monitoring for web, api and worker.
+- Health checks: `GET /health` (liveness) and `GET /health/ready` (database,
+  job queue).
+- Alerts with an owner: error rate, slow requests (budgets in
+  `../engineering/PERFORMANCE-BUDGETS.md`), failed or stuck jobs, notification
+  failures, external sync failures, scanner backlog, disk, certificate expiry,
+  backup failures.
+- Audit trails are separate from application logs and access-controlled.
+
+## Runbooks (written in block B26)
+
+Deploy · rollback · database restore · file restore · incident response ·
+provider outage (email, SMS, scanner, external data, POS) · secret rotation ·
+onboarding a Guestit Admin · trial deletion run.

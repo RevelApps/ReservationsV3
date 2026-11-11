@@ -5,7 +5,7 @@
 **Purpose:** Authoritative implementation brief for Guestit Reservations.  
 **Important:** An approved planning decision does **not** mean every provider, endpoint, schema, workflow or UI detail has been verified. See the decision register. Do not invent missing requirements.
 
-**Naming:** in this file B1–B22 are *business decisions* and T1–T17 *technical decisions*. Build blocks are written with two digits and the word "block" (block B01–B36, `docs/implementation/BUILD-PLAN.md`). The live register is `docs/decisions/DECISION-REGISTER.md`.
+**Naming:** in this file B1–B22 are *business decisions* and T1–T17 *technical decisions*. Build blocks are written with two digits and the word "block" (block B01–B37, `docs/implementation/BUILD-PLAN.md`). The live register is `docs/decisions/DECISION-REGISTER.md`.
 
 ## 0. Change log
 
@@ -309,7 +309,7 @@ These phases are an **implementation recommendation**, not additional product de
 - **Acceptance:** no double booking under simultaneous requests, valid DST behavior, correct capacity across channels, holds expire/release safely, role checks enforced.
 
 ### Phase 3 — Guest booking and restaurant workspace (human review #3)
-*Build plan v2.0: blocks B17, B18, B22, B27, B29, B28.*
+*Build plan v2.0: blocks B17, B18, B22, B37, B27, B29, B28.*
 - Public widget and restaurant booking page; staff reservation grid/workflows; guest details and occasions.
 - Reservation types, check-in/seating, cancellation/rescheduling policy implementation from confirmed product rules, multilingual notifications.
 - Group/HQ authorized actions within approved cross-location scope; trial and self-registration when core is stable.
@@ -384,7 +384,7 @@ These phases are an **implementation recommendation**, not additional product de
 
 Use this section as the working directive when handing the file to Claude Code.
 
-1. **Read this entire file first.** Treat B1–B22 and T1–T17 as approved. If other project documents conflict, apply B22 precedence and report the conflict. Then follow `CLAUDE.md` (working rules), `DEVELOPMENT-STATUS.md` (where work stands) and `docs/implementation/BUILD-PLAN.md` (blocks B01–B36).
+1. **Read this entire file first.** Treat B1–B22 and T1–T17 as approved. If other project documents conflict, apply B22 precedence and report the conflict. Then follow `CLAUDE.md` (working rules), `DEVELOPMENT-STATUS.md` (where work stands) and `docs/implementation/BUILD-PLAN.md` (blocks B01–B37).
 2. **Do not begin with a giant one-shot build.** Start with repository audit, available source/prototype inventory, unresolved dependency triage and a phase-by-phase execution plan.
 3. **Before implementing a phase**, identify required inputs, migrations, contracts, role checks, acceptance tests and unresolved blockers. Ask for approval if requirements are missing or high-risk/destructive operations are proposed.
 4. **Use the agreed stack:** React/Vite, NestJS, npm workspaces, Zod/OpenAPI, Kysely, dbmate, PostgreSQL, pg-boss, Vitest, Supertest, Testcontainers, Playwright, Docker/GitHub Actions.

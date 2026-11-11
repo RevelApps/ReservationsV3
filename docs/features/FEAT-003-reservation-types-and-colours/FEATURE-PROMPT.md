@@ -3,8 +3,24 @@
 **Feature ID:** FEAT-003 · **Version:** 2.2 (requirements customer-confirmed 2026-11-05; proposals refined while building the demo on 2026-11-05 — see § 13; build-block references corrected — see § 14)
 **Module:** Reservations (RES) · Configuration (SET) · Booking widget
 **Affects build blocks:** B13/B15 (reservation domain and API), B17 (back-office screens and the public widget), B22 (type settings), B21 (reporting)
-**Specification status:** Approved — requirements confirmed by the customer and forwarded by the Product Owner on 2026-11-05; not handed over; not implemented
+**Specification status:** Approved (v2.0, 2026-11-11; decision B13); handover: part of handover-002 (prepared); implementation: not started
 **Baseline:** handover-001 (`../../handover/handover-001/HANDOVER-SUMMARY.md`)
+
+---
+
+## v2.0 decision update (2026-11-11)
+
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+
+**Status: approved.** Built in **block B29**.
+
+| Open point | Answer (2026-11-11) |
+|---|---|
+| O1 type in emails | **Yes:** the type's name (not its colour) appears in the confirmation email and on the guest's manage page (master v1.1) |
+| O2 one list per location or from HQ | **Per location** |
+| O3 retire the free-text *Occasion* field | **No — decided differently from the proposal:** the free-text *Occasion* field **stays** and is shown in the relevant reservation views, alongside the type (decision B13) |
+
+The proposals P1–P9 apply as written, except where they would hide *Occasion*.
 
 ---
 
