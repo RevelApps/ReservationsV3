@@ -112,9 +112,9 @@ request → report.
    product owner or a named delegate (register DR-16). **High-risk blocks** need
    explicit approval; the last block of a phase waits for its human review.
 
-**High-risk blocks** (decision B21: explicit approval before merge): B03, B04,
-B05, B06, B12, B13, B25, B26, B28 (deletes expired trials), B30 (file uploads),
-and any block with a destructive migration or a data-deleting job.
+**High-risk blocks** (decision B21: explicit approval before merge): blocks
+B03, B04, B05, B06, B12, B13, B25, B26, B28 (deletes expired trials), B30 (file
+uploads), and any block with a destructive migration or a data-deleting job.
 
 **Human reviews** (decision B21): #1 after B16 (foundation), #2 after B15
 (reservation engine), #3 after B28 (guest flow), #4 after B25 (integrations),
@@ -165,9 +165,11 @@ folder, runnable locally with Docker (ADR 0014).
 **Prerequisites.** Phase 0 plan approved; register DR-22 (GitHub organisation,
 repository, reviewers) answered.
 
-**Modules and files.** Root `package.json` (workspaces; scripts `dev`, `verify`,
-`lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `db:up`, `db:down`,
-`db:new`, `db:status`, `db:types`, `contracts:build`) · `apps/api` (NestJS app with
+**Modules and files.** Root `package.json` (workspaces; scripts `dev`, `verify`
+(lint + typecheck + unit tests), `lint`, `typecheck`, `test:<suite>` for each CI
+suite — `unit`, `integration`, `contract`, `concurrency`, `security`,
+`tenant-isolation`, `migration`, `e2e`, `performance` — and `test:all`, plus
+`db:up`, `db:down`, `db:new`, `db:status`, `db:types`, `contracts:build`) · `apps/api` (NestJS app with
 a health module) · `apps/worker` (NestJS standalone application; pg-boss wiring
 follows in B07) · `apps/web` (Vite, React, TypeScript, router, TanStack Query,
 i18n library with Dutch and English locale files) · `packages/contracts` (Zod and
@@ -483,7 +485,7 @@ rolled-back transaction never runs; retry and dead-letter; log scan.
 ## B16 — Frontend shell, sign-in screens and Dutch/English
 
 **Phase.** 1 · **Risk.** normal · **Moved** into phase 1 (version 1.0: after
-B15), because sign-in and both languages are part of the foundation.
+block B15), because sign-in and both languages are part of the foundation.
 
 **Objective.** The application skeleton with sign-in, PIN switching and both
 languages (decisions B1, B7, T17).
@@ -1048,6 +1050,10 @@ permission, but the server decides. A `409` is shown and the data refreshed; one
    stored.
 8. The day view with 1,000 reservations is interactive within 1 s.
 9. Every screen of this block works in Dutch and English with no missing key.
+10. The reservation editor scrolls to its last field and footer on phone and
+    tablet widths (390, 1024 and 1180 px), and its header keeps the guest name
+    readable at 390 px — the prototype defects DEF-003 and DEF-004 must not
+    return.
 
 **Definition of Done.** The common Definition of Done.
 

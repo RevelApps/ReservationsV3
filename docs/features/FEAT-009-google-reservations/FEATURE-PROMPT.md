@@ -90,7 +90,7 @@ service accounts. None of these exists yet; they are listed as actions (§ 13).
 .NET/C# backend and SQL data structure. The baseline's target architecture names
 PostgreSQL (ADR 0002) and a React/TypeScript frontend, and leaves the existing
 backend to the compatibility review that gates B03
-(`../../implementation/EXISTING-BACKEND-COMPATIBILITY-REVIEW.md`). This document is
+(`../../../archive/v1.0/EXISTING-BACKEND-COMPATIBILITY-REVIEW.md`). This document is
 written language-neutral — contracts, data, behaviour — and the adapter is a module
 of whichever reservations backend that review confirms (O1).
 

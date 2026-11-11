@@ -1,7 +1,7 @@
 # 0006 — Version-safe import rollback
 
 - **Status:** Accepted · **Date:** 2026-09-23 · **Owner:** Architecture
-- **Affects:** B24, B25
+- **Affects:** blocks B24, B25
 
 ## Context
 An import can create records and update existing ones. If a rollback simply

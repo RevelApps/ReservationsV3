@@ -99,7 +99,7 @@ route `/book/:locationSlug`; principle "one domain layer, several clients"),
 `docs/security/AUTHORIZATION-MATRIX.md` (no `settings.read`; `settings.modify`,
 `report.read`, `location.manage`; roles `support`, `platform_admin`),
 `docs/implementation/KNOWN-LIMITATIONS-AND-DECISIONS.md` ("Google Reserve" not
-built), `docs/implementation/EXISTING-BACKEND-COMPATIBILITY-REVIEW.md` (stack,
+built), `archive/v1.0/EXISTING-BACKEND-COMPATIBILITY-REVIEW.md` (stack,
 O1), `docs/implementation/BUILD-PLAN.md` (B14, B15, B17, B21, B22). Prototype
 `prototype/guestit-reservations-round13.html`: `S.intg` `i1` line 1295,
 `SCR.intg` 6664, side card with fixed figures 6677–6681, widget address and embed

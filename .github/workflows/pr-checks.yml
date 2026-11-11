@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - name: Install the script linter
+        run: pip install pyflakes
       - name: Validate documentation and build plan
         run: python3 scripts/validate_docs.py --junit
       - name: Store the validation report
@@ -45,7 +47,7 @@ jobs:
   build-lint-unit:
     name: build-lint-unit
     runs-on: ubuntu-latest
-    # Active once B02 has delivered the toolchain.
+    # Active once block B01 has delivered the toolchain.
     steps:
       - uses: actions/checkout@v4
       - name: Build, lint and unit tests
@@ -53,5 +55,5 @@ jobs:
           if [ -f package.json ]; then
             npm ci && npm run verify
           else
-            echo "No toolchain yet (before B02) — skipping."
+            echo "No toolchain yet (before block B01) — skipping."
           fi

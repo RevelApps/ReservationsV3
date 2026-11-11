@@ -1,7 +1,7 @@
 # 0016 — Time model: UTC instants, local business date, IANA zone
 
 - **Status:** Accepted · **Date:** 2026-11-11 · **Owner:** Product Owner + Architecture
-- **Affects:** B09, B12, B13, B14, B21, B26
+- **Affects:** blocks B09, B12, B13, B14, B21, B26
 - **Amends:** 0007 (storage and DST handling; the business-date rule stands)
 
 ## Context
@@ -19,7 +19,7 @@ autumn time to its first occurrence. Decision T10 sets a stricter model.
   explicit choice of occurrence or offset; the interface shows both options.
 - Server-local time is never used for restaurant logic.
 - The model is ready for future overnight scheduling, but the two-day grid is
-  not built in V1 (B15).
+  not built in V1 (decision B15).
 
 ## Alternatives considered
 | Alternative | Why not chosen |

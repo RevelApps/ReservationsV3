@@ -19,7 +19,8 @@ realistic, not aspirational.
 
 ## Rules
 
-- Budgets are measured in CI (B26) on a fixed dataset, not by feel.
+- Budgets are measured on a fixed dataset, not by feel: in the block that
+  delivers the operation, and all together in block B26.
 - Exceeding a budget is a MAJOR finding: fix it or have it explicitly accepted
   with reason and date.
 - The optimizer has a **hard** time limit; after that it falls back to simple

@@ -8,19 +8,19 @@ labels: build-block
 ## Objective
 <From `docs/implementation/BUILD-PLAN.md` § BXX.>
 
-## Layer
-<Backend / frontend / both.>
+## Phase and risk
+<Phase n · normal / high (explicit approval before merge)>
 
-## Feature IDs
-<…>
+## Features
+<From the block's "Features" field.>
 
-## Dependencies
-<Blocks that must be finished; link their issues.>
+## Prerequisites
+<Blocks that must be merged; link their issues. Register items the block needs.>
 
 ## Definition of Ready
 - [ ] Objective, scope and acceptance criteria clear
-- [ ] Open decisions answered (see KNOWN-LIMITATIONS-AND-DECISIONS.md)
-- [ ] Dependencies merged and approved
+- [ ] Register items the block names resolved or explicitly deferred (`docs/decisions/DECISION-REGISTER.md`)
+- [ ] Prerequisite blocks merged; the phase's previous review approved
 
 ## Acceptance criteria
 1.
@@ -41,9 +41,8 @@ labels: build-block
 <Implementation owner.>
 
 ## Status
-BACKLOG / READY / IN DEVELOPMENT / PR OPEN / CI FAILED / CODEX REVIEW /
-CHANGES REQUIRED / RE-REVIEW / ESCALATED / ENGINEER VALIDATION / APPROVED /
-MERGED / DONE
+Backlog / Ready / In development / Pull request / Approval (high-risk) /
+Merged / Blocked
 
 ## Associated PR
 <#nr once opened.>

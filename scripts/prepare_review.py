@@ -27,8 +27,8 @@ def main():
 
     plan = open(os.path.join(ROOT, "docs/implementation/BUILD-PLAN.md"), encoding="utf-8").read()
     i = plan.index(f"## {block} — ")
-    j = plan.index("\n> **STOP.**", i)
-    section = plan[i:j].strip()
+    nxt = re.search(r"^(## B\d{2} — |# Phase |---$)", plan[i + 3:], re.M)
+    section = plan[i:(i + 3 + nxt.start()) if nxt else len(plan)].strip()
 
     path = os.path.join(revdir, f"{block}-CODEX-REVIEW.md")
     with open(path, "w", encoding="utf-8") as f:
@@ -42,25 +42,26 @@ Base SHA:     {data['baseRefOid']}
 Head SHA:     {data['headRefOid']}
 Branch:       {data['headRefName']}
 Iteration:    {iteration} of 3 maximum
-Prepared:    {datetime.datetime.now().isoformat(timespec='seconds')}
+Prepared:     {datetime.datetime.now().isoformat(timespec='seconds')}
 ```
 
-## Opdracht
+## Assignment
 
 Independently determine whether {block} satisfies the canonical Guestit
 requirements, across backend and frontend. Do not trust the builder's
 conclusion, the PR description, test names or a green CI. Inspect the actual
 diff between base and head.
 
-Werkwijze en classificatie: `../CODEX-REVIEW-GUIDE.md`.
-Toetsingskader: `../docs/architecture/ARCHITECTURE-CONSTITUTION.md` en
-`../docs/engineering/GUESTIT-AI-NATIVE-ENGINEERING-STANDARD.md`.
+Method and severities: `../CODEX-REVIEW-GUIDE.md`.
+Frame of reference: `../GUESTIT-IMPLEMENTATION-MASTER.md`,
+`../docs/architecture/ARCHITECTURE-CONSTITUTION.md` and
+`../docs/review/REVIEW-CRITERIA.md`.
 
 ## Requirements for this block
 
 {section}
 
-## Eerdere iterations
+## Earlier iterations
 
 {chr(10).join(f'- `{f}`' for f in sorted(existing)) or '- none'}
 

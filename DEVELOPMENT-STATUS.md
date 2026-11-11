@@ -1,0 +1,119 @@
+# Development status
+
+The live progress record for Guestit Reservations. Claude Code updates it at
+the end of every block and every session; the product owner reads it to see
+where things stand.
+
+**Last updated:** 2026-11-11 — documentation package v2.0 (handover-002).
+**Production code:** none yet. Nothing in the product is implemented or tested
+in production code; the prototype is reference material only.
+
+## Now
+
+| | |
+|---|---|
+| Phase | 0 — Specification check (not started) |
+| Current block | — |
+| Next action | Write the Phase 0 plan (`docs/implementation/BUILD-PLAN.md` § Phase 0) and get it approved |
+| Waiting for | product-owner input on the items below |
+
+## Open inputs that block the start
+
+From `docs/decisions/DECISION-REGISTER.md`; the register holds the full text.
+
+| Item | What is needed | Needed before |
+|---|---|---|
+| DR-22 | GitHub organisation and repository, branch protection, merge delegate, the engineer and security reviewer for the five reviews | block B01 |
+| DR-16 | Confirm the review and merge process (automated review optional; product owner or delegate merges) | Phase 0 approval |
+| DR-18 | Confirm the PIN defaults (6 digits, 5 wrong → PIN disabled until password sign-in) | block B05 closes |
+| DR-26 | Guest uniqueness: email only, or email and phone | block B08 |
+| DR-04 | Hold duration and release rules | block B12 closes |
+| DR-17 | Second factor for Guestit Admin and support accounts | block B27 |
+
+Later items (providers, legal review, Google, POS, .NET API) are listed per
+block in the register and in `FINAL-HANDOVER.md` § 11.
+
+## Phases
+
+| Phase | Blocks (in order) | Ends with | Status |
+|---|---|---|---|
+| 0 | — | Phase 0 plan approved | Not started |
+| 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | Not started |
+| 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | Not started |
+| 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | Not started |
+| 4 | B19, B20, B21, B30, B31, B32, B33 | — | Not started |
+| 5 | B34, B35, B36, B23, B24, B25 | Human review #4 | Not started |
+| 6 | B26 | Human review #5, launch | Not started |
+
+## Blocks
+
+Status values: `Not started` · `In progress` · `In review` · `Merged` ·
+`Blocked`. Fill in the pull request and the test evidence when a block moves.
+
+| Block | Name | Status | Pull request | Tests (evidence) | Notes |
+|---|---|---|---|---|---|
+| B01 | Platform setup | Not started | | | needs DR-22 |
+| B02 | CI/CD, quality gates, observability baseline | Not started | | | |
+| B03 | Database foundation | Not started | | | high risk |
+| B04 | Tenancy | Not started | | | high risk |
+| B05 | Staff identity | Not started | | | high risk; DR-18 |
+| B06 | Authorization | Not started | | | high risk |
+| B07 | Audit and background jobs | Not started | | | |
+| B16 | Frontend shell, sign-in, Dutch/English | Not started | | | then review #1 |
+| B08 | Guest domain and retention | Not started | | | DR-26 |
+| B09 | Services and time model | Not started | | | |
+| B10 | Floor model | Not started | | | |
+| B11 | Constraint engine | Not started | | | |
+| B12 | Capacity, concurrency, holds | Not started | | | high risk; DR-04 |
+| B13 | Reservation domain | Not started | | | high risk |
+| B14 | Availability | Not started | | | |
+| B15 | Reservation API incl. public booking API | Not started | | | then review #2 |
+| B17 | Reservation workflow (staff UI) | Not started | | | |
+| B18 | Table assignment workflow | Not started | | | |
+| B22 | HQ, settings, notifications | Not started | | | DR-06 for staging |
+| B37 | Public booking pages | Not started | | | DR-05 for the domain |
+| B29 | Reservation types (FEAT-003) | Not started | | | |
+| B27 | Guestit Admin console | Not started | | | DR-17 |
+| B28 | Self-registration and trial (FEAT-002) | Not started | | | high risk; DR-09; then review #3 |
+| B19 | Optimizer: plan | Not started | | | |
+| B20 | Optimizer: suggestions | Not started | | | |
+| B21 | Reporting and predictions | Not started | | | DR-21 |
+| B30 | Attachments (FEAT-005) | Not started | | | high risk; DR-08 |
+| B31 | Invoice details and paperclip | Not started | | | |
+| B32 | Booking Experiences (FEAT-007) | Not started | | | DR-19, DR-20 |
+| B33 | Google phase 1 (FEAT-009) | Not started | | | DR-05 |
+| B34 | External restaurant data adapter | Not started | | | DR-02 |
+| B35 | POS walk-ins (FEAT-008) | Not started | | | DR-03 |
+| B36 | Messaging webhooks and SMS usage | Not started | | | DR-06 |
+| B23 | Import: parsing and mapping | Not started | | | DR-23, DR-24 |
+| B24 | Import: resolution and preview | Not started | | | |
+| B25 | Import: write and rollback | Not started | | | high risk; then review #4 |
+| B26 | Hardening and launch readiness | Not started | | | high risk; DR-07, DR-08, DR-09, DR-25; review #5 |
+
+## Human reviews
+
+| Review | After | Reviewer | Date | Outcome |
+|---|---|---|---|---|
+| #1 Foundation | B16 | | | |
+| #2 Reservation engine | B15 | | | |
+| #3 Guest flow | B28 | | | |
+| #4 Integrations | B25 | | | |
+| #5 Prelaunch | B26 | | | |
+
+## Session log
+
+Newest first. One entry per session: date, who, what was done, result, next
+step.
+
+| Date | Who | What | Result | Next |
+|---|---|---|---|---|
+| 2026-11-11 | Claude (documentation) | Documentation package v2.0: master v1.1, decision register, standalone architecture, build plan B01–B37, website | documentation only; no production code | Phase 0 plan |
+
+## How to update this file
+
+- Change a block's status in the same pull request that changes it.
+- Put test evidence as the command and its summary (for example `npm run
+  test:integration — 48 passed`), with a link to the CI run.
+- Move a blocker here the moment you hit it, and add it to the register.
+- Never mark a block `Merged` before the merge, or a review approved before the
+  reviewer's written approval.

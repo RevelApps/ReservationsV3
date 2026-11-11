@@ -3,7 +3,7 @@
 Version 2.0 (2026-11-11): own identity with passwords, PINs and trusted devices
 (ADR 0013); time model with UTC instants (ADR 0016); holds (T11); integrations
 (ADR 0015); notifications with an SMS usage ledger (T15); deposit-ready fields
-(B19); retention per B9. Migrations are plain SQL run by **dbmate** only; queries
+(decision B19); retention per decision B9. Migrations are plain SQL run by **dbmate** only; queries
 go through Kysely (ADR 0014).
 
 Production model. Functional rules: `../product/PRODUCT-DECISIONS.md`. Scope
@@ -65,7 +65,7 @@ Fields: `id`, `name`, `slug` (unique), `country`, `onboarding_channel`
 PK `id`. No tenant scope (root). Audit: yes. Retention: unlimited, except an
 expired, unconverted trial (see TrialState).
 
-### TrialState (B5, B9)
+### TrialState (decisions B5, B9)
 Fields: `organisation_id` (PK), `state` (`pending_verification|trial|grace|
 read_only|active|deletion_scheduled|deleted`), `verified_at`, `trial_ends_at`
 (verification + 30 days), `grace_ends_at` (+ 7 days), `deletion_due_at`
@@ -78,7 +78,7 @@ export opportunity; statutory exceptions per register DR-09.
 Purpose: one location; carrier of all operational configuration.
 Fields: `id`, `organisation_id` (FK), `name`, `slug`, `timezone` (IANA, mandatory), `address`, `phone`, `email`, `settings_json`, `archived_at`.
 `public_slug` is unique across the whole platform and forms the public address
-`reserve.guestit.com/book/<public_slug>` (B17, FEAT-009 O2).
+`reserve.guestit.com/book/<public_slug>` (decision B17, FEAT-009 O2).
 Index: `(organisation_id, slug)` unique; `public_slug` unique. Lifecycle:
 archive, never hard-delete while reservations exist.
 
@@ -166,9 +166,9 @@ google|thefork|phone|walkin|manual`), `source_detail` (for example `google` from
 `?ref=google`, `pos` for a walk-in imported from a POS), `channel`
 (`online|counter`), `language` (`nl|en`, for messages to the guest),
 `reservation_type_id` (FEAT-003), `occasion` (free text; stays alongside types,
-B13), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
+decision B13), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
 `deposit_amount`, `deposit_currency`, `deposit_status` (`none|required|waived`;
-payment statuses arrive with online payments after launch, B19), `no_show_fee`,
+payment statuses arrive with online payments after launch, decision B19), `no_show_fee`,
 `manage_token_hash`, `request_id`, `version` (int, optimistic locking),
 `external_system`, `external_id`, `import_job_id`, `created_at`, `updated_at`,
 `cancelled_at`.
@@ -187,7 +187,7 @@ payment statuses arrive with online payments after launch, B19), `no_show_fee`,
   turn time, on the active assignments, so double occupancy is impossible even
   under a race; a combination occupies each of its tables (block B12).
 - Lifecycle: cancelling is a status, not a delete. A request (`request`) counts
-  toward capacity and caps (B14). Retention: see below.
+  toward capacity and caps (decision B14). Retention: see below.
 
 ### CapacityHold (T11)
 Fields: `id`, `location_id`, `business_date`, `service_id`, `start_at`,
@@ -258,7 +258,7 @@ Invariant: at most one active assignment per reservation; a `final` or
 replan`), `reservation_id`, `candidates_json` (candidates with discard reason),
 `constraints_json`, `scores_json` (components and weights),
 `predicted_duration_min`, `prediction_ids`, `chosen_assignment_id`,
-`optimizer_version`, `confidence`, `mode` (`advice`; V1 has no automatic mode, B11),
+`optimizer_version`, `confidence`, `mode` (`advice`; V1 has no automatic mode, decision B11),
 `staff_override` (bool), `override_reason`, plus the reality afterwards:
 `actual_table_id`, `actual_arrival_at`, `actual_seated_at`,
 `actual_departed_at`, `final_status`. Append-only, like the audit.
@@ -282,10 +282,10 @@ Fields: `id`, `organisation_id`, `location_id` (nullable), `actor_type`
 `entity_type`, `entity_id`, `before_json`, `after_json`, `reason`,
 `correlation_id`, `request_id`.
 Append-only: no UPDATE/DELETE for application roles; partitioned per month.
-Retention: 60 months, like the guest data it describes (B9); guest data in
+Retention: 60 months, like the guest data it describes (decision B9); guest data in
 `before/after` is pseudonymised after a deletion request or anonymisation.
 
-### Notification, delivery events and SMS usage (B18, T15)
+### Notification, delivery events and SMS usage (decisions B18, T15)
 Notification: `id`, `location_id`, `reservation_id`, `channel` (`email|sms`),
 `template`, `language` (`nl|en`), `to_masked`, `status`
 (`queued|sent|delivered|failed`), `provider`, `provider_message_id`, `attempts`,
@@ -322,7 +322,7 @@ company details (FEAT-006 P1) · BookingExperience, ExperienceAgreement and
 Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents under
 `../features/`; this file does not repeat them.
 
-## Retention (B9)
+## Retention (decision B9)
 
 - **Guest data:** 60 months after the guest's last activity, then identifying
   details are anonymised; non-identifying statistics stay. The exact start point

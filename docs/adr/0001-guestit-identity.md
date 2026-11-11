@@ -3,7 +3,7 @@
 - **Status:** Superseded by 0013 (2026-11-11) · **Date:** 2026-09-23 · **Owner:** Product Owner
 
 > **Superseded.** Since 2026-11-11 Guestit Reservations is a standalone application with its own accounts and sessions (ADR 0013, decisions B1, B2 and T7). This record is kept for history; do not implement it.
-- **Affects:** B05, B06, B22
+- **Affects:** blocks B05, B06, B22
 
 ## Context
 Reservations needs sign-in, sessions, roles and permissions. Guestit also

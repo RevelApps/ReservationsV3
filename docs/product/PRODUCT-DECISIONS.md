@@ -136,26 +136,26 @@ are the functional rules they add or change. Nothing above is weakened.
 - **Floor Staff** check guests in, seat them and record rewards; they never
   change or cancel a reservation (decision B3).
 - **Requests count:** a reservation with status `request` counts toward
-  capacity and toward Booking Experience caps (B14). Large-party requests
+  capacity and toward Booking Experience caps (decision B14). Large-party requests
   (RES-014) stay; they receive no experience offers (master v1.1).
 - **Table suggestions** from the optimizer always need a staff confirmation; a
   confirmed table assignment is never moved silently. Overbooking happens only
-  within the margins a restaurant configures (B11; register DR-21).
+  within the margins a restaurant configures (decision B11; register DR-21).
 - **Holds:** while a booking is completed, capacity may be held briefly by the
   server; confirmation re-validates; expired holds are released (T11; durations
   open, DR-04).
 - **Time:** a local time that does not exist is refused; an ambiguous local time
   needs an explicit choice (T10, ADR 0016).
 - **HQ** users with the group permission create, edit and cancel reservations at
-  every location of their organisation, audited (B8).
+  every location of their organisation, audited (decision B8).
 - **Reservation types** are configured per location; the free-text *Occasion*
   field stays; the type's name appears in the confirmation email and on the
-  manage page (B13, master v1.1).
+  manage page (decision B13, master v1.1).
 - **Notifications** never undo a reservation: email on by default; SMS per
-  location, off by default; messages in the guest's language (B7, B18).
+  location, off by default; messages in the guest's language (decisions B7, B18).
 - **Trial:** 30 days from email verification, then 7 days of grace, then
   read-only with public booking closed until Guestit converts it; data deleted
-  90 days after the grace period, after notice and an export opportunity (B5,
+  90 days after the grace period, after notice and an export opportunity (decisions B5,
   B9).
-- **Retention:** guest data 60 months, then anonymised (B9; legal review
+- **Retention:** guest data 60 months, then anonymised (decision B9; legal review
   DR-09).

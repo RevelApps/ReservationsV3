@@ -1,7 +1,7 @@
 # 0005 — AI interprets, deterministic code validates and writes
 
 - **Status:** Accepted · **Date:** 2026-09-23 · **Owner:** Architecture + Security
-- **Affects:** B11, B19, B20, B21, B23, B24, B25
+- **Affects:** blocks B11, B19, B20, B21, B23, B24, B25
 
 ## Context
 Two places call for AI: understanding unknown import files, and planning

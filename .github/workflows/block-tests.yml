@@ -32,6 +32,9 @@ jobs:
       fail-fast: false
       matrix:
         suite: ${{ fromJSON(needs.select.outputs.suites) }}
+    # Integration suites start their own PostgreSQL with Testcontainers; this
+    # service is for suites that need a shared database. Keep its major
+    # version equal to the one pinned in block B01.
     services:
       postgres:
         image: postgres:16
@@ -48,5 +51,5 @@ jobs:
           if [ -f package.json ]; then
             npm ci && npm run test:${{ matrix.suite }}
           else
-            echo "No toolchain yet (before B02) — skipping suite ${{ matrix.suite }}."
+            echo "No toolchain yet (before block B01) — skipping suite ${{ matrix.suite }}."
           fi

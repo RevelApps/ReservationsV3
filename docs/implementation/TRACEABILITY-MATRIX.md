@@ -1,84 +1,99 @@
 # Traceability
 
-Every feature from specification to merge. If a rule disappears during
-implementation, it is visible here.
-
-## The chain per feature
+Version 2.0 (2026-11-11). Every feature from rule to test. If a rule
+disappears during implementation, it shows here.
 
 ```
-Feature ID → requirement → architecture (+ ADR) → data model → API → build block
-          → GitHub issue → branch → commits → Pull Request → tests
-          → Codex review → approval → merge commit → release
+Feature → rule (product decisions, FEAT file) → block → pull request → test → merge
 ```
 
-No orphan features (without a block), no orphan tests (without a feature), no
-undefined blocks. The validator checks this automatically.
+- **Where a feature is built** (UI, API, module, tables, permission, block):
+  `../product/FEATURE-MATRIX.md`. It is not repeated here.
+- **This table** names, per feature, the rule it comes from, the security
+  control that must hold, the prototype test that becomes a production test,
+  and **the acceptance criterion that a passing test must prove**. Block B26
+  requires a passing test for every row.
+- **During the build** the block's pull request fills in
+  `TRACEABILITY-RUNTIME.md`. A finished block whose features have no test
+  reference there is a review finding (MAJOR).
 
-The last columns are filled in **during the build**: the builder updates the
-row in the same PR that delivers the block. A feature without an issue and PR
-reference after its block is finished is a review finding (MAJOR).
+§ numbers refer to `../product/PRODUCT-DECISIONS.md`.
 
-| Column | Filled in when | By whom |
-|---|---|---|
-| Feature ID through Build block | now (specification) | architect |
-| GitHub issue | at the start of the block | implementation owner |
-| Pull Request | when the PR opens | implementation owner |
-| Tests | at delivery | implementation owner |
-| Codex review | at `REVIEW STATUS: PASS` | automated loop |
-| Approval and merge commit | at approval and merge | implementation owner |
+## Baseline features
 
-Running record: `TRACEABILITY-RUNTIME.md`.
+| Feature | Rule | Security control | Test (prototype → production) | Acceptance criterion to prove |
+|---|---|---|---|---|
+| RES-001 | §4, §8 | scope, validation, idempotency | `acc`, `t_capaciteit` → contract, E2E | a booking above the service limit is refused with `service-cap`; with a valid override it is accepted and audited |
+| RES-002 | §2, §4 | rate limiting, adaptive captcha (decision B10) | `e2e_instellingen`, `t_widget8` → E2E | a double click produces exactly one reservation |
+| RES-003 | §4, §6 | optimistic locking | `t_capaciteit`, `acc` → contract | a refused change leaves the reservation unchanged |
+| RES-004 | §4 | idempotency | `t_dienstid` § I → contract | capacity is free again immediately |
+| RES-005 | §4 | audit with the basis recorded | `e2e_flows` § 9 → E2E | the amount is fee × party size, recorded in the audit |
+| RES-006 | §6, §11 | `reservation.service` enforced by the server | `acc`, `tregr` → E2E | reverting a visit status is refused when the table is occupied |
+| RES-007 | §5 | idempotent job | `t_middernacht` → integration | exactly one status change and one audit row, also across midnight |
+| RES-008 | §4 | scope | `e2e_instellingen` § 4 → E2E | a walk-in occupies a table immediately |
+| RES-009 | — | scope | `acc` § 20–21 → E2E | offering a table re-validates it |
+| RES-010 | — | scope | `acc` → E2E | search and filters show only the user's own location |
+| RES-011 | §5 | — | `tfase7` → E2E | dragging in the time matrix respects capacity |
+| RES-012 | §1, §5 | — | `e2e_dienst`, `e2e_dienstid` → E2E | an arrival after midnight appears in the same service |
+| RES-013 | §10 | hashed token, expiry, rate limit | `e2e_annuleren` → contract | cancelling exactly at the deadline works; one minute later it does not |
+| RES-014 | §2, §11 | — | `e2e_instellingen` § 1 → E2E | a party above the online maximum arrives as a request with a zone and no table |
+| CAP-001 | §4 | override audited | `t_dienstid`, `t_ronde13` § 4 → unit | both channels see the same count |
+| CAP-002 | §4 | — | `t_capaciteit` → unit | bookings with and without a table count together |
+| CAP-003 | §4 | exclusion constraint | `t_capaciteit` → integration | double occupancy is impossible, even under a race |
+| CAP-004 | §4 | validation 0–30 | `e2e_overboeken` → unit | the margin applies only to bookings without a table |
+| CAP-005 | §4 | — | `t_inst` → unit | pacing refuses arrivals above the window's limit |
+| CAP-006 | §8 | caching never authoritative, rate limit | `e2e_kalender` → contract | every date within the horizon is reachable |
+| CAP-007 | §4 | reason mandatory | `t_inst`, `e2e_ronde13` → contract | an override without permission is refused |
+| CAP-008 | §4 | — | `t_capaciteit` → unit | capacity is correct without final tables |
+| SVC-001 to SVC-003 | §1–§3 | mode validation | `t_ronde13` § 1 → unit | a channel window does not create a second service |
+| SVC-004 | §2 | — | `t_ronde13` § 2 → unit | a date exception beats the week policy |
+| SVC-005 | §5 | — | `t_middernacht` → unit | the business date follows the service |
+| SVC-006 | §7 | — | `t_ronde13` § 7 → integration | an archived service still classifies its reservations |
+| SVC-007 | §4 | — | `t_inst` → unit | turn time counts toward occupancy |
+| TABLE-001 to TABLE-003 | §7, §10 | scope | `e2e_combinaties` → E2E | archiving keeps the history |
+| TABLE-004, TABLE-005 | §4 | atomic with the capacity check | `e2e_toewijzen` → E2E | assigning costs no extra capacity |
+| TABLE-006 | — | scope | `acc` → E2E | the status per table matches the reservations |
+| TABLE-007 to TABLE-009 | §4, §7 | — | new | accessibility acts as a hard requirement |
+| GUEST-001 to GUEST-004 | §10 | privacy; export audited | `t_ids`, `acc` → integration | matching uses email or phone, never the name alone |
+| SET-001 to SET-007 | various | validation | `t_inst`, `t_aanbod` → E2E | every visible setting changes behaviour |
+| REP-001 to REP-004 | §4 | scope | `t_rap` → contract | a cancelled reservation does not count |
+| AUTH-001 to AUTH-010 | ADR 0013 | `../security/AUTHENTICATION.md` | new | unknown account and wrong password answer identically; a used reset link fails |
+| HQ-001 to HQ-005 | §9 | isolation | new | an override is visible and can be reverted |
+| IMPORT-001 to IMPORT-009 | — | upload limits, dry run, rollback | new | a dry run changes nothing |
+| AUDIT-001 to AUDIT-003 | §6 | append-only | `t_audit` → integration | the application cannot change an audit row |
+| AIMIG-001 to AIMIG-004 | — | AI output validated, identifiers masked, prompt injection | new | an unknown target field is rejected |
+| AIMIG-005 to AIMIG-007 | — | no automatic merge | new | name similarity alone never merges |
+| AIMIG-008 to AIMIG-013 | — | dry run touches nothing; rollback; scope | new | the same file twice warns; no duplicate data |
+| OPT-001 | §4 | no AI in the validity decision | `t_capaciteit` → unit | the engine never returns an assignment validation would refuse |
+| OPT-002 to OPT-004 | §4 | deterministic | new | the same input and version give the same plan |
+| OPT-005 to OPT-008 | §4, §11 | advice only (decision B11) | new | nothing changes without a staff action; a locked assignment never moves |
+| OPT-009 to OPT-011 | — | scope on models and logs | new | every decision is traceable to its components |
+| OPT-012 | §4 | — | new | a blocked table leaves the solutions; its reservation stays, shown as a conflict |
+| PRED-001 to PRED-005 | §4 | advisory only | new | a no-show score never changes a confirmed reservation |
+| SYS-001 to SYS-003 | §11 | webhook signature | new | a notification failure never touches a reservation; a duplicate webhook gives one update |
 
-## Specification side
+## Features added in version 2.0
 
-| Feature | Product decision (§) | Domain entity | API | UI | Permission | Security control | Block | Test (prototype → production) | Acceptance criterion |
-|---|---|---|---|---|---|---|---|---|---|
-| RES-001 | §4, §8 | Reservation | `POST /reservations` | Reservations → new | `reservation.create` | scope, validation, idempotency | B15/B17 | `acc`, `t_capaciteit` → contract + E2E | a booking above the service limit is refused with `service-cap` |
-| RES-002 | §2, §4 | Reservation, Guest, CapacityHold | `POST /public/book/:slug/reservations` | Public booking page | public | rate limiting, adaptive captcha (decision B10) | B15/B37 | `e2e_instellingen`, `t_widget8` → E2E | a double click produces exactly one reservation |
-| RES-003 | §4, §6 | Reservation | `PATCH /reservations/:id` | Editor | `reservation.modify` | optimistic locking | B17 | `t_capaciteit`, `acc` → contract | a refused change leaves the reservation byte-identical |
-| RES-004 | §4 | Reservation | `POST /…/cancel` | Editor | `reservation.cancel` | idempotency | B17 | `t_dienstid` §I → contract | capaciteit is direct weer vrij |
-| RES-005 | §4 | Reservation | `PATCH` | Editor | `reservation.cancel` | audit with the basis recorded | B17 | `e2e_flows` §9 → E2E | amount = fee × pax, recorded in the audit |
-| RES-006 | §6 | Reservation | `POST /…/visit` | Editor, matrix | `reservation.service` | — | B13/B17 | `acc`, `tregr` → E2E | reverting is refused when the table is occupied |
-| RES-007 | §5 | Reservation | job | — | system | idempotente job | B09/B22 | `t_middernacht` → integration | precies één statuswijziging en één auditregel |
-| RES-008 | §4 | Reservation | `POST /reservations` | Walk-in | `reservation.create`, `table.assign` | scope | B18 | `e2e_instellingen` §4 → E2E | a walk-in occupies a table immediately |
-| RES-009 | — | WaitlistEntry | `/waitlist/*` | Waitlist | `reservation.create` | — | B17 | `acc` §20/21 → E2E | an offer revalidates the table |
-| RES-010 | — | Reservation | `GET /reservations` | Filters | `reservation.read` | scope | B16 | `acc` → E2E | filters tonen alleen eigen locatie |
-| RES-011 | §5 | Reservation | `GET /reservations` | Dagweergave | `reservation.read` | — | B16 | `tfase7` → E2E | slepen respecteert capaciteit |
-| RES-012 | §1, §5 | Service, Reservation | `GET /operational-day` | Service view | `reservation.read` | — | B09/B16 | `e2e_dienst`, `e2e_dienstid` → E2E | aankomst na middernacht staat in dezelfde dienst |
-| RES-013 | §10 | Reservation (token) | `/manage/:token` | Guest manage page | token | hashed token, TTL, rate limit | B15/B37 | `e2e_annuleren` → contract | cancelling exactly at the deadline works, one minute later it does not |
-| RES-014 | §2 | Reservation | `POST /reservations` | Widget | public | — | B15 | `e2e_instellingen` §1 → E2E | grote groep komt binnen als aanvraag met zone |
-| CAP-001 | §4 | Service, Reservation | server-side | Arrival settings | `capacity.modify` | override geauditeerd | B12 | `t_dienstid`, `t_ronde13` §4 → unit | beide kanalen zien dezelfde telling |
-| CAP-002 | §4 | Zone | server-side | Zone-instellingen | `capacity.modify` | — | B12 | `t_capaciteit` → unit | gemengde boekingen tellen samen |
-| CAP-003 | §4 | Table | server-side | Tafelkeuze | — | exclusion constraint | B12/B10 | `t_capaciteit` → integration | dubbele bezetting onmogelijk, ook bij race |
-| CAP-004 | §4 | Zone | `PATCH /zones/:id` | Floor | `capacity.modify` | validation 0–30 | B12 | `e2e_overboeken` → unit | the margin applies only without a table |
-| CAP-005 | §4 | ArrivalWindow | `PATCH /services` | Arrival settings | `capacity.modify` | — | B12 | `t_inst` → unit | pacing refuses above the window |
-| CAP-006 | §8 | — | `GET /availability` | Widget, host stand | public | caching, rate limit | B14 | `e2e_kalender` → contract | every date within the horizon is reachable |
-| CAP-007 | §4 | AuditEvent | `POST /reservations` | Override prompt | `reservation.overbook` | reason mandatory | B12/B07 | `t_inst`, `e2e_ronde13` → contract | an override without permission is refused |
-| SVC-001..003 | §1, §2, §3 | Service, ChannelPolicy | `PUT /services/:id` | Opening hours | `settings.modify` | mode validation | B09 | `t_ronde13` §1 → unit | a channel window does not create a second service |
-| SVC-004 | §2 | ServiceException | `POST /service-exceptions` | Availability | `settings.modify` | — | B09 | `t_ronde13` §2 → unit | an exception beats the week policy |
-| SVC-005 | §5 | — | `GET /operational-day` | everywhere | — | — | B09 | `t_middernacht` → unit | businessDate follows the service |
-| SVC-006 | §7 | Service | `PUT /services/:id` | Diensteditor | `settings.modify` | — | B09 | `t_ronde13` §7 → integration | gearchiveerde dienst deelt nog in |
-| SVC-007 | §4 | StayRule | `PUT /settings/stay` | Stay duration | `settings.modify` | — | B09 | `t_inst` → unit | omdektijd telt mee in bezetting |
-| TABLE-001..003 | §7, §10 | Zone, Table, Combination | CRUD | Tables & zones | `settings.modify` | scope | B10 | `e2e_combinaties` → E2E | archiveren behoudt historie |
-| TABLE-004/005 | §4 | Reservation | `PATCH /reservations/:id` | Assignment panel | `table.assign` | atomic | B18 | `e2e_toewijzen` → E2E | assigning costs no extra capacity |
-| TABLE-006 | — | Zone, Table | `GET /floor` | Floor overview | `reservation.read` | — | B10 | `acc` → E2E | the status per table matches the reservations |
-| GUEST-001..004 | §10 | Guest | CRUD `/guests` | Guests | `guest.*` | privacy, export audited | B08 | `t_ids`, `acc` → integration | matching on email/phone, never on name |
-| SET-001..007 | diverse | Setting, Offer, Template | CRUD | Settings | `settings.modify` | validatie | B22 | `t_inst`, `t_aanbod` → E2E | elke zichtbare instelling verandert gedrag |
-| REP-001..004 | §4 | — | `GET /reports/*` | Reporting | `report.read` | scope | B21 | `t_rap` → contract | cancelled does not count |
-| AUTH-001..008 | — | User, Session, LoginToken | `/auth/*` | Login | — | `docs/security/AUTHENTICATION.md`, `docs/security/SECURITY-PLAN.md` | B05/B06 | new | gebruikt token faalt bij reuse |
-| HQ-001..005 | — | Organisation, Location, ConfigOverride | `/orgs/*` | HQ | `location.manage` | isolatie | B04/B22 | new | override zichtbaar en terugdraaibaar |
-| IMPORT-001..010 | — | ImportJob, ImportRecord | `/imports/*` | Data Import | `import.execute` | upload, dry run, rollback | B25 | new | dry run wijzigt niets |
-| AUDIT-001..003 | §6 | AuditEvent | `GET /audit` | History | `audit.read` | append-only | B07 | `t_audit` → integration | an audit row cannot be mutated by the app |
-| AIMIG-001..004 | — (new) | ImportJob, ImportSource, ImportMapping | `/imports/*` | Data Import | `import.execute` | AI output validated, PII masked, prompt injection (T17) | B23 | new: unit per format, schema validation of model output | an unknown target field is rejected |
-| AIMIG-005..007 | — | EntityResolutionCandidate, Provenance | `/imports/:id/resolve` | Import → review | `import.execute`, `guest.merge` | no automatic merge below the threshold (T19) | B24 | new: resolution tests with fixtures | name similarity alone never leads to an automatic merge |
-| AIMIG-008..013 | — | ImportRecord, AuditEvent | `/imports/:id/*` | Import → preview, commit | `import.execute` | dry run touches nothing; rollback; tenant scope | B24/B25 | new: dry-run and rollback tests | the same file twice warns, no duplicate data |
-| AIMIG-014 | — | ImportMapping (origin=adapter) | `/imports/:id/map` | Data Import | `import.execute` | the same validation as the generic route | B25 (optioneel) | new: adapter tests per platform, plus a regression test that the generic route keeps working | an adapter replaces only the mapping step |
-| OPT-001 | §4 | Table, Zone, Service | internalal | — | internalal | no AI in the validity decision (24-) | B11 | `t_capaciteit` → unit | the engine never returns an assignment validation would refuse |
-| OPT-002..004 | §4 | TableAssignment, OptimizerConfig | `/assignments/*` | Floor overview | `table.assign` | deterministic, reproducible | B19 | new: scoring and planning tests | the same input + version gives the same plan |
-| OPT-005..008 | §4, §6 | OptimizerDecision | `/assignments/recommendations` | Aanbevelingen | `table.assign` | no automatic change that affects the guest | B20 | new: E2E advice versus automatic | a locked assignment is never moved |
-| OPT-009..011 | — | OptimizerDecision, OptimizerConfig | `/optimizer/*` | Settings, rapportage | `optimizer.configure`, `report.read` | tenant scope on models and logs | B20, B21 | new: decision-log completeness | every decision is traceable to its components |
-| OPT-012 | §4 | TableBlock | `/table-blocks` | Tables & zones | `settings.modify` | — | B11 | new | a blocked table drops out of the solutions, the reservation stays |
-| PRED-001..005 | §4 | Prediction | `/predictions/*` | Duurindicatie | `prediction.read` | advisory only; never overrides a confirmed booking | B21 | new: calibration tests | a no-show score never automatically changes a confirmed reservation |
-| CAP-008 | §4 | Reservation | server-side | — | — | — | B12 | `t_capaciteit` → unit | capacity is correct without final tables |
-| TABLE-007..009 | §4, §7 | Table, TableBlock | `/tables`, `/table-blocks` | Floor overview | `table.assign`, `settings.modify` | — | B11 | new | accessibility acts as a hard requirement |
-| SYS-001..003 | — | Notification, JobRun | internalal | — | system | webhook-signature | B22/B26 | new | dubbele webhook = één update |
+| Feature | Rule | Security control | Test | Acceptance criterion to prove |
+|---|---|---|---|---|
+| ONB-001 to ONB-008 | FEAT-002, decisions B4, B5, B9 | captcha, rate limits; deletion only with approval | `t_site` (demo) → E2E, clock-controlled | after the grace period every staff mutation is refused and public booking is closed |
+| ADM-001 to ADM-003 | decisions B4, B6, T9 | step-up and audit on every action | new | only `platform_admin` converts a trial |
+| RES-015 | FEAT-003, decision B13 | — | `e2e_klantwensen` (demo) → E2E | the confirmation email shows the type's name, never its colour |
+| RES-016 | FEAT-004 | — | `e2e_klantwensen` (demo) → E2E | the paperclip shows exactly when there is a remark, an attachment or invoice details |
+| RES-017 | FEAT-005, decisions B13, T12 | quarantine, fail-closed scan, short-lived links | `e2e_klantwensen` (demo) → integration | no file is downloadable before a clean scan |
+| RES-018 | FEAT-006 | HQ access follows reservation access | `e2e_klantwensen` (demo) → E2E | no invoice is generated or sent |
+| CAP-009 | decision T11 | — | new, concurrency | two holds never claim the same last capacity; an expired hold returns `HOLD_EXPIRED` |
+| HQ-006, HQ-007 | decision B8 | `reservation.group_manage`, audited | new | an HQ user acts on every location of its own organisation and none of another |
+| EXP-001 | FEAT-007, decision B14 | caps under concurrency (ADR 0008) | `e2e_experiences`, `t_experiences` (demo) → integration | two guests for the last cap unit: exactly one agreement |
+| POS-001 | FEAT-008, decisions B16, T9 | per-connection authentication; replay-safe | `e2e_pos`, `t_pos` (demo) → integration | a replayed event creates no second walk-in; nothing is written to a POS |
+| GGL-001 | FEAT-009 phase 1 | server refuses bookings while paused | `e2e_google`, `t_google` (demo) → E2E | a booking via `?ref=google` is stored with source detail `google` |
+| EXT-001 to EXT-003 | decision B6, ADR 0015 | admin-verified links; encrypted credentials | new, against a simulated API | an unverified link is never synchronised |
+| SYS-004 | decisions B7, T17 | — | new | every screen exists in Dutch and English; a guest who booked in English gets English messages |
+| SYS-005 | decision B18 | — | new | the monthly SMS report equals the provider-reported segments |
+
+Features **not built** in V1 (no row needed): HQ-008 (unresolved, DR-01),
+POS-002 and GGL-003 (deferred), GGL-002 (pending Google), AIMIG-014 and
+IMPORT-010 (deferred, decision B15).
+
+"Demo" tests live in the reference demo of the delivery package
+(`reference-demo/`), not in this repository.

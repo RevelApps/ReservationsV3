@@ -306,7 +306,7 @@ table. **Status:** `NEW IN PRODUCTION`
 ### AUTH-007 — Password reset and email change (modified in v2.0; recovery is a password reset)
 ### AUTH-008 — Detect and throttle suspicious sign-ins
 ### AUTH-009 — Step-up re-confirmation for sensitive actions (new in v2.0, B2)
-### AUTH-010 — Personal PIN quick switch on trusted shared devices (new in v2.0, B1, B15)
+### AUTH-010 — Personal PIN quick switch on trusted shared devices (new in v2.0, decisions B1, B15)
 - **Status:** all `NEW IN PRODUCTION` — rules, defaults and audit events in
   `../security/AUTHENTICATION.md`; roles in
   `../security/AUTHORIZATION-MATRIX.md` (including Floor Staff, B3). Block B05.
@@ -466,7 +466,7 @@ after the cutoff the optimizer changes nothing by itself.
 Triggers from `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §5, as suggestions
 (decision B11). **Acceptance:** nothing changes without a staff confirmation; a
 confirmed assignment is never moved silently, and nothing affecting the guest
-changes. Automatic replanning after a settings change is deferred (B15).
+changes. Automatic replanning after a settings change is deferred (decision B15).
 
 ### OPT-006 — Recommendations with explanation and one-click apply
 **Acceptance:** every recommendation names the reservation, from-table,
@@ -561,18 +561,18 @@ decision update at the top — and are not repeated here.
 
 | ID | Feature | Source | Status | Block |
 |---|---|---|---|---|
-| ONB-001…ONB-007 | Self-registration: public sign-up, organisation and location created, email verified by link, password set, duplicate handling, getting-started checklist, abuse controls | FEAT-002, B4, B5 | NEW IN V2.0 | B28 |
+| ONB-001…ONB-007 | Self-registration: public sign-up, organisation and location created, email verified by link, password set, duplicate handling, getting-started checklist, abuse controls | FEAT-002, B4, B5 | NEW IN V2.0 | B04, B28 |
 | ONB-008 | Trial lifecycle: 30 days from verification, 7-day grace, then read-only with public booking closed; manual conversion; deletion 90 days after grace with notice and export | FEAT-002, B5, B9 | NEW IN V2.0 | B28 |
-| ADM-001 | Guestit Admin console: create organisations and locations, support access, trial conversion | B4, B5 | NEW IN V2.0 | B27 |
+| ADM-001 | Guestit Admin console: create organisations and locations, support access, trial conversion | B4, B5 | NEW IN V2.0 | B04, B27 |
 | ADM-002 | Verify a link between a location and its third-party restaurant record | B6 | NEW IN V2.0 | B27, B34 |
 | ADM-003 | Manage POS connections where the provider has no self-service | T9 | NEW IN V2.0 | B27, B35 |
 | RES-015 | Reservation types with colours, chosen in the widget; type name in emails | FEAT-003, B13 | NEW IN V2.0 | B29 |
 | RES-016 | Paperclip indicator for additional information | FEAT-004 | NEW IN V2.0 | B31 |
 | RES-017 | Screenshots and documents on reservations, quarantined and scanned | FEAT-005, B13, T12 | NEW IN V2.0 | B30 |
 | RES-018 | Invoice details on a reservation; company details remembered per organisation | FEAT-006, B13 | NEW IN V2.0 | B31 |
-| CAP-009 | Server-controlled short-lived holds while a booking is completed | T11 | NEW IN V2.0 (durations: DR-04) | B12, B14 |
+| CAP-009 | Server-controlled short-lived holds while a booking is completed | T11 | NEW IN V2.0 (durations: DR-04) | B12, B37 |
 | HQ-006 | HQ users create, edit and cancel reservations across the group's locations, audited | B8 | NEW IN V2.0 | B22 |
-| HQ-007 | Public booking page links to the group's other locations | B8 | NEW IN V2.0 | B22 |
+| HQ-007 | Public booking page links to the group's other locations | B8 | NEW IN V2.0 | B22, B37 |
 | HQ-008 | Unified availability search across a group's locations | B8, B15 | UNRESOLVED (DR-01) | — |
 | EXP-001 | Booking Experiences: offers for quieter times, frozen agreements, daily and campaign caps, rewards recorded as redemptions, reporting | FEAT-007, B14 | NEW IN V2.0 | B32 |
 | POS-001 | Import POS walk-in events as local walk-in reservations | FEAT-008, B16, T9 | PENDING (DR-03) | B35 |
@@ -580,10 +580,10 @@ decision update at the top — and are not repeated here.
 | GGL-001 | Google reservation link per location, origin tracking (`?ref=google`), derived status, pause, Google as a reporting channel | FEAT-009 phase 1, B17 | NEW IN V2.0 | B33 |
 | GGL-002 | Business Link feed and conversion tracking | FEAT-009 phase 2 | PENDING (Google acceptance, DR-05) | — |
 | GGL-003 | Booking inside Google (end-to-end) | FEAT-009 phase 3 | DEFERRED (B14: no native Google booking in V1) | — |
-| EXT-001 | Import restaurant reference data from the third-party system | B6, T8 | PENDING (DR-02) | B34 |
+| EXT-001 | Import restaurant reference data from the third-party system | B6, T8 | PENDING (DR-02) | B04, B34 |
 | EXT-002 | Import the product catalogue (for rewards) | B6, T8 | PENDING (DR-02) | B34 |
 | EXT-003 | Import revenue for reports | B6, T8 | PENDING (DR-02) | B34 |
-| SYS-004 | Dutch and English throughout; Dutch default for restaurants; guest's language for messages | B7, T17 | NEW IN V2.0 | B16 onwards |
+| SYS-004 | Dutch and English throughout; Dutch default for restaurants; guest's language for messages | B7, T17 | NEW IN V2.0 | B01, B16 |
 | SYS-005 | SMS usage ledger and monthly report for manual invoicing | B18, T15 | NEW IN V2.0 | B36 |
 
 **Rules and acceptance for the features without a feature specification:**

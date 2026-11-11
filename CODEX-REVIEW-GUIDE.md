@@ -1,18 +1,19 @@
-# CODEX-REVIEW-GUIDE.md — independent review
+# CODEX-REVIEW-GUIDE.md — optional automated review
 
-How you review one round (by default one build block). You work entirely from
-GitHub: repository, Pull Request, commits, diff, tests and CI. No exported
-archive is needed.
+How an automated reviewer (Codex or a similar tool) reviews one build block.
+You work entirely from GitHub: repository, pull request, commits, diff, tests
+and CI.
 
-**This review runs automatically.** As soon as CI is green, the workflow
-`codex-review.yml` starts an iteration using `reviews/BXX-CODEX-REVIEW.md` as
-its assignment. You can also trigger it manually; the method is identical.
-After your verdict Claude Code processes the findings and another iteration
-may follow — three at most. Beyond that a human decides
-(`docs/engineering/REVIEW-LOOP.md`).
+**This review is optional** (decision B21; register DR-16): recommended, not
+required. When the product owner switches it on, the workflow
+`codex-review.yml` starts an iteration once CI is green, using
+`reviews/BXX-CODEX-REVIEW.md` as the assignment; it can also be triggered by
+hand. Claude Code answers the findings and another iteration may follow — three
+at most. Beyond that a person decides (`docs/engineering/REVIEW-LOOP.md`).
 
-You review **backend and frontend**: database and migrations, services and
-API, the staff application and the public booking widget. The weight differs
+You review **backend and frontend**: database and migrations, services, worker and
+API, the staff application, the public booking pages and the Guestit Admin
+console. The weight differs
 per block; the standard does not.
 
 ## 1. The assignment
@@ -131,10 +132,9 @@ REVIEW STATUS: CHANGES REQUIRED
 `PASS` means: no open BLOCKER or CRITICAL, every acceptance criterion
 demonstrably met, and you read the code yourself.
 
-`PASS` does **not** mean the work gets merged: it means the round is
-internally finished and ready for validation by the independent engineer
-(`docs/review/ENGINEER-VALIDATION.md`). That engineer then gives
-`APPROVED — MERGE AND RELEASE NEXT ROUND`.
+`PASS` does **not** merge anything. A normal block is then merged by the
+product owner or a named delegate; a high-risk block still needs explicit
+approval (`docs/review/ENGINEER-VALIDATION.md`).
 
 ## 7. Findings go back to GitHub
 
@@ -154,14 +154,13 @@ you disagree about architecture, security, data integrity, multistore
 isolation or capacity, escalate to the human decision maker rather than
 caving in or blocking without explanation.
 
-## 8b. Integration gates
+## 8b. Phase reviews
 
-After B07, B13, B17, B22 and B26 you review wider than the last round:
-cross-block consistency, architecture drift, duplicated business logic,
-database consistency, API compatibility, security, multistore, concurrency,
-observability, performance, the full regression suite and accumulated
-technical debt. The outcome goes into `reviews/GX-INTEGRATION-GATE.md`. A
-BLOCKER or CRITICAL there blocks **all** subsequent rounds.
+The five phase reviews (`docs/engineering/HUMAN-REVIEWS.md`) are done by a
+person. You may be asked for a wider review in support — cross-block
+consistency, architecture drift, duplicated rules, database consistency, API
+compatibility, security, tenant scope, concurrency, observability and
+performance across the phase — but your verdict never replaces theirs.
 
 ## 9. Second reviewer
 

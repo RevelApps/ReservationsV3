@@ -78,5 +78,5 @@ reserved while a guest or staff member completes a booking, the server creates a
 **short-lived hold** with an expiry. Confirmation consumes the hold atomically
 inside the capacity transaction and re-validates everything; expired holds are
 released automatically by a job. Pending requests (status `request`) count toward
-capacity and caps (B14). The exact durations and release rules are open
+capacity and caps (decision B14). The exact durations and release rules are open
 (register DR-04) and must be approved before block B12 closes.

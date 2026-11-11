@@ -1,7 +1,7 @@
 # 0013 — Standalone application with its own identity
 
 - **Status:** Accepted · **Date:** 2026-11-11 · **Owner:** Product Owner
-- **Affects:** all blocks; especially B01, B04, B05, B06, B16, B27, B28
+- **Affects:** all blocks; especially blocks B01, B04, B05, B06, B16, B27, B28
 - **Supersedes:** 0001
 
 ## Context
@@ -35,5 +35,5 @@ staff member within Reservations; PIN switching for busy host stands.
 **Negative or cost:** a staff member who also uses other Guestit products has a
 separate account here; Reservations owns security-critical code (password
 hashing, PIN lockout, session handling), so those blocks get human review (B21).
-**What this blocks or enforces:** no dependency on the .NET system for sign-in;
+**What this blocks or enforces:** no dependency on the third-party .NET system for sign-in;
 FEAT-001 is superseded; block B01 is platform setup, not backend discovery.

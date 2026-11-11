@@ -2,7 +2,7 @@
 
 Version 2.0 (2026-11-11): Guestit Reservations owns its organisations and
 locations in its own database (ADR 0013). Restaurants get there through three
-channels (B4); HQ users may act across their group (B8).
+channels (decision B4); HQ users may act across their group (decision B8).
 
 ## Hierarchy
 
@@ -22,7 +22,7 @@ group" in decision B8) is an organisation with several locations, dozens to
 hundreds. There is no separate "single store" mode: one location is the trivial
 case of the same model.
 
-## How an organisation comes into existence (B4)
+## How an organisation comes into existence (decision B4)
 
 Three channels, all through one onboarding service in the Onboarding module, so
 the rules (validation, duplicate detection, owner membership, audit) exist once:
@@ -33,7 +33,7 @@ the rules (validation, duplicate detection, owner membership, audit) exist once:
    starts a 30-day trial (FEAT-002, B5) — after the core works and before public
    marketing (block B28).
 3. **Imported and linked from the third-party restaurant system**, once its API
-   is verified (register DR-02): a Guestit Admin verifies each link (B6,
+   is verified (register DR-02): a Guestit Admin verifies each link (decision B6,
    block B34).
 
 Possible duplicates (same name and town, same external record, same owner
@@ -101,7 +101,7 @@ requires a decision in review.
 - HQ sees cross-location reporting (REP-004) and can set configuration at
   organisation level.
 - HQ users with `reservation.group_manage` may **create, edit and cancel
-  reservations at every location** of their organisation (B8). Each such action
+  reservations at every location** of their organisation (decision B8). Each such action
   is audited with the HQ actor and the target location. Without that permission
   HQ only reads.
 
@@ -127,7 +127,7 @@ organisation default  →  location override  →  effective value
   (REP-004).
 - **Guests:** organisation-wide; a guest who dines in Haarlem is recognised in
   Utrecht. Notes meant for one location only live in `GuestLocationData`.
-- **Reservations across locations (B8, B15):** a reservation always belongs to
+- **Reservations across locations (decisions B8, B15):** a reservation always belongs to
   exactly one location. In V1:
   - the public booking page suggests the group's **other locations** with links
     (for example when a date is full);
@@ -159,5 +159,5 @@ opening hours and operational rules.
 
 Data from different organisations is not combined uncontrolled. Learning across
 restaurants uses only appropriately anonymised data, is **opt-in and off by
-default** (B12). The AI interpretation layer receives
+default** (decision B12). The AI interpretation layer receives
 data from exactly one organisation and one location per call.

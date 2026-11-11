@@ -58,9 +58,9 @@ counterpart and stays switched off in production until verified (ADR 0015).
   (decision B12).
 - **Predictions** start as historical baselines; without data they are no
   better than the current fixed duration. They are advisory: they never block,
-  assign or add bookings (B11, DR-21).
+  assign or add bookings (decision B11, DR-21).
 - **The optimizer** is only as good as its weights. It only suggests; staff
-  confirm every assignment (B11).
+  confirm every assignment (decision B11).
 - **Explainability** covers optimizer decisions. For future ML predictions the
   explanation is limited to input features and uncertainty.
 - Neither component is proven in the prototype: they are `CONTRACT ONLY` and

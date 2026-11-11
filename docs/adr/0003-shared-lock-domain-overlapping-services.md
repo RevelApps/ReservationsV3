@@ -1,7 +1,7 @@
 # 0003 — Shared lock domain for overlapping services
 
 - **Status:** Accepted · **Date:** 2026-09-23 · **Owner:** Architecture
-- **Affects:** B12, B13, B15
+- **Affects:** blocks B12, B13, B15
 
 ## Context
 A reservation is classified into exactly one operational service. Physical
@@ -29,4 +29,4 @@ including turn time) prevents double occupancy.
 **Positive:** overbooking through races is impossible, including across
 overlap.
 **Cost:** slightly more contention around service boundaries.
-**Enforces:** fixed lock ordering and real parallel database tests (B12).
+**Enforces:** fixed lock ordering and real parallel database tests (block B12).

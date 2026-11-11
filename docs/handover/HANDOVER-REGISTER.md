@@ -1,12 +1,18 @@
 # Handover register — Guestit Reservations
 
 The single source of truth for what has been transferred to development, and
-what has not. Maintained under `CLAUDE.md` § 14.
+what has not. Maintained under `CLAUDE.md` § 11.
 
 A feature appears here once. It moves through its statuses in place; it is
 never transferred twice. Specification status, handover status and
 implementation status are tracked separately: a feature that has been handed
 over has not therefore been implemented.
+
+**Version 2.0 (2026-11-11).** The approved decisions of 2026-11-11 changed the
+architecture (a standalone application), so handover-002 re-baselines the
+documentation instead of adding one more delta. Every change against
+handover-001 is listed in `../decisions/DECISION-REGISTER.md` § 3; the version
+1.0 text stays in git history and `../../archive/v1.0/`.
 
 ---
 
@@ -15,12 +21,16 @@ over has not therefore been implemented.
 | ID | Date | Baseline / previous | Contents | Status |
 |---|---|---|---|---|
 | handover-001 | `TO CONFIRM` | — (first) | The complete v1.0 production handover: 26 build blocks B01–B26, 113 feature IDs, 7 ADRs | **Handed Over** — confirmed by the Product Owner on 2026-11-05 |
-| handover-002 | not scheduled | handover-001 | — | not started |
+| handover-002 | 2026-11-11 (prepared) | handover-001 | Documentation package v2.0: master v1.1, decision register, standalone architecture, build plan B01–B37, FEAT-002 to FEAT-009 approved with v2.0 decision updates, FEAT-001 superseded, defect fixes DEF-001, DEF-005, DEF-006, DEF-007 | **Ready for Handover** — becomes Handed Over when the Product Owner confirms the transfer took place |
 
 **Open question — `TO CONFIRM`.** The Product Owner has confirmed that the
 initial handover took place, but the exact date has not been recorded here.
 It is left as `TO CONFIRM` rather than estimated. Fill it in and this register
 is complete.
+
+### handover-002 — documentation v2.0
+
+See `handover-002/HANDOVER-SUMMARY.md`.
 
 ### handover-001 — the baseline
 
@@ -47,18 +57,25 @@ never reused.
 
 | Feature ID | Name | Module | Spec status | Handover | Implementation |
 |---|---|---|---|---|---|
-| FEAT-001 | Adopt the Guestit Login module as the identity layer for B05 | Identity and access (AUTH) | **Draft** | not handed over | not started |
-| FEAT-002 | Prospect self-service sign-up and trial | Identity and access (AUTH) / Onboarding | **Draft** | not handed over | not started |
-| FEAT-003 | Reservation types with colours, in the widget and the back office | Reservations / Configuration / Widget | **Approved** — v2.2, customer-confirmed 2026-11-05 | not handed over | not started |
-| FEAT-004 | Paperclip indicator for additional information | Reservations / Back-office UI | **Approved** — v2.2, customer-confirmed 2026-11-05 | not handed over | not started |
-| FEAT-005 | Screenshots and documents on reservations | Reservations / Security / Storage | **Approved** — v2.2, customer-confirmed 2026-11-05 | not handed over | not started |
-| FEAT-006 | Invoice details on a reservation | Reservations / Guests | **Approved** — v2.2, customer-confirmed 2026-11-05 | not handed over | not started |
-| FEAT-007 | Booking Experiences — rewarded time shifts in the widget, frozen agreements, issue tracking, reporting | Widget / Reservations / Configuration / Reporting | **Approved** — v1.1, specified by the Product Owner 2026-11-05 | not handed over | not started |
-| FEAT-008 | Native Guestit POS integration — reservations in the POS, benefits at the table, redemptions, offline-first sync | Integrations / Reservations / Booking Experiences / Audit (+ Guestit POS, outside this repository) | **Approved** — v1.0, specified by the Product Owner 2026-11-05 | not handed over | not started |
-| FEAT-009 | Google Reservations — reservation link per location (Phase 1), Business Link and end-to-end via a Google adapter (Phases 2–3) | Integrations / Widget / Reservations / Reporting / POS link / HQ | **Approved** — v1.0, specified by the Product Owner 2026-11-06 | not handed over | not started |
+| FEAT-001 | Adopt the Guestit Login module as the identity layer for B05 | Identity and access (AUTH) | **Superseded** — v2.0: replaced by the own sign-in of ADR 0013 and decision B1; do not build | — | not started |
+| FEAT-002 | Prospect self-service sign-up and trial | Identity and access (AUTH) / Onboarding | **Approved** — v2.0 decision update 2026-11-11 (decisions B4, B5, B9) | in handover-002 (prepared) | not started — block B28 |
+| FEAT-003 | Reservation types with colours, in the widget and the back office | Reservations / Configuration / Widget | **Approved** — v2.2 + v2.0 decision update 2026-11-11 | in handover-002 (prepared) | not started — block B29 |
+| FEAT-004 | Paperclip indicator for additional information | Reservations / Back-office UI | **Approved** — v2.2 + v2.0 decision update | in handover-002 (prepared) | not started — block B31 |
+| FEAT-005 | Screenshots and documents on reservations | Reservations / Security / Storage | **Approved** — v2.2 + v2.0 decision update | in handover-002 (prepared) | not started — block B30 |
+| FEAT-006 | Invoice details on a reservation | Reservations / Guests | **Approved** — v2.2 + v2.0 decision update | in handover-002 (prepared) | not started — block B31 |
+| FEAT-007 | Booking Experiences — rewarded time shifts in the widget, frozen agreements, issue tracking, reporting | Widget / Reservations / Configuration / Reporting | **Approved** — v1.1 + v2.0 decision update | in handover-002 (prepared) | not started — block B32 |
+| FEAT-008 | Native Guestit POS integration — V1 scope: inbound walk-ins only | Integrations / Reservations | **Approved** — v1.0 + v2.0 decision update (POS-facing API post-launch) | in handover-002 (prepared) | not started — block B35 |
+| FEAT-009 | Google Reservations — V1 scope: phase 1 (reservation link per location) | Integrations / Public booking / Reporting | **Approved** — v1.0 + v2.0 decision update (phase 2 pending Google, phase 3 deferred) | in handover-002 (prepared) | not started — block B33 |
 
-FEAT-001 and FEAT-002 are `Draft`: demonstrated in a working prototype, not yet
-approved. FEAT-003 to FEAT-006 are `Approved`: the customer confirmed the
+**Version 2.0.** Each FEAT document now starts with a *v2.0 decision update*
+that takes precedence over the rest of the document. Handover status moves to
+`Handed Over` only on the Product Owner's confirmation. None of the nine is
+implemented in production code.
+
+Earlier history of these statuses:
+
+Until 2026-11-11, FEAT-001 and FEAT-002 were `Draft`: demonstrated in a working
+prototype, not yet approved. FEAT-003 to FEAT-006 are `Approved`: the customer confirmed the
 requirements and the Product Owner forwarded them on 2026-11-05. Each is at
 **version 2.2**: version 1 was the unconfirmed draft, version 2 the confirmed
 requirements, 2.1 refines a few *proposed* choices after building the demo, and
@@ -273,12 +290,13 @@ repaired either — a change to transferred material is the Product Owner's call
 
 | ID | Severity | What | Status |
 |---|---|---|---|
-| DEF-001 | Minor (documentation) | prototype/README-EN.md is referenced by four canonical documents but is not in the handed-over package | Open — awaiting a decision |
+| DEF-001 | Minor (documentation) | prototype/README-EN.md is referenced by four canonical documents but is not in the handed-over package | **Fixed in v2.0** — `prototype/README-EN.md` added (handover-002) |
 | DEF-002 | Minor (prototype) | In the round-13 prototype the reservation search field sets the query but does not re-render, so the list only filters on the next click (RES-010 requires search) | Fixed in the demo build only; the prototype file in the handed-over package is unchanged. Production is unaffected: RES-010 specifies a working search. |
 | DEF-003 | Major (prototype) | In the round-13 prototype the reservation editor cannot be scrolled at viewport widths up to 1240 px — phones, and tablets such as the iPad mini, iPad and iPad Air even in landscape: at that breakpoint `.edcard{height:auto}` lets the card grow past the fixed, full-height slide-over, whose overflow is visible, so sections and the footer below the fold are unreachable | Fixed in the demo build only (`.slideover .edcard{height:100%}`, so the editor body scrolls inside the slide-over); the prototype file in the handed-over package is unchanged. For production, B17 should treat "the editor scrolls on tablet and phone" as an explicit E2E check. |
 | DEF-004 | Minor (prototype) | In the round-13 prototype the header of the reservation editor squeezes the guest name to a few characters on a phone: `.op-id{flex:1;min-width:0}` lets the name block shrink to almost nothing before the action buttons wrap, so the buttons cover the name and the line below it breaks after every word. With DEF-003 fixed, that header also takes half of a 390 × 844 screen | Fixed in the demo build only (`.op-id{flex:1 1 120px}`: the buttons move to their own line first; tablet and desktop layouts are unchanged, checked at 1024, 1180, 1280, 1366 and 1440 px); the prototype file in the handed-over package is unchanged. |
-| DEF-005 | Minor (documentation) | `README.md` (line 76) says `scripts/validate_docs.py` runs "114 checks"; the validator runs 135, as `CHANGELOG.md` (line 26) and `FINAL-HANDOVER-REPORT.md` (line 189) state | Open — awaiting a decision |
-| DEF-006 | Minor (documentation) | The compatibility gate is dated two ways. `docs/implementation/BUILD-PLAN.md` is headed "Hard gate before B02" (line 27), while its own text (line 30) and `docs/implementation/EXISTING-BACKEND-COMPATIBILITY-REVIEW.md` (line 3) require approval before B03, the database foundation; the validator check is named "hard gate before B03 recorded" and looks for the "before B02" heading. B02 cannot start before B01 — which delivers the filled-in review — is approved (B02's Definition of Ready; `FINAL-HANDOVER-REPORT.md` line 197), but whether the review's *approval* must precede B02 or only B03 is ambiguous. It matters for the technology stack: B02 sets up the toolchain for backend and frontend. | Open — awaiting a decision |
+| DEF-005 | Minor (documentation) | `README.md` (line 76) says `scripts/validate_docs.py` runs "114 checks"; the validator runs 135, as `CHANGELOG.md` (line 26) and `archive/v1.0/FINAL-HANDOVER-REPORT.md` (line 189) state | **Fixed in v2.0** — the README no longer states a count; the validator reports its own totals |
+| DEF-006 | Minor (documentation) | The compatibility gate is dated two ways. `docs/implementation/BUILD-PLAN.md` is headed "Hard gate before B02" (line 27), while its own text (line 30) and `archive/v1.0/EXISTING-BACKEND-COMPATIBILITY-REVIEW.md` (line 3) require approval before B03, the database foundation; the validator check is named "hard gate before B03 recorded" and looks for the "before B02" heading. B02 cannot start before B01 — which delivers the filled-in review — is approved (B02's Definition of Ready; `archive/v1.0/FINAL-HANDOVER-REPORT.md` line 197), but whether the review's *approval* must precede B02 or only B03 is ambiguous. It matters for the technology stack: B02 sets up the toolchain for backend and frontend. | **Obsolete in v2.0** — the compatibility review and its gate are removed (ADR 0013) |
+| DEF-007 | Major (tooling) | The review-loop scripts would fail at runtime: `scripts/check_pr.py` used undefined names left from translation (`fout`, `naam`); `prepare_review.py` cut the block text at a `STOP` marker and wrote `Iteration:` while `run_codex_review.py` searched for `Iteratie:`; several messages were still Dutch | **Fixed in v2.0** — scripts corrected and checked by the validator (`pyflakes`-clean, English) |
 
 **DEF-001, evidence.** `scripts/validate_docs.py` on the shipped package reports
 **133 PASS, 2 FAIL**. Both failures are this one missing file:
@@ -297,8 +315,10 @@ they open. The fix is one document; it is not applied here because it changes
 already-transferred material.
 
 **DEF-005 and DEF-006** were found on 2026-11-11 while checking what the
-package says about the technology stack. Neither is repaired here, for the same
-reason: both change already-transferred material.
+package says about the technology stack. **DEF-007** was found on 2026-11-11
+while reworking the review process for decision B21. All three, and DEF-001,
+are resolved in the v2.0 package, which the Product Owner commissioned to change
+transferred material where the decisions require it.
 
 ---
 
@@ -306,7 +326,7 @@ reason: both change already-transferred material.
 
 | Item | State |
 |---|---|
-| English translation of the prototype | Paused mid-run. The prototype HTML and its documents were translated and the engine, phase, accessibility, acceptance and static suites were green; six browser end-to-end suites had not been re-run. This work is **not** in the handed-over package, which still carries the Dutch prototype. Decide whether to finish it, drop it, or hand it over as a change. |
+| English translation of the prototype | **Stopped** by decision T17 (2026-11-11): the prototype stays Dutch; production is bilingual from block B16. Not handed over. |
 | Exact date of handover-001 | `TO CONFIRM` (see § 1) |
-| Validator entry for FEAT-001 | When FEAT-001 is handed over, add the path docs/auth/INVENTORY.md to the `FUTURE` tuple in `scripts/validate_docs.py`. It is a document the developer produces in step 1, so until it exists the link check would report it as broken. |
+| Validator entry for FEAT-001 | Obsolete: FEAT-001 is superseded. |
 | Repository and commit of the baseline | `TO CONFIRM` (see § 1) |

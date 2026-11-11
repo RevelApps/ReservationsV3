@@ -3,7 +3,7 @@
 # BXX — <name> · builder's self-review
 
 ## Build block
-BXX · issue #… · PR #… · depends on: B…
+BXX · issue #… · PR #… · prerequisites: blocks …
 
 ## Layer
 <Backend / frontend / both.>

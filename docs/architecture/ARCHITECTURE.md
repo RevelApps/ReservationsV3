@@ -121,7 +121,7 @@ sequenceDiagram
 
 The notification job is enqueued in the same transaction (pg-boss), so a
 committed reservation always gets its confirmation attempt, and a failed send
-never undoes the reservation (B18).
+never undoes the reservation (decision B18).
 
 ## Frontend
 
@@ -158,7 +158,7 @@ never undoes the reservation (B18).
 ## Localization
 
 Dutch and English across the whole product from the first frontend block
-(B7, T17):
+(decisions B7, T17):
 
 - translation keys only — no visible string in code; pluralisation;
   locale-aware date, time and currency formatting; translated validation
@@ -177,7 +177,7 @@ Three independently deployable artefacts built as Docker images: **web**
 (static files behind a web server), **api** (NestJS HTTP) and **worker**
 (NestJS pg-boss consumers). They run on self-managed VPS or dedicated servers;
 the database is managed PostgreSQL; files sit in private S3-compatible
-storage; all in the EU, with staging separated from production (B20, T14).
+storage; all in the EU, with staging separated from production (decisions B20, T14).
 Details: `../operations/DEPLOYMENT-AND-OPERATIONS.md`.
 
 ## Key architecture decisions (short)

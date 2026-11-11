@@ -1,7 +1,7 @@
 # 0002 — Tenant isolation with three locks
 
 - **Status:** Accepted · **Date:** 2026-09-23 · **Owner:** Security
-- **Affects:** B04, B06, every data block
+- **Affects:** blocks B04, B06, every data block
 
 ## Context
 Guestit is multi-tenant and multi-store. A user of organisation A must never

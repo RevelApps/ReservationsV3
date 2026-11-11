@@ -1,57 +1,49 @@
-# Validation by the independent engineer
+# How to run a human review
 
-You step in when a round is **internally finished**: CI green, the automated
-Codex loop with no open BLOCKER, CRITICAL or unresolved MAJOR, and all
-evidence in the repository. Your job is not to redo the review, but to decide
-whether this work belongs in `main`.
+For the reviewer of the five phase reviews and for anyone giving the explicit
+approval a high-risk block needs. You do not redo the tests — CI did that — you
+decide whether the work is **right** and belongs in `main`. Work from GitHub:
+the pull requests, their evidence, `DEVELOPMENT-STATUS.md` and the register.
 
-Expect twenty to forty minutes per round. Work entirely from GitHub.
-
-## What you check
+## For a high-risk block (about 30 minutes)
 
 | # | Question | Where |
 |---|---|---|
-| 1 | Is this what we wanted? Does the PR cover the block's objective and acceptance criteria? | issue, `docs/implementation/BUILD-PLAN.md` § BXX |
-| 2 | Does every acceptance criterion show PASS with **evidence**, not a claim? | PR table, test output in `reviews/artifacts/BXX/` |
-| 3 | Does the diff match the scope? Any files changed that have nothing to do with the block? | PR diff |
-| 4 | Were review iterations settled on substance, or were findings written away? | `reviews/BXX-REVIEW-RESULT-*.md` and `BXX-RESPONSE-*.md` |
-| 5 | Are rejected findings technically justified, and do you agree? | responses |
-| 6 | Does this touch security, isolation, capacity or migrations? If so: extra attention, and were CODEOWNERS involved? | diff, CODEOWNERS |
-| 7 | Is the migration reversible and the rollback described? | PR migration and rollback sections |
-| 8 | Can you understand the code without the AI conversation? No over-engineering or dead code? | sample of the diff |
-| 9 | Is documentation updated and is there an ADR where one belongs? | diff in `docs/` |
-| 10 | Are open points stated honestly (limitations, technical debt, residual risk)? | PR and review file |
+| 1 | Does the pull request deliver the block's objective and every acceptance criterion? | `../implementation/BUILD-PLAN.md` § BXX, the PR table |
+| 2 | Is each criterion backed by **evidence** (a test and its output), not a claim? | PR, CI run |
+| 3 | Does the diff stay inside the block? Unrelated files changed? | PR diff |
+| 4 | Security, isolation, capacity or money touched — and is each covered by a test that would fail if it broke? | diff, tests |
+| 5 | Is every migration reversible or explicitly marked, and is the rollback described? | PR migration section |
+| 6 | Could someone understand the code without the AI conversation? | a sample of the diff |
+| 7 | Are documents, contracts and ADRs updated in the same PR? | `docs/`, `packages/contracts/` |
+| 8 | Are limitations, debt and open questions stated honestly? | PR, `DEVELOPMENT-STATUS.md` |
 
-## Sampling rule
+**Sampling:** read the heaviest file of the diff, one test that should prove an
+acceptance criterion, and one place where the block touches isolation,
+capacity or money. If you find something there, read wider.
 
-Do not read everything. Choose deliberately: the heaviest file in the diff,
-one test that should prove an acceptance criterion, and one place where the
-round touches capacity, isolation or money. If you find something there, widen
-your reading.
+## For a phase review
+
+Everything above for the phase as a whole, plus the checklist in
+`../engineering/HUMAN-REVIEWS.md`. Expect a few hours. Write the outcome in
+`reviews/REVIEW-<n>.md`: findings with severity, the evidence you looked at,
+and your verdict.
 
 ## Your verdict
 
-Post exactly one of these lines as a PR comment, plus your reasoning:
+Post one of these lines, with your reasons:
 
 ```
-APPROVED — MERGE AND RELEASE NEXT ROUND
+APPROVED — <what is approved, e.g. "merge B12" or "review #2 passed">
 CHANGES REQUESTED — <what must happen>
 BLOCKED — <reason, and which decision is needed first>
 ```
 
-Only after `APPROVED` is the work merged and the next round released. With
-`CHANGES REQUESTED` the round goes back into the loop; with `BLOCKED` a
-decision is needed from the Product Owner first.
+After `APPROVED` the block is merged, or the next phase may start. After
+`CHANGES REQUESTED` the work goes back to Claude Code. After `BLOCKED` the
+product owner decides first.
 
-## When you are stricter
+## Not your job
 
-At an integration gate (after B07, B13, B17, B22, B26) you look wider than the
-last round: cross-block consistency, architecture drift, duplicated logic,
-database consistency, security, multistore, concurrency, observability,
-performance and the full regression suite
-(`../engineering/INTEGRATION-GATES.md`).
-
-## What is not your job
-
-Style, naming and taste: those belong in the automated loop or in a separate
-issue. You guard whether the work is correct, safe, and fits the whole.
+Style, naming and taste belong in the automated review or a separate issue.
+You guard whether the work is correct, safe and fits the whole.

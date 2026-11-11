@@ -1,5 +1,10 @@
 # handover-001 — the baseline
 
+> **Historical record.** Handover-002 (documentation v2.0, 2026-11-11) changed
+> parts of this baseline after the decisions of 2026-11-11 — among them the
+> architecture, sign-in and the build plan. See `../handover-002/HANDOVER-SUMMARY.md`
+> and `../../decisions/DECISION-REGISTER.md` § 3.
+
 The initial handover of Guestit Reservations to Claude Code. This record exists
 so later handovers can point at it instead of repeating it. It deliberately
 does **not** restate the specification: the package below is the specification.

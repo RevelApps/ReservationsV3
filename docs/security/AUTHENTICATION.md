@@ -64,7 +64,7 @@ sequenceDiagram
 
 - Stored server-side in PostgreSQL; the cookie holds only an opaque, random
   identifier (at least 128 bits), stored hashed.
-- **Lifetime (B2):** expires after **7 days without use**, and after **30 days**
+- **Lifetime (decision B2):** expires after **7 days without use**, and after **30 days**
   at most, whatever the use.
 - The identifier **rotates** on sign-in, on PIN switch, on step-up and on a
   change of privilege or active organisation.
@@ -81,7 +81,7 @@ sequenceDiagram
 
 Restaurants often share one tablet at the host stand. PIN switching lets each
 staff member work under their own name without typing a password during
-service (B1, B15).
+service (decisions B1, B15).
 
 1. A location manager marks a device as **trusted** for that location
    (`POST /auth/devices`); the device receives a long-lived device token in its
@@ -106,7 +106,7 @@ perform a sensitive action without step-up.
 ## Step-up for sensitive actions
 
 Sensitive actions ask for the password again and then do not ask again for 10
-minutes (B2). The minimum list:
+minutes (decision B2). The minimum list:
 
 - deleting a guest, exporting guest data;
 - changing a user's role, inviting or deactivating a user;

@@ -48,6 +48,7 @@ Humans decide on product and release.
    **automated** review runs in a different AI context than the builder (three
    iterations maximum). Afterwards a **human** validates the result and
    approves. The builder never merges their own work. See `REVIEW-LOOP.md`.
+   (Guestit Reservations has an approved exception; see below.)
 5. **Definition of Ready.** Critical implementation does not start while
    essential requirements are ambiguous.
 6. **Definition of Done.** Code that compiles is not done; see below.
@@ -61,7 +62,9 @@ Humans decide on product and release.
     security, contract and E2E in the right mix.
 13. **Regression protection:** a serious defect produces a test that prevents
     recurrence.
-14. **Integration gates:** 26 green blocks do not prove a coherent system.
+14. **Integration gates:** green blocks one by one do not prove a coherent
+    system; a wider review follows at fixed points (for Reservations: the five
+    human reviews, `HUMAN-REVIEWS.md`).
 15. **Migrations are production code** and get the same scrutiny.
 16. **Concurrency is designed**, not hoped for.
 17. **Observability ships with the functionality**, not after it.
@@ -129,3 +132,9 @@ prompts or hours of AI usage. Speed without quality is not productivity.
 support, crashes, performance, user behaviour, reservation anomalies, failed
 imports and security events become issues, regression tests, ADR changes or
 product improvements.
+
+## Approved project exceptions
+
+| Project | Exception | Reason | Owner | Since · until |
+|---|---|---|---|---|
+| Guestit Reservations | Principle 4: the automated review per block is recommended but optional; a normal block is merged by the product owner or a named delegate once tests, lint and types are green; high-risk blocks need explicit approval; five human reviews close the phases | decision B21 of 2026-11-11 (`../../GUESTIT-IMPLEMENTATION-MASTER.md`); details applied as register DR-16 | product owner | 2026-11-11 · no end date set; confirm or change through DR-16 |

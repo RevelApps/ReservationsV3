@@ -1,129 +1,59 @@
-<!-- Title: [BXX] <Block name> — for example [B12] Capacity engine and concurrency -->
+<!-- Title: [BXX] <Block name> — for example [B12] Capacity engine, concurrency and holds -->
 
 ## Build block
-BXX — <name> · issue: #<nr> · depends on: B..
+BXX — <name> · issue #<nr> · phase <n> · risk: normal / **high** (explicit approval needed)
 
-## Objective
-<What does this round deliver, in two sentences?>
+## What this delivers
+<Two sentences, in plain language.>
 
-## Layer
-<Backend / frontend / both — and which modules or screens.>
+## Features
+<IDs from the block's "Features" field; name any only partly covered.>
 
-## Feature IDs
-<e.g. CAP-001..008. Also name features only partly covered.>
+## Prerequisites checked
+- [ ] Prerequisite blocks merged; register items the block names resolved or explicitly deferred
+- [ ] Existing code inspected before changing it; no second implementation of an existing rule
 
-## Requirement references
-`docs/implementation/BUILD-PLAN.md` § BXX · <other requirements>
+## Changes
+| Area | What changed |
+|---|---|
+| Contracts (`packages/contracts`) | |
+| Database (`db/migrations`) | migrations: … · reversible: yes / no (+ reason) |
+| API (`apps/api`) | |
+| Worker (`apps/worker`) | |
+| Screens (`apps/web`) | |
+| Documents | |
 
-## Architecture references
-<Documents this block follows, with section. Include any ADR.>
-
-## Changed components
-<Modules, folders, services, screens.>
-
-## Database changes
-- Migrations: <names>
-- Reversible: yes / no (+ reason)
-- New constraints/indexes: <…>
-
-## API changes
-<New or changed endpoints, with request/response and error codes. "None" is
-fine.>
-
-## Security impact
-<Authentication, authorization, validation, rate limiting, secrets, PII. Which
-threat from THREAT-MODEL.md does this touch?>
-
-## Multistore / tenant impact
-<Scope columns, RLS, isolation tests. Cross-tenant risk?>
-
-## Concurrency impact
-<Transactions, locks, idempotency, optimistic locking, race tests.>
-
-## Observability impact
-<Which logs, metrics, audit events or health indicators are added? See
-`docs/engineering/OBSERVABILITY.md`. "None" is fine, with a reason.>
-
-## Performance impact
-<Which budgets does this touch, and what was measured? See
-`docs/engineering/PERFORMANCE-BUDGETS.md`.>
-
-## ADR
-<New or changed ADRs in this PR, or "none">
-
-## AI impact
-<Does this touch the AI boundary? If so: where is model output validated?>
-
-## Tests added
-| Type | Count | What they prove |
-|---|---|---|
-
-## Existing regression tests executed
-<Which suites, and why those.>
-
-## Exact test commands
-```bash
-<commands a reviewer can copy verbatim>
-```
-
-## CI status
-<Checks and their outcome; link to the run.>
-
-## Screenshots
-<For UI work: normal, empty and error states. Otherwise "n/a".>
-
-## Migration information
-<Order, duration, impact on existing data, downtime?>
-
-## Rollback information
-<How do you undo this? Data implications?>
-
-## Known limitations
-<What deliberately does not work yet.>
-
-## Base commit SHA
-`<sha>`
-
-## Head commit SHA
-`<sha>`
-
-## Reviewer instructions
-<Where should the reviewer be critical, and why? Reference
-`reviews/BXX-CODEX-REVIEW.md`.>
+## Security, tenancy and concurrency
+<Authorization, isolation, idempotency, locking, personal data. Which threat in
+`docs/security/THREAT-MODEL.md` does this touch? "None" with a reason is fine.>
 
 ## Acceptance criteria
-| # | Criterion | PASS/FAIL | Evidence |
+| # | Criterion (from the build plan) | PASS / FAIL | Evidence (test name, output, screenshot) |
 |---|---|---|---|
 
-## Codex review loop (automated)
-| Iteration | Result | Response | Open |
-|---|---|---|---|
-| 1 | `reviews/BXX-REVIEW-RESULT-1.md` | `reviews/BXX-RESPONSE-1.md` | |
-| 2 | | | |
-| 3 | | | |
+## Tests run
+```bash
+<exact commands, copyable>
+```
+<Counts and a link to the CI run.>
 
-- [ ] Last iteration: REVIEW STATUS: PASS
-- [ ] No open BLOCKER, CRITICAL or MAJOR
-- [ ] Every finding has a response (ACCEPTED / PARTIALLY / REJECTED)
+## Screens
+<Normal, empty and error states, in Dutch and English — or "n/a".>
 
-## Definition of Ready
-- [ ] Met before starting (see the block in `docs/implementation/BUILD-PLAN.md`)
+## Migration and rollback
+<Order, impact on data, how to undo.>
 
-## Definition of Done
-- [ ] Met (see the block)
+## Known limitations and new register items
+<What deliberately does not work yet; gaps added to the decision register.>
 
-## Integration gate
-<Does a gate follow this block (B07, B13, B17, B22, B26)? If so: which, and is
-it scheduled?>
+## Base and head
+Base `<sha>` · Head `<sha>`
 
-## Validation by the independent engineer
-- [ ] Round internally complete and submitted for validation
-- [ ] `docs/review/ENGINEER-VALIDATION.md` walked through
-- [ ] Outcome: `APPROVED — MERGE AND RELEASE NEXT ROUND` /
-      `CHANGES REQUESTED` / `BLOCKED`
+## Status file
+- [ ] `DEVELOPMENT-STATUS.md` updated (block status, test evidence, blockers)
 
-## Approval state
-- [ ] Every acceptance criterion PASS with evidence
+## Approval
 - [ ] CI green
-- [ ] Documentation and ADR updated
-- [ ] Engineer approved — **only then merge**
+- [ ] Optional automated review: n/a / PASS (`reviews/BXX-REVIEW-RESULT-<n>.md`)
+- [ ] High-risk block: explicit approval received (`APPROVED — merge BXX`)
+- [ ] Merged by the product owner or the merge delegate — never by the author

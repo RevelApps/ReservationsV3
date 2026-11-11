@@ -23,26 +23,28 @@ def main():
     label = "review:pass" if passed else ("review:escalated" if iteration >= 3 else "review:changes-required")
 
     pr = os.environ.get("PR") or os.environ.get("PR_NUMBER")
-    kop = ("Automatische review — **PASS**. De ronde is intern afgerond en klaar voor "
-           "validatie door de onafhankelijke engineer (`docs/review/ENGINEER-VALIDATION.md`)."
-           if passed else
-           f"Automatische review, iteration {iteration} — **CHANGES REQUIRED**. "
-           "Claude Code verwerkt de bevindingen en legt per bevinding vast: ACCEPTED, "
-           "PARTIALLY ACCEPTED of REJECTED WITH TECHNICAL JUSTIFICATION.")
-    if not passed and iteration >= 3:
+    if passed:
+        head = ("Automated review — **PASS**. A normal block can now be merged by the "
+                "product owner or the merge delegate; a high-risk block still needs "
+                "explicit approval (`docs/review/ENGINEER-VALIDATION.md`).")
+    elif iteration >= 3:
         head = ("Automated review — **ESCALATED**: three iterations without PASS. "
-                "Human judgement is now required.")
-    body = kop + "\n\n<details><summary>Bevindingen</summary>\n\n" + content + "\n</details>"
+                "A person decides now.")
+    else:
+        head = (f"Automated review, iteration {iteration} — **CHANGES REQUIRED**. "
+                "Claude Code answers each finding: ACCEPTED, PARTIALLY ACCEPTED or "
+                "REJECTED WITH TECHNICAL JUSTIFICATION.")
+    body = head + "\n\n<details><summary>Findings</summary>\n\n" + content + "\n</details>"
 
     subprocess.run(["git", "add", os.path.relpath(path, ROOT)], cwd=ROOT, check=True)
     subprocess.run(["git", "-c", "user.name=guestit-review-bot",
                     "-c", "user.email=review-bot@guestit.nl",
-                    "commit", "-m", f"review: resultaat iteration {iteration}"], cwd=ROOT, check=False)
+                    "commit", "-m", f"review: result of iteration {iteration}"], cwd=ROOT, check=False)
     subprocess.run(["git", "push"], cwd=ROOT, check=False)
     if pr:
         gh("pr", "comment", pr, "--body", body)
-        for l in ("review:pass", "review:changes-required", "review:escalated"):
-            subprocess.run(["gh", "pr", "edit", pr, "--remove-label", l], check=False)
+        for old_label in ("review:pass", "review:changes-required", "review:escalated"):
+            subprocess.run(["gh", "pr", "edit", pr, "--remove-label", old_label], check=False)
         gh("pr", "edit", pr, "--add-label", label)
     print(f"status={label}")
 

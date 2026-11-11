@@ -1,7 +1,7 @@
 # Security plan
 
-Version 2.0 (2026-11-11): password and PIN sign-in (B1, B2, T7), adaptive
-captcha (B10), retention (B9), private file storage with fail-closed scanning
+Version 2.0 (2026-11-11): password and PIN sign-in (decisions B1, B2, T7), adaptive
+captcha (decision B10), retention (decision B9), private file storage with fail-closed scanning
 (T12), inbound integrations (ADR 0015).
 
 Concrete, not general principles. Threats and residual risks:
@@ -14,7 +14,7 @@ Concrete, not general principles. Threats and residual risks:
 - PostgreSQL **Row Level Security** as the second lock, driven by session
   variables the API sets per request.
 - Object lookup always **after** scope determination; out of scope = 404.
-- Automated test per module: A may see nothing of B (B04, repeated in B26).
+- Automated test per module: A may see nothing of B (block B04, repeated in block B26).
 
 ## Authentication and sessions
 See `AUTHENTICATION.md`: email and password (Argon2id), personal PINs on
@@ -64,7 +64,7 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   **quarantine** and are released only after a clean malware scan; a scanner
   failure keeps the file in quarantine (**fail closed**); short-lived authorised
   download links; limits 10 MB per file, 10 files per reservation, 2 GB per
-  location (B13, T12).
+  location (decisions B13, T12).
 - Import files: CSV, XLS/XLSX, JSON and XML only; MIME **and** content check,
   maximum size, malware scan.
 - Files outside the web root, with a random name and limited lifetime;
@@ -84,19 +84,19 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
 - Rights: access, export and deletion per guest; deletion anonymises the
   reservation history instead of erasing it (operational figures stay
   correct).
-- Retention (B9): personal guest data is kept **60 months**, then identifying
+- Retention (decision B9): personal guest data is kept **60 months**, then identifying
   details are anonymised while non-identifying statistics stay; data of an
   expired trial is deleted **90 days after the 7-day grace period**, with notice
   and an export opportunity first. Statutory exceptions (for example invoice
   retention) and the legal review are open (register DR-09).
 - Allergy and dietary data is special-category data: imported only with
-  explicit authorisation and a lawful basis (B12).
+  explicit authorisation and a lawful basis (decision B12).
 - Processor agreements with email, SMS, storage, monitoring and AI providers
   (register DR-06, DR-08, DR-23); payment providers once deposits go live.
 
 ## Dependencies, backup and incidents
 - Pinned versions, automated vulnerability scans, update policy.
-- Daily backups, encrypted, with a **tested** restore (B26).
+- Daily backups, encrypted, with a **tested** restore (block B26).
 - Monitoring and alerting on error rate, latency, failed sign-ins,
   authorization errors and import failures.
 - Incident procedure: detect, isolate, record, report (72 hours for a data

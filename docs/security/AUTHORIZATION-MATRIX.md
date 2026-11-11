@@ -1,7 +1,7 @@
 # Authorization matrix
 
 Version 2.0 (2026-11-11): adds the Floor Staff role (decision B3), explicit HQ
-cross-location rights (B8) and the Guestit Admin permissions (B4, B5, B6, T9).
+cross-location rights (decision B8) and the Guestit Admin permissions (decisions B4, B5, B6, T9).
 
 Authentication says **who** you are (`AUTHENTICATION.md`); authorization says
 **what** you may do. Permissions are capability-based; roles are bundles. The
@@ -21,11 +21,11 @@ sufficient.
 
 | Role | For whom | Scope | Core |
 |---|---|---|---|
-| `floor_staff` | waiters, floor team | own_location | check guests in, seat them, record rewards; **never** change or cancel a reservation (B3) |
+| `floor_staff` | waiters, floor team | own_location | check guests in, seat them, record rewards; **never** change or cancel a reservation (decision B3) |
 | `host` | host staff | own_location | run the day, not configure |
 | `reservation_manager` | shift lead | own_location | plus adjusting capacity and overbooking |
 | `location_manager` | location manager | own_location | plus settings, team, import |
-| `organisation_admin` | HQ administration; the person who registers a restaurant (FEAT-002) | organisation | all locations, HQ configuration, cross-location reservations (B8) |
+| `organisation_admin` | HQ administration; the person who registers a restaurant (FEAT-002) | organisation | all locations, HQ configuration, cross-location reservations (decision B8) |
 | `read_only` | trainee, accountant | own_location or organisation | read only |
 | `support` | Guestit support | platform, temporary and audited | read plus limited assist actions |
 | `platform_admin` | Guestit Admin (internal) | platform | everything, a strictly limited number of people; the Guestit Admin console |
@@ -73,12 +73,12 @@ date, time, party, table or status, and cancelling, need `reservation.modify` or
 `reservation.cancel`, which Floor Staff do not have. A walk-in is a new
 reservation (`reservation.create`). `reservation.group_manage` lets HQ users
 create, edit and cancel reservations at every location of their organisation;
-each such action is audited with the HQ actor and the target location (B8).
+each such action is audited with the HQ actor and the target location (decision B8).
 `device.trust` marks a shared device for PIN switching (`AUTHENTICATION.md`).
 `integration.manage` connects a POS where the provider supports self-service;
 otherwise a Guestit Admin does it (T9). `organisation.create`,
 `external_link.verify` and `trial.convert` belong to the Guestit Admin console
-(B4, B5, B6). Feature-specific permissions (attachments, invoice details,
+(decisions B4, B5, B6). Feature-specific permissions (attachments, invoice details,
 Booking Experiences) are defined in their feature specifications.
 
 `guest.merge` covers merging guest profiles, including when an import
@@ -86,7 +86,7 @@ proposes one: the import never performs an uncertain merge by itself.
 `table.lock` fixes a table assignment so the optimizer cannot move it.
 `optimizer.configure` controls weights and cutoff per location. Suggested
 table assignments always need staff confirmation, and a confirmed assignment is
-never moved silently (B11).
+never moved silently (decision B11).
 
 Scope per role applies on top of the permission: a `location_manager` with
 `settings.modify` may change only their **own** location; an
@@ -95,7 +95,7 @@ Scope per role applies on top of the permission: a `location_manager` with
 ## Enforcement in code
 
 - Every protected route declares its permission and scope; a route without a
-  declaration fails the automated route scan (B06).
+  declaration fails the automated route scan (block B06).
 - The check happens **before** loading the object; out of scope returns 404.
 - Effective permissions are cached per session and invalidated immediately on
   a role or membership change.

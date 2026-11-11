@@ -1,9 +1,9 @@
 # Review criteria (detail)
 
-You judge one round at a time, based on `reviews/BXX-REVIEW.md`, the code and
-the test output. The goal is not a grade but concrete findings that must be
-resolved before the round can be approved. Process and severities:
-`../../CODEX-REVIEW-GUIDE.md`.
+The checklist for reviewing one block — by a person giving a high-risk
+approval or a phase review, or by the optional automated review. The goal is
+not a grade but concrete findings to resolve before merge. Process:
+`../engineering/REVIEW-LOOP.md`; automated reviewer: `../../CODEX-REVIEW-GUIDE.md`.
 
 ## Classification
 
@@ -66,32 +66,47 @@ Give no numeric score; name findings with file, line and reason.
     prompt?
 18. **No fake AI** — is anything called "AI" that is actually a rule, or the
     reverse? Compare with `../ai/AI-GOVERNANCE.md`.
-19. **Optimizer limits** — does it respect locks, cutoff and advice mode? Can
-    it change a guest's time, party size or service (it must not)?
+19. **Optimizer limits** — does it respect locks and cutoff, and does it only
+    advise (decision B11)? Can it change a guest's time, party size or service
+    (it must not)?
 20. **Explainability** — is every optimizer decision traceable to candidates,
     constraints and score components?
 
-## Extra attention per block type
+## Extra attention per block
 
-- **B04/B06:** tenant and authorization tests; 404-versus-403 behaviour.
-- **B05:** tokens hashed, single use, rate limits; no account enumeration.
-- **B12/B15:** capacity rules exactly per PRODUCT-DECISIONS §4; races and
-  idempotency.
-- **B09:** precedence and businessDate, including midnight and the DST choice.
-- **B07:** audit log immutable; no sensitive data in logs.
-- **B11:** one source for the capacity rules; no second implementation.
-- **B16/B17:** no validation that exists only in the client; 409 handling
-  visible; accessibility.
-- **B19/B20:** reproducibility, locks, cutoff, advice mode as default.
-- **B23:** AI output as untrusted input; PII masking; prompt injection.
-- **B24/B25:** the dry run touches nothing; rollback is version-safe; no AI in
-  the write path.
-- **B21:** predictions advisory only; fallback to baselines.
+- **Blocks B04 and B06:** tenant and authorization tests; 404 versus 403;
+  Floor Staff refused create, modify and cancel by the server; HQ scope limited
+  to the own organisation.
+- **Block B05:** Argon2id passwords; identical answers for unknown accounts;
+  lockout; session expiry (7 days idle, 30 absolute); PIN only on trusted
+  devices; step-up; tokens hashed and single use; no secrets in logs.
+- **Block B07:** audit immutable; jobs enqueued in the same transaction;
+  pg-boss schema only through dbmate.
+- **Block B09:** precedence and business date; non-existent and ambiguous local
+  times (ADR 0016).
+- **Block B11:** one source for the capacity rules; no second implementation.
+- **Blocks B12, B13 and B15:** capacity rules exactly as PRODUCT-DECISIONS § 4;
+  races, holds and idempotency; requests count toward capacity; no silent
+  table changes.
+- **Blocks B16, B17 and B37:** no validation only in the client; 409 handling
+  visible; every string in Dutch and English; no pop-ups; accessibility.
+- **Blocks B19 and B20:** reproducibility; locks and cutoff; advice only — the
+  optimizer never applies anything by itself.
+- **Block B21:** predictions advisory only; fallback to baselines; no revenue
+  KPI without reliable revenue.
+- **Blocks B23 to B25:** AI output as untrusted input; masking before AI calls;
+  the dry run touches nothing; version-safe rollback; no AI in the write path.
+- **Blocks B27 and B28:** step-up and audit on every console action; trial
+  states with a controlled clock; the deletion job only with approval.
+- **Block B30:** quarantine, fail-closed scanning, content-type checks,
+  short-lived links, quotas.
+- **Blocks B34 to B36:** inbound only; replay safety; signature checks;
+  production switches off until the provider is verified.
 
 ## Response format
 
 ```markdown
-# Review BXX — iteration <n>
+# Review BXX — <reviewer or iteration>
 
 ## Findings
 | # | Class | Where | Finding | Required correction |
@@ -105,5 +120,6 @@ REVIEW STATUS: PASS | CHANGES REQUIRED
 ```
 
 Use `REVIEW STATUS: PASS` only when no BLOCKER or CRITICAL is open and every
-acceptance criterion is PASS. `PASS` hands the round to the independent
-engineer (`ENGINEER-VALIDATION.md`); it does not merge anything.
+acceptance criterion is PASS. `PASS` merges nothing: a normal block is then
+merged by the product owner or delegate; a high-risk block still needs explicit
+approval (`ENGINEER-VALIDATION.md`).

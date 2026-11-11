@@ -22,7 +22,7 @@ Validation never replaces authorization or business rules.
   plus a CSRF token header on every state-changing request for the apps;
   per-connection credentials or signatures for POS events and provider
   webhooks. Public booking pages: no session, location scope by public slug,
-  rate limiting and adaptive captcha (B10).
+  rate limiting and adaptive captcha (decision B10).
 - **Authorization:** every route names the required permission and scope
   (`../security/AUTHORIZATION-MATRIX.md`). The server always checks for
   itself.
@@ -93,7 +93,7 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | GET | `/…/:l/reports/*` · `?scope=org` | session | `report.read` | reporting |
 | POST | `/…/:l/imports` · GET `/imports/:id` · POST `/imports/:id/map|validate|dry-run|commit|rollback` | session | `import.execute` | see `../ai/IMPORT-PIPELINE.md` |
 | GET | `/orgs/:o/audit?entity&actor&from&to` | session | `audit.read` | audit log |
-| GET/POST/PATCH | `/orgs/:o/reservations` (with `locationId`) | session | `reservation.group_manage` (org) | HQ actions across locations (B8) |
+| GET/POST/PATCH | `/orgs/:o/reservations` (with `locationId`) | session | `reservation.group_manage` (org) | HQ actions across locations (decision B8) |
 | POST | `/…/:l/imports` | session | `import.execute` | upload a file; starts the job |
 | POST | `/…/:l/imports/:id/analyze` | session | `import.execute` | source analysis + schema discovery |
 | POST | `/…/:l/imports/:id/map` | session | `import.execute` | record the AI mapping proposal or a manual mapping |
@@ -107,7 +107,7 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | GET | `/…/:l/assignments/recommendations?businessDate` | session | `table.assign` | recommendations with explanation |
 | POST | `/…/:l/assignments/:id/apply` · `/lock` · `/unlock` | session | `table.assign`, `table.lock` | apply, lock, unlock |
 | GET | `/…/:l/assignments/:id/explain` | session | `reservation.read` | candidates, discard reasons, score components |
-| GET/PUT | `/…/:l/optimizer/config` | session | `optimizer.configure` | weights and cutoff; suggestions always need staff confirmation (B11) |
+| GET/PUT | `/…/:l/optimizer/config` | session | `optimizer.configure` | weights and cutoff; suggestions always need staff confirmation (decision B11) |
 | GET | `/…/:l/optimizer/decisions?from&to` | session | `audit.read` | decision log |
 | GET | `/…/:l/predictions?kind&date` | session | `prediction.read` | duration, demand, no-show (advisory) |
 | GET | `/manage/:token` · POST `/manage/:token/cancel` | token | — | guest self-service |
@@ -182,7 +182,7 @@ can redraw. A refused change leaves the reservation entirely intact
   ordinary manual assignment (`../architecture/ARCHITECTURE.md` §Failure
   modes).
 - `apply` is always a staff action: the optimizer never applies a plan by
-  itself, and a confirmed assignment is never moved silently (B11).
+  itself, and a confirmed assignment is never moved silently (decision B11).
 - New conflict codes: `ASSIGNMENT_LOCKED`, `DUPLICATE_IMPORT`,
   `OPTIMIZER_UNAVAILABLE`, `MERGE_CONFIDENCE_TOO_LOW`.
 

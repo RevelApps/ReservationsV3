@@ -18,4 +18,5 @@ Document B (path + section) says: …
 ## Proposed resolution
 <Which source should be authoritative, and why.>
 
-> Implementation on this point stops until the contradiction is resolved.
+> Implementation on this point stops until the contradiction is resolved. Add
+> the item to `docs/decisions/DECISION-REGISTER.md` as well.

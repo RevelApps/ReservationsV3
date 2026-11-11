@@ -17,7 +17,7 @@ provide, not a vendor.
 Staging and production are fully separated: own database, own object storage,
 own secrets, own provider accounts or sub-accounts.
 
-## Topology (B20)
+## Topology (decision B20)
 
 - **web** — the built React app, static files behind a web server with TLS.
 - **api** — NestJS HTTP, one or more containers behind a reverse proxy.
@@ -84,7 +84,7 @@ in the database, not as environment variables.
 | `MALWARE_SCANNER_URL` | worker | scanning service (T12) |
 | `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_WEBHOOK_SECRET` | worker, api | transactional email (T15) |
 | `SMS_PROVIDER`, `SMS_PROVIDER_API_KEY`, `SMS_SENDER_ID`, `SMS_WEBHOOK_SECRET` | worker, api | SMS (T15); unused while every location has SMS off |
-| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | web, api | adaptive captcha (B10) |
+| `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | web, api | adaptive captcha (decision B10) |
 | `ERROR_MONITORING_DSN` | all | EU-hosted error monitoring (T13) |
 | `LOG_LEVEL` | all | `info` in production |
 | `EXTERNAL_RESTAURANT_API_BASE_URL`, `EXTERNAL_RESTAURANT_API_CREDENTIALS` | worker | third-party .NET API (unverified, DR-02) |

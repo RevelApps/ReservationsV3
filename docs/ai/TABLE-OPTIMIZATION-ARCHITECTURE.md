@@ -110,7 +110,7 @@ One mode in V1 — **advice** (decision B11): the optimizer shows suggestions, a
 nothing changes until a staff member confirms. A confirmed assignment is never
 rearranged silently. The automatic mode of version 1.0 (replanning provisional
 assignments by itself before the cutoff) is not built; automatic replanning
-after settings changes is deferred (B15).
+after settings changes is deferred (decision B15).
 
 A recommendation in plain language:
 

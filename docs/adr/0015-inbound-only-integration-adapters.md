@@ -1,7 +1,7 @@
 # 0015 — Inbound-only integration adapters
 
 - **Status:** Accepted · **Date:** 2026-11-11 · **Owner:** Product Owner + Architecture
-- **Affects:** B27, B34, B35, B36; FEAT-008, FEAT-009
+- **Affects:** blocks B27, B34, B35, B36; FEAT-008, FEAT-009
 
 ## Context
 Guestit Reservations exchanges data with systems it does not control: the

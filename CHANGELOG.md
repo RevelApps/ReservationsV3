@@ -1,11 +1,60 @@
 # Changelog
 
-Versioning follows the build blocks: every merged block PR gets a tag
-`bXX-merged`; functional releases get semantic versions.
+Documentation versions until production code exists; then semantic versions
+per release (`v1.0.0` is tagged in block B26).
 
 ## [Unreleased]
 
-No production code yet. Implementation starts at B01.
+No production code yet. Development starts with the Phase 0 plan and block
+B01 (`DEVELOPMENT-STATUS.md`).
+
+## [v2.0] — 2026-11-11 — standalone application, approved decisions (handover-002)
+
+### Changed
+- **Standalone application** with its own backend, database, frontend and staff
+  sign-in (ADR 0013 supersedes ADR 0001). The assumption of an existing Guestit
+  backend to inspect is removed; block B01 now sets up the new platform.
+- **Technology fixed** (ADR 0014): Node.js + TypeScript with NestJS, pg-boss
+  worker, PostgreSQL with Kysely and dbmate, Zod contracts with OpenAPI, React +
+  Vite + TypeScript with TanStack Query, Vitest, Supertest, Testcontainers,
+  Playwright, Docker and GitHub Actions, EU hosting.
+- **The third-party .NET system** is treated only as an external, inbound data
+  source behind one adapter (ADR 0015, block B34); nothing is assumed about its
+  interface (register DR-02).
+- **39 approved decisions** (master v1.1) applied throughout: password sign-in
+  with PIN quick switch, Floor Staff role, time model with DST rules (ADR 0016),
+  holds, trial lifecycle, retention, attachments, Booking Experiences, POS
+  walk-ins only, Google phase 1, email on and SMS off by default, Dutch and
+  English everywhere.
+- **Build plan v2.0**: 37 blocks (B01–B26 kept, B27–B37 new) in six phases with
+  five human reviews; every block has objective, features, prerequisites,
+  modules, database changes, endpoints, screens, business logic, tests,
+  acceptance criteria and Definition of Done.
+- **Review process** (decision B21): tests, lint and types every block; five
+  human reviews; explicit approval for high-risk blocks; automated review
+  optional (DR-16). Integration gates G1–G5 retired.
+- FEAT-001 superseded; FEAT-002 to FEAT-009 approved, each with a v2.0 decision
+  update on top.
+
+### Added
+- `GUESTIT-IMPLEMENTATION-MASTER.md` v1.1 (as-received copy archived),
+  `docs/decisions/DECISION-REGISTER.md` (DR-01 to DR-26), ADRs 0013–0016,
+  `docs/integrations/EXTERNAL-RESTAURANT-DATA.md`,
+  `docs/operations/DEPLOYMENT-AND-OPERATIONS.md`,
+  `docs/engineering/HUMAN-REVIEWS.md`, `FINAL-HANDOVER.md`,
+  `DEVELOPMENT-STATUS.md`, `prototype/README-EN.md`, the documentation website
+  `index.html` and its generator.
+
+### Fixed
+- DEF-001 (missing prototype reading guide), DEF-005 (check count), DEF-006
+  (gate dated twice, now obsolete), DEF-007 (review-loop scripts that would
+  fail at runtime).
+
+### Archived
+- The version 1.0 handover report, backend compatibility review, integration
+  gates and manifest, now in `archive/v1.0/`.
+
+## [v1.0 handover addendum] — English handover and operating model (before 2026-11-11)
 
 ### Changed — language and scope
 - The complete handover is now in **English**. The prototype and its test
@@ -73,4 +122,4 @@ No production code yet. Implementation starts at B01.
 
 ### Removed
 - The numbered RC2 document copies and that round's separate audit and check
-  reports; the current status lives in `FINAL-HANDOVER-REPORT.md`.
+  reports; the current status lives in `archive/v1.0/FINAL-HANDOVER-REPORT.md`.
