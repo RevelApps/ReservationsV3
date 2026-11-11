@@ -1,7 +1,7 @@
 # 0004 — TableAssignment is the single source for table assignment
 
 - **Status:** Accepted · **Date:** 2026-09-23 · **Owner:** Architecture
-- **Affects:** B18, B19, B20
+- **Affects:** blocks B12, B13, B18, B19, B20
 
 ## Context
 In RC2 assignment information lived both on the reservation (`table_id`) and
@@ -24,5 +24,9 @@ transaction as the capacity check. History remains as inactive rows.
 
 ## Consequences
 **Positive:** one write path, provable with a test.
-**Cost:** migration of existing table columns (B01 determines the size).
+**Cost:** none from migration in version 2.0: Guestit Reservations is a new
+application (ADR 0013), so there are no existing table columns to migrate.
+`table_assignment` and its occupancy constraint are created with the capacity
+engine in block B12; block B18 adds the staff assignment workflow. (Version 1.0
+planned an expand-migrate-contract step in block B18.)
 **Enforces:** a database constraint of one active assignment per reservation.

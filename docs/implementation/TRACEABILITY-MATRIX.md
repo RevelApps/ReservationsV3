@@ -34,18 +34,18 @@ Running record: `TRACEABILITY-RUNTIME.md`.
 | Feature | Product decision (§) | Domain entity | API | UI | Permission | Security control | Block | Test (prototype → production) | Acceptance criterion |
 |---|---|---|---|---|---|---|---|---|---|
 | RES-001 | §4, §8 | Reservation | `POST /reservations` | Reservations → new | `reservation.create` | scope, validation, idempotency | B15/B17 | `acc`, `t_capaciteit` → contract + E2E | a booking above the service limit is refused with `service-cap` |
-| RES-002 | §2, §4 | Reservation, Guest | `POST /reservations` (online) | Widget | public | rate limiting, CSRF n/a (public), optional captcha | B15/B16 | `e2e_instellingen`, `t_widget8` → E2E | a double click produces exactly one reservation |
+| RES-002 | §2, §4 | Reservation, Guest, CapacityHold | `POST /public/book/:slug/reservations` | Public booking page | public | rate limiting, adaptive captcha (decision B10) | B15/B37 | `e2e_instellingen`, `t_widget8` → E2E | a double click produces exactly one reservation |
 | RES-003 | §4, §6 | Reservation | `PATCH /reservations/:id` | Editor | `reservation.modify` | optimistic locking | B17 | `t_capaciteit`, `acc` → contract | a refused change leaves the reservation byte-identical |
 | RES-004 | §4 | Reservation | `POST /…/cancel` | Editor | `reservation.cancel` | idempotency | B17 | `t_dienstid` §I → contract | capaciteit is direct weer vrij |
 | RES-005 | §4 | Reservation | `PATCH` | Editor | `reservation.cancel` | audit with the basis recorded | B17 | `e2e_flows` §9 → E2E | amount = fee × pax, recorded in the audit |
-| RES-006 | §6 | Reservation | `POST /…/visit` | Editor, matrix | `reservation.modify` | — | B17 | `acc`, `tregr` → E2E | reverting is refused when the table is occupied |
+| RES-006 | §6 | Reservation | `POST /…/visit` | Editor, matrix | `reservation.service` | — | B13/B17 | `acc`, `tregr` → E2E | reverting is refused when the table is occupied |
 | RES-007 | §5 | Reservation | job | — | system | idempotente job | B09/B22 | `t_middernacht` → integration | precies één statuswijziging en één auditregel |
 | RES-008 | §4 | Reservation | `POST /reservations` | Walk-in | `reservation.create`, `table.assign` | scope | B18 | `e2e_instellingen` §4 → E2E | a walk-in occupies a table immediately |
 | RES-009 | — | WaitlistEntry | `/waitlist/*` | Waitlist | `reservation.create` | — | B17 | `acc` §20/21 → E2E | an offer revalidates the table |
 | RES-010 | — | Reservation | `GET /reservations` | Filters | `reservation.read` | scope | B16 | `acc` → E2E | filters tonen alleen eigen locatie |
 | RES-011 | §5 | Reservation | `GET /reservations` | Dagweergave | `reservation.read` | — | B16 | `tfase7` → E2E | slepen respecteert capaciteit |
 | RES-012 | §1, §5 | Service, Reservation | `GET /operational-day` | Service view | `reservation.read` | — | B09/B16 | `e2e_dienst`, `e2e_dienstid` → E2E | aankomst na middernacht staat in dezelfde dienst |
-| RES-013 | §10 | Reservation (token) | `/manage/:token` | Guest page | token | hashed token, TTL, rate limit | B15 | `e2e_annuleren` → contract | cancelling exactly at the deadline works, one minute later it does not |
+| RES-013 | §10 | Reservation (token) | `/manage/:token` | Guest manage page | token | hashed token, TTL, rate limit | B15/B37 | `e2e_annuleren` → contract | cancelling exactly at the deadline works, one minute later it does not |
 | RES-014 | §2 | Reservation | `POST /reservations` | Widget | public | — | B15 | `e2e_instellingen` §1 → E2E | grote groep komt binnen als aanvraag met zone |
 | CAP-001 | §4 | Service, Reservation | server-side | Arrival settings | `capacity.modify` | override geauditeerd | B12 | `t_dienstid`, `t_ronde13` §4 → unit | beide kanalen zien dezelfde telling |
 | CAP-002 | §4 | Zone | server-side | Zone-instellingen | `capacity.modify` | — | B12 | `t_capaciteit` → unit | gemengde boekingen tellen samen |

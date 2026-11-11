@@ -1,1874 +1,2138 @@
-# Build plan — B01 to B26
+# Build plan — blocks B01 to B37
 
-Exactly **26** build blocks. The order is dependency-safe: no block uses
-functionality built later. Each block is one reviewable whole with one branch,
-one primary Pull Request, one GitHub issue and one STOP gate.
+Version 2.0 (2026-11-11). This plan takes Guestit Reservations from an empty
+repository to production in **37 build blocks**, grouped in **six phases** with
+**five human reviews** (decision B21). It implements
+`../../GUESTIT-IMPLEMENTATION-MASTER.md`; where they differ, the master wins and
+the difference is logged in `../decisions/DECISION-REGISTER.md`.
 
-**Claude Code builds backend and frontend.** The *Layer* column below says
-which part each block touches. Backend blocks come first; the frontend (from
-B16) consumes an API that is already authoritative.
+**Block numbers are identifiers, not the order.** Blocks B01–B26 keep their
+version 1.0 numbers, so existing references stay valid; B27–B37 are new.
+The **execution order** is the phase list below. A block starts only when every
+prerequisite is merged.
 
-Working method per block: `../../CLAUDE.md` (builder),
-`../../CODEX-REVIEW-GUIDE.md` (automated reviewer) and
-`../review/ENGINEER-VALIDATION.md` (human approval). Ownership and statuses:
-`GITHUB-WORKFLOW.md`.
+Version 1.0 assumed an existing Guestit backend to inspect (block B01, the
+compatibility review gate). That assumption is gone: Guestit Reservations is a
+standalone application (ADR 0013), and block B01 sets up the new platform.
 
-## Round, loop and approval
+## Phases and execution order
 
-**One round is by default one build block.** Claude Code finishes that round
-completely: implement, test, CI, and the automated Codex review loop (three
-iterations maximum) until nothing blocking remains. Only then does an
-independent engineer validate and approve; merging happens after that
-approval. The Product Owner may merge two or three adjacent, low-risk blocks
-into one round — never around capacity, authorization, isolation, identity,
-import or migrations, and never across an integration gate. See
-`../engineering/REVIEW-LOOP.md`.
-
-## Hard gate before B02
-
-`EXISTING-BACKEND-COMPATIBILITY-REVIEW.md` must be filled in and approved
-before the database foundation is built. The existing Guestit backend may
-already have organisations, locations, users, identity, guests and
-permissions; do not rebuild those. The outcome may make blocks shrink, grow or
-split.
-
-## Dependency graph
+| Phase | Blocks, in order | Ends with | Outcome |
+|---|---|---|---|
+| 0 — Specification check | — (a plan, no code) | product-owner approval of the Phase 0 plan | requirements, blockers and the first contracts agreed |
+| 1 — Foundation | B01 → B02 → B03 → B04 → B05 → B06 → B07 → B16 | **human review #1: foundation** | platform, tenancy, sign-in, roles, audit, jobs, app shell in two languages |
+| 2 — Reservation engine | B08 → B09 → B10 → B11 → B12 → B13 → B14 → B15 | **human review #2: reservation engine** | guests, services, floor, capacity, holds, lifecycle, availability, reservation API |
+| 3 — Guest booking and restaurant workspace | B17 → B18 → B22 → B37 → B29 → B27 → B28 | **human review #3: guest flow** | staff workspace, table assignment, settings, HQ, notifications, public booking pages, types, Guestit Admin, self-registration and trial |
+| 4 — Experiences, rewards, attachments, optimization, reporting | B19 → B20 → B21 → B30 → B31 → B32 → B33 | (no review gate; high-risk blocks need approval) | optimizer suggestions, reporting and predictions, attachments, invoice details, paperclip, Booking Experiences, Google link |
+| 5 — Integrations and import | B34 → B35 → B36 → B23 → B24 → B25 | **human review #4: integrations** | external restaurant data, POS walk-ins, messaging providers, AI-assisted import |
+| 6 — Hardening and launch | B26 | **human review #5: prelaunch** | security, performance, recovery drills, launch checklist |
 
 ```mermaid
 flowchart LR
-  B01-->B02-->B03-->B04-->B05-->B06-->B07-->B08
-  B04-->B09-->B10-->B11-->B12-->B13-->B14
-  B08-->B12
-  B11-->B14-->B15-->B16-->B17-->B18-->B19
-  B19-->B20-->B21
-  B06-->B22
-  B17-->B23-->B24-->B25
-  B21-->B26
-  B25-->B26
+  P0[Phase 0<br/>plan] --> P1[Phase 1<br/>foundation]
+  P1 --> R1{{Review 1}} --> P2[Phase 2<br/>engine]
+  P2 --> R2{{Review 2}} --> P3[Phase 3<br/>guest flow]
+  P3 --> R3{{Review 3}} --> P4[Phase 4<br/>experiences, files,<br/>optimizer, reports]
+  P4 --> P5[Phase 5<br/>integrations, import]
+  P5 --> R4{{Review 4}} --> P6[Phase 6<br/>hardening]
+  P6 --> R5{{Review 5}} --> L([Launch])
 ```
 
-| Block | Name | Layer | Depends on |
+## Dependency table
+
+| Block | Name | Phase | Depends on |
 |---|---|---|---|
-| B01 | Backend discovery and gap analysis | analysis | — |
-| B02 | Repository, CI and documentation validation | tooling | B01 |
-| B03 | Database foundation and migration tooling | database | B02 |
-| B04 | Tenancy: organisations, locations, isolation | backend | B03 |
-| B05 | Identity and passwordless authentication | backend | B04 |
-| B06 | Authorization: roles, permissions, scopes | backend | B05 |
-| B07 | Audit foundation | backend | B06 |
-| B08 | Guest domain and identity rules | backend | B07 |
-| B09 | Services, channel policy and businessDate | backend | B04 |
-| B10 | Zones, tables, combinations, blocks, attributes | backend | B09 |
-| B11 | Constraint engine | backend | B10 |
-| B12 | Capacity engine and concurrency | backend | B11, B08 |
-| B13 | Reservation domain and lifecycle | backend | B12 |
-| B14 | Availability service | backend | B13, B11 |
-| B15 | Reservation API | backend | B14 |
-| B16 | Frontend shell | frontend | B15 |
-| B17 | Reservation workflow (UI) | frontend | B16 |
-| B18 | Table assignment and assignment source of truth | backend + frontend | B17 |
-| B19 | Optimizer: scoring and atomic plan | backend | B18 |
-| B20 | Optimizer: recommendations, locks, decision log | backend + frontend | B19 |
-| B21 | Reporting, KPIs and prediction service | backend | B20 |
-| B22 | HQ, multi-location, settings and notifications | backend + frontend | B06, B17 |
-| B23 | Import: source, parsing and AI mapping | backend | B17 |
-| B24 | Import: identity resolution, validation, preview | backend + frontend | B23 |
-| B25 | Import: transactional write, rollback, reconciliation | backend | B24 |
-| B26 | Hardening, performance, regression and production readiness | full stack | B21, B25, B22 |
+| B01 | Platform setup: monorepo, apps and local environment | 1 | — |
+| B02 | CI/CD, quality gates and observability baseline | 1 | B01 |
+| B03 | Database foundation: dbmate, Kysely, roles, test databases | 1 | B02 |
+| B04 | Tenancy: organisations, locations and isolation | 1 | B03 |
+| B05 | Staff identity: password sign-in, sessions, PIN switch, step-up | 1 | B04 |
+| B06 | Authorization: roles, permissions, scopes, Floor Staff, HQ | 1 | B05 |
+| B07 | Audit foundation and background jobs | 1 | B06 |
+| B16 | Frontend shell, sign-in screens and Dutch/English | 1 | B05, B06 |
+| B08 | Guest domain, identity rules and retention | 2 | B07 |
+| B09 | Services, channel policy, business date and time model | 2 | B04 |
+| B10 | Zones, tables, combinations, blocks and attributes | 2 | B09 |
+| B11 | Constraint engine | 2 | B10 |
+| B12 | Capacity engine, concurrency and holds | 2 | B11, B08 |
+| B13 | Reservation domain and lifecycle | 2 | B12 |
+| B14 | Availability service | 2 | B13, B11 |
+| B15 | Reservation API, including the public booking API | 2 | B14 |
+| B17 | Reservation workflow (staff UI) | 3 | B15, B16 |
+| B18 | Table assignment and assignment source of truth | 3 | B17 |
+| B22 | HQ, multi-location, settings and notifications | 3 | B06, B17 |
+| B37 | Public booking pages and guest manage page | 3 | B15, B16, B22 |
+| B29 | Reservation types and colours (FEAT-003) | 3 | B22, B37 |
+| B27 | Guestit Admin console and restaurant onboarding | 3 | B04, B16, B22 |
+| B28 | Self-registration and trial lifecycle (FEAT-002) | 3 | B27, B22, B37 |
+| B19 | Optimizer: scoring and atomic plan | 4 | B18 |
+| B20 | Optimizer: suggestions, locks and decision log | 4 | B19 |
+| B21 | Reporting, KPIs and prediction service | 4 | B20 |
+| B30 | Reservation attachments (FEAT-005) | 4 | B17, B07 |
+| B31 | Invoice details and paperclip (FEAT-006, FEAT-004) | 4 | B30 |
+| B32 | Booking Experiences and rewards (FEAT-007) | 4 | B14, B22, B37 |
+| B33 | Google Reservations, phase 1 (FEAT-009) | 4 | B37, B21 |
+| B34 | External restaurant data adapter | 5 | B27, B21 |
+| B35 | POS walk-in import (FEAT-008, V1 scope) | 5 | B18, B27 |
+| B36 | Messaging providers: delivery webhooks and SMS usage | 5 | B22 |
+| B23 | Import: source, parsing and AI mapping | 5 | B17 |
+| B24 | Import: identity resolution, validation and preview | 5 | B23 |
+| B25 | Import: transactional write, rollback and reconciliation | 5 | B24 |
+| B26 | Hardening, performance, regression and production readiness | 6 | B21, B25, B28, B31, B32, B33, B34, B35, B36 |
+
+## Rules for every block
+
+**Definition of Ready.** A block starts when: every prerequisite block is merged;
+the register items it names are resolved or explicitly deferred by the product
+owner; its contracts (Zod schemas) are drafted; and nothing material is unclear.
+If something is unclear, Claude Code stops and asks — it never invents behaviour.
+
+**Working method** (details in `../../CLAUDE.md`): read
+`../../DEVELOPMENT-STATUS.md` → inspect the existing code before changing it
+(search for an existing module, service, schema or component; never build a
+second one) → write the contract first → implement backend before the screens
+that depend on it → write tests in the same block → run lint, typecheck and the
+relevant tests locally → update documents and contracts in the same pull
+request → report.
+
+**Definition of Done (common to all blocks).**
+
+1. Every acceptance criterion of the block passes, with evidence: the test
+   names and their output.
+2. Lint, typecheck, unit, integration and contract tests are green in CI;
+   migrations run up and down.
+3. Contracts, the generated OpenAPI document and the affected documents are
+   updated in the same pull request.
+4. Audit events and structured logs are present where the block mutates data;
+   no secrets or personal data appear in logs (`../engineering/OBSERVABILITY.md`).
+5. Every visible text exists in Dutch and English.
+6. `../../DEVELOPMENT-STATUS.md` is updated: block status, test results,
+   remaining issues; new gaps are added to the decision register.
+7. The pull request is open with the block's evidence; it is merged by the
+   product owner or a named delegate (register DR-16). **High-risk blocks** need
+   explicit approval; the last block of a phase waits for its human review.
+
+**High-risk blocks** (decision B21: explicit approval before merge): B03, B04,
+B05, B06, B12, B13, B25, B26, B28 (deletes expired trials), B30 (file uploads),
+and any block with a destructive migration or a data-deleting job.
+
+**Human reviews** (decision B21): #1 after B16 (foundation), #2 after B15
+(reservation engine), #3 after B28 (guest flow), #4 after B25 (integrations),
+#5 in B26 (prelaunch). A review checks the phase as a whole: cross-block
+consistency, security, tenant isolation, concurrency, observability, the
+acceptance evidence and the open register items. No block of the next phase
+starts before the review is approved.
+
+**Paths.** `apps/api/src/modules/<module>/`, `apps/worker/src/jobs/<job>/`,
+`apps/web/src/features/<feature>/`, `packages/contracts/src/<area>/`,
+`db/migrations/<timestamp>_<name>.sql`. Module names follow
+`../architecture/ARCHITECTURE.md` § Backend modules.
+
+## Phase 0 — Specification check (no code)
+
+**Objective.** Turn this plan into a confirmed starting point before any code
+exists (master § 10, Phase 0).
+
+**Deliverables.**
+
+1. A short Phase 0 plan in `docs/implementation/PHASE-0-PLAN.md`: confirmed
+   requirements for phase 1, the register items that block phases 1–2, the
+   repository structure, the first migrations and contracts, and the tests and
+   acceptance criteria for phase 1.
+2. The register brought up to date: owners for every open item; answers
+   requested for DR-04 (hold rules), DR-16 (merge rights), DR-18 (PIN defaults)
+   and DR-22 (people and GitHub), which phase 1 and 2 need.
+3. A check of this plan against the feature specifications and the reference
+   prototype; contradictions logged, not resolved silently.
+
+**Done when** the product owner approves the Phase 0 plan. No production code
+is written in Phase 0.
 
 ---
 
-## B01 — Backend discovery and gap analysis
+# Phase 1 — Foundation
 
-**Objective.** Inventory the existing Guestit backend before anything new is
-built.
-**Business reason.** Guestit already has organisations, locations, users,
-guests and reservation-related code. Rebuilding what exists costs money and
-creates two truths.
-**Layer.** Analysis only; no code.
-**Feature IDs.** — (inventory).
-**Dependencies.** None.
+## B01 — Platform setup: monorepo, apps and local environment
 
-**Definition of Ready.** This block may start when:
-- objective, scope and deliverables below are understood;
-- access to the existing Guestit repository and database is arranged;
-- the GitHub issue exists, is assigned and is **READY**.
+**Phase.** 1 · **Risk.** normal · **Replaces** version 1.0's "Backend discovery".
 
-**Architecture references.** `../architecture/ARCHITECTURE-CONSTITUTION.md`,
-`../engineering/GUESTIT-AI-NATIVE-ENGINEERING-STANDARD.md`, plus the documents
-named below.
-**Existing-system impact.** Read-only; no production code changed.
-**Expected components/files.** `BACKEND-DISCOVERY.md`,
-`ARCHITECTURE-GAP-ANALYSIS.md`, the filled-in
-`EXISTING-BACKEND-COMPATIBILITY-REVIEW.md`.
-**Database changes.** None. **API changes.** None.
-**Security requirements.** No secrets, connection strings or PII in the
-documents; structure and classification only.
-**Tenant/multistore requirements.** Record how tenancy works today (columns,
-filters, RLS or nothing).
-**Concurrency requirements.** Record which transaction and locking mechanisms
-exist.
-**Observability requirements.** No code, so no telemetry. The discovery does
-describe what observability the existing backend already has.
-**Performance requirements.** No budget. The discovery does measure current
-response times of existing reservation endpoints as a baseline.
-**Functional requirements.** Inventory: solution and project structure,
-database and migrations, authentication, roles, tenant model, locations,
-guests/customers, reservation code, APIs, events, audit/logging, tests,
-reusable components, and the existing frontend stack. Classify each item
-**REUSE / EXTEND / ADAPT / REPLACE / NEW** against `../database/DATA-MODEL.md`
-and `../api/API-CONTRACT.md`.
-**Edge cases.** Components that half exist; code without tests; two existing
-implementations of the same thing.
+**Objective.** A working npm-workspaces monorepo with the NestJS API, the NestJS
+worker, the React + Vite web app, the shared contracts package and the dbmate
+folder, runnable locally with Docker (ADR 0014).
+
+**Features.** — (foundation); prepares SYS-003 and SYS-004.
+
+**Prerequisites.** Phase 0 plan approved; register DR-22 (GitHub organisation,
+repository, reviewers) answered.
+
+**Modules and files.** Root `package.json` (workspaces; scripts `dev`, `verify`,
+`lint`, `typecheck`, `test`, `test:integration`, `test:e2e`, `db:up`, `db:down`,
+`db:new`, `db:status`, `db:types`, `contracts:build`) · `apps/api` (NestJS app with
+a health module) · `apps/worker` (NestJS standalone application; pg-boss wiring
+follows in B07) · `apps/web` (Vite, React, TypeScript, router, TanStack Query,
+i18n library with Dutch and English locale files) · `packages/contracts` (Zod and
+the OpenAPI generator) · `db/migrations` · `docker-compose.yml` (PostgreSQL,
+a mail catcher, an S3-compatible storage emulator, a malware-scanner container) ·
+`.nvmrc` and `engines` (Node.js LTS pinned) · `.env.example` with every variable
+from `../operations/DEPLOYMENT-AND-OPERATIONS.md` · developer section in
+`README.md`.
+
+**Database changes.** dbmate bootstrap only (its migrations table).
+
+**API endpoints.** `GET /health` (liveness, version, commit SHA) ·
+`GET /health/ready` (database reachable).
+
+**Frontend screens.** One placeholder page whose text comes from the locale
+files in both languages (proves the pipeline).
+
+**Business logic.** None.
+
+**Required tests.** A smoke test per workspace (Vitest); Supertest on both
+health endpoints; one Playwright smoke test on the web app.
+
 **Acceptance criteria.**
-1. Every domain object in `DATA-MODEL.md` has a classification with a location
-   in the existing codebase, or an explicit "does not exist".
-2. Every deviation between existing and target model is in
-   `ARCHITECTURE-GAP-ANALYSIS.md` with its impact on one or more blocks.
-3. The conclusion names which blocks shrink, grow or split.
-4. No existing table or endpoint is changed in this block.
-**Automated tests.** Documentation validation only (`scripts/validate_docs.py`).
-**Regression requirements.** Not applicable (no code).
-**Migration requirements.** None.
-**Rollback requirements.** Not applicable; nothing changes in production.
-**GitHub issue.** `B01 — Backend discovery and gap analysis`.
-**Required branch.** `feature/B01-backend-discovery`.
-**Pull Request requirements.** Title `[B01] Backend discovery and gap
-analysis`; template filled in; both documents in the diff.
-**CI requirements.** `docs-validate` must pass.
-**Codex review instructions.** `reviews/B01-CODEX-REVIEW.md`. Watch for:
-is the inventory complete and honest, or are there assumptions without a
-source location?
-**Required evidence.** Both documents in the diff, with a source location
-(path + file) per finding.
-**Deliverables.** Two documents plus the completed compatibility review.
+1. `npm ci && npm run verify` succeeds on a clean checkout: lint, typecheck and
+   tests for every workspace.
+2. `docker compose up` plus `npm run dev` starts api, worker and web; `/health`
+   returns 200 with version and commit SHA.
+3. Node.js, npm, PostgreSQL and the main libraries are pinned, and the versions
+   are recorded in the repository (ADR 0014).
+4. No code depends on the third-party .NET system or on any other Guestit
+   backend.
+5. `.env.example` lists every documented variable; a secret scan finds nothing.
 
-**Definition of Done.** Functionality implemented and all acceptance criteria
-demonstrably PASS · required tests green in CI · regression impact checked ·
-documentation and (where applicable) ADR updated · migration safety checked ·
-security checked · observability present · `reviews/B01-REVIEW.md` complete ·
-the automated loop ends in `REVIEW STATUS: PASS` with no open BLOCKER,
-CRITICAL or MAJOR · every finding has a response · the engineer gave
-`APPROVED — MERGE AND RELEASE NEXT ROUND` · merged and tagged `b01-merged`.
+**Definition of Done.** The common Definition of Done.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B02 — CI/CD, quality gates and observability baseline
 
----
+**Phase.** 1 · **Risk.** normal
 
-## B02 — Repository, CI and documentation validation
+**Objective.** Every pull request is checked automatically; images build; the
+staging pipeline exists; structured logging and error monitoring are wired
+(T3, T13, T14).
 
-**Objective.** A working repository with lint, typecheck, tests, CI and the
-documentation validation in `scripts/validate_docs.py`.
-**Business reason.** Every later step is judged through PR and CI; those rails
-must exist first.
-**Layer.** Tooling for backend and frontend (monorepo setup).
-**Feature IDs.** —
-**Dependencies.** B01.
+**Features.** SYS-003 (partly).
 
-**Definition of Ready.** This block may start when:
-- the B01 outcome has decided whether we extend the existing repository or add
-  a module beside it;
-- the GitHub issue is assigned and **READY**;
-- B01 is merged and approved.
+**Prerequisites.** B01; DR-22 (branch protection, merge delegate).
 
-**Architecture references.** `../architecture/ARCHITECTURE.md`,
-`../engineering/GUESTIT-AI-NATIVE-ENGINEERING-STANDARD.md`.
-**Existing-system impact.** Follows B01: extend the existing repository rather
-than placing a new one beside it, unless B01 concludes otherwise.
-**Expected components/files.** Project structure for backend and frontend,
-`.github/workflows/*`, `scripts/*`, developer README.
-**Database changes.** None. **API changes.** `GET /health`.
-**Security requirements.** No secrets in the repo; dependency scan in CI;
-secret scanning on.
-**Tenant/multistore requirements.** —
-**Concurrency requirements.** —
-**Observability requirements.** CI publishes test results and duration per
-job; `GET /health` returns version and commit SHA.
-**Performance requirements.** Fast CI checks complete within 10 minutes.
-**Functional requirements.** One command runs lint, typecheck, tests and
-documentation validation, for backend and frontend. CI runs it on every PR and
-publishes the status.
-**Edge cases.** Green CI on an empty test suite must not mean "done".
+**Modules and files.** `.github/workflows/` — pull-request checks (lint,
+typecheck, unit, integration with Testcontainers, contract diff, migration up and
+down, documentation validation, dependency and secret scan), image build (web,
+api, worker, tagged with the commit SHA), staging deploy · logging module (JSON
+logs, correlation-id middleware, redaction list) · error-monitoring client
+(EU-hosted, from `ERROR_MONITORING_DSN`) · contract generation step and diff
+check.
+
+**Database changes.** None.
+
+**API endpoints.** Every response carries the correlation id (`X-Request-Id`).
+
+**Frontend screens.** None.
+
+**Business logic.** None.
+
+**Required tests.** A deliberately failing lint, type and test change turns CI
+red; the documentation validator fails on a broken link; a log scan on the
+health path finds no personal data.
+
 **Acceptance criteria.**
-1. `npm run verify` (or equivalent) demonstrably fails on a deliberately
-   introduced lint, type and test error.
+1. A pull request with a lint, type or test error cannot be merged (branch
+   protection); evidence: the red run and the green run after it.
 2. `scripts/validate_docs.py` runs in CI and fails on a broken document link.
-3. A PR with failing CI cannot be merged (branch protection active).
-4. `GET /health` returns 200 with version and commit SHA.
-**Automated tests.** Health smoke test; validation script self-test.
-**Regression requirements.** —
-**Migration requirements.** None.
-**Rollback requirements.** Rollback is reverting the PR; no data impact.
-**GitHub issue / Branch / PR.** `B02 — …` · `feature/B02-repo-ci` ·
-`[B02] Repository, CI and documentation validation`.
-**CI requirements.** `build`, `lint`, `unit`, `docs-validate`.
-**Codex review instructions.** Check that CI genuinely blocks and that the
-validation checks substance rather than mere file existence.
-**Required evidence.** A CI run with a deliberately introduced error going
-red, plus the green run after it.
-**Deliverables.** Working CI pipeline and branch protection documentation.
+3. The OpenAPI document generated from the Zod contracts is committed; CI fails
+   when code and contract differ.
+4. web, api and worker images build and are tagged with the commit SHA.
+5. Every log line is JSON with a correlation id; the redaction list covers
+   passwords, PINs, tokens, cookies, email addresses and phone numbers.
+6. The staging deploy job exists and is switched on once the staging
+   environment is available (decision B20; register DR-07).
 
-**Definition of Done.** As B01, with tag `b02-merged`.
+**Definition of Done.** The common Definition of Done.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B03 — Database foundation: dbmate, Kysely, roles, test databases
 
----
+**Phase.** 1 · **Risk.** high
 
-## B03 — Database foundation and migration tooling
+**Objective.** Migrations, typed queries, database roles and isolated test
+databases — the base every later block builds on (T2).
 
-**Objective.** Migrations, test database and the database building blocks
-later blocks need.
-**Business reason.** Without reversible migrations and isolated test databases
-every later step is unsafe.
-**Layer.** Database.
-**Feature IDs.** —
-**Dependencies.** B02.
+**Features.** —
 
-**Definition of Ready.** This block may start when:
-- the B01 classification of the existing migration tooling is known;
-- the GitHub issue is assigned and **READY**;
-- B02 is merged and approved.
+**Prerequisites.** B02. (Version 1.0's compatibility-review gate no longer
+exists.)
 
-**Architecture references.** `../database/DATA-MODEL.md`,
-`../engineering/MIGRATION-STANDARD.md`.
-**Existing-system impact.** Builds on the existing migration tooling if B01
-classifies it as REUSE.
-**Expected components/files.** Migration framework, local seed, per-run test
-database, connection pooling.
-**Database changes.** Base extensions (including `btree_gist` for table
-occupancy constraints), naming conventions, migration table.
-**API changes.** None.
-**Security requirements.** Application role with least privilege; separate
-role for migrations; no superuser at runtime.
-**Tenant/multistore requirements.** Record the convention: every operational
-table gets `organisation_id` and/or `location_id` (see B04).
-**Concurrency requirements.** Record isolation level and transaction policy.
-**Observability requirements.** Migration logs with duration and rows
-affected; connection pool metrics.
-**Performance requirements.** Migrate up and down on an empty database under
-30 s.
-**Functional requirements.** `migrate up` and `migrate down` work; tests run
-against an empty, isolated database.
-**Edge cases.** A non-reversible migration must be explicitly marked and
-argued.
+**Modules and files.** `db/migrations/` (extensions and conventions) ·
+`apps/api/src/database/` (Kysely instance, transaction helper that sets
+`app.organisation_id` and `app.location_id` with `SET LOCAL`, generated types) ·
+`packages/test-utils` or `apps/api/test/` (Testcontainers helper, one database
+per test run).
+
+**Database changes.** Extensions `btree_gist` and `citext`; naming conventions; a
+migration role (DDL) and an application role (no DDL); helper functions for
+row-level-security context.
+
+**API endpoints.** None.
+
+**Frontend screens.** None.
+
+**Business logic.** None.
+
+**Required tests.** Migrations up and down in CI; role-permission test; two
+parallel test runs.
+
 **Acceptance criteria.**
-1. `migrate up` followed by `migrate down` leaves an empty database.
+1. `npm run db:up` followed by stepping all the way down leaves an empty
+   database; every migration is reversible or explicitly marked with a reason.
 2. Two parallel test runs do not affect each other.
-3. The runtime role cannot execute DDL.
-4. `btree_gist` (or equivalent) is available and tested.
-**Automated tests.** Migration up-and-down in CI; role permission test.
-**Regression requirements.** —
-**Migration requirements.** Base extensions and migration table; every
-migration tested up and down in CI.
-**Rollback requirements.** `migrate down` demonstrably restores the previous
-state.
-**GitHub issue / Branch / PR.** `feature/B03-database-foundation` ·
-`[B03] Database foundation and migration tooling`.
-**CI requirements.** `build`, `unit`, `migration`.
-**Codex review instructions.** Watch for irreversible migrations and
-over-broad database rights.
-**Required evidence.** CI output of `migrate up` followed by `migrate down`.
-**Deliverables.** Migration tooling, test database setup, conventions
-document.
+3. The application role cannot run DDL.
+4. `btree_gist` is available and covered by a test.
+5. Kysely types are generated from the migrated schema; CI fails when they are
+   stale.
+6. dbmate is the only migration mechanism; no ORM migrations exist (static
+   check).
 
-**Definition of Done.** As B01, with tag `b03-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done, plus explicit approval
+(high risk).
 
 ## B04 — Tenancy: organisations, locations and isolation
 
-**Objective.** The tenant foundation with enforcement at three levels.
-**Business reason.** Guestit is multi-store; a leak between organisations is
-the worst mistake this system can make.
-**Layer.** Backend + database.
-**Feature IDs.** HQ-001, HQ-002.
-**Dependencies.** B03.
+**Phase.** 1 · **Risk.** high
 
-**Definition of Ready.** This block may start when:
-- the existing organisation and location model from B01 is classified;
-- acceptance criteria and required isolation tests are clear;
-- the GitHub issue is assigned and **READY**;
-- B03 is merged and approved.
+**Objective.** The tenant foundation, enforced at three levels, and the one
+onboarding service every way of creating a restaurant will use (decision B4).
 
-**Architecture references.** `../multistore/MULTI-TENANT-ARCHITECTURE.md`,
-ADR 0002.
-**Existing-system impact.** Reuse the existing organisation and location model
-where B01 allows; otherwise extend.
-**Expected components/files.** Organisation, Location, request context,
-repository layer with mandatory scoping, RLS policies.
-**Database changes.** `organisation`, `location`, RLS policies, indexes on
-scope columns.
-**API changes.** `GET /orgs/:o/locations`, `POST/PUT /locations`.
-**Security requirements.** T1 from `../security/THREAT-MODEL.md`: scope before
-lookup, 404 out of scope, no raw SQL without scope.
-**Tenant/multistore requirements.** The core of this block.
-**Concurrency requirements.** —
-**Observability requirements.** Logs carry `organisationId` and `locationId`;
-metric on denied scope access (404/403).
-**Performance requirements.** Scope filters must not cost an extra query per
-request; repository benchmark under 5 ms overhead.
-**Functional requirements.** Every query goes through repositories that add
-scope; RLS is the second lock; session variables are set per request.
-**Edge cases.** Background jobs and import jobs also need a scope.
+**Features.** HQ-001, HQ-002; the service behind ADM-001, ONB-001 and EXT-001.
+
+**Prerequisites.** B03.
+
+**Modules and files.** `apps/api/src/modules/tenancy/` (organisations, locations,
+request context, scoped repository base) · `apps/api/src/modules/onboarding/`
+(create-organisation service with duplicate detection) · RLS policies in
+`db/migrations/` · a seed script for development and tests.
+
+**Database changes.** `organisation` (with `onboarding_channel`), `location`
+(IANA `timezone` mandatory, `public_slug` unique across the platform), RLS
+policies on scope columns, indexes.
+
+**API endpoints.** `GET /orgs/:o/locations` · `POST/PUT /orgs/:o/locations`
+(`location.manage`). Organisation creation has no public endpoint yet (Guestit
+Admin console: block B27).
+
+**Frontend screens.** None.
+
+**Business logic.** Request context built once per request; repositories add
+scope; RLS as the second lock; authorize before lookup (404 out of scope);
+background jobs carry an explicit scope; duplicate detection on name and town,
+owner email and external record (`../multistore/MULTI-TENANT-ARCHITECTURE.md`).
+
+**Required tests.** Isolation tests (A never sees B), RLS tests, negative API
+tests, job-scope test, duplicate-detection unit tests.
+
 **Acceptance criteria.**
 1. A query without scope returns zero rows or an error because of RLS.
 2. `GET /locations/:id` of another organisation returns **404**, not 403.
-3. Every table in this block has `organisation_id` or `location_id` NOT NULL.
+3. Every table of this block has `organisation_id` or `location_id` NOT NULL.
 4. A background job without an explicit scope does not start.
-**Automated tests.** Isolation tests (A does not see B), RLS test, negative
-API tests.
-**Regression requirements.** —
-**Migration requirements.** `organisation`, `location`, RLS policies;
-reversible.
-**Rollback requirements.** Migrations reversible; RLS can be disabled in one
-migration in case of a production problem.
-**GitHub issue / Branch / PR.** `feature/B04-tenancy` ·
-`[B04] Tenancy: organisations, locations and isolation`.
-**CI requirements.** `unit`, `integration`, `tenant-isolation`.
-**Codex review instructions.** Verify all three locks; hunt for queries that
-bypass the repository layer.
-**Required evidence.** Isolation test report (A does not see B) and an RLS
-test that blocks an unscoped query.
-**Deliverables.** Tenancy module plus isolation test suite.
+5. `public_slug` is unique across the platform.
+6. Every organisation is created through the one onboarding service; no second
+   creation path exists (static check).
 
-**Definition of Done.** As B01, with tag `b04-merged`.
+**Definition of Done.** The common Definition of Done, plus explicit approval.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B05 — Staff identity: password sign-in, sessions, PIN switch, step-up
 
----
+**Phase.** 1 · **Risk.** high · **Replaces** version 1.0's passwordless sign-in.
 
-## B05 — Identity and passwordless authentication
+**Objective.** Guestit's own staff identity (ADR 0013; decisions B1, B2, T7).
 
-**Objective.** Sign-in with magic link or OTP, plus session management.
-**Business reason.** One Guestit Identity for all modules; no passwords to
-leak.
-**Layer.** Backend.
-**Feature IDs.** AUTH-001, AUTH-002, AUTH-003, AUTH-007, AUTH-008.
-**Dependencies.** B04.
+**Features.** AUTH-001, AUTH-002, AUTH-003, AUTH-007, AUTH-008, AUTH-009,
+AUTH-010.
 
-**Definition of Ready.** This block may start when decisions D1 (magic link in
-another browser) and D2 (session duration on shared host-stand devices) are
-answered, the issue is assigned and **READY**, and B04 is merged and approved.
+**Prerequisites.** B04; register DR-18 (PIN defaults) confirmed or explicitly
+deferred. Emails go to the mail catcher until a provider exists (block B22).
 
-**Architecture references.** `../security/AUTHENTICATION.md`, ADR 0001.
-**Existing-system impact.** Builds on existing identity/SSO if present (B01);
-otherwise new, designed so other modules can adopt it.
-**Expected components/files.** User, Session, LoginToken, `/auth/*`, `/me`.
-**Database changes.** `user`, `session`, `login_token` (hashes only).
-**API changes.** `/auth/request-link`, `/auth/verify`, `/auth/logout`,
-`/auth/sessions`, `/me`.
-**Security requirements.** Tokens hashed and single-use, TTL 10 minutes, rate
-limiting per email/IP/global, no account enumeration, session rotation,
-httpOnly/Secure/SameSite cookies. No home-grown cryptography.
-**Tenant/multistore requirements.** User is global; the session carries the
-active organisation.
-**Concurrency requirements.** Token consumption is atomic (single use).
-**Observability requirements.** Logs for login attempt, result and rate-limit
-hits — without tokens; metric on failed logins per account and IP.
-**Performance requirements.** `/auth/verify` under 300 ms (p95); token lookup
-by index.
-**Functional requirements.** See `../security/AUTHENTICATION.md`.
-**Edge cases.** Link opened in another browser (D1), shared host-stand devices
-(D2), concurrent use of the same code.
+**Modules and files.** `apps/api/src/modules/identity/` (auth controller,
+Argon2id password service, session service, CSRF guard, PIN service,
+trusted-device service, step-up guard, rate limiter) ·
+`packages/contracts/src/auth/`.
+
+**Database changes.** `user` (status, failed-login count, lock, locale),
+`password_credential`, `staff_pin`, `trusted_device`, `pin_failure`, `session`
+(method, device, step-up time, idle and absolute expiry), `one_time_token`
+(`../database/DATA-MODEL.md`).
+
+**API endpoints.** The list in `../security/AUTHENTICATION.md` § Endpoints.
+
+**Frontend screens.** None (block B16).
+
+**Business logic.** As `../security/AUTHENTICATION.md`: identical answers for
+unknown addresses; 5 failures per account per 15 minutes lock it; 7 days idle,
+30 days absolute; rotation; CSRF; central revocation; PIN only on trusted
+devices of the user's locations; PIN lockout; step-up valid 10 minutes; a
+password reset revokes all sessions.
+
+**Required tests.** Unit (hashing, expiry), integration (sessions, rotation,
+revocation), security (enumeration, brute force, PIN lockout, CSRF, a race on
+reset-token use), all against a real database.
+
 **Acceptance criteria.**
-1. A used magic-link token fails on second use (race test: two concurrent
-   verifies produce one session).
-2. After five wrong OTP attempts the code is invalid.
-3. `request-link` returns the same answer for existing and unknown addresses.
-4. Signing out makes the session unusable server-side.
-**Automated tests.** Unit, integration, security (enumeration, brute force,
-race on token consumption).
-**Regression requirements.** Tenant isolation tests stay green.
-**Migration requirements.** `user`, `session`, `login_token`; reversible.
-**Rollback requirements.** Sessions revocable without a deploy; clearing the
-token table is safe.
-**GitHub issue / Branch / PR.** `feature/B05-identity-auth` ·
-`[B05] Identity and passwordless authentication`.
-**CI requirements.** `unit`, `integration`, `security`.
-**Codex review instructions.** Check hashing, TTL, single use, rate limits and
-whether D1/D2 are answered or explicitly deferred.
-**Required evidence.** Security test report: token reuse, brute force,
-enumeration, race on token consumption.
-**Deliverables.** Identity module and security tests.
+1. An unknown address and a wrong password give identical responses.
+2. After 5 failed sign-ins in 15 minutes the account is locked temporarily and
+   its owner receives an email.
+3. A session expires after 7 days without use and after 30 days at most
+   (clock-controlled test); signing out makes it unusable server-side.
+4. A PIN switch works only on a trusted device of a location where the user has
+   a membership; 5 wrong PINs disable PIN switching for that user on that device
+   until a password sign-in.
+5. A PIN-based session is refused every sensitive action until step-up; step-up
+   holds for 10 minutes.
+6. A password-reset link works once, expires after 30 minutes and revokes all of
+   that user's sessions.
+7. A state-changing request without a valid CSRF token is refused.
+8. No password, PIN or token appears in any log or response (scan).
 
-**Definition of Done.** As B01, with tag `b05-merged`.
+**Definition of Done.** The common Definition of Done, plus explicit approval.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B06 — Authorization: roles, permissions, scopes, Floor Staff, HQ
 
----
+**Phase.** 1 · **Risk.** high
 
-## B06 — Authorization: roles, permissions, scopes
+**Objective.** Capability-based authorization, enforced server-side, including
+Floor Staff (decision B3) and HQ group rights (B8).
 
-**Objective.** Capability-based authorization, enforced server-side.
-**Business reason.** Roles differ per location and for HQ; hiding things in
-the frontend is not security.
-**Layer.** Backend.
-**Feature IDs.** AUTH-004, AUTH-005, AUTH-006.
-**Dependencies.** B05.
+**Features.** AUTH-004, AUTH-005, AUTH-006.
 
-**Definition of Ready.** This block may start when the role set in
-`../security/AUTHORIZATION-MATRIX.md` is confirmed, the issue is assigned and
-**READY**, and B05 is merged and approved.
+**Prerequisites.** B05.
 
-**Architecture references.** `../security/AUTHORIZATION-MATRIX.md`.
-**Existing-system impact.** Reuse or extend existing roles and permissions per
-the B01 classification; no second role model.
-**Expected components/files.** Role, Permission, RolePermission, Membership,
-`requirePermission` middleware, `/users/invite`, `/memberships/*`.
+**Modules and files.** `apps/api/src/modules/authorization/` (permission guard
+and route declaration, role and permission seed, membership service,
+invitations) · route-scan test.
+
 **Database changes.** `role`, `permission`, `role_permission`, `membership`.
-**API changes.** See `../api/API-CONTRACT.md`.
-**Security requirements.** Every protected route declares permission and
-scope; revocation works immediately on live sessions; no role or scope from
-the request body (mass assignment, T8).
-**Tenant/multistore requirements.** Scopes `own_location`,
-`selected_locations`, `organisation`, `platform`.
-**Concurrency requirements.** —
-**Observability requirements.** Metric on authorization denials per route and
-role; audit record on role change.
-**Performance requirements.** Permission check under 5 ms; effective
-permissions cached per session with invalidation on change.
-**Functional requirements.** `../security/AUTHORIZATION-MATRIX.md`.
-**Edge cases.** A user with several memberships; the last administrator of an
-organisation must not lock themselves out.
+
+**API endpoints.** `POST /orgs/:o/users/invite` · `DELETE /memberships/:id` ·
+custom-role routes · permissions in `GET /me`.
+
+**Frontend screens.** None (blocks B16 and B22).
+
+**Business logic.** The matrix in `../security/AUTHORIZATION-MATRIX.md`
+(version 2.0); 401/403/404 semantics; a revoked membership takes effect at
+once; the last administrator cannot remove themselves; an invitation is
+single-use, expires after 7 days and lets the invitee set a password.
+
+**Required tests.** Matrix tests per role, Floor Staff included; negative tests;
+route scan; mass-assignment test.
+
 **Acceptance criteria.**
 1. No session → 401, no permission → 403, out of scope → 404.
 2. Revoking a membership works immediately on existing sessions.
-3. A test scans the route table: every protected route declares a permission.
-4. Sending a role or scope in the body changes nothing.
-**Automated tests.** Matrix tests per role; negative tests; route scan.
-**Regression requirements.** B04 isolation tests.
-**Migration requirements.** Role tables; seed of the standard roles;
-reversible.
-**Rollback requirements.** Roles restorable via migration; revocation is
-immediate.
-**GitHub issue / Branch / PR.** `feature/B06-authorization` ·
-`[B06] Authorization: roles, permissions, scopes`.
-**CI requirements.** `unit`, `integration`, `security`, `tenant-isolation`.
-**Codex review instructions.** Hunt for routes without a permission
-declaration.
-**Required evidence.** Matrix test report per role plus the route scan.
-**Deliverables.** Authorization module plus matrix tests.
+3. The route scan proves that every protected route declares a permission.
+4. A role or scope sent in a request body changes nothing.
+5. Floor Staff can set a visit status and record a redemption, and get 403 on
+   create, modify and cancel — enforced by the server.
+6. An `organisation_admin` acts on every location of its own organisation and on
+   none of another organisation.
 
-**Definition of Done.** As B01, with tag `b06-merged`.
+**Definition of Done.** The common Definition of Done, plus explicit approval.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B07 — Audit foundation and background jobs
 
----
+**Phase.** 1 · **Risk.** normal
 
-## B07 — Audit foundation
+**Objective.** Append-only audit events, and the durable job system every later
+block uses (T6).
 
-**Objective.** Append-only audit events with actor, scope, before/after and a
-correlation ID.
-**Business reason.** Every later block writes audit; that foundation must
-exist before the first domain mutation.
-**Layer.** Backend.
-**Feature IDs.** AUDIT-001, AUDIT-002, AUDIT-003.
-**Dependencies.** B06.
+**Features.** AUDIT-001, AUDIT-002, AUDIT-003; SYS-002 (infrastructure).
 
-**Definition of Ready.** This block may start when the audit contract in
-`../database/DATA-MODEL.md` is confirmed, the issue is assigned and **READY**,
-and B06 is merged and approved.
+**Prerequisites.** B06.
 
-**Architecture references.** `../database/DATA-MODEL.md`,
-`../engineering/OBSERVABILITY.md`.
-**Existing-system impact.** Builds on existing logging and audit facilities if
-B01 classifies them REUSE or EXTEND.
-**Expected components/files.** Audit module, write helper, `GET /audit`.
-**Database changes.** `audit_event` (partitionable), no UPDATE/DELETE for
-application roles.
-**API changes.** `GET /orgs/:o/audit?entity&actor&from&to`.
-**Security requirements.** No tokens, cookies or full contact details in logs;
-T12.
-**Tenant/multistore requirements.** `organisation_id` mandatory,
-`location_id` where applicable.
-**Concurrency requirements.** The audit write belongs in the same transaction
-as the mutation.
-**Observability requirements.** This block *is* the observability foundation:
-correlation IDs, structured logs and audit events.
-**Performance requirements.** The audit write adds less than 10 ms to a
-mutation; partitioning prevents growth effects.
-**Functional requirements.** One user action produces one primary event; the
-correlation ID links related effects.
-**Edge cases.** Mutation succeeds but audit fails → the whole transaction
-fails.
+**Modules and files.** `apps/api/src/modules/audit/` · `apps/worker/` (pg-boss
+consumers, retry and dead-letter policy, job metrics) · a transactional-enqueue
+helper shared by api and worker · retention scheduler framework.
+
+**Database changes.** `audit_event` (monthly partitions; no UPDATE/DELETE for the
+application role); the **pg-boss schema created through a dbmate migration**
+(pg-boss started with its own migration switched off, so dbmate stays the only
+migration authority, T2).
+
+**API endpoints.** `GET /orgs/:o/audit?entity&actor&from&to`.
+
+**Frontend screens.** None.
+
+**Business logic.** The audit write sits in the same transaction as the change;
+a failed audit write rolls the change back. Jobs are enqueued in the same
+transaction as the change that causes them; handlers are idempotent; retries
+back off; repeated failures go to a dead-letter queue and raise an alert.
+Retention periods are configuration (default 60 months, decision B9; legal
+review DR-09).
+
+**Required tests.** Audit immutability and rollback; a job enqueued in a
+rolled-back transaction never runs; retry and dead-letter; log scan.
+
 **Acceptance criteria.**
-1. The application role cannot change or delete an audit row (test fails with
-   a permission error).
+1. The application role cannot change or delete an audit row.
 2. A failed audit write rolls back the accompanying mutation.
 3. Audit search respects scope: a location manager sees only their location.
-4. Logs contain no PII or tokens (automated scan).
-**Automated tests.** Integration, security, scope tests.
-**Regression requirements.** B04, B06.
-**Migration requirements.** `audit_event`, partitioning, role grants.
-**Rollback requirements.** Audit cannot be rolled back; that is the point. A
-wrong write is corrected with a new event.
-**GitHub issue / Branch / PR.** `feature/B07-audit` ·
-`[B07] Audit foundation`.
-**CI requirements.** `unit`, `integration`, `security`.
-**Codex review instructions.** Check immutability and that audit sits inside
-the transaction.
-**Required evidence.** Test proving the application role cannot UPDATE/DELETE,
-plus the PII scan on logs.
-**Deliverables.** Audit module and search API.
+4. Logs contain no personal data or tokens (automated scan).
+5. A job enqueued in a transaction that rolls back never runs; one in a committed
+   transaction runs at least once, and running it twice has no second effect.
+6. The pg-boss schema exists only through dbmate migrations.
 
-**Definition of Done.** As B01, with tag `b07-merged`.
+**Definition of Done.** The common Definition of Done.
 
-**Integration gate G1** follows directly after this block: see
-`../engineering/INTEGRATION-GATES.md`. No next round before that gate has been
-cleared and approved.
+## B16 — Frontend shell, sign-in screens and Dutch/English
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+**Phase.** 1 · **Risk.** normal · **Moved** into phase 1 (version 1.0: after
+B15), because sign-in and both languages are part of the foundation.
+
+**Objective.** The application skeleton with sign-in, PIN switching and both
+languages (decisions B1, B7, T17).
+
+**Features.** SYS-004; the screens of AUTH-001, AUTH-007, AUTH-009, AUTH-010;
+the shell for RES-010 to RES-012.
+
+**Prerequisites.** B05, B06.
+
+**Modules and files.** `apps/web/src/app/` (routing: `/l/:locationId/…`,
+`/org/…`, `/admin/…`, `/book/:slug` placeholder; auth guard) ·
+`apps/web/src/lib/api/` (client generated from `packages/contracts`, CSRF and
+`Idempotency-Key` handling, error mapping) · `apps/web/src/lib/i18n/` (locale
+files `nl` and `en`, pluralisation, `Intl` date, time and currency formatting) ·
+`apps/web/src/features/auth/` · layout components following the prototype's
+three-column pattern.
+
+**Database changes.** None.
+
+**API endpoints.** Consumes blocks B05 and B06.
+
+**Frontend screens.** Sign-in · forgot and reset password · set PIN · PIN switch
+on a trusted device · step-up prompt (an inline panel, never a pop-up, as in the
+prototype) · location switcher · empty day view · language switch · loading,
+empty and error states.
+
+**Business logic.** No tokens in browser storage; Dutch default for restaurant
+staff, English selectable per user; switching language keeps unsaved input; an
+expired session returns to sign-in with a message.
+
+**Required tests.** Component tests; Playwright: sign-in → empty day view, PIN
+switch on a trusted device, language switch with unsaved input; a check that
+every key exists in both languages.
+
+**Acceptance criteria.**
+1. Without a session every route redirects to sign-in.
+2. A `409` shows a message and refreshes the data.
+3. Keyboard operation and focus restoration work on the base panels.
+4. A user sees only locations where they hold a membership.
+5. Every visible string comes from the locale files; CI fails on a key missing
+   in either language.
+6. Switching language keeps unsaved form input.
+7. PIN switching and step-up work end to end without pop-up dialogs.
+
+**Definition of Done.** The common Definition of Done. **Then human review #1
+(foundation).**
 
 ---
 
-## B08 — Guest domain and identity rules
+# Phase 2 — Reservation engine
 
-**Objective.** Guests within the organisation, with explicit matching and
-merge rules.
-**Business reason.** Guest recognition drives the quality of history,
-preferences and later the import.
-**Layer.** Backend.
-**Feature IDs.** GUEST-001..004.
-**Dependencies.** B07.
+Master phase 2 also names "staff table assignment confirmation". The engine
+rule behind it — a confirmed table assignment is never moved without a staff
+action (decision B11) — is enforced in blocks B12 and B13 and checked at review
+#2. The assignment service and its screens follow in block B18 (phase 3),
+because they need the staff workspace of block B17.
 
-**Definition of Ready.** This block may start when the identity rules below
-are confirmed by the Product Owner, the issue is assigned and **READY**, and
-B07 plus gate G1 are approved.
+## B08 — Guest domain, identity rules and retention
 
-**Architecture references.** `../database/DATA-MODEL.md`,
-`../ai/AI-MIGRATION-ARCHITECTURE.md` §6.
-**Existing-system impact.** The existing Guestit guest/customer model leads;
-Reservations adds fields and local data at most (ADR 0001, B01).
-**Expected components/files.** Guest, GuestLocationData, matching service,
-merge service.
-**Database changes.** `guest`, `guest_location_data`, unique indexes per
-organisation on email and phone (where filled).
-**API changes.** `CRUD /orgs/:o/guests`, `POST /guests/:id/merge`.
-**Security requirements.** `guest.export` and `guest.merge` with reason and
-audit; privacy rules from `../security/SECURITY-PLAN.md`.
-**Tenant/multistore requirements.** Guest is organisation-wide; notes per
-location.
-**Concurrency requirements.** Merge is transactional and version-checked.
-**Observability requirements.** Logs on link and merge with signals and score;
-metric on automatic versus manual merges.
-**Performance requirements.** Guest search under 300 ms (p95) at 50,000
-guests.
-**Functional requirements.** Distinguish **linking** (reservation to guest)
-from **merging** (two guest profiles). Matching uses normalised email and
-E.164 phone.
-**Edge cases.** Shared phone number (family, company), corporate switchboard
-numbers, duplicate email, email pointing to guest A while phone points to
-guest B, incomplete identities.
+**Phase.** 2 · **Risk.** normal
+
+**Objective.** Organisation-wide guests with explicit matching and merge rules,
+recorded consent, a preferred language, and the retention job that anonymises
+guest data (decisions B7, B9).
+
+**Features.** GUEST-001, GUEST-002, GUEST-003, GUEST-004; HQ-005.
+
+**Prerequisites.** Block B07; human review #1 approved; register DR-26 (guest
+uniqueness) decided. The 60-month period is approved (decision B9); its start
+point and legal exceptions follow the legal review (DR-09), so both are
+configuration.
+
+**Modules and files.** `apps/api/src/modules/guests/` (guest, matching, merge
+and consent services) · `apps/worker/src/jobs/guest-retention/` ·
+`packages/contracts/src/guests/`.
+
+**Database changes.** `guest` (organisation-wide; normalised email, E.164
+phone, `language`, `last_activity_at`, `anonymised_at`) · `guest_location_data`
+(per-location notes and counts) · `consent_event` (append-only) · indexes per
+organisation on normalised email and phone, uniqueness as DR-26 decides.
+
+**API endpoints.** `GET/POST/PUT /orgs/:o/guests` · `POST
+/orgs/:o/guests/:id/merge` (`guest.merge`, reason required). Export needs
+`guest.export` and a reason.
+
+**Frontend screens.** None (guest panels come in block B17).
+
+**Business logic.** Linking (a reservation to a guest) is different from
+merging (two profiles into one). Matching uses normalised email and E.164
+phone. One signal never merges two existing profiles; conflicting evidence
+becomes a conflict for a person to resolve. A phone number on more than N guests
+(default 3) counts as shared and stops being a strong signal. A merge is
+transactional, version-checked and reversible from its audit record. Consent
+and opt-out are new `consent_event` rows, never overwrites. The retention job
+anonymises identifying fields after the configured period, keeps
+non-identifying statistics and logs counts only.
+
+**Required tests.** Matching fixtures for every edge case (shared phone,
+switchboard number, duplicate email, email → guest A while phone → guest B,
+incomplete identity); merge and reversal; consent history; retention job with a
+controlled clock; tenant isolation; search performance.
+
 **Acceptance criteria.**
-1. Email **or** phone matching alone is **not** sufficient to merge two
-   existing profiles automatically; that always requires `guest.merge` by a
-   human.
-2. Conflicting evidence (email → A, phone → B) never produces an automatic
-   link, but a conflict.
-3. A phone number appearing on more than N guests (configurable, default 3) is
-   flagged as shared and no longer counts as a strong signal.
-4. Every merge is reversible through the audit: before/after contains both
+1. Email or phone alone never merges two existing profiles; a merge always needs
+   `guest.merge` by a person.
+2. Conflicting evidence (email → A, phone → B) never produces an automatic link,
+   but a conflict.
+3. A phone number on more than N guests (configurable, default 3) is flagged as
+   shared and no longer counts as a strong signal (per DR-26).
+4. Every merge is reversible through the audit: before/after holds both
    profiles.
-**Automated tests.** Matching fixtures covering all edge cases above.
-**Regression requirements.** B04, B06, B07.
-**Migration requirements.** Guest tables and unique indexes; reversible.
-**Rollback requirements.** A merge is reversible via the audit record.
-**GitHub issue / Branch / PR.** `feature/B08-guest-domain` ·
-`[B08] Guest domain and identity rules`.
-**CI requirements.** `unit`, `integration`, `tenant-isolation`.
-**Codex review instructions.** Watch for automatic merges on a single signal —
-that is an RC2 finding and blocks.
-**Required evidence.** Fixtures with every identity edge case and its outcome.
-**Deliverables.** Guest module with identity rules and fixtures.
+5. Consent and opt-out are stored as events; the current state is derived; no
+   event is ever changed.
+6. After the configured period (default 60 months from last activity),
+   identifying fields are anonymised and visit statistics remain
+   (clock-controlled test).
+7. Guest search answers within 300 ms (p95) at 50,000 guests.
+8. A guest of organisation A is never visible to organisation B.
 
-**Definition of Done.** As B01, with tag `b08-merged`.
+**Definition of Done.** The common Definition of Done.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B09 — Services, channel policy, business date and time model
 
----
+**Phase.** 2 · **Risk.** normal
 
-## B09 — Services, channel policy and businessDate
+**Objective.** The service model with a stable identity, channel windows, the
+stored local business date and the time rules of ADR 0016 (decision T10).
 
-**Objective.** The service model with a stable identity, channel windows and
-businessDate.
-**Business reason.** All capacity and planning hangs off the operational
-service.
-**Layer.** Backend.
-**Feature IDs.** SVC-001..007.
-**Dependencies.** B04.
+**Features.** SVC-001 to SVC-007.
 
-**Definition of Ready.** This block may start when decisions D3 (store or
-derive businessDate) and D4 (ambiguous time at DST) are answered, the issue is
-assigned and **READY**, and B04 is merged and approved.
+**Prerequisites.** Block B04; human review #1. (Version 1.0's open questions D3
+and D4 are answered by decision T10.)
 
-**Architecture references.** `../product/PRODUCT-DECISIONS.md` §1, §2, §5,
-ADR 0007.
-**Existing-system impact.** Existing opening hours or service structures are
-migrated, not placed alongside.
-**Expected components/files.** Service, ServiceChannelPolicy,
-ServiceException, businessDate computation, day-rollover and auto-checkout
-jobs.
-**Database changes.** `service`, `service_channel_policy`,
-`service_exception`, `service_exception_shift`.
-**API changes.** `CRUD /services`, `/service-exceptions`,
-`GET /operational-day`.
-**Security requirements.** `settings.modify`; validation of modes and times.
-**Tenant/multistore requirements.** Everything per location.
-**Concurrency requirements.** A configuration change during a booking flow
-must not produce a half state.
-**Observability requirements.** Logs on configuration change with
-before/after; metric on service conflicts after a change.
-**Performance requirements.** `GET /operational-day` under 200 ms (p95).
-**Functional requirements.** Stable service id, precedence exception → week
-policy → service times, services past midnight, archiving.
-**Edge cases.** Overlapping services, the shared boundary minute, DST (D4), a
-service with both channels closed.
+**Modules and files.** `apps/api/src/modules/services/` ·
+`apps/api/src/modules/time/` — the **one** place that turns a local date and
+time plus an IANA zone into a UTC instant and back, detects non-existent and
+ambiguous local times and computes the business date; every other module uses
+it · `apps/worker/src/jobs/day-rollover/`, `apps/worker/src/jobs/auto-checkout/`
+· `packages/contracts/src/services/`.
+
+**Database changes.** `service`, `service_channel_policy`, `service_exception`,
+`service_exception_shift`.
+
+**API endpoints.** `GET/POST/PUT /…/:l/services` and `/…/:l/service-exceptions`
+(`settings.modify`; archiving instead of delete) · `GET /…/:l/operational-day`.
+
+**Frontend screens.** None (settings screens in block B22).
+
+**Business logic.** Stable service id; precedence: date exception → week policy
+→ service times; a service past midnight keeps its arrivals on its own service
+day; archived services still classify existing reservations. Local times are
+resolved in the location's zone: a non-existent time → `422
+nonexistent-local-time`; an ambiguous time without a chosen occurrence → `422
+ambiguous-local-time` listing both options. Server time is never used. A
+configuration change during a booking never yields a half state. The two-day
+overnight grid is not built (decision B15).
+
+**Required tests.** Translations of prototype tests `t_ronde13` § 1–3 and § 7
+and `t_middernacht`; Amsterdam spring and autumn changes; two locations in
+different zones in one calendar; precedence; archiving.
+
 **Acceptance criteria.**
-1. A service 17:00–00:00 with online until 21:30 and counter until 23:30
-   yields **one** operational service.
+1. A service 17:00–00:00 with online until 21:30 and counter until 23:30 yields
+   one operational service.
 2. A date exception overrides the week policy; `inherit` falls back.
-3. An arrival on Sunday 00:30 inside the Saturday service has businessDate
+3. An arrival on Sunday 00:30 inside the Saturday service has business date
    Saturday.
 4. An archived service is not bookable but still classifies existing
    reservations.
-**Automated tests.** Translate the prototype tests `t_ronde13` §1–§3/§7 and
-`t_middernacht` into backend tests.
-**Regression requirements.** B04.
-**Migration requirements.** Service tables plus migration of existing opening
-hours; reversible.
-**Rollback requirements.** Reverting configuration is an ordinary change with
-an audit record; reservations stay untouched.
-**GitHub issue / Branch / PR.** `feature/B09-services` ·
-`[B09] Services, channel policy and businessDate`.
-**CI requirements.** `unit`, `integration`.
-**Codex review instructions.** Check precedence and the DST choice.
-**Required evidence.** Test report for precedence, midnight, businessDate and
-archiving.
-**Deliverables.** Service module with contract tests.
+5. 02:30 on the last Sunday of March in `Europe/Amsterdam` is refused as
+   non-existent.
+6. In a service running past 03:00, 02:30 on the last Sunday of October is
+   accepted only with an explicit occurrence; the two choices give UTC instants
+   one hour apart and the same business date.
+7. Two locations in different time zones show correct local times side by side
+   in one HQ calendar.
+8. `GET /operational-day` answers within 200 ms (p95).
 
-**Definition of Done.** As B01, with tag `b09-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done.
 
 ## B10 — Zones, tables, combinations, blocks and attributes
 
-**Objective.** The floor as data, including archiving and attributes.
-**Business reason.** The floor is the physical reality all capacity rests on;
-without a correct floor model no assignment is right.
-**Layer.** Backend.
-**Feature IDs.** TABLE-001..003, TABLE-006, TABLE-008, TABLE-009, OPT-012.
-**Dependencies.** B09.
+**Phase.** 2 · **Risk.** normal
 
-**Definition of Ready.** This block may start when the B01 classification of
-existing zone and table data is known, the issue is assigned and **READY**,
-and B09 is merged and approved.
+**Objective.** The floor as data, including archiving, blocks, attributes and
+the zone's overbooking margin.
 
-**Architecture references.** `../database/DATA-MODEL.md`,
-`../product/PRODUCT-DECISIONS.md` §7.
-**Existing-system impact.** Existing zone and table data from the Guestit
-backend is adopted per the B01 classification.
-**Expected components/files.** Zone, Table, TableCombination,
-CombinationTable, TableBlock, table attributes.
-**Database changes.** The tables named above; `table.attributes_json`.
-**API changes.** `CRUD /zones`, `/tables`, `/table-combinations`,
-`/table-blocks`.
-**Security requirements.** `settings.modify`.
-**Tenant/multistore requirements.** Everything per location; never inherited
-from HQ.
-**Concurrency requirements.** Archiving while bookings are happening must not
-leave a half state.
-**Observability requirements.** Logs on archiving and blocking; metric on
-blocked tables per day.
-**Performance requirements.** Loading the floor model under 100 ms (p95).
-**Functional requirements.** Archive instead of delete; combinations link only
-through `tableIds`.
-**Edge cases.** A table with future reservations; a combination whose table is
-archived; a block that affects an existing reservation.
+**Features.** TABLE-001, TABLE-002, TABLE-003, TABLE-006 (data), TABLE-008,
+TABLE-009, OPT-012; the margin field of CAP-004.
+
+**Prerequisites.** Block B09.
+
+**Modules and files.** `apps/api/src/modules/floor/` (zones, tables,
+combinations, blocks, attributes) · `packages/contracts/src/floor/`.
+
+**Database changes.** `zone` (with `overbook_pct` 0–30), `table` (with
+attributes), `table_combination`, `combination_table`, `table_block`.
+
+**API endpoints.** `GET/POST/PUT /…/:l/zones`, `/tables`, `/table-combinations`,
+`/table-blocks` (`settings.modify`).
+
+**Frontend screens.** None (floor settings in block B22; the floor overview in
+blocks B17 and B18).
+
+**Business logic.** Archive instead of delete; a combination links tables only
+through its table list; a block makes a table unavailable without moving
+existing reservations; the floor is always per location, never inherited from
+HQ.
+
+**Required tests.** Translation of `e2e_combinaties`; block tests; refusal of a
+hard delete with references.
+
 **Acceptance criteria.**
 1. A table with reservations cannot be hard-deleted.
 2. Archiving removes the table from new proposals but leaves existing
    reservations intact, with a visible conflict.
 3. A combination occupies all of its underlying tables.
 4. A block makes the table unavailable without moving existing reservations.
-**Automated tests.** Translate `e2e_combinaties`; new tests for blocks.
-**Regression requirements.** B09.
-**Migration requirements.** Floor tables plus migration of existing data;
-reversible.
-**Rollback requirements.** Archiving is reversible; hard delete is blocked
-while references exist.
-**GitHub issue / Branch / PR.** `feature/B10-floor-model` ·
-`[B10] Zones, tables, combinations, blocks and attributes`.
-**CI requirements.** `unit`, `integration`.
-**Codex review instructions.** Watch for destructive deletes.
-**Required evidence.** Test refusing a hard delete with references and proving
-archiving.
-**Deliverables.** Floor module.
+5. `overbook_pct` accepts whole numbers 0–30 only.
+6. Loading the floor model answers within 100 ms (p95).
 
-**Definition of Done.** As B01, with tag `b10-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done.
 
 ## B11 — Constraint engine
 
-**Objective.** One deterministic source for **valid** table assignments.
-**Business reason.** Validation and optimizer must use the same hard rules;
-two implementations eventually give two answers.
-**Layer.** Backend.
-**Feature IDs.** OPT-001.
-**Dependencies.** B10.
+**Phase.** 2 · **Risk.** normal
 
-**Definition of Ready.** This block may start when the hard constraints in
-`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §1 are confirmed, the issue is
-assigned and **READY**, and B10 is merged and approved.
+**Objective.** One deterministic source for **valid** table assignments, used
+by validation, suggestions and the optimizer alike (ADR 0005).
 
-**Architecture references.** `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §1,
-ADR 0005.
-**Existing-system impact.** No existing component; reuses the capacity rules
-rather than implementing them twice.
-**Expected components/files.** Constraint engine (`FeasibleSet`).
-**Database changes.** None (reads B09/B10).
-**API changes.** Internal; later `POST /assignments/feasible`.
-**Security requirements.** No AI in the validity decision
-(`../ai/AI-GOVERNANCE.md`).
-**Tenant/multistore requirements.** Always within one location.
-**Concurrency requirements.** Produces a snapshot; the final check happens in
-B12's transaction.
-**Observability requirements.** Logs with the reason candidates were
-discarded (input for explainability in B20).
-**Performance requirements.** `FeasibleSet` for one reservation under 50 ms;
-for a whole service under 500 ms.
-**Functional requirements.** Hard constraints: capacity, combinations,
-non-combinable tables, opening hours and channel windows, closed zones,
-blocks, minimum/maximum party size, accessibility and required attributes,
-duration and turn time.
-**Edge cases.** Services past midnight; combinations with an archived table;
-an accessibility requirement with no suitable table.
+**Features.** OPT-001.
+
+**Prerequisites.** Block B10; the hard constraints of
+`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` § 1 confirmed.
+
+**Modules and files.** `apps/api/src/modules/constraints/` (the feasible-set
+service).
+
+**Database changes.** None (reads blocks B09 and B10).
+
+**API endpoints.** Internal in this block; `POST /…/:l/assignments/feasible`
+is exposed in block B18.
+
+**Frontend screens.** None.
+
+**Business logic.** Hard constraints: capacity, combinations, non-combinable
+tables, opening hours and channel windows, closed zones, blocks, minimum and
+maximum party size, accessibility and required attributes, duration and turn
+time. Every discarded candidate keeps its reason (input for explanations in
+block B20). No AI and no fallback guess.
+
+**Required tests.** Prototype tests `t_capaciteit` and `tregr` as contract
+tests; a property-based test that engine and validation agree.
+
 **Acceptance criteria.**
-1. Every assignment from `FeasibleSet` is accepted by reservation validation,
-   and vice versa — proven with a property-based test over generated
-   situations.
+1. Every assignment from the feasible set is accepted by reservation validation,
+   and vice versa — proven with a property-based test over generated situations.
 2. A blocked or archived table never appears in the set.
 3. A reservation requiring accessibility only gets accessible tables.
-4. If the engine fails, nothing is assigned (no fallback guess).
-**Automated tests.** Reuse `t_capaciteit` and `tregr` as contract tests;
-property-based equality test.
-**Regression requirements.** B09, B10.
-**Migration requirements.** None.
-**Rollback requirements.** No data impact; disabling means not assigning.
-**GitHub issue / Branch / PR.** `feature/B11-constraint-engine` ·
-`[B11] Constraint engine`.
-**CI requirements.** `unit`, `integration`.
-**Codex review instructions.** Hunt for duplicated capacity logic; that is a
-BLOCKER.
-**Required evidence.** Property-based test report showing engine and
-validation agree exactly.
-**Deliverables.** Constraint engine with the equality test.
+4. If the engine fails, nothing is assigned.
+5. The feasible set for one reservation takes under 50 ms; for a whole service
+   under 500 ms.
 
-**Definition of Done.** As B01, with tag `b11-merged`.
+**Definition of Done.** The common Definition of Done.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B12 — Capacity engine, concurrency and holds
 
----
+**Phase.** 2 · **Risk.** high
 
-## B12 — Capacity engine and concurrency
+**Objective.** The capacity rules, the restaurant-configured overbooking
+margins, short-lived holds and safe concurrency, including overlapping services
+(decisions B11, B14, T11; ADR 0003).
 
-**Objective.** The three capacity rules and concurrency behaviour, including
-overlapping services.
-**Business reason.** Double-sold capacity is immediately visible in the dining
-room.
-**Layer.** Backend.
-**Feature IDs.** CAP-001..008.
-**Dependencies.** B11, B08.
+**Features.** CAP-001 to CAP-009.
 
-**Definition of Ready.** This block may start when ADR 0003 (shared lock
-domain) is accepted, the issue is assigned and **READY**, and B11 and B08 are
-merged and approved.
+**Prerequisites.** Blocks B11 and B08. Register DR-04 (hold durations, release
+rules) is decided before this block closes; until then durations are
+configuration. DR-21 (overbooking only within configured margins) confirmed.
 
-**Architecture references.** `../architecture/CONCURRENCY-AND-TIME.md`,
-`../product/PRODUCT-DECISIONS.md` §4, ADR 0003.
-**Existing-system impact.** Replaces any scattered existing capacity checks;
-those are removed after migration (expand-migrate-contract).
-**Expected components/files.** Capacity module, lock strategy, exclusion
-constraint, override path.
-**Database changes.** Capacity row per (location, businessDate, service) for
-locking; exclusion constraint on (table, time range including turn time).
-**API changes.** Internal (used by B13/B15).
-**Security requirements.** Override requires `reservation.overbook` plus a
-reason; audited.
-**Tenant/multistore requirements.** Locks and counts always per location.
-**Concurrency requirements.** Overlapping services share their lock domain: a
-booking takes the lock on **every** service whose interval touches the time
-range, in a fixed order, so two concurrent bookings in overlapping services
-cannot pass each other.
-**Observability requirements.** Metric on `CAPACITY_CHANGED`, lock wait time
-and deadlocks; logs with service and lock domain.
-**Performance requirements.** Capacity check under 50 ms; `POST
-/reservations` total under 400 ms (p95).
-**Functional requirements.** Service limit (shared across channels), zone
-capacity (margin only without a table), table occupancy (hard).
-**Edge cases.** Shared boundary minute; party-size change; cancel during an
-in-flight booking; group booking across several tables.
+**Modules and files.** `apps/api/src/modules/capacity/` (capacity service, lock
+strategy, hold service, override path) · `apps/api/src/modules/assignments/`
+(the assignment service: the only code that writes `table_assignment`) ·
+`apps/worker/src/jobs/hold-expiry/`.
+
+**Database changes.** Capacity lock row per (location, business date, service);
+`table_assignment` — the single source of a reservation's table (ADR 0004),
+created here because table occupancy is a capacity rule — with at most one
+active row per reservation and an exclusion constraint on table occupancy
+including turn time (`btree_gist`; a combination occupies each of its tables);
+`capacity_hold` (`expires_at`, `consumed_by_reservation_id`, `released_at`).
+
+**API endpoints.** `POST /…/:l/holds`, `DELETE /…/:l/holds/:id`
+(`reservation.create`). Public holds go through block B15.
+
+**Frontend screens.** None.
+
+**Business logic.** Service limit shared across channels; zone capacity counts
+only bookings without a table and may exceed the seats by the zone's margin;
+table occupancy is hard. A booking locks **every** service whose interval
+touches its time range, in a fixed order. Requests (status `request`) count
+toward capacity (decision B14). A hold claims capacity until it is consumed or
+expires; confirmation consumes it in the same transaction and re-validates
+everything; a job releases expired holds. Staff overrides exist only for
+`outside-service`, `arrival-cap` and `service-cap`, with `reservation.overbook`
+and a reason, audited; table and zone limits are never overridable. No-show
+predictions never add capacity (DR-21). A confirmed table assignment is never
+changed by the engine itself (decision B11).
+
+**Required tests.** Concurrency tests with real parallel database connections;
+translations of `t_capaciteit` and `t_dienstid`; hold expiry with a controlled
+clock.
+
 **Acceptance criteria.**
 1. Two concurrent transactions for the last seat produce exactly one
-   reservation; the second gets `CAPACITY_CHANGED` (real database test with
-   two connections).
-2. Two concurrent bookings in **overlapping** services cannot together exceed
-   the shared limit.
+   reservation; the second gets `CAPACITY_CHANGED`.
+2. Two concurrent bookings in overlapping services cannot together exceed the
+   shared limit.
 3. Double table occupancy is impossible, even under a race (constraint).
-4. A guest from an earlier service blocks the table but does not count towards
+4. A guest from an earlier service blocks the table but does not count toward
    the next service's limit.
-5. Cancelling frees service, zone and table capacity inside the same
-   transaction.
-**Automated tests.** Concurrency integration tests with real parallel
-connections; translate `t_capaciteit`, `t_dienstid`.
-**Regression requirements.** B09, B10, B11.
-**Migration requirements.** Capacity row and exclusion constraint; reversible.
-**Rollback requirements.** Constraints droppable in one migration if
-production stalls, with documented risk.
-**GitHub issue / Branch / PR.** `feature/B12-capacity-concurrency` ·
-`[B12] Capacity engine and concurrency`.
-**CI requirements.** `unit`, `integration`, `concurrency`.
-**Codex review instructions.** Verify the lock domain for overlapping
-services; this was an RC2 finding.
-**Required evidence.** Concurrency test report with real parallel connections,
-including overlapping services (ADR 0003).
-**Deliverables.** Capacity module with concurrency tests.
+5. Cancelling frees service, zone and table capacity in the same transaction.
+6. Two concurrent holds on the last table: exactly one succeeds.
+7. An expired hold no longer counts; consuming it fails with `HOLD_EXPIRED`.
+8. A reservation with status `request` counts toward service and zone capacity.
+9. A booking without a table may exceed a zone's seats by at most its
+   `overbook_pct`; a table is never overbooked.
+10. An override succeeds only with `reservation.overbook`, a reason and an
+    overridable code, and is audited.
+11. The capacity check takes under 50 ms (p95).
 
-**Definition of Done.** As B01, with tag `b12-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done, plus explicit approval.
 
 ## B13 — Reservation domain and lifecycle
 
-**Objective.** The reservation as an entity with statuses, history and
-optimistic locking.
-**Business reason.** The reservation is the core object of the product; its
-lifecycle carries every screen and API.
-**Layer.** Backend.
-**Feature IDs.** RES-001, RES-003..007, RES-014.
-**Dependencies.** B12.
+**Phase.** 2 · **Risk.** high
 
-**Definition of Ready.** This block may start when the status model in
-`../database/DATA-MODEL.md` is confirmed, the issue is assigned and **READY**,
-and B12 is merged and approved.
+**Objective.** The reservation as an entity: statuses, history, optimistic
+locking, Floor Staff visit actions, the fields added in version 2.0 and the
+deposit-ready model (decisions B3, B13, B19).
 
-**Architecture references.** `../product/PRODUCT-DECISIONS.md` §4 and §6.
-**Existing-system impact.** An existing reservation model is extended or
-replaced per B01; existing reservations keep their identity and history.
-**Expected components/files.** Reservation, domain services for create,
-update and cancel, status machine, no-show, visit status, auto checkout.
-**Database changes.** `reservation` with invariants, `version`, `request_id`
-unique per location, indexes on (location, date) and (location, businessDate).
-**API changes.** Internal (API in B15).
-**Security requirements.** All mutations audited (B07).
-**Tenant/multistore requirements.** `location_id` NOT NULL.
-**Concurrency requirements.** Optimistic locking on `version`; capacity via
-B12 inside the same transaction.
-**Observability requirements.** Domain events: created, changed, cancelled,
-no-show, visit status; all with a correlation ID.
-**Performance requirements.** Status change under 200 ms (p95).
-**Functional requirements.** `../product/PRODUCT-DECISIONS.md` §4 and §6.
-**Edge cases.** Moving between services and to another businessDate; shrinking
-a party after arrival; cancelling an already cancelled reservation.
+**Features.** RES-001, RES-003 to RES-007, RES-014 (domain); deposit-ready
+fields of SET-007.
+
+**Prerequisites.** Block B12; the status model in `../database/DATA-MODEL.md`
+confirmed (register DR-10).
+
+**Modules and files.** `apps/api/src/modules/reservations/` (create, update and
+cancel services, status machine, no-show, visit status) · the auto-checkout job
+of block B09 wired to it.
+
+**Database changes.** `reservation` as in `../database/DATA-MODEL.md`: `start_at`
+(UTC), `business_date`, `time_zone`, `language`, `occasion`,
+`reservation_type_id` (nullable; its table arrives in block B29), `source` and
+`source_detail`, `deposit_required`, `deposit_amount`, `deposit_currency`,
+`deposit_status` (`none|required|waived`), `version`, `request_id` unique per
+location; invariants as database constraints; indexes on (location, business
+date) and (location, start). The table shown on a reservation is derived from
+its active assignment (ADR 0004); no code writes a table column on the
+reservation directly.
+
+**API endpoints.** Internal (the API follows in block B15).
+
+**Frontend screens.** None.
+
+**Business logic.** `../product/PRODUCT-DECISIONS.md` § 4, § 6 and § 11.
+Booking status and visit status are two axes. Every change touching capacity
+re-runs the full check; a refused change leaves the reservation intact.
+Visit status (arrived, seated, done) needs `reservation.service`, which Floor
+Staff hold; create, modify and cancel need their own permissions. A request
+for a party above the online maximum is stored as `request` with a zone and no
+table (RES-014). No online payment exists in V1: deposit fields record what is
+required or waived, nothing is charged (decision B19). Domain events (created,
+changed, cancelled, no-show, visit status) carry the correlation id.
+
+**Required tests.** Status transitions, invariants, locking, permission per
+action; translations of `acc` and `tregr`.
+
 **Acceptance criteria.**
-1. A reservation without a table **and** without a zone is refused (database
-   and code level).
+1. A reservation without a table **and** without a zone is refused, by code and
+   by a database constraint.
 2. An update with a stale `version` fails and changes nothing.
 3. Cancelling is idempotent and writes one audit record.
-4. Every change touching capacity runs the full check again.
-**Automated tests.** Status transitions, invariants, locking; translate `acc`
-and `tregr`.
-**Regression requirements.** B12.
-**Migration requirements.** `reservation` plus migration of existing
-reservations; reversible.
-**Rollback requirements.** Status changes are reversible through the engine,
-each with its own audit record.
-**GitHub issue / Branch / PR.** `feature/B13-reservation-domain` ·
-`[B13] Reservation domain and lifecycle`.
-**CI requirements.** `unit`, `integration`, `concurrency`.
-**Codex review instructions.** Check that invariants also live in the
-database, not only in code.
-**Required evidence.** Test report on status transitions, invariants and
-optimistic locking.
-**Deliverables.** Reservation domain.
+4. Every change touching capacity runs the full check again; a table is
+   claimed or released only through the assignment service, in the same
+   transaction.
+5. A Floor Staff session can set arrived, seated and done, and is refused
+   create, modify, cancel and no-show — enforced in the domain service, not only
+   in the route.
+6. Reverting a visit status is refused when the table is meanwhile occupied.
+7. A party above the online maximum is stored as `request` with a zone and no
+   table, and counts toward capacity.
+8. Deposit fields can be set to required or waived; no code path charges or
+   refunds money.
+9. A status change takes under 200 ms (p95).
 
-**Definition of Done.** As B01, with tag `b13-merged`.
-
-**Integration gate G2** follows directly after this block: see
-`../engineering/INTEGRATION-GATES.md`. No next round before that gate has been
-cleared and approved.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done, plus explicit approval.
 
 ## B14 — Availability service
 
-**Objective.** Compute availability (read), per day and per month.
-**Business reason.** Widget and host stand must show quickly and correctly
-what is possible; the truth stays with the write path (B15).
-**Layer.** Backend.
-**Feature IDs.** CAP-006, RES-002 (partly).
-**Dependencies.** B13, B11.
+**Phase.** 2 · **Risk.** normal
 
-**Definition of Ready.** This block may start when the day-status definitions
-are confirmed, the issue is assigned and **READY**, and B13 and B11 are merged
-and approved.
+**Objective.** Compute bookable offers per day and per month — indicative, with
+the truth staying in the write path (decision T11).
 
-**Architecture references.** `../api/API-CONTRACT.md`,
-`../product/PRODUCT-DECISIONS.md` §8.
-**Existing-system impact.** Existing availability logic is replaced once this
-service is proven equivalent.
-**Expected components/files.** Availability module, caching and invalidation.
+**Features.** CAP-006, the availability part of RES-002.
+
+**Prerequisites.** Blocks B13 and B11; day-status definitions confirmed.
+
+**Modules and files.** `apps/api/src/modules/availability/` (slot computation,
+day status, cache and invalidation).
+
 **Database changes.** Read indexes only.
-**API changes.** `GET /availability`, `GET /availability/month`.
-**Security requirements.** Public endpoint: rate limiting, no guest data in
-the response.
-**Tenant/multistore requirements.** One location per call.
-**Concurrency requirements.** The cache is invalidated on every mutation that
-touches capacity; a stale cache must never produce a confirmation.
-**Observability requirements.** Metric on cache hit ratio and days computed;
-log on invalidation.
-**Performance requirements.** `GET /availability` 200 ms,
-`/availability/month` 300 ms (p95).
-**Functional requirements.** Day status `bookable|closed|full|outside`; slots
-per channel and party size; horizon and lead time.
-**Edge cases.** Long closure; 120-day horizon; party above the online maximum;
-service past midnight.
+
+**API endpoints.** `GET /…/:l/availability?date&pax&channel` · `GET
+/…/:l/availability/month?month&pax&channel`.
+
+**Frontend screens.** None.
+
+**Business logic.** Day status `bookable|closed|full|outside`; slots per channel
+and party size; horizon and lead time; requests and active holds count as taken;
+a party above the online maximum is offered the request route. The cache is
+invalidated by every mutation that touches capacity and is never authoritative.
+Public responses contain no guest data.
+
+**Required tests.** Contract tests from `e2e_kalender` and `t_widget8`; cache
+invalidation after a mutation; month query performance.
+
 **Acceptance criteria.**
-1. Every bookable date within the horizon is reachable; outside it is not
+1. Every bookable date within the horizon is reachable; dates outside it are not
    selectable.
 2. A month query with 1,000 reservations answers within 300 ms (p95, test
-   environment).
-3. After a mutation the next query returns the new situation.
-4. Availability is explicitly documented as **indicative**.
-**Automated tests.** Contract tests from `e2e_kalender` and `t_widget8`; cache
-invalidation test.
-**Regression requirements.** B09, B12, B13.
-**Migration requirements.** Read indexes only; reversible.
-**Rollback requirements.** Clearing the cache is always safe; the server
-recomputes.
-**GitHub issue / Branch / PR.** `feature/B14-availability` ·
-`[B14] Availability service`.
-**CI requirements.** `unit`, `integration`, `contract`.
-**Codex review instructions.** Check that the cache is never authoritative.
-**Required evidence.** Contract test report plus a cache invalidation test
-after a mutation.
-**Deliverables.** Availability module.
+   environment); a day query within 200 ms.
+3. After a mutation the next query shows the new situation.
+4. An active hold removes the slot from other guests; after it expires the slot
+   returns.
+5. Availability is documented as **indicative** in the contract; no endpoint
+   confirms a booking from a cached result.
 
-**Definition of Done.** As B01, with tag `b14-merged`.
+**Definition of Done.** The common Definition of Done.
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## B15 — Reservation API, including the public booking API
 
----
+**Phase.** 2 · **Risk.** normal
 
-## B15 — Reservation API
+**Objective.** The authoritative API for reservations: staff endpoints, the
+public booking endpoints behind the public pages, and guest self-service
+(decisions B10, B17, T3, T11).
 
-**Objective.** The public and internal API for reservations.
-**Business reason.** Without an API there is no client; this is where the
-server becomes authoritative.
-**Layer.** Backend.
-**Feature IDs.** RES-001..006, RES-010, RES-012, RES-013, RES-014.
-**Dependencies.** B14.
+**Features.** RES-001 to RES-006, RES-010, RES-012, RES-013, RES-014 (API);
+API part of RES-002.
 
-**Definition of Ready.** This block may start when the contract in
-`../api/API-CONTRACT.md` is confirmed, the issue is assigned and **READY**,
-and B14 is merged and approved.
+**Prerequisites.** Block B14; the contract in `../api/API-CONTRACT.md`
+confirmed; a captcha provider chosen or a test double agreed (the hook is
+built either way).
 
-**Architecture references.** `../api/API-CONTRACT.md`,
-`../architecture/CONCURRENCY-AND-TIME.md`.
-**Existing-system impact.** Existing reservation endpoints keep working until
-clients are migrated; versioning per constitution rule 10.
-**Expected components/files.** API layer, idempotency, error structure, guest
-self-service.
-**Database changes.** `idempotency_key` storage (24 hours).
-**API changes.** `POST/GET/PATCH /reservations`, `/cancel`, `/visit`,
-`/operational-day`, `/manage/:token`.
-**Security requirements.** Manage token hashed with TTL and rate limiting;
-CSRF; input allowlist per endpoint.
-**Tenant/multistore requirements.** Scope from the path; a foreign id returns
-404.
-**Concurrency requirements.** `Idempotency-Key` mandatory on mutations;
-`version` mandatory on PATCH; conflicts `CAPACITY_CHANGED` and
-`STALE_VERSION`.
-**Observability requirements.** Logs per endpoint with outcome and error code;
-metrics on 4xx/5xx per code and on idempotent hits.
-**Performance requirements.** See the per-endpoint budgets; conflict handling
-must not exceed them.
-**Functional requirements.** `../api/API-CONTRACT.md`.
-**Edge cases.** Double submit; retry after timeout; identical key with a
-different body (`IDEMPOTENCY_MISMATCH`).
+**Modules and files.** `apps/api/src/modules/reservations/` (controllers) ·
+`apps/api/src/modules/public-booking/` (slug resolution, rate limits, captcha
+check, abuse signals) · idempotency middleware · uniform error mapper ·
+`packages/contracts/src/reservations/` and `src/public/`.
+
+**Database changes.** Idempotency-key storage (24 hours); manage-token hash and
+expiry on the reservation.
+
+**API endpoints.** `POST/GET/PATCH /…/:l/reservations`, `/cancel`, `/visit`,
+`/…/:l/operational-day` · `GET /public/book/:slug`, `/public/book/:slug/availability`,
+`POST /public/book/:slug/holds`, `/public/book/:slug/reservations` · `GET
+/manage/:token`, `POST /manage/:token/cancel`.
+
+**Frontend screens.** None (public pages in block B37, staff screens in block
+B17).
+
+**Business logic.** `Idempotency-Key` mandatory on mutations; `version`
+mandatory on `PATCH`; distinct conflict codes (`CAPACITY_CHANGED`,
+`STALE_VERSION`, `HOLD_EXPIRED`) separate from validation errors; time rules of
+block B09 (`occurrence` on ambiguous times). Public endpoints: rate limits per
+IP and per location, duplicate protection, and a captcha only when abuse
+signals fire, not on ordinary bookings (decision B10); no session; scope from
+the public slug; a location in read-only trial state accepts no public bookings
+(the state itself arrives in block B28). Manage token: 128-bit, stored hashed,
+expires, rate limited; free cancellation up to and including exactly
+`cancelHrs` before arrival.
+
+**Required tests.** Contract tests per endpoint; idempotency; 409 behaviour;
+translation of `e2e_annuleren`; rate-limit and captcha-trigger tests;
+mass-assignment test.
+
 **Acceptance criteria.**
 1. Two concurrent requests for the last seat produce one reservation and one
    `409 CAPACITY_CHANGED`.
-2. The same `Idempotency-Key` returns the same answer without a second effect.
+2. The same `Idempotency-Key` returns the same answer without a second effect;
+   the same key with a different body returns `IDEMPOTENCY_MISMATCH`.
 3. `PATCH` with a stale `version` returns `409 STALE_VERSION` and changes
    nothing.
-4. A guest cancels free of charge up to and including exactly `cancelHrs`;
-   one minute later `409 CANCEL_WINDOW_CLOSED`.
-**Automated tests.** Contract tests per endpoint; idempotency; 409 behaviour;
-translate `e2e_annuleren`.
-**Regression requirements.** B12, B13, B14.
-**Migration requirements.** Idempotency storage; reversible.
-**Rollback requirements.** API versions stay compatible; reverting means
-revert plus cleaning idempotency keys.
-**GitHub issue / Branch / PR.** `feature/B15-reservation-api` ·
-`[B15] Reservation API`.
-**CI requirements.** `unit`, `integration`, `contract`, `concurrency`,
-`security`.
-**Codex review instructions.** Check the error structure and that no
-validation exists only in the client.
-**Required evidence.** Contract test report including 409 behaviour and
-idempotency.
-**Deliverables.** API with contract tests.
+4. A guest cancels free of charge up to and including exactly `cancelHrs`; one
+   minute later `409 CANCEL_WINDOW_CLOSED`.
+5. A public booking with an expired hold returns `409 HOLD_EXPIRED` with fresh
+   offers.
+6. An ordinary public booking needs no captcha; a burst from one source is rate
+   limited and then challenged.
+7. No validation exists only in a client: every rule is enforced by the API
+   (contract tests without a frontend).
+8. `POST /reservations` takes under 400 ms (p95) including the capacity check.
 
-**Definition of Done.** As B01, with tag `b15-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+**Definition of Done.** The common Definition of Done. **Then human review #2
+(reservation engine).**
 
 ---
 
-## B16 — Frontend shell
+# Phase 3 — Guest booking and restaurant workspace
 
-**Objective.** The application skeleton: routing per location, session,
-permissions, API client, error handling.
-**Business reason.** The team works in this app all day; the skeleton decides
-how reliable that feels.
-**Layer.** **Frontend** (first frontend block).
-**Feature IDs.** supporting RES-010..012.
-**Dependencies.** B15.
+## B17 — Reservation workflow (staff UI)
 
-**Definition of Ready.** This block may start when the API from B15 is
-available and typed, the issue is assigned and **READY**, and B15 is merged
-and approved.
+**Phase.** 3 · **Risk.** normal
 
-**Architecture references.** `../architecture/ARCHITECTURE.md` §Frontend.
-**Existing-system impact.** Follows existing Guestit frontend conventions and
-design tokens where they exist.
-**Expected components/files.** Routing, auth guard, API client with
-idempotency, loading/empty/error states, location switcher.
-**Database changes.** None. **API changes.** None (consumes B15).
-**Security requirements.** No tokens in localStorage; httpOnly cookies;
-permissions only for display, never as security.
-**Tenant/multistore requirements.** The location switcher shows only locations
-where the user has a membership.
-**Concurrency requirements.** A `409` triggers a refetch, never a
-confirmation.
-**Observability requirements.** The frontend sends a correlation ID; client
-errors are reported without PII.
-**Performance requirements.** First meaningful paint under 2 s on an average
-connection.
-**Functional requirements.** `../architecture/ARCHITECTURE.md` §Frontend.
-**Edge cases.** Session expires mid-use; a user loses access to a location.
+**Objective.** The daily operation in the staff workspace — day and service
+views, create, change, cancel, no-show, visit status, waitlist and search — in
+Dutch and English, including the narrower Floor Staff view (decision B3).
+
+**Features.** RES-001, RES-003 to RES-007, RES-009 to RES-012, RES-014
+(screens); AUDIT-003.
+
+**Prerequisites.** Blocks B15 and B16; human review #2 approved; the prototype
+behaviour walked through and the screens agreed.
+
+**Modules and files.** `apps/web/src/features/reservations/` (day view as list
+and time matrix, service view, editor panel, search and filters, history) ·
+`apps/web/src/features/waitlist/` · `apps/api/src/modules/waitlist/` ·
+`packages/contracts/src/waitlist/`.
+
+**Database changes.** `waitlist_entry`.
+
+**API endpoints.** Waitlist endpoints under `/…/:l/waitlist` (add a guest, offer
+a table, record the answer, convert to a reservation), defined contract-first in
+this block. Everything else consumes block B15.
+
+**Frontend screens.** Day view (list and time matrix with drag and resize) ·
+service view with arrivals after midnight marked "+1" · reservation editor
+(guest, party, time, Occasion, guest language, tags, note, history) · inline
+choice of occurrence for an ambiguous autumn time · visit actions · Floor Staff
+view · search and filters · waitlist · loading, empty and error states. As in
+the prototype: inline panels, no pop-up dialogs.
+
+**Business logic.** Behaviour as proven in `../../prototype/`, with
+`../product/PRODUCT-DECISIONS.md` as the rule source. Controls appear per
+permission, but the server decides. A `409` is shown and the data refreshed; one
+`Idempotency-Key` per submit makes a double click harmless.
+
+**Required tests.** Playwright per flow (translated from `acc`, `e2e_flows`,
+`e2e_dienst`); a Floor Staff flow; both languages; day-view performance.
+
 **Acceptance criteria.**
-1. Without a session every route redirects to sign-in.
-2. A `409` shows a message and refreshes the data.
-3. Keyboard operation and focus restoration work on the base panels.
-4. The user sees only locations where they are a member.
-**Automated tests.** Component tests, E2E sign-in → empty day view.
-**Regression requirements.** B15.
-**Migration requirements.** None.
-**Rollback requirements.** Revert the frontend build; no data impact.
-**GitHub issue / Branch / PR.** `feature/B16-frontend-shell` ·
-`[B16] Frontend shell`.
-**CI requirements.** `build`, `unit`, `e2e-smoke`.
-**Codex review instructions.** Check that authorization does not live only in
-the UI.
-**Required evidence.** E2E report: sign-in, empty day view, 401 and 409
-handling.
-**Deliverables.** Frontend skeleton.
-
-**Definition of Done.** As B01, with tag `b16-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
-
-## B17 — Reservation workflow (UI)
-
-**Objective.** The daily operation: day and service views, create, change,
-cancel, no-show, visit status, waitlist, walk-in, search.
-**Business reason.** This is the daily work of host and manager: if this is
-wrong, the system is unusable however good the backend is.
-**Layer.** **Frontend**, with the waitlist endpoints on the backend.
-**Feature IDs.** RES-001..012, RES-014.
-**Dependencies.** B16.
-
-**Definition of Ready.** This block may start when the prototype behaviour has
-been walked through and the screens are agreed, the issue is assigned and
-**READY**, and B16 is merged and approved.
-
-**Architecture references.** `../product/PRODUCT-DECISIONS.md`,
-`../architecture/ARCHITECTURE.md` §Frontend.
-**Existing-system impact.** Replaces existing reservation screens only after
-an equivalence test; no duplicate UI in production.
-**Expected components/files.** Reservation screens, editor, time matrix, list,
-service view, waitlist.
-**Database changes.** `waitlist_entry`. **API changes.** `/waitlist/*`.
-**Security requirements.** Actions shown only with permission; the server
-authorizes.
-**Tenant/multistore requirements.** Everything within the active location.
-**Concurrency requirements.** Optimistic locking handled visibly.
-**Observability requirements.** User actions produce domain events; metric on
-failed mutations per screen.
-**Performance requirements.** Day view with 1,000 reservations under 1 s to
-interactive.
-**Functional requirements.** Behaviour as proven in the prototype
-(`../../prototype/`), with `PRODUCT-DECISIONS.md` as the rule source.
-**Edge cases.** Service past midnight with "+1"; a refused change; double
-click.
-**Acceptance criteria.**
-1. Every mutation in RES-001..012 works end to end against the real API.
+1. Every mutation of RES-001, RES-003 to RES-007, RES-009 and RES-014 works end
+   to end against the real API.
 2. A refused change leaves the reservation visibly unchanged.
 3. A double click produces one reservation.
 4. The service view shows arrivals after midnight inside the same service.
-**Automated tests.** E2E per flow (translated from `acc`, `e2e_flows`,
-`e2e_dienst`).
-**Regression requirements.** B15, B16.
-**Migration requirements.** `waitlist_entry`; reversible.
-**Rollback requirements.** UI revert; drafts are not lost because they live
-server-side.
-**GitHub issue / Branch / PR.** `feature/B17-reservation-workflow` ·
-`[B17] Reservation workflow`.
-**CI requirements.** `build`, `unit`, `e2e`.
-**Codex review instructions.** Compare against prototype behaviour; watch for
-silent deviations.
-**Required evidence.** E2E report per flow, with screenshots of normal, empty
-and error states.
-**Deliverables.** Working reservation workflow.
+5. Floor Staff see the day and service views with visit actions only; create,
+   change and cancel controls are absent, and the API refuses them anyway.
+6. The Occasion field is editable and shown in the list, the editor and the
+   service view.
+7. An ambiguous autumn time shows both occurrences inline; the chosen one is
+   stored.
+8. The day view with 1,000 reservations is interactive within 1 s.
+9. Every screen of this block works in Dutch and English with no missing key.
 
-**Definition of Done.** As B01, with tag `b17-merged`.
+**Definition of Done.** The common Definition of Done.
 
-**Integration gate G3** follows directly after this block: see
-`../engineering/INTEGRATION-GATES.md`. No next round before that gate has been
-cleared and approved.
+## B18 — Table assignment workflow
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+**Phase.** 3 · **Risk.** normal
 
----
+**Objective.** Staff assign, move and release tables through the single
+assignment service; suggestions are applied only by a staff action; a confirmed
+assignment is never moved silently (decision B11; ADR 0004).
 
-## B18 — Table assignment and assignment source of truth
+**Features.** TABLE-004, TABLE-005, TABLE-006 (screen), TABLE-007, RES-008.
 
-**Objective.** One authoritative source for "which table belongs to which
-reservation".
-**Business reason.** RC2 finding: assignment lived both on the reservation and
-in a separate plan. Two sources eventually give two answers.
-**Layer.** Backend + frontend.
-**Feature IDs.** TABLE-004, TABLE-005, TABLE-007, RES-008.
-**Dependencies.** B17.
+**Prerequisites.** Block B17.
 
-**Definition of Ready.** This block may start when ADR 0004 is accepted and
-the migration impact from B01 is known, the issue is assigned and **READY**,
-and B17 plus gate G3 are approved.
+**Modules and files.** `apps/api/src/modules/assignments/` (extends the service
+of block B12 with assignment state, origin and staff actions) ·
+`apps/web/src/features/assignment/` (assignment panel, "to be assigned" work
+list, floor overview, walk-in).
 
-**Architecture references.** ADR 0004,
-`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §4.
-**Existing-system impact.** Existing table columns on the reservation become
-derived from the new source, migrated in steps.
-**Expected components/files.** `TableAssignment` as the **only** truth; the
-assignment panel, the "to be assigned" work list, walk-in.
-**Database changes.** `table_assignment` with a unique active assignment per
-reservation; `reservation.table_id`/`combination_id` become derived or are
-removed.
-**API changes.** `PATCH /reservations/:id` (table) writes through the
-assignment service; `GET /reservations?unassigned`.
-**Security requirements.** `table.assign`; audit per change.
-**Tenant/multistore requirements.** Per location.
-**Concurrency requirements.** Assignment is atomic with the B12 capacity
-check; a conflict fails completely.
-**Observability requirements.** Log per assignment with origin (staff,
-optimizer, import) and reason; metric on assignment conflicts.
-**Performance requirements.** Assigning under 300 ms (p95); the work list
-under 800 ms at 1,000 reservations.
-**Functional requirements.** Distinguish capacity claim, provisional and final
-assignment.
-**Edge cases.** Two staff members assign the same table simultaneously; a
-table is blocked while an assignment is in flight.
+**Database changes.** `table_assignment` gains `state`
+(`provisional|final`), `assigned_by` (`staff|optimizer|import`) and history
+rows (`valid_from`, `valid_to`).
+
+**API endpoints.** `PATCH /…/:l/reservations/:id` with a table change, written
+through the assignment service (`table.assign`) · `GET
+/…/:l/reservations?unassigned` · `POST /…/:l/assignments/feasible` · walk-in
+creation (`reservation.create` plus `table.assign`).
+
+**Frontend screens.** Assignment panel with the valid tables · "to be assigned"
+list with a "this service" filter · floor overview with status · walk-in
+registration · provisional plan visible to the team.
+
+**Business logic.** Capacity claim, provisional assignment and final assignment
+are kept apart (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` § 4). A public
+booking keeps its placement rule from the prototype. Optimizer suggestions
+(blocks B19–B20) are applied only by a staff action. Assigning runs in the same
+transaction as the capacity check; a conflict fails completely.
+
+**Required tests.** Translation of `e2e_toewijzen`; concurrency test on double
+assignment; static check that only the assignment service writes
+`table_assignment`.
+
 **Acceptance criteria.**
-1. There is exactly one place holding the active assignment; a test proves no
-   second write path exists.
+1. Exactly one place writes the active assignment; a static check and a test
+   prove that no second write path exists.
 2. Assigning consumes no extra guest capacity.
-3. A conflicting assignment fails atomically and leaves the reservation
-   intact.
+3. A conflicting assignment fails atomically and leaves the reservation intact.
 4. Proposals never contain a table the constraint engine would refuse.
-**Automated tests.** Translate `e2e_toewijzen`; concurrency test on double
-assignment.
-**Regression requirements.** B11, B12, B13, B17.
-**Migration requirements.** Expand-migrate-contract for the existing table
-columns; reversible until the contract step.
-**Rollback requirements.** Each migration step reversible; the derived column
-can be restored.
-**GitHub issue / Branch / PR.** `feature/B18-table-assignment` ·
-`[B18] Table assignment and assignment source of truth`.
-**CI requirements.** `unit`, `integration`, `concurrency`, `e2e`.
-**Codex review instructions.** Hunt for a second write path to table
-assignment; that is a BLOCKER.
-**Required evidence.** Test proving a single write path, plus a concurrency
-test on double assignment.
-**Deliverables.** Assignment service and UI.
+5. A final (confirmed) assignment is never changed by a job, a public booking
+   or the optimizer; only a staff action changes it, and that is audited.
+6. Two staff members assigning the same table at the same moment: one succeeds,
+   the other gets a conflict.
+7. Assigning takes under 300 ms (p95); the work list loads within 800 ms at
+   1,000 reservations.
 
-**Definition of Done.** As B01, with tag `b18-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
-
-## B19 — Optimizer: scoring and atomic plan
-
-**Objective.** Choose the best plan within the valid solutions and apply it
-**in one transaction**.
-**Business reason.** A half-applied replanning proposal is worse than no
-optimizer.
-**Layer.** Backend.
-**Feature IDs.** OPT-002, OPT-003, OPT-004, OPT-011.
-**Dependencies.** B18.
-
-**Definition of Ready.** This block may start when the scoring components and
-default weights are agreed, the issue is assigned and **READY**, and B18 is
-merged and approved.
-
-**Architecture references.** `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §2
-and §4, ADR 0005.
-**Existing-system impact.** No existing component; manual assignment keeps
-working in full.
-**Expected components/files.** Scoring components with per-location weights,
-planning algorithm, `OptimizerConfig`, plan-apply service.
-**Database changes.** `optimizer_config`; plan fields on `table_assignment`.
-**API changes.** `POST /assignments/plan` (read),
-`POST /assignments/plan/apply` (atomic), `GET/PUT /optimizer/config`.
-**Security requirements.** `optimizer.configure`; applying a plan requires
-`table.assign`.
-**Tenant/multistore requirements.** Weights per location with an organisation
-default.
-**Concurrency requirements.** **Atomic plan application:** before commit the
-service revalidates versions of every involved reservation and assignment,
-availability, capacity, locks, cutoff, hard constraints and manual overrides.
-One deviation → the whole application fails with `STALE_PLAN`; never partially
-applied.
-**Observability requirements.** Decision metadata per plan: candidates,
-scores, versions; metric on compute time and on `STALE_PLAN`.
-**Performance requirements.** A plan for a whole service within 2 s soft, 5 s
-hard (then fallback).
-**Functional requirements.** `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §2
-and §4.
-**Edge cases.** A plan touching a locked assignment; a plan applied after the
-cutoff; a reservation cancelled meanwhile.
-**Acceptance criteria.**
-1. The same input with the same `optimizerVersion` yields exactly the same
-   plan.
-2. A plan whose reservation changed meanwhile fails entirely with
-   `STALE_PLAN`; no table has moved.
-3. Every score breaks down into components and is traceable.
-4. A booking far ahead claims capacity without a final table; after the cutoff
-   the optimizer changes nothing by itself.
-**Automated tests.** Golden datasets; reproducibility test; concurrency test
-that changes a reservation while a plan is being applied.
-**Regression requirements.** B11, B12, B18.
-**Migration requirements.** `optimizer_config` and plan fields; reversible.
-**Rollback requirements.** Undoing a plan is undoing one transaction; partial
-application does not exist.
-**GitHub issue / Branch / PR.** `feature/B19-optimizer-plan` ·
-`[B19] Optimizer: scoring and atomic plan`.
-**CI requirements.** `unit`, `integration`, `concurrency`.
-**Codex review instructions.** Check the revalidation before commit and the
-completeness of the rollback.
-**Required evidence.** Reproducibility test and the stale-plan concurrency
-test.
-**Deliverables.** Optimizer with atomic plan application.
-
-**Definition of Done.** As B01, with tag `b19-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
-
-## B20 — Optimizer: recommendations, locks and decision log
-
-**Objective.** Make the optimizer operational without overruling the team.
-**Business reason.** An optimizer that moves things without explanation loses
-the team's trust; advice with reasoning does get used.
-**Layer.** Backend + frontend.
-**Feature IDs.** OPT-005..009.
-**Dependencies.** B19.
-
-**Definition of Ready.** This block may start when decision D13 (default mode
-for automatic replanning) is answered, the issue is assigned and **READY**,
-and B19 is merged and approved.
-
-**Architecture references.** `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §5–§8.
-**Existing-system impact.** The manual way of working stays the norm; the
-optimizer is additional and defaults to advice mode.
-**Expected components/files.** Recommendation panel, lock/unlock, explanation
-view, `OptimizerDecision`.
-**Database changes.** `optimizer_decision` (append-only), lock fields.
-**API changes.** `GET /assignments/recommendations`,
-`POST /assignments/:id/apply|lock|unlock`, `GET /assignments/:id/explain`,
-`GET /optimizer/decisions`.
-**Security requirements.** `table.lock`; overrides with reason in the audit.
-**Tenant/multistore requirements.** Decision log per organisation and
-location.
-**Concurrency requirements.** Applying a recommendation goes through B19's
-atomic plan-apply.
-**Observability requirements.** Full decision log including the real outcome;
-metric on acceptance rate and override rate.
-**Performance requirements.** Fetching recommendations under 500 ms (p95).
-**Functional requirements.** Advice mode is the **default**; automatic mode
-touches only provisional, unlocked assignments before the cutoff and never
-time, party size or service.
-**Edge cases.** A locked assignment inside a plan; a recommendation that no
-longer holds after a change; a staff member ignoring a recommendation.
-**Acceptance criteria.**
-1. In advice mode no assignment changes without an explicit click.
-2. A locked assignment is never moved; the plan states the consequence.
-3. For every assignment you can retrieve why the alternatives were discarded.
-4. The decision log contains candidates, constraints, scores, versions and
-   later the real outcome.
-**Automated tests.** E2E advice versus automatic; lock tests; completeness
-test on the decision log.
-**Regression requirements.** B18, B19.
-**Migration requirements.** `optimizer_decision` and lock fields; reversible.
-**Rollback requirements.** Recommendations are advice; undoing means restoring
-the assignment through B18.
-**GitHub issue / Branch / PR.** `feature/B20-optimizer-operations` ·
-`[B20] Optimizer: recommendations, locks and decision log`.
-**CI requirements.** `unit`, `integration`, `e2e`.
-**Codex review instructions.** Check the boundaries of automatic mode.
-**Required evidence.** E2E report advice versus automatic, lock test and
-decision-log completeness test.
-**Deliverables.** Recommendations, locks, explanation and decision log.
-
-**Definition of Done.** As B01, with tag `b20-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
-
-## B21 — Reporting, KPIs and prediction service
-
-**Objective.** Measurement: operational reporting, optimizer KPIs and the
-first predictions (baselines).
-**Business reason.** Without measurement nobody knows whether the optimizer
-helps, and without reporting the restaurant loses its steering information.
-**Layer.** Backend (plus reporting screens in the existing frontend shell).
-**Feature IDs.** REP-001..004, OPT-010, PRED-001..005.
-**Dependencies.** B20.
-
-**Definition of Ready.** This block may start when decision D10 (overbooking
-on a no-show prediction) is answered, the KPI definitions are confirmed, the
-issue is assigned and **READY**, and B20 is merged and approved.
-
-**Architecture references.** `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §3
-and §9, ADR 0005.
-**Existing-system impact.** Existing Guestit reporting and any POS revenue
-data are reused rather than rebuilt.
-**Expected components/files.** Reporting module, KPI computations, Prediction
-service with historical baselines.
-**Database changes.** `prediction`; read models or materialised views.
-**API changes.** `GET /reports/*`, `GET /predictions?kind&date`.
-**Security requirements.** `report.read`, `prediction.read`; scope per role.
-**Tenant/multistore requirements.** Cross-location reporting only with
-organisation scope; models and baselines per organisation.
-**Concurrency requirements.** Reporting reads; no write path.
-**Observability requirements.** Metrics for reporting queries; predictions log
-their source (model or baseline) and version.
-**Performance requirements.** Reporting queries under 1 s (p95) on a year of
-data; fetching a prediction under 200 ms.
-**Functional requirements.** KPIs from
-`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §9; predictions are **advisory**
-(§3).
-**Edge cases.** No POS revenue data; too little history for a baseline; a
-location that just went live.
-**Acceptance criteria.**
-1. A cancelled reservation does not count towards occupancy.
-2. Without reliable revenue data the dashboard does **not** show RevPASH,
-   rather than showing an estimate.
-3. Without a model everything keeps working on baselines; without history, on
-   the configured default duration.
-4. A no-show prediction never automatically changes a confirmed reservation.
-**Automated tests.** KPI computations on fixed datasets; fallback tests;
-calibration test.
-**Regression requirements.** B13, B19, B20.
-**Migration requirements.** `prediction` and read models; reversible.
-**Rollback requirements.** Read models are rebuildable; predictions are
-disposable without domain impact.
-**GitHub issue / Branch / PR.** `feature/B21-reporting-prediction` ·
-`[B21] Reporting, KPIs and prediction service`.
-**CI requirements.** `unit`, `integration`, `contract`.
-**Codex review instructions.** Check that predictions never make a hard
-decision.
-**Required evidence.** KPI computations on fixed datasets plus fallback and
-calibration tests.
-**Deliverables.** Reporting, KPIs and prediction service.
-
-**Definition of Done.** As B01, with tag `b21-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done.
 
 ## B22 — HQ, multi-location, settings and notifications
 
-**Objective.** The HQ environment, configuration inheritance and outgoing
-messages.
-**Business reason.** Guestit is multi-store: a group must manage several
-locations from one place, and guests must receive confirmations.
-**Layer.** Backend + frontend.
-**Feature IDs.** HQ-003..005, SET-001..007, SYS-001, SYS-002.
-**Dependencies.** B06, B17.
+**Phase.** 3 · **Risk.** normal
 
-**Definition of Ready.** This block may start when the inheritance rules in
-`../multistore/MULTI-TENANT-ARCHITECTURE.md` are confirmed and the
-notification provider is chosen, the issue is assigned and **READY**, and B06
-and B17 are merged and approved.
+**Objective.** The HQ environment, configuration inheritance, the settings
+screens, HQ actions across locations, sibling-location links, and outgoing
+email (decisions B8, B18, T6, T15).
 
-**Architecture references.** `../multistore/MULTI-TENANT-ARCHITECTURE.md`
-§Configuration.
-**Existing-system impact.** Existing HQ, settings and notification facilities
-are reused or extended; no second notification channel.
-**Expected components/files.** HQ screens, `ConfigOverride`, settings screens,
-notification service, jobs.
+**Features.** HQ-003, HQ-004, HQ-006, HQ-007 (configuration), SET-001 to
+SET-007, SYS-001 (email; SMS switch), SYS-002 (reminders), RES-007 (setting);
+the settings screens for SVC-001 to SVC-007, TABLE-001 to TABLE-003, TABLE-008
+and TABLE-009.
+
+**Prerequisites.** Blocks B06 and B17; inheritance rules in
+`../multistore/MULTI-TENANT-ARCHITECTURE.md` confirmed. Adapters are
+provider-neutral; locally and in CI the mail catcher is used; staging needs a
+chosen email provider (register DR-06).
+
+**Modules and files.** `apps/api/src/modules/settings/` (organisation defaults,
+location overrides) · `apps/api/src/modules/hq/` (organisation-wide lists; HQ
+actions call the reservation services) · `apps/api/src/modules/notifications/`
+(templates, notification intents, email adapter, SMS adapter interface) ·
+`apps/worker/src/jobs/notifications/` (send, retry, reminders) ·
+`apps/web/src/features/settings/`, `apps/web/src/features/hq/`.
+
 **Database changes.** `config_override`, `setting`, `offer`, `template`,
-`notification`, `job_run`.
-**API changes.** `/orgs/:o/settings`, `/locations/:l/settings`,
-`/notifications/*`.
-**Security requirements.** `location.manage`, `settings.modify`; webhook
-signatures from providers; no PII in logs.
-**Tenant/multistore requirements.** Inheritance organisation → location
-through explicit override rows; never copied values.
-**Concurrency requirements.** A duplicate webhook produces one status update.
-**Observability requirements.** Logs on inheritance and override; notification
-status per message; metric on delivery failures.
-**Performance requirements.** Settings load under 300 ms; a notification
-queued within 1 s of its trigger.
-**Functional requirements.** `../multistore/MULTI-TENANT-ARCHITECTURE.md`.
-**Edge cases.** Reverting an override to the HQ value; a location missing a
-required setting; a provider that does not answer.
+`notification` (with provider message id and segment count),
+`location.sms_enabled` (default false), deposit settings (amounts only, decision
+B19), sibling-link configuration per organisation.
+
+**API endpoints.** `GET/PUT /orgs/:o/settings` · `GET/PUT /…/locations/:l/settings`
+· template endpoints · notification log per location · organisation-wide
+reservation list for HQ (`reservation.group_manage`).
+
+**Frontend screens.** Settings: reservation rules, services and exceptions,
+opening hours and closing days, floor (zones, tables, combinations, blocks,
+attributes), booking widget, offers, email and SMS templates in Dutch and
+English, attributes and phases, no-show and deposit settings · HQ: locations,
+combined calendar, cross-location actions, sibling links.
+
+**Business logic.** Inheritance organisation → location through explicit
+override rows, never copied values. HQ users with `reservation.group_manage`
+create, change and cancel at every location of their organisation through the
+same engine, audited with the HQ actor and the target location (decision B8).
+A notification is enqueued in the same transaction as the reservation change
+and sent by the worker; a failed send never touches the reservation; retries
+back off; the recipient is masked in logs. Email is on by default; SMS is off
+for every location until switched on (decision B18). Messages use the guest's
+language.
+
+**Required tests.** Inheritance and isolation tests; HQ cross-location tests;
+transactional enqueue; provider failure; translations of `t_inst` and
+`t_aanbod`; one behaviour test per setting.
+
 **Acceptance criteria.**
-1. An inherited value is visible as "from HQ" and locally overridable;
-   reverting removes the override.
+1. An inherited value shows as "from HQ" and is locally overridable; reverting
+   removes the override.
 2. A location manager cannot change another location.
-3. A duplicate webhook produces one status update (idempotent on
-   `provider_ref`).
-4. Every visible setting demonstrably affects behaviour.
-**Automated tests.** Inheritance tests; isolation tests; notification
-idempotency; translate `t_inst` and `t_aanbod`.
-**Regression requirements.** B06, B09, B17.
-**Migration requirements.** Settings and notification tables; reversible.
-**Rollback requirements.** Overrides removable; messages cannot be recalled,
-so template changes require a dry run.
-**GitHub issue / Branch / PR.** `feature/B22-hq-settings-notifications` ·
-`[B22] HQ, multi-location, settings and notifications`.
-**CI requirements.** `unit`, `integration`, `tenant-isolation`, `e2e`.
-**Codex review instructions.** Check inheritance and the scope of HQ actions.
-**Required evidence.** Inheritance and isolation test report plus the webhook
-idempotency test.
-**Deliverables.** HQ, settings and notifications.
+3. Every visible setting demonstrably affects behaviour.
+4. An HQ user with `reservation.group_manage` creates, changes and cancels a
+   reservation at any location of the own organisation; each action is audited
+   with the HQ actor and the target location; another organisation returns 404.
+5. A confirmation is queued within 1 s of the commit and sent in the guest's
+   language; a failing provider leaves the reservation confirmed, retries with
+   backoff and shows the failure in the notification log.
+6. SMS is off for every new location; while it is off, no SMS is sent.
+7. Every default template exists in Dutch and English.
+8. Settings load within 300 ms (p95).
 
-**Definition of Done.** As B01, with tag `b22-merged`.
+**Definition of Done.** The common Definition of Done.
 
-**Integration gate G4** follows directly after this block: see
-`../engineering/INTEGRATION-GATES.md`. No next round before that gate has been
-cleared and approved.
+## B37 — Public booking pages and guest manage page
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+**Phase.** 3 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** The guest-facing booking pages at
+`https://reserve.guestit.com/book/<slug>` and the guest's manage page: date,
+party size, a server offer, a short hold, confirmation — in the guest's language
+(decisions B7, B10, B17, T11). ADR 0012 (domain and slug rules) is written in
+this block.
+
+**Features.** RES-002, RES-013, RES-014 (request route), HQ-007 (display),
+CAP-009 (hold in the guest flow), SET-003 (applied).
+
+**Prerequisites.** Blocks B15, B16 and B22. Register DR-05: until control of
+`reserve.guestit.com` is verified, staging uses its own domain through
+`PUBLIC_BOOKING_BASE_URL`. DR-01 stays open: no unified multi-location search.
+
+**Modules and files.** `apps/web/src/features/public-booking/` (route
+`/book/:slug`) · `apps/web/src/features/manage/` (route `/manage/:token`) ·
+built so the public pages do not load the staff application's code ·
+`docs/adr/0012-public-booking-domain-and-slug.md`.
+
+**Database changes.** None (`location.public_slug` exists since block B04).
+
+**API endpoints.** Consumes `/public/book/:slug/*` and `/manage/:token` (block
+B15).
+
+**Frontend screens.** Booking page (date, party size, time offers, the request
+route above the online maximum, guest details, consent, language) ·
+confirmation page · manage page (view, cancel within the window) · links to the
+group's other locations · closed message when public booking is closed. Dutch
+and English, following the browser language with a switch; usable at phone
+width and with a keyboard; no pop-ups.
+
+**Business logic.** Offers come only from the server; choosing a time takes a
+hold; confirming consumes it; an expired hold brings fresh offers. A captcha
+appears only when the server asks for one (decision B10). The guest's language
+is stored and used for messages. A party above the online maximum becomes a
+request (RES-014). On a full date the page links to sibling locations (HQ-007).
+
+**Required tests.** Playwright booking lifecycle in Dutch and English (book →
+confirmation email in the mail catcher → manage → cancel); hold-expiry path;
+captcha-challenge path; request path; 360 px viewport; accessibility checks.
+
+**Acceptance criteria.**
+1. A guest books end to end at `/book/<slug>` in Dutch and in English; the
+   confirmation email arrives in the language used.
+2. A double click on confirm produces one reservation.
+3. When the hold expires before confirmation, the guest is told the time is no
+   longer held and gets fresh offers; nothing is booked.
+4. A party above the online maximum can send a request, which arrives as
+   `request` without a table.
+5. On a full date, links to the group's other locations appear; no unified
+   search exists.
+6. The manage page allows cancelling up to exactly `cancelHrs` before arrival
+   and shows the restaurant's contact details after that.
+7. An ordinary booking shows no captcha; a challenged booking completes after
+   the challenge is solved.
+8. The pages work at 360 px width and by keyboard; every visible string comes
+   from the locale files.
+9. When the API reports public booking closed for a location, the page shows a
+   closed message and offers no booking (exercised with the trial state in
+   block B28).
+
+**Definition of Done.** The common Definition of Done, including ADR 0012.
+
+## B29 — Reservation types and colours (FEAT-003)
+
+**Phase.** 3 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** Reservation types per location with team-only colours, chosen by
+the guest on the booking page, filtered and counted by staff; the type's name
+appears in the confirmation email and on the manage page (decision B13).
+
+**Features.** RES-015.
+
+**Prerequisites.** Blocks B22 and B37.
+
+**Modules and files.** `apps/api/src/modules/reservation-types/` · type
+selection on the booking page · colour, filter and editor field in the staff
+views · type name in templates and on the manage page.
+
+**Database changes.** `reservation_type` (per location; name, colour, active,
+order, archived); the foreign key from `reservation.reservation_type_id`.
+
+**API endpoints.** Contract-first per `../features/FEAT-003-reservation-types-and-colours/FEATURE-PROMPT.md`
+§ 6: settings endpoints for types, the type on reservation and public booking
+payloads, a list filter and a report endpoint.
+
+**Frontend screens.** Type settings · chip group on the booking page · colour
+and filter in lists · type field in the editor.
+
+**Business logic.** FEAT-003 with its v2.0 update: types are per location; the
+free-text Occasion field **stays** and is shown alongside the type; types in use
+are deactivated, never deleted; with the setting off, the booking page is
+unchanged.
+
+**Required tests.** As FEAT-003 § 10; the email and manage-page checks in both
+languages.
+
+**Acceptance criteria.**
+1. FEAT-003 § 9 passes, as amended by its v2.0 update.
+2. The confirmation email and the manage page show the type's name, never its
+   colour.
+3. The Occasion field remains visible and editable when types are on.
+4. A type in use cannot be deleted, only deactivated.
+
+**Definition of Done.** The common Definition of Done.
+
+## B27 — Guestit Admin console and restaurant onboarding
+
+**Phase.** 3 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** Guestit's own administration: create organisations and locations
+through the one onboarding service, invite the owner, warn about duplicates,
+grant time-limited support access, and host the screens for external-link
+verification, POS connections and trial conversion (decisions B4, B5, B6, T9).
+
+**Features.** ADM-001, ADM-002 (screens), ADM-003 (screens).
+
+**Prerequisites.** Blocks B04, B16 and B22; register DR-17 (second factor for
+platform accounts) decided or explicitly deferred.
+
+**Modules and files.** `apps/api/src/modules/admin/` (organisation creation
+through the onboarding service of block B04, owner invitation, support-access
+grants, link-verification records) · `apps/web/src/features/admin/` (route
+`/admin`).
+
+**Database changes.** Support-access grant (user, organisation, reason, expiry
+of at most 8 hours); external-link and POS-connection records used by blocks
+B34 and B35.
+
+**API endpoints.** `GET/POST /admin/organisations` (`organisation.create`) ·
+`GET/POST /admin/external-links`, `POST /admin/external-links/:id/verify`
+(`external_link.verify`) · POS connections under `/…/:l/pos-connections`
+(`integration.manage`). Every action needs step-up.
+
+**Frontend screens.** Organisation list and creation · owner invitation ·
+duplicate warning · support access with reason and expiry · link verification
+side by side · POS connections · trial status and the conversion action (wired
+in block B28).
+
+**Business logic.** One onboarding service for every channel (decision B4);
+duplicate detection on name and town, owner email and external record; support
+access is time-bound, reasoned and fully audited, and never grants
+`settings.modify` or `guest.export` without a separate elevation; a link becomes
+`verified` only by an admin action.
+
+**Required tests.** Permission tests per platform role; step-up enforcement;
+duplicate fixtures; support-access expiry; audit completeness.
+
+**Acceptance criteria.**
+1. A Guestit Admin creates an organisation with one location and an owner
+   invitation; the owner sets a password through the invitation.
+2. A duplicate name and town, or an existing owner email, is warned about.
+3. Every console action needs step-up and writes an audit event.
+4. Support access ends automatically after its expiry (at most 8 hours) and is
+   refused without a reason.
+5. Only `platform_admin` sees the conversion action; a `support` user cannot
+   convert.
+
+**Definition of Done.** The common Definition of Done.
+
+## B28 — Self-registration and trial lifecycle (FEAT-002)
+
+**Phase.** 3 · **Risk.** high (deletes expired trials) · **New** in version 2.0.
+
+**Objective.** A restaurant registers itself, verifies its email, sets a
+password and starts a 30-day trial; after the trial come 7 days of grace, then
+read-only access with public booking closed until a Guestit Admin converts it;
+data is deleted 90 days after the grace period, after notice and an export
+opportunity (decisions B4, B5, B9).
+
+**Features.** ONB-001 to ONB-008.
+
+**Prerequisites.** Blocks B27, B22 and B37; the core works (decision B5). The
+deletion job runs in production only after the legal review (DR-09) and with
+explicit approval. Conversion stays manual (DR-11).
+
+**Modules and files.** `apps/api/src/modules/onboarding/` (registration,
+verification, trial state machine) · `apps/worker/src/jobs/trial-lifecycle/`
+(state changes, notices, export, deletion) · `apps/web/src/features/signup/` ·
+read-only mode across the staff app.
+
+**Database changes.** Registration records; trial state on the organisation
+(trial, grace, read-only, converted, scheduled for deletion); notice and export
+records.
+
+**API endpoints.** `POST /onboarding/registrations`, `POST
+/onboarding/registrations/:id/verify` · `POST /admin/organisations/:o/convert`
+(`trial.convert`, step-up).
+
+**Frontend screens.** Sign-up form · verification landing · password setting ·
+getting-started checklist · trial banner with days left · read-only notices ·
+export download · conversion button in the console.
+
+**Business logic.** FEAT-002 with its v2.0 update. The registrant becomes
+`organisation_admin`. Registration uses the onboarding service and duplicate
+check of block B27; a likely duplicate gets an invitation or link suggestion
+instead of a second organisation. Abuse controls (ONB-007): rate limits and
+captcha.
+
+**Required tests.** FEAT-002 § 13; state machine with a controlled clock (day
+0, 30, 37, 37 + 90); a route scan proving read-only; public booking closed; conversion;
+deletion across every table and the object store; duplicate fixtures;
+Playwright sign-up in Dutch and English.
+
+**Acceptance criteria.**
+1. A verified email starts a 30-day trial automatically; nothing is usable
+   before verification.
+2. After 30 days a 7-day grace period starts, with notices; after the grace
+   period every staff mutation is refused and public booking is closed (route
+   scan, controlled clock).
+3. Only `platform_admin` converts a trial, with step-up and audit; conversion
+   restores full access at once.
+4. Notices and an export opportunity precede deletion; deletion runs 90 days
+   after the grace period, removes the organisation's data from every table and
+   from object storage, and leaves a platform audit record without personal
+   data.
+5. A registration matching an existing restaurant is offered an invitation or
+   link instead of a duplicate.
+6. FEAT-002 § 12 passes, as amended by its v2.0 update.
+
+**Definition of Done.** The common Definition of Done, plus explicit approval.
+**Then human review #3 (guest flow).**
 
 ---
+
+# Phase 4 — Experiences, rewards, attachments, optimization and reporting
+
+## B19 — Optimizer: scoring and atomic plan
+
+**Phase.** 4 · **Risk.** normal
+
+**Objective.** Compute the best plan within the valid solutions as **advice**,
+and apply what staff accept in one transaction (decision B11; ADR 0005).
+
+**Features.** OPT-002, OPT-003, OPT-004, OPT-011.
+
+**Prerequisites.** Block B18; human review #3 approved; scoring components and
+default weights agreed.
+
+**Modules and files.** `apps/api/src/modules/optimizer/` (scoring components
+with per-location weights, planning algorithm, configuration, plan-apply
+service).
+
+**Database changes.** `optimizer_config` (organisation default plus location
+override; weights, cutoff); plan fields on `table_assignment`.
+
+**API endpoints.** `POST /…/:l/assignments/plan` (read only) · plan apply
+(staff action, `table.assign`) · `GET/PUT /…/:l/optimizer/config`
+(`optimizer.configure`).
+
+**Frontend screens.** None (block B20).
+
+**Business logic.** `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` § 2 and § 4. The
+only mode in V1 is advice: the optimizer never applies anything by itself.
+Applying a plan re-validates, before commit, the versions of every involved
+reservation and assignment, availability, capacity, locks, cutoff and hard
+constraints; one deviation fails the whole application with `STALE_PLAN`.
+
+**Required tests.** Golden datasets; reproducibility; a concurrency test that
+changes a reservation while a plan is applied.
+
+**Acceptance criteria.**
+1. The same input with the same `optimizerVersion` yields exactly the same plan.
+2. A plan whose reservation changed meanwhile fails entirely with `STALE_PLAN`;
+   no table has moved.
+3. Every score breaks down into components and is traceable.
+4. A booking far ahead claims capacity without a final table; no plan is ever
+   applied without a staff action.
+5. A plan for a whole service is ready within 2 s (soft) and 5 s (hard); beyond
+   that the API returns `503 OPTIMIZER_UNAVAILABLE` and manual assignment keeps
+   working.
+
+**Definition of Done.** The common Definition of Done.
+
+## B20 — Optimizer: suggestions, locks and decision log
+
+**Phase.** 4 · **Risk.** normal
+
+**Objective.** Make the optimizer useful on the floor without overruling the
+team: suggestions with a reason, locks, explanations and a decision log
+(decision B11).
+
+**Features.** OPT-005 to OPT-009.
+
+**Prerequisites.** Block B19. (Version 1.0's open question D13 is answered by
+decision B11: advice only.)
+
+**Modules and files.** `apps/api/src/modules/optimizer/` (recommendations,
+locks, explanations, decision log) · `apps/web/src/features/assignment/`
+(recommendation panel, lock and unlock, explanation view).
+
+**Database changes.** `optimizer_decision` (append-only); lock fields on
+`table_assignment`.
+
+**API endpoints.** `GET /…/:l/assignments/recommendations` · `POST
+/…/:l/assignments/:id/apply|lock|unlock` · `GET /…/:l/assignments/:id/explain` ·
+`GET /…/:l/optimizer/decisions`.
+
+**Frontend screens.** Recommendation panel with reason, effect, apply and ignore
+· lock and unlock · "why this table" explanation.
+
+**Business logic.** Recommendations are triggered by events (early departure,
+cancellation, late arrival, no-show, walk-in, block, manual change, new booking)
+and shown as suggestions. Applying one goes through the atomic plan-apply of
+block B19. Ignoring one is recorded. Locks need `table.lock`; overrides carry a
+reason in the audit.
+
+**Required tests.** Playwright on suggestion and apply; lock tests; completeness
+test of the decision log.
+
+**Acceptance criteria.**
+1. No assignment changes without an explicit staff action.
+2. A locked assignment is never moved; a plan touching it states the
+   consequence.
+3. For every assignment you can retrieve why the alternatives were discarded.
+4. The decision log holds candidates, constraints, scores, versions, the staff
+   choice and later the real outcome.
+5. Recommendations load within 500 ms (p95).
+
+**Definition of Done.** The common Definition of Done.
+
+## B21 — Reporting, KPIs and prediction service
+
+**Phase.** 4 · **Risk.** normal
+
+**Objective.** Operational reporting, optimizer KPIs and the first predictions
+(historical baselines) — advisory only (decisions B11, B12).
+
+**Features.** REP-001 to REP-004, OPT-010, PRED-001 to PRED-005.
+
+**Prerequisites.** Block B20; register DR-21 confirmed; KPI definitions
+confirmed.
+
+**Modules and files.** `apps/api/src/modules/reporting/` ·
+`apps/api/src/modules/predictions/` · `apps/web/src/features/reports/`.
+
+**Database changes.** `prediction`; read models or materialised views.
+
+**API endpoints.** `GET /…/:l/reports/*` (with `?scope=org` for organisation
+scope) · `GET /…/:l/predictions?kind&date`.
+
+**Frontend screens.** Daily report, occupancy and table turn per service, repeat
+visits, cross-location report, optimizer KPIs, prediction indicators.
+
+**Business logic.** KPIs from `../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` § 9.
+Revenue-based KPIs (such as RevPASH) appear only when reliable revenue exists
+(the third-party import of block B34 once verified, DR-02); otherwise they are
+hidden, never estimated. Predictions never block, assign or add bookings
+(DR-21). Models and baselines use only the organisation's own data; nothing is
+combined across organisations (cross-restaurant learning would need opt-in, off
+by default — decision B12).
+
+**Required tests.** KPI computations on fixed datasets; fallback tests;
+calibration test; scope tests for organisation reporting.
+
+**Acceptance criteria.**
+1. A cancelled reservation does not count toward occupancy.
+2. Without reliable revenue data, RevPASH is not shown rather than estimated.
+3. Without a model everything works on baselines; without history, on the
+   configured default duration.
+4. A no-show prediction never changes a confirmed reservation or adds capacity.
+5. Cross-location reporting is available only with organisation scope.
+6. Reporting queries answer within 1 s (p95) on a year of data; a prediction
+   within 200 ms.
+
+**Definition of Done.** The common Definition of Done.
+
+## B30 — Reservation attachments (FEAT-005)
+
+**Phase.** 4 · **Risk.** high (file uploads) · **New** in version 2.0.
+
+**Objective.** Authorised staff attach screenshots, images and documents to a
+reservation — ideally by pasting a screenshot — stored privately in the EU,
+quarantined and scanned before anyone can open them (decisions B13, T12).
+
+**Features.** RES-017.
+
+**Prerequisites.** Blocks B17 and B07. Locally and in CI the storage emulator
+and scanner container of block B01 are used; production needs register DR-08
+closed. The file types of proposal P3 (JPEG, PNG, WebP, HEIC/HEIF, PDF) are
+confirmed at the start.
+
+**Modules and files.** `apps/api/src/modules/files/` (upload, metadata, quota,
+short-lived links) · `apps/worker/src/jobs/file-scan/` ·
+`apps/web/src/features/attachments/` (paste, upload, view, delete).
+
+**Database changes.** Attachment metadata (location, reservation, tenant-scoped
+object key, size, detected type, checksum, scan status
+`quarantined|clean|infected|failed`, uploader, deleted time); quota usage per
+location.
+
+**API endpoints.** Contract-first per
+`../features/FEAT-005-reservation-attachments/FEATURE-PROMPT.md` § 6: upload,
+list, download link, delete.
+
+**Frontend screens.** Attachment section in the reservation editor: paste a
+screenshot, choose a file, scan status, view, delete.
+
+**Business logic.** Limits: 10 MB per file, 10 files per reservation, 2 GB per
+location. Content is validated by its bytes, never by its extension, and never
+interpreted. Uploads go to quarantine; only a clean scan releases them; a
+scanner failure keeps them there (fail closed). Downloads use short-lived links
+for users who may read that reservation. Staff only — no guest uploads.
+Attachments follow their reservation's retention.
+
+**Required tests.** FEAT-005 § 10; limit tests; content-type spoofing; an
+infected test file; scanner outage; link expiry; tenant isolation.
+
+**Acceptance criteria.**
+1. An 11 MB file, an eleventh file on a reservation and an upload beyond the
+   location's 2 GB are refused with clear messages.
+2. A file can be downloaded only after a clean scan; an infected file never; with
+   the scanner down, files stay in quarantine.
+3. A file whose bytes do not match an allowed type is refused, whatever its
+   extension.
+4. A download link expires quickly and works only for a user who may read that
+   reservation; another organisation's file returns 404.
+5. FEAT-005 § 9 passes, as amended by its v2.0 update.
+
+**Definition of Done.** The common Definition of Done, plus explicit approval.
+
+## B31 — Invoice details and paperclip (FEAT-006, FEAT-004)
+
+**Phase.** 4 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** An optional invoice-details section on a reservation, with
+company details remembered per organisation, and one paperclip on every
+reservation that has something extra to read (decision B13).
+
+**Features.** RES-018, RES-016.
+
+**Prerequisites.** Block B30 (the paperclip counts attachments).
+
+**Modules and files.** `apps/api/src/modules/invoice-details/` ·
+`apps/web/src/features/invoice-details/` · a paperclip component used wherever a
+reservation row is rendered.
+
+**Database changes.** Invoice details per reservation (the seven fields of
+FEAT-006); remembered company details per organisation.
+
+**API endpoints.** Contract-first per FEAT-006 § 6 and FEAT-004 § 6.
+
+**Frontend screens.** Invoice-details section in the editor and the booking
+flow; prefill from remembered company details; the paperclip with one-tap
+access to remark, attachments and invoice details.
+
+**Business logic.** Recording only: no invoice is generated or sent, and no tax
+rate, numbering or billing provider is assumed (DR-11). HQ visibility follows
+reservation access. The paperclip appears for a remark, an attachment or
+invoice details; allergens get no icon of their own.
+
+**Required tests.** FEAT-006 § 10 and FEAT-004 § 10; HQ visibility tests.
+
+**Acceptance criteria.**
+1. FEAT-006 § 9 and FEAT-004 § 9 pass, as amended by their v2.0 updates.
+2. Company details entered once are offered as a prefill on later reservations
+   of the same organisation.
+3. An HQ user sees invoice details exactly where they may see the reservation.
+4. The paperclip appears on every rendered row of a reservation with a remark,
+   an attachment or invoice details, and nowhere else.
+5. No code path generates or sends an invoice.
+
+**Definition of Done.** The common Definition of Done.
+
+## B32 — Booking Experiences and rewards (FEAT-007)
+
+**Phase.** 4 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** Restaurant-managed Booking Experiences that invite guests to a
+better time with an honest reward — only when that time is available — with
+daily and campaign caps, frozen agreements and rewards recorded by staff
+(decisions B14, B16). ADR 0008 (cap enforcement) is written in this block.
+
+**Features.** EXP-001.
+
+**Prerequisites.** Blocks B14, B22 and B37; register DR-20 confirmed; DR-19
+open (proposal P13 applies until decided).
+
+**Modules and files.** `apps/api/src/modules/experiences/` (campaigns,
+publication, offers in availability, caps, frozen agreements, redemptions) ·
+`apps/web/src/features/experiences/` (settings, publication, reports) · offer
+step on the booking page · reward panel for staff, Floor Staff included.
+
+**Database changes.** As FEAT-007 § 6: campaigns, cap counting, the frozen
+reward agreement on the reservation, redemption records.
+
+**API endpoints.** Contract-first per FEAT-007 § 6, including `POST
+/…/:l/reservations/:id/redemptions` (`reservation.service`).
+
+**Frontend screens.** Campaign settings and publication · offer on the public
+booking page · reward panel in the reservation · Booking Experience reports.
+
+**Business logic.** FEAT-007 with its v2.0 update: Guestit widget only; offers
+only for demonstrably available times; daily and campaign-wide caps; pending
+requests count toward caps; campaigns stay inactive until configured and
+published; large-party requests get no offers; after a change staff decide
+whether a reward survives, with a warning; per-person quantities follow the
+current party size and never drop below what was already redeemed; no loyalty
+accounts or points.
+
+**Required tests.** FEAT-007 § 10; cap concurrency with real parallel
+connections; party-size floor; publication state.
+
+**Acceptance criteria.**
+1. Two guests competing for the last cap unit: exactly one agreement is created
+   (ADR 0008).
+2. Daily and campaign-wide caps both hold, counting pending requests.
+3. An unpublished campaign is never offered; a large-party request never gets an
+   offer.
+4. When the party shrinks, the reward quantity follows the new size but never
+   drops below the number already redeemed.
+5. A change to a reservation with a reward shows a warning; the staff choice to
+   keep or drop the reward is audited.
+6. Floor Staff can record a redemption; a reward cannot be redeemed beyond its
+   quantity.
+7. FEAT-007 § 9 passes, as amended by its v2.0 update.
+
+**Definition of Done.** The common Definition of Done, including ADR 0008.
+
+## B33 — Google Reservations, phase 1 (FEAT-009)
+
+**Phase.** 4 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** Phase 1 of FEAT-009: each location's reservation link for its
+Google listing with origin tracking, a derived status, pause and switch-off, and
+Google as a reporting channel. ADR 0011 is written in this block.
+
+**Features.** GGL-001.
+
+**Prerequisites.** Blocks B37 and B21. Register DR-05: phase 1 needs only the
+public domain. Phase 2 (GGL-002) waits for Google's acceptance; phase 3
+(GGL-003) is deferred (decision B14).
+
+**Modules and files.** `apps/api/src/modules/integrations/google/` (link and
+status per location, pause and switch-off, origin) · Google section in reports ·
+Google page in settings.
+
+**Database changes.** Google integration record per location as FEAT-009 § 6
+(phase-1 fields only).
+
+**API endpoints.** `PATCH /…/:l/integrations/google` (`settings.modify`, with
+`version`) and the status read, per FEAT-009 § 6.
+
+**Frontend screens.** Google page with derived status, the link to paste,
+pause, switch-off and re-enable; Google in reports.
+
+**Business logic.** Bookings arriving through `?ref=google` are stored with
+`source_detail=google`. Paused or switched off, Google visitors see the
+restaurant's phone number instead of booking; the server refuses their bookings.
+The partner application is investigated and documented (decision B17), with no
+claim of acceptance.
+
+**Required tests.** FEAT-009 § 10 for phase 1.
+
+**Acceptance criteria.**
+1. A booking through the location's link with `?ref=google` is stored with
+   source detail `google` and counted in the Google report.
+2. While paused or switched off, Google visitors cannot book and see the phone
+   number; the server refuses such bookings.
+3. No feed, partner API or booking inside Google exists in V1 code.
+4. FEAT-009 § 9 passes for phase 1, as amended by its v2.0 update.
+
+**Definition of Done.** The common Definition of Done, including ADR 0011.
+
+---
+
+# Phase 5 — Integrations and import
+
+Every adapter in this phase is **inbound only** (ADR 0015): nothing is written
+to the third-party .NET system or to a POS, and no task extends or changes that
+.NET application. Where a provider's interface is not yet verified, the block
+builds against a simulated counterpart and the production switch stays off.
+
+## B34 — External restaurant data adapter
+
+**Phase.** 5 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** Read restaurant reference data, the product catalogue and
+revenue from the third-party .NET system through an isolated adapter, for
+admin-verified links only, and keep a local copy so Guestit keeps working when
+that system is down (decisions B4, B6, T8).
+
+**Features.** EXT-001, EXT-002, EXT-003; ADM-002 (synchronisation); onboarding
+from a verified external record (decision B4, third channel).
+
+**Prerequisites.** Blocks B27 and B21; human review #3 approved. Register DR-02:
+until the provider's documentation and sample payloads arrive, the adapter is
+built against a **simulated API** that implements the normalised models, and
+`reservations.external_data` stays off in production.
+
+**Modules and files.** `apps/api/src/modules/integrations/external-restaurant/`
+(adapter, mapping, normalised models) · `apps/worker/src/jobs/external-sync/` ·
+a simulated provider for tests · contract tests ready to point at the real
+sandbox.
+
+**Database changes.** `external_restaurant_link`, `external_sync_run`
+(checkpoints, errors), `external_product`, `revenue_record`, location reference
+fields marked as externally owned.
+
+**API endpoints.** No public endpoint; the console endpoints of block B27 drive
+linking; the worker pulls on a schedule.
+
+**Frontend screens.** Sync status per link in the console (last success,
+failures); reference fields shown read-only while linked.
+
+**Business logic.** `../integrations/EXTERNAL-RESTAURANT-DATA.md`: only verified
+links sync; upserts keyed on (link, external id); per-record validation errors
+do not stop a run; transport errors retry with backoff; a failed run resumes
+from its checkpoint; provider fields never leave the adapter; credentials
+encrypted. Creating an organisation from a verified external record goes
+through the one onboarding service.
+
+**Required tests.** Mapping and validation unit tests; integration tests against
+the simulated API (sync, resume, idempotency, errors); isolation test; static
+check that nothing outside the adapter calls the provider.
+
+**Acceptance criteria.** The eight criteria of
+`../integrations/EXTERNAL-RESTAURANT-DATA.md` § Acceptance criteria, against the
+simulated API; plus:
+1. An organisation created from a verified external record uses the same
+   onboarding service and duplicate check as the other channels.
+2. The production switch is off and documented as waiting for DR-02.
+
+**Definition of Done.** The common Definition of Done.
+
+## B35 — POS walk-in import (FEAT-008, V1 scope)
+
+**Phase.** 5 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** Turn walk-in events from a connected POS into local Guestit
+walk-in reservations, safely and replay-proof, without ever writing to the POS
+(decisions B16, T9).
+
+**Features.** POS-001; ADM-003 (adapter side).
+
+**Prerequisites.** Blocks B18 and B27. Register DR-03: the provider's walk-in
+capability is verified in a sandbox before production; if it is unsupported,
+automatic import stays **blocked** — never simulated in production.
+`reservations.pos_walkins` stays off until then.
+
+**Modules and files.** `apps/api/src/modules/integrations/pos/` (connections,
+provider adapters, event intake, tenant mapping) ·
+`apps/worker/src/jobs/pos-events/` · encrypted credential storage.
+
+**Database changes.** `pos_connection` (encrypted credentials, mapping to a
+location), `pos_event` (unique `(connection_id, external_event_id)`, processing
+status).
+
+**API endpoints.** `GET/POST /…/:l/pos-connections`, `DELETE
+/…/pos-connections/:id` (`integration.manage`, step-up) · `POST
+/integrations/pos/:connectionId/events` (connection credential or signature).
+
+**Frontend screens.** POS connection screen for the restaurant (where the
+provider supports self-service) and in the console; event log with errors.
+
+**Business logic.** FEAT-008 with its v2.0 update. Hybrid connection: the owner
+connects where the provider allows it, otherwise a Guestit Admin does. Each
+event is authenticated per connection, deduplicated, validated and turned into a
+walk-in through the reservation and assignment services (`source=walkin`,
+`source_detail=pos`). Malformed or unknown events are rejected and logged. The
+POS-facing API is post-launch.
+
+**Required tests.** FEAT-008 § 10 for the V1 scope; replay and duplicate tests;
+signature failures; isolation; a static check that no code sends data to a POS.
+
+**Acceptance criteria.**
+1. A valid walk-in event creates exactly one local walk-in reservation; a replay
+   returns the first result.
+2. An event with a bad signature or credential is rejected and logged.
+3. An event can never create a walk-in in another organisation's location.
+4. No code path writes to a POS (static check).
+5. The production switch is off until DR-03 is verified.
+6. FEAT-008 § 9 passes for the V1 scope, as amended by its v2.0 update.
+
+**Definition of Done.** The common Definition of Done.
+
+## B36 — Messaging providers: delivery webhooks and SMS usage
+
+**Phase.** 5 · **Risk.** normal · **New** in version 2.0.
+
+**Objective.** Real delivery status from the email and SMS providers, consent
+and opt-out handling, and the SMS usage ledger for monthly manual invoicing
+(decisions B18, T15).
+
+**Features.** SYS-001 (delivery status, SMS sending), SYS-005.
+
+**Prerequisites.** Block B22. Register DR-06: until providers are chosen,
+adapters are tested against provider sandboxes or test doubles.
+
+**Modules and files.** `apps/api/src/modules/notifications/` (webhook intake,
+SMS adapter) · `apps/worker/src/jobs/sms-usage/` · usage report screen.
+
+**Database changes.** `delivery_event` (unique per provider event id),
+`sms_usage_ledger` (one row per location and month; closed months immutable).
+
+**API endpoints.** `POST /integrations/messaging/:provider/webhook` (provider
+signature) · monthly SMS usage report (platform scope).
+
+**Frontend screens.** Delivery status per message (recipient masked) · monthly
+SMS usage report for Guestit Admin.
+
+**Business logic.** Signatures checked; events idempotent; delivery status and
+the ledger are the only things a webhook updates. An SMS is sent only when the
+location has SMS on and the guest has not opted out; opt-outs are consent events
+(block B08). Email is sent from a verified domain. A provider outage never
+affects a reservation.
+
+**Required tests.** Signature and replay tests; ledger totals against fixture
+provider reports; opt-out; outage with retries.
+
+**Acceptance criteria.**
+1. A webhook with an invalid signature is rejected; a duplicate event produces
+   one status update.
+2. The monthly report per location equals the provider-reported segments of that
+   month; a closed month cannot change.
+3. An opted-out guest receives no SMS; the opt-out is stored as a consent event.
+4. With a provider down, reservations are unaffected; messages retry and an
+   alert fires.
+5. Staging evidence shows email sent from a verified domain (SPF, DKIM, DMARC).
+
+**Definition of Done.** The common Definition of Done.
 
 ## B23 — Import: source, parsing and AI mapping
 
+**Phase.** 5 · **Risk.** normal
+
 **Objective.** Understand an unknown export file without touching a single row
-of production data.
-**Business reason.** A restaurant only switches if its existing data comes
-along; migration is a sales condition, not a side issue.
-**Layer.** Backend.
-**Feature IDs.** AIMIG-001..004.
-**Dependencies.** B17.
+of production data (decision B12; ADR 0005).
 
-**Definition of Ready.** This block may start when decision D12 (PII to the AI
-provider) is answered and the provider agreement is recorded, the issue is
-assigned and **READY**, and B17 plus gate G3 are approved.
+**Features.** AIMIG-001 to AIMIG-004, IMPORT-001, IMPORT-002.
 
-**Architecture references.** `../ai/AI-MIGRATION-ARCHITECTURE.md` §2–§5,
-`../ai/AI-GOVERNANCE.md`, ADR 0005.
-**Existing-system impact.** Existing import facilities are assessed in B01;
-the AI layer sits in front of the pipeline, it does not replace it.
-**Expected components/files.** Upload, parsers (CSV, XLS/XLSX, JSON, XML),
-schema discovery, AI interpretation layer, deterministic mapping validation,
-normalisation, manual mapping as fallback.
+**Prerequisites.** Block B17. Register DR-23 (AI provider: EU processing, no
+retention, processor agreement) — without it the AI layer stays off and manual
+mapping is used. DR-24 (real export files from at least two systems) is needed
+to accept blocks B23–B25.
+
+**Modules and files.** `apps/api/src/modules/import/` (upload, parsers for CSV,
+XLS/XLSX, JSON and XML, schema discovery, AI interpretation layer, deterministic
+mapping validation, normalisation, manual mapping) ·
+`apps/worker/src/jobs/import-analyze/`.
+
 **Database changes.** `import_job`, `import_source`, `import_mapping`.
-**API changes.** `POST /imports`, `/imports/:id/analyze`, `/imports/:id/map`.
-**Security requirements.** PII masked towards the model (D12); prompt
-injection (T17); file limits and formula escaping; `import.execute`; provider
-agreement recorded per job.
-**Tenant/multistore requirements.** One organisation and one location per job.
-**Concurrency requirements.** No write path to domain data in this block.
-**Observability requirements.** Log per import step with job id and row
-counts; metric on rejected model proposals and on AI latency.
-**Performance requirements.** Analysis and mapping proposal for 10,000 rows
-within 60 s.
-**Functional requirements.** `../ai/AI-MIGRATION-ARCHITECTURE.md` §2–§5.
-**Edge cases.** Empty or corrupt file; 200 columns; mixed encodings; a model
-that returns nothing or nonsense.
+
+**API endpoints.** `POST /…/:l/imports` · `POST /…/:l/imports/:id/analyze` ·
+`POST /…/:l/imports/:id/map` (`import.execute`).
+
+**Frontend screens.** Upload and mapping review (column, proposed field,
+confidence, manual change).
+
+**Business logic.** `../ai/AI-MIGRATION-ARCHITECTURE.md` § 2–5. Personal
+identifiers are masked before any external AI call; model output is untrusted:
+schema, allowlist, semantic check, scope, thresholds. File limits and formula
+escaping. One organisation and one location per job. Named-platform adapters are
+not built (decision B15).
+
+**Required tests.** Fixtures per format; model answers from fixtures (unknown
+field, injection, empty, nonsense); masking test on every outgoing call.
+
 **Acceptance criteria.**
-1. No code path lets model output execute a query (checked statically **and**
-   with a test that feeds a "malicious" proposal).
+1. No code path lets model output execute a query (static check **and** a test
+   with a malicious proposal).
 2. A mapping proposal with a field outside the allowlist is rejected.
-3. **Semantic validation:** a mapping that is schema-valid but produces
-   nonsense on the sample (for example phone numbers in `partySize`) drops to
-   LOW and goes to review — schema validity alone is not enough.
-4. With the AI layer disabled, manual mapping is possible.
-**Automated tests.** Fixtures per format; model answers from fixtures (unknown
-field, injection, empty, semantically nonsensical).
-**Regression requirements.** B08, B17.
-**Migration requirements.** Import tables; reversible.
-**Rollback requirements.** Nothing written to domain data; discarding a job is
-safe.
-**GitHub issue / Branch / PR.** `feature/B23-import-mapping` ·
-`[B23] Import: source, parsing and AI mapping`.
-**CI requirements.** `unit`, `integration`, `security`.
-**Codex review instructions.** Check the AI boundary and the semantic
-validation.
-**Required evidence.** Test report with the fixture set listed above.
-**Deliverables.** Import foundation with AI mapping.
+3. A schema-valid mapping that produces nonsense on the sample (for example phone
+   numbers in party size) drops to LOW and goes to review.
+4. With the AI layer off, manual mapping works.
+5. No outgoing AI request contains an unmasked name, email address or phone
+   number (test on the request payloads).
+6. Analysis and a mapping proposal for 10,000 rows finish within 60 s.
 
-**Definition of Done.** As B01, with tag `b23-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done.
 
 ## B24 — Import: identity resolution, validation and preview
 
-**Objective.** Know which rows belong to the same guest and show exactly what
-an import would do.
-**Business reason.** Wrongly merged guests or duplicate reservations are
-nearly impossible to repair after an import; so: see first, then act.
-**Layer.** Backend + frontend (review screens).
-**Feature IDs.** AIMIG-005..009.
-**Dependencies.** B23.
+**Phase.** 5 · **Risk.** normal
 
-**Definition of Ready.** This block may start when decision D9 (dietary and
-allergy data) is answered, the issue is assigned and **READY**, and B23 is
-merged and approved.
+**Objective.** Know which rows belong to the same guest and show exactly what an
+import would do, before anything is written.
 
-**Architecture references.** `../ai/AI-MIGRATION-ARCHITECTURE.md` §6–§8;
-the identity rules from B08 apply unchanged.
-**Existing-system impact.** Uses the identity rules from B08; no separate
-matching logic in the import module.
-**Expected components/files.** Identity resolution, duplicate detection,
-relation reconstruction, row validation, exception review, dry run, preview.
+**Features.** AIMIG-005 to AIMIG-009, IMPORT-003, IMPORT-004, IMPORT-005.
+
+**Prerequisites.** Block B23. Allergy and dietary data are imported only with
+explicit authorisation and a lawful basis (decision B12; legal review DR-09).
+
+**Modules and files.** `apps/api/src/modules/import/` (identity resolution using
+the matching rules of block B08 — no second matching logic — duplicate
+detection, relation reconstruction, row validation, exception review, dry run) ·
+`apps/web/src/features/import/` (exception review, preview).
+
 **Database changes.** `entity_resolution_candidate`, `import_record`.
-**API changes.** `/imports/:id/exceptions`, `/resolve`, `/dry-run`.
-**Security requirements.** `guest.merge` for confirmed merges; provenance of
-every decision.
-**Tenant/multistore requirements.** Candidates only within the same
-organisation.
-**Concurrency requirements.** The dry run is repeatable and side-effect free.
-**Observability requirements.** Log per resolution decision with signals and
-score; metric on conflicts per job.
-**Performance requirements.** Dry run of 10,000 rows within 120 s.
-**Functional requirements.** `../ai/AI-MIGRATION-ARCHITECTURE.md` §6–§8.
-**Edge cases.** Shared phone number; conflicting evidence; a guest already
-present twice in Guestit; a reservation without a recognisable guest.
+
+**API endpoints.** `GET /…/:l/imports/:id/exceptions` · `POST
+/…/:l/imports/:id/resolve` (`guest.merge` for confirmed merges) · `POST
+/…/:l/imports/:id/dry-run`.
+
+**Frontend screens.** Exceptions grouped by cause · merge decisions · preview
+with figures and consequences.
+
+**Business logic.** `../ai/AI-MIGRATION-ARCHITECTURE.md` § 6–8. Linking an
+import row to a guest needs unambiguous evidence; two existing profiles are
+never merged automatically. Allergy and dietary columns are skipped unless the
+job carries the explicit authorisation.
+
+**Required tests.** Resolution fixtures with every edge case; a dry-run test that
+compares all domain tables before and after; authorisation test for allergy
+data.
+
 **Acceptance criteria.**
-1. **Linking** an import row to an existing guest requires unambiguous
-   evidence; **merging** two existing profiles never happens automatically.
+1. Linking requires unambiguous evidence; merging two existing profiles never
+   happens automatically.
 2. Conflicting evidence produces a conflict, not a choice.
-3. A dry run changes no production row (proven by a before/after comparison of
-   all domain tables).
-4. The preview matches exactly what the commit does and shows the figures from
-   §8.
-**Automated tests.** Resolution fixtures with every edge case; dry-run test
-with table comparison.
-**Regression requirements.** B08, B23.
-**Migration requirements.** Resolution and record tables; reversible.
-**Rollback requirements.** The dry run writes no domain data; rerunning is
-safe.
-**GitHub issue / Branch / PR.** `feature/B24-import-resolution-preview` ·
-`[B24] Import: identity resolution, validation and preview`.
-**CI requirements.** `unit`, `integration`, `security`.
-**Codex review instructions.** Watch for automatic merges and for differences
-between preview and commit.
-**Required evidence.** Before/after comparison of all domain tables around a
-dry run, plus the resolution fixtures.
-**Deliverables.** Resolution, validation and preview.
+3. A dry run changes no domain row (before/after comparison of all domain
+   tables).
+4. The preview matches exactly what the commit will do.
+5. Without explicit authorisation, no allergy or dietary value is imported.
+6. A dry run of 10,000 rows finishes within 120 s.
 
-**Definition of Done.** As B01, with tag `b24-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
-
----
+**Definition of Done.** The common Definition of Done.
 
 ## B25 — Import: transactional write, rollback and reconciliation
 
-**Objective.** Write safely, roll back reliably, reconcile provably.
-**Business reason.** This is the only block that actually writes import data;
-undoing must be as reliable as writing.
-**Layer.** Backend.
-**Feature IDs.** AIMIG-010..014.
-**Dependencies.** B24.
+**Phase.** 5 · **Risk.** high
 
-**Definition of Ready.** This block may start when ADR 0006 (version-safe
-rollback) is accepted, the issue is assigned and **READY**, and B24 is merged
-and approved.
+**Objective.** Write safely, roll back reliably, reconcile provably (ADR 0006).
 
-**Architecture references.** ADR 0006, `../ai/IMPORT-PIPELINE.md`.
-**Existing-system impact.** Writes exclusively through the domain services of
-B08 and B13; no direct SQL from the import layer.
-**Expected components/files.** Migration Service (deterministic), batch
-commit, resume, retry, rollback, provenance, reconciliation, report.
-**Database changes.** `provenance`; `import_job` with `resume_cursor`,
+**Features.** AIMIG-010 to AIMIG-013, IMPORT-006 to IMPORT-009.
+
+**Prerequisites.** Block B24.
+
+**Modules and files.** `apps/api/src/modules/import/` (migration service: batch
+commit, resume, retry, rollback, provenance, reconciliation, report) ·
+`apps/worker/src/jobs/import-commit/`.
+
+**Database changes.** `provenance`; `import_job` gains `resume_cursor`,
 `file_hash`, `reconciliation_json`.
-**API changes.** `/imports/:id/commit|rollback|resume|report`.
-**Security requirements.** Writing only through domain services; audit per
-action.
-**Tenant/multistore requirements.** A job can never write outside its
-organisation or location (isolation test mandatory).
-**Concurrency requirements.** Batches commit separately; a second concurrent
-commit of the same job is refused.
-**Observability requirements.** Log per batch with commit status; metric on
-rows per minute and on rollback actions.
-**Performance requirements.** 1,000 rows per 30 s on commit; rollback in the
-same order of magnitude.
-**Functional requirements.** **Version-safe rollback contract:** per record
-the import knows whether it was *created* or *updated*, with the old value,
-the imported value, the record version and the job reference. Rollback only
-reverts what has **not** been changed by a human since the import: if the
-record version moved on, the row is skipped and reported. Created reservations
-are cancelled, created guests archived; nothing is hard-deleted.
-**Edge cases.** A staff member edits an imported reservation before the
-rollback; a job aborted halfway; the same file offered again.
+
+**API endpoints.** `POST /…/:l/imports/:id/commit|rollback|resume` · `GET
+/…/:l/imports/:id/report`.
+
+**Frontend screens.** Progress, result, rollback with reason, report download.
+
+**Business logic.** Writes only through the domain services of blocks B08 and
+B13 — never direct SQL. Version-safe rollback: per record the import knows
+whether it created or updated it, the old and imported values, the record
+version and the job; rollback reverts only what no person has changed since —
+otherwise the row is skipped and reported. Created reservations are cancelled
+and created guests archived; nothing is hard-deleted.
+
+**Required tests.** Rollback including "a person changed it afterwards";
+resume; isolation; idempotency; duplicate file.
+
 **Acceptance criteria.**
 1. An aborted job resumes without duplicate records.
-2. Rollback reverts exactly its own changes and **never** a later legitimate
-   human change; skipped rows appear in the report.
-3. Offering the same source file (equal hash) again returns
-   `409 DUPLICATE_IMPORT` unless explicitly confirmed.
+2. Rollback reverts exactly its own changes and never a later change by a
+   person; skipped rows appear in the report.
+3. The same source file (equal hash) offered again returns `409
+   DUPLICATE_IMPORT` unless explicitly confirmed.
 4. Reconciliation compares source totals with imported records and reports
    differences.
-**Automated tests.** Rollback tests including the "a human changed it
-afterwards" scenario; resume test; isolation test; idempotency test.
-**Regression requirements.** B08, B13, B23, B24.
-**Migration requirements.** `provenance` and job fields; reversible.
-**Rollback requirements.** See the contract above; a partially failed rollback
-fails visibly and leaves a reconciliation report.
-**GitHub issue / Branch / PR.** `feature/B25-import-write-rollback` ·
-`[B25] Import: transactional write, rollback and reconciliation`.
-**CI requirements.** `unit`, `integration`, `concurrency`, `security`,
-`tenant-isolation`.
-**Codex review instructions.** Check the version-safe rollback contract; a
-blind restore is a BLOCKER.
-**Required evidence.** Rollback test including the human-change scenario,
-resume test and isolation test.
-**Deliverables.** Migration Service with rollback and reconciliation.
+5. A job never writes outside its organisation and location (isolation test).
+6. Commit handles 1,000 rows per 30 s; rollback is of the same order.
 
-**Definition of Done.** As B01, with tag `b25-merged`.
-
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+**Definition of Done.** The common Definition of Done, plus explicit approval.
+**Then human review #4 (integrations).**
 
 ---
 
+# Phase 6 — Hardening and launch
+
 ## B26 — Hardening, performance, regression and production readiness
 
-**Objective.** Make the whole system production-ready and prove it.
-**Business reason.** Going live without a proven restore, rollback and
-regression is gambling with a customer's restaurant.
-**Layer.** Full stack.
-**Feature IDs.** all (integration), SYS-003.
-**Dependencies.** B21, B22, B25.
+**Phase.** 6 · **Risk.** high
 
-**Definition of Ready.** This block may start when every open decision is
-answered or explicitly accepted as residual risk, the issue is assigned and
-**READY**, and B21, B22 and B25 are merged and approved.
+**Objective.** Make the whole system production-ready and prove it: security,
+performance, recovery, monitoring and the launch checklist (decisions B20,
+B21, T13, T14).
 
-**Architecture references.** `PRODUCTION-READINESS.md`,
-`../security/SECURITY-PLAN.md`, `../engineering/PERFORMANCE-BUDGETS.md`.
-**Existing-system impact.** Touches the whole system; changes are hardening
-and configuration, not new functionality.
-**Expected components/files.** Security measures, performance improvements,
-the full regression suite, runbooks, monitoring and alerting.
+**Features.** All (integration); SYS-003.
+
+**Prerequisites.** Blocks B21, B25, B28, B31, B32, B33, B34, B35 and B36; human
+review #4 approved. Every register item is resolved, deferred or explicitly
+accepted as residual risk by the product owner; in particular DR-07 (vendors,
+recovery targets), DR-08, DR-09 and DR-25 (external security test, physical
+devices).
+
+**Modules and files.** Hardening across the system; `docs/operations/runbooks/`
+(deploy, rollback, database restore, file restore, incident response, provider
+outage, secret rotation, onboarding a Guestit Admin, trial deletion run);
+monitoring and alert configuration; the go/no-go document.
+
 **Database changes.** Missing indexes, partitioning of audit and decision log,
-retention jobs.
-**API changes.** No functional changes; headers, limits and error handling
-only.
-**Security requirements.** Every measure in `../security/SECURITY-PLAN.md`
-active; every threat in `../security/THREAT-MODEL.md` has a test or an
-accepted residual risk; external security test on the critical paths.
-**Tenant/multistore requirements.** Isolation tests again across all modules.
-**Concurrency requirements.** The full concurrency suite green.
-**Observability requirements.** Full monitoring, alerting with owner and
-escalation, dashboards per critical flow.
-**Performance requirements.** All budgets measured and met, or explicitly
-accepted.
-**Functional requirements.** `PRODUCTION-READINESS.md`.
-**Edge cases.** DST transitions on staging; 1,000+ reservations per day;
-restore from backup.
+retention jobs switched on as approved.
+
+**API endpoints.** No functional changes: headers, limits, error handling.
+
+**Frontend screens.** No new screens; fixes from testing.
+
+**Business logic.** No new behaviour. Every measure in
+`../security/SECURITY-PLAN.md` active; every threat in
+`../security/THREAT-MODEL.md` has a test or an accepted residual risk.
+
+**Required tests.** Full regression; security; concurrency; performance and
+load; Playwright on Chrome, Edge, Firefox and Safari, plus physical iPads and
+phones (DR-25); DST on staging; restore and rollback drills.
+
 **Acceptance criteria.**
 1. Every rule in `TRACEABILITY-MATRIX.md` has at least one passing test.
-2. Day view < 1 s (p95) at 1,000 reservations; `availability/month` < 300 ms
-   (p95).
-3. Restore from backup and rollback of the last release have been
-   **demonstrably executed**.
-4. Every item in `PRODUCTION-READINESS.md` is PASS or explicitly accepted as
-   residual risk, with name and date.
-**Automated tests.** Full regression, security, concurrency, performance, E2E
-on Chrome, Edge, Firefox and Safari.
-**Regression requirements.** Everything.
-**Migration requirements.** Indexes, partitioning and retention jobs;
-reversible.
-**Rollback requirements.** Rollback of the last release and restore from
-backup are demonstrably executed, not merely described.
-**GitHub issue / Branch / PR.** `feature/B26-production-readiness` ·
-`[B26] Hardening, performance, regression and production readiness`.
-**CI requirements.** `full-regression`, `security`, `performance`, `e2e-all`.
-**Codex review instructions.** Check that no acceptance criterion is "done"
-without evidence.
-**Required evidence.** Full validation report: regression, security,
-concurrency, performance, browsers, DST, restore.
-**Deliverables.** Go/no-go document and release.
+2. Day view under 1 s (p95) at 1,000 reservations; `availability/month` under
+   300 ms (p95).
+3. A database restore to a point in time and a file restore have been
+   **carried out** on staging, timed, and recorded against the recovery targets.
+4. A rollback of the latest release to the previous image has been rehearsed.
+5. Every alert in `../operations/DEPLOYMENT-AND-OPERATIONS.md` has an owner and
+   has fired at least once in a test.
+6. The external security test is done and its findings are fixed or accepted by
+   name and date.
+7. Processor agreements and EU residency are recorded for every provider.
+8. Production runs the same images that passed staging, promoted after
+   approval.
+9. Every item in `PRODUCTION-READINESS.md` is PASS or accepted as residual risk,
+   with name and date.
 
-**Definition of Done.** As B01, with tag `v1.0.0`.
+**Definition of Done.** The common Definition of Done, plus explicit approval;
+release tag `v1.0.0`. **Then human review #5 (prelaunch).** Launch happens after
+the product owner signs the go/no-go document.
 
-**Integration gate G5** follows directly after this block: see
-`../engineering/INTEGRATION-GATES.md`. This is the full system validation
-before go-live.
+---
 
-> **STOP.** Finish this round completely: push everything to GitHub, open or
-> update the Pull Request, wait for the required CI checks and run the
-> automated Codex review loop until no BLOCKER, CRITICAL or unresolved MAJOR
-> remains. Then request validation by the independent engineer. **Do not merge
-> yourself** and do not start the next round before the engineer gives
-> `APPROVED — MERGE AND RELEASE NEXT ROUND`.
+## Changes from version 1.0 of this plan
+
+| Block | Version 1.0 | Version 2.0 | Decision |
+|---|---|---|---|
+| B01 | Backend discovery and gap analysis | Platform setup: monorepo, apps, local environment | standalone application (ADR 0013, 0014) |
+| B02 | Repository, CI, documentation validation | plus images, staging pipeline, logging and monitoring baseline | T13, T14 |
+| — | Hard gate before B02 (compatibility review) | removed | no existing backend |
+| B03 | Database foundation | dbmate and Kysely named; no ORM migrations | T2 |
+| B04 | Tenancy | plus platform-unique public slug and the one onboarding service | B4, B17 |
+| B05 | Passwordless sign-in | password, sessions, PIN switch, step-up | B1, B2, T7 |
+| B06 | Authorization | plus Floor Staff and HQ group rights | B3, B8 |
+| B07 | Audit | plus pg-boss jobs and transactional enqueue | T6 |
+| B08 | Guest domain | plus consent events and the retention job | B9, T15 |
+| B09 | Services and businessDate | plus the time model (reject, choose occurrence) | T10, ADR 0016 |
+| B10 | Floor model | unchanged, plus the margin field | B11 |
+| B12 | Capacity and concurrency | plus holds, requests counting, and `table_assignment` storage | T11, B14, ADR 0004 |
+| B13 | Reservation domain | plus Floor Staff visit actions, v2.0 fields, deposit-ready fields | B3, B13, B19 |
+| B14 | Availability | plus holds in offers | T11 |
+| B15 | Reservation API | plus public booking API with adaptive captcha | B10, B17 |
+| B16 | Frontend shell after B15 | moved into phase 1; sign-in screens; Dutch and English | B1, B7, T17 |
+| B17 | Reservation workflow | plus Floor Staff view, Occasion, DST choice | B3, B13, T10 |
+| B18 | Assignment incl. migrating table columns | workflow only; storage now in block B12 | ADR 0004 (greenfield) |
+| B19, B20 | Optimizer with advice and automatic mode | advice only; staff apply everything | B11 |
+| B21 | Reporting and predictions | revenue from the third-party import; predictions never overbook | B6, DR-21 |
+| B22 | HQ, settings, notifications | plus HQ cross-location actions, sibling links, SMS off by default; webhook handling moved to block B36 | B8, B18 |
+| B23–B25 | Import | plus masking before AI, allergy authorisation; named adapters deferred | B12, B15 |
+| B26 | Hardening | plus restore drill, rollback rehearsal, external security test, provider verification | B20, T14 |
+| B27–B37 | — | new blocks for the Guestit Admin console, FEAT-002 to FEAT-009, integrations and public pages | B4–B6, B13, B14, B16–B18 |
+| Process | Codex loop and engineer approval each round; gates G1–G5 | tests, lint and types each block; five human reviews; high-risk approvals (DR-16) | B21 |

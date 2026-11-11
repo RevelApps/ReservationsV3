@@ -15,7 +15,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | RES-003 | Reservation editor | `PATCH /reservations/:id` | Reservations, Capacity | Reservation | `reservation.modify` | `t_capaciteit`, `acc` | B17 |
 | RES-004 | Editor → cancel | `POST /reservations/:id/cancel` | Reservations | Reservation | `reservation.cancel` | `t_dienstid`, `e2e_toewijzen` | B17 |
 | RES-005 | Editor → no-show | `PATCH /reservations/:id` | Reservations | Reservation | `reservation.cancel` | `e2e_flows` §9 | B17 |
-| RES-006 | Editor, matrix | `PATCH /reservations/:id` | Reservations | Reservation | `reservation.modify` | `acc`, `tregr` | B17 |
+| RES-006 | Editor, matrix, floor | `POST /reservations/:id/visit` | Reservations | Reservation | `reservation.service` (Floor Staff included) | `acc`, `tregr` | B13, B17 |
 | RES-007 | — (job) | internal | Reservations (job) | Reservation | system | `t_middernacht` | B09, B22 |
 | RES-008 | Reservations → walk-in | `POST /reservations` | Reservations, Tables | Reservation | `reservation.create`, `table.assign` | `e2e_instellingen` §4 | B18 |
 | RES-009 | Waitlist | `GET/POST /waitlist` | Reservations | WaitlistEntry | `reservation.create` | `acc` §20/21 | B17 |

@@ -309,7 +309,7 @@ These phases are an **implementation recommendation**, not additional product de
 - **Acceptance:** no double booking under simultaneous requests, valid DST behavior, correct capacity across channels, holds expire/release safely, role checks enforced.
 
 ### Phase 3 — Guest booking and restaurant workspace (human review #3)
-*Build plan v2.0: blocks B17, B18, B22, B37, B27, B29, B28.*
+*Build plan v2.0: blocks B17, B18, B22, B37, B29, B27, B28.*
 - Public widget and restaurant booking page; staff reservation grid/workflows; guest details and occasions.
 - Reservation types, check-in/seating, cancellation/rescheduling policy implementation from confirmed product rules, multilingual notifications.
 - Group/HQ authorized actions within approved cross-location scope; trial and self-registration when core is stable.

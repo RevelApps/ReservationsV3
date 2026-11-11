@@ -27,13 +27,13 @@ All 39 decisions were confirmed by the product owner on 2026-11-11; version
 |---|---|---|
 | B1 | Email and password; personal PIN quick switch on shared devices | `docs/security/AUTHENTICATION.md`, ADR 0013, block B05, block B16 |
 | B2 | 7 days idle, 30 days absolute; step-up for sensitive actions | `docs/security/AUTHENTICATION.md`, block B05 |
-| B3 | Floor Staff: check in, seat, record rewards; no change or cancel | `docs/security/AUTHORIZATION-MATRIX.md`, block B06 |
+| B3 | Floor Staff: check in, seat, record rewards; no change or cancel | `docs/security/AUTHORIZATION-MATRIX.md`, blocks B06, B13, B17 |
 | B4 | Onboarding: Guestit Admin, then self-registration, then external import | `docs/multistore/MULTI-TENANT-ARCHITECTURE.md`, blocks B04, B27, B28, B34 |
 | B5 | 30-day trial, 7-day grace, read-only, manual conversion, duplicate detection | FEAT-002 (v2.0 update), block B28 |
 | B6 | One-way import of restaurant data, products and revenue; admin-verified links | `docs/integrations/EXTERNAL-RESTAURANT-DATA.md`, block B34 |
-| B7 | Dutch and English everywhere; guest's language for messages | `docs/architecture/ARCHITECTURE.md` § Localization, block B16 |
-| B8 | Sibling-location links; HQ may create, edit and cancel across locations | `docs/multistore/MULTI-TENANT-ARCHITECTURE.md`, blocks B06, B22 |
-| B9 | Guest data 60 months, then anonymised; expired trials deleted 90 days after grace | `docs/database/DATA-MODEL.md` § Retention, blocks B07, B28 |
+| B7 | Dutch and English everywhere; guest's language for messages | `docs/architecture/ARCHITECTURE.md` § Localization, blocks B16, B22, B37 |
+| B8 | Sibling-location links; HQ may create, edit and cancel across locations | `docs/multistore/MULTI-TENANT-ARCHITECTURE.md`, blocks B06, B22, B37 |
+| B9 | Guest data 60 months, then anonymised; expired trials deleted 90 days after grace | `docs/database/DATA-MODEL.md` § Retention, blocks B07, B08, B28 |
 | B10 | Adaptive captcha, rate limits, duplicate protection | `docs/security/SECURITY-PLAN.md`, blocks B15, B37, B26 |
 | B11 | Configurable overbooking margins; suggested tables need staff confirmation | `docs/product/PRODUCT-DECISIONS.md` § 11, blocks B12, B18, B20 |
 | B12 | Allergy import only with authorisation; opt-in anonymised learning; masked AI calls | `docs/ai/AI-GOVERNANCE.md`, blocks B21, B23, B24 |
@@ -56,7 +56,7 @@ All 39 decisions were confirmed by the product owner on 2026-11-11; version
 | T7 | Server-side sessions, CSRF, hashed PINs, rate limits | `docs/security/AUTHENTICATION.md`, block B05 |
 | T8 | Isolated .NET adapter with normalised models | `docs/integrations/EXTERNAL-RESTAURANT-DATA.md`, ADR 0015, block B34 |
 | T9 | Hybrid POS connection; walk-ins only; no POS writes | FEAT-008 (v2.0 update), ADR 0015, block B35 |
-| T10 | IANA zone, local business date, UTC instants; reject non-existent times; explicit choice for ambiguous times | ADR 0016, block B09 |
+| T10 | IANA zone, local business date, UTC instants; reject non-existent times; explicit choice for ambiguous times | ADR 0016, blocks B09, B13, B17 |
 | T11 | Server-only availability; short-lived holds; revalidation | `docs/architecture/CONCURRENCY-AND-TIME.md`, blocks B12–B14 |
 | T12 | Private EU object storage, quarantine, fail-closed scanning | FEAT-005 (v2.0 update), block B30 |
 | T13 | Structured logs, EU error monitoring, alerts, audit trails | `docs/engineering/OBSERVABILITY.md`, block B02 |
@@ -99,6 +99,7 @@ the decisions on 2026-11-11.
 | DR-23 | PENDING VERIFICATION | AI provider for import column matching: EU processing, no data retention, processor agreement. | Needed before block B23; personal identifiers are masked regardless (B12). | product owner | B23 |
 | DR-24 | PENDING INPUT | Real export files from at least two other reservation systems. | Needed to accept blocks B23–B25. | product owner | B23–B25 |
 | DR-25 | PENDING | External security test; testing on physical iPads and phones, including Safari. | Needed before launch. | product owner | B26 |
+| DR-26 | UNRESOLVED DETAIL | Guest uniqueness. `docs/database/DATA-MODEL.md` makes email **and** phone unique per organisation, while the guest rules (block B08, from version 1.0) expect a phone number shared by several guests (family, company switchboard) to be flagged as shared. Both cannot hold. Recommended: unique per organisation for normalised email only; phone not unique, with the shared-number rule. | Decide before block B08; the data model follows the answer. Found while writing the v2.0 build plan. | product owner | B08, B24 |
 
 ---
 

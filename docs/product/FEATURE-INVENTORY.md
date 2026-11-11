@@ -76,6 +76,9 @@ Common rules that apply to **every** feature and are not repeated below:
 - **Tests:** `e2e_instellingen`, `e2e_kalender`, `t_widget8`.
 - **Acceptance:** a double click produces exactly one reservation; a failed
   deposit produces none.
+- **v2.0:** no deposit is collected online in V1 (decision B19), so the
+  failed-deposit criterion applies after launch. Built in blocks B15 (API) and
+  B37 (public booking pages).
 - **Status:** PROTOTYPE VERIFIED
 
 ### RES-003 — Change reservation (date, time, party)
@@ -98,7 +101,8 @@ Common rules that apply to **every** feature and are not repeated below:
 - **Tests:** `e2e_flows` §9. **Status:** PROTOTYPE VERIFIED
 
 ### RES-006 — Track visit status (expected → arrived → seated → finished)
-- **Permission:** `reservation.modify`
+- **Permission:** `reservation.service` (modified in v2.0, decision B3: Floor
+  Staff may check guests in and seat them; was `reservation.modify`)
 - **Business rules:** booking status and visit status are two axes; reverting
   is refused when the table is meanwhile occupied.
 - **Tests:** `acc`, `tregr`. **Status:** PROTOTYPE VERIFIED
@@ -137,6 +141,8 @@ Common rules that apply to **every** feature and are not repeated below:
   restaurant.
 - **API:** `GET /manage/:token`, `POST /manage/:token/cancel`.
 - **Security:** store the token hashed, expiry, rate limiting.
+- **v2.0:** the manage page shows the reservation type's name (decision B13)
+  and uses the guest's language. Built in blocks B15 (API) and B37 (page).
 - **Tests:** `e2e_annuleren`. **Status:** PROTOTYPE VERIFIED
 
 ### RES-014 — Booking request for large parties
@@ -340,8 +346,9 @@ table. **Status:** `NEW IN PRODUCTION`
 ### IMPORT-008 — Rollback or compensation of an import job
 ### IMPORT-009 — Download the import report
 ### IMPORT-010 — Adapters for specific external platforms
-- **Permission:** `import.execute` · **Status:** `NEW IN PRODUCTION`
-- Full design: `../ai/IMPORT-PIPELINE.md`.
+- **Permission:** `import.execute` · **Status:** `NEW IN PRODUCTION`, except
+  IMPORT-010, which is **DEFERRED** in V1 (decision B15; register DR-13).
+- Full design: `../ai/IMPORT-PIPELINE.md`. Built in blocks B23–B25.
 
 ---
 
@@ -424,8 +431,8 @@ Source totals against imported records; downloadable report with errors.
 
 ### AIMIG-014 — Adapters for known platforms
 An optional layer mapping a known export directly onto the canonical schema
-(replacing AIMIG-002 for that source). **Status:** later; the core stays
-system-agnostic.
+(replacing AIMIG-002 for that source). **Status:** DEFERRED in V1 (decision
+B15; register DR-13); the core stays system-agnostic.
 
 ---
 
@@ -485,7 +492,8 @@ plan versus reality is comparable afterwards.
 the screen omits the RevPASH KPI rather than showing an estimate.
 
 ### OPT-011 — Configuration per location (weights, cutoff, mode)
-**Permission:** `optimizer.configure`. **Acceptance:** a location may deviate
+**Permission:** `optimizer.configure`. The only mode in V1 is advice (decision
+B11). **Acceptance:** a location may deviate
 from the organisation default; the values used are recorded in the decision
 log.
 

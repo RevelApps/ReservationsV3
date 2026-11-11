@@ -180,8 +180,12 @@ payment statuses arrive with online payments after launch, B19), `no_show_fee`,
 - Indexes: `(location_id, business_date)`, `(location_id, start_at)`,
   `(guest_id)`, `(request_id)` unique per location, `(table_id, start_at)`,
   unique `(external_system, external_id)` where filled.
+- `table_id` and `combination_id` are **derived** from the active
+  TableAssignment (ADR 0004), for example through a view; no code writes them
+  on the reservation directly.
 - Exclusion constraint (PostgreSQL, `btree_gist`) on table occupancy including
-  turn time, so double occupancy is impossible even under a race.
+  turn time, on the active assignments, so double occupancy is impossible even
+  under a race; a combination occupies each of its tables (block B12).
 - Lifecycle: cancelling is a status, not a delete. A request (`request`) counts
   toward capacity and caps (B14). Retention: see below.
 
