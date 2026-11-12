@@ -4,7 +4,7 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
-**Last updated:** 2026-11-11 — documentation package v2.0 (handover-002).
+**Last updated:** 2026-11-12 — Phase 0 plan approved; initial push awaiting confirmation.
 **Production code:** none yet. Nothing in the product is implemented or tested
 in production code; the prototype is reference material only.
 
@@ -12,10 +12,10 @@ in production code; the prototype is reference material only.
 
 | | |
 |---|---|
-| Phase | 0 — Specification check (not started) |
-| Current block | — |
-| Next action | Write the Phase 0 plan (`docs/implementation/BUILD-PLAN.md` § Phase 0) and get it approved |
-| Waiting for | product-owner input on the items below |
+| Phase | 0 — Specification check (plan approved 2026-11-12) |
+| Current block | — (block B01 not started) |
+| Next action | Confirm the one-time initial push (DR-29); then prepare block B01 |
+| Waiting for | push confirmation (DR-29); GitHub username and repository ownership for CODEOWNERS (DR-22) |
 
 ## Open inputs that block the start
 
@@ -24,8 +24,8 @@ From `docs/decisions/DECISION-REGISTER.md`; the register holds the full text.
 | Item | What is needed | Needed before |
 |---|---|---|
 | DR-22 | GitHub organisation and repository, branch protection, merge delegate, the engineer and security reviewer for the five reviews | block B01 |
-| DR-16 | Confirm the review and merge process (automated review optional; product owner or delegate merges) | Phase 0 approval |
-| DR-18 | Confirm the PIN defaults (6 digits, 5 wrong → PIN disabled until password sign-in) | block B05 closes |
+| DR-29 | How the v2.0 baseline and the Phase 0 documents reach GitHub `main` (CI accepts only `[BXX]` pull requests) | block B01 |
+| B16 condition | Validate `docs/implementation/DESIGN-SYSTEM-AND-VISUAL-PARITY.md` against the HTML files (DR-27) | block B16 |
 | DR-26 | Guest uniqueness: email only, or email and phone | block B08 |
 | DR-04 | Hold duration and release rules | block B12 closes |
 | DR-17 | Second factor for Guestit Admin and support accounts | block B27 |
@@ -37,7 +37,7 @@ block in the register and in `FINAL-HANDOVER.md` § 11.
 
 | Phase | Blocks (in order) | Ends with | Status |
 |---|---|---|---|
-| 0 | — | Phase 0 plan approved | Not started |
+| 0 | — | Phase 0 plan approved | Approved 2026-11-12 |
 | 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | Not started |
 | 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | Not started |
 | 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | Not started |
@@ -107,6 +107,8 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-12 | Claude Code | Phase 0 approved by the product owner; DR-16, DR-18, DR-27, DR-28, DR-30, DR-31, DR-32 recorded as resolved; DR-22 partly answered; DR-29 approved in principle | register, plan and status updated | Initial push confirmation, then block B01 |
+| 2026-11-12 | Claude Code | Package intake: checksums 308/308 OK; v2.0 history (9 commits, `14a7aad`) fetched into the empty repository, no new commit and no push; `reference-demo/` placed at `prototype/reference-demo/`, the two approved UI files at `prototype/approved-ui/` (unchanged), package files at `archive/package-v2.0-2026-11-11/`; `validate_docs.py` 71 PASS, 0 FAIL, 1 SKIP (pyflakes not installed). Wrote `docs/implementation/PHASE-0-PLAN.md` and `docs/implementation/DESIGN-SYSTEM-AND-VISUAL-PARITY.md`; register DR-27 to DR-32 added | Phase 0 plan awaiting approval; new files uncommitted (DR-29) | Product-owner approval, then block B01 |
 | 2026-11-11 | Claude (documentation) | Documentation package v2.0: master v1.1, decision register, standalone architecture, build plan B01–B37, website | documentation only; no production code | Phase 0 plan |
 
 ## How to update this file
