@@ -1,0 +1,50 @@
+/* ============================================================
+   KLANTWENSEN 2026-11 — reserveringstypes, paperclip, bijlagen,
+   factuurgegevens (FEAT-003 t/m FEAT-006)
+   ============================================================ */
+.typedot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;vertical-align:middle}
+.typepill .typedot{width:8px;height:8px}
+.tbl tbody tr.typed > td:first-child{box-shadow:inset 4px 0 0 var(--tc)}
+.rsub{max-width:30ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtype{display:inline-flex;align-items:center;gap:5px;color:var(--ink-2);font-weight:500}
+.pclip{display:inline-flex;align-items:center;gap:2px;vertical-align:middle;color:var(--ink-2);border-radius:6px;padding:2px 4px;margin-left:1px;line-height:1}
+.pclip svg{width:15px;height:15px;stroke-width:2}
+button.pclip{min-height:24px}
+button.pclip:hover{background:var(--hover);color:var(--ink)}
+.pclip .n{font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.mob-res.typed{box-shadow:inset 4px 0 0 var(--tc)}
+.mx-blk .mx-type{position:absolute;left:-1px;right:-1px;top:-1px;height:4px;border-radius:6px 6px 0 0;pointer-events:none}
+.mx-blk .mx-clip{flex:none;display:inline-flex;margin-left:auto;opacity:.85}
+.mx-blk .mx-clip svg{width:13px;height:13px;stroke-width:2}
+.mx-blk .mx-clip + .btag{margin-left:4px}
+.typebar{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0 0 10px;padding-bottom:2px;align-items:center;scrollbar-width:thin}
+.typebar .chip{flex:none;padding:5px 11px;font-size:13px}
+.typebar .chip .mono{color:var(--ink-3);font-variant-numeric:tabular-nums}
+.typebar .chip.on .mono{color:inherit}
+.typebar .btn-text{flex:none}
+.op-extra{display:flex;align-items:center;gap:7px;margin-top:10px;max-width:100%;padding:7px 10px;border-radius:8px;background:var(--surface-0);border:1px solid var(--hairline);font-size:13px;color:var(--ink-2);text-align:left;cursor:pointer}
+.op-extra svg{width:15px;height:15px;stroke-width:2}
+.op-extra span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.op-extra:hover{border-color:var(--signal);color:var(--ink)}
+.attlist{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.attrow{display:flex;align-items:center;gap:10px;padding:7px;border:1px solid var(--hairline);border-radius:var(--r-card);background:var(--surface-1)}
+.attrow.on{border-color:var(--signal);box-shadow:inset 0 0 0 1px var(--signal)}
+.attrow .fx{flex:1;min-width:0;display:flex;flex-direction:column}
+.attrow .fx b{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attrow .fx span{font-size:12px;color:var(--ink-3)}
+.attthumb{width:52px;height:52px;border-radius:7px;overflow:hidden;flex:none;background:var(--surface-0);display:flex;align-items:center;justify-content:center;border:1px solid var(--divider);padding:0}
+.attthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.attthumb .fileic{width:34px;height:42px}
+.attconfirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.btn-sm{height:32px !important;padding:0 11px !important;font-size:13px !important}
+.attview{border:1px solid var(--hairline);border-radius:var(--r-card);padding:8px;margin:-2px 0 4px;background:var(--surface-0)}
+.attview img{display:block;max-width:100%;max-height:62vh;margin:0 auto;border-radius:6px;background:#fff}
+.attview iframe{width:100%;height:62vh;border:0;border-radius:6px;background:#fff}
+.drop.over{border-color:var(--signal);background:var(--signal-soft)}
+.invgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.invgrid .vol{grid-column:1 / -1}
+@media(max-width:560px){.invgrid{grid-template-columns:1fr}}
+.typerapport .srcrow span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctlbl{display:block;padding:8px 11px 4px;border-top:1px solid var(--divider);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctbadge{margin-left:6px;white-space:nowrap}
+@media(max-width:820px){.acctbadge{display:none}}

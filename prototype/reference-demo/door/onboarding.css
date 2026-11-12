@@ -1,0 +1,147 @@
+/* =====================================================================================================================
+   Guestit Reservations — access environment
+   Styles for the parts this page adds on top of guestit-login.css: the entry screen, the prospect sign-up and the
+   signed-in back-office shell. Everything reuses the login's tokens, so one brand change moves all of it.
+   ===================================================================================================================== */
+html,body{margin:0;padding:0}
+body{background:var(--surface-0);color:var(--ink);font-family:var(--font-ui)}
+#onb *,#onb *::before,#onb *::after{box-sizing:border-box}
+#onb{font-family:var(--font-ui)}
+
+/* follow the viewer's system theme unless they picked one here (the toggle writes data-theme) */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --surface-0:#1E1E1B; --surface-1:#272724; --hairline:#3A3A35; --divider:#33332F; --selected:rgba(165,163,129,.18);
+    --ink:#F2F2EE; --ink-2:#C6C6BF; --ink-3:#84847C;
+    --signal:#A5A381; --signal-press:#C0BEA2; --signal-ink:#BFBDA0; --signal-light:#C0BEA2;
+    --signal-tint:rgba(165,163,129,.16); --signal-soft:rgba(165,163,129,.16);
+    --positive:#6FBE88; --caution:#E4BA6A; --critical:#E88585;
+    --positive-soft:rgba(111,190,136,.16); --caution-soft:rgba(228,186,106,.16); --critical-soft:rgba(232,133,133,.16);
+  }
+}
+[data-gl-app][hidden]{display:none!important}
+
+/* ---- entry: the two doors ---------------------------------------------------------------------------------------- */
+.ob-doors{display:flex;flex-direction:column;gap:10px;margin:0 0 20px}
+.ob-door{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:15px 16px;border-radius:14px;
+  border:1.5px solid var(--hairline);background:var(--surface-1);cursor:pointer;font:inherit;color:var(--ink);
+  transition:border-color var(--m-fast) var(--ease),box-shadow var(--m-fast) var(--ease),transform var(--m-fast) var(--ease)}
+.ob-door:hover{border-color:var(--signal-light);transform:translateY(-1px)}
+.ob-door:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.ob-door.primary{border-color:var(--signal);background:var(--signal-tint);box-shadow:0 0 0 3px var(--signal-soft)}
+.ob-door .ic{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;background:var(--surface-0);color:var(--signal-ink)}
+.ob-door.primary .ic{background:var(--au-ov-a);color:#fff}
+.ob-door .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ob-door .tx{flex:1;min-width:0}
+.ob-door .nm{display:block;font-weight:650;font-size:15.5px}
+.ob-door .sb{display:block;font-size:13px;color:var(--ink-2);margin-top:3px;line-height:1.4}
+.ob-door .go{flex:none;color:var(--ink-3)}
+.ob-door .go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2}
+.ob-door:hover .go{color:var(--signal-ink)}
+
+/* ---- sign-up: progress, fields, review ---------------------------------------------------------------------------- */
+.ob-steps{display:flex;align-items:center;gap:7px;margin:0 0 18px}
+.ob-steps i{height:4px;flex:1;border-radius:999px;background:var(--hairline);transition:background 260ms var(--ease)}
+.ob-steps i.on{background:var(--signal)}
+.ob-steps i.done{background:var(--signal-light)}
+.ob-stepn{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin:0 0 8px}
+.ob-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ob-grid .ob-f{min-width:0}
+.ob-f{margin:0 0 4px}
+.ob-note{font-size:12.5px;color:var(--ink-3);margin:7px 2px 0;line-height:1.45}
+.ob-row{display:flex;gap:10px;align-items:center;margin-top:18px}
+.ob-row .au-btn{margin:0}
+.ob-ghost{height:52px;padding:0 18px;border-radius:14px;border:1.5px solid var(--hairline);background:var(--surface-1);
+  color:var(--ink-2);font:inherit;font-size:15px;font-weight:650;cursor:pointer;flex:none}
+.ob-ghost:hover{color:var(--ink);border-color:var(--signal-light)}
+.ob-num{display:flex;align-items:center;gap:10px}
+.ob-num button{width:44px;height:52px;border-radius:13px;border:1.5px solid var(--hairline);background:var(--surface-1);
+  font:inherit;font-size:21px;font-weight:650;color:var(--ink-2);cursor:pointer;flex:none}
+.ob-num button:hover{border-color:var(--signal-light);color:var(--ink)}
+.ob-num .val{flex:1;text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ob-sum{border:1px solid var(--hairline);border-radius:14px;background:var(--surface-0);padding:4px 14px;margin:0 0 20px}
+.ob-sum div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--divider);font-size:13.5px}
+.ob-sum div:last-child{border-bottom:0}
+.ob-sum span{color:var(--ink-2)}
+.ob-sum b{color:var(--ink);font-weight:650;text-align:right}
+.ob-ok{width:58px;height:58px;border-radius:18px;background:var(--positive-soft);display:grid;place-items:center;margin-bottom:20px}
+.ob-ok svg{width:30px;height:30px;fill:none;stroke:var(--positive);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- top-right utilities on the gate ------------------------------------------------------------------------------ */
+.ob-utils{position:fixed;top:14px;right:16px;z-index:70;display:flex;gap:6px}
+.ob-utils button,#ap-utils button{min-width:34px;}
+.ob-utils button{height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--hairline);background:var(--surface-1);
+  color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.ob-utils button:hover{color:var(--ink);border-color:var(--signal-light)}
+body.app-on .ob-utils{display:none}
+#ap-utils{display:flex;gap:6px}
+
+/* ---- back-office shell -------------------------------------------------------------------------------------------- */
+#app{min-height:100vh;background:var(--surface-0);color:var(--ink);font-family:var(--font-ui)}
+.ap-top{display:flex;align-items:center;gap:12px;padding:0 20px;height:56px;background:#1F1F1C;color:#fff;position:sticky;top:0;z-index:20}
+.ap-top .wm{display:flex;align-items:baseline;gap:7px;font-size:15.5px}
+.ap-top .wm b{font-weight:750;letter-spacing:-.01em}
+.ap-top .wm span{color:rgba(255,255,255,.62);font-size:13.5px}
+.ap-top .scope{font-size:13px;color:rgba(255,255,255,.7);padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1)}
+.ap-top .sp{flex:1}
+.ap-top .who{font-size:13.5px;color:rgba(255,255,255,.88);margin-right:4px}
+.ap-top button{height:34px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:transparent;
+  color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ap-top button:hover{background:rgba(255,255,255,.1)}
+.ap-wrap{max-width:1000px;margin:0 auto;padding:24px 20px 60px}
+.ap-hello{font-size:26px;font-weight:750;letter-spacing:-.02em;margin:4px 0 4px}
+.ap-sub{color:var(--ink-2);font-size:14.5px;margin:0 0 22px}
+.ap-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.ap-card{background:var(--surface-1);border:1px solid var(--hairline);border-radius:16px;padding:18px}
+.ap-card.wide{grid-column:1/-1}
+.ap-card h2{margin:0 0 4px;font-size:16.5px;letter-spacing:-.01em}
+.ap-card p.m{color:var(--ink-2);font-size:13.5px;margin:0 0 12px;line-height:1.5}
+.ap-kpis{display:flex;gap:26px;flex-wrap:wrap;margin:2px 0 0}
+.ap-kpi b{display:block;font-size:27px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ap-kpi span{font-size:12.5px;color:var(--ink-2)}
+.ap-list{width:100%;border-collapse:collapse;font-size:13.5px}
+.ap-list th{text-align:left;font-size:12px;color:var(--ink-2);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--hairline)}
+.ap-list td{padding:9px 8px;border-bottom:1px solid var(--divider)}
+.ap-list tr:last-child td{border-bottom:0}
+.ap-list .nm{font-weight:650}
+.ap-check{list-style:none;margin:0;padding:0}
+.ap-check li{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--divider)}
+.ap-check li:last-child{border-bottom:0}
+.ap-check .bx{width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;border:1.5px solid var(--hairline);color:transparent}
+.ap-check li.done .bx{background:var(--positive);border-color:var(--positive);color:#fff}
+.ap-check .bx svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ap-check .tx{flex:1;min-width:0}
+.ap-check .tx b{display:block;font-size:14px;font-weight:650}
+.ap-check .tx span{font-size:12.5px;color:var(--ink-2)}
+.ap-check li.done .tx b{color:var(--ink-2);text-decoration:line-through}
+.ap-btn{height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--surface-1);
+  color:var(--ink);font:inherit;font-size:13.5px;font-weight:650;cursor:pointer}
+.ap-btn:hover{border-color:var(--signal-light)}
+.ap-btn.primary{background:var(--signal);border-color:var(--signal);color:#fff}
+.ap-btn.primary:hover{background:var(--signal-press)}
+.ap-trial{display:flex;align-items:center;gap:10px;background:var(--signal-tint);border:1px solid var(--signal-soft);
+  border-radius:14px;padding:12px 15px;margin:0 0 18px;font-size:13.5px;color:var(--ink)}
+.ap-trial b{font-weight:700}
+.ap-trial .sp{flex:1}
+.ap-foot{margin-top:26px;font-size:12.5px;color:var(--ink-3);line-height:1.6}
+.ap-foot code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--selected);padding:1px 5px;border-radius:5px}
+
+/* the demo controls live in the header on a wide screen and at the end of the page on a narrow one */
+.ap-demo{display:none;gap:6px;margin-top:18px}
+.ap-demo button{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--hairline);
+  background:var(--surface-1);color:var(--ink-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+
+@media (max-width:760px){
+  .ob-grid{grid-template-columns:1fr}
+  .ap-top{padding:0 12px;gap:8px}
+  .ap-top .who,.ap-top .scope,#ap-utils,#ap-sessions{display:none}
+  .ap-hello{font-size:22px}
+  .ob-utils{top:8px;right:8px}
+  .ap-demo{display:flex}
+  .ap-trial{flex-wrap:wrap}
+  .ap-trial .sp{flex:1 1 100%;order:3}
+  .ap-trial button{margin-left:auto}
+}
+
+/* Netlify-versie: rol achter het voorbeeldadres */
+.ob-rol{display:inline-block;font-size:11px;padding:0 6px;border-radius:999px;background:var(--signal-soft,rgba(125,123,87,.12));color:var(--ink-2);margin-left:2px}

@@ -1,0 +1,68 @@
+
+/* ===== Google Reservations (FEAT-009) ===== */
+.g-kruim{margin:0 0 4px;font-size:13px;color:var(--ink-3)}
+.g-kruim .btn-text{padding:0;min-height:0;font-size:13px}
+.g-status .pill{font-size:13px}
+.g-knoppen{gap:8px;flex-wrap:wrap}
+.g-url{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface-0);border:1px solid var(--hairline);border-radius:var(--r-input);padding:8px 8px 8px 12px;margin-top:6px}
+.g-url-tx{flex:1 1 220px;min-width:0;font-family:ui-monospace,monospace;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g-url-kn{display:flex;gap:6px;flex-wrap:wrap}
+.g-url-kn .btn-secondary{min-height:44px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.g-bereik{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px}
+.g-bereik .btn-text{min-height:44px}
+.g-ok{color:var(--positive);display:inline-flex;align-items:center;gap:6px}
+.g-ok svg,.g-fout svg{width:16px;height:16px;flex:none}
+.g-fout{color:var(--critical);display:inline-flex;align-items:flex-start;gap:6px}
+.g-h4{font-size:15px;margin:0 0 8px}
+.g-stappen{margin:0 0 12px;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.5}
+.g-niveau{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--divider)}
+.g-niveau:first-of-type{border-top:none}
+.g-niveau .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.g-niveau .tx span{font-size:13px;color:var(--ink-3);line-height:1.45}
+.g-nr{width:28px;height:28px;border-radius:50%;background:var(--surface-0);border:1px solid var(--hairline);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.g-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--ink-3);margin-top:8px}
+.g-klaar{margin-top:12px}
+.g-klaar .rowflex{gap:6px;flex-wrap:wrap;margin-top:6px}
+.g-chk{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;padding:3px 9px;border-radius:var(--r-pill);background:var(--surface-0);border:1px solid var(--hairline);color:var(--ink-3)}
+.g-chk.ok{color:var(--positive);border-color:transparent;background:var(--positive-soft)}
+.g-chk svg{width:13px;height:13px}
+.g-uit{margin-top:10px;padding:10px 12px;border-radius:var(--r-input);background:var(--surface-0);border:1px dashed var(--hairline)}
+.g-uit svg{width:14px;height:14px;vertical-align:-2px}
+.g-regel{padding:8px 0;border-top:1px solid var(--divider);gap:10px}
+.g-support{margin-top:12px}
+.g-support p{margin:4px 0 0;line-height:1.5}
+.g-uitzet{color:var(--critical)}
+.g-tabel-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.g-tabel{width:100%;border-collapse:collapse;font-size:13.5px;min-width:520px}
+.g-tabel th,.g-tabel td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--divider);white-space:nowrap}
+.g-tabel thead th{border-top:none;font-size:12px;color:var(--ink-3);font-weight:600}
+.g-tabel td.mono{font-variant-numeric:tabular-nums}
+.g-bars{height:120px;margin-top:8px}
+.g-test-label{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8A6013;background:var(--caution-soft);padding:4px 10px;border-radius:var(--r-pill)}
+.g-pre{background:var(--surface-0);border:1px solid var(--hairline);border-radius:var(--r-input);padding:10px 12px;font-family:ui-monospace,monospace;font-size:12px;line-height:1.5;max-height:320px;overflow:auto;white-space:pre;margin:8px 0 0}
+.g-check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;padding:4px 0}
+.g-check svg{width:15px;height:15px;flex:none;margin-top:2px}
+.g-check.ok{color:var(--positive)}
+.g-check.fout{color:var(--critical)}
+.g-ops{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.g-ops .btn-secondary,.g-ops .btn-primary{min-height:44px}
+.g-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px}
+.g-run{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--divider);font-size:13.5px;flex-wrap:wrap}
+/* publieke reserveringspagina */
+body.g-publiek-body{background:var(--surface-0)}
+body.g-publiek-body #app{display:block;height:auto;min-height:100vh;overflow:visible}
+.g-publiek{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 32px;box-sizing:border-box}
+.g-publiek-kaart{width:100%;max-width:440px;background:var(--surface-1);border:1px solid var(--hairline);border-radius:20px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.g-publiek-demo{max-width:440px;font-size:12.5px;color:var(--ink-3);text-align:center;margin:14px 0 0;line-height:1.5}
+.g-publiek-leeg{max-width:440px;text-align:center;padding:40px 16px}
+.g-publiek-leeg h1{font-size:22px;margin:0 0 10px}
+.g-publiek-leeg p{color:var(--ink-2);line-height:1.6}
+@media (max-width:480px){
+  .g-publiek{padding:0 0 24px}
+  .g-publiek-kaart{border-radius:0;border-left:none;border-right:none;max-width:none}
+  .g-publiek-demo{padding:0 16px}
+}
+#app a.btn-secondary,#app a.btn-primary{text-decoration:none}
+#app a.btn-secondary{color:var(--ink)}
+.g-h2{font-size:18px;margin:14px 0 0;font-weight:700}
+.g-testban{margin-bottom:14px}

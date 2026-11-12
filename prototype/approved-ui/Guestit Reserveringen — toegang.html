@@ -1,0 +1,1639 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guestit Reserveringen — toegang</title>
+<meta name="description" content="Aanmelden en inloggen voor Guestit Reserveringen — passwordless, met een eenmalige code.">
+<style>/* =====================================================================================================================
+   Guestit passwordless login — styles (extracted from the Guestit CMS prototype, 2026-10-21)
+   1. Tokens: the block below is a self-contained default (BTB olive). Your app sets its own values for these variables
+      AFTER this file (or on :root in your own stylesheet) — the login then follows your brand. Dark theme: html[data-theme="dark"].
+   2. The brand panel (.au-over) keeps a dark olive in both themes so white text stays ≥ 4.5:1 — change --au-ov-a/-b
+      to your brand's dark colour, never to a light one.
+   ===================================================================================================================== */
+:root{
+  --surface-0:#FAFAF8; --surface-1:#FFFFFF; --hairline:#E6E6E1; --divider:#EFEFEA; --selected:#F1F1EA;
+  --ink:#1F1F1C; --ink-2:#6F6F69; --ink-3:#A8A8A1;
+  --signal:#7D7B57; --signal-press:#646246; --signal-ink:#646246; --signal-light:#A5A381; --signal-tint:#F1F1EA; --signal-soft:rgba(125,123,87,.12);
+  --positive:#3E8E5A; --caution:#D9A441; --critical:#C84B4B;
+  --positive-soft:rgba(62,142,90,.12); --caution-soft:rgba(217,164,65,.16); --critical-soft:rgba(200,75,75,.12);
+  --r-pill:999px; --m-fast:120ms; --ease:cubic-bezier(.2,0,0,1);
+  --font-ui:'Inter','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',system-ui,sans-serif;
+}
+html[data-theme="dark"],[data-theme="dark"]{
+  --surface-0:#1E1E1B; --surface-1:#272724; --hairline:#3A3A35; --divider:#33332F; --selected:rgba(165,163,129,.18);
+  --ink:#F2F2EE; --ink-2:#C6C6BF; --ink-3:#84847C;
+  --signal:#A5A381; --signal-press:#C0BEA2; --signal-ink:#BFBDA0; --signal-light:#C0BEA2; --signal-tint:rgba(165,163,129,.16); --signal-soft:rgba(165,163,129,.16);
+  --positive:#6FBE88; --caution:#E4BA6A; --critical:#E88585; --positive-soft:rgba(111,190,136,.16); --caution-soft:rgba(228,186,106,.16); --critical-soft:rgba(232,133,133,.16);
+}
+#auth,.au,.gl-overlay,.gl-toast{font-family:var(--font-ui)}
+#auth *,#auth *::before,#auth *::after{box-sizing:border-box}
+/* small shared components the login uses (toggle, pill) — namespaced to the login/dialog so they never clash */
+.au .msw,.gl-sheet .msw{width:30px;height:17px;border-radius:999px;background:var(--ink-3);position:relative;flex:none;border:none;cursor:pointer;transition:background var(--m-fast) var(--ease);padding:0}
+.au .msw::after,.gl-sheet .msw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:transform var(--m-fast) var(--ease);box-shadow:0 1px 2.5px rgba(0,0,0,.35)}
+.au .msw.on,.gl-sheet .msw.on{background:var(--signal)}
+.au .msw.on::after,.gl-sheet .msw.on::after{transform:translateX(13px)}
+.au .pill,.gl-sheet .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--r-pill);font-size:12px;font-weight:600}
+.au .pill.pos,.gl-sheet .pill.pos{background:var(--positive-soft);color:var(--positive)}
+.au .pill.sig,.gl-sheet .pill.sig{background:var(--signal-soft);color:var(--signal-ink)}
+/* tenant brand on the card: logo (or monogram) + name, or a wide wordmark */
+.au-tenant{display:flex;align-items:center;gap:12px;margin-bottom:30px;color:var(--ink)}
+.au-tenant .au-tl{width:44px;height:44px;border-radius:12px;overflow:hidden;flex:none;border:1px solid var(--hairline);background:var(--surface-1);display:grid;place-items:center}
+.au-tenant .au-tl img{width:100%;height:100%;object-fit:contain;display:block}
+.au-tenant .au-mono{font-size:20px;font-weight:750;color:var(--signal-ink)}
+.au-tenant b{font-size:19px;letter-spacing:-.01em}
+.au-tenant.wide{margin-bottom:26px}
+.au-wm{height:64px;width:auto;max-width:260px;object-fit:contain;display:block}
+html[data-theme="dark"] .au-wm{background:#fff;border-radius:6px;padding:2px 6px}
+.au-powered{margin-top:18px;text-align:center;font-size:12px;color:var(--ink-3)}
+/* built-in toast and dialog (used when the host passes no toast/sheet) */
+.gl-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);background:#1F1F1C;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity 160ms var(--ease),transform 200ms var(--ease);z-index:200}
+.gl-toast.show{opacity:1;transform:translate(-50%,0)}
+.gl-overlay{position:fixed;inset:0;background:rgba(31,31,28,.42);display:none;align-items:center;justify-content:center;padding:20px;z-index:150}
+.gl-overlay.show{display:flex}
+.gl-sheet{background:var(--surface-1);border:1px solid var(--hairline);border-radius:16px;width:100%;max-width:560px;max-height:85vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.18);color:var(--ink)}
+.gl-pad{padding:22px}
+.gl-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.gl-h2{font-size:19px;margin:4px 0 6px;letter-spacing:-.01em}
+.gl-sub{font-size:13.5px;color:var(--ink-2);margin:0 0 14px;line-height:1.5}
+.gl-muted{font-size:12.5px;color:var(--ink-3)}
+.gl-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.gl-tbl th,.gl-tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--hairline);vertical-align:top}
+.gl-tbl th{font-size:12px;color:var(--ink-2);font-weight:600}
+.gl-sim{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--selected);font-size:13px;color:var(--ink-2)}
+.gl-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.gl-btn{height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--hairline);background:var(--surface-1);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.gl-btn.primary{background:var(--signal);border-color:var(--signal);color:#fff}
+.gl-sheet .au-field{margin-top:4px}
+/* ---- the sign-in screen (unchanged from the prototype) ---- */
+:root{--au-ov-a:#6B6A4C;--au-ov-b:#4B4A35;--au-ink-on:#FFFFFF;--au-ink-on-2:rgba(255,255,255,.82);--au-food:#E9D9B4;--au-food-2:#C9A86A;--au-leaf:#A5A381;
+ --au-ease:cubic-bezier(.65,0,.2,1);--au-slide:720ms;--au-btn-bg:var(--signal-press);--au-btn-ink:#FFFFFF}
+/* dark theme: --signal-press is light there, so the button text turns dark (≈ 8.7:1) */
+[data-theme="dark"]{--au-btn-bg:var(--signal-press);--au-btn-ink:#1F1F1C}   /* re-resolved here: on :root the var would keep the light value */
+body.au-on{overflow:hidden}
+body.au-on #app{display:none}
+#auth[hidden]{display:none}
+.au{position:fixed;inset:0;z-index:50;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 20px;
+ background:radial-gradient(1200px 700px at 12% 8%,var(--signal-tint),transparent 60%),radial-gradient(900px 600px at 95% 100%,var(--signal-soft),transparent 60%),var(--surface-0);color:var(--ink)}
+.au-bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.au-ring{position:absolute;border-radius:50%;border:44px solid var(--signal-soft);opacity:.9}
+.au-ring.r1{width:520px;height:520px;top:-210px;left:-160px;animation:auSpin 70s linear infinite}
+.au-ring.r2{width:680px;height:680px;bottom:-330px;right:-220px;border-width:58px;border-color:color-mix(in srgb,var(--signal) 9%,transparent);animation:auSpin 90s linear infinite reverse}
+.au-ring.r1::after,.au-ring.r2::after{content:"";position:absolute;top:8%;left:62%;width:26px;height:26px;border-radius:50%;background:var(--signal-light);opacity:.55}
+.au-dish{position:absolute;width:120px;height:120px;border-radius:50%;border:2px dashed color-mix(in srgb,var(--signal) 22%,transparent);opacity:.7}
+.au-dish.d1{top:14%;right:12%;animation:auFloat 9s ease-in-out infinite}
+.au-dish.d2{bottom:12%;left:9%;width:76px;height:76px;animation:auFloat 11s ease-in-out infinite reverse}
+@keyframes auSpin{to{transform:rotate(360deg)}}
+@keyframes auFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+
+.au-card{position:relative;z-index:1;width:min(980px,100%);min-height:600px;display:grid;grid-template-columns:1fr 1fr;background:var(--surface-1);
+ border-radius:26px;box-shadow:0 1px 0 var(--hairline),0 40px 90px -30px rgba(31,31,28,.35),0 12px 30px -18px rgba(31,31,28,.22);overflow:hidden;
+ transition:opacity 420ms var(--ease),transform 420ms var(--ease)}
+.au.done .au-card{opacity:0;transform:scale(.97) translateY(6px)}
+.au-pane{position:relative;padding:52px 56px 44px;display:flex;flex-direction:column;justify-content:center;min-width:0;
+ transition:opacity 420ms var(--ease) 180ms,transform 520ms var(--au-ease) 120ms}
+.au-pane-a{grid-column:1;grid-row:1}
+.au-pane-b{grid-column:2;grid-row:1}
+.au[data-side="a"] .au-pane-b,.au[data-side="b"] .au-pane-a{opacity:0;transform:translateX(0);pointer-events:none;transition-delay:0ms}
+.au[data-side="a"] .au-pane-a,.au[data-side="b"] .au-pane-b{opacity:1}
+.au-inner{width:100%;max-width:372px;margin:0 auto}
+
+/* brand panel */
+.au-over{position:absolute;top:0;bottom:0;left:50%;width:50%;z-index:3;color:var(--au-ink-on);overflow:hidden;
+ background:radial-gradient(420px 320px at 80% 0%,rgba(255,255,255,.14),transparent 70%),linear-gradient(155deg,var(--au-ov-a),var(--au-ov-b));
+ transition:transform var(--au-slide) var(--au-ease),border-radius var(--au-slide) var(--au-ease);border-radius:120px 0 0 120px/50% 0 0 50%}
+.au[data-side="b"] .au-over{transform:translateX(-100%);border-radius:0 120px 120px 0/0 50% 50% 0}
+.au.intro .au-over{animation:auIntro 1050ms var(--au-ease) both}
+.au.intro .au-pane-a{animation:auRise 700ms var(--ease) 250ms both}
+@keyframes auIntro{0%{transform:translateX(100%);border-radius:0}55%{border-radius:120px 0 0 120px/50% 0 0 50%}100%{transform:translateX(0);border-radius:120px 0 0 120px/50% 0 0 50%}}
+@keyframes auRise{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
+.au-over-in{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:44px 48px 40px}
+.au-ov-copy{max-width:340px;min-height:132px}
+.au-ov-k{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--au-ink-on-2)}
+.au-ov-h{font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-.02em;margin:10px 0 10px;color:var(--au-ink-on)}
+.au-ov-p{font-size:15px;line-height:1.55;color:var(--au-ink-on-2);margin:0}
+/* copy swap: movement only — an opacity animation here could stay stuck near 0 on some compositors (text invisible) */
+.au-ov-copy.swap{animation:auSwap 520ms var(--ease) both}
+@keyframes auSwap{0%{transform:translateY(10px)}100%{transform:none}}
+.au-chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.au-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.14);color:var(--au-ink-on)}
+.au-chip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* illustration: a plate under a cloche — the cloche opens a little further with every step */
+.au-scene{width:min(330px,100%);height:auto;margin-bottom:22px;overflow:visible}
+.au-scene .shadow{fill:rgba(0,0,0,.18)}
+.au-scene .plate{fill:#fff}
+.au-scene .plate-rim{fill:none;stroke:rgba(31,31,28,.10);stroke-width:2}
+.au-scene .food{fill:var(--au-food)}
+.au-scene .food-2{fill:var(--au-food-2)}
+.au-scene .leaf{fill:var(--au-leaf)}
+.au-scene .steam path{fill:none;stroke:rgba(255,255,255,.85);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:46;stroke-dashoffset:46;opacity:0}
+.au-scene .cloche{transform-box:view-box;transform-origin:170px 186px;transition:transform 900ms var(--au-ease)}
+.au-scene .dome{fill:#fff}
+.au-scene .dome-shade{fill:rgba(31,31,28,.08)}
+.au-scene .dome-hi{fill:none;stroke:rgba(255,255,255,.95);stroke-width:5;stroke-linecap:round}
+.au-scene .knob{fill:#fff}
+.au-scene .glass{fill:rgba(255,255,255,.18);stroke:rgba(255,255,255,.85);stroke-width:2.2}
+.au-scene .wine{fill:var(--au-food-2);opacity:.9}
+.au-scene .cut{fill:rgba(255,255,255,.85)}
+.au-scene .spark{fill:#fff;opacity:0;transform-box:fill-box;transform-origin:center}
+.au-scene .check{fill:none;stroke:var(--au-ov-b);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40}
+.au-scene .badge{fill:#fff;opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.6)}
+.au[data-step="email"] .cloche{animation:auBreathe 4.8s ease-in-out infinite}
+.au[data-step="code"] .cloche,.au[data-step="link"] .cloche{transform:translate(-6px,-14px) rotate(-7deg)}
+.au[data-step="code"] .steam path,.au[data-step="link"] .steam path{animation:auSteam 3.2s ease-in-out infinite}
+.au[data-step="scope"] .cloche,.au[data-step="done"] .cloche{transform:translate(-6px,-84px) rotate(-6deg)}
+.au[data-step="scope"] .steam path,.au[data-step="done"] .steam path{animation:auSteam 2.6s ease-in-out infinite}
+.au-scene .steam path:nth-child(2){animation-delay:.6s!important}
+.au-scene .steam path:nth-child(3){animation-delay:1.2s!important}
+.au[data-step="scope"] .spark,.au[data-step="done"] .spark{animation:auSpark 2.4s ease-in-out infinite}
+.au-scene .spark.s2{animation-delay:.8s!important}
+.au-scene .spark.s3{animation-delay:1.5s!important}
+.au[data-step="scope"] .badge,.au[data-step="done"] .badge{opacity:1;transform:scale(1);transition:opacity 400ms 500ms,transform 500ms cubic-bezier(.3,1.6,.5,1) 500ms}
+.au[data-step="scope"] .check,.au[data-step="done"] .check{stroke-dashoffset:0;transition:stroke-dashoffset 500ms var(--ease) 850ms}
+@keyframes auBreathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px) rotate(-1.5deg)}}
+@keyframes auSteam{0%{stroke-dashoffset:46;opacity:0;transform:translateY(6px)}30%{opacity:.9}100%{stroke-dashoffset:-46;opacity:0;transform:translateY(-12px)}}
+@keyframes auSpark{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+
+/* form side */
+.au-brand{display:flex;align-items:center;gap:10px;margin-bottom:34px;color:var(--ink)}
+.au-logo{width:38px;height:38px;border-radius:11px;background:var(--au-ov-a);display:grid;place-items:center}
+.au-logo svg{width:32px;height:32px;fill:#fff}
+.au-brand b{font-size:18px;letter-spacing:-.01em}
+.au-brand span{font-size:12px;color:var(--ink-2);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-left:2px}
+.au-h1{font-size:32px;line-height:1.12;letter-spacing:-.025em;font-weight:750;margin:0 0 10px;color:var(--ink)}
+.au-lead{font-size:15px;line-height:1.55;color:var(--ink-2);margin:0 0 26px}
+.au-lead b{color:var(--ink);font-weight:650}
+.au-label{display:block;font-size:13.5px;font-weight:650;color:var(--ink);margin:0 0 7px}
+.au-field{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-radius:14px;background:var(--surface-0);border:1.5px solid var(--hairline);
+ transition:border-color 160ms var(--ease),box-shadow 160ms var(--ease),background 160ms var(--ease)}
+.au-field:focus-within{border-color:var(--signal);background:var(--surface-1);box-shadow:0 0 0 4px var(--signal-soft)}
+.au-field.err{border-color:var(--critical);box-shadow:0 0 0 4px var(--critical-soft)}
+.au-field svg{width:19px;height:19px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.8}
+.au-field input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:var(--ink)}
+.au-field input::placeholder{color:var(--ink-3)}
+.au-err{min-height:20px;margin:7px 2px 0;font-size:13.5px;line-height:1.4;color:var(--critical);font-weight:550}
+.au-remember{display:flex;align-items:flex-start;gap:12px;margin:10px 0 24px;cursor:pointer}
+.au-remember .msw{margin-top:2px}
+.au-rem-t{font-size:14px;font-weight:600;color:var(--ink)}
+.au-rem-s{font-size:13px;color:var(--ink-2);margin-top:1px}
+.au-btn{width:100%;height:52px;border:0;border-radius:14px;background:var(--au-btn-bg);color:var(--au-btn-ink);font:inherit;font-size:15.5px;font-weight:650;
+ display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 10px 22px -12px var(--au-btn-bg);
+ transition:transform 140ms var(--ease),box-shadow 160ms var(--ease),background 160ms var(--ease),opacity 160ms}
+.au-btn:hover{background:color-mix(in srgb,var(--au-btn-bg) 88%,var(--au-btn-ink))}
+.au-btn:active{transform:translateY(1px) scale(.995)}
+.au-btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.au-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform 200ms var(--ease)}
+.au-btn:hover svg{transform:translateX(3px)}
+.au-btn.busy svg{display:none}
+.au-btn.busy::after{content:"";width:16px;height:16px;border-radius:50%;border:2.2px solid color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;animation:auSpin .8s linear infinite}
+.au-trust{display:flex;gap:9px;align-items:flex-start;margin:22px 0 0;font-size:13px;line-height:1.45;color:var(--ink-2)}
+.au-trust svg{width:17px;height:17px;flex:none;margin-top:1px;fill:none;stroke:var(--signal-ink);stroke-width:1.9}
+.au-back{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:36px;padding:0 10px 0 4px;margin:-6px 0 22px -4px;border:0;background:none;border-radius:10px;
+ color:var(--ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.au-back:hover{color:var(--ink);background:var(--surface-0)}
+.au-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.au-mailicon{width:58px;height:58px;border-radius:18px;background:var(--signal-tint);display:grid;place-items:center;margin-bottom:20px}
+.au-mailicon svg{width:34px;height:34px;overflow:visible}
+.au-mailicon .env{fill:none;stroke:var(--signal-ink);stroke-width:2;stroke-linejoin:round}
+.au-mailicon .letter{fill:var(--surface-1);stroke:var(--signal-ink);stroke-width:1.6;animation:auLetter 1.1s var(--au-ease) .35s both}
+@keyframes auLetter{0%{transform:translateY(8px);opacity:0}100%{transform:translateY(-3px);opacity:1}}
+.au-otp{display:flex;gap:8px;align-items:center;margin:4px 0 0}
+.au-otp input{width:100%;min-width:0;max-width:54px;height:62px;flex:1;text-align:center;font:inherit;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink);
+ border-radius:14px;border:1.5px solid var(--hairline);background:var(--surface-0);outline:0;caret-color:var(--signal);
+ transition:border-color 140ms var(--ease),box-shadow 140ms var(--ease),background 140ms var(--ease),transform 140ms var(--ease)}
+.au-otp input:focus{border-color:var(--signal);background:var(--surface-1);box-shadow:0 0 0 4px var(--signal-soft)}
+.au-otp input.fill{border-color:var(--signal-light);background:var(--signal-tint)}
+.au-otp input:disabled{opacity:.5}
+.au-otp .sep{width:10px;height:2px;border-radius:2px;background:var(--ink-3);flex:none}
+.au-otp.err input{border-color:var(--critical);background:var(--critical-soft)}
+.au-otp.shake{animation:auShake 420ms cubic-bezier(.36,.07,.19,.97)}
+.au-otp.ok input{border-color:var(--positive);background:var(--positive-soft)}
+@keyframes auShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+.au-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:2px 0 22px;font-size:13.5px;color:var(--ink-2)}
+.au-meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+.au-link{border:0;background:none;padding:0;font:inherit;font-weight:650;color:var(--signal-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.au-link[disabled]{color:var(--ink-3);text-decoration:none;cursor:default;font-weight:500}
+.au-hint{font-size:13px;line-height:1.5;color:var(--ink-2);margin:18px 0 0}
+.au-req{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 24px;padding:14px 16px;border-radius:14px;background:var(--surface-0);border:1px solid var(--hairline);font-size:14px}
+.au-req dt{color:var(--ink-2)}
+.au-req dd{margin:0;color:var(--ink);font-weight:600}
+.au-notice{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;margin:0 0 20px;font-size:13.5px;line-height:1.45;background:var(--signal-tint);color:var(--ink)}
+.au-notice.warn{background:var(--caution-soft)}
+.au-notice svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;margin-top:1px}
+.au-scopes{display:flex;flex-direction:column;gap:8px;margin:0 0 22px;max-height:300px;overflow:auto;padding:2px}
+.au-scope{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;min-height:60px;border-radius:14px;border:1.5px solid var(--hairline);background:var(--surface-1);
+ font:inherit;color:var(--ink);cursor:pointer;transition:border-color 140ms var(--ease),background 140ms var(--ease),box-shadow 140ms var(--ease)}
+.au-scope:hover{border-color:var(--signal-light)}
+.au-scope[aria-checked="true"]{border-color:var(--signal);background:var(--signal-tint);box-shadow:0 0 0 3px var(--signal-soft)}
+.au-scope .ic{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;background:var(--surface-0);color:var(--signal-ink)}
+.au-scope[aria-checked="true"] .ic{background:var(--au-ov-a);color:#fff}
+.au-scope .ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9}
+.au-scope .tx{flex:1;min-width:0}
+.au-scope .nm{font-weight:650;font-size:15px}
+.au-scope .sb{font-size:13px;color:var(--ink-2);margin-top:1px}
+.au-scope .last{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-0);color:var(--signal-ink);border:1px solid var(--hairline);white-space:nowrap}
+.au-foot{position:relative;z-index:1;font-size:12.5px;color:var(--ink-3);text-align:center}
+.au-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* demo mailbox (simulation — not part of the product) */
+.au-mail{position:fixed;right:20px;bottom:20px;z-index:60;width:min(360px,calc(100vw - 40px));background:var(--surface-1);border:1px solid var(--hairline);border-radius:18px;
+ box-shadow:0 24px 60px -20px rgba(31,31,28,.4);overflow:hidden;animation:auMailIn 520ms var(--au-ease)}
+.au-mail.min{width:auto}
+/* Wide screens reserve room for the open demo mailbox so it never covers the card; narrower screens start with it collapsed. */
+@media (min-width:1400px){.au.has-mail{padding-right:400px}.au.has-mail .au-foot{margin-right:0}}
+@keyframes auMailIn{0%{opacity:0;transform:translateY(24px) scale(.98)}100%{opacity:1;transform:none}}
+.au-mail header{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--hairline);font-size:13px;font-weight:650}
+.au-mail header .pill{font-size:11px}
+.au-mail header button{margin-left:auto;width:32px;height:32px;border:0;border-radius:9px;background:none;color:var(--ink-2);cursor:pointer;display:grid;place-items:center}
+.au-mail header button:hover{background:var(--surface-0)}
+.au-mail header svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.au-mail .bd{padding:14px 16px 16px;font-size:13.5px;line-height:1.5;color:var(--ink-2);max-height:min(62vh,520px);overflow:auto}
+.au-mail .from{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.au-mail .subj{font-size:15px;font-weight:700;color:var(--ink);margin:4px 0 10px}
+.au-mail .code{font-size:30px;letter-spacing:.18em;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums;margin:2px 0 10px;user-select:all}
+.au-mail .mbtn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:11px;border:0;background:var(--au-btn-bg);color:var(--au-btn-ink);font:inherit;font-weight:650;cursor:pointer;margin:2px 0 12px}
+.au-mail .small{font-size:12.5px;color:var(--ink-2)}
+.au-mail-peek{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--hairline);background:var(--signal-tint);padding:10px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.au-mail .demo-ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.au-mail .demo-ex button{border:1px solid var(--hairline);background:var(--surface-0);border-radius:999px;padding:6px 10px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer;min-height:32px}
+
+[data-gl-app].au-enter,#app.au-enter{animation:auAppIn 520ms var(--ease)}
+@keyframes auAppIn{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+
+@media (max-width:760px){
+ .au{justify-content:flex-start;padding:16px 12px}
+ .au-card{grid-template-columns:1fr;min-height:0;border-radius:22px}
+ .au-over{position:relative;top:auto;bottom:auto;left:0;width:100%;transform:none!important;border-radius:0!important;grid-row:1;height:auto}
+ .au-over-in{position:relative;padding:18px 20px 14px}
+ .au-scene{width:200px;margin-bottom:0}
+ .au-ov-copy{display:none}   /* the form carries the message on small screens; the band is the brand moment */
+ .au-pane{grid-column:1;grid-row:2;padding:28px 22px 26px}
+ .au[data-side="a"] .au-pane-b,.au[data-side="b"] .au-pane-a{display:none}
+ .au-h1{font-size:27px}
+ .au-otp{gap:6px}.au-otp input{height:56px;font-size:23px}
+ .au-ring{display:none}
+}
+/* Reduced motion: the panel still moves (it is the answer to the user's own action), shorter and without the
+   ambient loops (rings, floating dishes, steam, sparkles, breathing cloche, intro). */
+@media (prefers-reduced-motion:reduce){
+ .au{--au-slide:380ms}
+ .au-ring,.au-dish,.au-scene .cloche,.au-scene .steam path,.au-scene .spark,.au-mailicon .letter,.au-ov-copy.swap,.au-mail,[data-gl-app].au-enter,#app.au-enter,.au.intro .au-over,.au.intro .au-pane-a{animation:none!important}
+ /* the global prototype rule (* {transition:none!important}) would also stop the slide; restore it here */
+ .au .au-over{transition:transform var(--au-slide) var(--au-ease),border-radius var(--au-slide) var(--au-ease)!important}
+ .au .au-pane{transition:opacity 260ms var(--ease)!important}
+ .au .au-scene .cloche{transition:transform 380ms var(--au-ease)!important}
+}
+</style>
+<style>/* =====================================================================================================================
+   Guestit Reservations — access environment
+   Styles for the parts this page adds on top of guestit-login.css: the entry screen, the prospect sign-up and the
+   signed-in back-office shell. Everything reuses the login's tokens, so one brand change moves all of it.
+   ===================================================================================================================== */
+html,body{margin:0;padding:0}
+body{background:var(--surface-0);color:var(--ink);font-family:var(--font-ui)}
+#onb *,#onb *::before,#onb *::after{box-sizing:border-box}
+#onb{font-family:var(--font-ui)}
+
+/* follow the viewer's system theme unless they picked one here (the toggle writes data-theme) */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --surface-0:#1E1E1B; --surface-1:#272724; --hairline:#3A3A35; --divider:#33332F; --selected:rgba(165,163,129,.18);
+    --ink:#F2F2EE; --ink-2:#C6C6BF; --ink-3:#84847C;
+    --signal:#A5A381; --signal-press:#C0BEA2; --signal-ink:#BFBDA0; --signal-light:#C0BEA2;
+    --signal-tint:rgba(165,163,129,.16); --signal-soft:rgba(165,163,129,.16);
+    --positive:#6FBE88; --caution:#E4BA6A; --critical:#E88585;
+    --positive-soft:rgba(111,190,136,.16); --caution-soft:rgba(228,186,106,.16); --critical-soft:rgba(232,133,133,.16);
+  }
+}
+[data-gl-app][hidden]{display:none!important}
+
+/* ---- entry: the two doors ---------------------------------------------------------------------------------------- */
+.ob-doors{display:flex;flex-direction:column;gap:10px;margin:0 0 20px}
+.ob-door{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:15px 16px;border-radius:14px;
+  border:1.5px solid var(--hairline);background:var(--surface-1);cursor:pointer;font:inherit;color:var(--ink);
+  transition:border-color var(--m-fast) var(--ease),box-shadow var(--m-fast) var(--ease),transform var(--m-fast) var(--ease)}
+.ob-door:hover{border-color:var(--signal-light);transform:translateY(-1px)}
+.ob-door:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.ob-door.primary{border-color:var(--signal);background:var(--signal-tint);box-shadow:0 0 0 3px var(--signal-soft)}
+.ob-door .ic{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;background:var(--surface-0);color:var(--signal-ink)}
+.ob-door.primary .ic{background:var(--au-ov-a);color:#fff}
+.ob-door .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ob-door .tx{flex:1;min-width:0}
+.ob-door .nm{display:block;font-weight:650;font-size:15.5px}
+.ob-door .sb{display:block;font-size:13px;color:var(--ink-2);margin-top:3px;line-height:1.4}
+.ob-door .go{flex:none;color:var(--ink-3)}
+.ob-door .go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2}
+.ob-door:hover .go{color:var(--signal-ink)}
+
+/* ---- sign-up: progress, fields, review ---------------------------------------------------------------------------- */
+.ob-steps{display:flex;align-items:center;gap:7px;margin:0 0 18px}
+.ob-steps i{height:4px;flex:1;border-radius:999px;background:var(--hairline);transition:background 260ms var(--ease)}
+.ob-steps i.on{background:var(--signal)}
+.ob-steps i.done{background:var(--signal-light)}
+.ob-stepn{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);margin:0 0 8px}
+.ob-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ob-grid .ob-f{min-width:0}
+.ob-f{margin:0 0 4px}
+.ob-note{font-size:12.5px;color:var(--ink-3);margin:7px 2px 0;line-height:1.45}
+.ob-row{display:flex;gap:10px;align-items:center;margin-top:18px}
+.ob-row .au-btn{margin:0}
+.ob-ghost{height:52px;padding:0 18px;border-radius:14px;border:1.5px solid var(--hairline);background:var(--surface-1);
+  color:var(--ink-2);font:inherit;font-size:15px;font-weight:650;cursor:pointer;flex:none}
+.ob-ghost:hover{color:var(--ink);border-color:var(--signal-light)}
+.ob-num{display:flex;align-items:center;gap:10px}
+.ob-num button{width:44px;height:52px;border-radius:13px;border:1.5px solid var(--hairline);background:var(--surface-1);
+  font:inherit;font-size:21px;font-weight:650;color:var(--ink-2);cursor:pointer;flex:none}
+.ob-num button:hover{border-color:var(--signal-light);color:var(--ink)}
+.ob-num .val{flex:1;text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ob-sum{border:1px solid var(--hairline);border-radius:14px;background:var(--surface-0);padding:4px 14px;margin:0 0 20px}
+.ob-sum div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--divider);font-size:13.5px}
+.ob-sum div:last-child{border-bottom:0}
+.ob-sum span{color:var(--ink-2)}
+.ob-sum b{color:var(--ink);font-weight:650;text-align:right}
+.ob-ok{width:58px;height:58px;border-radius:18px;background:var(--positive-soft);display:grid;place-items:center;margin-bottom:20px}
+.ob-ok svg{width:30px;height:30px;fill:none;stroke:var(--positive);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- top-right utilities on the gate ------------------------------------------------------------------------------ */
+.ob-utils{position:fixed;top:14px;right:16px;z-index:70;display:flex;gap:6px}
+.ob-utils button,#ap-utils button{min-width:34px;}
+.ob-utils button{height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--hairline);background:var(--surface-1);
+  color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.ob-utils button:hover{color:var(--ink);border-color:var(--signal-light)}
+body.app-on .ob-utils{display:none}
+#ap-utils{display:flex;gap:6px}
+
+/* ---- back-office shell -------------------------------------------------------------------------------------------- */
+#app{min-height:100vh;background:var(--surface-0);color:var(--ink);font-family:var(--font-ui)}
+.ap-top{display:flex;align-items:center;gap:12px;padding:0 20px;height:56px;background:#1F1F1C;color:#fff;position:sticky;top:0;z-index:20}
+.ap-top .wm{display:flex;align-items:baseline;gap:7px;font-size:15.5px}
+.ap-top .wm b{font-weight:750;letter-spacing:-.01em}
+.ap-top .wm span{color:rgba(255,255,255,.62);font-size:13.5px}
+.ap-top .scope{font-size:13px;color:rgba(255,255,255,.7);padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.1)}
+.ap-top .sp{flex:1}
+.ap-top .who{font-size:13.5px;color:rgba(255,255,255,.88);margin-right:4px}
+.ap-top button{height:34px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:transparent;
+  color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ap-top button:hover{background:rgba(255,255,255,.1)}
+.ap-wrap{max-width:1000px;margin:0 auto;padding:24px 20px 60px}
+.ap-hello{font-size:26px;font-weight:750;letter-spacing:-.02em;margin:4px 0 4px}
+.ap-sub{color:var(--ink-2);font-size:14.5px;margin:0 0 22px}
+.ap-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}
+.ap-card{background:var(--surface-1);border:1px solid var(--hairline);border-radius:16px;padding:18px}
+.ap-card.wide{grid-column:1/-1}
+.ap-card h2{margin:0 0 4px;font-size:16.5px;letter-spacing:-.01em}
+.ap-card p.m{color:var(--ink-2);font-size:13.5px;margin:0 0 12px;line-height:1.5}
+.ap-kpis{display:flex;gap:26px;flex-wrap:wrap;margin:2px 0 0}
+.ap-kpi b{display:block;font-size:27px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ap-kpi span{font-size:12.5px;color:var(--ink-2)}
+.ap-list{width:100%;border-collapse:collapse;font-size:13.5px}
+.ap-list th{text-align:left;font-size:12px;color:var(--ink-2);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--hairline)}
+.ap-list td{padding:9px 8px;border-bottom:1px solid var(--divider)}
+.ap-list tr:last-child td{border-bottom:0}
+.ap-list .nm{font-weight:650}
+.ap-check{list-style:none;margin:0;padding:0}
+.ap-check li{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--divider)}
+.ap-check li:last-child{border-bottom:0}
+.ap-check .bx{width:24px;height:24px;border-radius:8px;flex:none;display:grid;place-items:center;border:1.5px solid var(--hairline);color:transparent}
+.ap-check li.done .bx{background:var(--positive);border-color:var(--positive);color:#fff}
+.ap-check .bx svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ap-check .tx{flex:1;min-width:0}
+.ap-check .tx b{display:block;font-size:14px;font-weight:650}
+.ap-check .tx span{font-size:12.5px;color:var(--ink-2)}
+.ap-check li.done .tx b{color:var(--ink-2);text-decoration:line-through}
+.ap-btn{height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--hairline);background:var(--surface-1);
+  color:var(--ink);font:inherit;font-size:13.5px;font-weight:650;cursor:pointer}
+.ap-btn:hover{border-color:var(--signal-light)}
+.ap-btn.primary{background:var(--signal);border-color:var(--signal);color:#fff}
+.ap-btn.primary:hover{background:var(--signal-press)}
+.ap-trial{display:flex;align-items:center;gap:10px;background:var(--signal-tint);border:1px solid var(--signal-soft);
+  border-radius:14px;padding:12px 15px;margin:0 0 18px;font-size:13.5px;color:var(--ink)}
+.ap-trial b{font-weight:700}
+.ap-trial .sp{flex:1}
+.ap-foot{margin-top:26px;font-size:12.5px;color:var(--ink-3);line-height:1.6}
+.ap-foot code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:var(--selected);padding:1px 5px;border-radius:5px}
+
+/* the demo controls live in the header on a wide screen and at the end of the page on a narrow one */
+.ap-demo{display:none;gap:6px;margin-top:18px}
+.ap-demo button{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--hairline);
+  background:var(--surface-1);color:var(--ink-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+
+@media (max-width:760px){
+  .ob-grid{grid-template-columns:1fr}
+  .ap-top{padding:0 12px;gap:8px}
+  .ap-top .who,.ap-top .scope,#ap-utils,#ap-sessions{display:none}
+  .ap-hello{font-size:22px}
+  .ob-utils{top:8px;right:8px}
+  .ap-demo{display:flex}
+  .ap-trial{flex-wrap:wrap}
+  .ap-trial .sp{flex:1 1 100%;order:3}
+  .ap-trial button{margin-left:auto}
+}
+</style>
+</head>
+<body>
+
+<!-- 1. the gate: guestit-login.js mounts the sign-in here and hides the app until a session exists -->
+<div id="auth" hidden></div>
+
+<!-- 2. the entry screen and the prospect sign-up, drawn with the gate's own classes -->
+<div id="onb" hidden></div>
+
+<!-- 3. utilities that belong to the demo, not to the product -->
+<div class="ob-utils" id="ob-utils"></div>
+
+<!-- 4. the reservation back-office: hidden while signed out -->
+<div id="app" data-gl-app hidden>
+  <header class="ap-top">
+    <span class="wm"><b>Guestit</b><span>Reserveringen</span></span>
+    <span class="scope" id="ap-scope"></span>
+    <span class="sp"></span>
+    <span class="who" id="ap-who"></span>
+    <span id="ap-utils"></span>
+    <button type="button" data-ap="sessions" id="ap-sessions">Actieve sessies</button>
+    <button type="button" data-ap="signout" id="ap-signout" data-testid="signout">Uitloggen</button>
+  </header>
+  <div class="ap-wrap" id="ap-body"></div>
+</div>
+
+<script>/* =====================================================================================================================
+   Guestit passwordless login — standalone module (ADR-07, extracted from the Guestit CMS prototype on 2026-10-21)
+   E-mail → one e-mail with a 6-digit code AND a sign-in link → (scope chooser) → your app. No passwords.
+
+   What you get (window.GuestitLogin):
+     init(options)            mount the gate: the app stays hidden until a session exists (resume or sign-in)
+     signOut(everywhere)      end this session (or all of the user's sessions) and show the gate again
+     current()                the current session or null · sessions() the user's live sessions · revoke(sid)
+     stepUp(label, cb)        re-authentication with a fresh code (≤ 10 min) before a sensitive action
+     openLink(token)          the confirm page of a sign-in link (GET shows, the button consumes — scanner-safe)
+     sessionsSheet()          the "active sessions" dialog · setClock(iso|ms) / setClockSkew(ms) for tests
+     server                   the API surface (request/verify/linkInfo/confirmLink/reportLink/resume/…) — the default
+                              is an in-page SIMULATION (localStorage); pass options.server to bind your real backend
+                              (SERVER_CONTRACT.md). The UI never changes between the two.
+   Host adapter = options (see README.md): directory, scopes, brand, strings, onSignedIn, onSignedOut, onAudit, demo.
+   Security notes: codes and link tokens are kept only as salted hashes; the hash here is a NON-cryptographic stand-in
+   for the simulation — a real backend uses HMAC-SHA-256 and httpOnly cookies (ADR-07 § Security rules).
+   ===================================================================================================================== */
+(function(){
+'use strict';
+const CFG={codeTtl:10*60e3,linkTtl:15*60e3,maxAttempts:5,resendAfter:30e3,perEmail:{n:5,win:15*60e3},perClient:{n:20,win:15*60e3},idle:7*864e5,absolute:30*864e5,sendDelay:220,stepUpTtl:10*60e3};
+const EMAIL_RX=/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i;
+/* ---------- strings (NL default; override any key through options.strings) ---------- */
+const STR_NL={
+ greetingNight:'Goedenavond',greetingMorning:'Goedemorgen',greetingAfternoon:'Goedemiddag',greetingEvening:'Goedenavond',
+ lead:'Log in met je e-mailadres. We sturen je een code — een wachtwoord heb je niet nodig.',emailLabel:'E-mailadres',emailPlaceholder:'naam@restaurant.nl',
+ rememberTitle:'Dit apparaat onthouden',rememberOn:'30 dagen ingelogd blijven, of tot je uitlogt.',rememberOff:'Je wordt uitgelogd zodra je de browser sluit.',
+ send:'Doorgaan met e-mail',sending:'Code versturen…',trust:'Je ontvangt een eenmalige code die 10 minuten geldig is. Niemand van {brand} of de helpdesk vraagt ooit om je code.',
+ errEmpty:'Vul je e-mailadres in.',errInvalid:'Dit lijkt geen geldig e-mailadres. Bijvoorbeeld: naam@restaurant.nl',errRate:'Te veel inlogpogingen achter elkaar. Probeer het over {n} opnieuw.',minute:'minuut',minutes:'minuten',
+ back:'Andere e-mail gebruiken',checkMail:'Check je e-mail',codeLead:'We hebben een code van 6 cijfers gestuurd naar {masked}. Je kunt ook op de knop in die e-mail klikken.',otpLabel:'Inlogcode van 6 cijfers',digit:'Cijfer {i} van 6',
+ expiresIn:'Code verloopt over',resend:'Opnieuw sturen',resendIn:'Opnieuw sturen over 0:{s}',resendNow:'Code opnieuw sturen',resendNew:'Nieuwe code sturen',verify:'Inloggen',askNew:'Vraag een nieuwe code aan',
+ hint:'Geen e-mail gezien? Kijk ook bij ongewenste e-mail. Hij komt namens {brand} van {sender}.',
+ errAll6:'Vul alle 6 cijfers in.',errWrong:'Deze code klopt niet. Nog {n} poging{s}.',errLocked:'Te veel onjuiste pogingen. Deze code werkt niet meer — vraag een nieuwe code aan.',errVoid:'Deze code is niet meer geldig. Vraag een nieuwe code aan.',
+ errUsed:'Deze {what} is al gebruikt. Vraag een nieuwe code aan.',errExpired:'Deze {what} is verlopen. Vraag een nieuwe code aan.',errLinkInvalid:'Deze link is niet geldig.',code:'code',link:'link',
+ linkDead:'Deze link werkt niet meer',linkNew:'Nieuwe code aanvragen',linkTitle:'Inloggen bij {brand}',linkLead:'Je opent de inloglink voor {masked}. Klopt dit? Bevestig dan hieronder.',
+ requested:'Aangevraagd',from:'Vanaf',location:'Locatie',linkGo:'Inloggen bij {brand}',notMe:'Was jij dit niet?',notMeBtn:'Dit was ik niet',notMeTail:'— dan maken we de link direct ongeldig.',
+ notMeDone:'De inloglink is ongeldig gemaakt. Er is niemand ingelogd. Vraag alleen een nieuwe code aan als je zelf wilt inloggen.',
+ scopeTitle:'Waar werk je vandaag?',scopeLead:'Je kunt altijd wisselen via de balk bovenaan.',scopeGo:'Verder',scopeGoTo:'Verder naar {name}',lastUsed:'Laatst gebruikt',
+ foot:'Inloggen zonder wachtwoord · Beveiligd met eenmalige codes',poweredBy:'powered by guestit.nl',
+ ovStep2:'Stap 2 van 2',ovCodeH:'Eén code. Geen wachtwoord.',ovCodeP:'Open de e-mail op je telefoon of computer en typ de code hier over — of klik op de knop in de e-mail.',chipOnce:'Eenmalig',chip10:'10 minuten',chip15:'15 minuten',chip5:'5 pogingen',
+ ovLinkK:'Inloglink',ovLinkH:'Nog één bevestiging.',ovLinkP:'Zo kan geen beveiligingsscanner in je mailbox de link per ongeluk gebruiken.',
+ ovInK:'Ingelogd',ovInH:'Welkom terug{name}.',ovDoneP:'Je omgeving wordt geopend…',ovScopeP:'Je bent veilig ingelogd. Kies waar je vandaag aan werkt.',
+ ovHomeH:'Elke reservering, elke vestiging. Eén plek.',ovHomeP:'Reserveringen, tafels en gasten — overal tegelijk goed.',
+ welcome:'Welkom, {name}',signedOut:'Je bent uitgelogd.',signedOutAll:'Je bent op alle apparaten uitgelogd.',
+ nExpired:'Je sessie is verlopen. Log opnieuw in.',nRevoked:'Je bent op dit apparaat uitgelogd.',nReuse:'Uit veiligheid zijn je sessies beëindigd (een oud inlogtoken werd opnieuw gebruikt). Log opnieuw in.',
+ newCodeSent:'Nieuwe code verstuurd — de vorige code werkt niet meer',
+ sessionsTitle:'Actieve sessies',sessionsLead:'Waar je nu bent ingelogd. Een sessie verloopt na 7 dagen zonder gebruik en altijd na 30 dagen.',device:'Apparaat',signedIn:'Ingelogd',lastSeen:'Laatst actief',thisDevice:'dit apparaat',viaLink:'via inloglink',viaCode:'via code',remembered:'onthouden',
+ none:'Geen actieve sessies gevonden.',close:'Sluiten',signOutAll:'Overal uitloggen',signOut:'Uitloggen',sessionEnded:'Sessie beëindigd',
+ suLabel:'Extra bevestiging',suTitle:'Bevestig met een nieuwe code',suLead:'{label} is een gevoelige wijziging. We stuurden een code naar {masked}; daarna hoef je dit 10 minuten niet opnieuw te doen.',suField:'Code uit de e-mail',suPlaceholder:'6 cijfers',suCancel:'Annuleren',suConfirm:'Bevestigen',
+ suExpired:'De code is verlopen — probeer het opnieuw',suLocked:'Te veel onjuiste pogingen — vraag een nieuwe code aan',suWrong:'Deze code klopt niet',
+ mailSim:'Simulatie',mailBox:'Demo-mailbox',mailOpen:'Demo-mailbox openen',mailMin:'Demo-mailbox inklappen',mailPeek:'Nieuwe e-mail: Inloggen bij {brand} · openen',mailEmpty:'Nog geen e-mail. In het echte product komt de e-mail in je eigen inbox; hier zie je hem als demonstratie.',
+ mailNoneSubj:'Geen e-mail verstuurd',mailNone:'Dit adres heeft geen account, dus er gaat niets de deur uit. Het inlogscherm reageert bewust precies hetzelfde als bij een bestaand account — zo kan niemand nagaan welke adressen bestaan.',
+ mailFrom:'Van',mailTo:'Aan',mailSubj:'Inloggen bij {brand}',mailHi:'Hoi {name}, je inlogcode is:',mailBtn:'Inloggen bij {brand}',mailSmall:'Aangevraagd vanaf {device} · {location}.<br>De code is 10 minuten geldig, de knop 15 minuten. Beide werken één keer.<br><b>Deel deze code nooit.</b> Niemand vraagt er ooit om. Was jij dit niet? Negeer deze e-mail — er gebeurt niets.',
+ mailStepUp:'Code voor de extra bevestiging',clientLoc:'bij benadering, bepaald door de server (simulatie)',unknownOs:'onbekend systeem'};
+const STR_EN={greetingNight:'Good evening',greetingMorning:'Good morning',greetingAfternoon:'Good afternoon',greetingEvening:'Good evening',lead:'Sign in with your e-mail address. We send you a code — no password needed.',emailLabel:'E-mail address',emailPlaceholder:'name@restaurant.com',
+ rememberTitle:'Remember this device',rememberOn:'Stay signed in for 30 days, or until you sign out.',rememberOff:'You are signed out when you close the browser.',send:'Continue with e-mail',sending:'Sending code…',trust:'You receive a one-time code valid for 10 minutes. Nobody at {brand} or the helpdesk will ever ask for your code.',
+ errEmpty:'Enter your e-mail address.',errInvalid:'This does not look like a valid e-mail address. For example: name@restaurant.com',errRate:'Too many sign-in attempts in a row. Try again in {n}.',minute:'minute',minutes:'minutes',back:'Use another e-mail',checkMail:'Check your e-mail',codeLead:'We sent a 6-digit code to {masked}. You can also click the button in that e-mail.',otpLabel:'6-digit sign-in code',digit:'Digit {i} of 6',
+ expiresIn:'Code expires in',resend:'Resend',resendIn:'Resend in 0:{s}',resendNow:'Resend code',resendNew:'Send a new code',verify:'Sign in',askNew:'Request a new code',hint:'No e-mail? Check your spam folder. It comes on behalf of {brand} from {sender}.',errAll6:'Enter all 6 digits.',errWrong:'This code is not right. {n} attempt{s} left.',errLocked:'Too many wrong attempts. This code no longer works — request a new one.',errVoid:'This code is no longer valid. Request a new one.',errUsed:'This {what} has already been used. Request a new code.',errExpired:'This {what} has expired. Request a new code.',errLinkInvalid:'This link is not valid.',code:'code',link:'link',
+ linkDead:'This link no longer works',linkNew:'Request a new code',linkTitle:'Sign in to {brand}',linkLead:'You are opening the sign-in link for {masked}. Correct? Then confirm below.',requested:'Requested',from:'From',location:'Location',linkGo:'Sign in to {brand}',notMe:'Was this not you?',notMeBtn:'This was not me',notMeTail:'— we then invalidate the link at once.',notMeDone:'The sign-in link has been invalidated. Nobody is signed in. Only request a new code if you want to sign in yourself.',
+ scopeTitle:'Where are you working today?',scopeLead:'You can always switch in the bar at the top.',scopeGo:'Continue',scopeGoTo:'Continue to {name}',lastUsed:'Last used',foot:'Passwordless sign-in · Protected with one-time codes',poweredBy:'powered by guestit.nl',ovStep2:'Step 2 of 2',ovCodeH:'One code. No password.',ovCodeP:'Open the e-mail on your phone or computer and type the code here — or click the button in the e-mail.',chipOnce:'One-time',chip10:'10 minutes',chip15:'15 minutes',chip5:'5 attempts',ovLinkK:'Sign-in link',ovLinkH:'One more confirmation.',ovLinkP:'So no security scanner in your mailbox can use the link by accident.',ovInK:'Signed in',ovInH:'Welcome back{name}.',ovDoneP:'Opening your workspace…',ovScopeP:'You are signed in securely. Choose where you work today.',ovHomeH:'Every reservation, every location. One place.',ovHomeP:'Reservations, tables and guests — right everywhere at once.',
+ welcome:'Welcome, {name}',signedOut:'You are signed out.',signedOutAll:'You are signed out on all devices.',nExpired:'Your session has expired. Sign in again.',nRevoked:'You were signed out on this device.',nReuse:'For your safety your sessions were ended (an old sign-in token was reused). Sign in again.',newCodeSent:'New code sent — the previous code no longer works',sessionsTitle:'Active sessions',sessionsLead:'Where you are signed in now. A session expires after 7 days without use and always after 30 days.',device:'Device',signedIn:'Signed in',lastSeen:'Last active',thisDevice:'this device',viaLink:'via sign-in link',viaCode:'via code',remembered:'remembered',none:'No active sessions found.',close:'Close',signOutAll:'Sign out everywhere',signOut:'Sign out',sessionEnded:'Session ended',
+ suLabel:'Extra confirmation',suTitle:'Confirm with a new code',suLead:'{label} is a sensitive change. We sent a code to {masked}; after that you will not be asked again for 10 minutes.',suField:'Code from the e-mail',suPlaceholder:'6 digits',suCancel:'Cancel',suConfirm:'Confirm',suExpired:'The code has expired — try again',suLocked:'Too many wrong attempts — request a new code',suWrong:'This code is not right',mailSim:'Simulation',mailBox:'Demo mailbox',mailOpen:'Open demo mailbox',mailMin:'Collapse demo mailbox',mailPeek:'New e-mail: Sign in to {brand} · open',mailEmpty:'No e-mail yet. In the real product the e-mail lands in your own inbox; here it is shown as a demonstration.',mailNoneSubj:'No e-mail sent',mailNone:'This address has no account, so nothing goes out. The sign-in screen deliberately reacts exactly the same as for an existing account — so nobody can find out which addresses exist.',mailFrom:'From',mailTo:'To',mailSubj:'Sign in to {brand}',mailHi:'Hi {name}, your sign-in code is:',mailBtn:'Sign in to {brand}',mailSmall:'Requested from {device} · {location}.<br>The code is valid for 10 minutes, the button for 15. Both work once.<br><b>Never share this code.</b> Nobody will ever ask for it. Was this not you? Ignore this e-mail — nothing happens.',mailStepUp:'Code for the extra confirmation',clientLoc:'approximate, determined by the server (simulation)',unknownOs:'unknown system'};
+/* ---------- state ---------- */
+let O=null;                       // options (host adapter)
+let STR=STR_NL;
+let SKEW=0;                       // clock offset for tests (setClock / setClockSkew)
+let MEM=null,COOKIE_MEM=null;     // fallback when browser storage is blocked
+const MAIL=[];                    // simulated mailbox — memory only, never stored
+const AU={step:'email',email:'',remember:true,chId:null,masked:'',err:'',notice:null,busy:false,linkToken:null,scopes:[],scopeSel:null,dir:null,mailMin:false,timer:null,sentAt:0,user:null,scopeId:null,stepUpAt:0};
+let gated=true;let stepUpState=null;
+const now=()=>Date.now()+SKEW;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(k,v)=>String(STR[k]!==undefined?STR[k]:STR_NL[k]).replace(/\{(\w+)\}/g,(m,n)=>v&&v[n]!==undefined?v[n]:m);
+const fast=()=>!!(O&&O.fast)||!!window.GST_AUTH_FAST;
+function fmtTime(v){const ms=typeof v==='number'?v:Date.parse(v);if(!isFinite(ms))return'—';const d=new Date(ms);const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes());}
+function brand(){const b=(O&&O.brand)||{};return{name:b.name||'Guestit',logo:b.logo||null,wide:!!b.wide,poweredBy:b.poweredBy!==undefined?b.poweredBy:fmt('poweredBy'),sender:b.sender||'inloggen@guestit.nl'};}
+/* ---------- crypto helpers (simulation of server-side primitives) ---------- */
+function rand(n){const a=new Uint8Array(n);let ok=false;try{if(window.crypto&&window.crypto.getRandomValues){window.crypto.getRandomValues(a);ok=true;}}catch(e){}if(!ok)for(let i=0;i<n;i++)a[i]=Math.floor(Math.random()*256);return a;}
+function hex(a){return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');}
+/* 6 digits without modulo bias (rejection sampling on 32-bit values). */
+function code6(){for(;;){const a=rand(4);const n=((a[0]<<24)>>>0)+(a[1]<<16)+(a[2]<<8)+a[3];if(n<4294000000)return String(n%1000000).padStart(6,'0');}}
+function hash(s){s=String(s);let h1=0x811c9dc5,h2=0xcbf29ce4;for(let r=0;r<3;r++)for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,16777619)>>>0;h2=Math.imul(h2^(c+r),2246822519)>>>0;}return h1.toString(16).padStart(8,'0')+h2.toString(16).padStart(8,'0');}
+function eq(a,b){a=String(a);b=String(b);let d=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)d|=(a.charCodeAt(i)||0)^(b.charCodeAt(i)||0);return d===0;}   // constant-time compare
+function mask(email){const[l,d]=String(email).split('@');return(l||'').slice(0,1)+'•••@'+(d||'');}
+function client(){const ua=(navigator&&navigator.userAgent)||'';
+ const br=/Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':/jsdom/i.test(ua)?'Testbrowser':'Browser';
+ const os=/iPhone|iPad/.test(ua)?'iOS':/Android/.test(ua)?'Android':/Mac OS X|Macintosh/.test(ua)?'macOS':/Windows/.test(ua)?'Windows':/Linux/.test(ua)?'Linux':fmt('unknownOs');
+ return{label:br+' · '+os,location:fmt('clientLoc')};}
+/* ---------- directory (UserDirectory port) ---------- */
+function dirList(){const d=O&&O.directory;if(Array.isArray(d))return d;if(typeof d==='function'){try{const r=d();if(Array.isArray(r))return r;}catch(e){}}return[];}
+function dirByEmail(email){const d=O&&O.directory;if(typeof d==='function'){const r=d(email);if(r&&!Array.isArray(r))return r;}return dirList().find(x=>String(x.email).toLowerCase()===email)||null;}
+function dirByUid(uid){if(O&&typeof O.userById==='function')return O.userById(uid)||null;return dirList().find(x=>x.uid===uid)||null;}
+function dirByHash(h){return dirList().find(d=>hash('e:'+String(d.email).toLowerCase())===h)||null;}
+/* ---------- simulated server: store + session "cookie" ---------- */
+const KEY=()=>(O&&O.storageKey)||'gl_auth',CK=()=>(O&&O.cookieKey)||'gl_auth_c';
+function store(){let st=null;try{const r=localStorage.getItem(KEY());if(r)st=JSON.parse(r);}catch(e){st=MEM;}if(!st&&MEM)st=MEM;
+ st=st&&typeof st==='object'?st:{};['sessions','challenges','audit'].forEach(k=>{if(!Array.isArray(st[k]))st[k]=[];});
+ st.rate=st.rate&&typeof st.rate==='object'?st.rate:{email:{},client:[]};st.rate.email=st.rate.email||{};st.rate.client=st.rate.client||[];st.lastScope=st.lastScope||{};st.v=1;return st;}
+function save(st){MEM=st;try{localStorage.setItem(KEY(),JSON.stringify(st));return true;}catch(e){return false;}}
+function cookieGet(){for(const s of['localStorage','sessionStorage']){try{const r=window[s].getItem(CK());if(r)return JSON.parse(r);}catch(e){}}return COOKIE_MEM;}
+function cookieSet(c,remember){COOKIE_MEM=c;let where='memory';for(const s of['localStorage','sessionStorage']){try{window[s].removeItem(CK());}catch(e){}}
+ if(c){try{const s=remember?'localStorage':'sessionStorage';window[s].setItem(CK(),JSON.stringify(c));where=s;}catch(e){}}return where;}
+function audit(st,type,o){o=o||{};const e=Object.assign({id:'aa_'+hex(rand(6)),type,at:new Date(now()).toISOString()},o);st.audit.unshift(e);if(st.audit.length>300)st.audit.length=300;
+ if(O&&typeof O.onAudit==='function')try{O.onAudit(e);}catch(x){}}
+/* ---------- server API (simulated) — the same operations your backend implements (SERVER_CONTRACT.md) ---------- */
+const SIM={
+ /* Same answer for known and unknown addresses (no enumeration); unknown addresses get no email. */
+ request(email,remember){email=String(email||'').trim().toLowerCase();
+  if(!email)return{ok:false,field:'email',why:fmt('errEmpty')};if(!EMAIL_RX.test(email))return{ok:false,field:'email',why:fmt('errInvalid')};
+  const st=store(),t=now(),eh=hash('e:'+email);const keep=(arr,win)=>(arr||[]).filter(x=>t-x<win);
+  st.rate.email[eh]=keep(st.rate.email[eh],CFG.perEmail.win);st.rate.client=keep(st.rate.client,CFG.perClient.win);
+  const blocked=st.rate.email[eh].length>=CFG.perEmail.n?st.rate.email[eh]:st.rate.client.length>=CFG.perClient.n?st.rate.client:null;
+  if(blocked){const wait=Math.max(1,Math.ceil((Math.min(...blocked)+CFG.perEmail.win-t)/60e3));audit(st,'auth.rate_limited',{emailHash:eh});save(st);return{ok:false,reason:'rate',why:fmt('errRate',{n:wait+' '+(wait===1?fmt('minute'):fmt('minutes'))})};}
+  st.challenges.forEach(c=>{if(c.emailHash===eh&&!c.consumedAt&&!c.voidAt){c.voidAt=t;c.voidReason='replaced';}});
+  const dir=dirByEmail(email),code=code6(),token=hex(rand(32)),salt=hex(rand(16));
+  const ch={id:'ch_'+hex(rand(8)),emailHash:eh,salt,codeHash:hash(salt+code),linkHash:hash(salt+'|'+token),createdAt:t,codeExp:t+CFG.codeTtl,linkExp:t+CFG.linkTtl,attempts:0,consumedAt:null,voidAt:null,voidReason:null,known:!!dir,remember:!!remember,from:client()};
+  st.challenges.push(ch);if(st.challenges.length>60)st.challenges.splice(0,st.challenges.length-60);st.rate.email[eh].push(t);st.rate.client.push(t);
+  audit(st,'auth.challenge.created',{emailHash:eh});save(st);
+  MAIL.unshift(dir?{id:ch.id,to:email,name:dir.name,at:t,code,token,from:ch.from}:{id:ch.id,to:email,at:t,none:true});if(MAIL.length>10)MAIL.length=10;
+  return{ok:true,challengeId:ch.id,masked:mask(email)};},
+ verify(chId,code){const st=store(),t=now(),ch=challenge(st,chId);code=String(code||'').replace(/\D/g,'');
+  const u=usable(ch,t,'code');if(!u.ok){if(ch&&u.reason==='expired'&&!ch.voidAt){ch.voidAt=t;ch.voidReason='expired';save(st);}return u;}
+  if(code.length!==6)return{ok:false,reason:'format',why:fmt('errAll6')};ch.attempts++;
+  if(!(ch.known&&eq(hash(ch.salt+code),ch.codeHash))){const left=CFG.maxAttempts-ch.attempts;audit(st,'auth.failed',{emailHash:ch.emailHash,detail:'wrong code ('+ch.attempts+'/'+CFG.maxAttempts+')'});
+   if(left<=0){ch.voidAt=t;ch.voidReason='attempts';save(st);return{ok:false,reason:'locked',why:fmt('errLocked')};}save(st);return{ok:false,reason:'wrong',left,why:fmt('errWrong',{n:left,s:left===1?'':'en'})};}
+  ch.consumedAt=t;return signIn(st,ch,'code');},
+ /* Opening the link (GET) only shows the confirmation page — it consumes nothing (mail scanners prefetch links). */
+ linkInfo(token){const st=store(),ch=byToken(st,token);const u=usable(ch,now(),'link');if(!u.ok)return u;const d=dirByHash(ch.emailHash);return{ok:true,masked:d?mask(d.email):'',from:ch.from,at:ch.createdAt};},
+ confirmLink(token){const st=store(),t=now(),ch=byToken(st,token);const u=usable(ch,t,'link');if(!u.ok)return u;if(!ch.known)return{ok:false,reason:'void',why:fmt('errLinkInvalid')};ch.consumedAt=t;return signIn(st,ch,'link');},
+ reportLink(token){const st=store(),ch=byToken(st,token);if(!ch)return{ok:false};if(!ch.consumedAt&&!ch.voidAt){ch.voidAt=now();ch.voidReason='reported';}audit(st,'auth.challenge.reported',{emailHash:ch.emailHash});save(st);return{ok:true};},
+ /* Resume on load: validate the session, rotate the refresh token, detect reuse (→ revoke the whole family). */
+ resume(){const c=cookieGet();if(!c||!c.sid)return{ok:false};const st=store(),t=now(),s=st.sessions.find(x=>x.id===c.sid);
+  if(!s||s.revokedAt){cookieSet(null);return{ok:false,notice:s&&s.revokeReason==='reuse'?'reuse':s?'revoked':null};}
+  if(t>s.absExp||t>s.idleExp){s.revokedAt=t;s.revokeReason='expired';audit(st,'auth.session.expired',{sessionId:s.id});save(st);cookieSet(null);return{ok:false,notice:'expired'};}
+  if(!eq(hash('rt:'+c.rt),s.refreshHash)){st.sessions.forEach(x=>{if(x.family===s.family&&!x.revokedAt){x.revokedAt=t;x.revokeReason='reuse';}});audit(st,'auth.session.revoked',{sessionId:s.id,detail:'refresh token reuse — whole family revoked'});save(st);cookieSet(null);return{ok:false,notice:'reuse'};}
+  const rt=hex(rand(32));s.refreshHash=hash('rt:'+rt);s.lastSeenAt=t;s.idleExp=t+CFG.idle;save(st);cookieSet({sid:s.id,rt},s.remember);
+  const d=dirByUid(s.uid);return d?{ok:true,session:s,dir:d}:{ok:false};},
+ current(){const c=cookieGet();if(!c)return null;const st=store();return st.sessions.find(x=>x.id===c.sid&&!x.revokedAt)||null;},
+ sessions(uid){const st=store(),t=now();return st.sessions.filter(s=>s.uid===uid&&!s.revokedAt&&t<s.absExp&&t<s.idleExp).sort((a,b)=>b.lastSeenAt-a.lastSeenAt);},
+ revoke(sid,reason){const st=store(),s=st.sessions.find(x=>x.id===sid);if(!s||s.revokedAt)return false;s.revokedAt=now();s.revokeReason=reason||'revoked';audit(st,'auth.session.revoked',{sessionId:sid,uid:s.uid,detail:s.device});save(st);return true;},
+ signOut(everywhere){const cur=SIM.current();if(cur){if(everywhere)SIM.sessions(cur.uid).forEach(s=>SIM.revoke(s.id,'signout-all'));else SIM.revoke(cur.id,'signout');}
+  const st=store();audit(st,'auth.signed_out',{uid:cur?cur.uid:null,detail:everywhere?'all devices':'this device'});save(st);cookieSet(null);return true;},
+ lastScope(uid,set){const st=store();if(set!==undefined){st.lastScope[uid]=set;save(st);}return st.lastScope[uid]||null;},
+ /* step-up: a fresh code for the signed-in user (simulation: the code is shown in the demo mailbox) */
+ stepUpRequest(user){const code=code6();stepUpState={hash:hash('su:'+code),exp:now()+CFG.stepUpTtl,attempts:0};MAIL.unshift({id:'su_'+now(),to:user.email||'',name:user.name,at:now(),code,stepUp:true});return{ok:true,masked:mask(user.email||'')};},
+ stepUpVerify(code){const su=stepUpState;if(!su)return{ok:false,reason:'void'};if(now()>su.exp){stepUpState=null;return{ok:false,reason:'expired'};}
+  if(!eq(hash('su:'+String(code||'').replace(/\D/g,'')),su.hash)){su.attempts++;if(su.attempts>=5){stepUpState=null;return{ok:false,reason:'locked'};}return{ok:false,reason:'wrong'};}
+  stepUpState=null;const st=store();audit(st,'auth.step_up',{uid:AU.user&&AU.user.uid});save(st);return{ok:true};},
+ audit(){return store().audit.slice();},
+ storeRaw:store};
+function challenge(st,id){return st.challenges.find(c=>c.id===id)||null;}
+function byToken(st,token){return st.challenges.find(c=>eq(hash(c.salt+'|'+token),c.linkHash))||null;}
+function usable(ch,t,kind){const what=fmt(kind==='link'?'link':'code');
+ if(!ch||ch.voidAt)return{ok:false,reason:ch&&ch.voidReason==='attempts'?'locked':'void',why:ch&&ch.voidReason==='attempts'?fmt('errLocked'):fmt('errVoid')};
+ if(ch.consumedAt)return{ok:false,reason:'used',why:fmt('errUsed',{what})};if(t>(kind==='link'?ch.linkExp:ch.codeExp))return{ok:false,reason:'expired',why:fmt('errExpired',{what})};return{ok:true};}
+function signIn(st,ch,method){const d=dirByHash(ch.emailHash);if(!d){save(st);return{ok:false,reason:'void',why:fmt('errVoid')};}
+ const t=now(),rt=hex(rand(32));
+ const s={id:'ses_'+hex(rand(9)),family:'fam_'+hex(rand(9)),uid:d.uid,emailHash:ch.emailHash,method,device:ch.from.label,remember:ch.remember,createdAt:t,lastSeenAt:t,idleExp:t+CFG.idle,absExp:t+CFG.absolute,refreshHash:hash('rt:'+rt),revokedAt:null,revokeReason:null};
+ st.sessions.push(s);if(st.sessions.length>40)st.sessions.splice(0,st.sessions.length-40);
+ audit(st,'auth.signed_in',{emailHash:ch.emailHash,uid:d.uid,sessionId:s.id,detail:d.name+' via '+method+' · '+s.device});save(st);const where=cookieSet({sid:s.id,rt},ch.remember);
+ return{ok:true,session:{id:s.id,uid:s.uid,method,remember:s.remember,cookie:where},dir:d};}
+/* the active server: the simulation, or the host's binding of the real API (same method names and results) */
+const SRV=()=>Object.assign({},SIM,(O&&O.server)||{});
+/* ---------- host callbacks ---------- */
+function scopesFor(d){const s=O&&O.scopes;let list=[];try{list=typeof s==='function'?(s(d)||[]):Array.isArray(s)?s:[];}catch(e){list=[];}return list.map(x=>Object.assign({ic:'loc'},x));}
+function enterApp(d,scopeId){if(scopeId!=null)SRV().lastScope(d.uid,scopeId);
+ AU.user=Object.assign({},d);AU.scopeId=scopeId||null;AU.step='done';const root=document.querySelector('#'+rootId()+' .au');if(root){root.dataset.step='done';root.classList.add('done');}
+ const go=()=>{gated=false;document.body.classList.remove('au-on');const a=document.getElementById(rootId());if(a){a.hidden=true;a.innerHTML='';}stopTimer();
+  const app=O.app?document.querySelector(O.app):null;if(app){app.hidden=false;app.classList.remove('au-enter');void app.offsetWidth;app.classList.add('au-enter');}
+  try{if(typeof O.onSignedIn==='function')O.onSignedIn({user:AU.user,scopeId:AU.scopeId,session:SRV().current()});}catch(e){console.error(e);}
+  toast(fmt('welcome',{name:String(d.name||'').split(' ')[0]}));};
+ if(fast())go();else setTimeout(go,900);}
+function afterSignIn(r){AU.dir=r.dir;AU.err='';AU.busy=false;const sc=scopesFor(r.dir);AU.scopes=sc;
+ if(sc.length<=1){AU.step='done';render();enterApp(r.dir,sc[0]?sc[0].id:null);return;}
+ const last=SRV().lastScope(r.dir.uid);AU.scopeSel=sc.some(x=>x.id===last)?last:sc[0].id;AU.step='scope';render();
+ const b=document.querySelector('.au-scope[aria-checked="true"]');if(b)try{b.focus({preventScroll:true});}catch(e){}}
+/* ---------- UI ---------- */
+const IC={mail:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',arrow:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+ shield:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg>',clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',once:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><rect x="5" y="11" width="14" height="9" rx="2.5"/></svg>',
+ org:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/></svg>',loc:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>',info:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',min:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>',open:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>',
+ cal:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'};
+const SCENE=`<svg class="au-scene" viewBox="0 0 340 240" aria-hidden="true" focusable="false"><ellipse class="shadow" cx="170" cy="216" rx="124" ry="9"/><g class="cut"><rect x="27" y="128" width="6" height="84" rx="3"/><rect x="22" y="104" width="3" height="28" rx="1.5"/><rect x="28.5" y="104" width="3" height="28" rx="1.5"/><rect x="35" y="104" width="3" height="28" rx="1.5"/><rect x="22" y="124" width="16" height="9" rx="4"/><rect x="48" y="138" width="7" height="74" rx="3.5"/><path d="M48 140c-1-22 2-36 9-42 1 14 1 28-1 42z"/></g><g><path class="glass" d="M282 92c0 34 7 50 20 50s20-16 20-50z"/><path class="wine" d="M285 116c1.5 15 7.5 23 17 23s15.5-8 17-23z"/><rect class="cut" x="300.5" y="142" width="3" height="52" rx="1.5"/><ellipse class="cut" cx="302" cy="196" rx="17" ry="4"/></g><ellipse class="plate" cx="170" cy="198" rx="118" ry="19"/><ellipse class="plate-rim" cx="170" cy="194" rx="88" ry="12"/><ellipse class="food-2" cx="170" cy="186" rx="56" ry="7"/><path class="food" d="M128 189c4-28 80-28 84 0z"/><ellipse class="leaf" cx="152" cy="170" rx="9" ry="4" transform="rotate(-25 152 170)"/><ellipse class="leaf" cx="186" cy="168" rx="9" ry="4" transform="rotate(20 186 168)"/><circle class="food-2" cx="170" cy="166" r="4"/><g class="steam"><path d="M152 150c-8-12 8-20 0-32"/><path d="M170 146c-8-12 8-20 0-34"/><path d="M188 150c-8-12 8-20 0-32"/></g><g class="cloche"><path class="dome" d="M62 188C62 122 110 94 170 94s108 28 108 94z"/><path class="dome-shade" d="M170 94c60 0 108 28 108 94h-30c0-52-34-86-78-90z"/><path class="dome-hi" d="M98 150c8-20 24-34 44-42"/><rect class="dome" x="56" y="184" width="228" height="9" rx="4.5"/><rect class="knob" x="163" y="83" width="14" height="13" rx="4"/><ellipse class="knob" cx="170" cy="82" rx="15" ry="8"/></g><g transform="translate(116 96)"><path class="spark s1" d="M0-8 2.2-2.2 8 0 2.2 2.2 0 8-2.2 2.2-8 0-2.2-2.2z"/></g><g transform="translate(232 110)"><path class="spark s2" d="M0-6 1.7-1.7 6 0 1.7 1.7 0 6-1.7 1.7-6 0-1.7-1.7z"/></g><g transform="translate(148 76)"><path class="spark s3" d="M0-5 1.4-1.4 5 0 1.4 1.4 0 5-1.4 1.4-5 0-1.4-1.4z"/></g><circle class="badge" cx="300" cy="50" r="21"/><path class="check" d="M290 50l7 7 13-14"/></svg>`;
+const rootId=()=>(O&&O.mount&&String(O.mount).replace(/^#/,''))||'auth';
+function brandHTML(){const b=brand();if(b.logo&&b.wide)return`<div class="au-tenant wide" data-testid="au-tenant"><img class="au-wm" src="${esc(b.logo)}" alt="${esc(b.name)}"></div>`;
+ const mark=b.logo?`<img class="au-logo-img" src="${esc(b.logo)}" alt="">`:`<span class="au-mono">${esc(b.name.slice(0,1).toUpperCase())}</span>`;
+ return`<div class="au-tenant" data-testid="au-tenant"><span class="au-tl" aria-hidden="true">${mark}</span><b>${esc(b.name)}</b></div>`;}
+function greeting(){let h=12;try{h=new Date(now()).getHours();}catch(e){}return h<5?fmt('greetingNight'):h<12?fmt('greetingMorning'):h<18?fmt('greetingAfternoon'):fmt('greetingEvening');}
+function overlayCopy(){const n=AU.dir?String(AU.dir.name||'').split(' ')[0]:'';const b=brand().name;
+ if(AU.step==='code')return{k:fmt('ovStep2'),h:fmt('ovCodeH'),p:fmt('ovCodeP'),chips:[['once',fmt('chipOnce')],['clock',fmt('chip10')],['shield',fmt('chip5')]]};
+ if(AU.step==='link')return{k:fmt('ovLinkK'),h:fmt('ovLinkH'),p:fmt('ovLinkP'),chips:[['once',fmt('chipOnce')],['clock',fmt('chip15')]]};
+ if(AU.step==='scope'||AU.step==='done')return{k:fmt('ovInK'),h:fmt('ovInH',{name:n?', '+n:''}),p:AU.step==='done'?fmt('ovDoneP'):fmt('ovScopeP'),chips:[]};
+ return{k:b,h:fmt('ovHomeH'),p:fmt('ovHomeP'),chips:[]};}
+function paneEmail(){const n=AU.notice,b=brand();
+ return`<div class="au-inner" data-testid="au-email-step">${brandHTML()}
+  ${n?`<div class="au-notice ${n.kind==='warn'?'warn':''}" role="status">${IC.info}<div>${esc(n.text)}</div></div>`:''}
+  <h1 class="au-h1" id="au-title">${greeting()}.</h1><p class="au-lead">${esc(fmt('lead'))}</p>
+  <form id="au-form-email" novalidate><label class="au-label" for="au-email">${esc(fmt('emailLabel'))}</label>
+   <div class="au-field ${AU.err?'err':''}">${IC.mail}<input id="au-email" name="email" type="email" inputmode="email" autocomplete="username email" autocapitalize="none" spellcheck="false" placeholder="${esc(fmt('emailPlaceholder'))}" value="${esc(AU.email)}" aria-describedby="au-email-err" ${AU.err?'aria-invalid="true"':''}></div>
+   <div class="au-err" id="au-email-err" role="alert">${esc(AU.err)}</div>
+   <div class="au-remember" id="au-remember-row"><button type="button" class="msw ${AU.remember?'on':''}" id="au-remember" role="switch" aria-checked="${AU.remember}" aria-labelledby="au-rem-t" aria-describedby="au-rem-s"></button>
+    <div><div class="au-rem-t" id="au-rem-t">${esc(fmt('rememberTitle'))}</div><div class="au-rem-s" id="au-rem-s">${esc(AU.remember?fmt('rememberOn'):fmt('rememberOff'))}</div></div></div>
+   <button class="au-btn ${AU.busy?'busy':''}" type="button" id="au-send" ${AU.busy?'disabled aria-busy="true"':''}><span>${esc(AU.busy?fmt('sending'):fmt('send'))}</span>${IC.arrow}</button></form>
+  <p class="au-trust">${IC.shield}<span>${esc(fmt('trust',{brand:b.name}))}</span></p>
+  ${b.poweredBy?`<div class="au-powered">${esc(b.poweredBy)}</div>`:''}</div>`;}
+function paneCode(){const b=brand();return`<div class="au-inner" data-testid="au-code-step">
+  <button class="au-back" type="button" id="au-back">${IC.back}${esc(fmt('back'))}</button>
+  <div class="au-mailicon" aria-hidden="true"><svg viewBox="0 0 34 34"><rect class="letter" x="8" y="6" width="18" height="16" rx="2"/><path class="env" d="M4 13v14a2 2 0 0 0 2 2h22a2 2 0 0 0 2-2V13"/><path class="env" d="m4 13 13 9 13-9"/></svg></div>
+  <h1 class="au-h1" id="au-title">${esc(fmt('checkMail'))}</h1><p class="au-lead">${fmt('codeLead',{masked:'<b>'+esc(AU.masked)+'</b>'})}</p>
+  <form id="au-form-code" novalidate><div class="au-otp" id="au-otp" role="group" aria-labelledby="au-otp-l"><span class="au-sr" id="au-otp-l">${esc(fmt('otpLabel'))}</span>
+    ${[0,1,2,3,4,5].map(i=>(i===3?'<span class="sep" aria-hidden="true"></span>':'')+`<input class="au-d" data-i="${i}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" ${i===0?'autocomplete="one-time-code"':'autocomplete="off"'} aria-label="${esc(fmt('digit',{i:i+1}))}" ${AU.locked?'disabled':''}>`).join('')}</div>
+   <div class="au-err" id="au-code-err" role="alert">${esc(AU.err)}</div>
+   <div class="au-meta"><span id="au-exp-wrap">${AU.locked?'':esc(fmt('expiresIn'))+' <b id="au-exp">10:00</b>'}</span><button type="button" class="au-link" id="au-resend" disabled>${esc(fmt('resend'))}</button></div>
+   <button class="au-btn ${AU.busy?'busy':''}" type="button" id="au-verify"><span>${esc(AU.locked?fmt('askNew'):fmt('verify'))}</span>${IC.arrow}</button></form>
+  <p class="au-hint">${fmt('hint',{brand:esc(b.name),sender:'<b>'+esc(b.sender)+'</b>'})}</p></div>`;}
+function paneLink(){const i=AU.linkInfo||{},b=brand();
+ if(!i.ok)return`<div class="au-inner" data-testid="au-link-step"><div class="au-mailicon" aria-hidden="true">${IC.info.replace('<svg','<svg style="width:28px;height:28px;fill:none;stroke:var(--signal-ink);stroke-width:2"')}</div><h1 class="au-h1" id="au-title">${esc(fmt('linkDead'))}</h1><p class="au-lead">${esc(i.why||fmt('errLinkInvalid'))}</p><button class="au-btn" type="button" id="au-back"><span>${esc(fmt('linkNew'))}</span>${IC.arrow}</button></div>`;
+ return`<div class="au-inner" data-testid="au-link-step"><div class="au-mailicon" aria-hidden="true">${IC.shield.replace('<svg','<svg style="width:28px;height:28px;fill:none;stroke:var(--signal-ink);stroke-width:2"')}</div>
+  <h1 class="au-h1" id="au-title">${esc(fmt('linkTitle',{brand:b.name}))}</h1><p class="au-lead">${fmt('linkLead',{masked:'<b>'+esc(i.masked)+'</b>'})}</p>
+  <dl class="au-req"><dt>${esc(fmt('requested'))}</dt><dd>${esc(fmtTime(i.at))}</dd><dt>${esc(fmt('from'))}</dt><dd>${esc(i.from.label)}</dd><dt>${esc(fmt('location'))}</dt><dd>${esc(i.from.location)}</dd></dl>
+  <div class="au-err" id="au-link-err" role="alert">${esc(AU.err)}</div>
+  <button class="au-btn ${AU.busy?'busy':''}" type="button" id="au-link-go"><span>${esc(fmt('linkGo',{brand:b.name}))}</span>${IC.arrow}</button>
+  <p class="au-hint">${esc(fmt('notMe'))} <button type="button" class="au-link" id="au-link-report">${esc(fmt('notMeBtn'))}</button> ${esc(fmt('notMeTail'))}</p></div>`;}
+function paneScope(){const last=AU.dir?SRV().lastScope(AU.dir.uid):null;const sel=AU.scopes.find(s=>s.id===AU.scopeSel);
+ return`<div class="au-inner" data-testid="au-scope-step">${brandHTML()}<h1 class="au-h1" id="au-title">${esc(fmt('scopeTitle'))}</h1><p class="au-lead">${esc(fmt('scopeLead'))}</p>
+  <div class="au-scopes" id="au-scopes" role="radiogroup" aria-labelledby="au-title">${AU.scopes.map(s=>{const on=s.id===AU.scopeSel;return`<button type="button" class="au-scope" role="radio" aria-checked="${on}" tabindex="${on?0:-1}" data-scope="${esc(s.id)}"><span class="ic">${IC[s.ic]||IC.loc}</span><span class="tx"><span class="nm">${esc(s.name)}</span><span class="sb" style="display:block">${esc(s.sub||'')}</span></span>${last===s.id?'<span class="last">'+esc(fmt('lastUsed'))+'</span>':''}</button>`;}).join('')}</div>
+  <button class="au-btn" type="button" id="au-scope-go"><span>${esc(sel?fmt('scopeGoTo',{name:sel.name}):fmt('scopeGo'))}</span>${IC.arrow}</button></div>`;}
+function mailHTML(){if(!(O&&O.demo))return'';const m=MAIL[0],b=brand();
+ if(AU.mailMin)return`<aside class="au-mail min" aria-label="${esc(fmt('mailBox'))}" data-testid="au-mailbox"><header><span class="pill sig">${esc(fmt('mailSim'))}</span>${esc(fmt('mailBox'))}${MAIL.length?' ('+MAIL.length+')':''}<button type="button" aria-label="${esc(fmt('mailOpen'))}" data-act="mail-open">${IC.open}</button></header>${m&&!m.none?`<button type="button" class="au-mail-peek" data-act="mail-open">${esc(fmt('mailPeek',{brand:b.name}))}</button>`:''}</aside>`;
+ const body=!m?`<div>${esc(fmt('mailEmpty'))}</div><div class="demo-ex">${dirList().slice(0,4).map(d=>`<button type="button" data-act="demo-fill" data-email="${esc(d.email)}">${esc(d.email)}</button>`).join('')}</div>`
+  :m.stepUp?`<div class="from"><span>${esc(fmt('mailTo'))}: ${esc(m.to)}</span><span>${esc(fmtTime(m.at))}</span></div><div class="subj">${esc(fmt('mailStepUp'))}</div><div class="code" data-testid="au-mail-code">${m.code.slice(0,3)} ${m.code.slice(3)}</div>`
+  :m.none?`<div class="from"><span>${esc(fmt('mailTo'))}: ${esc(m.to)}</span><span>${esc(fmtTime(m.at))}</span></div><div class="subj">${esc(fmt('mailNoneSubj'))}</div><div>${esc(fmt('mailNone'))}</div>`
+  :`<div class="from"><span>${esc(fmt('mailFrom'))}: ${esc(b.name)} &lt;${esc(b.sender)}&gt;</span><span>${esc(fmtTime(m.at))}</span></div><div class="subj">${esc(fmt('mailSubj',{brand:b.name}))}</div><div>${esc(fmt('mailHi',{name:String(m.name||'').split(' ')[0]}))}</div>
+   <div class="code" data-testid="au-mail-code" aria-label="${m.code.split('').join(' ')}">${m.code.slice(0,3)} ${m.code.slice(3)}</div><button type="button" class="mbtn" data-testid="au-mail-link" data-act="open-link" data-token="${m.token}">${esc(fmt('mailBtn',{brand:b.name}))}</button>
+   <div class="small">${fmt('mailSmall',{device:esc(m.from.label),location:esc(m.from.location)})}</div>`;
+ return`<aside class="au-mail" aria-label="${esc(fmt('mailBox'))}" data-testid="au-mailbox"><header><span class="pill sig">${esc(fmt('mailSim'))}</span>${esc(fmt('mailBox'))}<button type="button" aria-label="${esc(fmt('mailMin'))}" data-act="mail-min">${IC.min}</button></header><div class="bd">${body}</div></aside>`;}
+function mailRender(){const el=document.getElementById('au-mailslot');if(el)el.innerHTML=mailHTML();const root=document.querySelector('#'+rootId()+' .au');if(root)root.classList.toggle('has-mail',!!(O&&O.demo)&&!AU.mailMin);}
+function mailRoom(){try{return window.innerWidth>=1400;}catch(e){return true;}}
+function mount(){const root=document.getElementById(rootId());if(!root)return;document.body.classList.add('au-on');root.hidden=false;
+ const app=O.app?document.querySelector(O.app):null;if(app)app.hidden=true;
+ root.innerHTML=`<div class="au intro" data-step="email" data-side="a" data-testid="auth"><div class="au-bg" aria-hidden="true"><i class="au-ring r1"></i><i class="au-ring r2"></i><i class="au-dish d1"></i><i class="au-dish d2"></i></div>
+  <div class="au-card"><section class="au-pane au-pane-a" id="au-a"></section><section class="au-pane au-pane-b" id="au-b"></section><aside class="au-over" aria-hidden="true"><div class="au-over-in">${SCENE}<div class="au-ov-copy" id="au-ov"></div></div></aside></div>
+  <div class="au-foot">${esc(fmt('foot'))}</div><div id="au-mailslot"></div></div>`;
+ if(!root.__wired){root.__wired=true;root.addEventListener('click',onClick);root.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='au-form-email')submitEmail();if(e.target.id==='au-form-code')submitCode();});
+  root.addEventListener('input',e=>{if(e.target.id==='au-email'){AU.email=e.target.value;if(AU.err){AU.err='';setErr('au-email-err','');e.target.closest('.au-field').classList.remove('err');e.target.removeAttribute('aria-invalid');}}});
+  root.addEventListener('keydown',e=>{if(e.target.id==='au-email'&&e.key==='Enter'){e.preventDefault();submitEmail();}if(e.target.closest&&e.target.closest('#au-scopes'))scopeKey(e);});}
+ AU.needFocus=true;if(!AU.mailInit){AU.mailInit=true;AU.mailMin=!mailRoom();}render();}
+function onClick(e){const t=e.target.closest('[id],[data-act],[data-scope]');if(!t)return;const id=t.id,act=t.getAttribute('data-act');
+ if(id==='au-send')return submitEmail();if(id==='au-remember'||t.closest('#au-remember-row'))return toggleRemember();if(id==='au-back')return back();if(id==='au-resend')return resend();if(id==='au-verify')return submitCode();
+ if(id==='au-link-go')return linkGo();if(id==='au-link-report')return linkReport();if(id==='au-scope-go')return scopeGo();
+ if(t.hasAttribute('data-scope')){if(e.detail>=2)return scopeGo();return scopePick(t.getAttribute('data-scope'));}
+ if(act==='mail-open'){AU.mailMin=false;mailRender();}else if(act==='mail-min'){AU.mailMin=true;mailRender();}else if(act==='demo-fill')demoFill(t.getAttribute('data-email'));else if(act==='open-link')openLink(t.getAttribute('data-token'));}
+function endIntro(){const a=document.querySelector('#'+rootId()+' .au');if(a&&a.classList.contains('intro')){a.classList.remove('intro');void a.offsetWidth;}}
+function render(){const root=document.querySelector('#'+rootId()+' .au');if(!root){mount();return;}
+ const side=['code','link'].includes(AU.step)?'b':'a';if(root.dataset.side!==side)endIntro();const prev=root.dataset.step;root.dataset.step=AU.step;root.dataset.side=side;
+ const a=document.getElementById('au-a'),b=document.getElementById('au-b');
+ if(side==='a')a.innerHTML=AU.step==='scope'||AU.step==='done'?(AU.scopes.length>1?paneScope():''):paneEmail();else b.innerHTML=AU.step==='link'?paneLink():paneCode();
+ a.toggleAttribute('inert',side!=='a');b.toggleAttribute('inert',side!=='b');a.setAttribute('aria-hidden',String(side!=='a'));b.setAttribute('aria-hidden',String(side!=='b'));
+ const ov=document.getElementById('au-ov');const c=overlayCopy();const html=`<div class="au-ov-k">${esc(c.k)}</div><div class="au-ov-h">${esc(c.h)}</div><p class="au-ov-p">${esc(c.p)}</p>${c.chips.length?`<div class="au-chips">${c.chips.map(([i,l])=>`<span class="au-chip">${IC[i]}${esc(l)}</span>`).join('')}</div>`:''}`;
+ if(ov.dataset.key!==html){ov.dataset.key=html;ov.innerHTML=html;if(prev!==AU.step){ov.classList.remove('swap');void ov.offsetWidth;ov.classList.add('swap');ov.addEventListener('animationend',()=>ov.classList.remove('swap'),{once:true});}}
+ mailRender();if(AU.step==='code')codeWire();else stopTimer();
+ if(AU.step==='email'&&(AU.needFocus||prev!=='email')){AU.needFocus=false;const backFocus=prev!=='email'&&!fast();const f=()=>{const i=document.getElementById('au-email');if(i)try{i.focus({preventScroll:true});}catch(e){}};if(backFocus)setTimeout(f,450);else f();}}
+function setErr(id,t){const el=document.getElementById(id);if(el)el.textContent=t;}
+function toggleRemember(){AU.remember=!AU.remember;const b=document.getElementById('au-remember');if(b){b.classList.toggle('on',AU.remember);b.setAttribute('aria-checked',String(AU.remember));}const s=document.getElementById('au-rem-s');if(s)s.textContent=AU.remember?fmt('rememberOn'):fmt('rememberOff');}
+function demoFill(email){AU.email=email;AU.err='';AU.notice=null;if(AU.step!=='email'){AU.step='email';AU.chId=null;}render();const i=document.getElementById('au-email');if(i){i.value=email;i.focus();}}
+function submitEmail(){if(AU.busy)return;const inp=document.getElementById('au-email');if(inp)AU.email=inp.value;
+ const r=SRV().request(AU.email,AU.remember);
+ if(!r.ok){AU.err=r.why;AU.notice=null;const i=document.getElementById('au-email'),f=i&&i.closest('.au-field');
+  if(i&&r.field==='email'){setErr('au-email-err',r.why);f.classList.add('err');i.setAttribute('aria-invalid','true');i.focus();try{i.setSelectionRange(i.value.length,i.value.length);}catch(e){}}else render();return;}
+ AU.busy=true;AU.notice=null;AU.err='';render();
+ const next=()=>{AU.busy=false;AU.chId=r.challengeId;AU.masked=r.masked;AU.locked=false;AU.sentAt=now();AU.mailMin=mailRoom()?false:true;AU.step='code';render();
+  setTimeout(()=>{const ds=digits();if(!ds.length||ds.some(x=>x.value)||ds.includes(document.activeElement))return;try{ds[0].focus({preventScroll:true});}catch(e){}},fast()?0:520);};
+ if(fast())next();else setTimeout(next,CFG.sendDelay);}
+function back(){stopTimer();Object.assign(AU,{step:'email',chId:null,err:'',busy:false,locked:false,linkToken:null,linkInfo:null,notice:null});render();}
+function resend(){if(!AU.email)return back();if(now()-AU.sentAt<CFG.resendAfter&&!AU.locked)return;const r=SRV().request(AU.email,AU.remember);
+ if(!r.ok){AU.err=r.why;render();return;}AU.chId=r.challengeId;AU.sentAt=now();AU.locked=false;AU.err='';AU.mailMin=mailRoom()?false:AU.mailMin;render();setErr('au-code-err','');toast(fmt('newCodeSent'));const d=document.querySelector('.au-d');if(d)d.focus();}
+function digits(){return[...document.querySelectorAll('.au-d')];}
+function codeValue(){return digits().map(i=>i.value).join('');}
+function codeWire(){const ds=digits();ds.forEach((inp,i)=>{
+  inp.addEventListener('input',()=>{const v=inp.value.replace(/\D/g,'');if(v.length>1){fill(v,i);return;}inp.value=v;inp.classList.toggle('fill',!!v);document.getElementById('au-otp').classList.remove('err');if(v&&ds[i+1])ds[i+1].focus();maybeSubmit();});
+  inp.addEventListener('keydown',ev=>{if(ev.key==='Backspace'&&!inp.value&&ds[i-1]){ds[i-1].value='';ds[i-1].classList.remove('fill');ds[i-1].focus();ev.preventDefault();}else if(ev.key==='ArrowLeft'&&ds[i-1]){ds[i-1].focus();ev.preventDefault();}else if(ev.key==='ArrowRight'&&ds[i+1]){ds[i+1].focus();ev.preventDefault();}else if(ev.key==='Enter'){ev.preventDefault();submitCode();}});
+  inp.addEventListener('paste',ev=>{const t=((ev.clipboardData||window.clipboardData)||{getData:()=>''}).getData('text');ev.preventDefault();fill(t,0);});
+  inp.addEventListener('focus',()=>{try{inp.select();}catch(e){}});});
+ stopTimer();tick();AU.timer=setInterval(tick,1000);}
+/* Paste or autofill (iOS/Android one-time-code) fills all boxes; a complete code submits itself. */
+function fill(text,from){const v=String(text||'').replace(/\D/g,'').slice(0,6-(from||0));const ds=digits();v.split('').forEach((c,k)=>{const d=ds[(from||0)+k];if(d){d.value=c;d.classList.add('fill');}});const nx=ds[Math.min(5,(from||0)+v.length)];if(nx)nx.focus();maybeSubmit();}
+function maybeSubmit(){if(codeValue().length===6&&!AU.busy)submitCode();}
+function submitCode(){if(AU.locked)return resend();if(AU.busy)return;const code=codeValue();if(code.length<6){setErr('au-code-err',fmt('errAll6'));const f=digits().find(d=>!d.value);if(f)f.focus();return;}
+ const r=SRV().verify(AU.chId,code);const otp=document.getElementById('au-otp');
+ if(!r.ok){AU.err=r.why;setErr('au-code-err',r.why);if(otp){otp.classList.remove('shake');void otp.offsetWidth;otp.classList.add('err','shake');}
+  if(['locked','expired','used','void'].includes(r.reason)){AU.locked=true;digits().forEach(d=>{d.disabled=true;});const v=document.getElementById('au-verify');if(v)v.querySelector('span').textContent=fmt('askNew');const ew=document.getElementById('au-exp-wrap');if(ew)ew.textContent='';const rs=document.getElementById('au-resend');if(rs){rs.disabled=false;rs.textContent=fmt('resendNew');}return;}
+  setTimeout(()=>{digits().forEach(d=>{d.value='';d.classList.remove('fill');});const f=digits()[0];if(f)f.focus();},fast()?0:380);return;}
+ AU.err='';if(otp){otp.classList.remove('err');otp.classList.add('ok');}stopTimer();afterSignIn(r);}
+function tick(){if(AU.step!=='code'){stopTimer();return;}const st=SIM.storeRaw(),ch=challenge(st,AU.chId),t=now();const ex=document.getElementById('au-exp'),rs=document.getElementById('au-resend');
+ if(ch&&ex){const left=Math.max(0,ch.codeExp-t);ex.textContent=Math.floor(left/60e3)+':'+String(Math.floor(left%60e3/1000)).padStart(2,'0');}
+ if(rs&&!AU.locked){const w=Math.ceil((AU.sentAt+CFG.resendAfter-t)/1000);rs.disabled=w>0;rs.textContent=w>0?fmt('resendIn',{s:String(w).padStart(2,'0')}):fmt('resendNow');}}
+function stopTimer(){if(AU.timer){clearInterval(AU.timer);AU.timer=null;}}
+function openLink(token){if(!mailRoom())AU.mailMin=true;AU.linkToken=token;AU.linkInfo=SRV().linkInfo(token);AU.err='';AU.step='link';if(gated)render();else{gated=true;mount();render();}setTimeout(()=>{const b=document.getElementById('au-link-go');if(b)b.focus();},fast()?0:520);}
+function linkGo(){const r=SRV().confirmLink(AU.linkToken);if(!r.ok){AU.linkInfo=r;AU.err='';render();return;}AU.dir=r.dir;afterSignIn(r);}
+function linkReport(){SRV().reportLink(AU.linkToken);Object.assign(AU,{step:'email',linkToken:null,linkInfo:null,chId:null,err:'',notice:{kind:'warn',text:fmt('notMeDone')}});render();}
+function scopePick(id){AU.scopeSel=id;render();const b=document.querySelector('.au-scope[data-scope="'+id+'"]');if(b)b.focus();}
+function scopeKey(e){const i=AU.scopes.findIndex(s=>s.id===AU.scopeSel);if(['ArrowDown','ArrowRight'].includes(e.key)){e.preventDefault();scopePick(AU.scopes[(i+1)%AU.scopes.length].id);}else if(['ArrowUp','ArrowLeft'].includes(e.key)){e.preventDefault();scopePick(AU.scopes[(i-1+AU.scopes.length)%AU.scopes.length].id);}else if(e.key==='Enter'){e.preventDefault();scopeGo();}}
+function scopeGo(){if(!AU.dir||!AU.scopeSel)return;enterApp(AU.dir,AU.scopeSel);}
+/* ---------- toast + sheet (tiny built-ins; pass options.toast / options.sheet to use the host's) ---------- */
+function toast(msg){if(O&&typeof O.toast==='function'){try{O.toast(msg);}catch(e){}return;}let t=document.getElementById('gl-toast');if(!t){t=document.createElement('div');t.id='gl-toast';t.className='gl-toast';t.setAttribute('role','status');document.body.appendChild(t);}t.textContent=msg;t.classList.add('show');clearTimeout(t.__t);t.__t=setTimeout(()=>t.classList.remove('show'),2600);}
+function sheet(html){if(O&&typeof O.sheet==='function'){O.sheet(html);return;}let ov=document.getElementById('gl-overlay');if(!ov){ov=document.createElement('div');ov.id='gl-overlay';ov.className='gl-overlay';ov.addEventListener('click',e=>{if(e.target===ov)closeSheet();});document.body.appendChild(ov);}
+ ov.innerHTML=html?`<div class="gl-sheet" role="dialog" aria-modal="true">${html}</div>`:'';ov.classList.toggle('show',!!html);ov.setAttribute('aria-hidden',String(!html));}
+function closeSheet(){if(O&&typeof O.closeSheet==='function'){O.closeSheet();return;}sheet('');}
+function sessionsSheet(){const cur=SRV().current();const uid=cur?cur.uid:(AU.user&&AU.user.uid);const L=uid?SRV().sessions(uid):[];
+ sheet(`<div class="gl-pad" data-testid="au-sessions"><h2 class="gl-h2">${esc(fmt('sessionsTitle'))}</h2><p class="gl-sub">${esc(fmt('sessionsLead'))}</p>
+  ${L.length?`<table class="gl-tbl"><thead><tr><th>${esc(fmt('device'))}</th><th>${esc(fmt('signedIn'))}</th><th>${esc(fmt('lastSeen'))}</th><th></th></tr></thead><tbody>${L.map(s=>`<tr data-session="${s.id}"><td><b>${esc(s.device)}</b>${cur&&s.id===cur.id?' <span class="pill pos">'+esc(fmt('thisDevice'))+'</span>':''}<div class="gl-muted">${s.method==='link'?esc(fmt('viaLink')):esc(fmt('viaCode'))}${s.remember?' · '+esc(fmt('remembered')):''}</div></td><td>${esc(fmtTime(s.createdAt))}</td><td>${esc(fmtTime(s.lastSeenAt))}</td><td>${cur&&s.id===cur.id?'':`<button class="au-link" data-revoke="${s.id}">${esc(fmt('signOut'))}</button>`}</td></tr>`).join('')}</tbody></table>`:`<p class="gl-sub">${esc(fmt('none'))}</p>`}
+  <div class="gl-actions"><button class="gl-btn" data-close="1">${esc(fmt('close'))}</button><button class="gl-btn" data-signout="all">${esc(fmt('signOutAll'))}</button><button class="gl-btn primary" data-signout="one">${esc(fmt('signOut'))}</button></div></div>`);
+ const ov=document.getElementById('gl-overlay')||document;const h=e=>{const r=e.target.closest('[data-revoke]');if(r){SRV().revoke(r.getAttribute('data-revoke'),'revoked-by-user');sessionsSheet();toast(fmt('sessionEnded'));return;}
+  if(e.target.closest('[data-close]')){closeSheet();}const so=e.target.closest('[data-signout]');if(so)signOut(so.getAttribute('data-signout')==='all');};
+ const dlg=document.querySelector('[data-testid="au-sessions"]');if(dlg&&!dlg.__wired){dlg.__wired=true;dlg.addEventListener('click',h);}void ov;}
+function signOut(everywhere){SRV().signOut(!!everywhere);try{closeSheet();}catch(e){}gated=true;AU.user=null;AU.scopeId=null;
+ const app=O&&O.app?document.querySelector(O.app):null;if(app)app.hidden=true;try{if(O&&typeof O.onSignedOut==='function')O.onSignedOut({everywhere:!!everywhere});}catch(e){console.error(e);}
+ Object.assign(AU,{step:'email',chId:null,err:'',busy:false,linkToken:null,mailMin:!mailRoom(),notice:{kind:'ok',text:everywhere?fmt('signedOutAll'):fmt('signedOut')}});mount();return true;}
+/* ---------- step-up: a fresh code (≤ 10 min) before a sensitive action ---------- */
+function stepUp(label,cb){if(AU.stepUpAt&&now()-AU.stepUpAt<CFG.stepUpTtl){cb();return true;}const u=AU.user||{};const r=SRV().stepUpRequest(u);
+ sheet(`<div class="gl-pad" data-testid="stepup-sheet"><div class="gl-label">${esc(fmt('suLabel'))}</div><h2 class="gl-h2">${esc(fmt('suTitle'))}</h2><p class="gl-sub">${fmt('suLead',{label:esc(label),masked:'<b>'+esc(r.masked||'')+'</b>'})}</p>
+  <label class="au-label" for="su-code">${esc(fmt('suField'))}</label><div class="au-field"><input id="su-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="${esc(fmt('suPlaceholder'))}"></div>
+  ${O&&O.demo&&MAIL[0]&&MAIL[0].stepUp?`<div class="gl-sim" data-testid="stepup-mail"><span class="pill sig">${esc(fmt('mailSim'))}</span> ${esc(fmt('mailBox'))} · <b data-testid="stepup-code">${MAIL[0].code}</b></div>`:''}
+  <div class="gl-actions"><button class="gl-btn" data-close="1">${esc(fmt('suCancel'))}</button><button class="gl-btn primary" data-su="1">${esc(fmt('suConfirm'))}</button></div></div>`);
+ const dlg=document.querySelector('[data-testid="stepup-sheet"]');const verify=()=>{const code=(document.getElementById('su-code')||{}).value||'';const v=SRV().stepUpVerify(code);
+  if(!v.ok){if(v.reason==='expired'||v.reason==='locked'){closeSheet();toast(fmt(v.reason==='expired'?'suExpired':'suLocked'));return;}toast(fmt('suWrong'));const el=document.getElementById('su-code');if(el){el.value='';el.focus();}return;}
+  AU.stepUpAt=now();closeSheet();cb();};
+ if(dlg){dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]'))closeSheet();if(e.target.closest('[data-su]'))verify();});dlg.addEventListener('input',e=>{if(e.target.id==='su-code'){e.target.value=e.target.value.replace(/\D/g,'');if(e.target.value.length===6)verify();}});}
+ const el=document.getElementById('su-code');if(el)el.focus();return false;}
+/* ---------- boot ---------- */
+function init(options){O=Object.assign({mount:'#auth',app:'#app',demo:false,autoLogin:false},options||{});
+ STR=Object.assign({},O.lang==='en'?STR_EN:STR_NL,O.strings||{});
+ if(window.GST_NOW&&!SKEW){const t=Date.parse(window.GST_NOW);if(isFinite(t))SKEW=t-Date.now();}
+ if(O.autoLogin||window.GST_AUTOLOGIN){gated=false;const app=O.app?document.querySelector(O.app):null;if(app)app.hidden=false;return{ok:true,autoLogin:true};}
+ const r=SRV().resume();
+ if(r.ok){gated=false;AU.user=Object.assign({},r.dir);AU.scopeId=SRV().lastScope(r.dir.uid);const app=O.app?document.querySelector(O.app):null;if(app)app.hidden=false;document.body.classList.remove('au-on');
+  try{if(typeof O.onSignedIn==='function')O.onSignedIn({user:AU.user,scopeId:AU.scopeId,session:r.session,resumed:true});}catch(e){console.error(e);}return{ok:true,resumed:true};}
+ gated=true;if(r.notice)AU.notice={kind:'warn',text:{expired:fmt('nExpired'),revoked:fmt('nRevoked'),reuse:fmt('nReuse')}[r.notice]||''};mount();return{ok:true,gated:true};}
+window.GuestitLogin={init,signOut,current:()=>SRV().current(),sessions:uid=>SRV().sessions(uid||(AU.user&&AU.user.uid)),revoke:(sid,why)=>SRV().revoke(sid,why),stepUp,openLink,sessionsSheet,
+ user:()=>AU.user,scopeId:()=>AU.scopeId,isGated:()=>gated,setClock:v=>{const t=typeof v==='number'?v:Date.parse(v);SKEW=t-Date.now();},setClockSkew:ms=>{SKEW=ms;},skew:()=>SKEW,now,
+ server:SIM,mail:MAIL,state:AU,cfg:CFG,strings:()=>STR,
+ /* test hooks (the same functions the UI calls) */
+ _ui:{submitEmail,submitCode,fill,back,resend,render,mount,toggleRemember,linkGo,linkReport,scopePick,scopeGo}};
+})();
+</script>
+<script>/* =====================================================================================================================
+   Guestit Reservations — access environment (host layer)
+
+   Three layers live on this page:
+     #auth  the passwordless sign-in module (guestit-login.js) — reused as it is, nothing redesigned
+     #onb   this file: the entry screen and the prospect sign-up, drawn with the module's own classes
+     #app   the reservation back-office behind the gate
+
+   The sign-up ends in the module's own challenge (request -> verify), so a new restaurant lands in exactly the same
+   session, audit and step-up machinery as an existing user. There is no second sign-in path and no password anywhere.
+   The server, the mailbox and the directory are the simulation from the module; production = SERVER_CONTRACT.md.
+   ===================================================================================================================== */
+(function () {
+  'use strict';
+  var GL = window.GuestitLogin;
+
+  /* ---- strings ------------------------------------------------------------------------------------------------- */
+  var L = {
+    nl: {
+      entryK: 'Guestit Reserveringen', entryH: 'Elke reservering, elke vestiging. Eén plek.',
+      entryP: 'Tafels, gasten en diensten — overal tegelijk kloppend.',
+      chipNoPw: 'Geen wachtwoorden', chipCode: 'Eén code', chipTrial: '30 dagen proberen',
+      entryTitle: 'Welkom bij Guestit', entryLead: 'Log in op je reserveringen, of meld je restaurant aan en probeer het dertig dagen gratis.',
+      doorInNm: 'Inloggen', doorInSb: 'Je hebt al een account — we sturen je een code, geen wachtwoord.',
+      doorUpNm: 'Restaurant aanmelden', doorUpSb: 'Nieuw hier · dertig dagen gratis, geen creditcard.',
+      entryFoot: 'Dit is een demo-omgeving. De server, de e-mail en de gebruikers draaien in deze pagina.',
+      stepOf: 'Stap {n} van {t}',
+      bizH: 'Over je restaurant', bizP: 'We hebben alleen de naam nodig die je gasten zien, en waar je zit.',
+      bizName: 'Naam van het restaurant', bizNamePh: 'Bijvoorbeeld Tatsu Haarlem',
+      bizCity: 'Plaats', bizCityPh: 'Haarlem',
+      bizNote: 'Heb je meer vestigingen? Die voeg je straks toe — je hoeft niet opnieuw te beginnen.',
+      bizK: 'Aanmelden', bizOvH: 'In één avond ingericht.', bizOvP: 'Je tafels, je diensten, je gasten. Daarna neemt het systeem het over.',
+      youH: 'En jij bent?', youP: 'Jij wordt de eigenaar van dit account. Collega’s nodig je later uit.',
+      youName: 'Je naam', youNamePh: 'Voor- en achternaam',
+      youMail: 'E-mailadres', youMailPh: 'naam@restaurant.nl',
+      youNote: 'Hierop krijg je je inlogcodes. We maken geen wachtwoord aan — dat valt ook niet te stelen.',
+      youK: 'Je account', youOvH: 'Nooit meer een wachtwoord.', youOvP: 'Eén adres, één code. Niets om te vergeten of te delen.',
+      codeH: 'Check je e-mail', codeP: 'We stuurden een code van 6 cijfers naar {masked}. Je kunt ook op de knop in die e-mail klikken.',
+      codeK: 'Bevestigen', codeOvH: 'Eén code. Geen wachtwoord.', codeOvP: 'Open de e-mail op je telefoon of computer en typ de code hier over.',
+      otpLabel: 'Bevestigingscode van 6 cijfers', digit: 'Cijfer {i} van 6',
+      expiresIn: 'Code verloopt over', resend: 'Opnieuw sturen', resendIn: 'Opnieuw sturen over {s}',
+      verify: 'Bevestigen', verifying: 'Bezig…', newCode: 'Nieuwe code gestuurd.',
+      errAll6: 'Vul alle zes de cijfers in', errWrongN: 'Deze code klopt niet — nog {n} pogingen',
+      errLocked: 'Te veel pogingen. Vraag een nieuwe code aan.', askNew: 'Nieuwe code aanvragen',
+      roomH: 'Je zaal, grof geschetst', roomP: 'Twee getallen zijn genoeg om te beginnen. Je plattegrond teken je later precies.',
+      roomTables: 'Aantal tafels', roomSeats: 'Plaatsen in totaal', roomSkip: 'Later doen',
+      roomK: 'Je zaal', roomOvH: 'Capaciteit is geen gok.', roomOvP: 'Het systeem rekent met tafels, zittijd en aankomsten — niet met een onderbuikgevoel.',
+      doneH: 'Klaar. Je reserveringen staan open.', doneP: 'Je proefperiode loopt dertig dagen. Alles wat je nu instelt, blijft staan.',
+      doneK: 'Welkom', doneOvH: 'Welkom bij Guestit, {name}.', doneOvP: 'We openen je werkplek…',
+      sumRest: 'Restaurant', sumCity: 'Plaats', sumYou: 'Eigenaar', sumMail: 'E-mail', sumRoom: 'Zaal',
+      sumRoomV: '{t} tafels · {s} plaatsen', sumTrial: 'Proefperiode', sumTrialV: '30 dagen, tot {d}',
+      open: 'Open je reserveringen', next: 'Verder', back: 'Terug',
+      errName: 'Vul de naam van je restaurant in', errCity: 'Vul je plaats in',
+      errYourName: 'Vul je naam in', errMailEmpty: 'Vul je e-mailadres in', errMailBad: 'Dit lijkt geen geldig e-mailadres',
+      errMailTaken: 'Dit adres heeft al een account. Log in met je e-mail — we sturen je een code.',
+      toLogin: 'Naar inloggen',
+      mailSim: 'Simulatie', mailBox: 'Demo-mailbox', mailFrom: 'Van', mailSubjUp: 'Bevestig je e-mailadres',
+      mailHiUp: 'Hoi {name}, dit is je bevestigingscode:', mailBtnUp: 'E-mailadres bevestigen',
+      mailFill: 'Code invullen', mailSmallUp: 'De code is 10 minuten geldig, de knop 15. Beide werken één keer.<br><b>Deel deze code nooit.</b>',
+      foot: 'Inloggen zonder wachtwoord · Beveiligd met eenmalige codes',
+      appHello: 'Goedemorgen', appHello2: 'Goedemiddag', appHello3: 'Goedenavond',
+      appSub: 'Dit is je reserveringssysteem. De toegang hierboven is wat dit pakket toevoegt.',
+      appTrial: 'nog {n} dagen. Daarna kies je een abonnement; je data blijft staan.',
+      appPlan: 'Abonnement bekijken', appSetUp: 'Instellen', appNotHere: 'Dit zit niet in deze demo.',
+      appToday: 'Vandaag', appTodayP: 'De reserveringen van vandaag in deze vestiging.',
+      appTime: 'Tijd', appGuest: 'Gast', appPax: 'Gasten', appTable: 'Tafel', appStatus: 'Status',
+      appEmpty: 'Nog geen reserveringen. Zodra je boekingswidget online staat, komen ze hier binnen.',
+      appSetup: 'Aan de slag', appSetupP: 'Drie stappen en je neemt online reserveringen aan.',
+      appS1: 'Tafels en zones', appS1s: 'Zet je zaal op de plattegrond.',
+      appS2: 'Openingstijden', appS2s: 'Wanneer kunnen gasten boeken?',
+      appS3: 'Boekingswidget', appS3s: 'Zet de knop op je eigen site.',
+      appSens: 'Gevoelige actie (step-up)', appSensP: 'Een actie die om een verse code vraagt — bijvoorbeeld een export van persoonsgegevens.',
+      appExport: 'Gastgegevens exporteren', appExported: 'Export gestart · {t}',
+      appSessions: 'Actieve sessies', appOut: 'Uitloggen', appSeats: 'plaatsen', appTables: 'tafels',
+      appCap: 'Capaciteit', appCapP: 'Waar het systeem mee rekent zolang je plattegrond nog niet af is.',
+      reset: 'Demo resetten', resetOk: 'Demo-omgeving teruggezet.',
+      resetAsk: 'Alle demo-accounts, vestigingen en sessies wissen?',
+      allLocs: 'Alle vestigingen', locSub: 'Vestiging', locsSub: '{n} locaties',
+      signedOut: 'Je bent uitgelogd.'
+    },
+    en: {
+      entryK: 'Guestit Reservations', entryH: 'Every reservation, every location. One place.',
+      entryP: 'Tables, guests and services — right everywhere at once.',
+      chipNoPw: 'No passwords', chipCode: 'One code', chipTrial: '30-day trial',
+      entryTitle: 'Welcome to Guestit', entryLead: 'Sign in to your reservations, or register your restaurant and try it free for thirty days.',
+      doorInNm: 'Sign in', doorInSb: 'You already have an account — we send you a code, not a password.',
+      doorUpNm: 'Register a restaurant', doorUpSb: 'New here · thirty days free, no credit card.',
+      entryFoot: 'This is a demo environment. The server, the e-mail and the users all run inside this page.',
+      stepOf: 'Step {n} of {t}',
+      bizH: 'About your restaurant', bizP: 'We only need the name your guests see, and where you are.',
+      bizName: 'Restaurant name', bizNamePh: 'For example Tatsu Haarlem',
+      bizCity: 'Town or city', bizCityPh: 'Haarlem',
+      bizNote: 'More than one location? You add those later — you never start over.',
+      bizK: 'Registration', bizOvH: 'Set up in one evening.', bizOvP: 'Your tables, your services, your guests. After that the system takes over.',
+      youH: 'And you are?', youP: 'You become the owner of this account. Colleagues get invited later.',
+      youName: 'Your name', youNamePh: 'First and last name',
+      youMail: 'E-mail address', youMailPh: 'name@restaurant.com',
+      youNote: 'This is where your sign-in codes arrive. We create no password — so there is none to steal.',
+      youK: 'Your account', youOvH: 'Never a password again.', youOvP: 'One address, one code. Nothing to forget or to share.',
+      codeH: 'Check your e-mail', codeP: 'We sent a 6-digit code to {masked}. You can also click the button in that e-mail.',
+      codeK: 'Confirm', codeOvH: 'One code. No password.', codeOvP: 'Open the e-mail on your phone or computer and type the code here.',
+      otpLabel: '6-digit confirmation code', digit: 'Digit {i} of 6',
+      expiresIn: 'Code expires in', resend: 'Send again', resendIn: 'Send again in {s}',
+      verify: 'Confirm', verifying: 'Working…', newCode: 'New code sent.',
+      errAll6: 'Fill in all six digits', errWrongN: 'This code is not right — {n} attempts left',
+      errLocked: 'Too many attempts. Request a new code.', askNew: 'Request a new code',
+      roomH: 'Your room, roughly', roomP: 'Two numbers are enough to start. You draw the exact floor plan later.',
+      roomTables: 'Number of tables', roomSeats: 'Seats in total', roomSkip: 'Do this later',
+      roomK: 'Your room', roomOvH: 'Capacity is not a guess.', roomOvP: 'The system works with tables, sitting time and arrivals — not with a hunch.',
+      doneH: 'Done. Your reservations are open.', doneP: 'Your trial runs for thirty days. Everything you set up now stays.',
+      doneK: 'Welcome', doneOvH: 'Welcome to Guestit, {name}.', doneOvP: 'Opening your workspace…',
+      sumRest: 'Restaurant', sumCity: 'Town', sumYou: 'Owner', sumMail: 'E-mail', sumRoom: 'Room',
+      sumRoomV: '{t} tables · {s} seats', sumTrial: 'Trial', sumTrialV: '30 days, until {d}',
+      open: 'Open your reservations', next: 'Continue', back: 'Back',
+      errName: 'Fill in your restaurant name', errCity: 'Fill in your town',
+      errYourName: 'Fill in your name', errMailEmpty: 'Fill in your e-mail address', errMailBad: 'This does not look like a valid e-mail address',
+      errMailTaken: 'This address already has an account. Sign in with your e-mail — we send you a code.',
+      toLogin: 'Go to sign-in',
+      mailSim: 'Simulation', mailBox: 'Demo mailbox', mailFrom: 'From', mailSubjUp: 'Confirm your e-mail address',
+      mailHiUp: 'Hi {name}, this is your confirmation code:', mailBtnUp: 'Confirm e-mail address',
+      mailFill: 'Fill in the code', mailSmallUp: 'The code is valid for 10 minutes, the button for 15. Both work once.<br><b>Never share this code.</b>',
+      foot: 'Passwordless sign-in · Protected with one-time codes',
+      appHello: 'Good morning', appHello2: 'Good afternoon', appHello3: 'Good evening',
+      appSub: 'This is your reservation system. The access above is what this package adds.',
+      appTrial: '{n} days left. After that you pick a plan; your data stays.',
+      appPlan: 'See plans', appSetUp: 'Set up', appNotHere: 'This is not part of this demo.',
+      appToday: 'Today', appTodayP: 'Today’s reservations in this location.',
+      appTime: 'Time', appGuest: 'Guest', appPax: 'Guests', appTable: 'Table', appStatus: 'Status',
+      appEmpty: 'No reservations yet. As soon as your booking widget is live they arrive here.',
+      appSetup: 'Getting started', appSetupP: 'Three steps and you take online reservations.',
+      appS1: 'Tables and zones', appS1s: 'Lay out your room on the floor plan.',
+      appS2: 'Opening hours', appS2s: 'When can guests book?',
+      appS3: 'Booking widget', appS3s: 'Put the button on your own site.',
+      appSens: 'Sensitive action (step-up)', appSensP: 'An action that asks for a fresh code — for example an export of personal data.',
+      appExport: 'Export guest data', appExported: 'Export started · {t}',
+      appSessions: 'Active sessions', appOut: 'Sign out', appSeats: 'seats', appTables: 'tables',
+      appCap: 'Capacity', appCapP: 'What the system works with while your floor plan is not finished.',
+      reset: 'Reset demo', resetOk: 'Demo environment reset.',
+      resetAsk: 'Erase all demo accounts, locations and sessions?',
+      allLocs: 'All locations', locSub: 'Location', locsSub: '{n} locations',
+      signedOut: 'You are signed out.'
+    }
+  };
+  var LANG = 'nl';
+  try { LANG = localStorage.getItem('gr_lang') || 'nl'; } catch (e) {}
+  if (LANG !== 'en') LANG = 'nl';
+  function T(k, v) {
+    var s = L[LANG][k] !== undefined ? L[LANG][k] : L.nl[k];
+    return String(s).replace(/\{(\w+)\}/g, function (m, n) { return v && v[n] !== undefined ? v[n] : m; });
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* ---- demo database (the host's own data, not the module's) ----------------------------------------------------- */
+  var DB_KEY = 'gr_demo_v2';
+  function seed() {
+    return {
+      users: [
+        { uid: 'u-alex', email: 'alex@sojubar.nl', name: 'Alex Moreau', locs: ['harbor', 'central', 'garden'], owner: true },
+        { uid: 'u-sam', email: 'sam@sojubar.nl', name: 'Sam Lindqvist', locs: ['harbor'] },
+        { uid: 'u-rosa', email: 'rosa@sojubar.nl', name: 'Rosa Jansen', locs: ['harbor', 'garden'] },
+        { uid: 'u-eva', email: 'eva@sojubar.nl', name: 'Eva Kuipers', locs: ['central'] }
+      ],
+      locs: {
+        harbor: { name: 'Sojubar Harbor', city: 'Rotterdam', tables: 24, seats: 96, demo: true },
+        central: { name: 'Sojubar Central', city: 'Utrecht', tables: 18, seats: 64, demo: true },
+        garden: { name: 'Sojubar Garden', city: 'Haarlem', tables: 12, seats: 40, demo: true }
+      }
+    };
+  }
+  function db() {
+    try {
+      var raw = localStorage.getItem(DB_KEY);
+      if (raw) { var d = JSON.parse(raw); if (d && d.users && d.locs) return d; }
+    } catch (e) {}
+    var s = seed(); saveDb(s); return s;
+  }
+  function saveDb(d) { try { localStorage.setItem(DB_KEY, JSON.stringify(d)); } catch (e) {} return d; }
+
+  var RES = {
+    harbor: [['18:30', 'Fam. De Vries', 4, 'T12', 'bev'], ['19:00', 'Willems', 2, 'T3', 'bev'],
+             ['19:30', 'Okonkwo', 6, 'T7 + T8', 'bev'], ['20:00', 'van Dam', 3, 'T11', 'aanv'],
+             ['20:30', 'de Wit', 4, 'T5', 'bev']],
+    central: [['18:00', 'Hendriks', 2, 'T2', 'bev'], ['19:15', 'Petrova', 5, 'T9', 'bev'],
+              ['20:00', 'Bakker', 2, 'T4', 'aanv']],
+    garden: [['19:00', 'Jansen', 8, 'Lange tafel', 'bev'], ['19:45', 'Kok', 2, 'T6', 'bev']]
+  };
+  var STATUS = { bev: { nl: 'Bevestigd', en: 'Confirmed' }, aanv: { nl: 'Aanvraag', en: 'Request' } };
+
+  /* ---- the login module's options -------------------------------------------------------------------------------- */
+  function users() { return db().users; }
+  function locName(id) { var l = db().locs[id]; return l ? l.name : id; }
+  var OPTS = {
+    mount: '#auth', app: '#app',
+    brand: { name: 'Guestit', logo: null, wide: false, sender: 'inloggen@guestit.nl', poweredBy: 'powered by guestit.nl' },
+    /* UserDirectory port: called with an address, and with no argument for the whole list (SERVER_CONTRACT.md) */
+    directory: function (email) {
+      if (email === undefined) return users();
+      var e = String(email).toLowerCase();
+      return users().filter(function (u) { return u.email.toLowerCase() === e; })[0] || null;
+    },
+    userById: function (uid) { return users().filter(function (u) { return u.uid === uid; })[0] || null; },
+    scopes: function (u) {
+      var ls = (u.locs || []).slice();
+      var list = ls.map(function (id) { return { id: id, name: locName(id), sub: T('locSub'), ic: 'loc' }; });
+      if (ls.length > 1) list.unshift({ id: 'all', name: T('allLocs'), sub: T('locsSub', { n: ls.length }), ic: 'org' });
+      return list;
+    },
+    demo: true,
+    lang: LANG,
+    onSignedIn: function (c) { hideOnb(); showApp(c); },
+    onSignedOut: function () { appHidden(); OB.view = 'entry'; mountOnb(); },
+    onAudit: function (e) { try { console.debug('[audit]', e.type, e.detail || ''); } catch (x) {} }
+  };
+
+  /* ---- onboarding state ------------------------------------------------------------------------------------------ */
+  var OB = { view: 'entry', biz: { name: '', city: '' }, you: { name: '', email: '' },
+             tables: 12, seats: 48, chId: null, masked: '', err: '', busy: false, locked: false,
+             sentAt: 0, timer: null, mailMin: false, newUid: null, newLoc: null };
+  var STEPS = ['biz', 'you', 'code', 'room'];
+
+  var IC = {
+    arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+    key: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="12" r="4"/><path d="M12 12h9m-3 0v4m-3-4v3"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>',
+    shop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16l-1 11H5z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg>',
+    user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg>',
+    seat: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="7" rx="2"/><path d="M6 10V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3M6 17v3M18 17v3"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7"/></svg>',
+    min: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>'
+  };
+
+  /* ---- shell ------------------------------------------------------------------------------------------------------ */
+  function scene() {
+    var s = document.querySelector('#auth .au-scene');
+    return s ? s.outerHTML : '';
+  }
+  function over(k, h, p, chips) {
+    var c = (chips || []).map(function (t) { return '<span class="au-chip">' + IC.check + esc(t) + '</span>'; }).join('');
+    return '<div class="au-ov-copy"><div class="au-ov-k">' + esc(k) + '</div><h2 class="au-ov-h">' + esc(h) +
+      '</h2><p class="au-ov-p">' + esc(p) + '</p>' + (c ? '<div class="au-chips">' + c + '</div>' : '') + '</div>';
+  }
+  function shell(inner, ov) {
+    return '<div class="au" data-side="a" data-testid="onboarding">' +
+      '<div class="au-bg" aria-hidden="true"><i class="au-ring r1"></i><i class="au-ring r2"></i>' +
+      '<i class="au-dish d1"></i><i class="au-dish d2"></i></div>' +
+      '<div class="au-card"><section class="au-pane au-pane-a">' + inner + '</section>' +
+      '<section class="au-pane au-pane-b"></section>' +
+      '<aside class="au-over" aria-hidden="true"><div class="au-over-in">' + scene() + ov + '</div></aside></div>' +
+      '<div class="au-foot">' + esc(T('foot')) + '</div><div id="ob-mailslot"></div></div>';
+  }
+  function brandMark() {
+    return '<div class="au-tenant"><span class="au-tl" aria-hidden="true"><span class="au-mono">G</span></span>' +
+      '<b>Guestit</b></div>';
+  }
+  function progress() {
+    var i = STEPS.indexOf(OB.view);
+    if (i < 0) return '';
+    var bars = STEPS.map(function (s, n) {
+      return '<i class="' + (n < i ? 'done' : n === i ? 'on' : '') + '"></i>';
+    }).join('');
+    return '<div class="ob-stepn">' + esc(T('stepOf', { n: i + 1, t: STEPS.length })) + '</div>' +
+      '<div class="ob-steps" aria-hidden="true">' + bars + '</div>';
+  }
+  function field(id, label, value, ph, type, extra) {
+    return '<div class="ob-f"><label class="au-label" for="' + id + '">' + esc(label) + '</label>' +
+      '<div class="au-field"><input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value) +
+      '" placeholder="' + esc(ph) + '" ' + (extra || '') + '></div></div>';
+  }
+  function err() { return '<div class="au-err" role="alert">' + (OB.err || '') + '</div>'; }
+  function cta(label, id) {
+    return '<button class="au-btn' + (OB.busy ? ' busy' : '') + '" type="button" id="' + id + '"' +
+      (OB.busy ? ' disabled aria-busy="true"' : '') + '><span>' + esc(OB.busy ? T('verifying') : label) + '</span>' +
+      IC.arrow + '</button>';
+  }
+  function backBtn() { return '<button class="au-back" type="button" data-ob="back">' + IC.back + esc(T('back')) + '</button>'; }
+
+  /* ---- views ------------------------------------------------------------------------------------------------------ */
+  function viewEntry() {
+    var ex = users().slice(0, 3).map(function (u) { return esc(u.email); }).join(' · ');
+    var inner = '<div class="au-inner">' + brandMark() +
+      '<h1 class="au-h1">' + esc(T('entryTitle')) + '</h1><p class="au-lead">' + esc(T('entryLead')) + '</p>' +
+      '<div class="ob-doors">' +
+      '<button type="button" class="ob-door primary" data-ob="login" data-testid="door-login">' +
+      '<span class="ic">' + IC.key + '</span><span class="tx"><span class="nm">' + esc(T('doorInNm')) +
+      '</span><span class="sb">' + esc(T('doorInSb')) + '</span></span><span class="go">' + IC.arrow + '</span></button>' +
+      '<button type="button" class="ob-door" data-ob="signup" data-testid="door-signup">' +
+      '<span class="ic">' + IC.spark + '</span><span class="tx"><span class="nm">' + esc(T('doorUpNm')) +
+      '</span><span class="sb">' + esc(T('doorUpSb')) + '</span></span><span class="go">' + IC.arrow + '</span></button>' +
+      '</div><p class="au-hint">' + esc(T('entryFoot')) + '<br>' + ex + '</p></div>';
+    return shell(inner, over(T('entryK'), T('entryH'), T('entryP'),
+      [T('chipNoPw'), T('chipCode'), T('chipTrial')]));
+  }
+
+  function viewBiz() {
+    var inner = '<div class="au-inner">' + backBtn() + progress() +
+      '<h1 class="au-h1">' + esc(T('bizH')) + '</h1><p class="au-lead">' + esc(T('bizP')) + '</p>' +
+      '<form id="ob-form" novalidate>' +
+      field('ob-bname', T('bizName'), OB.biz.name, T('bizNamePh'), 'text', 'autocomplete="organization" data-ob-in="bname"') +
+      field('ob-bcity', T('bizCity'), OB.biz.city, T('bizCityPh'), 'text', 'autocomplete="address-level2" data-ob-in="bcity"') +
+      err() + '<p class="ob-note">' + esc(T('bizNote')) + '</p>' +
+      '<div class="ob-row">' + cta(T('next'), 'ob-next') + '</div></form></div>';
+    return shell(inner, over(T('bizK'), T('bizOvH'), T('bizOvP'), []));
+  }
+
+  function viewYou() {
+    var inner = '<div class="au-inner">' + backBtn() + progress() +
+      '<h1 class="au-h1">' + esc(T('youH')) + '</h1><p class="au-lead">' + esc(T('youP')) + '</p>' +
+      '<form id="ob-form" novalidate>' +
+      field('ob-yname', T('youName'), OB.you.name, T('youNamePh'), 'text', 'autocomplete="name" data-ob-in="yname"') +
+      field('ob-ymail', T('youMail'), OB.you.email, T('youMailPh'), 'email',
+        'inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" data-ob-in="ymail"') +
+      err() + '<p class="ob-note">' + esc(T('youNote')) + '</p>' +
+      '<div class="ob-row">' + cta(T('next'), 'ob-next') + '</div></form></div>';
+    return shell(inner, over(T('youK'), T('youOvH'), T('youOvP'), []));
+  }
+
+  function viewCode() {
+    var digits = [0, 1, 2, 3, 4, 5].map(function (i) {
+      return (i === 3 ? '<span class="sep" aria-hidden="true"></span>' : '') +
+        '<input class="au-d" data-i="' + i + '" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" ' +
+        (i === 0 ? 'autocomplete="one-time-code"' : 'autocomplete="off"') +
+        ' aria-label="' + esc(T('digit', { i: i + 1 })) + '"' + (OB.locked ? ' disabled' : '') + '>';
+    }).join('');
+    var inner = '<div class="au-inner">' + backBtn() + progress() +
+      '<div class="au-mailicon" aria-hidden="true"><svg viewBox="0 0 34 34"><rect class="letter" x="8" y="6" width="18" height="16" rx="2"/>' +
+      '<path class="env" d="M4 13v14a2 2 0 0 0 2 2h22a2 2 0 0 0 2-2V13"/><path class="env" d="m4 13 13 9 13-9"/></svg></div>' +
+      '<h1 class="au-h1">' + esc(T('codeH')) + '</h1>' +
+      '<p class="au-lead">' + T('codeP', { masked: '<b>' + esc(OB.masked) + '</b>' }) + '</p>' +
+      '<form id="ob-form" novalidate><div class="au-otp" id="ob-otp" role="group" aria-labelledby="ob-otp-l">' +
+      '<span class="au-sr" id="ob-otp-l">' + esc(T('otpLabel')) + '</span>' + digits + '</div>' + err() +
+      '<div class="au-meta"><span id="ob-exp">' + (OB.locked ? '' : esc(T('expiresIn')) + ' <b>10:00</b>') + '</span>' +
+      '<button type="button" class="au-link" id="ob-resend" disabled>' + esc(T('resend')) + '</button></div>' +
+      '<div class="ob-row">' + cta(OB.locked ? T('askNew') : T('verify'), 'ob-verify') + '</div></form></div>';
+    return shell(inner, over(T('codeK'), T('codeOvH'), T('codeOvP'),
+      [L[LANG].chipCode, LANG === 'nl' ? '10 minuten' : '10 minutes', LANG === 'nl' ? '5 pogingen' : '5 attempts']));
+  }
+
+  function viewRoom() {
+    var inner = '<div class="au-inner">' + progress() +
+      '<h1 class="au-h1">' + esc(T('roomH')) + '</h1><p class="au-lead">' + esc(T('roomP')) + '</p>' +
+      '<form id="ob-form" novalidate>' +
+      '<div class="ob-grid">' +
+      '<div class="ob-f"><label class="au-label">' + esc(T('roomTables')) + '</label><div class="ob-num">' +
+      '<button type="button" data-ob="n" data-k="tables" data-d="-1" aria-label="−">−</button>' +
+      '<span class="val" id="ob-tables">' + OB.tables + '</span>' +
+      '<button type="button" data-ob="n" data-k="tables" data-d="1" aria-label="+">+</button></div></div>' +
+      '<div class="ob-f"><label class="au-label">' + esc(T('roomSeats')) + '</label><div class="ob-num">' +
+      '<button type="button" data-ob="n" data-k="seats" data-d="-4" aria-label="−">−</button>' +
+      '<span class="val" id="ob-seats">' + OB.seats + '</span>' +
+      '<button type="button" data-ob="n" data-k="seats" data-d="4" aria-label="+">+</button></div></div></div>' +
+      '<div class="ob-row">' + cta(T('next'), 'ob-next') +
+      '<button type="button" class="ob-ghost" data-ob="skip">' + esc(T('roomSkip')) + '</button></div></form></div>';
+    return shell(inner, over(T('roomK'), T('roomOvH'), T('roomOvP'), []));
+  }
+
+  function viewDone() {
+    var d = db(), loc = d.locs[OB.newLoc] || {}, u = OPTS.userById(OB.newUid) || {};
+    var end = new Date(loc.trialEnds || Date.now());
+    var ds = String(end.getDate()).padStart(2, '0') + '-' + String(end.getMonth() + 1).padStart(2, '0') + '-' + end.getFullYear();
+    var rows = [[T('sumRest'), loc.name], [T('sumCity'), loc.city], [T('sumYou'), u.name], [T('sumMail'), u.email],
+                [T('sumRoom'), T('sumRoomV', { t: loc.tables, s: loc.seats })],
+                [T('sumTrial'), T('sumTrialV', { d: ds })]];
+    var inner = '<div class="au-inner"><div class="ob-ok" aria-hidden="true">' + IC.check + '</div>' +
+      '<h1 class="au-h1">' + esc(T('doneH')) + '</h1><p class="au-lead">' + esc(T('doneP')) + '</p>' +
+      '<div class="ob-sum">' + rows.map(function (r) {
+        return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1] == null ? '—' : r[1]) + '</b></div>';
+      }).join('') + '</div>' +
+      '<button class="au-btn" type="button" id="ob-open"><span>' + esc(T('open')) + '</span>' + IC.arrow + '</button></div>';
+    return shell(inner, over(T('doneK'), T('doneOvH', { name: String(u.name || '').split(' ')[0] }), T('doneOvP'), []));
+  }
+
+  /* ---- demo mailbox for the sign-up step -------------------------------------------------------------------------- */
+  function mailHTML() {
+    if (OB.view !== 'code') return '';
+    var m = GL.mail && GL.mail[0];
+    if (!m || m.none) return '';
+    if (OB.mailMin) {
+      return '<aside class="au-mail min" aria-label="' + esc(T('mailBox')) + '"><header><span class="pill sig">' +
+        esc(T('mailSim')) + '</span>' + esc(T('mailBox')) +
+        '<button type="button" aria-label="' + esc(T('mailBox')) + '" data-ob="mail-open">' + IC.mail + '</button></header></aside>';
+    }
+    return '<aside class="au-mail" aria-label="' + esc(T('mailBox')) + '" data-testid="ob-mailbox">' +
+      '<header><span class="pill sig">' + esc(T('mailSim')) + '</span>' + esc(T('mailBox')) +
+      '<button type="button" aria-label="−" data-ob="mail-min">' + IC.min + '</button></header><div class="bd">' +
+      '<div class="from"><span>' + esc(T('mailFrom')) + ': Guestit &lt;' + esc(OPTS.brand.sender) + '&gt;</span></div>' +
+      '<div class="subj">' + esc(T('mailSubjUp')) + '</div>' +
+      '<div>' + esc(T('mailHiUp', { name: String(m.name || '').split(' ')[0] })) + '</div>' +
+      '<div class="code" data-testid="ob-mail-code">' + m.code.slice(0, 3) + ' ' + m.code.slice(3) + '</div>' +
+      '<button type="button" class="mbtn" data-ob="mail-link" data-token="' + esc(m.token) + '">' + esc(T('mailBtnUp')) + '</button> ' +
+      '<button type="button" class="mbtn" style="background:var(--surface-0);color:var(--ink)" data-ob="mail-fill" data-code="' +
+      esc(m.code) + '">' + esc(T('mailFill')) + '</button>' +
+      '<div class="small">' + T('mailSmallUp') + '</div></div></aside>';
+  }
+
+  /* ---- render / mount --------------------------------------------------------------------------------------------- */
+  function root() { return document.getElementById('onb'); }
+  function render() {
+    var r = root(); if (!r) return;
+    var html = OB.view === 'entry' ? viewEntry() : OB.view === 'biz' ? viewBiz() : OB.view === 'you' ? viewYou() :
+      OB.view === 'code' ? viewCode() : OB.view === 'room' ? viewRoom() : viewDone();
+    r.innerHTML = html;
+    var slot = document.getElementById('ob-mailslot');
+    if (slot) slot.innerHTML = mailHTML();
+    var au = r.querySelector('.au');
+    if (au && OB.view === 'code' && !OB.mailMin && window.innerWidth >= 1400) au.classList.add('has-mail');
+    focusFirst();
+    tick();
+  }
+  function focusFirst() {
+    var el = root().querySelector('#ob-otp .au-d:not([disabled])') || root().querySelector('.au-field input') ||
+      root().querySelector('.ob-door');
+    if (el) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+  }
+  function mountOnb() {
+    document.body.classList.add('au-on');
+    var a = document.getElementById('auth'); if (a) a.hidden = true;
+    var r = root(); if (r) r.hidden = false;
+    render();
+  }
+  function hideOnb() {
+    var r = root(); if (r) { r.hidden = true; r.innerHTML = ''; }
+    stopTick();
+  }
+  function showGate() {
+    hideOnb();
+    var a = document.getElementById('auth');
+    if (a) { a.hidden = false; }
+    if (GL.isGated && GL.isGated()) { try { GL._ui.mount(); } catch (e) {} }
+  }
+
+  /* ---- timer ------------------------------------------------------------------------------------------------------ */
+  function stopTick() { if (OB.timer) { clearInterval(OB.timer); OB.timer = null; } }
+  function tick() {
+    stopTick();
+    if (OB.view !== 'code' || OB.locked) return;
+    var paint = function () {
+      var left = Math.max(0, OB.sentAt + GL.cfg.codeTtl - GL.now());
+      var exp = document.getElementById('ob-exp');
+      if (exp) {
+        var m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+        exp.innerHTML = esc(T('expiresIn')) + ' <b>' + m + ':' + String(s).padStart(2, '0') + '</b>';
+      }
+      var rs = document.getElementById('ob-resend');
+      if (rs) {
+        var wait = Math.max(0, OB.sentAt + GL.cfg.resendAfter - GL.now());
+        rs.disabled = wait > 0;
+        rs.textContent = wait > 0 ? T('resendIn', { s: '0:' + String(Math.ceil(wait / 1000)).padStart(2, '0') }) : T('resend');
+      }
+      if (left <= 0) stopTick();
+    };
+    paint();
+    OB.timer = setInterval(paint, 1000);
+  }
+
+  /* ---- actions ---------------------------------------------------------------------------------------------------- */
+  var EMAIL_RX = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-z]{2,}$/i;
+  function go(view) { OB.err = ''; OB.view = view; render(); }
+
+  function nextFromBiz() {
+    OB.biz.name = String(OB.biz.name || '').trim();
+    OB.biz.city = String(OB.biz.city || '').trim();
+    if (OB.biz.name.length < 2) { OB.err = esc(T('errName')); return render(); }
+    if (!OB.biz.city) { OB.err = esc(T('errCity')); return render(); }
+    go('you');
+  }
+
+  function nextFromYou() {
+    OB.you.name = String(OB.you.name || '').trim();
+    OB.you.email = String(OB.you.email || '').trim().toLowerCase();
+    if (OB.you.name.length < 2) { OB.err = esc(T('errYourName')); return render(); }
+    if (!OB.you.email) { OB.err = esc(T('errMailEmpty')); return render(); }
+    if (!EMAIL_RX.test(OB.you.email)) { OB.err = esc(T('errMailBad')); return render(); }
+    if (OPTS.directory(OB.you.email)) {
+      OB.err = esc(T('errMailTaken')) + ' <button type="button" class="au-link" data-ob="login">' + esc(T('toLogin')) + '</button>';
+      return render();
+    }
+    createAccount();
+    sendCode(false);
+  }
+
+  /* The account is created before the code is sent: the module only mails a known address (no enumeration). */
+  function createAccount() {
+    var d = db();
+    var locId = 'loc_' + Math.random().toString(36).slice(2, 9);
+    var uid = 'u_' + Math.random().toString(36).slice(2, 9);
+    d.locs[locId] = {
+      name: OB.biz.name, city: OB.biz.city, tables: 0, seats: 0,
+      createdAt: Date.now(), trialEnds: Date.now() + 30 * 864e5, setup: { zones: false, hours: false, widget: false }
+    };
+    d.users.push({ uid: uid, email: OB.you.email, name: OB.you.name, locs: [locId], owner: true });
+    saveDb(d);
+    OB.newUid = uid; OB.newLoc = locId;
+  }
+
+  function sendCode(again) {
+    OB.busy = true; render();
+    var r = GL.server.request(OB.you.email, true);
+    OB.busy = false;
+    if (!r.ok) { OB.err = esc(r.why || ''); return render(); }
+    OB.chId = r.challengeId; OB.masked = r.masked; OB.sentAt = GL.now(); OB.locked = false; OB.err = '';
+    OB.mailMin = window.innerWidth < 1400;
+    OB.view = 'code'; render();
+    if (again) toast(T('newCode'));
+  }
+
+  function verify() {
+    if (OB.locked) { return sendCode(true); }
+    var code = digits();
+    if (code.length !== 6) { OB.err = esc(T('errAll6')); return render(); }
+    OB.busy = true; render(); fill(code);
+    var r = GL.server.verify(OB.chId, code);
+    OB.busy = false;
+    if (!r.ok) {
+      if (r.reason === 'locked') { OB.locked = true; OB.err = esc(T('errLocked')); }
+      else if (r.reason === 'wrong') OB.err = esc(T('errWrongN', { n: r.left }));
+      else OB.err = esc(r.why || '');
+      render();
+      var otp = document.getElementById('ob-otp');
+      if (otp) { otp.classList.add('err', 'shake'); setTimeout(function () { otp.classList.remove('shake'); }, 430); }
+      return;
+    }
+    go('room');
+  }
+
+  function digits() {
+    return Array.prototype.map.call(root().querySelectorAll('#ob-otp .au-d'), function (i) {
+      return (i.value || '').replace(/\D/g, '');
+    }).join('');
+  }
+  function fill(code) {
+    var ds = root().querySelectorAll('#ob-otp .au-d');
+    for (var i = 0; i < ds.length; i++) {
+      ds[i].value = code[i] || '';
+      ds[i].classList.toggle('fill', !!code[i]);
+    }
+  }
+
+  function saveRoom(skip) {
+    var d = db(), loc = d.locs[OB.newLoc];
+    if (loc) {
+      loc.tables = skip ? 0 : OB.tables;
+      loc.seats = skip ? 0 : OB.seats;
+      if (!skip) loc.setup.zones = true;
+      saveDb(d);
+    }
+    go('done');
+  }
+
+  function enter() {
+    hideOnb();
+    document.body.classList.remove('au-on');
+    GL.init(OPTS);
+  }
+
+  /* demo-only controls; in the product none of these exist */
+  function utilsHTML() {
+    return '<button type="button" data-ap="lang">' + (LANG === 'nl' ? 'EN' : 'NL') + '</button>' +
+      '<button type="button" data-ap="theme" aria-label="theme">\u25D0</button>' +
+      '<button type="button" data-ap="reset">' + esc(T('reset')) + '</button>';
+  }
+
+  function toast(msg) {
+    var el = document.querySelector('.gl-toast');
+    if (!el) { el = document.createElement('div'); el.className = 'gl-toast'; document.body.appendChild(el); }
+    el.textContent = msg; el.classList.add('show');
+    setTimeout(function () { el.classList.remove('show'); }, 2600);
+  }
+
+  /* ---- events ----------------------------------------------------------------------------------------------------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-ob],#ob-next,#ob-verify,#ob-resend,#ob-open') : null;
+    if (!t || !root() || root().hidden) {
+      if (t && t.getAttribute && t.getAttribute('data-ob') === 'login') { showGate(); }
+      return;
+    }
+    var act = t.getAttribute('data-ob') || t.id;
+    if (act === 'login') return showGate();
+    if (act === 'signup') { OB.view = 'biz'; return render(); }
+    if (act === 'back') {
+      if (OB.view === 'biz') return go('entry');
+      if (OB.view === 'you') return go('biz');
+      if (OB.view === 'code') return go('you');
+      return go('entry');
+    }
+    if (act === 'ob-next') {
+      if (OB.view === 'biz') return nextFromBiz();
+      if (OB.view === 'you') return nextFromYou();
+      if (OB.view === 'room') return saveRoom(false);
+    }
+    if (act === 'skip') return saveRoom(true);
+    if (act === 'ob-verify') return verify();
+    if (act === 'ob-resend') return sendCode(true);
+    if (act === 'ob-open') return enter();
+    if (act === 'n') {
+      var k = t.getAttribute('data-k'), d = parseInt(t.getAttribute('data-d'), 10);
+      OB[k] = Math.max(k === 'tables' ? 1 : 2, Math.min(k === 'tables' ? 120 : 600, OB[k] + d));
+      var el = document.getElementById('ob-' + k); if (el) el.textContent = OB[k];
+      return;
+    }
+    if (act === 'mail-min') { OB.mailMin = true; var s1 = document.getElementById('ob-mailslot'); if (s1) s1.innerHTML = mailHTML(); return; }
+    if (act === 'mail-open') { OB.mailMin = false; var s2 = document.getElementById('ob-mailslot'); if (s2) s2.innerHTML = mailHTML(); return; }
+    if (act === 'mail-fill') { fill(t.getAttribute('data-code')); return verify(); }
+    if (act === 'mail-link') {
+      var r = GL.server.confirmLink(t.getAttribute('data-token'));
+      if (r && r.ok) return go('room');
+      OB.err = esc((r && r.why) || ''); return render();
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var r = root(); if (!r || r.hidden) return;
+    var k = e.target.getAttribute && e.target.getAttribute('data-ob-in');
+    if (k) {
+      if (k === 'bname') OB.biz.name = e.target.value;
+      if (k === 'bcity') OB.biz.city = e.target.value;
+      if (k === 'yname') OB.you.name = e.target.value;
+      if (k === 'ymail') OB.you.email = e.target.value;
+      return;
+    }
+    if (e.target.classList && e.target.classList.contains('au-d')) {
+      var v = (e.target.value || '').replace(/\D/g, '');
+      if (v.length > 1) { fill((digits().slice(0, +e.target.getAttribute('data-i')) + v).slice(0, 6)); }
+      else { e.target.value = v; e.target.classList.toggle('fill', !!v); }
+      var otp = document.getElementById('ob-otp'); if (otp) otp.classList.remove('err');
+      var i = +e.target.getAttribute('data-i');
+      if (v && i < 5) {
+        var nx = r.querySelector('#ob-otp .au-d[data-i="' + (i + 1) + '"]');
+        if (nx) nx.focus();
+      }
+      if (digits().length === 6) setTimeout(verify, 90);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var r = root(); if (!r || r.hidden) return;
+    if (e.target.classList && e.target.classList.contains('au-d')) {
+      var i = +e.target.getAttribute('data-i');
+      if (e.key === 'Backspace' && !e.target.value && i > 0) {
+        var pv = r.querySelector('#ob-otp .au-d[data-i="' + (i - 1) + '"]');
+        if (pv) { pv.focus(); pv.value = ''; pv.classList.remove('fill'); }
+      }
+      if (e.key === 'ArrowLeft' && i > 0) { var p2 = r.querySelector('#ob-otp .au-d[data-i="' + (i - 1) + '"]'); if (p2) p2.focus(); }
+      if (e.key === 'ArrowRight' && i < 5) { var n2 = r.querySelector('#ob-otp .au-d[data-i="' + (i + 1) + '"]'); if (n2) n2.focus(); }
+      return;
+    }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      e.preventDefault();
+      if (OB.view === 'biz') nextFromBiz(); else if (OB.view === 'you') nextFromYou();
+    }
+  });
+
+  document.addEventListener('paste', function (e) {
+    var r = root(); if (!r || r.hidden) return;
+    if (!e.target.classList || !e.target.classList.contains('au-d')) return;
+    var txt = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\D/g, '').slice(0, 6);
+    if (!txt) return;
+    e.preventDefault(); fill(txt);
+    if (txt.length === 6) setTimeout(verify, 60);
+  });
+
+  document.addEventListener('submit', function (e) {
+    if (e.target && e.target.id === 'ob-form') {
+      e.preventDefault();
+      if (OB.view === 'biz') nextFromBiz();
+      else if (OB.view === 'you') nextFromYou();
+      else if (OB.view === 'code') verify();
+      else if (OB.view === 'room') saveRoom(false);
+    }
+  });
+
+  /* ---- the back-office behind the gate ---------------------------------------------------------------------------- */
+  function appHidden() {
+    var a = document.getElementById('app'); if (a) a.hidden = true;
+    document.body.classList.remove('app-on');
+  }
+
+  /* The gate's demo mailbox is unmounted once you are signed in, so a step-up code would be invisible here.
+     This renders the same mailbox for the step-up mail and clears it when the dialog closes. Demo only. */
+  function stepUpMail() {
+    var m = GL.mail && GL.mail[0];
+    if (!m || !m.stepUp || GL.now() - m.at > 5000) return;
+    var el = document.getElementById('ap-mailslot');
+    if (!el) { el = document.createElement('div'); el.id = 'ap-mailslot'; document.body.appendChild(el); }
+    el.innerHTML = '<aside class="au-mail" aria-label="' + esc(T('mailBox')) + '" data-testid="ap-mailbox">' +
+      '<header><span class="pill sig">' + esc(T('mailSim')) + '</span>' + esc(T('mailBox')) + '</header><div class="bd">' +
+      '<div class="from"><span>' + esc(T('mailFrom')) + ': Guestit &lt;' + esc(OPTS.brand.sender) + '&gt;</span></div>' +
+      '<div class="subj">' + esc(T('appSens')) + '</div>' +
+      '<div class="code" data-testid="ap-mail-code">' + m.code.slice(0, 3) + ' ' + m.code.slice(3) + '</div>' +
+      '<div class="small">' + T('mailSmallUp') + '</div></div></aside>';
+    var iv = setInterval(function () {
+      if (!document.querySelector('.gl-overlay.show')) { clearInterval(iv); el.innerHTML = ''; }
+    }, 300);
+  }
+
+  function showApp(ctx) {
+    var u = ctx.user, scopeId = ctx.scopeId;
+    var d = db();
+    var ids = (u.locs || []);
+    var active = scopeId && scopeId !== 'all' ? [scopeId] : ids;
+    var loc = d.locs[active[0]] || {};
+    var isNew = !!loc.trialEnds;
+    var h = new Date().getHours();
+    var hello = h < 12 ? T('appHello') : h < 18 ? T('appHello2') : T('appHello3');
+    var rows = [];
+    active.forEach(function (id) { (RES[id] || []).forEach(function (r) { rows.push(r.concat([id])); }); });
+    rows.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+
+    document.getElementById('ap-scope').textContent = scopeId === 'all' ? T('allLocs') : (d.locs[scopeId] || loc).name || '';
+    document.getElementById('ap-who').textContent = u.name;
+    document.getElementById('ap-sessions').textContent = T('appSessions');
+    document.getElementById('ap-signout').textContent = T('appOut');
+
+    var trial = '';
+    if (isNew) {
+      var left = Math.max(0, Math.ceil((loc.trialEnds - Date.now()) / 864e5));
+      trial = '<div class="ap-trial"><b>' + esc(T('sumTrial')) + '</b><span class="sp">' +
+        esc(T('appTrial', { n: left })) + '</span><button class="ap-btn" data-ap="plan">' + esc(T('appPlan')) + '</button></div>';
+    }
+
+    var list = rows.length
+      ? '<table class="ap-list"><thead><tr><th>' + esc(T('appTime')) + '</th><th>' + esc(T('appGuest')) +
+        '</th><th>' + esc(T('appPax')) + '</th><th>' + esc(T('appTable')) + '</th><th>' + esc(T('appStatus')) +
+        '</th></tr></thead><tbody>' + rows.map(function (r) {
+          return '<tr><td>' + esc(r[0]) + '</td><td class="nm">' + esc(r[1]) + '</td><td>' + r[2] + '</td><td>' +
+            esc(r[3]) + '</td><td><span class="pill ' + (r[4] === 'bev' ? 'pos' : 'sig') + '">' +
+            esc(STATUS[r[4]][LANG]) + '</span></td></tr>';
+        }).join('') + '</tbody></table>'
+      : '<p class="m">' + esc(T('appEmpty')) + '</p>';
+
+    var st = loc.setup || { zones: !!loc.tables, hours: true, widget: true };
+    var steps = [['zones', T('appS1'), T('appS1s')], ['hours', T('appS2'), T('appS2s')], ['widget', T('appS3'), T('appS3s')]];
+    var checklist = '<ul class="ap-check">' + steps.map(function (s) {
+      return '<li class="' + (st[s[0]] ? 'done' : '') + '"><span class="bx">' + IC.check + '</span>' +
+        '<span class="tx"><b>' + esc(s[1]) + '</b><span>' + esc(s[2]) + '</span></span>' +
+        (st[s[0]] ? '' : '<button class="ap-btn" data-ap="step" data-k="' + s[0] + '">' + esc(T('appSetUp')) + '</button>') + '</li>';
+    }).join('') + '</ul>';
+
+    var cap = (loc.tables || 0) + ' ' + T('appTables') + ' · ' + (loc.seats || 0) + ' ' + T('appSeats');
+
+    document.getElementById('ap-body').innerHTML =
+      '<h1 class="ap-hello">' + esc(hello) + ', ' + esc(String(u.name).split(' ')[0]) + '.</h1>' +
+      '<p class="ap-sub">' + esc(T('appSub')) + '</p>' + trial +
+      '<div class="ap-cards">' +
+      '<div class="ap-card wide"><h2>' + esc(T('appToday')) + '</h2><p class="m">' + esc(T('appTodayP')) + '</p>' + list + '</div>' +
+      (isNew ? '<div class="ap-card"><h2>' + esc(T('appSetup')) + '</h2><p class="m">' + esc(T('appSetupP')) + '</p>' + checklist + '</div>' : '') +
+      '<div class="ap-card"><h2>' + esc(T('appCap')) + '</h2><p class="m">' + esc(T('appCapP')) + '</p>' +
+      '<div class="ap-kpis"><div class="ap-kpi"><b>' + (loc.tables || 0) + '</b><span>' + esc(T('appTables')) + '</span></div>' +
+      '<div class="ap-kpi"><b>' + (loc.seats || 0) + '</b><span>' + esc(T('appSeats')) + '</span></div></div></div>' +
+      '<div class="ap-card"><h2>' + esc(T('appSens')) + '</h2><p class="m">' + esc(T('appSensP')) + '</p>' +
+      '<button class="ap-btn primary" data-ap="export">' + esc(T('appExport')) + '</button> ' +
+      '<span class="m" id="ap-exported"></span></div>' +
+      '</div><div class="ap-demo">' + utilsHTML() + '</div>' +
+      '<p class="ap-foot">' + esc(T('entryFoot')) + ' <code>' + esc(cap) + '</code></p>';
+
+    var au = document.getElementById('ap-utils');
+    if (au) au.innerHTML = utilsHTML();
+    document.body.classList.remove('au-on');
+    document.body.classList.add('app-on');
+    var a = document.getElementById('app'); if (a) a.hidden = false;
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-ap]') : null;
+    if (!t) return;
+    var act = t.getAttribute('data-ap');
+    if (act === 'export') {
+      GL.stepUp(T('appExport'), function () {
+        var el = document.getElementById('ap-exported');
+        if (el) el.textContent = T('appExported', { t: new Date().toLocaleTimeString(LANG === 'nl' ? 'nl-NL' : 'en-GB') });
+      });
+      setTimeout(stepUpMail, 60);
+    }
+    if (act === 'plan') toast(T('appNotHere'));
+    if (act === 'sessions') GL.sessionsSheet();
+    if (act === 'signout') GL.signOut(false);
+    if (act === 'step') {
+      var u = GL.user(); if (!u) return;
+      var d = db(), id = (u.locs || [])[0], loc = d.locs[id];
+      if (loc && loc.setup) { loc.setup[t.getAttribute('data-k')] = true; saveDb(d); }
+      showApp({ user: u, scopeId: GL.scopeId() });
+    }
+    if (act === 'lang') {
+      LANG = LANG === 'nl' ? 'en' : 'nl';
+      try { localStorage.setItem('gr_lang', LANG); } catch (x) {}
+      location.reload();
+    }
+    if (act === 'theme') {
+      var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', cur);
+      try { localStorage.setItem('gr_theme', cur); } catch (x) {}
+    }
+    if (act === 'reset') {
+      if (!window.confirm(T('resetAsk'))) return;
+      try { localStorage.removeItem(DB_KEY); localStorage.removeItem('gl_auth'); localStorage.removeItem('gl_auth_c'); } catch (x) {}
+      try { sessionStorage.removeItem('gl_auth_c'); } catch (x) {}
+      location.reload();
+    }
+  });
+
+  /* ---- boot -------------------------------------------------------------------------------------------------------- */
+  function boot() {
+    try {
+      var th = localStorage.getItem('gr_theme');
+      if (th) document.documentElement.setAttribute('data-theme', th);
+    } catch (e) {}
+    db();
+    var utils = document.getElementById('ob-utils');
+    if (utils) utils.innerHTML = utilsHTML();
+    var r = GL.init(OPTS);
+    var t = new URLSearchParams(location.search).get('t');
+    if (t) {
+      history.replaceState(null, '', location.pathname);
+      hideOnb();
+      var a = document.getElementById('auth'); if (a) a.hidden = false;
+      GL.openLink(t);
+      return;
+    }
+    if (r && r.gated) mountOnb();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  window.GuestitAccess = { state: OB, db: db, options: OPTS, render: render, go: go, showGate: showGate, mountOnb: mountOnb };
+})();
+</script>
+</body>
+</html>
+
+</body></html>

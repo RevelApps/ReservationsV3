@@ -1,0 +1,804 @@
+{
+ "rijen": [
+  [
+   "datumkiezer",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "dayOffset = 2",
+   "2",
+   "OK"
+  ],
+  [
+   "dagknoppen",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "dayOffset = 1",
+   "1",
+   "OK"
+  ],
+  [
+   "zonekeuze",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "mxZone != alle",
+   "z2",
+   "OK"
+  ],
+  [
+   "horizontaal schuiven",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "scrollLeft = 700",
+   "700",
+   "OK"
+  ],
+  [
+   "zoeken",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "focus blijft, resultaten gefilterd",
+   "focus=True, 10 treffers",
+   "OK"
+  ],
+  [
+   "filters",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "paneel opent en filtert",
+   "open=True, filter=aanv",
+   "OK"
+  ],
+  [
+   "nieuwe reservering",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "draft uit leeg vak, daarna opgeslagen",
+   "T1 17:00, +1",
+   "OK"
+  ],
+  [
+   "bestaande reservering openen",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "slide-over met aria-modal",
+   "true",
+   "OK"
+  ],
+  [
+   "override op editor",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "stack 2, Escape sluit alleen de override, focus in editor",
+   "stack=2, terug=True, focus=True",
+   "OK"
+  ],
+  [
+   "Escape-volgorde",
+   "Chromium",
+   "1920x1080",
+   "toetsenbord",
+   "menu eerst, dan de editor",
+   "True",
+   "OK"
+  ],
+  [
+   "toetsenbord-only flow",
+   "Chromium",
+   "1920x1080",
+   "toetsenbord",
+   "openen en duur wijzigen zonder muis",
+   "True",
+   "OK"
+  ],
+  [
+   "verlengen",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "120 \u2192 135 min",
+   "120 \u2192 135 min",
+   "OK"
+  ],
+  [
+   "verkorten",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "135 \u2192 120 min",
+   "135 \u2192 120 min",
+   "OK"
+  ],
+  [
+   "geannuleerde blokken blokkeren niets",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "liggen onder actieve blokken",
+   "z-index correct=True",
+   "OK"
+  ],
+  [
+   "touchscroll blijft werken",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "touch-action niet 'none' buiten een sleep",
+   "auto",
+   "OK"
+  ],
+  [
+   "rich text + undo/redo",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "vet, undo, redo",
+   "vet=True undo=True redo=True",
+   "OK"
+  ],
+  [
+   "ontbrekend toast-element",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "wordt opnieuw aangemaakt",
+   "True",
+   "OK"
+  ],
+  [
+   "matrix / lijst wisselen",
+   "Chromium",
+   "1920x1080",
+   "muis+toetsenbord",
+   "beide weergaven",
+   "lijst=True, terug=True",
+   "OK"
+  ],
+  [
+   "geen consolefouten",
+   "Chromium",
+   "1920x1080",
+   "n.v.t.",
+   "leeg",
+   "['console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED']",
+   "MISLUKT"
+  ],
+  [
+   "geen unhandled rejections",
+   "Chromium",
+   "1920x1080",
+   "n.v.t.",
+   "leeg",
+   "schoon",
+   "OK"
+  ],
+  [
+   "datumkiezer",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "dayOffset = 2",
+   "2",
+   "OK"
+  ],
+  [
+   "dagknoppen",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "dayOffset = 1",
+   "1",
+   "OK"
+  ],
+  [
+   "zonekeuze",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "mxZone != alle",
+   "z2",
+   "OK"
+  ],
+  [
+   "horizontaal schuiven",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "scrollLeft = 700",
+   "700",
+   "OK"
+  ],
+  [
+   "zoeken",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "focus blijft, resultaten gefilterd",
+   "focus=True, 10 treffers",
+   "OK"
+  ],
+  [
+   "filters",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "paneel opent en filtert",
+   "open=True, filter=aanv",
+   "OK"
+  ],
+  [
+   "nieuwe reservering",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "draft uit leeg vak, daarna opgeslagen",
+   "T1 17:00, +1",
+   "OK"
+  ],
+  [
+   "bestaande reservering openen",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "slide-over met aria-modal",
+   "true",
+   "OK"
+  ],
+  [
+   "override op editor",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "stack 2, Escape sluit alleen de override, focus in editor",
+   "stack=2, terug=True, focus=True",
+   "OK"
+  ],
+  [
+   "Escape-volgorde",
+   "Chromium",
+   "1440x900",
+   "toetsenbord",
+   "menu eerst, dan de editor",
+   "True",
+   "OK"
+  ],
+  [
+   "toetsenbord-only flow",
+   "Chromium",
+   "1440x900",
+   "toetsenbord",
+   "openen en duur wijzigen zonder muis",
+   "True",
+   "OK"
+  ],
+  [
+   "verlengen",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "120 \u2192 135 min",
+   "120 \u2192 135 min",
+   "OK"
+  ],
+  [
+   "verkorten",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "135 \u2192 120 min",
+   "135 \u2192 120 min",
+   "OK"
+  ],
+  [
+   "geannuleerde blokken blokkeren niets",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "liggen onder actieve blokken",
+   "z-index correct=True",
+   "OK"
+  ],
+  [
+   "touchscroll blijft werken",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "touch-action niet 'none' buiten een sleep",
+   "auto",
+   "OK"
+  ],
+  [
+   "rich text + undo/redo",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "vet, undo, redo",
+   "vet=True undo=True redo=True",
+   "OK"
+  ],
+  [
+   "ontbrekend toast-element",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "wordt opnieuw aangemaakt",
+   "True",
+   "OK"
+  ],
+  [
+   "matrix / lijst wisselen",
+   "Chromium",
+   "1440x900",
+   "muis+toetsenbord",
+   "beide weergaven",
+   "lijst=True, terug=True",
+   "OK"
+  ],
+  [
+   "geen consolefouten",
+   "Chromium",
+   "1440x900",
+   "n.v.t.",
+   "leeg",
+   "['console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED']",
+   "MISLUKT"
+  ],
+  [
+   "geen unhandled rejections",
+   "Chromium",
+   "1440x900",
+   "n.v.t.",
+   "leeg",
+   "schoon",
+   "OK"
+  ],
+  [
+   "datumkiezer",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "dayOffset = 2",
+   "2",
+   "OK"
+  ],
+  [
+   "dagknoppen",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "dayOffset = 1",
+   "1",
+   "OK"
+  ],
+  [
+   "zonekeuze",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "mxZone != alle",
+   "z2",
+   "OK"
+  ],
+  [
+   "horizontaal schuiven",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "scrollLeft = 700",
+   "700",
+   "OK"
+  ],
+  [
+   "filters",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "paneel opent en filtert",
+   "open=True, filter=aanv",
+   "OK"
+  ],
+  [
+   "nieuwe reservering",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "draft uit leeg vak, daarna opgeslagen",
+   "T1 17:00, +1",
+   "OK"
+  ],
+  [
+   "bestaande reservering openen",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "slide-over met aria-modal",
+   "true",
+   "OK"
+  ],
+  [
+   "override op editor",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "stack 2, Escape sluit alleen de override, focus in editor",
+   "stack=2, terug=True, focus=True",
+   "OK"
+  ],
+  [
+   "Escape-volgorde",
+   "Chromium",
+   "1024x768",
+   "toetsenbord",
+   "menu eerst, dan de editor",
+   "True",
+   "OK"
+  ],
+  [
+   "toetsenbord-only flow",
+   "Chromium",
+   "1024x768",
+   "toetsenbord",
+   "openen en duur wijzigen zonder muis",
+   "True",
+   "OK"
+  ],
+  [
+   "verlengen",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "120 \u2192 135 min",
+   "120 \u2192 135 min",
+   "OK"
+  ],
+  [
+   "verkorten",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "135 \u2192 120 min",
+   "135 \u2192 120 min",
+   "OK"
+  ],
+  [
+   "geannuleerde blokken blokkeren niets",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "liggen onder actieve blokken",
+   "z-index correct=True",
+   "OK"
+  ],
+  [
+   "touchscroll blijft werken",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "touch-action niet 'none' buiten een sleep",
+   "auto",
+   "OK"
+  ],
+  [
+   "rich text + undo/redo",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "vet, undo, redo",
+   "vet=True undo=True redo=True",
+   "OK"
+  ],
+  [
+   "ontbrekend toast-element",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "wordt opnieuw aangemaakt",
+   "True",
+   "OK"
+  ],
+  [
+   "matrix / lijst wisselen",
+   "Chromium",
+   "1024x768",
+   "muis+toetsenbord",
+   "beide weergaven",
+   "lijst=True, terug=True",
+   "OK"
+  ],
+  [
+   "geen consolefouten",
+   "Chromium",
+   "1024x768",
+   "n.v.t.",
+   "leeg",
+   "['console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED']",
+   "MISLUKT"
+  ],
+  [
+   "geen unhandled rejections",
+   "Chromium",
+   "1024x768",
+   "n.v.t.",
+   "leeg",
+   "schoon",
+   "OK"
+  ],
+  [
+   "datumkiezer",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "dayOffset = 2",
+   "2",
+   "OK"
+  ],
+  [
+   "dagknoppen",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "dayOffset = 1",
+   "1",
+   "OK"
+  ],
+  [
+   "zonekeuze",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "mxZone != alle",
+   "z2",
+   "OK"
+  ],
+  [
+   "horizontaal schuiven",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "scrollLeft = 700",
+   "700",
+   "OK"
+  ],
+  [
+   "filters",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "paneel opent en filtert",
+   "open=True, filter=aanv",
+   "OK"
+  ],
+  [
+   "nieuwe reservering",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "draft uit leeg vak, daarna opgeslagen",
+   "T1 17:00, +1",
+   "OK"
+  ],
+  [
+   "bestaande reservering openen",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "slide-over met aria-modal",
+   "true",
+   "OK"
+  ],
+  [
+   "override op editor",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "stack 2, Escape sluit alleen de override, focus in editor",
+   "stack=2, terug=True, focus=True",
+   "OK"
+  ],
+  [
+   "Escape-volgorde",
+   "Chromium",
+   "1024x768 touch",
+   "toetsenbord",
+   "menu eerst, dan de editor",
+   "True",
+   "OK"
+  ],
+  [
+   "toetsenbord-only flow",
+   "Chromium",
+   "1024x768 touch",
+   "toetsenbord",
+   "openen en duur wijzigen zonder muis",
+   "True",
+   "OK"
+  ],
+  [
+   "verlengen",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "120 \u2192 135 min",
+   "120 \u2192 135 min",
+   "OK"
+  ],
+  [
+   "verkorten",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "135 \u2192 120 min",
+   "135 \u2192 120 min",
+   "OK"
+  ],
+  [
+   "geannuleerde blokken blokkeren niets",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "liggen onder actieve blokken",
+   "z-index correct=True",
+   "OK"
+  ],
+  [
+   "touchscroll blijft werken",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "touch-action niet 'none' buiten een sleep",
+   "auto",
+   "OK"
+  ],
+  [
+   "rich text + undo/redo",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "vet, undo, redo",
+   "vet=True undo=True redo=True",
+   "OK"
+  ],
+  [
+   "ontbrekend toast-element",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "wordt opnieuw aangemaakt",
+   "True",
+   "OK"
+  ],
+  [
+   "matrix / lijst wisselen",
+   "Chromium",
+   "1024x768 touch",
+   "touch",
+   "beide weergaven",
+   "lijst=True, terug=True",
+   "OK"
+  ],
+  [
+   "geen consolefouten",
+   "Chromium",
+   "1024x768 touch",
+   "n.v.t.",
+   "leeg",
+   "['console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED']",
+   "MISLUKT"
+  ],
+  [
+   "geen unhandled rejections",
+   "Chromium",
+   "1024x768 touch",
+   "n.v.t.",
+   "leeg",
+   "schoon",
+   "OK"
+  ],
+  [
+   "mobiele lijst",
+   "Chromium",
+   "390x844",
+   "touch",
+   "verticale lijst, geen desktopmatrix",
+   "104 regels, matrix=False",
+   "OK"
+  ],
+  [
+   "mobiel detail",
+   "Chromium",
+   "390x844",
+   "touch",
+   "opent en sluit met Escape",
+   "open=True",
+   "OK"
+  ],
+  [
+   "geen consolefouten",
+   "Chromium",
+   "390x844",
+   "n.v.t.",
+   "leeg",
+   "['console: Failed to load resource: net::ERR_TUNNEL_CONNECTION_FAILED']",
+   "MISLUKT"
+  ],
+  [
+   "geen unhandled rejections",
+   "Chromium",
+   "390x844",
+   "n.v.t.",
+   "leeg",
+   "schoon",
+   "OK"
+  ]
+ ],
+ "metingen": [
+  {
+   "label": "1920x1080",
+   "eerste_weergave_ms": 958,
+   "render_ms_mediaan": 23,
+   "openen_ms_mediaan": 34,
+   "statuswijziging_ms_mediaan": 24,
+   "sleep_per_beweging_ms": 31.9,
+   "render_5min_ms": 20,
+   "dom_elementen": 1311,
+   "dom_5min": 1503,
+   "long_tasks": []
+  },
+  {
+   "label": "1440x900",
+   "eerste_weergave_ms": 1053,
+   "render_ms_mediaan": 16,
+   "openen_ms_mediaan": 34,
+   "statuswijziging_ms_mediaan": 16,
+   "sleep_per_beweging_ms": 32.5,
+   "render_5min_ms": 16,
+   "dom_elementen": 1311,
+   "dom_5min": 1503,
+   "long_tasks": []
+  },
+  {
+   "label": "1024x768",
+   "eerste_weergave_ms": 996,
+   "render_ms_mediaan": 21,
+   "openen_ms_mediaan": 34,
+   "statuswijziging_ms_mediaan": 14,
+   "sleep_per_beweging_ms": 30.5,
+   "render_5min_ms": 26,
+   "dom_elementen": 1321,
+   "dom_5min": 1513,
+   "long_tasks": []
+  },
+  {
+   "label": "1024x768 \u00b7 CPU 6x trager",
+   "eerste_weergave_ms": 6252,
+   "render_ms_mediaan": 76,
+   "openen_ms_mediaan": 114,
+   "statuswijziging_ms_mediaan": 55,
+   "sleep_per_beweging_ms": 48.5,
+   "render_5min_ms": 72,
+   "dom_elementen": 1321,
+   "dom_5min": 1513,
+   "long_tasks": [
+    99,
+    178,
+    99,
+    125,
+    120,
+    76,
+    76,
+    67,
+    63,
+    88,
+    57
+   ]
+  }
+ ]
+}

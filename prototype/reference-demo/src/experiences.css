@@ -1,0 +1,36 @@
+/* ============================================================
+   BOOKING EXPERIENCES (FEAT-007)
+   ============================================================ */
+/* widget: uitnodigend maar rustig — accentkleur van het restaurant, geen schreeuwende kleuren */
+.g-bx{margin:14px 0 4px;padding:14px;border-radius:var(--g-rad,12px);border:1px solid color-mix(in srgb,var(--g-acc) 34%,var(--g-line));
+  background:color-mix(in srgb,var(--g-acc) 7%,#fff)}
+.g-bx-k{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g-acc);margin:0 0 6px}
+.g-bx-k svg{width:15px;height:15px}
+.g-bx-h{font-size:17px;font-weight:700;margin:0 0 4px;line-height:1.25}
+.g-bx-p{font-size:14px;color:var(--g-mut);margin:0 0 10px;line-height:1.45}
+.g-bx-opts{display:flex;flex-direction:column;gap:7px}
+.g-bx-opt{display:flex !important;align-items:center;gap:9px;width:100%;text-align:left;justify-content:flex-start;min-height:46px;white-space:normal;line-height:1.3}
+.g-bx-opt svg{width:17px;height:17px;flex:none}
+.g-bx-opt b{font-variant-numeric:tabular-nums}
+.g-bx-v{font-size:12px;color:var(--g-mut);margin:9px 0 0;line-height:1.4}
+.g-bx-v svg{width:12px;height:12px;vertical-align:-1px}
+.g-bx.voorbeeld{--g-acc:var(--color-brand-primary);--g-line:var(--hairline);--g-mut:var(--ink-2);max-width:420px;margin:0}
+.g-bx.voorbeeld .g-opt{border:1px solid var(--hairline);border-radius:10px;padding:8px 12px;background:#fff;font-size:14px}
+.g-bx.voorbeeld .g-opt.on{border-color:var(--color-brand-primary);background:var(--color-brand-tint);font-weight:600}
+/* back-office: cadeau-icoon, pill en het blok bovenaan de editor */
+.bxic{display:inline-flex;align-items:center;vertical-align:middle;color:var(--caution);padding:2px 3px;line-height:1}
+.bxic svg{width:15px;height:15px;stroke-width:2}
+.bxic.klaar{color:var(--ink-3)}
+.mx-blk .mx-bx{flex:none;display:inline-flex;margin-left:auto;color:var(--caution)}
+.mx-blk .mx-bx.klaar{color:inherit;opacity:.55}
+.mx-blk .mx-bx svg{width:13px;height:13px;stroke-width:2}
+.mx-blk .mx-bx + .mx-clip,.mx-blk .mx-bx + .btag{margin-left:4px}
+.bxpill{color:#8A6013;border-color:rgba(217,164,65,.5);background:rgba(217,164,65,.12)}
+.bxpill svg{width:13px;height:13px;stroke-width:2}
+.bxsec{border-color:rgba(217,164,65,.55);background:linear-gradient(180deg,rgba(217,164,65,.08),var(--surface-1) 70%)}
+.bxsec>h3 svg{width:19px;height:19px;color:var(--caution);stroke-width:1.9}
+.bxbelon{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:var(--surface-1);border:1px solid var(--hairline)}
+.bxbelon b{font-size:16px}
+.bxbelon span{font-size:12.5px;color:var(--ink-2)}
+.bxrapport .tbl td,.bxrapport .tbl th{white-space:nowrap}
+.stack > .bxrapport{flex:none}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guestit Reserveringen</title>
+<meta name="description" content="Aanmelden en inloggen voor Guestit Reserveringen — passwordless, met een eenmalige code.">
+<style>/*CSS_LOGIN*/</style>
+<style>/*CSS_ONB*/</style>
+</head>
+<body>
+
+<!-- 1. the gate: guestit-login.js mounts the sign-in here and hides the app until a session exists -->
+<div id="auth" hidden></div>
+
+<!-- 2. the entry screen and the prospect sign-up, drawn with the gate's own classes -->
+<div id="onb" hidden></div>
+
+<!-- 3. utilities that belong to the demo, not to the product -->
+<div class="ob-utils" id="ob-utils"></div>
+
+<!-- 4. the reservation back-office: hidden while signed out -->
+<div id="app" data-gl-app hidden>
+  <header class="ap-top">
+    <span class="wm"><b>Guestit</b><span>Reserveringen</span></span>
+    <span class="scope" id="ap-scope"></span>
+    <span class="sp"></span>
+    <span class="who" id="ap-who"></span>
+    <span id="ap-utils"></span>
+    <button type="button" data-ap="sessions" id="ap-sessions">Actieve sessies</button>
+    <button type="button" data-ap="signout" id="ap-signout" data-testid="signout">Uitloggen</button>
+  </header>
+  <div class="ap-wrap" id="ap-body"></div>
+</div>
+
+<script>/*JS_LOGIN*/</script>
+<script>/*JS_ONB*/</script>
+</body>
+</html>

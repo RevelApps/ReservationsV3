@@ -1,0 +1,280 @@
+/* =====================================================================================================================
+   Guestit passwordless login — styles (extracted from the Guestit CMS prototype, 2026-10-21)
+   1. Tokens: the block below is a self-contained default (BTB olive). Your app sets its own values for these variables
+      AFTER this file (or on :root in your own stylesheet) — the login then follows your brand. Dark theme: html[data-theme="dark"].
+   2. The brand panel (.au-over) keeps a dark olive in both themes so white text stays ≥ 4.5:1 — change --au-ov-a/-b
+      to your brand's dark colour, never to a light one.
+   ===================================================================================================================== */
+:root{
+  --surface-0:#FAFAF8; --surface-1:#FFFFFF; --hairline:#E6E6E1; --divider:#EFEFEA; --selected:#F1F1EA;
+  --ink:#1F1F1C; --ink-2:#6F6F69; --ink-3:#A8A8A1;
+  --signal:#7D7B57; --signal-press:#646246; --signal-ink:#646246; --signal-light:#A5A381; --signal-tint:#F1F1EA; --signal-soft:rgba(125,123,87,.12);
+  --positive:#3E8E5A; --caution:#D9A441; --critical:#C84B4B;
+  --positive-soft:rgba(62,142,90,.12); --caution-soft:rgba(217,164,65,.16); --critical-soft:rgba(200,75,75,.12);
+  --r-pill:999px; --m-fast:120ms; --ease:cubic-bezier(.2,0,0,1);
+  --font-ui:'Inter','Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',system-ui,sans-serif;
+}
+html[data-theme="dark"],[data-theme="dark"]{
+  --surface-0:#1E1E1B; --surface-1:#272724; --hairline:#3A3A35; --divider:#33332F; --selected:rgba(165,163,129,.18);
+  --ink:#F2F2EE; --ink-2:#C6C6BF; --ink-3:#84847C;
+  --signal:#A5A381; --signal-press:#C0BEA2; --signal-ink:#BFBDA0; --signal-light:#C0BEA2; --signal-tint:rgba(165,163,129,.16); --signal-soft:rgba(165,163,129,.16);
+  --positive:#6FBE88; --caution:#E4BA6A; --critical:#E88585; --positive-soft:rgba(111,190,136,.16); --caution-soft:rgba(228,186,106,.16); --critical-soft:rgba(232,133,133,.16);
+}
+#auth,.au,.gl-overlay,.gl-toast{font-family:var(--font-ui)}
+#auth *,#auth *::before,#auth *::after{box-sizing:border-box}
+/* small shared components the login uses (toggle, pill) — namespaced to the login/dialog so they never clash */
+.au .msw,.gl-sheet .msw{width:30px;height:17px;border-radius:999px;background:var(--ink-3);position:relative;flex:none;border:none;cursor:pointer;transition:background var(--m-fast) var(--ease);padding:0}
+.au .msw::after,.gl-sheet .msw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:transform var(--m-fast) var(--ease);box-shadow:0 1px 2.5px rgba(0,0,0,.35)}
+.au .msw.on,.gl-sheet .msw.on{background:var(--signal)}
+.au .msw.on::after,.gl-sheet .msw.on::after{transform:translateX(13px)}
+.au .pill,.gl-sheet .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--r-pill);font-size:12px;font-weight:600}
+.au .pill.pos,.gl-sheet .pill.pos{background:var(--positive-soft);color:var(--positive)}
+.au .pill.sig,.gl-sheet .pill.sig{background:var(--signal-soft);color:var(--signal-ink)}
+/* tenant brand on the card: logo (or monogram) + name, or a wide wordmark */
+.au-tenant{display:flex;align-items:center;gap:12px;margin-bottom:30px;color:var(--ink)}
+.au-tenant .au-tl{width:44px;height:44px;border-radius:12px;overflow:hidden;flex:none;border:1px solid var(--hairline);background:var(--surface-1);display:grid;place-items:center}
+.au-tenant .au-tl img{width:100%;height:100%;object-fit:contain;display:block}
+.au-tenant .au-mono{font-size:20px;font-weight:750;color:var(--signal-ink)}
+.au-tenant b{font-size:19px;letter-spacing:-.01em}
+.au-tenant.wide{margin-bottom:26px}
+.au-wm{height:64px;width:auto;max-width:260px;object-fit:contain;display:block}
+html[data-theme="dark"] .au-wm{background:#fff;border-radius:6px;padding:2px 6px}
+.au-powered{margin-top:18px;text-align:center;font-size:12px;color:var(--ink-3)}
+/* built-in toast and dialog (used when the host passes no toast/sheet) */
+.gl-toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);background:#1F1F1C;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity 160ms var(--ease),transform 200ms var(--ease);z-index:200}
+.gl-toast.show{opacity:1;transform:translate(-50%,0)}
+.gl-overlay{position:fixed;inset:0;background:rgba(31,31,28,.42);display:none;align-items:center;justify-content:center;padding:20px;z-index:150}
+.gl-overlay.show{display:flex}
+.gl-sheet{background:var(--surface-1);border:1px solid var(--hairline);border-radius:16px;width:100%;max-width:560px;max-height:85vh;overflow:auto;box-shadow:0 8px 40px rgba(0,0,0,.18);color:var(--ink)}
+.gl-pad{padding:22px}
+.gl-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.gl-h2{font-size:19px;margin:4px 0 6px;letter-spacing:-.01em}
+.gl-sub{font-size:13.5px;color:var(--ink-2);margin:0 0 14px;line-height:1.5}
+.gl-muted{font-size:12.5px;color:var(--ink-3)}
+.gl-tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.gl-tbl th,.gl-tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--hairline);vertical-align:top}
+.gl-tbl th{font-size:12px;color:var(--ink-2);font-weight:600}
+.gl-sim{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--selected);font-size:13px;color:var(--ink-2)}
+.gl-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px}
+.gl-btn{height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--hairline);background:var(--surface-1);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.gl-btn.primary{background:var(--signal);border-color:var(--signal);color:#fff}
+.gl-sheet .au-field{margin-top:4px}
+/* ---- the sign-in screen (unchanged from the prototype) ---- */
+:root{--au-ov-a:#6B6A4C;--au-ov-b:#4B4A35;--au-ink-on:#FFFFFF;--au-ink-on-2:rgba(255,255,255,.82);--au-food:#E9D9B4;--au-food-2:#C9A86A;--au-leaf:#A5A381;
+ --au-ease:cubic-bezier(.65,0,.2,1);--au-slide:720ms;--au-btn-bg:var(--signal-press);--au-btn-ink:#FFFFFF}
+/* dark theme: --signal-press is light there, so the button text turns dark (≈ 8.7:1) */
+[data-theme="dark"]{--au-btn-bg:var(--signal-press);--au-btn-ink:#1F1F1C}   /* re-resolved here: on :root the var would keep the light value */
+body.au-on{overflow:hidden}
+body.au-on #app{display:none}
+#auth[hidden]{display:none}
+.au{position:fixed;inset:0;z-index:50;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 20px;
+ background:radial-gradient(1200px 700px at 12% 8%,var(--signal-tint),transparent 60%),radial-gradient(900px 600px at 95% 100%,var(--signal-soft),transparent 60%),var(--surface-0);color:var(--ink)}
+.au-bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.au-ring{position:absolute;border-radius:50%;border:44px solid var(--signal-soft);opacity:.9}
+.au-ring.r1{width:520px;height:520px;top:-210px;left:-160px;animation:auSpin 70s linear infinite}
+.au-ring.r2{width:680px;height:680px;bottom:-330px;right:-220px;border-width:58px;border-color:color-mix(in srgb,var(--signal) 9%,transparent);animation:auSpin 90s linear infinite reverse}
+.au-ring.r1::after,.au-ring.r2::after{content:"";position:absolute;top:8%;left:62%;width:26px;height:26px;border-radius:50%;background:var(--signal-light);opacity:.55}
+.au-dish{position:absolute;width:120px;height:120px;border-radius:50%;border:2px dashed color-mix(in srgb,var(--signal) 22%,transparent);opacity:.7}
+.au-dish.d1{top:14%;right:12%;animation:auFloat 9s ease-in-out infinite}
+.au-dish.d2{bottom:12%;left:9%;width:76px;height:76px;animation:auFloat 11s ease-in-out infinite reverse}
+@keyframes auSpin{to{transform:rotate(360deg)}}
+@keyframes auFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+
+.au-card{position:relative;z-index:1;width:min(980px,100%);min-height:600px;display:grid;grid-template-columns:1fr 1fr;background:var(--surface-1);
+ border-radius:26px;box-shadow:0 1px 0 var(--hairline),0 40px 90px -30px rgba(31,31,28,.35),0 12px 30px -18px rgba(31,31,28,.22);overflow:hidden;
+ transition:opacity 420ms var(--ease),transform 420ms var(--ease)}
+.au.done .au-card{opacity:0;transform:scale(.97) translateY(6px)}
+.au-pane{position:relative;padding:52px 56px 44px;display:flex;flex-direction:column;justify-content:center;min-width:0;
+ transition:opacity 420ms var(--ease) 180ms,transform 520ms var(--au-ease) 120ms}
+.au-pane-a{grid-column:1;grid-row:1}
+.au-pane-b{grid-column:2;grid-row:1}
+.au[data-side="a"] .au-pane-b,.au[data-side="b"] .au-pane-a{opacity:0;transform:translateX(0);pointer-events:none;transition-delay:0ms}
+.au[data-side="a"] .au-pane-a,.au[data-side="b"] .au-pane-b{opacity:1}
+.au-inner{width:100%;max-width:372px;margin:0 auto}
+
+/* brand panel */
+.au-over{position:absolute;top:0;bottom:0;left:50%;width:50%;z-index:3;color:var(--au-ink-on);overflow:hidden;
+ background:radial-gradient(420px 320px at 80% 0%,rgba(255,255,255,.14),transparent 70%),linear-gradient(155deg,var(--au-ov-a),var(--au-ov-b));
+ transition:transform var(--au-slide) var(--au-ease),border-radius var(--au-slide) var(--au-ease);border-radius:120px 0 0 120px/50% 0 0 50%}
+.au[data-side="b"] .au-over{transform:translateX(-100%);border-radius:0 120px 120px 0/0 50% 50% 0}
+.au.intro .au-over{animation:auIntro 1050ms var(--au-ease) both}
+.au.intro .au-pane-a{animation:auRise 700ms var(--ease) 250ms both}
+@keyframes auIntro{0%{transform:translateX(100%);border-radius:0}55%{border-radius:120px 0 0 120px/50% 0 0 50%}100%{transform:translateX(0);border-radius:120px 0 0 120px/50% 0 0 50%}}
+@keyframes auRise{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
+.au-over-in{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:44px 48px 40px}
+.au-ov-copy{max-width:340px;min-height:132px}
+.au-ov-k{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--au-ink-on-2)}
+.au-ov-h{font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-.02em;margin:10px 0 10px;color:var(--au-ink-on)}
+.au-ov-p{font-size:15px;line-height:1.55;color:var(--au-ink-on-2);margin:0}
+/* copy swap: movement only — an opacity animation here could stay stuck near 0 on some compositors (text invisible) */
+.au-ov-copy.swap{animation:auSwap 520ms var(--ease) both}
+@keyframes auSwap{0%{transform:translateY(10px)}100%{transform:none}}
+.au-chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.au-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.14);color:var(--au-ink-on)}
+.au-chip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* illustration: a plate under a cloche — the cloche opens a little further with every step */
+.au-scene{width:min(330px,100%);height:auto;margin-bottom:22px;overflow:visible}
+.au-scene .shadow{fill:rgba(0,0,0,.18)}
+.au-scene .plate{fill:#fff}
+.au-scene .plate-rim{fill:none;stroke:rgba(31,31,28,.10);stroke-width:2}
+.au-scene .food{fill:var(--au-food)}
+.au-scene .food-2{fill:var(--au-food-2)}
+.au-scene .leaf{fill:var(--au-leaf)}
+.au-scene .steam path{fill:none;stroke:rgba(255,255,255,.85);stroke-width:3.2;stroke-linecap:round;stroke-dasharray:46;stroke-dashoffset:46;opacity:0}
+.au-scene .cloche{transform-box:view-box;transform-origin:170px 186px;transition:transform 900ms var(--au-ease)}
+.au-scene .dome{fill:#fff}
+.au-scene .dome-shade{fill:rgba(31,31,28,.08)}
+.au-scene .dome-hi{fill:none;stroke:rgba(255,255,255,.95);stroke-width:5;stroke-linecap:round}
+.au-scene .knob{fill:#fff}
+.au-scene .glass{fill:rgba(255,255,255,.18);stroke:rgba(255,255,255,.85);stroke-width:2.2}
+.au-scene .wine{fill:var(--au-food-2);opacity:.9}
+.au-scene .cut{fill:rgba(255,255,255,.85)}
+.au-scene .spark{fill:#fff;opacity:0;transform-box:fill-box;transform-origin:center}
+.au-scene .check{fill:none;stroke:var(--au-ov-b);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40}
+.au-scene .badge{fill:#fff;opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.6)}
+.au[data-step="email"] .cloche{animation:auBreathe 4.8s ease-in-out infinite}
+.au[data-step="code"] .cloche,.au[data-step="link"] .cloche{transform:translate(-6px,-14px) rotate(-7deg)}
+.au[data-step="code"] .steam path,.au[data-step="link"] .steam path{animation:auSteam 3.2s ease-in-out infinite}
+.au[data-step="scope"] .cloche,.au[data-step="done"] .cloche{transform:translate(-6px,-84px) rotate(-6deg)}
+.au[data-step="scope"] .steam path,.au[data-step="done"] .steam path{animation:auSteam 2.6s ease-in-out infinite}
+.au-scene .steam path:nth-child(2){animation-delay:.6s!important}
+.au-scene .steam path:nth-child(3){animation-delay:1.2s!important}
+.au[data-step="scope"] .spark,.au[data-step="done"] .spark{animation:auSpark 2.4s ease-in-out infinite}
+.au-scene .spark.s2{animation-delay:.8s!important}
+.au-scene .spark.s3{animation-delay:1.5s!important}
+.au[data-step="scope"] .badge,.au[data-step="done"] .badge{opacity:1;transform:scale(1);transition:opacity 400ms 500ms,transform 500ms cubic-bezier(.3,1.6,.5,1) 500ms}
+.au[data-step="scope"] .check,.au[data-step="done"] .check{stroke-dashoffset:0;transition:stroke-dashoffset 500ms var(--ease) 850ms}
+@keyframes auBreathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px) rotate(-1.5deg)}}
+@keyframes auSteam{0%{stroke-dashoffset:46;opacity:0;transform:translateY(6px)}30%{opacity:.9}100%{stroke-dashoffset:-46;opacity:0;transform:translateY(-12px)}}
+@keyframes auSpark{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+
+/* form side */
+.au-brand{display:flex;align-items:center;gap:10px;margin-bottom:34px;color:var(--ink)}
+.au-logo{width:38px;height:38px;border-radius:11px;background:var(--au-ov-a);display:grid;place-items:center}
+.au-logo svg{width:32px;height:32px;fill:#fff}
+.au-brand b{font-size:18px;letter-spacing:-.01em}
+.au-brand span{font-size:12px;color:var(--ink-2);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-left:2px}
+.au-h1{font-size:32px;line-height:1.12;letter-spacing:-.025em;font-weight:750;margin:0 0 10px;color:var(--ink)}
+.au-lead{font-size:15px;line-height:1.55;color:var(--ink-2);margin:0 0 26px}
+.au-lead b{color:var(--ink);font-weight:650}
+.au-label{display:block;font-size:13.5px;font-weight:650;color:var(--ink);margin:0 0 7px}
+.au-field{display:flex;align-items:center;gap:10px;height:52px;padding:0 14px;border-radius:14px;background:var(--surface-0);border:1.5px solid var(--hairline);
+ transition:border-color 160ms var(--ease),box-shadow 160ms var(--ease),background 160ms var(--ease)}
+.au-field:focus-within{border-color:var(--signal);background:var(--surface-1);box-shadow:0 0 0 4px var(--signal-soft)}
+.au-field.err{border-color:var(--critical);box-shadow:0 0 0 4px var(--critical-soft)}
+.au-field svg{width:19px;height:19px;flex:none;fill:none;stroke:var(--ink-3);stroke-width:1.8}
+.au-field input{flex:1;min-width:0;height:100%;border:0;outline:0;background:transparent;font:inherit;font-size:16px;color:var(--ink)}
+.au-field input::placeholder{color:var(--ink-3)}
+.au-err{min-height:20px;margin:7px 2px 0;font-size:13.5px;line-height:1.4;color:var(--critical);font-weight:550}
+.au-remember{display:flex;align-items:flex-start;gap:12px;margin:10px 0 24px;cursor:pointer}
+.au-remember .msw{margin-top:2px}
+.au-rem-t{font-size:14px;font-weight:600;color:var(--ink)}
+.au-rem-s{font-size:13px;color:var(--ink-2);margin-top:1px}
+.au-btn{width:100%;height:52px;border:0;border-radius:14px;background:var(--au-btn-bg);color:var(--au-btn-ink);font:inherit;font-size:15.5px;font-weight:650;
+ display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 10px 22px -12px var(--au-btn-bg);
+ transition:transform 140ms var(--ease),box-shadow 160ms var(--ease),background 160ms var(--ease),opacity 160ms}
+.au-btn:hover{background:color-mix(in srgb,var(--au-btn-bg) 88%,var(--au-btn-ink))}
+.au-btn:active{transform:translateY(1px) scale(.995)}
+.au-btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
+.au-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform 200ms var(--ease)}
+.au-btn:hover svg{transform:translateX(3px)}
+.au-btn.busy svg{display:none}
+.au-btn.busy::after{content:"";width:16px;height:16px;border-radius:50%;border:2.2px solid color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;animation:auSpin .8s linear infinite}
+.au-trust{display:flex;gap:9px;align-items:flex-start;margin:22px 0 0;font-size:13px;line-height:1.45;color:var(--ink-2)}
+.au-trust svg{width:17px;height:17px;flex:none;margin-top:1px;fill:none;stroke:var(--signal-ink);stroke-width:1.9}
+.au-back{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;height:36px;padding:0 10px 0 4px;margin:-6px 0 22px -4px;border:0;background:none;border-radius:10px;
+ color:var(--ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.au-back:hover{color:var(--ink);background:var(--surface-0)}
+.au-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.au-mailicon{width:58px;height:58px;border-radius:18px;background:var(--signal-tint);display:grid;place-items:center;margin-bottom:20px}
+.au-mailicon svg{width:34px;height:34px;overflow:visible}
+.au-mailicon .env{fill:none;stroke:var(--signal-ink);stroke-width:2;stroke-linejoin:round}
+.au-mailicon .letter{fill:var(--surface-1);stroke:var(--signal-ink);stroke-width:1.6;animation:auLetter 1.1s var(--au-ease) .35s both}
+@keyframes auLetter{0%{transform:translateY(8px);opacity:0}100%{transform:translateY(-3px);opacity:1}}
+.au-otp{display:flex;gap:8px;align-items:center;margin:4px 0 0}
+.au-otp input{width:100%;min-width:0;max-width:54px;height:62px;flex:1;text-align:center;font:inherit;font-size:26px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink);
+ border-radius:14px;border:1.5px solid var(--hairline);background:var(--surface-0);outline:0;caret-color:var(--signal);
+ transition:border-color 140ms var(--ease),box-shadow 140ms var(--ease),background 140ms var(--ease),transform 140ms var(--ease)}
+.au-otp input:focus{border-color:var(--signal);background:var(--surface-1);box-shadow:0 0 0 4px var(--signal-soft)}
+.au-otp input.fill{border-color:var(--signal-light);background:var(--signal-tint)}
+.au-otp input:disabled{opacity:.5}
+.au-otp .sep{width:10px;height:2px;border-radius:2px;background:var(--ink-3);flex:none}
+.au-otp.err input{border-color:var(--critical);background:var(--critical-soft)}
+.au-otp.shake{animation:auShake 420ms cubic-bezier(.36,.07,.19,.97)}
+.au-otp.ok input{border-color:var(--positive);background:var(--positive-soft)}
+@keyframes auShake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+.au-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:2px 0 22px;font-size:13.5px;color:var(--ink-2)}
+.au-meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+.au-link{border:0;background:none;padding:0;font:inherit;font-weight:650;color:var(--signal-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.au-link[disabled]{color:var(--ink-3);text-decoration:none;cursor:default;font-weight:500}
+.au-hint{font-size:13px;line-height:1.5;color:var(--ink-2);margin:18px 0 0}
+.au-req{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0 0 24px;padding:14px 16px;border-radius:14px;background:var(--surface-0);border:1px solid var(--hairline);font-size:14px}
+.au-req dt{color:var(--ink-2)}
+.au-req dd{margin:0;color:var(--ink);font-weight:600}
+.au-notice{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;margin:0 0 20px;font-size:13.5px;line-height:1.45;background:var(--signal-tint);color:var(--ink)}
+.au-notice.warn{background:var(--caution-soft)}
+.au-notice svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;margin-top:1px}
+.au-scopes{display:flex;flex-direction:column;gap:8px;margin:0 0 22px;max-height:300px;overflow:auto;padding:2px}
+.au-scope{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;min-height:60px;border-radius:14px;border:1.5px solid var(--hairline);background:var(--surface-1);
+ font:inherit;color:var(--ink);cursor:pointer;transition:border-color 140ms var(--ease),background 140ms var(--ease),box-shadow 140ms var(--ease)}
+.au-scope:hover{border-color:var(--signal-light)}
+.au-scope[aria-checked="true"]{border-color:var(--signal);background:var(--signal-tint);box-shadow:0 0 0 3px var(--signal-soft)}
+.au-scope .ic{width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;background:var(--surface-0);color:var(--signal-ink)}
+.au-scope[aria-checked="true"] .ic{background:var(--au-ov-a);color:#fff}
+.au-scope .ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9}
+.au-scope .tx{flex:1;min-width:0}
+.au-scope .nm{font-weight:650;font-size:15px}
+.au-scope .sb{font-size:13px;color:var(--ink-2);margin-top:1px}
+.au-scope .last{font-size:11.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--surface-0);color:var(--signal-ink);border:1px solid var(--hairline);white-space:nowrap}
+.au-foot{position:relative;z-index:1;font-size:12.5px;color:var(--ink-3);text-align:center}
+.au-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* demo mailbox (simulation — not part of the product) */
+.au-mail{position:fixed;right:20px;bottom:20px;z-index:60;width:min(360px,calc(100vw - 40px));background:var(--surface-1);border:1px solid var(--hairline);border-radius:18px;
+ box-shadow:0 24px 60px -20px rgba(31,31,28,.4);overflow:hidden;animation:auMailIn 520ms var(--au-ease)}
+.au-mail.min{width:auto}
+/* Wide screens reserve room for the open demo mailbox so it never covers the card; narrower screens start with it collapsed. */
+@media (min-width:1400px){.au.has-mail{padding-right:400px}.au.has-mail .au-foot{margin-right:0}}
+@keyframes auMailIn{0%{opacity:0;transform:translateY(24px) scale(.98)}100%{opacity:1;transform:none}}
+.au-mail header{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-bottom:1px solid var(--hairline);font-size:13px;font-weight:650}
+.au-mail header .pill{font-size:11px}
+.au-mail header button{margin-left:auto;width:32px;height:32px;border:0;border-radius:9px;background:none;color:var(--ink-2);cursor:pointer;display:grid;place-items:center}
+.au-mail header button:hover{background:var(--surface-0)}
+.au-mail header svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.au-mail .bd{padding:14px 16px 16px;font-size:13.5px;line-height:1.5;color:var(--ink-2);max-height:min(62vh,520px);overflow:auto}
+.au-mail .from{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.au-mail .subj{font-size:15px;font-weight:700;color:var(--ink);margin:4px 0 10px}
+.au-mail .code{font-size:30px;letter-spacing:.18em;font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums;margin:2px 0 10px;user-select:all}
+.au-mail .mbtn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:11px;border:0;background:var(--au-btn-bg);color:var(--au-btn-ink);font:inherit;font-weight:650;cursor:pointer;margin:2px 0 12px}
+.au-mail .small{font-size:12.5px;color:var(--ink-2)}
+.au-mail-peek{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--hairline);background:var(--signal-tint);padding:10px 14px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.au-mail .demo-ex{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.au-mail .demo-ex button{border:1px solid var(--hairline);background:var(--surface-0);border-radius:999px;padding:6px 10px;font:inherit;font-size:12.5px;color:var(--ink);cursor:pointer;min-height:32px}
+
+[data-gl-app].au-enter,#app.au-enter{animation:auAppIn 520ms var(--ease)}
+@keyframes auAppIn{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+
+@media (max-width:760px){
+ .au{justify-content:flex-start;padding:16px 12px}
+ .au-card{grid-template-columns:1fr;min-height:0;border-radius:22px}
+ .au-over{position:relative;top:auto;bottom:auto;left:0;width:100%;transform:none!important;border-radius:0!important;grid-row:1;height:auto}
+ .au-over-in{position:relative;padding:18px 20px 14px}
+ .au-scene{width:200px;margin-bottom:0}
+ .au-ov-copy{display:none}   /* the form carries the message on small screens; the band is the brand moment */
+ .au-pane{grid-column:1;grid-row:2;padding:28px 22px 26px}
+ .au[data-side="a"] .au-pane-b,.au[data-side="b"] .au-pane-a{display:none}
+ .au-h1{font-size:27px}
+ .au-otp{gap:6px}.au-otp input{height:56px;font-size:23px}
+ .au-ring{display:none}
+}
+/* Reduced motion: the panel still moves (it is the answer to the user's own action), shorter and without the
+   ambient loops (rings, floating dishes, steam, sparkles, breathing cloche, intro). */
+@media (prefers-reduced-motion:reduce){
+ .au{--au-slide:380ms}
+ .au-ring,.au-dish,.au-scene .cloche,.au-scene .steam path,.au-scene .spark,.au-mailicon .letter,.au-ov-copy.swap,.au-mail,[data-gl-app].au-enter,#app.au-enter,.au.intro .au-over,.au.intro .au-pane-a{animation:none!important}
+ /* the global prototype rule (* {transition:none!important}) would also stop the slide; restore it here */
+ .au .au-over{transition:transform var(--au-slide) var(--au-ease),border-radius var(--au-slide) var(--au-ease)!important}
+ .au .au-pane{transition:opacity 260ms var(--ease)!important}
+ .au .au-scene .cloche{transition:transform 380ms var(--au-ease)!important}
+}
