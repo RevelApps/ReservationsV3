@@ -50,6 +50,20 @@ access, container runtime updates, disk and certificate monitoring.
    expand → migrate → contract, so the previous version still works on the
    expanded schema (`../engineering/MIGRATION-STANDARD.md`).
 
+**State after block B02.** Pull requests run `docs-validate`, `pr-hygiene`,
+`build-lint-unit`, `contract-diff` (the committed OpenAPI document must equal
+the one generated from the Zod contracts), `migrations` (dbmate up, down, up
+and the Kysely types), `security-scan` (`npm audit --audit-level=high` and a
+gitleaks scan of the pull request's commits) and `images / build-and-smoke`;
+integration suites run in `block-tests.yml` when the block selects them. The
+images come from the root `Dockerfile` (`--target api|worker|web`), carry
+`COMMIT_SHA` and are smoke-tested in CI (`.github/workflows/images.yml`): api
+on port 3000 with a `/health` check, worker without a port, web as
+unprivileged nginx on port 8080 with `/healthz`. On merge to `main`,
+`.github/workflows/deploy-staging.yml` builds the images; its push and deploy
+steps stay off until a registry and the staging environment exist (DR-07,
+decision DR-34) and the product owner sets `STAGING_DEPLOY_ENABLED=true`.
+
 ## Database migrations (dbmate)
 
 - dbmate is the **only** migration tool (T2). Migrations live in
@@ -85,8 +99,8 @@ in the database, not as environment variables.
 | `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_WEBHOOK_SECRET` | worker, api | transactional email (T15) |
 | `SMS_PROVIDER`, `SMS_PROVIDER_API_KEY`, `SMS_SENDER_ID`, `SMS_WEBHOOK_SECRET` | worker, api | SMS (T15); unused while every location has SMS off |
 | `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | web, api | adaptive captcha (decision B10) |
-| `ERROR_MONITORING_DSN` | all | EU-hosted error monitoring (T13) |
-| `LOG_LEVEL` | all | `info` in production |
+| `ERROR_MONITORING_DSN` | all | EU-hosted error monitoring (T13). Leave empty until the vendor adapter exists (DR-08): a set value stops api and worker start-up with a clear message (decision DR-34) |
+| `LOG_LEVEL` | api, worker | `fatal`, `error`, `warn`, `info` (default; production), `debug`, `trace` or `silent`; any other value stops start-up. Health-probe request lines are `debug` |
 | `EXTERNAL_RESTAURANT_API_BASE_URL`, `EXTERNAL_RESTAURANT_API_CREDENTIALS` | worker | third-party .NET API (unverified, DR-02) |
 | `AI_PROVIDER`, `AI_PROVIDER_API_KEY`, `AI_PROVIDER_REGION` | worker | import column matching (DR-23); masked data only |
 | `TZ` | all | always `UTC`; restaurant logic uses each location's IANA zone |

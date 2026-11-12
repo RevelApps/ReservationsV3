@@ -4,11 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { PlaceholderPage } from '../features/placeholder/PlaceholderPage';
+import { ConsoleErrorReporter, installGlobalErrorHandlers } from '../lib/observability';
 import { createI18n } from '../lib/i18n';
 
 // Staff entry point. Routes /l/:locationId/…, /org/…, /admin/… and the auth
 // guard arrive in block B16.
 const router = createBrowserRouter([{ path: '*', element: <PlaceholderPage variant="staff" /> }]);
+installGlobalErrorHandlers(new ConsoleErrorReporter('staff'));
 const queryClient = new QueryClient();
 const i18n = createI18n();
 

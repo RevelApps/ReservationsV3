@@ -1,0 +1,43 @@
+name: Staging
+
+# Merge to main: build the three images tagged with the commit SHA, then
+# deploy to staging (docs/operations/DEPLOYMENT-AND-OPERATIONS.md § Build and
+# release). The deploy job exists but is switched off until the staging
+# environment is available (decision B20; register DR-07): the product owner
+# sets the repository variable STAGING_DEPLOY_ENABLED=true once the target,
+# registry and secrets are configured. Pushing to a registry is off as well
+# (decision DR-34).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: images
+    uses: ./.github/workflows/images.yml
+    with:
+      sha: ${{ github.sha }}
+
+  deploy-staging:
+    name: deploy-staging
+    needs: images
+    if: vars.STAGING_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Push images to the registry
+        run: |
+          echo "::error::No registry is configured yet (register DR-07, decision DR-34). Add the push step before enabling staging."
+          exit 1
+      - name: Deploy, migrate and smoke-test staging
+        run: |
+          echo "::error::The staging target is not configured yet (register DR-07)."
+          exit 1

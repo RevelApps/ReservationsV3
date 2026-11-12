@@ -1,0 +1,19 @@
+# Build context for ./Dockerfile: sources and manifests only.
+**/node_modules
+**/dist
+**/coverage
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+.git
+.github
+.env
+.env.*
+archive
+prototype
+docs
+reviews
+build
+db
+index.html
+*.md

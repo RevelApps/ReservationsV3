@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@guestit/contracts": "0.1.0",
+    "@guestit/observability": "0.1.0",
     "@tanstack/react-query": "5.105.0",
     "i18next": "26.5.11",
     "react": "19.3.1",

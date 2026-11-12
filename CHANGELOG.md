@@ -15,6 +15,13 @@ per release (`v1.0.0` is tagged in block B26).
   (`scripts/test-suite-activation.json`); empty suites of blocks not started
   are reported as not applicable (`docs/testing/TEST-STRATEGY.md`). CI
   installs Playwright Chromium before Playwright suites.
+- Block B02 — CI/CD, quality gates and observability baseline: JSON logs with
+  a correlation id on every line, `X-Request-Id` on every API response, the
+  redaction list and the error-reporting port (`packages/observability`);
+  images for web, api and worker from the root `Dockerfile`, built and
+  smoke-tested in CI and tagged with the commit SHA; new PR checks
+  `contract-diff`, `migrations`, `security-scan` and `images`; the staging
+  pipeline with its deploy job switched off (DR-07, DR-34).
 - Phase 0 plan approved (`docs/implementation/PHASE-0-PLAN.md`).
 
 ## [v2.0] — 2026-11-11 — standalone application, approved decisions (handover-002)

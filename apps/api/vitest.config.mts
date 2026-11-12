@@ -9,5 +9,7 @@ export default defineConfig({
     include: suiteInclude('src'),
     exclude: suiteExclude(),
     environment: 'node',
+    // Tests that inspect log output pass their own in-memory logger.
+    env: { LOG_LEVEL: 'silent' },
   },
 });

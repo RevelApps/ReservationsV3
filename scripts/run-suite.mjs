@@ -91,9 +91,9 @@ if (!requested || (requested !== 'all' && !ALL.includes(requested))) {
 // not committed). `npm ci` builds them through their `prepare` script; they
 // are rebuilt here as well so a suite never runs against a stale build after
 // a schema change. Same step locally and in CI.
-const prepared = spawnSync('npm', ['run', 'build', '-w', '@guestit/contracts'], { cwd: ROOT, stdio: 'inherit' });
+const prepared = spawnSync('npm', ['run', 'build:packages'], { cwd: ROOT, stdio: 'inherit' });
 if (prepared.status !== 0) {
-  console.error('\n✗ could not build @guestit/contracts — no suite was run.');
+  console.error('\n✗ could not build the shared packages — no suite was run.');
   process.exit(1);
 }
 

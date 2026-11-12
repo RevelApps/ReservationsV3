@@ -1,0 +1,56 @@
+name: Images
+
+# Builds the web, api and worker images, tags them with the commit SHA and
+# smoke-tests each one (block B02, acceptance 4). Reused by PR checks and by
+# the main/staging pipeline. Nothing is pushed: the registry is chosen with
+# the hosting decision (register DR-07, decision DR-34).
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: Commit SHA the images are built from and tagged with
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build-and-smoke
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ inputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.sha }}" }
+      - name: Build api, worker and web
+        run: |
+          for target in api worker web; do
+            docker build --target "$target" --build-arg COMMIT_SHA="$SHA" -t "guestit-$target:$SHA" .
+          done
+          docker image ls --filter reference='guestit-*'
+      - name: Smoke test api (health reports the image's commit SHA)
+        run: |
+          docker run -d --name api -p 3000:3000 "guestit-api:$SHA"
+          for i in $(seq 1 30); do curl -fs http://localhost:3000/health > health.json && break; sleep 1; done
+          cat health.json
+          python3 -c "import json,os; d=json.load(open('health.json')); assert d['commitSha']==os.environ['SHA'], d"
+          curl -fsI http://localhost:3000/health | grep -i '^x-request-id: '
+          docker logs api 2>&1 | python3 -c "import json,sys; [json.loads(l) for l in sys.stdin if l.strip()]; print('api logs: JSON only')"
+      - name: Smoke test worker (starts and logs JSON)
+        run: |
+          docker run -d --name worker "guestit-worker:$SHA"
+          sleep 5
+          test "$(docker inspect -f '{{.State.Running}}' worker)" = true
+          docker logs worker 2>&1 | python3 -c "import json,sys; lines=[json.loads(l) for l in sys.stdin if l.strip()]; assert lines and all(l.get('correlationId') for l in lines); print('worker logs: JSON only')"
+      - name: Smoke test web (staff and public entry points)
+        run: |
+          docker run -d --name web -p 8080:8080 "guestit-web:$SHA"
+          for i in $(seq 1 30); do curl -fs http://localhost:8080/healthz && break; sleep 1; done
+          curl -fs http://localhost:8080/ | grep -q 'id="root"'
+          curl -fs http://localhost:8080/book/some-restaurant | grep -q 'id="root"'
+          curl -fsI http://localhost:8080/ | grep -i '^x-request-id: '
+      - name: Container logs
+        if: always()
+        run: for c in api worker web; do echo "::group::$c"; docker logs "$c" 2>&1 | tail -50 || true; echo "::endgroup::"; done

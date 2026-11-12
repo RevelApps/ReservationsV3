@@ -4,19 +4,20 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
-**Last updated:** 2026-11-12 — block B01 implemented and committed locally; awaiting the product owner's push and review.
-**Production code:** block B01 (platform skeleton only) on branch
-`feature/B01-platform-setup`, committed locally and not yet merged. No product
-feature is implemented; the prototype is reference material only.
+**Last updated:** 2026-11-12 — block B01 merged (PRs #1, #2); block B02 implemented and committed locally; awaiting the product owner's push and review.
+**Production code:** block B01 (platform skeleton) is merged into `main`;
+block B02 (CI/CD, quality gates, observability baseline) is committed locally
+on `feature/B02-ci-cd-observability` and not yet merged. No product feature is
+implemented; the prototype is reference material only.
 
 ## Now
 
 | | |
 |---|---|
 | Phase | 1 — Foundation |
-| Current block | B01 — Platform setup (In review: committed locally) |
-| Next action | Product owner pushes `feature/B01-platform-setup`, opens `[B01] Platform setup`, reviews and merges; then approves block B02 |
-| Waiting for | B01 review and merge; CODEOWNERS username (DR-22, follow-up, not blocking) |
+| Current block | B02 — CI/CD, quality gates, observability baseline (In review: committed locally) |
+| Next action | Product owner pushes `feature/B02-ci-cd-observability`, opens `[B02] CI/CD, quality gates and observability baseline`, adds the new checks to branch protection after the first run (DR-34), reviews and merges; then approves block B03 |
+| Waiting for | B02 review and merge; branch-protection evidence for acceptance 1 (red run, then green run); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
 
 ## Open inputs that block the start
 
@@ -52,8 +53,8 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 
 | Block | Name | Status | Pull request | Tests (evidence) | Notes |
 |---|---|---|---|---|---|
-| B01 | Platform setup | In review | to be opened by the product owner (DR-33) | `npm run verify` — lint, typecheck, 13 unit tests passed; `npm run test:contract` — 4 passed; `npm run test:e2e` — 2 passed; `npm run test:all` — 3 passed, 6 not applicable (suite activation); `npm run test:scripts` — 20 passed; `npm run build` OK; dbmate up/down/up on PostgreSQL 16.15; dev stack smoke (`/health` 200, `/health/ready` 200 and 503) | committed locally on `feature/B01-platform-setup`; `docker compose up` not run (Docker not installed on the build machine) |
-| B02 | CI/CD, quality gates, observability baseline | Not started | | | |
+| B01 | Platform setup | Merged | #1, #2 | `npm run verify` — lint, typecheck, 13 unit tests passed; `npm run test:contract` — 4 passed; `npm run test:e2e` — 2 passed; `npm run test:all` — 3 passed, 6 not applicable (suite activation); `npm run test:scripts` — 20 passed; `npm run build` OK; dbmate up/down/up on PostgreSQL 16.15; dev stack smoke (`/health` 200, `/health/ready` 200 and 503) | committed locally on `feature/B01-platform-setup`; `docker compose up` not run (Docker not installed on the build machine) |
+| B02 | CI/CD, quality gates, observability baseline | In review | to be opened by the product owner (DR-33) | clean install: `npm run verify` — lint, typecheck, 22 script tests, 38 unit tests passed; `npm run test:all` — unit, contract (7), e2e (2) passed, 6 not applicable; `npm run build` OK; `npm audit` 0; migrations up/down/up and Kysely types on PostgreSQL 16.15; contract regeneration deterministic; deliberate lint, type and test errors each fail; docs validator 74 PASS | committed locally on `feature/B02-ci-cd-observability`; Docker images, gitleaks and the new CI jobs not run locally (no Docker; gitleaks run not permitted locally) — first evidence is the B02 PR run |
 | B03 | Database foundation | Not started | | | high risk |
 | B04 | Tenancy | Not started | | | high risk |
 | B05 | Staff identity | Not started | | | high risk; DR-18 |
@@ -107,6 +108,7 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-12 | Claude Code | Block B02 implemented: `packages/observability` (redaction list, correlation ids, pino JSON logger, `ErrorReporter` port), `X-Request-Id` on every API response, JSON logs in api and worker, browser error reporting, root `Dockerfile` (api, worker, web), PR jobs `contract-diff`, `migrations`, `security-scan`, `images / build-and-smoke`, staging workflow with the deploy job off; decisions DR-34 recorded, DR-07 and DR-08 updated | all local checks green from a clean install; images and gitleaks unverified locally | Product owner pushes B02, checks the first CI run, updates branch protection |
 | 2026-11-12 | Claude Code | B01 CI fixes: PR checker evaluates title and branch separately; contracts built on install and before every suite; suite activation (required vs not applicable, `scripts/test-suite-activation.json`); CI installs Playwright Chromium | all local checks green from a clean install; `docker compose up` still unverified (no Docker) | Product owner pushes; B01 CI and review |
 | 2026-11-12 | Claude Code | Block B01 implemented: monorepo (api, worker, web with staff and public entries, contracts, db), Docker Compose, health endpoints, dbmate bootstrap migration, suite runner, pinned toolchain (`docs/engineering/TOOLCHAIN.md`), CI jobs read `.nvmrc`; DR-29 resolved (initial push verified), DR-33 workflow recorded | all B01 checks green locally except `docker compose up` (no Docker on this machine) | Product owner pushes and reviews B01; approval for B02 |
 | 2026-11-12 | Claude Code | Phase 0 approved by the product owner; DR-16, DR-18, DR-27, DR-28, DR-30, DR-31, DR-32 recorded as resolved; DR-22 partly answered; DR-29 approved in principle | register, plan and status updated | Initial push confirmation, then block B01 |
