@@ -1,0 +1,14 @@
+{
+  "description": "When each CI suite becomes required. A suite is required once its activating block has status In progress, In review or Merged in DEVELOPMENT-STATUS.md; a required suite with no test files fails. A suite that has test files always runs and must pass, whatever its activation. Rules and ownership: docs/testing/TEST-STRATEGY.md § Suite activation. Validated by scripts/validate_docs.py against scripts/select_suites.py.",
+  "suites": {
+    "unit": { "activatedBy": "B01", "why": "B01 ships unit tests for every workspace" },
+    "contract": { "activatedBy": "B01", "why": "B01 ships Supertest contract tests for the health endpoints" },
+    "e2e": { "activatedBy": "B01", "why": "B01 ships the Playwright smoke tests for both entry points" },
+    "integration": { "activatedBy": "B03", "why": "first block with a real schema (Testcontainers)" },
+    "migration": { "activatedBy": "B03", "why": "first block with schema migrations" },
+    "security": { "activatedBy": "B04", "why": "first block CI selects for the security suite" },
+    "tenant-isolation": { "activatedBy": "B04", "why": "first block with tenant-scoped tables" },
+    "concurrency": { "activatedBy": "B12", "why": "availability and holds" },
+    "performance": { "activatedBy": "B26", "why": "the performance budgets are proven in B26" }
+  }
+}

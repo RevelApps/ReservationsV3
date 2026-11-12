@@ -50,10 +50,12 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Install dependencies
+        run: npm ci
+      # Playwright suites (e2e, performance) need the browser that matches the
+      # project's @playwright/test version; only Chromium is configured.
+      - name: Install Playwright Chromium and its system libraries
+        if: matrix.suite == 'e2e' || matrix.suite == 'performance'
+        run: npm exec -w apps/web -- playwright install --with-deps chromium
       - name: Run suite
-        run: |
-          if [ -f package.json ]; then
-            npm ci && npm run test:${{ matrix.suite }}
-          else
-            echo "No toolchain yet (before block B01) — skipping suite ${{ matrix.suite }}."
-          fi
+        run: npm run test:${{ matrix.suite }}

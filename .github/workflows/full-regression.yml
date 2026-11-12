@@ -35,13 +35,18 @@ jobs:
           cache: npm
       - name: Documentation validation
         run: pip install pyflakes && python3 scripts/validate_docs.py --junit
+      - name: Install dependencies
+        run: npm ci
+      # The browser comes from the project's own @playwright/test (apps/web), so
+      # its revision always matches the package version in package-lock.json.
+      # Only Chromium: the single project in apps/web/playwright.config.ts.
+      - name: Install Playwright Chromium and its system libraries
+        run: npm exec -w apps/web -- playwright install --with-deps chromium
+      # Required suites must pass; an empty required suite fails; empty suites
+      # of blocks not started yet are reported as not applicable
+      # (docs/testing/TEST-STRATEGY.md § Suite activation).
       - name: Full production test suite
-        run: |
-          if [ -f package.json ]; then
-            npm ci && npm run test:all
-          else
-            echo "No toolchain yet (before block B01)."
-          fi
+        run: npm run test:all
       - name: Prototype suite (reference behaviour)
         run: |
           pip install playwright && playwright install --with-deps chromium

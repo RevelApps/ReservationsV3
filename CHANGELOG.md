@@ -11,6 +11,10 @@ per release (`v1.0.0` is tagged in block B26).
   local services, `GET /health` and `GET /health/ready`, the dbmate bootstrap
   migration, the bilingual placeholder pages (staff and public entry points),
   the suite runner, and the pinned toolchain (`docs/engineering/TOOLCHAIN.md`).
+- Suite activation: a CI suite is required once its activating block starts
+  (`scripts/test-suite-activation.json`); empty suites of blocks not started
+  are reported as not applicable (`docs/testing/TEST-STRATEGY.md`). CI
+  installs Playwright Chromium before Playwright suites.
 - Phase 0 plan approved (`docs/implementation/PHASE-0-PLAN.md`).
 
 ## [v2.0] — 2026-11-11 — standalone application, approved decisions (handover-002)

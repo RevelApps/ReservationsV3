@@ -1,11 +1,15 @@
 #!/usr/bin/env node
 // Runs one CI suite across every workspace: `npm run test:<suite>` (block B01).
-// A suite that finds no test files FAILS — a suite that runs zero checks must
-// never report green (docs/testing/TEST-STRATEGY.md § What a test must never be).
+// A suite that is REQUIRED at the current stage and finds no test files FAILS —
+// a suite that runs zero checks must never report green
+// (docs/testing/TEST-STRATEGY.md § What a test must never be, § Suite activation).
+// A suite with test files always runs. Only an empty suite whose activating
+// block has not started is reported as not applicable (scripts/suite-activation.mjs).
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { classify, isGreen, parseBlockStatuses, suiteRequirements } from './suite-activation.mjs';
 import { VITEST_SUITES, fileInSuite } from './vitest-suites.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -27,16 +31,41 @@ function findFiles(dir, suite, found = []) {
   return found;
 }
 
+function readOrNull(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+// SUITE_STATUS_FILE exists only for the runner's own regression tests
+// (scripts/tests/suite-activation.test.mjs); CI and `npm run` never set it.
+const statusText = readOrNull(process.env.SUITE_STATUS_FILE ?? join(ROOT, 'DEVELOPMENT-STATUS.md'));
+const activationText = readOrNull(join(ROOT, 'scripts', 'test-suite-activation.json'));
+const requirements = suiteRequirements(
+  ALL,
+  activationText ? JSON.parse(activationText) : null,
+  statusText ? parseBlockStatuses(statusText) : null,
+);
+
 function runSuite(suite) {
+  const { required, reason } = requirements.get(suite);
   const targets = workspaces()
     .map((ws) => ({ ws, files: findFiles(ws, suite) }))
     .filter((t) => t.files.length > 0);
 
   if (targets.length === 0) {
-    console.error(
-      `\n✗ suite "${suite}": no test files found — not green. (Expected suffix: see scripts/vitest-suites.mjs)`,
-    );
-    return 'empty';
+    const outcome = classify({ required, fileCount: 0 });
+    if (outcome === 'empty') {
+      console.error(
+        `\n✗ suite "${suite}" is required (${reason}) but has no test files — not green. ` +
+          '(Expected suffix: see scripts/vitest-suites.mjs)',
+      );
+    } else {
+      console.log(`\n○ suite "${suite}": not applicable yet — no test files; ${reason}.`);
+    }
+    return outcome;
   }
 
   for (const { ws, files } of targets) {
@@ -47,9 +76,9 @@ function runSuite(suite) {
       stdio: 'inherit',
       env: { ...process.env, TEST_SUITE: suite },
     });
-    if (result.status !== 0) return 'failed';
+    if (result.status !== 0) return classify({ required, fileCount: files.length, ran: false });
   }
-  return 'passed';
+  return classify({ required, fileCount: targets.length, ran: true });
 }
 
 const requested = process.argv[2];
@@ -68,9 +97,16 @@ if (prepared.status !== 0) {
   process.exit(1);
 }
 
-if (requested !== 'all') process.exit(runSuite(requested) === 'passed' ? 0 : 1);
+if (requested !== 'all') process.exit(isGreen([runSuite(requested)]) ? 0 : 1);
 
+const LABEL = { passed: 'passed', failed: 'FAILED', empty: 'FAILED (required, no tests)', 'n/a': 'not applicable' };
 const summary = ALL.map((suite) => [suite, runSuite(suite)]);
 console.log('\nSuite summary');
-for (const [suite, state] of summary) console.log(`  ${state.padEnd(7)} ${suite}`);
-process.exit(summary.every(([, s]) => s === 'passed') ? 0 : 1);
+for (const [suite, state] of summary) {
+  console.log(`  ${LABEL[state].padEnd(28)} ${suite.padEnd(17)} ${requirements.get(suite).reason}`);
+}
+const count = (s) => summary.filter(([, state]) => state === s).length;
+console.log(
+  `\n  ${count('passed')} passed, ${count('failed') + count('empty')} failed, ${count('n/a')} not applicable`,
+);
+process.exit(isGreen(summary.map(([, s]) => s)) ? 0 : 1);
