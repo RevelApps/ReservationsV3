@@ -21,7 +21,7 @@
     "lint": "eslint . --max-warnings 0 && prettier --check \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
     "format": "prettier --write \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
-    "verify": "npm run lint && npm run typecheck && npm run test:scripts && npm run test:unit",
+    "verify": "npm run lint && npm run db:check && npm run typecheck && npm run test:scripts && npm run test:unit",
     "test:scripts": "python3 -m unittest discover -s scripts/tests && node --test \"scripts/tests/*.test.mjs\"",
     "test:unit": "node scripts/run-suite.mjs unit",
     "test:integration": "node scripts/run-suite.mjs integration",
@@ -38,6 +38,7 @@
     "db:new": "dbmate --migrations-dir db/migrations new",
     "db:status": "dbmate --env DATABASE_MIGRATION_URL --migrations-dir db/migrations status",
     "db:types": "node scripts/db-types.mjs",
+    "db:check": "python3 scripts/check_migrations.py",
     "contracts:build": "npm run build -w @guestit/contracts && npm run generate -w @guestit/contracts"
   },
   "devDependencies": {

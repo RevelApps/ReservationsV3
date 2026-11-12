@@ -18,6 +18,36 @@ are refined block by block; a block never finalises a table without checking
 the feature requirements and the open items in
 `../decisions/DECISION-REGISTER.md`.
 
+## Naming conventions (block B03)
+
+| Object | Rule | Example |
+|---|---|---|
+| Table | singular, `snake_case`; a reserved word gets a trailing underscore | `organisation`, `audit_event`, `table_` |
+| Column | `snake_case`; foreign keys `<entity>_id`; instants `<event>_at` (`timestamptz`); local business dates `business_date` (`date`) | `organisation_id`, `archived_at` |
+| Primary key | `<table>_pkey` | `reservation_pkey` |
+| Foreign key | `<table>_<column>_fkey` | `location_organisation_id_fkey` |
+| Unique | `<table>_<columns>_key` | `organisation_slug_key` |
+| Check | `<table>_<rule>_check` | `reservation_party_size_check` |
+| Exclusion | `<table>_<rule>_excl` | `table_assignment_no_overlap_excl` |
+| Index | `<table>_<columns>_idx` | `reservation_location_id_business_date_idx` |
+| RLS policy | `<table>_tenant_isolation` (further policies `<table>_<purpose>`) | `guest_tenant_isolation` |
+| Migration file | `<YYYYMMDDHHMMSS>_<verb>_<object>.sql` (`npm run db:new`) | `20261112130000_extensions.sql` |
+
+Key, unique, check and index names follow PostgreSQL's own defaults, so a
+constraint declared without a name already complies; exclusion constraints
+and policies are always named explicitly.
+
+**Database foundation (block B03).** Extensions `btree_gist` and `citext`.
+Roles: the migration role (the login that runs dbmate; owns every object;
+the only role with DDL) and the application role `guestit_app` (NOLOGIN;
+data access only — `SELECT`, `INSERT`, `UPDATE`, `DELETE` on tables the
+migration role creates, no DDL, no `TRUNCATE`, no RLS bypass); api and worker
+log in with a role that is a member of `guestit_app`. Row-level-security
+context: `app_current_organisation_id()` and `app_current_location_id()` read
+`app.organisation_id` and `app.location_id`, which the API sets per
+transaction (`withTenantContext`, `apps/api/src/database/tenant-context.ts`);
+unset means NULL, so policies match nothing.
+
 ## ER diagram (core)
 
 ```mermaid

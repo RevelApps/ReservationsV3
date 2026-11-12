@@ -14,6 +14,17 @@ code, and the same review attention.
   fails when they are stale.
 - Two roles: the migration role (DDL) is used only by the migration step; the
   application role has no DDL and cannot change or delete audit rows.
+  Since block B03 (`db/migrations/20261112130100_application_role.sql`): the
+  migration role is the login behind `DATABASE_MIGRATION_URL` and must be the
+  **same login for every migration**, because the application's privileges on
+  new tables come from that role's default privileges. The application role is
+  `guestit_app`; api and worker log in as members of it. Tables that need
+  stricter rights (audit: no `UPDATE`/`DELETE`) revoke them in their own
+  migration.
+- `npm run db:check` (`scripts/check_migrations.py`, part of `npm run verify`
+  and the `migrations` CI job) enforces the file rules below and that dbmate
+  is the only migration mechanism: no ORM or migration library, no Kysely
+  `Migrator`, no migration folder besides `db/migrations`.
 
 ## Every migration states
 
@@ -37,8 +48,10 @@ code, and the same review attention.
 - **Destructive migrations** (drop, lossy type change, bulk delete) need
   explicit approval (they make a block high-risk) and a dry run on an
   anonymised copy — never a copy with personal data outside production.
-- **CI runs every migration up and down**; a non-reversible migration is
-  marked with its reason and a mitigation plan.
+- **CI runs every migration up and down** — all the way down to an empty
+  database and up again. A non-reversible migration states, in its down
+  section, `-- irreversible: <reason and mitigation>`; anything else must
+  reverse the up section.
 - **No data repair inside a schema migration.** Data corrections are separate,
   repeatable, audited scripts.
 - **Never fix silently:** if existing data violates a new constraint, the

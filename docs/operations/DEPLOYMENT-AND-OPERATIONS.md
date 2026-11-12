@@ -87,8 +87,9 @@ in the database, not as environment variables.
 | Variable | Used by | Purpose |
 |---|---|---|
 | `NODE_ENV` | all | `development`, `test`, `staging`, `production` |
-| `DATABASE_URL` | api, worker | application role connection (TLS) |
-| `DATABASE_MIGRATION_URL` | migration step | migration role connection |
+| `DATABASE_URL` | api, worker | application connection (TLS): a LOGIN role that is a member of `guestit_app` and owns nothing (`GRANT guestit_app TO <login>`, block B03) |
+| `DATABASE_MIGRATION_URL` | migration step | migration role connection; always the same login, which owns every object (`../engineering/MIGRATION-STANDARD.md`) |
+| `TEST_DATABASE_ADMIN_URL` | tests only | optional: a disposable server where integration tests create one database per test file instead of starting Testcontainers; never set in staging or production |
 | `APP_BASE_URL` | api, worker | staff app address, for links in emails |
 | `PUBLIC_BOOKING_BASE_URL` | api, web | public pages, proposed `https://reserve.guestit.com` (decision B17; domain control: DR-05) |
 | `SESSION_COOKIE_NAME` | api | `__Host-` prefixed cookie name |

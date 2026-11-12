@@ -64,6 +64,21 @@ activating block to a later block needs the product owner's approval in the
 pull request. Regression tests: `scripts/tests/suite-activation.test.mjs`
 (`npm run test:scripts`, part of `npm run verify`).
 
+## Test databases (block B03)
+
+Integration and migration tests get **one fresh, migrated database per test
+file** from `apps/api/test/support/test-database.ts`:
+
+- by default a Testcontainers PostgreSQL 16 container of its own (CI);
+- with `TEST_DATABASE_ADMIN_URL` set, a uniquely named database on that
+  server — for machines without Docker; migrations and roll-backs are
+  serialised with an advisory lock because roles are cluster-wide.
+
+Migrations always run through dbmate. Each run also gets its own login role,
+a member of `guestit_app`, so tests query exactly as the application does
+(row-level security applies). Databases and logins are removed afterwards.
+Two runs side by side never share data (`parallel-runs.integration.test.ts`).
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

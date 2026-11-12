@@ -2,16 +2,17 @@
 // Run: node --test "scripts/tests/*.test.mjs"   (part of npm run test:scripts)
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { classify, isGreen, parseBlockStatuses, suiteRequirements } from '../suite-activation.mjs';
+import { VITEST_SUITES, fileInSuite } from '../vitest-suites.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const ACTIVATION = JSON.parse(readFileSync(join(ROOT, 'scripts/test-suite-activation.json'), 'utf8'));
-const ALL = Object.keys(ACTIVATION.suites);
+const ALL = [...VITEST_SUITES, 'e2e'];
 
 const statusRows = (rows) =>
   ['| Block | Name | Status | PR | Tests | Note |', '|---|---|---|---|---|---|']
@@ -54,6 +55,7 @@ test('anything unreadable or unknown fails closed (required)', () => {
 });
 
 test('every CI suite has an activation entry', () => {
+  assert.deepEqual(Object.keys(ACTIVATION.suites).sort(), [...ALL].sort());
   assert.deepEqual([...ALL].sort(), [
     'concurrency',
     'contract',
@@ -67,10 +69,39 @@ test('every CI suite has an activation entry', () => {
   ]);
 });
 
-function runSuite(suite, rows) {
-  const dir = mkdtempSync(join(tmpdir(), 'suite-activation-'));
-  const file = join(dir, 'DEVELOPMENT-STATUS.md');
-  writeFileSync(file, statusRows(rows));
+// The runner tests need a suite that has no test files yet. Which suites are
+// still empty changes as blocks deliver tests, so it is looked up, not fixed.
+function workspaceDirs() {
+  const { workspaces } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  return workspaces.map((w) => join(ROOT, w));
+}
+
+function hasFiles(dir, suite) {
+  for (const entry of readdirSync(dir)) {
+    if (['node_modules', 'dist', 'build', 'coverage', 'test-results', 'playwright-report'].includes(entry)) continue;
+    if (entry.startsWith('.')) continue;
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory() ? hasFiles(path, suite) : fileInSuite(entry, suite)) return true;
+  }
+  return false;
+}
+
+function emptySuite() {
+  const suite = ALL.find((s) => !workspaceDirs().some((dir) => hasFiles(dir, s)));
+  assert.ok(
+    suite,
+    'every suite has test files now: rewrite these runner tests with a fixture workspace instead of an empty suite',
+  );
+  return { suite, block: ACTIVATION.suites[suite].activatedBy };
+}
+
+function runSuite(suite, rows, statusFile) {
+  let file = statusFile;
+  if (!file) {
+    const dir = mkdtempSync(join(tmpdir(), 'suite-activation-'));
+    file = join(dir, 'DEVELOPMENT-STATUS.md');
+    writeFileSync(file, statusRows(rows));
+  }
   return spawnSync(process.execPath, [join(ROOT, 'scripts/run-suite.mjs'), suite], {
     cwd: ROOT,
     encoding: 'utf8',
@@ -78,27 +109,26 @@ function runSuite(suite, rows) {
   });
 }
 
-test('runner: the empty integration suite FAILS once block B03 has started', () => {
-  const out = runSuite('integration', { B03: 'In progress' });
+test('runner: an empty suite FAILS once its activating block has started', () => {
+  const { suite, block } = emptySuite();
+  const out = runSuite(suite, { [block]: 'In progress' });
   assert.equal(out.status, 1, out.stdout + out.stderr);
-  assert.match(
+  assert.ok(
+    out.stderr.includes(`suite "${suite}" is required (activated by ${block} (In progress)) but has no test files`),
     out.stderr,
-    /suite "integration" is required \(activated by B03 \(In progress\)\) but has no test files/,
   );
 });
 
-test('runner: the empty integration suite is not applicable while block B03 has not started', () => {
-  const out = runSuite('integration', { B03: 'Not started' });
+test('runner: an empty suite is not applicable while its activating block has not started', () => {
+  const { suite, block } = emptySuite();
+  const out = runSuite(suite, { [block]: 'Not started' });
   assert.equal(out.status, 0, out.stdout + out.stderr);
-  assert.match(out.stdout, /suite "integration": not applicable yet/);
+  assert.ok(out.stdout.includes(`suite "${suite}": not applicable yet`), out.stdout);
 });
 
 test('runner: without a readable status file an empty suite fails', () => {
-  const out = spawnSync(process.execPath, [join(ROOT, 'scripts/run-suite.mjs'), 'integration'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    env: { ...process.env, SUITE_STATUS_FILE: join(tmpdir(), 'does-not-exist', 'STATUS.md') },
-  });
+  const { suite } = emptySuite();
+  const out = runSuite(suite, {}, join(tmpdir(), 'does-not-exist', 'STATUS.md'));
   assert.equal(out.status, 1, out.stdout + out.stderr);
   assert.match(out.stderr, /status file unreadable/);
 });
