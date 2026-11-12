@@ -52,7 +52,7 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 
 | Block | Name | Status | Pull request | Tests (evidence) | Notes |
 |---|---|---|---|---|---|
-| B01 | Platform setup | In review | to be opened by the product owner (DR-33) | `npm run verify` — lint, typecheck, 13 unit tests passed; `npm run test:contract` — 4 passed; `npm run test:e2e` — 2 passed; `npm run build` OK; dbmate up/down/up on PostgreSQL 16.15; dev stack smoke (`/health` 200, `/health/ready` 200 and 503) | committed locally on `feature/B01-platform-setup`; `docker compose up` not run (Docker not installed on the build machine) |
+| B01 | Platform setup | In review | to be opened by the product owner (DR-33) | `npm run verify` — lint, typecheck, 13 unit tests passed; `npm run test:contract` — 4 passed; `npm run test:e2e` — 2 passed; `npm run test:all` — 3 passed, 6 not applicable (suite activation); `npm run test:scripts` — 20 passed; `npm run build` OK; dbmate up/down/up on PostgreSQL 16.15; dev stack smoke (`/health` 200, `/health/ready` 200 and 503) | committed locally on `feature/B01-platform-setup`; `docker compose up` not run (Docker not installed on the build machine) |
 | B02 | CI/CD, quality gates, observability baseline | Not started | | | |
 | B03 | Database foundation | Not started | | | high risk |
 | B04 | Tenancy | Not started | | | high risk |
@@ -107,6 +107,7 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-12 | Claude Code | B01 CI fixes: PR checker evaluates title and branch separately; contracts built on install and before every suite; suite activation (required vs not applicable, `scripts/test-suite-activation.json`); CI installs Playwright Chromium | all local checks green from a clean install; `docker compose up` still unverified (no Docker) | Product owner pushes; B01 CI and review |
 | 2026-11-12 | Claude Code | Block B01 implemented: monorepo (api, worker, web with staff and public entries, contracts, db), Docker Compose, health endpoints, dbmate bootstrap migration, suite runner, pinned toolchain (`docs/engineering/TOOLCHAIN.md`), CI jobs read `.nvmrc`; DR-29 resolved (initial push verified), DR-33 workflow recorded | all B01 checks green locally except `docker compose up` (no Docker on this machine) | Product owner pushes and reviews B01; approval for B02 |
 | 2026-11-12 | Claude Code | Phase 0 approved by the product owner; DR-16, DR-18, DR-27, DR-28, DR-30, DR-31, DR-32 recorded as resolved; DR-22 partly answered; DR-29 approved in principle | register, plan and status updated | Initial push confirmation, then block B01 |
 | 2026-11-12 | Claude Code | Package intake: checksums 308/308 OK; v2.0 history (9 commits, `14a7aad`) fetched into the empty repository, no new commit and no push; `reference-demo/` placed at `prototype/reference-demo/`, the two approved UI files at `prototype/approved-ui/` (unchanged), package files at `archive/package-v2.0-2026-11-11/`; `validate_docs.py` 71 PASS, 0 FAIL, 1 SKIP (pyflakes not installed). Wrote `docs/implementation/PHASE-0-PLAN.md` and `docs/implementation/DESIGN-SYSTEM-AND-VISUAL-PARITY.md`; register DR-27 to DR-32 added | Phase 0 plan awaiting approval; new files uncommitted (DR-29) | Product-owner approval, then block B01 |

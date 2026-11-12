@@ -30,6 +30,40 @@ CI suites carry fixed names (`npm run test:<suite>`): `unit`, `integration`,
 `contract`, `concurrency`, `security`, `tenant-isolation`, `migration`, `e2e`,
 `performance` (block B01 defines them).
 
+### Suite activation
+
+A suite that runs zero checks never reports green, but suites whose
+functionality belongs to a block not yet started cannot have tests yet. The
+suite runner (`scripts/run-suite.mjs`) therefore classifies every suite as:
+
+| Result | When |
+|---|---|
+| **passed** | the suite has test files and they all pass |
+| **failed** | the suite has test files and one fails, **or** the suite is required and has no test files |
+| **not applicable** | the suite has no test files **and** its activating block has not started |
+
+Rules:
+
+1. Each suite names one activating block in
+   `scripts/test-suite-activation.json`. The suite is **required** as soon as
+   that block's status in `../../DEVELOPMENT-STATUS.md` is `In progress`,
+   `In review` or `Merged`, and stays required from then on.
+2. A suite with test files always runs and must pass, whatever its activation.
+   "Not applicable" never skips an existing test.
+3. Anything unreadable or unknown — a missing status file, a missing activation
+   entry, an unrecognised status — makes the suite required (fail closed).
+4. No suite activates later than the first block whose CI run selects it
+   (`scripts/select_suites.py`); `scripts/validate_docs.py` checks this.
+5. There are no permanent exemptions: every "not applicable" ends when its
+   block starts, at the latest block B26, which activates the last suite.
+
+**Who maintains it.** The engineer building a block (Claude Code) sets the
+block's status in `DEVELOPMENT-STATUS.md` when the block starts, which
+activates its suites, and must deliver their tests in that block. Moving an
+activating block to a later block needs the product owner's approval in the
+pull request. Regression tests: `scripts/tests/suite-activation.test.mjs`
+(`npm run test:scripts`, part of `npm run verify`).
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

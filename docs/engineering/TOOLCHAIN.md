@@ -71,6 +71,13 @@ the same steps locally and in CI. `npm run typecheck` and `npm run dev` build
 it first as well; `npm run build` builds the workspaces in dependency order
 (contracts first).
 
-A suite with no files **fails** ("not green") rather than reporting success,
-as `../testing/TEST-STRATEGY.md` requires; `npm run test:all` therefore fails
-until every suite has tests (the last ones arrive in block B26).
+A **required** suite with no files **fails** ("not green") rather than
+reporting success. A suite becomes required when its activating block
+(`scripts/test-suite-activation.json`) starts; an empty suite of a block not
+yet started is reported as *not applicable*, and a suite with files always
+runs. Rules and ownership: `../testing/TEST-STRATEGY.md` § Suite activation.
+
+**Playwright browser.** CI installs Chromium with
+`npm exec -w apps/web -- playwright install --with-deps chromium`, so the
+browser revision always matches the pinned `@playwright/test`. Locally, run
+the same command once (without `--with-deps` on macOS).

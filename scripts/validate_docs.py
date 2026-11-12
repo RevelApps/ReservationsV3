@@ -396,6 +396,31 @@ check("every ADR has context, decision, consequences and a status", not bad_adr,
 rules = len(re.findall(r"^\| \d+ \|", read("docs/architecture/ARCHITECTURE-CONSTITUTION.md"), re.M))
 check("the architecture constitution has its testable rules", rules >= 14, rules)
 
+# Suite activation (docs/testing/TEST-STRATEGY.md § Suite activation): every CI
+# suite has an activating block, and no suite activates later than the first
+# block (in build order, scripts/select_suites.py) whose CI run selects it.
+if os.path.exists(os.path.join(ROOT, "scripts/test-suite-activation.json")):
+    import ast
+    activation = json.loads(read("scripts/test-suite-activation.json")).get("suites", {})
+    ci_suites = ["unit", "integration", "contract", "concurrency", "security", "tenant-isolation",
+                 "migration", "e2e", "performance"]
+    check("every CI suite has an activating block from B01 to B37",
+          sorted(activation) == sorted(ci_suites)
+          and all(v.get("activatedBy") in ids for v in activation.values()), sorted(activation))
+    tree = ast.parse(read("scripts/select_suites.py"))
+    per_block = next(ast.literal_eval(n.value) for n in tree.body
+                     if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "PER_BLOCK")
+    order = list(per_block)
+    late = []
+    for suite, entry in activation.items():
+        selecting = [b for b in order if suite in per_block[b]]
+        block = entry.get("activatedBy")
+        if suite == "unit":
+            late += [] if block == "B01" else [(suite, block, "B01")]
+        elif selecting and (block not in order or order.index(block) > order.index(selecting[0])):
+            late.append((suite, block, selecting[0]))
+    check("no suite activates after the first block whose CI selects it", not late, late)
+
 # ---------------------------------------------------------------- 7. hygiene
 todo = [(p, m) for p in markdown_files() for m in re.findall(r"\b(TODO|TBD|FIXME)\b", read(p))]
 check("no stray TODO, TBD or FIXME markers", not todo, todo[:5])
