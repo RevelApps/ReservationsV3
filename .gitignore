@@ -14,3 +14,8 @@ prototype/tests/tussenresultaat.json
 reviews/artifacts/**/*.xml
 !reviews/artifacts/README.md
 build/
+# Block B01
+*.tsbuildinfo
+test-results/
+playwright-report/
+.vite/

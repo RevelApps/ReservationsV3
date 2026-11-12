@@ -36,10 +36,13 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
+      - name: Regression tests of the PR hygiene checker
+        run: python3 -m unittest discover -s scripts/tests -v
       - name: Check PR title, branch and commits
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/check_pr.py
@@ -50,6 +53,10 @@ jobs:
     # Active once block B01 has delivered the toolchain.
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
       - name: Build, lint and unit tests
         run: |
           if [ -f package.json ]; then

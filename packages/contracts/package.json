@@ -1,0 +1,43 @@
+{
+  "name": "@guestit/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared Zod contracts — the source of truth for the OpenAPI document and the typed client (decision T3).",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./openapi.json": "./openapi/openapi.json"
+  },
+  "files": [
+    "dist",
+    "openapi"
+  ],
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "tsup",
+    "generate": "node --experimental-strip-types src/openapi/generate.ts && openapi-typescript openapi/openapi.json --output openapi/schema.d.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "9.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "openapi-typescript": "7.13.0",
+    "tsup": "9.0.0",
+    "vitest": "5.0.5"
+  }
+}

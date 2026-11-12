@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+coverage
+test-results
+playwright-report
+package-lock.json
+packages/contracts/openapi
+apps/api/src/database/db.generated.ts
+prototype
+archive
+reviews
+docs
+index.html

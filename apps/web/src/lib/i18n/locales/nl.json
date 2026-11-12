@@ -1,0 +1,17 @@
+{
+  "app": {
+    "documentTitle": "Guestit Reserveringen",
+    "productName": "Guestit Reserveringen"
+  },
+  "language": {
+    "label": "Taal",
+    "nl": "Nederlands",
+    "en": "English"
+  },
+  "placeholder": {
+    "staffTitle": "Werkplek",
+    "staffBody": "Het platform draait. De schermen voor aanmelden en de dagplanning volgen in blok B16.",
+    "publicTitle": "Online reserveren",
+    "publicBody": "Hier komt de reserveringspagina van het restaurant."
+  }
+}

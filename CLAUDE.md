@@ -100,10 +100,13 @@ yourself.
    `DEVELOPMENT-STATUS.md`, the register for any new gap, and the
    documentation website (`python3 scripts/build_docs_site.py`; CI checks that
    it matches the documents).
-9. **Commit** as `BXX: <what changes>`; open the pull request `[BXX] <Block
-   name>` with the template filled in and the evidence attached.
+9. **Commit locally** as `BXX: <what changes>`. Claude Code never pushes,
+   never opens or merges a pull request and never changes GitHub settings
+   (register DR-33): the product owner pushes the branch and opens the pull
+   request `[BXX] <Block name>`.
 10. **Report**: what changed, migrations, test results, remaining risks, the
-    next step. Then wait for the merge before starting the next block.
+    branch, the commit, and the exact push command for the product owner. Then
+    wait for approval before starting the next block.
 
 ## 5. Approval and reviews (decision B21; register DR-16)
 

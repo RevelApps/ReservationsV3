@@ -5,8 +5,13 @@ per release (`v1.0.0` is tagged in block B26).
 
 ## [Unreleased]
 
-No production code yet. Development starts with the Phase 0 plan and block
-B01 (`DEVELOPMENT-STATUS.md`).
+### Added
+- Block B01 — platform setup: npm-workspaces monorepo (`apps/api`,
+  `apps/worker`, `apps/web`, `packages/contracts`, `db/`), Docker Compose for
+  local services, `GET /health` and `GET /health/ready`, the dbmate bootstrap
+  migration, the bilingual placeholder pages (staff and public entry points),
+  the suite runner, and the pinned toolchain (`docs/engineering/TOOLCHAIN.md`).
+- Phase 0 plan approved (`docs/implementation/PHASE-0-PLAN.md`).
 
 ## [v2.0] — 2026-11-11 — standalone application, approved decisions (handover-002)
 

@@ -90,6 +90,10 @@ in the database, not as environment variables.
 | `EXTERNAL_RESTAURANT_API_BASE_URL`, `EXTERNAL_RESTAURANT_API_CREDENTIALS` | worker | third-party .NET API (unverified, DR-02) |
 | `AI_PROVIDER`, `AI_PROVIDER_API_KEY`, `AI_PROVIDER_REGION` | worker | import column matching (DR-23); masked data only |
 | `TZ` | all | always `UTC`; restaurant logic uses each location's IANA zone |
+| `PORT` | api | HTTP port of the API (default 3000) |
+| `COMMIT_SHA` | api | commit of the running build, reported by `GET /health`; set at image build (block B02); outside production the API falls back to the local git checkout |
+| `SMTP_URL` | worker | local development only: the mail catcher of `docker-compose.yml` |
+| `POSTGRES_PORT`, `MAIL_SMTP_PORT`, `MAIL_UI_PORT`, `STORAGE_PORT`, `SCANNER_PORT` | docker compose | local development only: host ports of the compose services |
 
 ## Backups and recovery (T14, DR-07)
 

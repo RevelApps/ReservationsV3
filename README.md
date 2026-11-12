@@ -4,8 +4,9 @@ A standalone, multi-tenant reservation system for restaurants: public booking
 pages for guests, a staff workspace, HQ administration and a Guestit Admin
 console.
 
-**Status:** documentation v2.0 (2026-11-11), approved. No production code yet;
-development starts with Phase 0 and block B01.
+**Status:** Phase 0 approved; block B01 (platform setup) delivers the
+monorepo, the local environment and the health endpoints. Progress:
+`DEVELOPMENT-STATUS.md`.
 
 | You want to… | Open |
 |---|---|
@@ -29,7 +30,11 @@ scripts/                           documentation checks and CI helpers
 archive/                           superseded material, not normative
 .github/                           CI workflows, templates, CODEOWNERS
 index.html                         the documentation website
-apps/ packages/ db/                production code — created from block B01
+apps/api/                          NestJS HTTP API
+apps/worker/                       NestJS background worker (pg-boss from block B07)
+apps/web/                          React + Vite app: staff entry (index.html) and public booking entry (book.html)
+packages/contracts/                Zod contracts → openapi/openapi.json and openapi/schema.d.ts
+db/migrations/                     dbmate SQL migrations (the only migration tool)
 ```
 
 ## Technology
@@ -38,6 +43,28 @@ Node.js + TypeScript (NestJS), PostgreSQL (Kysely, dbmate), pg-boss, React +
 Vite + TypeScript (TanStack Query), Zod contracts with OpenAPI; tests with
 Vitest, Supertest, Testcontainers and Playwright; Docker and GitHub Actions;
 hosted in the EU. The third-party .NET system is an external data source only.
+
+## Development
+
+Requirements: **Node.js 26.13.1** (`.nvmrc`; `engine-strict` refuses other
+versions — use `nvm use` or `fnm use`), npm 11, **Docker** (local services and,
+from block B03, Testcontainers), Git.
+
+```bash
+npm ci                      # install every workspace
+cp .env.example .env        # local configuration (development defaults only)
+docker compose up -d        # PostgreSQL 16, mail catcher (:8025), S3 emulator, ClamAV
+npm run db:up               # apply migrations (dbmate)
+npm run dev                 # api :3000, worker, web :5173 (staff /, public /book.html)
+curl localhost:3000/health  # {"status":"ok","version":…,"commitSha":…}
+npm run verify              # lint, typecheck, unit tests — run before every change
+npm run test:contract       # Supertest against the API
+npm run test:e2e            # Playwright (first time: npx playwright install chromium in apps/web)
+```
+
+Every command: `CLAUDE.md` § 8. Pinned versions and the suite naming rule:
+`docs/engineering/TOOLCHAIN.md`. If port 5432 is already taken, set
+`POSTGRES_PORT` in `.env` and adjust the two database URLs.
 
 ## Language
 

@@ -1,0 +1,76 @@
+# Toolchain and pinned versions
+
+Recorded in block B01 (ADR 0014: "versions pinned in block B01 and recorded in
+the repository"). Every dependency is pinned to an exact version
+(`save-exact=true` in `.npmrc`); `package-lock.json` pins the whole tree.
+
+**Selection rule.** For each library, the newest stable release that had been
+published for at least 14 days on 2026-11-12. Upgrades follow the same rule
+and are made in their own block or a dedicated pull request, never as a side
+effect.
+
+## Runtime and services
+
+| Component | Version | Where pinned | Note |
+|---|---|---|---|
+| Node.js | 26.13.1 (Active LTS "Lithium") | `.nvmrc`, `engines`, `engine-strict=true` | CI reads `.nvmrc` through `actions/setup-node` |
+| npm | ≥ 11.6 (bundled 11.20.0) | `engines` | |
+| PostgreSQL | 16.15 | `docker-compose.yml` (`postgres:16.15-alpine`), CI service `postgres:16` | major version equal in compose and CI; managed provider open (DR-07) |
+| Mail catcher | Mailpit v1.32.0 | `docker-compose.yml` | local only |
+| S3 emulator | adobe/s3mock 5.2.3 | `docker-compose.yml` | local only; the MinIO image is no longer published on Docker Hub |
+| Malware scanner | ClamAV 1.5.3 (clamd, TCP 3310) | `docker-compose.yml` | local only; production scanner open (DR-08) |
+| dbmate | 2.37.0 (npm package) | root `devDependencies` | the only migration tool (T2) |
+
+## Libraries
+
+| Area | Package | Version |
+|---|---|---|
+| Language | typescript | 6.0.3 |
+| API and worker | @nestjs/core, @nestjs/common, @nestjs/platform-express, @nestjs/testing | 12.3.2 |
+| | @nestjs/cli | 12.0.11 |
+| | reflect-metadata · rxjs | 0.2.2 · 7.8.2 |
+| Database | pg · kysely-codegen | 8.23.1 · 0.20.0 |
+| Contracts | zod · @asteasolutions/zod-to-openapi · openapi-typescript · tsup | 4.6.7 · 9.1.0 · 7.13.0 · 9.0.0 |
+| Web | react, react-dom · react-router · @tanstack/react-query | 19.3.1 · 8.5.1 · 5.105.0 |
+| | i18next · react-i18next | 26.5.11 · 17.1.9 |
+| | vite · @vitejs/plugin-react | 8.3.5 · 6.1.2 |
+| Tests | vitest · supertest · @playwright/test | 5.0.5 · 7.3.1 · 1.64.1 |
+| | @testing-library/react · @testing-library/jest-dom · jsdom | 16.3.3 · 7.0.1 · 30.1.3 |
+| | unplugin-swc · @swc/core (decorator metadata in tests) | 2.0.0 · 1.16.20 |
+| Lint and format | eslint · @eslint/js · typescript-eslint · eslint-plugin-react-hooks · globals | 10.13.0 · 10.0.1 · 8.72.1 · 7.1.1 · 17.13.0 |
+| | prettier | 3.9.10 |
+| Dev runner | concurrently | 10.0.6 |
+
+**Override.** `minimatch` is overridden to 11.0.3 for the range `>=7.0.0
+<11.0.1` (advisory GHSA-g3hv-75wg-m249, denial of service; used only by the
+lint tooling). With it, `npm audit` reports 0 vulnerabilities.
+
+## Deviations from the Phase 0 proposal
+
+| Proposal | Pinned | Why |
+|---|---|---|
+| "current" TypeScript | 6.0.3, not 7.0.2 | typescript-eslint 8.72 supports TypeScript `<6.1.0` |
+| `@asteasolutions/zod-to-openapi` used through `.openapi()` on every schema | the same library, fed with Zod 4's own JSON Schema output | `.openapi()` must be added before schemas are created, which would put the generator into every application bundle |
+
+## Test suites
+
+`npm run test:<suite>` runs a suite in every workspace that has files for it.
+A file belongs to a suite by its name (`scripts/vitest-suites.mjs`):
+
+| Suite | File name |
+|---|---|
+| unit | `*.test.ts(x)` |
+| integration, contract, concurrency, security, tenant-isolation, migration, performance | `*.<suite>.test.ts(x)` |
+| e2e | `apps/web/e2e/*.e2e.ts` (Playwright) |
+
+**Shared packages.** Workspaces consume `@guestit/contracts` through its
+built output (`packages/contracts/dist/`, not committed). `npm ci` builds it
+through the package's `prepare` script, and `scripts/run-suite.mjs` rebuilds
+it before every suite, so tests never depend on a leftover or stale build —
+the same steps locally and in CI. `npm run typecheck` and `npm run dev` build
+it first as well; `npm run build` builds the workspaces in dependency order
+(contracts first).
+
+A suite with no files **fails** ("not green") rather than reporting success,
+as `../testing/TEST-STRATEGY.md` requires; `npm run test:all` therefore fails
+until every suite has tests (the last ones arrive in block B26).

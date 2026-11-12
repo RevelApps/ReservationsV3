@@ -1,0 +1,48 @@
+# Local development services (block B01). Not used in staging or production.
+# Start: docker compose up -d     Stop: docker compose down     Reset data: docker compose down -v
+# Host ports can be overridden in .env (e.g. POSTGRES_PORT=55432) when a local
+# service already uses the default.
+name: guestit-reservations
+
+services:
+  postgres:
+    # Major version must match the CI service in .github/workflows/block-tests.yml.
+    image: postgres:16.15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: guestit_dev
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d guestit_dev']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mail:
+    # Mail catcher: every email sent locally lands here (web UI on :8025).
+    image: axllent/mailpit:v1.32.0
+    ports:
+      - '${MAIL_SMTP_PORT:-1025}:1025'
+      - '${MAIL_UI_PORT:-8025}:8025'
+
+  storage:
+    # S3-compatible emulator for attachments (T12): quarantine and clean buckets.
+    image: adobe/s3mock:5.2.3
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: guestit-quarantine,guestit-clean
+    ports:
+      - '${STORAGE_PORT:-9090}:9090'
+
+  scanner:
+    # Malware scanner (clamd on TCP 3310). The first start downloads signatures
+    # and can take a few minutes before it reports healthy.
+    image: clamav/clamav:1.5.3
+    ports:
+      - '${SCANNER_PORT:-3310}:3310'
+
+volumes:
+  postgres-data:
