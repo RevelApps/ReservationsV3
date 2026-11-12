@@ -4,18 +4,19 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
-**Last updated:** 2026-11-12 — Phase 0 plan approved; initial push awaiting confirmation.
-**Production code:** none yet. Nothing in the product is implemented or tested
-in production code; the prototype is reference material only.
+**Last updated:** 2026-11-12 — block B01 implemented and committed locally; awaiting the product owner's push and review.
+**Production code:** block B01 (platform skeleton only) on branch
+`feature/B01-platform-setup`, committed locally and not yet merged. No product
+feature is implemented; the prototype is reference material only.
 
 ## Now
 
 | | |
 |---|---|
-| Phase | 0 — Specification check (plan approved 2026-11-12) |
-| Current block | — (block B01 not started) |
-| Next action | Confirm the one-time initial push (DR-29); then prepare block B01 |
-| Waiting for | push confirmation (DR-29); GitHub username and repository ownership for CODEOWNERS (DR-22) |
+| Phase | 1 — Foundation |
+| Current block | B01 — Platform setup (In review: committed locally) |
+| Next action | Product owner pushes `feature/B01-platform-setup`, opens `[B01] Platform setup`, reviews and merges; then approves block B02 |
+| Waiting for | B01 review and merge; CODEOWNERS username (DR-22, follow-up, not blocking) |
 
 ## Open inputs that block the start
 
@@ -23,8 +24,7 @@ From `docs/decisions/DECISION-REGISTER.md`; the register holds the full text.
 
 | Item | What is needed | Needed before |
 |---|---|---|
-| DR-22 | GitHub organisation and repository, branch protection, merge delegate, the engineer and security reviewer for the five reviews | block B01 |
-| DR-29 | How the v2.0 baseline and the Phase 0 documents reach GitHub `main` (CI accepts only `[BXX]` pull requests) | block B01 |
+| DR-22 | Verified GitHub username for CODEOWNERS (follow-up); branch protection set by the product owner; security reviewer for the five reviews | block B02 (CODEOWNERS), review #1 |
 | B16 condition | Validate `docs/implementation/DESIGN-SYSTEM-AND-VISUAL-PARITY.md` against the HTML files (DR-27) | block B16 |
 | DR-26 | Guest uniqueness: email only, or email and phone | block B08 |
 | DR-04 | Hold duration and release rules | block B12 closes |
@@ -38,7 +38,7 @@ block in the register and in `FINAL-HANDOVER.md` § 11.
 | Phase | Blocks (in order) | Ends with | Status |
 |---|---|---|---|
 | 0 | — | Phase 0 plan approved | Approved 2026-11-12 |
-| 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | Not started |
+| 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | In progress |
 | 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | Not started |
 | 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | Not started |
 | 4 | B19, B20, B21, B30, B31, B32, B33 | — | Not started |
@@ -52,7 +52,7 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 
 | Block | Name | Status | Pull request | Tests (evidence) | Notes |
 |---|---|---|---|---|---|
-| B01 | Platform setup | Not started | | | needs DR-22 |
+| B01 | Platform setup | In review | to be opened by the product owner (DR-33) | `npm run verify` — lint, typecheck, 13 unit tests passed; `npm run test:contract` — 4 passed; `npm run test:e2e` — 2 passed; `npm run build` OK; dbmate up/down/up on PostgreSQL 16.15; dev stack smoke (`/health` 200, `/health/ready` 200 and 503) | committed locally on `feature/B01-platform-setup`; `docker compose up` not run (Docker not installed on the build machine) |
 | B02 | CI/CD, quality gates, observability baseline | Not started | | | |
 | B03 | Database foundation | Not started | | | high risk |
 | B04 | Tenancy | Not started | | | high risk |
@@ -107,6 +107,7 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-12 | Claude Code | Block B01 implemented: monorepo (api, worker, web with staff and public entries, contracts, db), Docker Compose, health endpoints, dbmate bootstrap migration, suite runner, pinned toolchain (`docs/engineering/TOOLCHAIN.md`), CI jobs read `.nvmrc`; DR-29 resolved (initial push verified), DR-33 workflow recorded | all B01 checks green locally except `docker compose up` (no Docker on this machine) | Product owner pushes and reviews B01; approval for B02 |
 | 2026-11-12 | Claude Code | Phase 0 approved by the product owner; DR-16, DR-18, DR-27, DR-28, DR-30, DR-31, DR-32 recorded as resolved; DR-22 partly answered; DR-29 approved in principle | register, plan and status updated | Initial push confirmation, then block B01 |
 | 2026-11-12 | Claude Code | Package intake: checksums 308/308 OK; v2.0 history (9 commits, `14a7aad`) fetched into the empty repository, no new commit and no push; `reference-demo/` placed at `prototype/reference-demo/`, the two approved UI files at `prototype/approved-ui/` (unchanged), package files at `archive/package-v2.0-2026-11-11/`; `validate_docs.py` 71 PASS, 0 FAIL, 1 SKIP (pyflakes not installed). Wrote `docs/implementation/PHASE-0-PLAN.md` and `docs/implementation/DESIGN-SYSTEM-AND-VISUAL-PARITY.md`; register DR-27 to DR-32 added | Phase 0 plan awaiting approval; new files uncommitted (DR-29) | Product-owner approval, then block B01 |
 | 2026-11-11 | Claude (documentation) | Documentation package v2.0: master v1.1, decision register, standalone architecture, build plan B01–B37, website | documentation only; no production code | Phase 0 plan |

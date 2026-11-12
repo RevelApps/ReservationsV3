@@ -4,6 +4,12 @@ GitHub is the system of record: code, specifications, issues, pull requests, CI
 results, review outcomes and decisions live there, not in a chat or on a
 laptop. The organisation, repository and people are register item DR-22.
 
+**Who does what (register DR-33, 2026-11-12).** Claude Code works locally:
+branches, code, tests and local commits. The product owner pushes branches,
+opens and merges pull requests and configures GitHub (branch protection,
+settings, CODEOWNERS). The rules below describe the repository; the GitHub
+steps in them are carried out by the product owner.
+
 ## Branches
 
 | Branch | Role |

@@ -1,0 +1,17 @@
+{
+  "app": {
+    "documentTitle": "Guestit Reservations",
+    "productName": "Guestit Reservations"
+  },
+  "language": {
+    "label": "Language",
+    "nl": "Nederlands",
+    "en": "English"
+  },
+  "placeholder": {
+    "staffTitle": "Workspace",
+    "staffBody": "The platform is running. The sign-in and day-planning screens follow in block B16.",
+    "publicTitle": "Book online",
+    "publicBody": "The restaurant's booking page will appear here."
+  }
+}

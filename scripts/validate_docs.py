@@ -275,8 +275,11 @@ check("no feature or block is marked implemented or verified", not implemented, 
 status = read("DEVELOPMENT-STATUS.md")
 rows = re.findall(r"^\| (B\d{2}) \| [^|]+ \| ([^|]+) \|", status, re.M)
 check("DEVELOPMENT-STATUS lists all 37 blocks", sorted(b for b, _ in rows) == sorted(ids), len(rows))
-check("DEVELOPMENT-STATUS shows no block as merged yet (no production code)",
-      all(s.strip() in ("Not started", "Blocked") for _, s in rows), [r for r in rows if r[1].strip() not in ("Not started", "Blocked")][:3])
+# From block B01 on, blocks move through the documented status values only
+# (DEVELOPMENT-STATUS.md § Blocks); "Merged" is set in the merged pull request.
+BLOCK_STATUSES = ("Not started", "In progress", "In review", "Merged", "Blocked")
+check("DEVELOPMENT-STATUS uses only the documented block statuses",
+      all(s.strip() in BLOCK_STATUSES for _, s in rows), [r for r in rows if r[1].strip() not in BLOCK_STATUSES][:3])
 
 # ---------------------------------------------------------------- 4. decisions
 master = read("GUESTIT-IMPLEMENTATION-MASTER.md")

@@ -1,0 +1,55 @@
+{
+  "name": "guestit-reservations",
+  "private": true,
+  "description": "Guestit Reservations \u2014 standalone multi-tenant restaurant reservation system (monorepo).",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/contracts",
+    "apps/api",
+    "apps/worker",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=26.13.1 <27",
+    "npm": ">=11.6.0"
+  },
+  "scripts": {
+    "dev": "npm run contracts:build && concurrently --names api,worker,web --prefix-colors blue,magenta,green \"npm run dev -w @guestit/api\" \"npm run dev -w @guestit/worker\" \"npm run dev -w @guestit/web\"",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0 && prettier --check \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
+    "typecheck": "npm run build -w @guestit/contracts && npm run typecheck --workspaces --if-present",
+    "verify": "npm run lint && npm run typecheck && npm run test:unit",
+    "test:unit": "node scripts/run-suite.mjs unit",
+    "test:integration": "node scripts/run-suite.mjs integration",
+    "test:contract": "node scripts/run-suite.mjs contract",
+    "test:concurrency": "node scripts/run-suite.mjs concurrency",
+    "test:security": "node scripts/run-suite.mjs security",
+    "test:tenant-isolation": "node scripts/run-suite.mjs tenant-isolation",
+    "test:migration": "node scripts/run-suite.mjs migration",
+    "test:e2e": "node scripts/run-suite.mjs e2e",
+    "test:performance": "node scripts/run-suite.mjs performance",
+    "test:all": "node scripts/run-suite.mjs all",
+    "db:up": "dbmate --env DATABASE_MIGRATION_URL --migrations-dir db/migrations --no-dump-schema --wait up",
+    "db:down": "dbmate --env DATABASE_MIGRATION_URL --migrations-dir db/migrations --no-dump-schema rollback",
+    "db:new": "dbmate --migrations-dir db/migrations new",
+    "db:status": "dbmate --env DATABASE_MIGRATION_URL --migrations-dir db/migrations status",
+    "db:types": "node scripts/db-types.mjs",
+    "contracts:build": "npm run build -w @guestit/contracts && npm run generate -w @guestit/contracts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "concurrently": "10.0.6",
+    "dbmate": "2.37.0",
+    "eslint": "10.13.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.13.0",
+    "kysely-codegen": "0.20.0",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1"
+  },
+  "overrides": {
+    "minimatch@>=7.0.0 <11.0.1": "11.0.3"
+  }
+}
