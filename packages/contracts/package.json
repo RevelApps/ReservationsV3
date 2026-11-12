@@ -25,6 +25,7 @@
     "openapi"
   ],
   "scripts": {
+    "prepare": "npm run build",
     "build": "tsup",
     "generate": "node --experimental-strip-types src/openapi/generate.ts && openapi-typescript openapi/openapi.json --output openapi/schema.d.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"

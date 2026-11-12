@@ -1,7 +1,7 @@
 {
   "name": "guestit-reservations",
   "private": true,
-  "description": "Guestit Reservations \u2014 standalone multi-tenant restaurant reservation system (monorepo).",
+  "description": "Guestit Reservations — standalone multi-tenant restaurant reservation system (monorepo).",
   "license": "UNLICENSED",
   "workspaces": [
     "packages/contracts",

@@ -58,6 +58,16 @@ if (!requested || (requested !== 'all' && !ALL.includes(requested))) {
   process.exit(2);
 }
 
+// Shared workspace packages are consumed through their built output (dist/,
+// not committed). `npm ci` builds them through their `prepare` script; they
+// are rebuilt here as well so a suite never runs against a stale build after
+// a schema change. Same step locally and in CI.
+const prepared = spawnSync('npm', ['run', 'build', '-w', '@guestit/contracts'], { cwd: ROOT, stdio: 'inherit' });
+if (prepared.status !== 0) {
+  console.error('\n✗ could not build @guestit/contracts — no suite was run.');
+  process.exit(1);
+}
+
 if (requested !== 'all') process.exit(runSuite(requested) === 'passed' ? 0 : 1);
 
 const summary = ALL.map((suite) => [suite, runSuite(suite)]);

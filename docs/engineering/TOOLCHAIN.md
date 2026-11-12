@@ -63,6 +63,14 @@ A file belongs to a suite by its name (`scripts/vitest-suites.mjs`):
 | integration, contract, concurrency, security, tenant-isolation, migration, performance | `*.<suite>.test.ts(x)` |
 | e2e | `apps/web/e2e/*.e2e.ts` (Playwright) |
 
+**Shared packages.** Workspaces consume `@guestit/contracts` through its
+built output (`packages/contracts/dist/`, not committed). `npm ci` builds it
+through the package's `prepare` script, and `scripts/run-suite.mjs` rebuilds
+it before every suite, so tests never depend on a leftover or stale build —
+the same steps locally and in CI. `npm run typecheck` and `npm run dev` build
+it first as well; `npm run build` builds the workspaces in dependency order
+(contracts first).
+
 A suite with no files **fails** ("not green") rather than reporting success,
 as `../testing/TEST-STRATEGY.md` requires; `npm run test:all` therefore fails
 until every suite has tests (the last ones arrive in block B26).
