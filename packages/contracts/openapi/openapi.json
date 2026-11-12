@@ -64,6 +64,16 @@
         "additionalProperties": false
       }
     },
+    "headers": {
+      "RequestId": {
+        "description": "Correlation id of the request. Echoed when the client sent a valid X-Request-Id, otherwise generated. The same value appears as correlationId in logs and error responses.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{8,128}$"
+        }
+      }
+    },
     "parameters": {}
   },
   "paths": {
@@ -77,6 +87,11 @@
         "responses": {
           "200": {
             "description": "The API process is alive",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -98,6 +113,11 @@
         "responses": {
           "200": {
             "description": "All dependencies reachable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -108,6 +128,11 @@
           },
           "503": {
             "description": "At least one dependency unreachable",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

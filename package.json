@@ -5,6 +5,7 @@
   "license": "UNLICENSED",
   "workspaces": [
     "packages/contracts",
+    "packages/observability",
     "apps/api",
     "apps/worker",
     "apps/web"
@@ -14,11 +15,12 @@
     "npm": ">=11.6.0"
   },
   "scripts": {
-    "dev": "npm run contracts:build && concurrently --names api,worker,web --prefix-colors blue,magenta,green \"npm run dev -w @guestit/api\" \"npm run dev -w @guestit/worker\" \"npm run dev -w @guestit/web\"",
+    "dev": "npm run build:packages && npm run generate -w @guestit/contracts && concurrently --names api,worker,web --prefix-colors blue,magenta,green \"npm run dev -w @guestit/api\" \"npm run dev -w @guestit/worker\" \"npm run dev -w @guestit/web\"",
     "build": "npm run build --workspaces --if-present",
+    "build:packages": "npm run build -w @guestit/contracts -w @guestit/observability",
     "lint": "eslint . --max-warnings 0 && prettier --check \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
     "format": "prettier --write \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
-    "typecheck": "npm run build -w @guestit/contracts && npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
     "verify": "npm run lint && npm run typecheck && npm run test:scripts && npm run test:unit",
     "test:scripts": "python3 -m unittest discover -s scripts/tests && node --test \"scripts/tests/*.test.mjs\"",
     "test:unit": "node scripts/run-suite.mjs unit",

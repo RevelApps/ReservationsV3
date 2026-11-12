@@ -28,6 +28,11 @@ Validation never replaces authorization or business rules.
   itself.
 - **Scope:** `/orgs/:orgId/locations/:locationId/...`. An id from another
   tenant returns **404**.
+- **Correlation id:** every response carries `X-Request-Id` (block B02). A
+  client or proxy may send its own value; it is kept when it matches
+  `RequestId` in `packages/contracts` (8–128 characters from `A–Z a–z 0–9 . _ : -`)
+  and replaced by a new id otherwise. The same value is the `correlationId` in
+  logs and in the error envelope.
 - **Idempotency:** mutations require `Idempotency-Key` (or a `requestId`
   field). The same key within 24 hours returns the same answer, with no second
   effect.

@@ -34,6 +34,8 @@ apps/api/                          NestJS HTTP API
 apps/worker/                       NestJS background worker (pg-boss from block B07)
 apps/web/                          React + Vite app: staff entry (index.html) and public booking entry (book.html)
 packages/contracts/                Zod contracts → openapi/openapi.json and openapi/schema.d.ts
+packages/observability/            redaction list, correlation ids, JSON logger, error-reporting port (api, worker, web)
+Dockerfile                         images: --target api | worker | web, tagged with the commit SHA
 db/migrations/                     dbmate SQL migrations (the only migration tool)
 ```
 

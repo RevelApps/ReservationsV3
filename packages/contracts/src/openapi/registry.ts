@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
 import { HealthResponse, ReadinessResponse } from '../health/health.ts';
 
 /**
@@ -19,12 +20,25 @@ function component(schema: z.ZodType): JsonSchema {
 
 const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
 const json = (name: string) => ({ 'application/json': { schema: ref(name) } });
+// Every response carries the correlation id (block B02).
+const withRequestId = (description: string, name: string) => ({
+  description,
+  headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+  content: json(name),
+});
 
 export function buildRegistry(): OpenAPIRegistry {
   const registry = new OpenAPIRegistry();
 
   registry.registerComponent('schemas', 'HealthResponse', component(HealthResponse));
   registry.registerComponent('schemas', 'ReadinessResponse', component(ReadinessResponse));
+  registry.registerComponent('headers', 'RequestId', {
+    description:
+      'Correlation id of the request. Echoed when the client sent a valid X-Request-Id, otherwise generated. ' +
+      'The same value appears as correlationId in logs and error responses.',
+    required: true,
+    schema: component(RequestId),
+  });
 
   registry.registerPath({
     method: 'get',
@@ -33,7 +47,7 @@ export function buildRegistry(): OpenAPIRegistry {
     tags: ['health'],
     summary: 'Liveness, application version and commit SHA',
     responses: {
-      200: { description: 'The API process is alive', content: json('HealthResponse') },
+      200: withRequestId('The API process is alive', 'HealthResponse'),
     },
   });
 
@@ -44,8 +58,8 @@ export function buildRegistry(): OpenAPIRegistry {
     tags: ['health'],
     summary: 'Readiness: the database is reachable',
     responses: {
-      200: { description: 'All dependencies reachable', content: json('ReadinessResponse') },
-      503: { description: 'At least one dependency unreachable', content: json('ReadinessResponse') },
+      200: withRequestId('All dependencies reachable', 'ReadinessResponse'),
+      503: withRequestId('At least one dependency unreachable', 'ReadinessResponse'),
     },
   });
 

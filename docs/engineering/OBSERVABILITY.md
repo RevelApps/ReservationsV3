@@ -41,6 +41,28 @@ CI enforces it and is extended in block B26.
 ## Per build block
 
 Block B02 delivers the baseline: JSON logs with correlation ids, the
-redaction list and EU-hosted error monitoring (decision T13). Every later block
+redaction list and EU-hosted error monitoring (decision T13).
+
+**What block B02 built** (`packages/observability`, one implementation for
+api, worker and web):
+
+- **Log line:** one JSON object per line with `time`, `level`, `service`,
+  `correlationId` and `msg`, plus the structured fields. Framework messages
+  and start-up failures are JSON too. Lines outside a request or job carry the
+  process's own correlation id.
+- **Correlation id:** `X-Request-Id` on every API response, taken from a valid
+  incoming header or generated (`../api/API-CONTRACT.md`), bound to every log
+  line of the request; one access line per request without the query string.
+  Jobs get their own id from block B07.
+- **Redaction list:** `packages/observability/src/redaction.ts` — keys
+  (passwords, PINs, tokens, secrets, cookies, sessions, email addresses, phone
+  numbers) and text patterns (email addresses, phone numbers, bearer tokens,
+  JWTs, credentials in URLs). Extend that file; never add a second list.
+- **Error monitoring:** the `ErrorReporter` port. Until the vendor is chosen
+  (DR-08, decision DR-34) reports are redacted error log records; a configured
+  `ERROR_MONITORING_DSN` stops start-up.
+- **Log scan:** `apps/api/src/observability/log-scan.test.ts` drives the
+  health path with personal data in headers, query and errors and fails on
+  any leak or any non-JSON line. Every later block
 on a critical path adds at least logs with the correlation id, one counter and
 one latency metric for its flow, and audit events for its mutations.

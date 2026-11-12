@@ -4,11 +4,13 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { PlaceholderPage } from '../features/placeholder/PlaceholderPage';
+import { ConsoleErrorReporter, installGlobalErrorHandlers } from '../lib/observability';
 import { createI18n, localeFromBrowser } from '../lib/i18n';
 
 // Public booking entry point (reserve.guestit.com/book/<slug>, decision B17).
 // Must never import from src/staff. The booking flow arrives in block B37.
 const router = createBrowserRouter([{ path: '*', element: <PlaceholderPage variant="public" /> }]);
+installGlobalErrorHandlers(new ConsoleErrorReporter('public'));
 const queryClient = new QueryClient();
 const i18n = createI18n(localeFromBrowser(navigator.languages));
 

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@guestit/contracts": "0.1.0",
+    "@guestit/observability": "0.1.0",
     "@nestjs/common": "12.3.2",
     "@nestjs/core": "12.3.2",
     "@nestjs/platform-express": "12.3.2",

@@ -60,7 +60,10 @@ export interface components {
     responses: never;
     parameters: never;
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Correlation id of the request. Echoed when the client sent a valid X-Request-Id, otherwise generated. The same value appears as correlationId in logs and error responses. */
+        RequestId: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -77,6 +80,7 @@ export interface operations {
             /** @description The API process is alive */
             200: {
                 headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -97,6 +101,7 @@ export interface operations {
             /** @description All dependencies reachable */
             200: {
                 headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -106,6 +111,7 @@ export interface operations {
             /** @description At least one dependency unreachable */
             503: {
                 headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
                 content: {

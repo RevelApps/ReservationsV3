@@ -1,0 +1,37 @@
+import type { NextFunction, Request, Response } from 'express';
+import { REQUEST_ID_HEADER } from '@guestit/contracts';
+import { acceptCorrelationId, runWithCorrelationId, type Logger } from '@guestit/observability/node';
+
+/**
+ * Correlation id for every request (block B02): taken from a valid incoming
+ * X-Request-Id or generated, set on the response before any handler runs (so
+ * 404s and errors carry it too), and bound to every log line of the request.
+ * One access line per request: method, path without the query string (it may
+ * hold personal data), status, outcome and duration.
+ */
+export function correlationMiddleware(logger: Logger) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const correlationId = acceptCorrelationId(req.headers[REQUEST_ID_HEADER.toLowerCase()]);
+    res.setHeader(REQUEST_ID_HEADER, correlationId);
+    res.locals.correlationId = correlationId;
+    const started = process.hrtime.bigint();
+
+    res.on('finish', () => {
+      const status = res.statusCode;
+      const fields = {
+        correlationId,
+        operation: 'http.request',
+        method: req.method,
+        path: req.path,
+        statusCode: status,
+        outcome: status >= 500 ? 'server_error' : status >= 400 ? 'client_error' : 'ok',
+        durationMs: Number((process.hrtime.bigint() - started) / 1_000_000n),
+      };
+      // Health probes run every few seconds; keep them out of info-level logs.
+      if (req.path.startsWith('/health')) logger.debug('request', fields);
+      else logger.info('request', fields);
+    });
+
+    runWithCorrelationId(correlationId, next);
+  };
+}

@@ -24,8 +24,11 @@ into `main`.
 ## Protection on `main`
 
 - pull requests only; no direct push, no force push, no deletion;
-- required checks: `docs-validate`, `pr-hygiene`, `build-lint-unit`, plus the
-  block's suites from `block-tests.yml`;
+- required checks: `docs-validate`, `pr-hygiene`, `build-lint-unit`,
+  `select-suites`, plus the block's suites from `block-tests.yml`; from block
+  B02 also `contract-diff`, `migrations`, `security-scan` and
+  `images / build-and-smoke` (the product owner adds them to branch protection
+  after the B02 pull request has run them once — decision DR-34);
 - unresolved review conversations block the merge;
 - approval by the product owner or the merge delegate — never the author;
   high-risk blocks need the explicit approval described in

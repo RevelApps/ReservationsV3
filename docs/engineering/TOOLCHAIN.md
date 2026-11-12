@@ -20,6 +20,9 @@ effect.
 | S3 emulator | adobe/s3mock 5.2.3 | `docker-compose.yml` | local only; the MinIO image is no longer published on Docker Hub |
 | Malware scanner | ClamAV 1.5.3 (clamd, TCP 3310) | `docker-compose.yml` | local only; production scanner open (DR-08) |
 | dbmate | 2.37.0 (npm package) | root `devDependencies` | the only migration tool (T2) |
+| Node image | `node:26.13.1-alpine3.24` | `Dockerfile` (`NODE_IMAGE`) | api and worker runtime; equals `.nvmrc` (block B02) |
+| Web server image | `nginxinc/nginx-unprivileged:1.30.6-alpine3.24` (stable line) | `Dockerfile` (`NGINX_IMAGE`) | web runtime, non-root, port 8080 (block B02) |
+| Secret scanner | gitleaks 8.30.1 (SHA-256 verified) | `.github/workflows/pr-checks.yml` | scans the commits of each pull request (block B02) |
 
 ## Libraries
 
@@ -40,6 +43,7 @@ effect.
 | Lint and format | eslint · @eslint/js · typescript-eslint · eslint-plugin-react-hooks · globals | 10.13.0 · 10.0.1 · 8.72.1 · 7.1.1 · 17.13.0 |
 | | prettier | 3.9.10 |
 | Dev runner | concurrently | 10.0.6 |
+| Logging (block B02) | pino | 10.4.0 |
 
 **Override.** `minimatch` is overridden to 11.0.3 for the range `>=7.0.0
 <11.0.1` (advisory GHSA-g3hv-75wg-m249, denial of service; used only by the
@@ -63,13 +67,15 @@ A file belongs to a suite by its name (`scripts/vitest-suites.mjs`):
 | integration, contract, concurrency, security, tenant-isolation, migration, performance | `*.<suite>.test.ts(x)` |
 | e2e | `apps/web/e2e/*.e2e.ts` (Playwright) |
 
-**Shared packages.** Workspaces consume `@guestit/contracts` through its
-built output (`packages/contracts/dist/`, not committed). `npm ci` builds it
-through the package's `prepare` script, and `scripts/run-suite.mjs` rebuilds
-it before every suite, so tests never depend on a leftover or stale build —
-the same steps locally and in CI. `npm run typecheck` and `npm run dev` build
-it first as well; `npm run build` builds the workspaces in dependency order
-(contracts first).
+**Shared packages.** Workspaces consume `@guestit/contracts` and
+`@guestit/observability` (block B02) through their built output (`dist/`, not
+committed). `npm ci` builds them through their `prepare` scripts, and
+`scripts/run-suite.mjs` rebuilds them (`npm run build:packages`) before every
+suite, so tests never depend on a leftover or stale build — the same steps
+locally and in CI. `npm run typecheck` and `npm run dev` build them first as
+well; `npm run build` builds the workspaces in dependency order (shared
+packages first). `@guestit/observability` has a browser-safe entry (`.`) and a
+Node entry (`./node`, pino and the request context).
 
 A **required** suite with no files **fails** ("not green") rather than
 reporting success. A suite becomes required when its activating block
