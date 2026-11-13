@@ -22,6 +22,7 @@
     "format": "prettier --write \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",
     "verify": "npm run lint && npm run db:check && npm run tenancy:check && npm run typecheck && npm run test:scripts && npm run test:unit",
+    "ci:local": "node scripts/ci-local.mjs",
     "test:scripts": "python3 -m unittest discover -s scripts/tests && node --test \"scripts/tests/*.test.mjs\"",
     "test:unit": "node scripts/run-suite.mjs unit",
     "test:integration": "node scripts/run-suite.mjs integration",

@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   images:
+    if: vars.CI_ENABLED == 'true'
     name: images
     uses: ./.github/workflows/images.yml
     with:
@@ -29,7 +30,7 @@ jobs:
   deploy-staging:
     name: deploy-staging
     needs: images
-    if: vars.STAGING_DEPLOY_ENABLED == 'true'
+    if: vars.CI_ENABLED == 'true' && (vars.STAGING_DEPLOY_ENABLED == 'true')
     runs-on: ubuntu-latest
     environment: staging
     steps:

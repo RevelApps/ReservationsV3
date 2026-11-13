@@ -111,6 +111,8 @@ yourself.
 ## 5. Approval and reviews (decision B21; register DR-16)
 
 - **Normal block**: CI green → the product owner or a named delegate merges.
+  While GitHub Actions is paused (register DR-38), the `npm run ci:local`
+  summary in the pull request takes the place of CI; `NOT RUN` jobs are named.
 - **High-risk block** (blocks B03, B04, B05, B06, B12, B13, B25, B26, B28, B30,
   and any destructive migration or data-deleting job): explicit written approval
   before merge.
@@ -176,6 +178,7 @@ Block B01 creates these; before B01 only the last two exist.
 | `npm run contracts:build` | generate OpenAPI and the typed client from Zod |
 | `npm run dev` | api, worker and web in development mode |
 | `npm run verify` | lint, typecheck and unit tests for every workspace |
+| `npm run ci:local` | the CI jobs on this machine while GitHub Actions is paused (DR-38) |
 | `npm run test:<suite>` · `npm run test:all` | one CI suite (`integration`, `contract`, `concurrency`, `security`, `tenant-isolation`, `migration`, `e2e`, `performance`) · everything |
 | `python3 scripts/validate_docs.py` | documentation checks (links, build plan, register) |
 | `python3 scripts/build_docs_site.py` | rebuild the documentation website `index.html` |

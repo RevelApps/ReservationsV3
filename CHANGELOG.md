@@ -15,6 +15,9 @@ per release (`v1.0.0` is tagged in block B26).
   (`scripts/test-suite-activation.json`); empty suites of blocks not started
   are reported as not applicable (`docs/testing/TEST-STRATEGY.md`). CI
   installs Playwright Chromium before Playwright suites.
+- GitHub Actions paused (register DR-38): every workflow job runs only when
+  the repository variable `CI_ENABLED` is `true`; `npm run ci:local` runs the
+  CI jobs on the developer machine and is the merge gate meanwhile.
 - Block B04 — tenancy: `organisation` and `location` (platform-unique public
   slug, mandatory IANA time zone, archive-only) with row-level security; the
   request context and access guard (every route declares its access rule;
