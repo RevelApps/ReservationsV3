@@ -6,6 +6,7 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+
 - Block B01 — platform setup: npm-workspaces monorepo (`apps/api`,
   `apps/worker`, `apps/web`, `packages/contracts`, `db/`), Docker Compose for
   local services, `GET /health` and `GET /health/ready`, the dbmate bootstrap
@@ -20,7 +21,9 @@ per release (`v1.0.0` is tagged in block B26).
   row-level-security context helpers, the Kysely instance and the
   `withTenantContext` transaction helper, one isolated test database per test
   file (Testcontainers, or a disposable server), the static migration check
-  (`npm run db:check`) and a full down-and-up migration run in CI.
+  (`npm run db:check`) and a full down-and-up migration run in CI. The api
+  and worker images also copy workspace-level `node_modules`, so a dependency
+  npm nests under a workspace cannot go missing from an image.
 - Block B02 — CI/CD, quality gates and observability baseline: JSON logs with
   a correlation id on every line, `X-Request-Id` on every API response, the
   redaction list and the error-reporting port (`packages/observability`);
@@ -33,6 +36,7 @@ per release (`v1.0.0` is tagged in block B26).
 ## [v2.0] — 2026-11-11 — standalone application, approved decisions (handover-002)
 
 ### Changed
+
 - **Standalone application** with its own backend, database, frontend and staff
   sign-in (ADR 0013 supersedes ADR 0001). The assumption of an existing Guestit
   backend to inspect is removed; block B01 now sets up the new platform.
@@ -59,6 +63,7 @@ per release (`v1.0.0` is tagged in block B26).
   update on top.
 
 ### Added
+
 - `GUESTIT-IMPLEMENTATION-MASTER.md` v1.1 (as-received copy archived),
   `docs/decisions/DECISION-REGISTER.md` (DR-01 to DR-26), ADRs 0013–0016,
   `docs/integrations/EXTERNAL-RESTAURANT-DATA.md`,
@@ -68,18 +73,21 @@ per release (`v1.0.0` is tagged in block B26).
   `index.html` and its generator.
 
 ### Fixed
+
 - DEF-001 (missing prototype reading guide), DEF-005 (check count), DEF-006
   (gate dated twice, now obsolete), DEF-007 (review-loop scripts that would
   fail at runtime), DEF-008 (the prototype's package check expected the
   archived handover report).
 
 ### Archived
+
 - The version 1.0 handover report, backend compatibility review, integration
   gates and manifest, now in `archive/v1.0/`.
 
 ## [v1.0 handover addendum] — English handover and operating model (before 2026-11-11)
 
 ### Changed — language and scope
+
 - The complete handover is now in **English**. The prototype and its test
   suite remain in Dutch as evidence; `prototype/README-EN.md` explains how to
   read them, lists the recurring Dutch terms, and documents why a mechanical
@@ -100,6 +108,7 @@ per release (`v1.0.0` is tagged in block B26).
   `CODEX_API_KEY` placeholder is gone.
 
 ### Changed — operating model
+
 - The quality loop is **automated inside the round**: once CI is green an
   independent Codex review runs (three iterations maximum) and Claude Code
   processes the findings itself.
@@ -114,6 +123,7 @@ per release (`v1.0.0` is tagged in block B26).
 ## [v1.0-ai-native] — specification frozen for implementation
 
 ### Added
+
 - **Guestit AI-Native Engineering Standard v1.0**
   (`docs/engineering/GUESTIT-AI-NATIVE-ENGINEERING-STANDARD.md`): the
   operating model for every Guestit system, with Reservations as the pilot.
@@ -132,6 +142,7 @@ per release (`v1.0.0` is tagged in block B26).
 - `archive/` for historical, non-normative material.
 
 ### Changed
+
 - Documentation restructured into `docs/<topic>/` without numbered file names;
   the RC2 sub-blocks and extra blocks were redistributed across exactly 26
   blocks.
@@ -144,5 +155,6 @@ per release (`v1.0.0` is tagged in block B26).
   release; integration gates have their own record.
 
 ### Removed
+
 - The numbered RC2 document copies and that round's separate audit and check
   reports; the current status lives in `archive/v1.0/FINAL-HANDOVER-REPORT.md`.
