@@ -50,6 +50,14 @@ export interface AuthAttempt {
   user_id: string | null;
 }
 
+export interface CombinationTable {
+  combination_id: string;
+  location_id: string;
+  organisation_id: string;
+  table_id: string;
+  zone_id: string;
+}
+
 export interface ConsentEvent {
   created_at: Generated<Timestamp>;
   granted: boolean;
@@ -73,6 +81,26 @@ export interface EmailOutbox {
   sent_at: Timestamp | null;
   template: string;
   user_id: string;
+}
+
+export interface FloorTable {
+  archived_at: Timestamp | null;
+  attributes: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  excluded: Generated<boolean>;
+  id: Generated<string>;
+  label: string;
+  location_id: string;
+  min_party: Generated<number>;
+  online_bookable: Generated<boolean>;
+  organisation_id: string;
+  priority: Generated<number>;
+  seats: number;
+  shape: Generated<string>;
+  sort_order: Generated<number>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+  zone_id: string;
 }
 
 export interface Guest {
@@ -382,6 +410,37 @@ export interface StayPartyRule {
   party_size: number;
 }
 
+export interface TableBlock {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  ends_at: Timestamp;
+  id: Generated<string>;
+  location_id: string;
+  note: string | null;
+  organisation_id: string;
+  reason: string;
+  starts_at: Timestamp;
+  table_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface TableCombination {
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  location_id: string;
+  min_party: Generated<number>;
+  name: string;
+  online_bookable: Generated<boolean>;
+  organisation_id: string;
+  priority: Generated<number>;
+  seats: number;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+  zone_id: string;
+}
+
 export interface TrustedDevice {
   device_token_hash: Buffer;
   id: Generated<string>;
@@ -414,11 +473,28 @@ export interface User {
   version: Generated<number>;
 }
 
+export interface Zone {
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  online_bookable: Generated<boolean>;
+  organisation_id: string;
+  overbook_pct: Generated<number>;
+  priority: Generated<number>;
+  sort_order: Generated<number>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface DB {
   audit_event: AuditEvent;
   auth_attempt: AuthAttempt;
+  combination_table: CombinationTable;
   consent_event: ConsentEvent;
   email_outbox: EmailOutbox;
+  floor_table: FloorTable;
   guest: Guest;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
@@ -442,6 +518,9 @@ export interface DB {
   staff_pin: StaffPin;
   stay_custom_rule: StayCustomRule;
   stay_party_rule: StayPartyRule;
+  table_block: TableBlock;
+  table_combination: TableCombination;
   trusted_device: TrustedDevice;
   user_: User;
+  zone: Zone;
 }

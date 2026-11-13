@@ -6,6 +6,15 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B10 — the floor: zones (with the overbooking margin, whole 0–30%,
+  set only with `capacity.modify`), tables (shape, seats, minimum party,
+  online bookable, not proposed automatically, attributes window, wheelchair
+  and quiet), combinations linked only through their table list and kept in
+  one zone by the database, and table blocks given in local time (ADR 0016)
+  that never overlap and never move a reservation. Archive instead of delete,
+  and a hard delete that is refused while anything refers to the object.
+  `GET /floor` gives the floor model in one call (p95 13.9 ms; budget 100 ms)
+  (registers DR-56, DR-57).
 - Block B09 — services and time model: week services with a stable id, an
   explicit capacity mode and a window per channel (online, counter) clamped
   to the service. Date exceptions (close, or amend per service) win over the
