@@ -303,7 +303,10 @@ Fields: `id`, `organisation_id`, `name`, `email`, `phone`, `language`
 `anonymised_at`, `created_at`, `archived_at`.
 `ConsentEvent`: `id`, `guest_id`, `kind` (`marketing|sms`), `granted`, `source`,
 `occurred_at` — consent and opt-out are recorded, never overwritten.
-Unique: `(organisation_id, email)` and `(organisation_id, phone)` where filled.
+Unique: `(organisation_id, email)` where filled (normalised email). The phone is
+not unique: it is used to find matching guests, and a number held by several
+guests (family, company switchboard) is flagged as shared, so staff choose the
+right guest (register DR-26, product owner 2026-11-13).
 `GuestLocationData`: `(guest_id, location_id, notes, tags, visits, no_shows)`.
 
 ### ImportJob / ImportRecord
