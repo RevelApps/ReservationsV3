@@ -11,6 +11,7 @@ concurrency:
 
 jobs:
   docs-validate:
+    if: vars.CI_ENABLED == 'true'
     name: docs-validate
     runs-on: ubuntu-latest
     steps:
@@ -29,6 +30,7 @@ jobs:
           path: build/validation-report.*
 
   pr-hygiene:
+    if: vars.CI_ENABLED == 'true'
     name: pr-hygiene
     runs-on: ubuntu-latest
     steps:
@@ -48,6 +50,7 @@ jobs:
         run: python3 scripts/check_pr.py
 
   build-lint-unit:
+    if: vars.CI_ENABLED == 'true'
     name: build-lint-unit
     runs-on: ubuntu-latest
     # Active once block B01 has delivered the toolchain.
@@ -67,6 +70,7 @@ jobs:
 
   # ---------------------------------------------------------------- block B02
   contract-diff:
+    if: vars.CI_ENABLED == 'true'
     name: contract-diff
     runs-on: ubuntu-latest
     steps:
@@ -88,6 +92,7 @@ jobs:
           fi
 
   migrations:
+    if: vars.CI_ENABLED == 'true'
     name: migrations
     runs-on: ubuntu-latest
     services:
@@ -126,6 +131,7 @@ jobs:
           git --no-pager diff --exit-code -- apps/api/src/database/db.generated.ts
 
   security-scan:
+    if: vars.CI_ENABLED == 'true'
     name: security-scan
     runs-on: ubuntu-latest
     env:
@@ -151,6 +157,7 @@ jobs:
         run: ./gitleaks git --log-opts="${BASE_SHA}..${HEAD_SHA}" --redact --no-banner --exit-code 1 .
 
   images:
+    if: vars.CI_ENABLED == 'true'
     name: images
     uses: ./.github/workflows/images.yml
     with:

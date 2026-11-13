@@ -53,7 +53,7 @@ Base `<sha>` · Head `<sha>`
 - [ ] `DEVELOPMENT-STATUS.md` updated (block status, test evidence, blockers)
 
 ## Approval
-- [ ] CI green
+- [ ] CI green — or, while GitHub Actions is paused (DR-38), the `npm run ci:local` summary pasted below, `NOT RUN` jobs named
 - [ ] Optional automated review: n/a / PASS (`reviews/BXX-REVIEW-RESULT-<n>.md`)
 - [ ] High-risk block: explicit approval received (`APPROVED — merge BXX`)
 - [ ] Merged by the product owner or the merge delegate — never by the author

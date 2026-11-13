@@ -9,6 +9,7 @@ on:
 
 jobs:
   select:
+    if: vars.CI_ENABLED == 'true'
     name: select-suites
     runs-on: ubuntu-latest
     outputs:
@@ -26,7 +27,7 @@ jobs:
   run:
     name: ${{ matrix.suite }}
     needs: select
-    if: needs.select.outputs.suites != '[]'
+    if: vars.CI_ENABLED == 'true' && (needs.select.outputs.suites != '[]')
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

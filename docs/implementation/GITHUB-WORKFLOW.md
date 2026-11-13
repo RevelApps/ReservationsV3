@@ -69,6 +69,26 @@ stops until it is resolved.
 
 ## CI
 
+**Paused since 2026-11-13 (register DR-38).** Every job of every workflow
+runs only when the repository variable `CI_ENABLED` is `true`; while it is
+unset, all jobs are skipped and use no GitHub Actions minutes (the Actions
+billing limit was reached). Meanwhile the merge gate is the local run:
+
+```bash
+git fetch origin
+PR_TITLE="[BXX] <Block name>" TEST_DATABASE_ADMIN_URL=postgres://… npm run ci:local
+```
+
+`scripts/ci-local.mjs` runs the same jobs with the same commands on a clean,
+committed tree — docs-validate, pr-hygiene, build-lint-unit, contract-diff,
+migrations, security-scan, block tests (`npm run test:all`) and the image
+build and smoke test — and prints a summary table for the pull request. A job
+that cannot run on the machine (images without Docker, the secret scan
+without gitleaks) is reported `NOT RUN`, and the verdict is then
+`INCOMPLETE`, never `PASSED`. To switch CI back on, the product owner sets
+`CI_ENABLED` to `true` (Settings → Secrets and variables → Actions →
+Variables); no code change is needed.
+
 | Workflow | When | What |
 |---|---|---|
 | `pr-checks.yml` | every pull request | documentation validation, PR hygiene, `npm run verify` |

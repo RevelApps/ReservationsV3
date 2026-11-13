@@ -26,7 +26,9 @@ flowchart LR
    the test that proves it, the commands run, migrations, security impact and
    remaining risks (`.github/PULL_REQUEST_TEMPLATE.md`).
 3. **Merge:** for a normal block, the product owner or a named delegate merges
-   once CI is green. Claude Code never merges its own pull request.
+   once CI is green — while GitHub Actions is paused (register DR-38), once
+   the `npm run ci:local` summary in the pull request has passed, with any
+   `NOT RUN` job named. Claude Code never merges its own pull request.
 4. **High-risk blocks** need explicit written approval before merge: blocks B03, B04,
    B05, B06, B12, B13, B25, B26, B28, B30, and any block with a destructive
    migration or a data-deleting job.

@@ -14,7 +14,7 @@ on:
 
 jobs:
   full:
-    if: github.event_name != 'pull_request' || github.event.label.name == 'full-regression'
+    if: vars.CI_ENABLED == 'true' && (github.event_name != 'pull_request' || github.event.label.name == 'full-regression')
     name: full-regression
     runs-on: ubuntu-latest
     services:
