@@ -381,6 +381,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the audit log (permission audit.read), newest first. Organisation-wide audit.read sees every event; audit.read at some locations sees only the events of those locations. The window defaults to the last 30 days and spans at most 366 days. */
+        get: operations["searchAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -662,6 +679,51 @@ export interface components {
                 name: string;
             };
             permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert")[];
+        };
+        AuditEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            action: string;
+            /** @enum {string} */
+            actorType: "staff" | "guest" | "system" | "import";
+            actorId: string | null;
+            locationId: string | null;
+            entityType: string | null;
+            entityId: string | null;
+            before: {
+                [key: string]: unknown;
+            } | null;
+            after: {
+                [key: string]: unknown;
+            } | null;
+            reason: string | null;
+            correlationId: string | null;
+        };
+        AuditPage: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                occurredAt: string;
+                action: string;
+                /** @enum {string} */
+                actorType: "staff" | "guest" | "system" | "import";
+                actorId: string | null;
+                locationId: string | null;
+                entityType: string | null;
+                entityId: string | null;
+                before: {
+                    [key: string]: unknown;
+                } | null;
+                after: {
+                    [key: string]: unknown;
+                } | null;
+                reason: string | null;
+                correlationId: string | null;
+            }[];
+            nextCursor: string | null;
         };
     };
     responses: never;
@@ -2056,6 +2118,77 @@ export interface operations {
             };
             /** @description Too many attempts (RATE_LIMITED) */
             429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    searchAudit: {
+        parameters: {
+            query?: {
+                entity?: string;
+                actor?: string;
+                locationId?: string;
+                from?: string;
+                to?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of audit events */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without audit.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor) */
+            422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

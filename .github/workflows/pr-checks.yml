@@ -128,7 +128,7 @@ jobs:
       - name: Fail when the generated Kysely types differ from the migrated schema
         run: |
           npm run db:types
-          git --no-pager diff --exit-code -- apps/api/src/database/db.generated.ts
+          git --no-pager diff --exit-code -- packages/backend/src/database/db.generated.ts
 
   security-scan:
     if: vars.CI_ENABLED == 'true'

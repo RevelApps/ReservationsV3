@@ -1,0 +1,15 @@
+{
+  "password_reset": {
+    "subject": "Reset your password",
+    "body": "Hello {name},\n\nYou asked to reset your Guestit Reservations password. Choose a new password with this link:\n\n{link}\n\nThe link works once and is valid for 30 minutes. If you did not ask for this, ignore this email; your password stays the same.\n\nGuestit Reservations"
+  },
+  "account_locked": {
+    "subject": "Your account is temporarily locked",
+    "body": "Hello {name},\n\nA wrong password was entered too often for your Guestit Reservations account, so it is temporarily locked. Please try again later.\n\nWas this not you? Reset your password:\n\n{link}\n\nGuestit Reservations"
+  },
+  "invitation": {
+    "subject": "Invitation to {organisation}",
+    "body": "Hello {name},\n\nYou have been invited to {organisation} in Guestit Reservations, with the role {role}{location}. Accept the invitation with this link:\n\n{link}\n\nThe link works once and is valid for 7 days.\n\nGuestit Reservations",
+    "location": " at {location}"
+  }
+}

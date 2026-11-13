@@ -21,6 +21,15 @@ code, and the same review attention.
   `guestit_app`; api and worker log in as members of it. Tables that need
   stricter rights (audit: no `UPDATE`/`DELETE`) revoke them in their own
   migration.
+- **pg-boss** (block B07): `db/migrations/20261113190000_pgboss_schema.sql`
+  holds the construction SQL of the installed pg-boss version for schema
+  `pgboss`, exactly as `node scripts/pgboss-schema.mjs` prints it; a
+  migration test compares the two. api and worker start pg-boss with
+  `migrate: false`, so pg-boss only checks the installed version. Upgrading
+  pg-boss means a new migration from pg-boss's migration plan for the version
+  step, reviewed like any other. The application role uses the job tables but
+  has no `CREATE` on the schema: queues are unpartitioned and statistics are
+  not stored, so pg-boss needs no runtime DDL.
 - `npm run db:check` (`scripts/check_migrations.py`, part of `npm run verify`
   and the `migrations` CI job) enforces the file rules below and that dbmate
   is the only migration mechanism: no ORM or migration library, no Kysely

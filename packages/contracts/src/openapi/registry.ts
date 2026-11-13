@@ -27,6 +27,7 @@ import { HealthResponse, ReadinessResponse } from '../health/health.ts';
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
+import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -180,7 +181,35 @@ export function buildRegistry(): OpenAPIRegistry {
 
   registerAuth(registry);
   registerAuthorization(registry);
+  registerAudit(registry);
   return registry;
+}
+
+/** Audit search (block B07; AUDIT-002). Read-only: no Idempotency-Key, no CSRF. */
+function registerAudit(registry: OpenAPIRegistry): void {
+  registry.registerComponent('schemas', 'AuditEvent', component(AuditEvent));
+  registry.registerComponent('schemas', 'AuditPage', component(AuditPage));
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/audit',
+    operationId: 'searchAudit',
+    tags: ['audit'],
+    summary:
+      'Search the audit log (permission audit.read), newest first. Organisation-wide audit.read sees every event; ' +
+      'audit.read at some locations sees only the events of those locations. The window defaults to the last ' +
+      '30 days and spans at most 366 days.',
+    security: [{ session: [] }],
+    parameters: [{ $ref: '#/components/parameters/OrgId' }] as never,
+    request: { query: AuditQuery },
+    responses: {
+      200: withRequestId('One page of audit events', 'AuditPage'),
+      401: err('No valid session (UNAUTHENTICATED)'),
+      403: err('In scope, but without audit.read (FORBIDDEN)'),
+      404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
+      422: err('VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor)'),
+    },
+  });
 }
 
 /**

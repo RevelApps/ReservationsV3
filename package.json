@@ -6,6 +6,7 @@
   "workspaces": [
     "packages/contracts",
     "packages/observability",
+    "packages/backend",
     "apps/api",
     "apps/worker",
     "apps/web"
@@ -17,7 +18,7 @@
   "scripts": {
     "dev": "npm run build:packages && npm run generate -w @guestit/contracts && concurrently --names api,worker,web --prefix-colors blue,magenta,green \"npm run dev -w @guestit/api\" \"npm run dev -w @guestit/worker\" \"npm run dev -w @guestit/web\"",
     "build": "npm run build --workspaces --if-present",
-    "build:packages": "npm run build -w @guestit/contracts -w @guestit/observability",
+    "build:packages": "npm run build -w @guestit/contracts -w @guestit/observability -w @guestit/backend",
     "lint": "eslint . --max-warnings 0 && prettier --check \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
     "format": "prettier --write \"apps/**/*.{ts,tsx,json,css,html}\" \"packages/**/*.{ts,json}\" \"scripts/**/*.mjs\" \"*.{json,mjs,yml}\"",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces --if-present",

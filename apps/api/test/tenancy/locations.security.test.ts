@@ -14,8 +14,8 @@ let app: INestApplication;
 let production: INestApplication;
 let org: { organisationId: string; locationId: string };
 
-const ADMIN = 'user-admin';
-const READER = 'user-reader';
+const ADMIN = '0192f0a0-0000-7000-8000-000000000001'; // user ids are UUIDs (block B07 audits the actor)
+const READER = '0192f0a0-0000-7000-8000-000000000002';
 
 beforeAll(async () => {
   tdb = await startTestDatabase();

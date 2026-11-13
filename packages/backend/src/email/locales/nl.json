@@ -1,0 +1,15 @@
+{
+  "password_reset": {
+    "subject": "Je wachtwoord opnieuw instellen",
+    "body": "Hallo {name},\n\nJe hebt gevraagd om je wachtwoord voor Guestit Reservations opnieuw in te stellen. Kies een nieuw wachtwoord via deze link:\n\n{link}\n\nDe link werkt één keer en is 30 minuten geldig. Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft ongewijzigd.\n\nGuestit Reservations"
+  },
+  "account_locked": {
+    "subject": "Je account is tijdelijk geblokkeerd",
+    "body": "Hallo {name},\n\nEr is te vaak een verkeerd wachtwoord ingevoerd voor je account bij Guestit Reservations. Daarom is je account tijdelijk geblokkeerd. Probeer het later opnieuw.\n\nWas jij dit niet? Stel dan je wachtwoord opnieuw in:\n\n{link}\n\nGuestit Reservations"
+  },
+  "invitation": {
+    "subject": "Uitnodiging voor {organisation}",
+    "body": "Hallo {name},\n\nJe bent uitgenodigd voor {organisation} in Guestit Reservations, met de rol {role}{location}. Accepteer de uitnodiging via deze link:\n\n{link}\n\nDe link werkt één keer en is 7 dagen geldig.\n\nGuestit Reservations",
+    "location": " bij {location}"
+  }
+}

@@ -56,6 +56,7 @@ describe('contracts smoke', () => {
       '/health/ready',
       '/me',
       '/memberships/{membershipId}',
+      '/orgs/{orgId}/audit',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',
       '/orgs/{orgId}/users/invite',

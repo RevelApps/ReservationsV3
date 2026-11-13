@@ -40,6 +40,17 @@ per release (`v1.0.0` is tagged in block B26).
   last-administrator rule (DR-47); `GET /me` lists memberships and effective
   permissions; onboarding invites the owner as organisation administrator;
   PIN switching and device trust use real memberships (registers DR-44 to DR-47).
+- Block B07 — audit foundation and background jobs: `audit_event` partitioned
+  by month (partitions kept ahead by a daily job; no change, delete or
+  partition access for the application role), audit search
+  `GET /orgs/:o/audit` scoped to the caller's locations, audit events for
+  onboarding and location changes, pg-boss in its own schema through a dbmate
+  migration (no runtime migrations or DDL), transactional enqueue, retries
+  with backoff, dead-letter queues with an alert, the worker delivering the
+  email outbox over SMTP (reset, lock and invitation emails in Dutch and
+  English; tokens minted at sending), and the retention framework (configured
+  periods, a daily report, no deletion). Shared api/worker code moves to
+  `packages/backend` (registers DR-48, DR-49).
 - GitHub Actions paused (register DR-38): every workflow job runs only when
   the repository variable `CI_ENABLED` is `true`; `npm run ci:local` runs the
   CI jobs on the developer machine and is the merge gate meanwhile.

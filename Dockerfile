@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Images for web, api and worker (block B02, decision T14). One file, one
+# Images for web, api and worker (block B02, decision T14; @guestit/backend since B07). One file, one
 # target per artefact:
 #   docker build --target api    --build-arg COMMIT_SHA=$(git rev-parse HEAD) -t guestit-api:$(git rev-parse HEAD) .
 #   docker build --target worker --build-arg COMMIT_SHA=$(git rev-parse HEAD) -t guestit-worker:$(git rev-parse HEAD) .
@@ -16,6 +16,7 @@ WORKDIR /repo
 COPY package.json package-lock.json .npmrc ./
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/observability/package.json packages/observability/
+COPY packages/backend/package.json packages/backend/
 COPY apps/api/package.json apps/api/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
@@ -45,11 +46,11 @@ FROM manifests AS api-deps
 RUN npm ci --omit=dev --ignore-scripts -w @guestit/api \
  && rm -rf node_modules/typescript node_modules/.bin/tsc node_modules/.bin/tsserver \
  && node -e "require('@node-rs/argon2')" \
- && mkdir -p apps/api/node_modules packages/contracts/node_modules packages/observability/node_modules
+ && mkdir -p apps/api/node_modules packages/contracts/node_modules packages/observability/node_modules packages/backend/node_modules
 
 FROM manifests AS worker-deps
 RUN npm ci --omit=dev --omit=optional --ignore-scripts -w @guestit/worker \
- && mkdir -p apps/worker/node_modules packages/contracts/node_modules packages/observability/node_modules
+ && mkdir -p apps/worker/node_modules packages/contracts/node_modules packages/observability/node_modules packages/backend/node_modules
 
 # ---------------------------------------------------------------- api
 FROM ${NODE_IMAGE} AS api
@@ -61,11 +62,14 @@ COPY --from=api-deps /repo/package.json ./
 COPY --from=api-deps /repo/node_modules node_modules
 COPY --from=api-deps /repo/packages/contracts/node_modules packages/contracts/node_modules
 COPY --from=api-deps /repo/packages/observability/node_modules packages/observability/node_modules
+COPY --from=api-deps /repo/packages/backend/node_modules packages/backend/node_modules
 COPY --from=api-deps /repo/apps/api/node_modules apps/api/node_modules
 COPY --from=build /repo/packages/contracts/package.json packages/contracts/
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist
 COPY --from=build /repo/packages/observability/package.json packages/observability/
 COPY --from=build /repo/packages/observability/dist packages/observability/dist
+COPY --from=build /repo/packages/backend/package.json packages/backend/
+COPY --from=build /repo/packages/backend/dist packages/backend/dist
 COPY --from=build /repo/apps/api/package.json apps/api/
 COPY --from=build /repo/apps/api/dist apps/api/dist
 USER node
@@ -83,11 +87,14 @@ COPY --from=worker-deps /repo/package.json ./
 COPY --from=worker-deps /repo/node_modules node_modules
 COPY --from=worker-deps /repo/packages/contracts/node_modules packages/contracts/node_modules
 COPY --from=worker-deps /repo/packages/observability/node_modules packages/observability/node_modules
+COPY --from=worker-deps /repo/packages/backend/node_modules packages/backend/node_modules
 COPY --from=worker-deps /repo/apps/worker/node_modules apps/worker/node_modules
 COPY --from=build /repo/packages/contracts/package.json packages/contracts/
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist
 COPY --from=build /repo/packages/observability/package.json packages/observability/
 COPY --from=build /repo/packages/observability/dist packages/observability/dist
+COPY --from=build /repo/packages/backend/package.json packages/backend/
+COPY --from=build /repo/packages/backend/dist packages/backend/dist
 COPY --from=build /repo/apps/worker/package.json apps/worker/
 COPY --from=build /repo/apps/worker/dist apps/worker/dist
 USER node

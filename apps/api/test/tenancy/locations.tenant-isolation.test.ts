@@ -15,8 +15,8 @@ let app: INestApplication;
 let a: { organisationId: string; locationId: string };
 let b: { organisationId: string; locationId: string };
 
-const ALICE = 'user-alice'; // organisation_admin of A
-const BOB = 'user-bob'; // organisation_admin of B
+const ALICE = '0192f0a0-0000-7000-8000-000000000003'; // organisation_admin of A
+const BOB = '0192f0a0-0000-7000-8000-000000000004'; // organisation_admin of B
 const MANAGE = ['location.read', 'location.manage'] as const;
 
 beforeAll(async () => {

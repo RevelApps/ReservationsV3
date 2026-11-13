@@ -1,0 +1,77 @@
+import { z } from 'zod';
+
+/**
+ * Every background job, declared once (block B07; decision T6). A job is
+ * either a tenant job (its data carries an explicit scope, checked before the
+ * handler runs; block B04) or a platform job (no tenant: email delivery,
+ * maintenance). Payloads hold ids, never personal data or secrets: pg-boss
+ * stores them in its tables.
+ *
+ * Retries back off exponentially; a job that keeps failing moves to its
+ * dead-letter queue (`dead.<name>`), where the runtime raises an alert.
+ */
+
+export interface RetryPolicy {
+  /** Attempts after the first one. */
+  retryLimit: number;
+  /** Seconds before the first retry; doubled each time (with jitter). */
+  retryDelay: number;
+  /** Upper bound of the delay, seconds. */
+  retryDelayMax: number;
+  /** A run that takes longer counts as failed, seconds. */
+  expireInSeconds: number;
+}
+
+export interface JobDefinition<P extends z.ZodType = z.ZodType> {
+  name: string;
+  scope: 'tenant' | 'platform';
+  payload: P;
+  retry: RetryPolicy;
+  /**
+   * `stately`: at most one queued and one active job per singleton key, so a
+   * second enqueue for the same thing is dropped (pg-boss queue policy).
+   */
+  policy: 'standard' | 'stately';
+  /** A cron expression (UTC) for scheduled jobs. */
+  schedule?: string;
+}
+
+const DEFAULT_RETRY: RetryPolicy = { retryLimit: 5, retryDelay: 30, retryDelayMax: 3600, expireInSeconds: 900 };
+
+function define<P extends z.ZodType>(definition: JobDefinition<P>): JobDefinition<P> {
+  return definition;
+}
+
+export const JOBS = {
+  /** Sends one email of the outbox (registers DR-40, DR-48). Enqueued with the row. */
+  emailDeliver: define({
+    name: 'email.deliver',
+    scope: 'platform',
+    payload: z.strictObject({ outboxId: z.uuid() }),
+    retry: { retryLimit: 8, retryDelay: 30, retryDelayMax: 3600, expireInSeconds: 120 },
+    policy: 'stately',
+  }),
+  /** Keeps audit partitions three months ahead. */
+  auditPartitions: define({
+    name: 'audit.partitions',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: DEFAULT_RETRY,
+    policy: 'standard',
+    schedule: '15 2 * * *',
+  }),
+  /** Reports what the retention rules would remove; deletes nothing (DR-09, DR-48). */
+  retentionReport: define({
+    name: 'retention.report',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: DEFAULT_RETRY,
+    policy: 'standard',
+    schedule: '30 2 * * *',
+  }),
+} as const;
+
+export type JobKey = keyof typeof JOBS;
+export type JobPayload<K extends JobKey> = z.infer<(typeof JOBS)[K]['payload']>;
+
+export const deadLetterQueue = (name: string) => `dead.${name}`;

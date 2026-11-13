@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { createBoss, ensureQueues, JobQueue } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { SystemClock } from '../common/clock';
 import { createDatabase } from '../database/database';
@@ -25,9 +26,18 @@ async function main(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
   const db = createDatabase(url, { maxConnections: 2 });
+  // Owner invitations queue their emails (block B07); the worker sends them to the mail catcher.
+  const boss = createBoss({ connectionString: url, role: 'producer', max: 1 });
   try {
+    await boss.start();
+    await ensureQueues(boss);
+    const jobs = new JobQueue(boss);
     const clock = new SystemClock();
-    const tenants = await seedDemoTenants(onboardingWithoutNest(db, { clock }), new LocationRepository(db));
+    const audit = new AuditWriter();
+    const tenants = await seedDemoTenants(
+      onboardingWithoutNest(db, { clock, jobs }),
+      new LocationRepository(db, audit, clock),
+    );
     for (const outcome of tenants) {
       logger.info('demo tenant', { operation: 'seed', organisation: outcome.name, result: outcome.result });
     }
@@ -38,7 +48,7 @@ async function main(): Promise<void> {
     if (home) {
       const membership = await seedDemoStaffMembership(
         db,
-        new MembershipWriter(new AuditWriter(), new EmailOutbox()),
+        new MembershipWriter(audit, new EmailOutbox(jobs)),
         users,
         home,
         clock.now(),
@@ -53,6 +63,7 @@ async function main(): Promise<void> {
       );
     }
   } finally {
+    await boss.stop({ graceful: false, timeout: 5_000 });
     await db.destroy();
   }
 }

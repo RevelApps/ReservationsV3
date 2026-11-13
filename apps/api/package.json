@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@guestit/backend": "0.1.0",
     "@guestit/contracts": "0.1.0",
     "@guestit/observability": "0.1.0",
     "@nestjs/common": "12.3.2",
@@ -18,6 +19,7 @@
     "@node-rs/argon2": "2.2.2",
     "kysely": "0.29.7",
     "pg": "8.23.1",
+    "pg-boss": "12.38.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "zod": "4.6.7"

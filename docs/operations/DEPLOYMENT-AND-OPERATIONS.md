@@ -95,7 +95,7 @@ in the database, not as environment variables.
 | `DATABASE_URL` | api, worker | application connection (TLS): a LOGIN role that is a member of `guestit_app` and owns nothing (`GRANT guestit_app TO <login>`, block B03) |
 | `DATABASE_MIGRATION_URL` | migration step | migration role connection; always the same login, which owns every object (`../engineering/MIGRATION-STANDARD.md`) |
 | `TEST_DATABASE_ADMIN_URL` | tests only | optional: a disposable server where integration tests create one database per test file instead of starting Testcontainers; never set in staging or production |
-| `APP_BASE_URL` | api, worker | staff app address, for links in emails |
+| `APP_BASE_URL` | api, worker | staff app address, for links in emails; the worker needs it to run jobs (block B07) |
 | `PUBLIC_BOOKING_BASE_URL` | api, web | public pages, proposed `https://reserve.guestit.com` (decision B17; domain control: DR-05) |
 | `SESSION_COOKIE_NAME` | api | optional; session cookie name, default `__Host-guestit_session`; must keep the `__Host-` prefix or the API refuses it (block B05) |
 | `CSRF_SECRET` | api | reserved, not used since block B05: CSRF tokens are random per session and stored hashed (register DR-43) |
@@ -103,7 +103,7 @@ in the database, not as environment variables.
 | `ENCRYPTION_KEY` | api, worker | encrypts integration credentials at rest (rotation documented) |
 | `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_BUCKET_QUARANTINE`, `OBJECT_STORAGE_BUCKET_CLEAN`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | api, worker | attachment storage (T12) |
 | `MALWARE_SCANNER_URL` | worker | scanning service (T12) |
-| `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_WEBHOOK_SECRET` | worker, api | transactional email (T15) |
+| `EMAIL_PROVIDER`, `EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM_ADDRESS`, `EMAIL_WEBHOOK_SECRET` | worker, api | transactional email (T15). Since block B07 `EMAIL_PROVIDER=smtp` with `SMTP_URL` sends through SMTP (locally the mail catcher); any other value leaves sending off: email jobs retry, are dead-lettered and alert, and nothing is marked sent. The production provider follows in block B22 (DR-48) |
 | `SMS_PROVIDER`, `SMS_PROVIDER_API_KEY`, `SMS_SENDER_ID`, `SMS_WEBHOOK_SECRET` | worker, api | SMS (T15); unused while every location has SMS off |
 | `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` | web, api | adaptive captcha (decision B10) |
 | `ERROR_MONITORING_DSN` | all | EU-hosted error monitoring (T13). Leave empty until the vendor adapter exists (DR-08): a set value stops api and worker start-up with a clear message (decision DR-34) |
@@ -113,7 +113,8 @@ in the database, not as environment variables.
 | `TZ` | all | always `UTC`; restaurant logic uses each location's IANA zone |
 | `PORT` | api | HTTP port of the API (default 3000) |
 | `COMMIT_SHA` | api | commit of the running build, reported by `GET /health`; set at image build (block B02); outside production the API falls back to the local git checkout |
-| `SMTP_URL` | worker | local development only: the mail catcher of `docker-compose.yml` |
+| `SMTP_URL` | worker | SMTP server for `EMAIL_PROVIDER=smtp`; locally the mail catcher of `docker-compose.yml` (`smtp://localhost:1025`); not used in production before block B22 |
+| `RETENTION_AUDIT_MONTHS`, `RETENTION_PLATFORM_AUDIT_MONTHS` | worker | retention periods of the audit tables in whole months (1–240, default 60, decision B9); the daily report only counts what is due, nothing is deleted before the legal review (DR-09, DR-48) |
 | `POSTGRES_PORT`, `MAIL_SMTP_PORT`, `MAIL_UI_PORT`, `STORAGE_PORT`, `SCANNER_PORT` | docker compose | local development only: host ports of the compose services |
 
 ## Backups and recovery (T14, DR-07)
@@ -138,6 +139,11 @@ in the database, not as environment variables.
   failures, external sync failures, scanner backlog, disk, certificate expiry,
   backup failures.
 - Audit trails are separate from application logs and access-controlled.
+- Background jobs (block B07): the worker logs one line per job run
+  (operation `job.<name>`, outcome, attempt, duration; never the payload). A
+  job that exhausts its retries moves to `dead.<name>` and raises an alert
+  through the error reporter plus an error line with `alert: true`. Daily
+  jobs (UTC): `audit.partitions` 02:15, `retention.report` 02:30.
 
 ## Runbooks (written in block B26)
 

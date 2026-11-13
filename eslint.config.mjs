@@ -15,7 +15,7 @@ export default tseslint.config(
       '**/test-results/**',
       '**/playwright-report/**',
       'packages/contracts/openapi/**',
-      'apps/api/src/database/db.generated.ts',
+      'packages/backend/src/database/db.generated.ts',
       'prototype/**',
       'archive/**',
       'reviews/**',

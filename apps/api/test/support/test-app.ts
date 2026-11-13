@@ -10,6 +10,7 @@ import { LOGGER } from '../../src/observability/observability.module';
 import { MembershipLookup } from '../../src/modules/authorization/membership-lookup';
 import { configureApp } from '../../src/configure-app';
 import { DATABASE } from '../../src/database/database.module';
+import { JOBS_CONNECTION } from '../../src/modules/jobs/jobs.module';
 import { createDatabase } from '../../src/database/database';
 import {
   type AccessDecision,
@@ -116,7 +117,9 @@ export interface TestAppOptions {
 export async function startTestApp(options: TestAppOptions): Promise<INestApplication> {
   let builder = Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
     .overrideProvider(DATABASE)
-    .useValue(createDatabase(options.url, { maxConnections: 4 }));
+    .useValue(createDatabase(options.url, { maxConnections: 4 }))
+    .overrideProvider(JOBS_CONNECTION)
+    .useValue(options.url);
   if (options.memberships !== false) {
     builder = builder
       .overrideProvider(PermissionChecker)

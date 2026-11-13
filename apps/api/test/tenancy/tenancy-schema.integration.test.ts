@@ -4,6 +4,9 @@ import { createDatabase, type Database } from '../../src/database/database';
 import { LocationRepository } from '../../src/modules/tenancy/location.repository';
 import { onboardingWithoutNest } from '../../src/modules/onboarding/onboarding.factory';
 import { onboardingCommand } from '../support/test-app';
+import { startTestJobs } from '../support/test-jobs';
+import { AuditWriter, SYSTEM_ACTOR } from '../../src/modules/audit/audit-writer';
+import { SystemClock } from '../../src/common/clock';
 import { appClient, startTestDatabase, type TestDatabase } from '../support/test-database';
 
 // Block B04 at the database level, connected as the application login:
@@ -20,9 +23,11 @@ let orgB: { organisationId: string; locationId: string };
 beforeAll(async () => {
   tdb = await startTestDatabase();
   db = createDatabase(tdb.appUrl, { maxConnections: 2 });
-  const onboarding = onboardingWithoutNest(db);
+  const jobs = await startTestJobs(tdb.appUrl);
+  const onboarding = onboardingWithoutNest(db, { jobs: jobs.jobs });
   orgA = await onboarding.createOrganisation(onboardingCommand('a'));
   orgB = await onboarding.createOrganisation(onboardingCommand('b'));
+  await jobs.stop();
   app = await appClient(tdb);
 }, 180_000);
 
@@ -254,9 +259,13 @@ describe('scope columns (acceptance 3)', () => {
       WHERE t.table_schema = 'public' AND t.table_type = 'BASE TABLE' AND t.table_name <> 'schema_migrations'
       ORDER BY t.table_name`);
     // information_schema only lists tables the role may access: query the catalog as well.
+    // Partitions (audit_event_yYYYYmMM, block B07) are covered by their parent's
+    // scope and policy, and the application role cannot open them directly
+    // (audit tests, block B07).
     const all = await app.query<{ relname: string }>(`
       SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations' ORDER BY 1`);
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations'
+        AND NOT c.relispartition ORDER BY 1`);
     expect(rows.map((r) => r.table_name)).toEqual(all.rows.map((r) => r.relname));
     const unscoped = rows.filter((r) => !r.scoped).map((r) => r.table_name);
     expect(unscoped).toEqual(['organisation', ...GLOBAL_TABLES].sort());
@@ -267,7 +276,8 @@ describe('scope columns (acceptance 3)', () => {
       SELECT c.relname, c.relrowsecurity,
              (SELECT p.polname FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = c.relname || '_tenant_isolation') AS policy
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations' ORDER BY 1`);
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations'
+        AND NOT c.relispartition ORDER BY 1`);
     for (const row of rows.filter((r) => !GLOBAL_TABLES.includes(r.relname))) {
       expect(row.relrowsecurity, row.relname).toBe(true);
       expect(row.policy, row.relname).toBe(`${row.relname}_tenant_isolation`);
@@ -298,7 +308,7 @@ describe('each lock holds on its own (ADR 0002)', () => {
     // to it: only the repository's own scope condition separates the tenants.
     const owner = createDatabase(tdb.migrationUrl, { maxConnections: 1 });
     try {
-      const repository = new LocationRepository(owner);
+      const repository = new LocationRepository(owner, new AuditWriter(), new SystemClock());
       const listed = await repository.list({ organisationId: orgA.organisationId });
       expect(listed.length).toBeGreaterThan(0);
       expect(listed.every((l) => l.organisationId === orgA.organisationId)).toBe(true);
@@ -308,6 +318,7 @@ describe('each lock holds on its own (ADR 0002)', () => {
         orgB.locationId,
         onboardingCommand('lock2').firstLocation,
         1,
+        SYSTEM_ACTOR,
       );
       expect(outcome).toEqual({ kind: 'not_found' });
     } finally {

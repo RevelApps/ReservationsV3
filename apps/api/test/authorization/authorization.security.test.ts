@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Me, Membership, DEVICE_COOKIE, PERMISSION_KEYS } from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SYSTEM_ACTOR } from '../../src/modules/audit/audit-writer';
 import { InvitationService } from '../../src/modules/authorization/invitation.service';
 import { Browser, createStaff, errorOf, PASSWORD } from '../support/auth-client';
 import {
@@ -51,6 +52,7 @@ beforeAll(async () => {
         timezone: 'Europe/Amsterdam',
         address: { line: null, postalCode: null, town: 'Leiden', country: 'NL' },
       },
+      SYSTEM_ACTOR,
     )
   ).id;
   orgB = await onboarding.createOrganisation(onboardingCommand('authz-b'));

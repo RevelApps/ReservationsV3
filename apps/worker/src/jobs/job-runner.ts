@@ -1,0 +1,68 @@
+import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  createBoss,
+  createDatabase,
+  type Database,
+  EmailDelivery,
+  ensureAuditPartitions,
+  type JobHandlers,
+  JobRuntime,
+  retentionFromEnv,
+  retentionReport,
+  smtpTransport,
+} from '@guestit/backend';
+import { createErrorReporter, createLogger, type Logger } from '@guestit/observability/node';
+
+/**
+ * Runs the background jobs of the catalogue (block B07; decision T6) when the
+ * worker has a database (DATABASE_URL, the application login). Without it the
+ * worker starts idle, as in the smoke test and the image check.
+ *
+ * Configuration (docs/operations/DEPLOYMENT-AND-OPERATIONS.md):
+ * APP_BASE_URL (links in emails), EMAIL_PROVIDER=smtp with SMTP_URL and
+ * EMAIL_FROM_ADDRESS (locally the mail catcher; the production provider comes
+ * in block B22 — until then email jobs fail, retry and raise an alert),
+ * RETENTION_AUDIT_MONTHS, RETENTION_PLATFORM_AUDIT_MONTHS.
+ */
+@Injectable()
+export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
+  private runtime: JobRuntime | undefined;
+  private db: Database | undefined;
+  private readonly logger: Logger = createLogger({ service: 'worker', level: process.env.LOG_LEVEL });
+
+  async onApplicationBootstrap(): Promise<void> {
+    const env = process.env;
+    if (!env.DATABASE_URL) {
+      this.logger.warn('no DATABASE_URL: job runtime not started', { operation: 'job.runtime', outcome: 'idle' });
+      return;
+    }
+    if (!env.APP_BASE_URL) throw new Error('APP_BASE_URL is required for the links in emails');
+    const retention = retentionFromEnv(env);
+    const transport =
+      env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
+        ? smtpTransport(env.SMTP_URL, env.EMAIL_FROM_ADDRESS || 'no-reply@localhost')
+        : null;
+    const db = createDatabase(env.DATABASE_URL, { maxConnections: 5 });
+    this.db = db;
+    const delivery = new EmailDelivery(db, transport, { appBaseUrl: env.APP_BASE_URL, now: () => new Date() });
+    const handlers: JobHandlers = {
+      emailDeliver: (payload) => delivery.deliver(payload.outboxId),
+      auditPartitions: () => ensureAuditPartitions(db, this.logger),
+      retentionReport: () => retentionReport(db, retention, new Date(), this.logger),
+    };
+    this.runtime = new JobRuntime(createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' }), handlers, {
+      logger: this.logger,
+      reporter: createErrorReporter({ dsn: env.ERROR_MONITORING_DSN, logger: this.logger }),
+    });
+    await this.runtime.start();
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.runtime?.stop();
+    await this.db?.destroy();
+  }
+
+  get started(): boolean {
+    return this.runtime !== undefined;
+  }
+}

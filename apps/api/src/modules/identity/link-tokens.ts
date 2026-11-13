@@ -4,15 +4,17 @@ import type { Database } from '../../database/database';
 import { DATABASE } from '../../database/database.module';
 import type { DB } from '../../database/db.generated';
 import { requireDatabase } from './database-access';
-import { newToken, sha256 } from './secrets';
+import { type LinkPurpose, mintLinkToken } from '@guestit/backend';
+import { sha256 } from './secrets';
 
-export type LinkPurpose = 'password_reset' | 'email_verification' | 'invitation';
+export type { LinkPurpose };
 
 /**
  * Single-use link tokens (docs/database/DATA-MODEL.md § OneTimeToken): 256
  * random bits, only the SHA-256 hash stored. `issue` returns the raw token
- * once — the email sender (block B07, from the outbox; DR-40) calls it at
- * sending time, so the token never rests in clear anywhere.
+ * once; the worker mints emailed links with the same function
+ * (mintLinkToken, @guestit/backend) at sending time, so the token never rests
+ * in clear anywhere (block B07; DR-40).
  * `consume` is one atomic UPDATE: of two simultaneous uses, exactly one wins.
  */
 @Injectable()
@@ -27,19 +29,7 @@ export class LinkTokens {
     now: Date,
     membershipId?: string,
   ): Promise<string> {
-    const token = newToken();
-    await requireDatabase(this.database)
-      .insertInto('one_time_token')
-      .values({
-        user_id: userId,
-        membership_id: membershipId ?? null,
-        purpose,
-        token_hash: sha256(token),
-        created_at: now,
-        expires_at: new Date(now.getTime() + lifetimeMs),
-      })
-      .execute();
-    return token;
+    return mintLinkToken(requireDatabase(this.database), { userId, purpose, lifetimeMs, membershipId }, now);
   }
 
   /**

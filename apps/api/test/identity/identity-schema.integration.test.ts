@@ -83,17 +83,26 @@ describe('privileges of the application role', () => {
     }
   });
 
-  it('audit is append-only; the platform audit and the outbox are insert-only', async () => {
+  it('audit is append-only; the platform audit is insert-only; the outbox changes only its delivery state', async () => {
     expect(await sqlState(app.query('UPDATE audit_event SET reason = NULL WHERE false'))).toBe(INSUFFICIENT_PRIVILEGE);
     expect(await sqlState(app.query('DELETE FROM audit_event WHERE false'))).toBe(INSUFFICIENT_PRIVILEGE);
-    for (const table of ['platform_audit_event', 'email_outbox']) {
-      for (const statement of [
-        `SELECT 1 FROM ${table}`,
-        `UPDATE ${table} SET id = id WHERE false`,
-        `DELETE FROM ${table} WHERE false`,
-      ]) {
-        expect(await sqlState(app.query(statement)), statement).toBe(INSUFFICIENT_PRIVILEGE);
-      }
+    for (const statement of [
+      'SELECT 1 FROM platform_audit_event',
+      'UPDATE platform_audit_event SET id = id WHERE false',
+      'DELETE FROM platform_audit_event WHERE false',
+    ]) {
+      expect(await sqlState(app.query(statement)), statement).toBe(INSUFFICIENT_PRIVILEGE);
+    }
+    // The worker delivers the outbox as the application role (block B07): it
+    // reads rows and sets sent_at or discarded_at, nothing else.
+    expect(await sqlState(app.query('SELECT 1 FROM email_outbox WHERE false'))).toBeUndefined();
+    expect(await sqlState(app.query('UPDATE email_outbox SET sent_at = now() WHERE false'))).toBeUndefined();
+    for (const statement of [
+      "UPDATE email_outbox SET template = 'password_reset' WHERE false",
+      'UPDATE email_outbox SET user_id = user_id WHERE false',
+      'DELETE FROM email_outbox WHERE false',
+    ]) {
+      expect(await sqlState(app.query(statement)), statement).toBe(INSUFFICIENT_PRIVILEGE);
     }
     expect(await sqlState(app.query('UPDATE auth_attempt SET succeeded = true WHERE false'))).toBe(
       INSUFFICIENT_PRIVILEGE,

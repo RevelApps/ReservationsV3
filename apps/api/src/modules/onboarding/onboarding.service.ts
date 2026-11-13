@@ -5,6 +5,7 @@ import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import { applyTenantContext } from '../../database/tenant-context';
 import { Clock } from '../../common/clock';
+import { AuditWriter } from '../audit/audit-writer';
 import { MembershipWriter } from '../authorization/membership-writer';
 import { LocationRepository } from '../tenancy/location.repository';
 import { CreateOrganisationCommand, type CreatedOrganisation } from './create-organisation.command';
@@ -27,10 +28,11 @@ const ONBOARDING_LOCK = 4_202_604;
  * The one onboarding service (decision B4; block B04, acceptance 6). It is the
  * only code that creates an organisation — a static check enforces that —
  * so validation, duplicate detection, the owner invitation (block B06) and
- * (from block B07) the organisation's audit event exist once for every channel.
+ * the organisation's audit event (block B07) exist once for every channel.
  *
  * Everything happens in one transaction: lock, duplicate check, organisation,
- * first location, owner invitation. A failure anywhere leaves nothing behind.
+ * first location, owner invitation, audit event. A failure anywhere leaves
+ * nothing behind.
  */
 @Injectable()
 export class OnboardingService {
@@ -40,6 +42,7 @@ export class OnboardingService {
     @Inject(DUPLICATE_SIGNAL_SOURCES) private readonly sources: readonly DuplicateSignalSource[],
     @Inject(MembershipWriter) private readonly memberships: MembershipWriter,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
   ) {}
 
   async createOrganisation(input: CreateOrganisationCommand): Promise<CreatedOrganisation> {
@@ -92,6 +95,26 @@ export class OnboardingService {
           name: command.ownerEmail.split('@')[0] || command.ownerEmail,
           locale: 'nl',
           invitedBy: null,
+        },
+        this.clock.now(),
+      );
+      // The channel (seed, self-registration, Guestit Admin) is the actor until
+      // those flows bring a signed-in user (FEAT-002, block B27).
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          actorType: 'system',
+          action: 'organisation.created',
+          entityType: 'organisation',
+          entityId: organisationId,
+          after: {
+            name: command.organisation.name,
+            slug: command.organisation.slug,
+            country: command.organisation.country,
+            channel: command.channel,
+            firstLocationId: location.id,
+          },
         },
         this.clock.now(),
       );

@@ -1,21 +1,31 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { CreateLocationRequest, Location } from '@guestit/contracts';
 import type { Selectable, Transaction } from 'kysely';
+import { Clock } from '../../common/clock';
 import { mapDatabaseError } from '../../common/database-errors';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import type { DB, Location as LocationRow } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
+import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { ScopedRepository } from './scoped-repository';
 
 export type LocationFields = CreateLocationRequest;
 
 export type UpdateOutcome = { kind: 'updated'; location: Location } | { kind: 'stale' } | { kind: 'not_found' };
 
-/** Locations of one organisation (block B04). Every method runs in the caller's scope. */
+/**
+ * Locations of one organisation (block B04). Every method runs in the caller's
+ * scope. Every change writes its audit event in the same transaction, so a
+ * failed audit write undoes the change (block B07; register DR-35).
+ */
 @Injectable()
 export class LocationRepository extends ScopedRepository {
-  constructor(@Inject(DATABASE) database: Database | null) {
+  constructor(
+    @Inject(DATABASE) database: Database | null,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(Clock) private readonly clock: Clock,
+  ) {
     super(database);
   }
 
@@ -40,8 +50,24 @@ export class LocationRepository extends ScopedRepository {
     });
   }
 
-  create(scope: TenantContext, fields: LocationFields): Promise<Location> {
-    return this.inScope(scope, (trx) => this.insert(trx, scope, fields));
+  create(scope: TenantContext, fields: LocationFields, actor: AuditActor): Promise<Location> {
+    return this.inScope(scope, async (trx) => {
+      const location = await this.insert(trx, scope, fields);
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: location.id,
+          ...actor,
+          action: 'location.created',
+          entityType: 'location',
+          entityId: location.id,
+          after: auditFields(location),
+        },
+        this.clock.now(),
+      );
+      return location;
+    });
   }
 
   /**
@@ -63,8 +89,22 @@ export class LocationRepository extends ScopedRepository {
   }
 
   /** Replaces the editable fields when `version` is still current (optimistic concurrency). */
-  update(scope: TenantContext, id: string, fields: LocationFields, version: number): Promise<UpdateOutcome> {
+  update(
+    scope: TenantContext,
+    id: string,
+    fields: LocationFields,
+    version: number,
+    actor: AuditActor,
+  ): Promise<UpdateOutcome> {
     return this.inScope(scope, async (trx) => {
+      const before = await trx
+        .selectFrom('location')
+        .selectAll()
+        .where(this.organisationFilter('location', scope))
+        .where('id', '=', id)
+        .where('version', '=', version)
+        .forUpdate()
+        .executeTakeFirst();
       let row: Selectable<LocationRow> | undefined;
       try {
         row = await trx
@@ -78,7 +118,24 @@ export class LocationRepository extends ScopedRepository {
       } catch (error) {
         mapDatabaseError(error);
       }
-      if (row) return { kind: 'updated', location: toContract(row) };
+      if (row && before) {
+        const location = toContract(row);
+        await this.audit.tenant(
+          trx,
+          {
+            organisationId: scope.organisationId,
+            locationId: location.id,
+            ...actor,
+            action: 'location.updated',
+            entityType: 'location',
+            entityId: location.id,
+            before: auditFields(toContract(before)),
+            after: auditFields(location),
+          },
+          this.clock.now(),
+        );
+        return { kind: 'updated', location };
+      }
       const exists = await trx
         .selectFrom('location')
         .select('id')
@@ -88,6 +145,12 @@ export class LocationRepository extends ScopedRepository {
       return exists ? { kind: 'stale' } : { kind: 'not_found' };
     });
   }
+}
+
+/** The audited fields of a location (restaurant data, no personal data of guests). */
+function auditFields(location: Location): Record<string, unknown> {
+  const { id: _id, organisationId: _organisationId, ...fields } = location;
+  return fields;
 }
 
 function toColumns(fields: LocationFields) {

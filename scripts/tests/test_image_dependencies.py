@@ -49,8 +49,11 @@ class ImageDependencies(unittest.TestCase):
             copied = copied_paths(self.dockerfile, app)
             self.assertIn("node_modules", copied, app)
             for folder in (f"apps/{app}/node_modules", "packages/contracts/node_modules",
-                           "packages/observability/node_modules"):
+                           "packages/observability/node_modules", "packages/backend/node_modules"):
                 self.assertIn(folder, copied, f"{app} image misses {folder}")
+            # The shared backend package itself (block B07), built in the build stage.
+            self.assertEqual(self.dockerfile.count("COPY --from=build /repo/packages/backend/dist packages/backend/dist"),
+                             len(IMAGE_APPS))
             for folder, packages in nested.items():
                 if folder.startswith("apps/") and not folder.startswith(f"apps/{app}/"):
                     continue
@@ -59,8 +62,13 @@ class ImageDependencies(unittest.TestCase):
     def test_the_database_layer_has_a_single_kysely(self):
         versions = {k: v["version"] for k, v in self.lock["packages"].items() if k.endswith("node_modules/kysely")}
         self.assertEqual(list(versions), ["node_modules/kysely"], versions)
-        api = json.loads(load("apps/api/package.json"))
-        self.assertEqual(versions["node_modules/kysely"], api["dependencies"]["kysely"])
+        # api, worker and @guestit/backend (block B07) share one Kysely, one pg and one pg-boss.
+        for manifest in ("apps/api/package.json", "apps/worker/package.json", "packages/backend/package.json"):
+            declared = json.loads(load(manifest))["dependencies"]
+            self.assertEqual(versions["node_modules/kysely"], declared["kysely"], manifest)
+        for name in ("pg", "pg-boss"):
+            copies = [k for k in self.lock["packages"] if k.endswith(f"node_modules/{name}")]
+            self.assertEqual(copies, [f"node_modules/{name}"], name)
 
 
 if __name__ == "__main__":

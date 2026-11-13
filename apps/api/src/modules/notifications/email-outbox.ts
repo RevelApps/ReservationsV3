@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { JobQueue } from '@guestit/backend';
 import { currentCorrelationId } from '@guestit/observability/node';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
@@ -12,17 +13,24 @@ import type { DB } from '../../database/db.generated';
  * (LinkTokens.issue; for invitations with the membership, block B06), so it
  * is never stored in clear, and the text
  * comes from the locale files at sending time.
+ *
+ * The delivery job is enqueued in the same transaction as the row (block
+ * B07): a rolled-back change sends nothing, a committed one is sent at least
+ * once by the worker (EmailDelivery, @guestit/backend).
  */
 export type EmailTemplate = 'account_locked' | 'password_reset' | 'invitation';
 
 @Injectable()
 export class EmailOutbox {
+  constructor(@Inject(JobQueue) private readonly jobs: JobQueue | null) {}
+
   async enqueue(
     trx: Transaction<DB>,
     email: { userId: string; template: EmailTemplate; locale: 'nl' | 'en'; membershipId?: string },
     at: Date,
   ): Promise<void> {
-    await trx
+    if (!this.jobs) throw new Error('the job queue is not configured (DATABASE_URL)');
+    const row = await trx
       .insertInto('email_outbox')
       .values({
         user_id: email.userId,
@@ -32,6 +40,8 @@ export class EmailOutbox {
         created_at: at,
         correlation_id: currentCorrelationId() ?? null,
       })
-      .execute();
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await this.jobs.enqueue(trx, 'emailDeliver', { payload: { outboxId: row.id }, singletonKey: row.id });
   }
 }

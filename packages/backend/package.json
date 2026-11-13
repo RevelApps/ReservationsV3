@@ -1,0 +1,55 @@
+{
+  "name": "@guestit/backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Server-side building blocks shared by api and worker (block B07): the database types and tenant context, transactional job enqueue and the pg-boss runtime, link tokens, email delivery, audit partitions and the retention framework.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./db": {
+      "import": {
+        "types": "./dist/db.d.ts",
+        "default": "./dist/db.js"
+      },
+      "require": {
+        "types": "./dist/db.d.cts",
+        "default": "./dist/db.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "tsup",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@guestit/contracts": "0.1.0",
+    "@guestit/observability": "0.1.0",
+    "kysely": "0.29.7",
+    "nodemailer": "10.2.1",
+    "pg": "8.23.1",
+    "pg-boss": "12.38.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "tsup": "9.0.0",
+    "vitest": "5.0.5"
+  }
+}

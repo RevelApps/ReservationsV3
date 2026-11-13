@@ -1,3 +1,4 @@
+export * from './audit/audit.ts';
 export * from './auth/auth.ts';
 export * from './authorization/permissions.ts';
 export * from './authorization/authorization.ts';

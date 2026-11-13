@@ -1,3 +1,4 @@
+import type { JobQueue } from '@guestit/backend';
 import { Clock, SystemClock } from '../../common/clock';
 import type { Database } from '../../database/database';
 import { AuditWriter } from '../audit/audit-writer';
@@ -18,13 +19,16 @@ import { OnboardingService } from './onboarding.service';
  */
 export function onboardingWithoutNest(
   db: Database,
-  options: { sources?: DuplicateSignalSource[]; clock?: Clock } = {},
+  options: { jobs: JobQueue; sources?: DuplicateSignalSource[]; clock?: Clock },
 ): OnboardingService {
+  const clock = options.clock ?? new SystemClock();
+  const audit = new AuditWriter();
   return new OnboardingService(
     db,
-    new LocationRepository(db),
+    new LocationRepository(db, audit, clock),
     options.sources ?? [new NameAndTownSource(), new PendingOwnerEmailSource(), new PendingExternalRecordSource()],
-    new MembershipWriter(new AuditWriter(), new EmailOutbox()),
-    options.clock ?? new SystemClock(),
+    new MembershipWriter(audit, new EmailOutbox(options.jobs)),
+    clock,
+    audit,
   );
 }

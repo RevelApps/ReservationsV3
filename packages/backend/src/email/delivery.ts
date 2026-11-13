@@ -1,0 +1,127 @@
+import { sql, type Transaction } from 'kysely';
+import type { Database } from '../database/database.ts';
+import type { DB } from '../database/db.generated.ts';
+import { applyTenantContext } from '../database/tenant-context.ts';
+import { mintLinkToken } from '../links/links.ts';
+import { emailText, type EmailLocale, type EmailTemplate } from './texts.ts';
+import { EmailDeliveryOffError, type MailTransport } from './transport.ts';
+
+export interface EmailDeliveryOptions {
+  /** APP_BASE_URL: the staff app, where the links lead. */
+  appBaseUrl: string;
+  now: () => Date;
+}
+
+export type DeliveryOutcome = 'sent' | 'discarded' | 'already_done';
+
+/**
+ * Sends one email of the outbox (block B07; registers DR-40, DR-48).
+ *
+ * One transaction: the row is locked, the link is minted, the email is sent
+ * and the row is marked sent. If sending fails, everything rolls back — the
+ * row stays pending and no token exists — and the job retries. A second run
+ * for a sent or discarded row does nothing (idempotent); two workers cannot
+ * send the same row at once (row lock). A crash between the SMTP answer and
+ * the commit can still send an email twice (at-least-once delivery); the
+ * link of the duplicate does not work because its token was rolled back.
+ *
+ * Tokens travel only in the URL fragment (`#token=`), which browsers never
+ * send to a server, so they cannot appear in access logs.
+ */
+export class EmailDelivery {
+  constructor(
+    private readonly db: Database,
+    private readonly transport: MailTransport | null,
+    private readonly options: EmailDeliveryOptions,
+  ) {}
+
+  async deliver(outboxId: string): Promise<DeliveryOutcome> {
+    if (!this.transport) throw new EmailDeliveryOffError();
+    const transport = this.transport;
+    const now = this.options.now();
+    return this.db.transaction().execute(async (trx) => {
+      const row = await trx
+        .selectFrom('email_outbox')
+        .select(['id', 'user_id', 'template', 'locale', 'membership_id', 'sent_at', 'discarded_at'])
+        .where('id', '=', outboxId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!row) throw new Error('outbox row not found');
+      if (row.sent_at || row.discarded_at) return 'already_done';
+
+      const discard = async (reason: 'user_inactive' | 'invitation_not_pending'): Promise<DeliveryOutcome> => {
+        await trx
+          .updateTable('email_outbox')
+          .set({ discarded_at: now, discard_reason: reason })
+          .where('id', '=', row.id)
+          .execute();
+        return 'discarded';
+      };
+
+      const user = await trx
+        .selectFrom('user_')
+        .select(['email', 'name', 'status'])
+        .where('id', '=', row.user_id)
+        .executeTakeFirstOrThrow();
+      if (user.status !== 'active') return discard('user_inactive');
+
+      const locale = row.locale as EmailLocale;
+      const template = row.template as EmailTemplate;
+      const values: Record<string, string> = { name: user.name };
+      const base = this.options.appBaseUrl.replace(/\/+$/, '');
+
+      if (template === 'password_reset') {
+        const token = await mintLinkToken(trx, { userId: row.user_id, purpose: 'password_reset' }, now);
+        values.link = `${base}/reset-password#token=${token}`;
+      } else if (template === 'account_locked') {
+        values.link = `${base}/forgot-password`;
+      } else {
+        const invitation = await this.invitation(trx, row.membership_id);
+        if (!invitation) return discard('invitation_not_pending');
+        const token = await mintLinkToken(
+          trx,
+          { userId: row.user_id, purpose: 'invitation', membershipId: row.membership_id },
+          now,
+        );
+        values.organisation = invitation.organisation;
+        values.role = invitation.role;
+        values.location = invitation.location
+          ? emailText(locale, 'invitation', 'location', { location: invitation.location })
+          : '';
+        values.link = `${base}/accept-invitation#token=${token}`;
+      }
+
+      await transport.send({
+        to: user.email,
+        subject: emailText(locale, template, 'subject', values),
+        text: emailText(locale, template, 'body', values),
+      });
+      await trx.updateTable('email_outbox').set({ sent_at: now }).where('id', '=', row.id).execute();
+      return 'sent';
+    });
+  }
+
+  /** The pending invitation's organisation, role and location names; null when it is no longer pending. */
+  private async invitation(
+    trx: Transaction<DB>,
+    membershipId: string | null,
+  ): Promise<{ organisation: string; role: string; location: string | null } | null> {
+    if (!membershipId) return null;
+    const { rows } = await sql<{ organisation_id: string }>`
+      SELECT organisation_id FROM app_membership_scope(${membershipId})`.execute(trx);
+    const organisationId = rows[0]?.organisation_id;
+    if (!organisationId) return null;
+    // Memberships, organisations and locations are tenant rows: read them in the invitation's tenant.
+    await applyTenantContext(trx, { organisationId });
+    const found = await trx
+      .selectFrom('membership as m')
+      .innerJoin('organisation as o', 'o.id', 'm.organisation_id')
+      .innerJoin('role as r', 'r.id', 'm.role_id')
+      .leftJoin('location as l', 'l.id', 'm.location_id')
+      .select(['m.status', 'o.name as organisation', 'r.name as role', 'l.name as location'])
+      .where('m.id', '=', membershipId)
+      .executeTakeFirst();
+    if (!found || found.status !== 'invited') return null;
+    return { organisation: found.organisation, role: found.role, location: found.location };
+  }
+}
