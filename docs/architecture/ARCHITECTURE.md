@@ -70,6 +70,9 @@ Since block B07 the code api and worker both run — database types and tenant
 context, the job catalogue with transactional enqueue and runtime, link
 minting, email delivery, audit maintenance — lives in `packages/backend`
 (`@guestit/backend`); the worker composes the handlers (register DR-49).
+The time model (the one local↔UTC conversion, ADR 0016) is there too, in
+`packages/backend/src/time/`, so the API and the worker share it (block B09;
+register DR-55).
 
 | Module | Responsible for | Must not | Code folders (`apps/api/src/modules/…`) |
 |---|---|---|---|

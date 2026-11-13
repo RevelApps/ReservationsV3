@@ -161,6 +161,16 @@ export interface Location {
   version: Generated<number>;
 }
 
+export interface LocationServiceSettings {
+  auto_checkout_minutes: Generated<number>;
+  default_stay_minutes: Generated<number>;
+  location_id: string;
+  organisation_id: string;
+  turn_minutes: Generated<number>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface Membership {
   accepted_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -264,6 +274,66 @@ export interface RolePermission {
   with_reason: Generated<boolean>;
 }
 
+export interface Service {
+  /**
+   * Inactive: temporarily closed on every channel, still listed and still classifying (prototype actief).
+   */
+  active: Generated<boolean>;
+  /**
+   * Archived: not bookable, still classifies existing reservations (PRODUCT-DECISIONS §7).
+   */
+  archived_at: Timestamp | null;
+  capacity_mode: Generated<string>;
+  capacity_value: number | null;
+  created_at: Generated<Timestamp>;
+  end_time: string;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  sort_order: Generated<number>;
+  start_time: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+  weekday: number;
+}
+
+export interface ServiceChannelPolicy {
+  channel: string;
+  end_time: string | null;
+  location_id: string;
+  mode: Generated<string>;
+  organisation_id: string;
+  service_id: string;
+  start_time: string | null;
+}
+
+export interface ServiceException {
+  applies_counter: boolean;
+  applies_online: boolean;
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  date_from: Timestamp;
+  date_to: Timestamp;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+  reason: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface ServiceExceptionShift {
+  end_time: string | null;
+  exception_id: string;
+  location_id: string;
+  mode: string;
+  organisation_id: string;
+  service_id: string;
+  start_time: string | null;
+}
+
 export interface Session {
   absolute_expires_at: Timestamp;
   active_location_id: string | null;
@@ -289,6 +359,27 @@ export interface StaffPin {
   pin_hash: string;
   set_at: Generated<Timestamp>;
   user_id: string;
+}
+
+export interface StayCustomRule {
+  end_time: string | null;
+  id: Generated<string>;
+  location_id: string;
+  max_minutes: number;
+  min_minutes: number;
+  organisation_id: string;
+  party_size: number;
+  position: number;
+  start_time: string | null;
+  weekdays: Generated<number[]>;
+}
+
+export interface StayPartyRule {
+  location_id: string;
+  max_minutes: number;
+  min_minutes: number;
+  organisation_id: string;
+  party_size: number;
 }
 
 export interface TrustedDevice {
@@ -332,6 +423,7 @@ export interface DB {
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   location: Location;
+  location_service_settings: LocationServiceSettings;
   membership: Membership;
   one_time_token: OneTimeToken;
   organisation: Organisation;
@@ -342,8 +434,14 @@ export interface DB {
   platform_membership: PlatformMembership;
   role: Role;
   role_permission: RolePermission;
+  service: Service;
+  service_channel_policy: ServiceChannelPolicy;
+  service_exception: ServiceException;
+  service_exception_shift: ServiceExceptionShift;
   session: Session;
   staff_pin: StaffPin;
+  stay_custom_rule: StayCustomRule;
+  stay_party_rule: StayPartyRule;
   trusted_device: TrustedDevice;
   user_: User;
 }

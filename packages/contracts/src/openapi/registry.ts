@@ -30,6 +30,22 @@ import { AcceptInvitationRequest, InviteRequest, Membership } from '../authoriza
 import { MeMembership } from '../authorization/permissions.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
 import {
+  CreateServiceExceptionRequest,
+  CreateServiceRequest,
+  OperationalDay,
+  OperationalDayQuery,
+  Service,
+  ServiceException,
+  ServiceExceptionList,
+  ServiceExceptionQuery,
+  ServiceList,
+  ServiceListQuery,
+  ServiceSettings,
+  UpdateServiceExceptionRequest,
+  UpdateServiceRequest,
+  UpdateServiceSettingsRequest,
+} from '../services/service.ts';
+import {
   CreateGuestRequest,
   Guest,
   GuestExport,
@@ -197,6 +213,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerAuthorization(registry);
   registerAudit(registry);
   registerGuests(registry);
+  registerServices(registry);
   return registry;
 }
 
@@ -765,5 +782,168 @@ export function buildOpenApiDocument(version: string): ReturnType<OpenApiGenerat
       version,
       description: 'Generated from the Zod schemas in packages/contracts. Do not edit by hand.',
     },
+  });
+}
+
+/**
+ * Services, channel policy, date exceptions, service settings and the
+ * operational day (block B09; SVC-001..007; PRODUCT-DECISIONS §1–3, §5, §7;
+ * ADR 0016; register DR-54). Per location. Nothing is deleted: services and
+ * exceptions are archived. Changes take an Idempotency-Key and the CSRF token.
+ */
+function registerServices(registry: OpenAPIRegistry): void {
+  const schemas = {
+    Service,
+    ServiceList,
+    CreateServiceRequest,
+    UpdateServiceRequest,
+    ServiceException,
+    ServiceExceptionList,
+    CreateServiceExceptionRequest,
+    UpdateServiceExceptionRequest,
+    ServiceSettings,
+    UpdateServiceSettingsRequest,
+    OperationalDay,
+  };
+  for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
+  for (const [component_, name] of [
+    ['ServiceId', 'serviceId'],
+    ['ExceptionId', 'exceptionId'],
+  ] as const) {
+    registry.registerComponent('parameters', component_, {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+    422: err('VALIDATION_FAILED, with details'),
+  };
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/services`,
+    operationId: 'listServices',
+    tags: ['services'],
+    summary: 'The week services of a location (settings.modify), by weekday, start and id; archived ones on request.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ServiceListQuery },
+    responses: { 200: withRequestId('The services', 'ServiceList'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/services`,
+    operationId: 'createService',
+    tags: ['services'],
+    summary:
+      'Create a week service (settings.modify). An end at or before the start runs into the next day; a channel ' +
+      'window outside the service is clamped to it.',
+    security,
+    parameters: change(),
+    request: { body: body('CreateServiceRequest') },
+    responses: { 201: withRequestId('Created', 'Service'), ...write },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/services/{serviceId}`,
+    operationId: 'updateService',
+    tags: ['services'],
+    summary:
+      'Replace a service’s editable fields, or archive it with active: false (settings.modify; version required). ' +
+      'Never moves or cancels a reservation.',
+    security,
+    parameters: change('ServiceId'),
+    request: { body: body('UpdateServiceRequest') },
+    responses: { 200: withRequestId('Updated', 'Service'), ...write, 409: err('STALE_VERSION') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/service-exceptions`,
+    operationId: 'listServiceExceptions',
+    tags: ['services'],
+    summary:
+      'Date exceptions of a location that overlap the range (settings.modify); from defaults to the location’s ' +
+      'today. Archived ones on request.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ServiceExceptionQuery },
+    responses: { 200: withRequestId('The exceptions', 'ServiceExceptionList'), ...read, 422: err('VALIDATION_FAILED') },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/service-exceptions`,
+    operationId: 'createServiceException',
+    tags: ['services'],
+    summary:
+      'Create a date exception (settings.modify): close, or amend with a mode per service; a service not listed in ' +
+      'an amend is closed. At least one channel; at most 366 days.',
+    security,
+    parameters: change(),
+    request: { body: body('CreateServiceExceptionRequest') },
+    responses: { 201: withRequestId('Created', 'ServiceException'), ...write },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/service-exceptions/{exceptionId}`,
+    operationId: 'updateServiceException',
+    tags: ['services'],
+    summary: 'Replace a date exception, or archive it with active: false (settings.modify; version required).',
+    security,
+    parameters: change('ExceptionId'),
+    request: { body: body('UpdateServiceExceptionRequest') },
+    responses: { 200: withRequestId('Updated', 'ServiceException'), ...write, 409: err('STALE_VERSION') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/service-settings`,
+    operationId: 'getServiceSettings',
+    tags: ['services'],
+    summary:
+      'Stay duration, turn time, stay rules and the auto-checkout margin of a location (settings.modify); the ' +
+      'defaults with version 0 until first saved.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The settings', 'ServiceSettings'), ...read },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/service-settings`,
+    operationId: 'updateServiceSettings',
+    tags: ['services'],
+    summary: 'Replace the service settings and stay rules (settings.modify; version required, 0 for the first save).',
+    security,
+    parameters: change(),
+    request: { body: body('UpdateServiceSettingsRequest') },
+    responses: { 200: withRequestId('Updated', 'ServiceSettings'), ...write, 409: err('STALE_VERSION') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/operational-day`,
+    operationId: 'getOperationalDay',
+    tags: ['services'],
+    summary:
+      'The services of one business date (reservation.read) with their channel windows after exceptions and week ' +
+      'policy, in local time and as UTC instants, in the location’s zone. businessDate defaults to the ' +
+      'location’s today. Reservation totals and conflicts are added by blocks B12 and B13.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: OperationalDayQuery },
+    responses: { 200: withRequestId('The operational day', 'OperationalDay'), ...read, 422: err('VALIDATION_FAILED') },
   });
 }

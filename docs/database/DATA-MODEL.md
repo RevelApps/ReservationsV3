@@ -221,23 +221,50 @@ consuming is one atomic UPDATE (of two simultaneous uses exactly one wins).
 
 ### Service (week service)
 Purpose: a block in which guests may arrive.
-Fields: `id`, `location_id`, `weekday` (1–7), `name`, `start_time`,
-`end_time`, `active`, `capacity_mode` (`inherit|own|unlimited`),
-`capacity_value`, `sort_order`, `archived_at`.
+Fields: `id`, `organisation_id`, `location_id`, `weekday` (1–7), `name`,
+`start_time`, `end_time`, `active`, `capacity_mode` (`inherit|own|unlimited`),
+`capacity_value`, `sort_order`, `version`, `created_at`, `updated_at`,
+`archived_at`.
 Invariant: `end_time <= start_time` means the service runs into the next day.
 Identity is `id` — never name or time (PRODUCT-DECISIONS §1).
+CHECKs (block B09): `capacity_value` ≥ 1 exactly when `capacity_mode = own`;
+whole minutes. `active = false` closes it on every channel, while it stays
+listed and still classifies; `archived_at` set means it is no longer bookable
+or listed but still classifies existing arrivals (PRODUCT-DECISIONS §7;
+register DR-55). The application role may not delete it.
 
 ### ServiceChannelPolicy
-Fields: `service_id`, `channel` (`online|counter`), `mode`
-(`inherit|own|closed`), `start_time`, `end_time`.
+Fields: `service_id`, `channel` (`online|counter`), `organisation_id`,
+`location_id`, `mode` (`inherit|own|closed`), `start_time`, `end_time`.
 Unique: `(service_id, channel)`. Clamped to the service (PRODUCT-DECISIONS §2).
+CHECK: times exactly when `mode = own`. Composite foreign key
+`(location_id, service_id)` keeps it in its service's location.
 
 ### ServiceException
-Fields: `id`, `location_id`, `kind` (`close|amend`), `date_from`, `date_to`,
-`applies_online`, `applies_counter`, `reason`, and per service a
-`ServiceExceptionShift`: `(exception_id, service_id, mode
-(inherit|override|closed), start_time, end_time)`.
-Takes precedence over the week policy (PRODUCT-DECISIONS §2).
+Fields: `id`, `organisation_id`, `location_id`, `kind` (`close|amend`),
+`date_from`, `date_to`, `applies_online`, `applies_counter`, `reason`,
+`version`, `created_at`, `updated_at`, `archived_at`, and per service a
+`ServiceExceptionShift`: `(exception_id, service_id, organisation_id,
+location_id, mode (inherit|override|closed), start_time, end_time)` (times
+exactly when `mode = override`; a service not listed in an amend is closed).
+Takes precedence over the week policy (PRODUCT-DECISIONS §2). CHECKs: ordered
+dates, at most 366 days, at least one channel. Archived, never deleted.
+
+### LocationServiceSettings, StayPartyRule, StayCustomRule (block B09; SVC-007)
+`location_service_settings`: one row per location — `default_stay_minutes`
+(15–720, default 90), `turn_minutes` (0–240, default 15),
+`auto_checkout_minutes` (0–720, 0 = off), `version`. Absent until first
+saved; the API then answers the defaults with version 0.
+`stay_party_rule`: `(location_id, party_size)` → `min_minutes`, `max_minutes`.
+`stay_custom_rule`: `id`, `location_id`, `position` (unique per location),
+`party_size`, `weekdays` (ISO 1–7; empty = every day), optional
+`start_time`–`end_time` (both or neither; may pass midnight), `min_minutes`,
+`max_minutes`. Resolution: the narrowest matching custom window, then the
+lowest position; else the party-size rule; else the default (register DR-54).
+Every table carries `organisation_id` and `location_id` with row-level
+security. `app_auto_checkout_locations()` (SECURITY DEFINER) gives the
+auto-checkout job the switched-on locations and their zone — ids and settings
+only.
 
 ### Zone
 Fields: `id`, `location_id`, `name`, `online_bookable`, `priority`,

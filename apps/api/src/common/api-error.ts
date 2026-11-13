@@ -4,6 +4,7 @@ import type { ErrorEnvelope } from '@guestit/contracts';
 type ErrorBody = ErrorEnvelope['error'];
 export type ErrorType = ErrorBody['type'];
 export type ErrorDetail = NonNullable<ErrorBody['details']>[number];
+export type ErrorOption = NonNullable<ErrorBody['options']>[number];
 
 /**
  * A failure with a stable code (docs/api/API-CONTRACT.md § Common, uniform
@@ -17,6 +18,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly details?: ErrorDetail[],
+    readonly options?: ErrorOption[],
   ) {
     super(message);
     this.name = 'ApiError';
@@ -42,6 +44,29 @@ export class ApiError extends Error {
       'VALIDATION_FAILED',
       'The request is not valid.',
       details,
+    );
+  }
+
+  /** A local time that does not exist in the location's zone (ADR 0016). */
+  static nonexistentLocalTime(field: string): ApiError {
+    return new ApiError(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'validation',
+      'nonexistent-local-time',
+      'This local time does not exist on this date (the clocks move forward).',
+      [{ field, code: 'nonexistent-local-time' }],
+    );
+  }
+
+  /** A local time that occurs twice; the caller chooses with `occurrence` (ADR 0016). */
+  static ambiguousLocalTime(field: string, options: ErrorOption[]): ApiError {
+    return new ApiError(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'validation',
+      'ambiguous-local-time',
+      'This local time occurs twice on this date (the clocks move back); choose an occurrence.',
+      [{ field, code: 'ambiguous-local-time' }],
+      options,
     );
   }
 
