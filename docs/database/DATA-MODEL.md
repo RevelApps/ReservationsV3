@@ -267,18 +267,32 @@ auto-checkout job the switched-on locations and their zone — ids and settings
 only.
 
 ### Zone
-Fields: `id`, `location_id`, `name`, `online_bookable`, `priority`,
-`overbook_pct` (0–30), `archived_at`.
+Fields: `id`, `organisation_id`, `location_id`, `name`, `online_bookable`,
+`priority`, `overbook_pct` (whole 0–30, CHECK), `sort_order`, `version`,
+`created_at`, `updated_at`, `archived_at`.
 
-### Table
-Fields: `id`, `location_id`, `zone_id`, `label`, `seats`, `min_party`,
-`shape`, `priority`, `online_bookable`, `excluded`, `archived_at`.
+### Table (stored as `floor_table`, block B10)
+Fields: `id`, `organisation_id`, `location_id`, `zone_id`, `label`, `seats`,
+`min_party` (1–`seats`), `shape` (`round|square|rectangle`), `priority`,
+`online_bookable`, `excluded` (not proposed automatically), `attributes`
+(`text[]` from `window|wheelchair|quiet`; register DR-56), `sort_order`,
+`version`, `created_at`, `updated_at`, `archived_at`.
 Identity is `id`; `label` is only a label (PRODUCT-DECISIONS §10).
+`table` is an SQL keyword, hence `floor_table` (register DR-57).
 
 ### TableCombination / CombinationTable
-Combination: `id`, `location_id`, `zone_id`, `name`, `min_party`, `seats`,
-`priority`, `online_bookable`, `archived_at`.
-CombinationTable: `(combination_id, table_id)` — the only link.
+Combination: `id`, `organisation_id`, `location_id`, `zone_id`, `name`,
+`min_party`, `seats`, `priority`, `online_bookable`, `version`, `created_at`,
+`updated_at`, `archived_at`.
+CombinationTable: `(combination_id, table_id)` — the only link — with
+`organisation_id`, `location_id`, `zone_id`. Composite foreign keys
+`(location_id, zone_id, …)` to both sides keep every member in the
+combination's zone (deferred, so a combination can move zone with new members
+in one transaction). Deleting a combination removes its links; a table in a
+combination cannot be deleted (RESTRICT).
+
+Deleting a zone, table or combination is refused by RESTRICT foreign keys
+while anything refers to it (PRODUCT-DECISIONS §7; register DR-56).
 
 ### Reservation
 Purpose: the booking itself.
@@ -385,9 +399,13 @@ back to its source row.
 
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 
-**TableBlock** — `id`, `location_id`, `table_id`, `from_ts`, `to_ts`,
-`reason` (`maintenance|private_hire|damaged|other`), `created_by`. A blocked
-table drops out of the valid solutions.
+**TableBlock** — `id`, `organisation_id`, `location_id`, `table_id`,
+`starts_at`, `ends_at` (UTC instants, covering `[starts_at, ends_at)`, at most
+366 days), `reason` (`maintenance|private_hire|damaged|other`), `note`,
+`created_by`, `version`, `created_at`, `updated_at`. Built in block B10 as
+`table_block`. Live blocks of one table never overlap (exclusion constraint).
+A blocked table drops out of the valid solutions; existing reservations are
+never moved.
 
 **TableAssignment** — `id`, `location_id`, `reservation_id`, `table_id` or
 `combination_id`, `state` (`provisional|final`), `locked` (bool),
@@ -414,9 +432,10 @@ replan`), `reservation_id`, `candidates_json` (candidates with discard reason),
 `horizon`, `value`, `interval_low`, `interval_high`, `model_version`,
 `source` (`model|baseline`), `created_at`. Advisory; never a hard block.
 
-`Table` gains `attributes_json` (e.g. `window`, `wheelchair`, `quiet`) —
-accessibility acts as a hard requirement, the rest as a preference in the
-score. `Reservation` gains `required_attributes` (hard) and
+`Table` gains `attributes` (the fixed catalogue `window`, `wheelchair`,
+`quiet`; built in block B10 as `floor_table.attributes`, register DR-56) —
+accessibility (`wheelchair`) acts as a hard requirement, the rest as a
+preference in the score. `Reservation` gains `required_attributes` (hard) and
 `preferred_attributes`.
 
 ### AuditEvent

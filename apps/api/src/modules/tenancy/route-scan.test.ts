@@ -41,7 +41,7 @@ async function routes(): Promise<Route[]> {
   return found;
 }
 
-describe('route scan (blocks B04–B09, B16)', () => {
+describe('route scan (blocks B04–B10, B16)', () => {
   it('finds the application routes', async () => {
     const all = (await routes()).map((r) => r.route).sort();
     expect(all).toEqual([
@@ -49,6 +49,10 @@ describe('route scan (blocks B04–B09, B16)', () => {
       'DELETE /auth/sessions',
       'DELETE /auth/sessions/:sessionId',
       'DELETE /memberships/:membershipId',
+      'DELETE /orgs/:orgId/locations/:locationId/table-blocks/:blockId',
+      'DELETE /orgs/:orgId/locations/:locationId/table-combinations/:combinationId',
+      'DELETE /orgs/:orgId/locations/:locationId/tables/:tableId',
+      'DELETE /orgs/:orgId/locations/:locationId/zones/:zoneId',
       'GET /auth/devices/:deviceId/staff',
       'GET /auth/sessions',
       'GET /health',
@@ -59,10 +63,15 @@ describe('route scan (blocks B04–B09, B16)', () => {
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
       'GET /orgs/:orgId/locations/:locationId',
+      'GET /orgs/:orgId/locations/:locationId/floor',
       'GET /orgs/:orgId/locations/:locationId/operational-day',
       'GET /orgs/:orgId/locations/:locationId/service-exceptions',
       'GET /orgs/:orgId/locations/:locationId/service-settings',
       'GET /orgs/:orgId/locations/:locationId/services',
+      'GET /orgs/:orgId/locations/:locationId/table-blocks',
+      'GET /orgs/:orgId/locations/:locationId/table-combinations',
+      'GET /orgs/:orgId/locations/:locationId/tables',
+      'GET /orgs/:orgId/locations/:locationId/zones',
       'POST /auth/devices',
       'POST /auth/email/verify',
       'POST /auth/invitations/accept',
@@ -80,6 +89,10 @@ describe('route scan (blocks B04–B09, B16)', () => {
       'POST /orgs/:orgId/locations',
       'POST /orgs/:orgId/locations/:locationId/service-exceptions',
       'POST /orgs/:orgId/locations/:locationId/services',
+      'POST /orgs/:orgId/locations/:locationId/table-blocks',
+      'POST /orgs/:orgId/locations/:locationId/table-combinations',
+      'POST /orgs/:orgId/locations/:locationId/tables',
+      'POST /orgs/:orgId/locations/:locationId/zones',
       'POST /orgs/:orgId/users/invite',
       'PUT /auth/locale',
       'PUT /auth/password',
@@ -89,6 +102,11 @@ describe('route scan (blocks B04–B09, B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId/service-exceptions/:exceptionId',
       'PUT /orgs/:orgId/locations/:locationId/service-settings',
       'PUT /orgs/:orgId/locations/:locationId/services/:serviceId',
+      'PUT /orgs/:orgId/locations/:locationId/table-blocks/:blockId',
+      'PUT /orgs/:orgId/locations/:locationId/table-combinations/:combinationId',
+      'PUT /orgs/:orgId/locations/:locationId/tables/:tableId',
+      'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId',
+      'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId/overbooking',
     ]);
   });
 

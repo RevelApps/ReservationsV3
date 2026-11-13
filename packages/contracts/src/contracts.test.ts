@@ -33,7 +33,7 @@ describe('contracts smoke', () => {
     expect(ErrorEnvelope.safeParse({ error: { ...ok.error, type: 'teapot' } }).success).toBe(false);
   });
 
-  it('generates an OpenAPI 3.1 document with the health, auth, location, membership, guest and service routes', () => {
+  it('generates an OpenAPI 3.1 document with the health, auth, location, membership, guest, service and floor routes', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -66,12 +66,22 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/guests/{guestId}/merge',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',
+      '/orgs/{orgId}/locations/{locationId}/floor',
       '/orgs/{orgId}/locations/{locationId}/operational-day',
       '/orgs/{orgId}/locations/{locationId}/service-exceptions',
       '/orgs/{orgId}/locations/{locationId}/service-exceptions/{exceptionId}',
       '/orgs/{orgId}/locations/{locationId}/service-settings',
       '/orgs/{orgId}/locations/{locationId}/services',
       '/orgs/{orgId}/locations/{locationId}/services/{serviceId}',
+      '/orgs/{orgId}/locations/{locationId}/table-blocks',
+      '/orgs/{orgId}/locations/{locationId}/table-blocks/{blockId}',
+      '/orgs/{orgId}/locations/{locationId}/table-combinations',
+      '/orgs/{orgId}/locations/{locationId}/table-combinations/{combinationId}',
+      '/orgs/{orgId}/locations/{locationId}/tables',
+      '/orgs/{orgId}/locations/{locationId}/tables/{tableId}',
+      '/orgs/{orgId}/locations/{locationId}/zones',
+      '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}',
+      '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking',
       '/orgs/{orgId}/users/invite',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');

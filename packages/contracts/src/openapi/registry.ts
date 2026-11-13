@@ -30,6 +30,29 @@ import { AcceptInvitationRequest, InviteRequest, Membership } from '../authoriza
 import { MeMembership } from '../authorization/permissions.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
 import {
+  Combination,
+  CombinationList,
+  CreateCombinationRequest,
+  CreateTableBlockRequest,
+  CreateTableRequest,
+  CreateZoneRequest,
+  Floor,
+  FloorListQuery,
+  FloorQuery,
+  Table,
+  TableBlock,
+  TableBlockList,
+  TableBlockQuery,
+  TableList,
+  UpdateCombinationRequest,
+  UpdateTableBlockRequest,
+  UpdateTableRequest,
+  UpdateZoneOverbookingRequest,
+  UpdateZoneRequest,
+  Zone,
+  ZoneList,
+} from '../floor/floor.ts';
+import {
   CreateServiceExceptionRequest,
   CreateServiceRequest,
   OperationalDay,
@@ -214,6 +237,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerAudit(registry);
   registerGuests(registry);
   registerServices(registry);
+  registerFloor(registry);
   return registry;
 }
 
@@ -945,5 +969,222 @@ function registerServices(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: OperationalDayQuery },
     responses: { 200: withRequestId('The operational day', 'OperationalDay'), ...read, 422: err('VALIDATION_FAILED') },
+  });
+}
+
+/**
+ * The floor (block B10; TABLE-001..003, TABLE-006 data, TABLE-008, TABLE-009,
+ * OPT-012, the margin of CAP-004; register DR-56, DR-57). Per location.
+ * Objects in use are archived; DELETE works only while nothing refers to
+ * them. Changes take an Idempotency-Key and the CSRF token.
+ */
+function registerFloor(registry: OpenAPIRegistry): void {
+  const schemas = {
+    Zone,
+    ZoneList,
+    CreateZoneRequest,
+    UpdateZoneRequest,
+    UpdateZoneOverbookingRequest,
+    Table,
+    TableList,
+    CreateTableRequest,
+    UpdateTableRequest,
+    Combination,
+    CombinationList,
+    CreateCombinationRequest,
+    UpdateCombinationRequest,
+    TableBlock,
+    TableBlockList,
+    CreateTableBlockRequest,
+    UpdateTableBlockRequest,
+    Floor,
+  };
+  for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
+  for (const [componentName, name] of [
+    ['ZoneId', 'zoneId'],
+    ['TableId', 'tableId'],
+    ['CombinationId', 'combinationId'],
+    ['BlockId', 'blockId'],
+  ] as const) {
+    registry.registerComponent('parameters', componentName, {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without the permission) or CSRF_INVALID'),
+    422: err('VALIDATION_FAILED, with details'),
+  };
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  const noContent = {
+    description: 'Deleted',
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+  };
+
+  const resource = (
+    plural: string,
+    idParam: string,
+    schema: string,
+    listSchema: string,
+    createSchema: string,
+    updateSchema: string,
+    label: string,
+    notes: { create: string; update: string; remove: string; conflict: string },
+    query: z.ZodObject,
+  ) => {
+    registry.registerPath({
+      method: 'get',
+      path: `${base}/${plural}`,
+      operationId: `list${schema}s`,
+      tags: ['floor'],
+      summary: `The ${label}s of a location (settings.modify); archived ones on request.`,
+      security,
+      parameters: params('OrgId', 'LocationId'),
+      request: { query },
+      responses: { 200: withRequestId(`The ${label}s`, listSchema), ...read, 422: err('VALIDATION_FAILED') },
+    });
+    registry.registerPath({
+      method: 'post',
+      path: `${base}/${plural}`,
+      operationId: `create${schema}`,
+      tags: ['floor'],
+      summary: notes.create,
+      security,
+      parameters: change(),
+      request: { body: body(createSchema) },
+      responses: { 201: withRequestId('Created', schema), ...write },
+    });
+    registry.registerPath({
+      method: 'put',
+      path: `${base}/${plural}/{${idParam[0]!.toLowerCase()}${idParam.slice(1)}}`,
+      operationId: `update${schema}`,
+      tags: ['floor'],
+      summary: notes.update,
+      security,
+      parameters: change(idParam),
+      request: { body: body(updateSchema) },
+      responses: { 200: withRequestId('Updated', schema), ...write, 409: err(`STALE_VERSION or ${notes.conflict}`) },
+    });
+    registry.registerPath({
+      method: 'delete',
+      path: `${base}/${plural}/{${idParam[0]!.toLowerCase()}${idParam.slice(1)}}`,
+      operationId: `delete${schema}`,
+      tags: ['floor'],
+      summary: notes.remove,
+      security,
+      parameters: change(idParam),
+      responses: { 204: noContent, ...write, 409: err(`${schema.toUpperCase()}_IN_USE: archive it instead`) },
+    });
+  };
+
+  resource(
+    'zones',
+    'ZoneId',
+    'Zone',
+    'ZoneList',
+    'CreateZoneRequest',
+    'UpdateZoneRequest',
+    'zone',
+    {
+      create: 'Create a zone (settings.modify); its overbooking margin starts at 0.',
+      update: 'Replace a zone’s editable fields, or archive it (settings.modify; version required). Not the margin.',
+      remove: 'Delete a zone that has no tables or combinations (settings.modify).',
+      conflict: 'nothing else',
+    },
+    z.strictObject({ includeArchived: FloorListQuery.shape.includeArchived }),
+  );
+  resource(
+    'tables',
+    'TableId',
+    'Table',
+    'TableList',
+    'CreateTableRequest',
+    'UpdateTableRequest',
+    'table',
+    {
+      create: 'Create a table in a zone of the location (settings.modify). Attributes from the fixed catalogue.',
+      update:
+        'Replace a table’s editable fields, or archive it (settings.modify; version required). A table in a ' +
+        'combination cannot change zone.',
+      remove: 'Delete a table that no combination, block or reservation refers to (settings.modify).',
+      conflict: 'TABLE_IN_COMBINATION (zone change)',
+    },
+    FloorListQuery,
+  );
+  resource(
+    'table-combinations',
+    'CombinationId',
+    'Combination',
+    'CombinationList',
+    'CreateCombinationRequest',
+    'UpdateCombinationRequest',
+    'combination',
+    {
+      create:
+        'Create a combination of at least two live tables of one zone (settings.modify); it links only through ' +
+        'tableIds and occupies all of them when booked.',
+      update: 'Replace a combination, or archive it (settings.modify; version required).',
+      remove: 'Delete a combination that no reservation refers to (settings.modify).',
+      conflict: 'nothing else',
+    },
+    FloorListQuery,
+  );
+  resource(
+    'table-blocks',
+    'BlockId',
+    'TableBlock',
+    'TableBlockList',
+    'CreateTableBlockRequest',
+    'UpdateTableBlockRequest',
+    'table block',
+    {
+      create:
+        'Take a table out of service between two local moments (settings.modify). Existing reservations are never ' +
+        'moved. 422 nonexistent-local-time or ambiguous-local-time (with options) for times around a clock change.',
+      update: 'Replace a block (settings.modify; version required).',
+      remove: 'Lift a block (settings.modify).',
+      conflict: 'BLOCK_OVERLAP (another block of this table covers part of the period)',
+    },
+    TableBlockQuery,
+  );
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/zones/{zoneId}/overbooking`,
+    operationId: 'updateZoneOverbooking',
+    tags: ['floor'],
+    summary:
+      'Set the zone’s overbooking margin, whole percent 0–30, for bookings without a table (capacity.modify; ' +
+      'version required).',
+    security,
+    parameters: change('ZoneId'),
+    request: { body: body('UpdateZoneOverbookingRequest') },
+    responses: { 200: withRequestId('Updated', 'Zone'), ...write, 409: err('STALE_VERSION') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/floor`,
+    operationId: 'getFloor',
+    tags: ['floor'],
+    summary:
+      'The floor model of a location in one call (reservation.read): zones, tables, combinations and the blocks ' +
+      'overlapping the date (default: the location’s today). Archived objects on request.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: FloorQuery },
+    responses: { 200: withRequestId('The floor', 'Floor'), ...read, 422: err('VALIDATION_FAILED') },
   });
 }
