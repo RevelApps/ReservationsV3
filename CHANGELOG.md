@@ -15,6 +15,14 @@ per release (`v1.0.0` is tagged in block B26).
   (`scripts/test-suite-activation.json`); empty suites of blocks not started
   are reported as not applicable (`docs/testing/TEST-STRATEGY.md`). CI
   installs Playwright Chromium before Playwright suites.
+- Block B04 — tenancy: `organisation` and `location` (platform-unique public
+  slug, mandatory IANA time zone, archive-only) with row-level security; the
+  request context and access guard (every route declares its access rule;
+  401/403/404; Idempotency-Key required on mutations) behind a fail-closed
+  identity and permission seam until blocks B05/B06; the scoped repository
+  base; the location routes; the one onboarding service with duplicate
+  detection; the job-scope guard in the worker; the uniform error envelope;
+  the demo seed; `npm run tenancy:check`; UUID v7 and `updated_at` helpers.
 - Block B03 — database foundation: extensions `btree_gist` and `citext`, the
   application role `guestit_app` (no DDL) beside the migration role, the
   row-level-security context helpers, the Kysely instance and the

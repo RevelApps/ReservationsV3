@@ -35,7 +35,17 @@ Validation never replaces authorization or business rules.
   logs and in the error envelope.
 - **Idempotency:** mutations require `Idempotency-Key` (or a `requestId`
   field). The same key within 24 hours returns the same answer, with no second
-  effect.
+  effect. Since block B04 a mutation without a valid key (8–128 characters
+  from `A–Z a–z 0–9 . _ : -`) answers `400 IDEMPOTENCY_KEY_REQUIRED`; storing
+  and replaying answers arrives in block B15 (register DR-35).
+- **Status codes (block B04):** no signed-in user → `401 UNAUTHENTICATED`;
+  in scope without the permission → `403 FORBIDDEN`; outside the scope, or an
+  id that is not a UUID → `404 NOT_FOUND` (the same answer as an unknown id);
+  body validation → `422 VALIDATION_FAILED` with `details`; malformed JSON →
+  `400 BAD_REQUEST`; unexpected failure → `500 INTERNAL` with no detail of the
+  cause. Every error uses the envelope below, with the correlation id.
+  Request bodies are strict: a field the client may not set (`id`,
+  `organisationId`, `version` on create) is refused, not ignored.
 - **Concurrency:** `PATCH` requires `version`; a conflict returns `409`.
 - **Uniform error structure:**
 
@@ -79,7 +89,8 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 | POST | `/integrations/pos/:connectionId/events` | connection credential or signature | — | inbound POS walk-in events (idempotent on event id) |
 | POST | `/integrations/messaging/:provider/webhook` | provider signature | — | email and SMS delivery events |
 | GET | `/public/book/:slug` · `/public/book/:slug/availability` · POST `/public/book/:slug/holds` · POST `/public/book/:slug/reservations` | none | rate limited, captcha when suspicious | public booking pages (decision B17, block B37) |
-| GET | `/orgs/:o/locations` | session | `location.read` (org) | locations the user may access |
+| GET | `/orgs/:o/locations` · `/orgs/:o/locations/:l` | session | `location.read` (org; matrix row pending, register DR-36) | locations the user may access (block B04) |
+| POST | `/orgs/:o/locations` · PUT `/orgs/:o/locations/:l` (with `version`) | session | `location.manage` (org) | create a location, replace its editable fields (block B04; `LOCATION_SLUG_TAKEN`, `PUBLIC_SLUG_TAKEN`, `STALE_VERSION`) |
 | GET/PUT | `/orgs/:o/settings` | session | `settings.modify` (org) | HQ defaults |
 | GET/PUT | `/…/locations/:l/settings` | session | `settings.modify` | local override |
 | GET | `/…/:l/availability?date&pax&channel` | public/session | — | slots, indicative |

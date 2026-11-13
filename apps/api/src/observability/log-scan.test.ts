@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module';
 import { configureApp } from '../configure-app';
 import { DatabaseProbe } from '../modules/health/database-probe';
+import { Public } from '../modules/tenancy/access';
 import { LOGGER } from './observability.module';
 
 // Block B02 required test: a log scan on the health path finds no personal
@@ -48,6 +49,7 @@ class FakeProbe extends DatabaseProbe {
 }
 
 @Controller('test-failure')
+@Public()
 class FailingController {
   @Get()
   fail(): never {
@@ -123,7 +125,16 @@ describe('log scan on the health path (block B02)', () => {
   it('reports an unexpected error with the request correlation id and a bare 500 body', async () => {
     const { server, raw } = await start(new FakeProbe(true));
     const res = await hostile(request(server).get('/test-failure')).expect(500);
-    expect(res.body).toEqual({ statusCode: 500, message: 'Internal server error' });
+    // The uniform error envelope (block B04): a stable code, the correlation id, nothing of the cause.
+    expect(res.body).toEqual({
+      error: {
+        type: 'server',
+        code: 'INTERNAL',
+        message: 'Internal server error.',
+        correlationId: res.headers['x-request-id'],
+      },
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(/unexpected failure|anna|example\.nl|1234/);
     const lines = parseAll(raw);
     const report = lines.find((l) => l.errorReport === true);
     expect(report).toMatchObject({ level: 'error', correlationId: res.headers['x-request-id'] });

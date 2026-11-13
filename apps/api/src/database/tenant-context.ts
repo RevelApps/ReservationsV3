@@ -31,8 +31,18 @@ export async function withTenantContext<T>(
   // error, never a reason to run without isolation.
   const scope = TenantContextSchema.parse(context);
   return db.transaction().execute(async (trx) => {
-    await sql`SELECT set_config('app.organisation_id', ${scope.organisationId}, true)`.execute(trx);
-    await sql`SELECT set_config('app.location_id', ${scope.locationId ?? ''}, true)`.execute(trx);
+    await applyTenantContext(trx, scope);
     return work(trx);
   });
+}
+
+/**
+ * Sets (or changes) the scope inside a transaction that is already open — for
+ * work that must do something before the scope is known, such as onboarding,
+ * which creates the organisation the scope refers to. Prefer withTenantContext.
+ */
+export async function applyTenantContext(trx: Transaction<DB>, context: TenantContext): Promise<void> {
+  const scope = TenantContextSchema.parse(context);
+  await sql`SELECT set_config('app.organisation_id', ${scope.organisationId}, true)`.execute(trx);
+  await sql`SELECT set_config('app.location_id', ${scope.locationId ?? ''}, true)`.execute(trx);
 }

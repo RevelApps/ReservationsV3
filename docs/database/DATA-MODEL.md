@@ -13,7 +13,9 @@ prototype are listed at the end.
 Conventions: `id` = UUID v7 (sortable); instants as `timestamptz` (UTC); local
 business dates as `date` together with the location's IANA zone; configured
 local times (opening hours, service times) as `time` in location time; soft
-delete through `archived_at` unless stated otherwise. Candidate entities below
+delete through `archived_at` unless stated otherwise. Since block B04 the
+database provides `app_uuid_v7()` (the `id` default), `app_set_updated_at()`
+(trigger) and `app_normalise_text()` (comparison key for duplicate detection). Candidate entities below
 are refined block by block; a block never finalises a table without checking
 the feature requirements and the open items in
 `../decisions/DECISION-REGISTER.md`.
@@ -94,6 +96,11 @@ Fields: `id`, `name`, `slug` (unique), `country`, `onboarding_channel`
 (`admin|self_registration|external_import`), `created_at`, `archived_at`.
 PK `id`. No tenant scope (root). Audit: yes. Retention: unlimited, except an
 expired, unconverted trial (see TrialState).
+**Built in block B04** (`db/migrations/20261113090100_organisation_and_location.sql`),
+plus `version` (optimistic concurrency) and `updated_at`. Created only by the
+onboarding service (decision B4; `npm run tenancy:check`). Row-level security:
+`organisation_tenant_isolation` on `id`. The application role cannot delete
+rows (archive through `archived_at`).
 
 ### TrialState (decisions B5, B9)
 Fields: `organisation_id` (PK), `state` (`pending_verification|trial|grace|
@@ -111,6 +118,14 @@ Fields: `id`, `organisation_id` (FK), `name`, `slug`, `timezone` (IANA, mandator
 `reserve.guestit.com/book/<public_slug>` (decision B17, FEAT-009 O2).
 Index: `(organisation_id, slug)` unique; `public_slug` unique. Lifecycle:
 archive, never hard-delete while reservations exist.
+**Built in block B04:** `address` is stored as `address_line`, `postal_code`,
+`town` (mandatory; duplicate detection compares organisation name and town)
+and `country` (ISO 3166-1 alpha-2); plus `version` and `updated_at`. The time
+zone is checked against PostgreSQL's zone list by a trigger
+(`location_timezone_check`), slugs are lower-case words joined by hyphens
+(3–63 characters). Row-level security: `location_tenant_isolation` on
+`organisation_id`, narrowed to one location when the context names one. The
+application role cannot delete rows.
 
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.

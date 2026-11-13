@@ -3,4 +3,65 @@
  * Please do not edit it manually.
  */
 
-export interface DB {}
+import type { ColumnType } from "kysely";
+
+export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S, I | undefined, U>
+  : ColumnType<T, T | undefined, T>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface Location {
+  address_line: string | null;
+  archived_at: Timestamp | null;
+  country: string;
+  created_at: Generated<Timestamp>;
+  email: string | null;
+  id: Generated<string>;
+  name: string;
+  organisation_id: string;
+  phone: string | null;
+  postal_code: string | null;
+  /**
+   * Unique across the platform: reserve.guestit.com/book/<public_slug> (decision B17).
+   */
+  public_slug: string;
+  settings_json: Generated<Json>;
+  slug: string;
+  /**
+   * IANA time zone, mandatory (ADR 0016).
+   */
+  timezone: string;
+  town: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface Organisation {
+  archived_at: Timestamp | null;
+  country: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  name: string;
+  onboarding_channel: string;
+  slug: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface DB {
+  location: Location;
+  organisation: Organisation;
+}

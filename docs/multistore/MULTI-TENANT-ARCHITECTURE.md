@@ -39,6 +39,11 @@ the rules (validation, duplicate detection, owner membership, audit) exist once:
 Possible duplicates (same name and town, same external record, same owner
 address) are detected in all three channels; the user is offered an invitation
 or a link to the existing organisation instead of a second one.
+Since block B04 the service is `OnboardingService`
+(`apps/api/src/modules/onboarding/`), the only code that creates an
+organisation (`npm run tenancy:check`). It creates the organisation and its
+first location in one transaction; the three duplicate signals are pluggable
+sources (register DR-37).
 
 ## Scope per entity — and why
 
@@ -80,9 +85,18 @@ requires a decision in review.
 1. **Request context.** Every request carries an authenticated `userId`, an
    active `organisationId` and, where applicable, a `locationId` from the
    path. The context is built once and passed through the whole call chain.
+   Since block B04 the global `AccessGuard` builds it
+   (`apps/api/src/modules/tenancy/`): every route declares `@Public()` or
+   `@RequirePermission(...)` (a route scan proves it), the guard authorizes
+   identity, scope and permission **before** the handler loads anything, and
+   the frozen context reaches the handler through `@Ctx()`. Background jobs
+   have no request: their data carries an explicit scope, and the worker
+   refuses to start a job without one (`apps/worker/src/jobs/scoped-job.ts`).
 2. **Repository layer.** All queries go through repositories that add scope
    automatically. Raw SQL without scope is forbidden and treated as a BLOCKER
-   in review.
+   in review. Since block B04 every tenant repository extends
+   `ScopedRepository`, which opens the transaction with the tenant context and
+   adds the scope condition itself.
 3. **Row Level Security** in PostgreSQL as the second lock: policies on
    `organisation_id` and `location_id`, driven by session variables. A
    forgotten `WHERE` still leaks nothing. Since block B03 the API sets

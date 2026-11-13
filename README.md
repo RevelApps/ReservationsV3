@@ -57,6 +57,7 @@ npm ci                      # install every workspace
 cp .env.example .env        # local configuration (development defaults only)
 docker compose up -d        # PostgreSQL 16, mail catcher (:8025), S3 emulator, ClamAV
 npm run db:up               # apply migrations (dbmate)
+npm run db:seed             # demo tenants through the onboarding service (block B04)
 npm run dev                 # api :3000, worker, web :5173 (staff /, public /book.html)
 curl localhost:3000/health  # {"status":"ok","version":…,"commitSha":…}
 npm run verify              # lint, typecheck, unit tests — run before every change
