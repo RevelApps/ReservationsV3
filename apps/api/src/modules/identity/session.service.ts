@@ -13,7 +13,14 @@ import { newToken, sha256 } from './secrets';
 
 type SessionRow = Selectable<Session>;
 export type RevokeReason =
-  'logout' | 'rotated' | 'revoked' | 'password_changed' | 'password_reset' | 'pin_switch' | 'device_untrusted';
+  | 'logout'
+  | 'rotated'
+  | 'revoked'
+  | 'password_changed'
+  | 'password_reset'
+  | 'pin_switch'
+  | 'device_untrusted'
+  | 'membership_revoked';
 
 export interface OpenSession {
   userId: string;
@@ -177,6 +184,28 @@ export class SessionService {
       .where('revoked_at', 'is', null);
     if (exceptSessionId) query = query.where('id', '<>', exceptSessionId);
     const result = await query.executeTakeFirst();
+    return Number(result.numUpdatedRows);
+  }
+
+  /**
+   * A revoked membership (block B06): the user's sessions bound to that
+   * organisation end. Other sessions lose the organisation at once anyway,
+   * because permissions are read on every request.
+   */
+  async revokeForOrganisation(
+    trx: Transaction<DB>,
+    userId: string,
+    organisationId: string,
+    reason: RevokeReason,
+    now: Date,
+  ): Promise<number> {
+    const result = await trx
+      .updateTable('session')
+      .set({ revoked_at: now, revoked_reason: reason })
+      .where('user_id', '=', userId)
+      .where('active_organisation_id', '=', organisationId)
+      .where('revoked_at', 'is', null)
+      .executeTakeFirst();
     return Number(result.numUpdatedRows);
   }
 

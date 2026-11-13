@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Request } from 'express';
 import { AppModule } from '../../src/app.module';
@@ -109,10 +109,12 @@ export interface TestAppOptions {
   clock?: Clock;
   /** Collects every log line the app writes (secret scan, block B05 acceptance 8). */
   logs?: string[];
+  /** Test-only controllers, behind the same global guard (block B06 permission probes). */
+  controllers?: Type[];
 }
 
 export async function startTestApp(options: TestAppOptions): Promise<INestApplication> {
-  let builder = Test.createTestingModule({ imports: [AppModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
     .overrideProvider(DATABASE)
     .useValue(createDatabase(options.url, { maxConnections: 4 }));
   if (options.memberships !== false) {

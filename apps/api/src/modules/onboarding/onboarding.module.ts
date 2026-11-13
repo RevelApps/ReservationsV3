@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthorizationModule } from '../authorization/authorization.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import {
   DUPLICATE_SIGNAL_SOURCES,
@@ -15,7 +16,7 @@ import { OnboardingService } from './onboarding.service';
  * self-registration (block B28) and the external import (block B34) call it.
  */
 @Module({
-  imports: [TenancyModule],
+  imports: [TenancyModule, AuthorizationModule],
   providers: [
     NameAndTownSource,
     PendingOwnerEmailSource,

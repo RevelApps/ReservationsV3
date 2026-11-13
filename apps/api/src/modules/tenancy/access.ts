@@ -1,4 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
+import { PERMISSION_KEYS, type PermissionKey } from '@guestit/contracts';
 import type { Request } from 'express';
 
 /**
@@ -8,15 +9,14 @@ import type { Request } from 'express';
  * Every route declares exactly one rule — @Public(), @RequireSession(),
  * @RequirePermission(...) or @RequireTrustedDevice() — and the AccessGuard
  * refuses a route that declares none; the route-scan test proves none exists.
- * Identity is the session cookie (block B05, SessionIdentityResolver).
- * Permissions (block B06) still sit behind a port whose production
- * implementation fails closed: nothing is in anyone's scope, so every
- * permission route answers 404 until block B06. Tests bind their own.
+ * Identity is the session cookie (block B05, SessionIdentityResolver);
+ * permissions come from memberships and roles (block B06,
+ * DatabasePermissionChecker in AuthorizationModule). Tests may bind their own.
  */
 
-/** Permissions used so far; block B06 owns the full matrix (docs/security/AUTHORIZATION-MATRIX.md). */
-export const PERMISSIONS = ['location.read', 'location.manage', 'device.trust'] as const;
-export type Permission = (typeof PERMISSIONS)[number];
+/** Every permission of the matrix (docs/security/AUTHORIZATION-MATRIX.md; block B06). */
+export const PERMISSIONS = PERMISSION_KEYS;
+export type Permission = PermissionKey;
 
 export interface SessionRuleOptions {
   /** A sensitive action: the password was confirmed in the last 10 minutes (decision B2). */
@@ -25,10 +25,30 @@ export interface SessionRuleOptions {
   passwordOnly?: boolean;
 }
 
+export interface PermissionRuleOptions {
+  /** A sensitive action: step-up within 10 minutes (decision B2). */
+  stepUp?: boolean;
+  /**
+   * An organisation-level route that also serves location-scoped grants: the
+   * guard admits a user who holds the permission at some location of the
+   * organisation, and the request context lists the locations they reach
+   * (block B06; for example the location list, or inviting at one's own location).
+   */
+  perLocation?: boolean;
+  /**
+   * The route names a record by id instead of :orgId — its scope is looked up
+   * first (ScopeResolver) and authorized like a path scope; unknown = 404.
+   */
+  scopeFrom?: ScopeSource;
+}
+
+/** Records whose scope the guard can look up by id (authorization before lookup). */
+export type ScopeSource = 'membership';
+
 export type AccessRule =
   | { kind: 'public' }
   | ({ kind: 'session' } & SessionRuleOptions)
-  | { kind: 'permission'; permission: Permission; stepUp?: boolean }
+  | ({ kind: 'permission'; permission: Permission } & PermissionRuleOptions)
   | { kind: 'trusted_device' };
 
 export const ACCESS_RULE = 'guestit:access-rule';
@@ -41,7 +61,7 @@ export const RequireSession = (options: SessionRuleOptions = {}) =>
   SetMetadata(ACCESS_RULE, { kind: 'session', ...options } satisfies AccessRule);
 
 /** An authenticated user whose scope covers :orgId (and :locationId) and who holds the permission. */
-export const RequirePermission = (permission: Permission, options: { stepUp?: boolean } = {}) =>
+export const RequirePermission = (permission: Permission, options: PermissionRuleOptions = {}) =>
   SetMetadata(ACCESS_RULE, { kind: 'permission', permission, ...options } satisfies AccessRule);
 
 /** A request from a device trusted for PIN switching (its device cookie), no user yet. */
@@ -101,12 +121,35 @@ export interface ScopeTarget {
  */
 export type AccessDecision = 'granted' | 'forbidden' | 'out_of_scope';
 
+/**
+ * Which locations of an organisation a user reaches with a permission:
+ * `all` (an organisation-wide or platform grant) or a list (location grants).
+ */
+export type Reach = 'all' | readonly string[];
+
+export type ReachDecision = { decision: 'granted'; reach: Reach } | { decision: 'forbidden' | 'out_of_scope' };
+
 /** Decides a permission for a user and a scope (block B06: memberships and roles). */
 export abstract class PermissionChecker {
+  /**
+   * With a location: a grant covering that location. Without one: an
+   * organisation-wide (or platform) grant.
+   */
   abstract decide(userId: string, permission: Permission, target: ScopeTarget): Promise<AccessDecision>;
+
+  /** For perLocation routes. The default treats only an organisation-wide grant as reach. */
+  async reach(userId: string, permission: Permission, organisationId: string): Promise<ReachDecision> {
+    const decision = await this.decide(userId, permission, { organisationId });
+    return decision === 'granted' ? { decision, reach: 'all' } : { decision };
+  }
 }
 
-/** Until block B06 there are no memberships: nothing is in anyone's scope. */
+/** Looks up the scope of a record named by id (scopeFrom routes); null = unknown. */
+export abstract class ScopeResolver {
+  abstract resolve(source: ScopeSource, id: string): Promise<ScopeTarget | null>;
+}
+
+/** Nothing is in anyone's scope (the seam's fail-closed default; tests). */
 export class DenyAllPermissionChecker extends PermissionChecker {
   decide(): Promise<AccessDecision> {
     return Promise.resolve('out_of_scope');

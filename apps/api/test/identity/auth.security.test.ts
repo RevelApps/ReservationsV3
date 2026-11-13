@@ -404,15 +404,15 @@ describe('race on reset-token use', () => {
   });
 });
 
-describe('production wiring until block B06 (register DR-39)', () => {
-  it('signs in for real, but device trust is out of scope and PIN switching finds no membership', async () => {
+describe('production wiring (blocks B05, B06)', () => {
+  it('signs in for real; without a membership device trust is out of scope and no location is listed', async () => {
     const user = await createStaff(production);
     const browser = new Browser(production);
     expect((await browser.login(user.email, PASSWORD)).status).toBe(200);
     expect((await browser.send('get', '/me')).status).toBe(200);
     await browser.send('post', '/auth/step-up', { password: PASSWORD });
     expect((await browser.send('post', '/auth/devices', { ...orgA, label: 'x' })).status).toBe(404);
-    // The location routes: signed in, but nothing is in scope yet (404, not 401).
+    // The location routes: signed in, but this user has no membership there (404, not 401).
     expect((await browser.send('get', `/orgs/${orgA.organisationId}/locations`)).status).toBe(404);
   });
 });

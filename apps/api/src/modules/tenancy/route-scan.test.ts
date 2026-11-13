@@ -41,13 +41,14 @@ async function routes(): Promise<Route[]> {
   return found;
 }
 
-describe('route scan (block B04)', () => {
+describe('route scan (blocks B04, B05, B06)', () => {
   it('finds the application routes', async () => {
     const all = (await routes()).map((r) => r.route).sort();
     expect(all).toEqual([
       'DELETE /auth/devices/:deviceId',
       'DELETE /auth/sessions',
       'DELETE /auth/sessions/:sessionId',
+      'DELETE /memberships/:membershipId',
       'GET /auth/devices/:deviceId/staff',
       'GET /auth/sessions',
       'GET /health',
@@ -57,6 +58,7 @@ describe('route scan (block B04)', () => {
       'GET /orgs/:orgId/locations/:locationId',
       'POST /auth/devices',
       'POST /auth/email/verify',
+      'POST /auth/invitations/accept',
       'POST /auth/login',
       'POST /auth/logout',
       'POST /auth/password/forgot',
@@ -64,6 +66,7 @@ describe('route scan (block B04)', () => {
       'POST /auth/pin-switch',
       'POST /auth/step-up',
       'POST /orgs/:orgId/locations',
+      'POST /orgs/:orgId/users/invite',
       'PUT /auth/password',
       'PUT /auth/pin',
       'PUT /orgs/:orgId/locations/:locationId',
@@ -81,6 +84,7 @@ describe('route scan (block B04)', () => {
       'GET /health',
       'GET /health/ready',
       'POST /auth/email/verify',
+      'POST /auth/invitations/accept',
       'POST /auth/login',
       'POST /auth/password/forgot',
       'POST /auth/password/reset',
@@ -106,16 +110,52 @@ describe('route scan (block B04)', () => {
     }
   });
 
-  it('every permission-protected route is scoped by /orgs/:orgId', async () => {
+  it('every permission-protected route is scoped by /orgs/:orgId or names a record whose scope is looked up', async () => {
     const protectedRoutes = (await routes()).filter((r) => r.rule?.kind === 'permission');
     expect(protectedRoutes.length).toBeGreaterThan(0);
-    for (const r of protectedRoutes) expect(r.route, r.route).toMatch(/^[A-Z]+ \/orgs\/:orgId(\/|$)/);
+    for (const r of protectedRoutes) {
+      const rule = r.rule as Extract<AccessRule, { kind: 'permission' }>;
+      if (rule.scopeFrom === 'membership') expect(r.route, r.route).toMatch(/\/:membershipId$/);
+      else expect(r.route, r.route).toMatch(/^[A-Z]+ \/orgs\/:orgId(\/|$)/);
+    }
   });
 
-  it('mutations require location.manage, reads location.read', async () => {
-    for (const r of (await routes()).filter((x) => x.route.includes('/locations'))) {
-      const expected = r.route.startsWith('GET') ? 'location.read' : 'location.manage';
-      expect(r.rule, r.route).toEqual({ kind: 'permission', permission: expected });
+  it('every protected route declares a permission; the rest are public, device or own-session routes (block B06)', async () => {
+    for (const r of await routes()) {
+      expect(['public', 'trusted_device', 'session', 'permission'], r.route).toContain(r.rule?.kind);
+      if (r.rule?.kind === 'permission') expect(r.rule.permission, r.route).toMatch(/^[a-z_]+\.[a-z_]+$/);
     }
+  });
+
+  it('mutations require location.manage, reads location.read; the list serves location grants', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    expect(byRoute.get('GET /orgs/:orgId/locations')).toEqual({
+      kind: 'permission',
+      permission: 'location.read',
+      perLocation: true,
+    });
+    expect(byRoute.get('GET /orgs/:orgId/locations/:locationId')).toEqual({
+      kind: 'permission',
+      permission: 'location.read',
+    });
+    for (const route of ['POST /orgs/:orgId/locations', 'PUT /orgs/:orgId/locations/:locationId']) {
+      expect(byRoute.get(route), route).toEqual({ kind: 'permission', permission: 'location.manage' });
+    }
+  });
+
+  it('inviting and revoking need user.manage and a step-up (block B06)', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    expect(byRoute.get('POST /orgs/:orgId/users/invite')).toEqual({
+      kind: 'permission',
+      permission: 'user.manage',
+      stepUp: true,
+      perLocation: true,
+    });
+    expect(byRoute.get('DELETE /memberships/:membershipId')).toEqual({
+      kind: 'permission',
+      permission: 'user.manage',
+      stepUp: true,
+      scopeFrom: 'membership',
+    });
   });
 });

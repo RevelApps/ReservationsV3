@@ -1,18 +1,26 @@
 import { Module } from '@nestjs/common';
-import { DenyAllPermissionChecker, PermissionChecker } from '../tenancy/access';
-import { MembershipLookup, NoMembershipLookup } from './membership-lookup';
+import { PermissionChecker, ScopeResolver } from '../tenancy/access';
+import { DatabasePermissionChecker } from './database-permission-checker';
+import { DatabaseScopeResolver } from './database-scope-resolver';
+import { GrantReader } from './grants';
+import { DatabaseMembershipLookup, MembershipLookup } from './membership-lookup';
+import { MembershipWriter } from './membership-writer';
 
 /**
- * The authorization seams (registers DR-35, DR-39): permissions and
- * memberships. Both fail closed until block B06 binds memberships, roles and
- * the permission matrix here. Tenancy (the access guard) and identity (device
- * trust, PIN switching) import this module.
+ * Authorization (block B06; docs/security/AUTHORIZATION-MATRIX.md): grants
+ * from memberships and roles, the permission check behind the access guard,
+ * memberships for PIN switching, scope lookup by record id, and the one
+ * membership writer. It depends only on the database, so identity, tenancy
+ * and onboarding can import it; the team routes live in MembershipsModule.
  */
 @Module({
   providers: [
-    { provide: PermissionChecker, useClass: DenyAllPermissionChecker },
-    { provide: MembershipLookup, useClass: NoMembershipLookup },
+    GrantReader,
+    MembershipWriter,
+    { provide: PermissionChecker, useClass: DatabasePermissionChecker },
+    { provide: MembershipLookup, useClass: DatabaseMembershipLookup },
+    { provide: ScopeResolver, useClass: DatabaseScopeResolver },
   ],
-  exports: [PermissionChecker, MembershipLookup],
+  exports: [GrantReader, MembershipWriter, PermissionChecker, MembershipLookup, ScopeResolver],
 })
 export class AuthorizationModule {}

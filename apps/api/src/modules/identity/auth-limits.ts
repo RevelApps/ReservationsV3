@@ -39,6 +39,9 @@ export const AUTH_LIMITS = {
   pinAttemptsPerDevice: 30,
   pinWindowMs: 15 * MINUTE,
 
+  /** An invitation link is single-use and valid for 7 days (block B06; AUTHENTICATION.md § Account management). */
+  invitationTokenMs: 7 * DAY,
+
   /** Lifetime of the trusted-device cookie (browsers cap cookies at 400 days). */
   deviceCookieMs: 400 * DAY,
 } as const;

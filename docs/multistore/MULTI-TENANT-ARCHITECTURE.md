@@ -88,7 +88,11 @@ are global: `user_`, `password_credential`, `staff_pin`, `session`,
 application role cannot delete from them and the audit and outbox tables are
 insert-only. `scripts/check_tenancy.py` and the schema test list them exactly,
 so a new unscoped table fails until it is reviewed. `trusted_device` and
-`audit_event` are tenant tables with row-level security.
+`audit_event` are tenant tables with row-level security. Block B06 adds the
+global, read-only catalogue `permission`, `role` and `role_permission` (an
+organisation's own roles are visible only inside it) and `platform_membership`
+(Guestit roles, read-only until block B27); `membership` is a tenant table with
+row-level security.
 
 ## Enforcing isolation (not "remembering" it)
 

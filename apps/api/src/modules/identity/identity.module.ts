@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AuditWriter } from '../audit/audit-writer';
 import { AuthorizationModule } from '../authorization/authorization.module';
-import { EmailOutbox } from '../notifications/email-outbox';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { DevicesController } from './devices.controller';
@@ -27,14 +25,21 @@ import { UserService } from './user.service';
     SessionService,
     RateLimiter,
     LinkTokens,
-    AuditWriter,
-    EmailOutbox,
     AuthService,
     DeviceService,
     UserService,
     SessionIdentityResolver,
     CookieDeviceResolver,
   ],
-  exports: [SessionIdentityResolver, CookieDeviceResolver, UserService, AuthService, SessionService],
+  exports: [
+    SessionIdentityResolver,
+    CookieDeviceResolver,
+    UserService,
+    AuthService,
+    SessionService,
+    SecretHasher,
+    LinkTokens,
+    RateLimiter,
+  ],
 })
 export class IdentityModule {}

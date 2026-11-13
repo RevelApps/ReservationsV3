@@ -1,7 +1,7 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
 import type { TenantContext } from '../../database/tenant-context';
-import type { DevicePrincipal, SessionPrincipal } from './access';
+import type { DevicePrincipal, Reach, SessionPrincipal } from './access';
 
 /**
  * The request context (docs/multistore/MULTI-TENANT-ARCHITECTURE.md § Enforcing
@@ -13,6 +13,12 @@ import type { DevicePrincipal, SessionPrincipal } from './access';
 export interface RequestContext {
   userId: string;
   scope: TenantContext;
+  /**
+   * The locations of the organisation this user reaches with the route's
+   * permission (block B06): `all`, or a list on perLocation routes reached
+   * through location grants. Lists narrow what the handler shows or accepts.
+   */
+  reach: Reach;
 }
 
 const KEY = Symbol('guestit.requestContext');
@@ -21,7 +27,11 @@ type WithContext = Request & { [KEY]?: RequestContext };
 
 export function attachRequestContext(request: Request, context: RequestContext): void {
   if ((request as WithContext)[KEY]) throw new Error('request context is built once per request');
-  (request as WithContext)[KEY] = Object.freeze({ ...context, scope: Object.freeze({ ...context.scope }) });
+  (request as WithContext)[KEY] = Object.freeze({
+    ...context,
+    scope: Object.freeze({ ...context.scope }),
+    reach: context.reach === 'all' ? 'all' : Object.freeze([...context.reach]),
+  });
 }
 
 export function requestContextOf(request: Request): RequestContext {

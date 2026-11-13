@@ -4,19 +4,18 @@ import { SystemClock } from '../common/clock';
 import { createDatabase } from '../database/database';
 import { SecretHasher } from '../modules/identity/secrets';
 import { UserService } from '../modules/identity/user.service';
-import {
-  NameAndTownSource,
-  PendingExternalRecordSource,
-  PendingOwnerEmailSource,
-} from '../modules/onboarding/duplicate-detection';
-import { OnboardingService } from '../modules/onboarding/onboarding.service';
+import { AuditWriter } from '../modules/audit/audit-writer';
+import { MembershipWriter } from '../modules/authorization/membership-writer';
+import { EmailOutbox } from '../modules/notifications/email-outbox';
+import { onboardingWithoutNest } from '../modules/onboarding/onboarding.factory';
 import { LocationRepository } from '../modules/tenancy/location.repository';
-import { DEMO_STAFF, seedDemoStaff } from './demo-staff';
+import { DEMO_STAFF, seedDemoStaff, seedDemoStaffMembership } from './demo-staff';
 import { seedDemoTenants } from './demo-tenants';
 
 /**
- * npm run db:seed — demo tenants (block B04) and a demo staff user (block B05)
- * for local development. Connects with DATABASE_URL (the application login).
+ * npm run db:seed — demo tenants (block B04; their owners are invited, block
+ * B06) and a demo staff user (block B05) who administers the first demo
+ * tenant (block B06), for local development. Connects with DATABASE_URL (the application login).
  * Refuses to run in production.
  */
 const logger = createLogger({ service: 'seed' });
@@ -27,22 +26,30 @@ async function main(): Promise<void> {
   if (!url) throw new Error('DATABASE_URL is not set');
   const db = createDatabase(url, { maxConnections: 2 });
   try {
-    const locations = new LocationRepository(db);
-    const onboarding = new OnboardingService(db, locations, [
-      new NameAndTownSource(),
-      new PendingOwnerEmailSource(),
-      new PendingExternalRecordSource(),
-    ]);
-    for (const outcome of await seedDemoTenants(onboarding, locations)) {
+    const clock = new SystemClock();
+    const tenants = await seedDemoTenants(onboardingWithoutNest(db, { clock }), new LocationRepository(db));
+    for (const outcome of tenants) {
       logger.info('demo tenant', { operation: 'seed', organisation: outcome.name, result: outcome.result });
     }
-    const staff = await seedDemoStaff(new UserService(db, new SecretHasher(), new SystemClock()));
+    const users = new UserService(db, new SecretHasher(), clock);
+    const staff = await seedDemoStaff(users);
     logger.info('demo staff user', { operation: 'seed', result: staff.result });
+    const home = tenants[0]?.organisationId;
+    if (home) {
+      const membership = await seedDemoStaffMembership(
+        db,
+        new MembershipWriter(new AuditWriter(), new EmailOutbox()),
+        users,
+        home,
+        clock.now(),
+      );
+      logger.info('demo staff membership', { operation: 'seed', result: membership });
+    }
     if (staff.result === 'created') {
       // Shown once on the terminal, never through the logger (no secrets in logs).
       process.stdout.write(
         `\nDemo staff sign-in (shown once): ${DEMO_STAFF.email} / ${staff.password}\n` +
-          'Memberships arrive with block B06; until then this user can sign in but has no location.\n\n',
+          'Organisation administrator of the first demo tenant.\n\n',
       );
     }
   } finally {

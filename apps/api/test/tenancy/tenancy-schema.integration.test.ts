@@ -2,12 +2,7 @@ import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDatabase, type Database } from '../../src/database/database';
 import { LocationRepository } from '../../src/modules/tenancy/location.repository';
-import {
-  NameAndTownSource,
-  PendingExternalRecordSource,
-  PendingOwnerEmailSource,
-} from '../../src/modules/onboarding/duplicate-detection';
-import { OnboardingService } from '../../src/modules/onboarding/onboarding.service';
+import { onboardingWithoutNest } from '../../src/modules/onboarding/onboarding.factory';
 import { onboardingCommand } from '../support/test-app';
 import { appClient, startTestDatabase, type TestDatabase } from '../support/test-database';
 
@@ -25,12 +20,7 @@ let orgB: { organisationId: string; locationId: string };
 beforeAll(async () => {
   tdb = await startTestDatabase();
   db = createDatabase(tdb.appUrl, { maxConnections: 2 });
-  const locations = new LocationRepository(db);
-  const onboarding = new OnboardingService(db, locations, [
-    new NameAndTownSource(),
-    new PendingOwnerEmailSource(),
-    new PendingExternalRecordSource(),
-  ]);
+  const onboarding = onboardingWithoutNest(db);
   orgA = await onboarding.createOrganisation(onboardingCommand('a'));
   orgB = await onboarding.createOrganisation(onboardingCommand('b'));
   app = await appClient(tdb);
@@ -72,8 +62,12 @@ const GLOBAL_TABLES = [
   'email_outbox',
   'one_time_token',
   'password_credential',
+  'permission',
   'pin_failure',
   'platform_audit_event',
+  'platform_membership',
+  'role',
+  'role_permission',
   'session',
   'staff_pin',
   'user_',

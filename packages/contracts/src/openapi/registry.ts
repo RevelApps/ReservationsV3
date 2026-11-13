@@ -25,6 +25,8 @@ import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
 import { HealthResponse, ReadinessResponse } from '../health/health.ts';
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
+import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
+import { MeMembership } from '../authorization/permissions.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -128,6 +130,9 @@ export function buildRegistry(): OpenAPIRegistry {
   const orgParam = { $ref: '#/components/parameters/OrgId' };
   const locationParam = { $ref: '#/components/parameters/LocationId' };
   const keyParam = { $ref: '#/components/parameters/IdempotencyKey' };
+  // Signed in with the session cookie; every change also carries the CSRF token (block B05).
+  const csrfParam = { $ref: '#/components/parameters/CsrfToken' };
+  const security = [{ session: [] }];
   const body = (name: string) => ({ required: true, content: json(name) });
 
   registry.registerPath({
@@ -136,6 +141,7 @@ export function buildRegistry(): OpenAPIRegistry {
     operationId: 'listLocations',
     tags: ['locations'],
     summary: 'Locations of the organisation (permission location.read)',
+    security,
     parameters: [orgParam] as never,
     responses: { 200: withRequestId('Locations in scope', 'LocationList'), ...readErrors },
   });
@@ -145,7 +151,8 @@ export function buildRegistry(): OpenAPIRegistry {
     operationId: 'createLocation',
     tags: ['locations'],
     summary: 'Create a location (permission location.manage)',
-    parameters: [orgParam, keyParam] as never,
+    security,
+    parameters: [orgParam, keyParam, csrfParam] as never,
     request: { body: body('CreateLocationRequest') as never },
     responses: { 201: withRequestId('Created', 'Location'), ...writeErrors },
   });
@@ -155,6 +162,7 @@ export function buildRegistry(): OpenAPIRegistry {
     operationId: 'getLocation',
     tags: ['locations'],
     summary: 'One location (permission location.read)',
+    security,
     parameters: [orgParam, locationParam] as never,
     responses: { 200: withRequestId('The location', 'Location'), ...readErrors },
   });
@@ -164,13 +172,101 @@ export function buildRegistry(): OpenAPIRegistry {
     operationId: 'updateLocation',
     tags: ['locations'],
     summary: 'Replace a location’s editable fields (permission location.manage; version required)',
-    parameters: [orgParam, locationParam, keyParam] as never,
+    security,
+    parameters: [orgParam, locationParam, keyParam, csrfParam] as never,
     request: { body: body('UpdateLocationRequest') as never },
     responses: { 200: withRequestId('Updated', 'Location'), ...writeErrors },
   });
 
   registerAuth(registry);
+  registerAuthorization(registry);
   return registry;
+}
+
+/**
+ * Memberships and invitations (block B06; docs/security/AUTHORIZATION-MATRIX.md).
+ * Inviting and revoking are sensitive actions (step-up) and tenant mutations
+ * (Idempotency-Key, CSRF); accepting an invitation happens before any session.
+ */
+function registerAuthorization(registry: OpenAPIRegistry): void {
+  registry.registerComponent('schemas', 'InviteRequest', component(InviteRequest));
+  registry.registerComponent('schemas', 'Membership', component(Membership));
+  registry.registerComponent('schemas', 'AcceptInvitationRequest', component(AcceptInvitationRequest));
+  registry.registerComponent('schemas', 'MeMembership', component(MeMembership));
+  registry.registerComponent('parameters', 'MembershipId', {
+    name: 'membershipId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const noContent = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+  });
+  const security = [{ session: [] }];
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const scoped = {
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err(
+      'FORBIDDEN (without user.manage, or the role exceeds your own: ROLE_NOT_GRANTABLE), CSRF_INVALID or STEP_UP_REQUIRED',
+    ),
+    404: err('Organisation, location or membership outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/users/invite',
+    operationId: 'inviteUser',
+    tags: ['memberships'],
+    summary:
+      'Invite a person with a role, for the whole organisation or one location (permission user.manage, step-up). ' +
+      'The invitation email is queued; the link is single-use and valid for 7 days.',
+    security,
+    parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('InviteRequest') } as never },
+    responses: {
+      201: withRequestId('Invited (status invited)', 'Membership'),
+      ...scoped,
+      409: err('The person already has a live membership or invitation here (MEMBERSHIP_EXISTS)'),
+      422: err('VALIDATION_FAILED or UNKNOWN_ROLE (also a role whose scope does not fit the location choice)'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: '/memberships/{membershipId}',
+    operationId: 'revokeMembership',
+    tags: ['memberships'],
+    summary:
+      'Revoke a membership or a pending invitation (permission user.manage in its scope, step-up). Takes effect ' +
+      'at once; sessions bound to the organisation end. Repeating it changes nothing.',
+    security,
+    parameters: params('MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    responses: {
+      204: noContent('Revoked'),
+      ...scoped,
+      409: err('It is the organisation’s last administrator (LAST_ADMINISTRATOR)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/auth/invitations/accept',
+    operationId: 'acceptInvitation',
+    tags: ['auth'],
+    summary:
+      'Accept an invitation: a new account sets its password, an existing one confirms its password. ' +
+      'Activates the membership and signs in.',
+    request: { body: { required: true, content: json('AcceptInvitationRequest') } as never },
+    responses: {
+      200: withRequestId(`Signed in; Set-Cookie session and CSRF cookies`, 'SessionResponse'),
+      400: err('Unknown, used, expired or withdrawn invitation (TOKEN_INVALID)'),
+      401: err('Wrong password for an existing account (INVALID_CREDENTIALS)'),
+      422: err('VALIDATION_FAILED or PASSWORD_POLICY'),
+      429: err('Too many attempts (RATE_LIMITED)'),
+    },
+  });
 }
 
 /**

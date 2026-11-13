@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
+import { MeMembership } from '../authorization/permissions.ts';
 
 /**
  * Staff identity (block B05; docs/security/AUTHENTICATION.md, ADR 0013).
@@ -132,10 +133,11 @@ export const DeviceStaffMember = z.object({ userId: z.uuid(), name: z.string() }
 export const DeviceStaffList = z.object({ items: z.array(DeviceStaffMember) });
 export type DeviceStaffList = z.infer<typeof DeviceStaffList>;
 
-/** GET /me. Memberships and effective permissions are added by block B06. */
+/** GET /me: the profile, the session and the memberships with their effective permissions (block B06). */
 export const Me = z.object({
   user: z.object({ id: z.uuid(), email: z.string(), name: z.string(), locale: Locale }),
   session: SessionInfo,
+  memberships: z.array(MeMembership),
 });
 export type Me = z.infer<typeof Me>;
 

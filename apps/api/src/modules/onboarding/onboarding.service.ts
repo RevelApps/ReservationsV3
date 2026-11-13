@@ -4,6 +4,8 @@ import { mapDatabaseError } from '../../common/database-errors';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import { applyTenantContext } from '../../database/tenant-context';
+import { Clock } from '../../common/clock';
+import { MembershipWriter } from '../authorization/membership-writer';
 import { LocationRepository } from '../tenancy/location.repository';
 import { CreateOrganisationCommand, type CreatedOrganisation } from './create-organisation.command';
 import {
@@ -24,11 +26,11 @@ const ONBOARDING_LOCK = 4_202_604;
 /**
  * The one onboarding service (decision B4; block B04, acceptance 6). It is the
  * only code that creates an organisation — a static check enforces that —
- * so validation, duplicate detection and (from block B06) the owner
- * membership and (from block B07) the audit event exist once for every channel.
+ * so validation, duplicate detection, the owner invitation (block B06) and
+ * (from block B07) the organisation's audit event exist once for every channel.
  *
  * Everything happens in one transaction: lock, duplicate check, organisation,
- * first location. A failure anywhere leaves nothing behind.
+ * first location, owner invitation. A failure anywhere leaves nothing behind.
  */
 @Injectable()
 export class OnboardingService {
@@ -36,6 +38,8 @@ export class OnboardingService {
     @Inject(DATABASE) private readonly database: Database | null,
     @Inject(LocationRepository) private readonly locations: LocationRepository,
     @Inject(DUPLICATE_SIGNAL_SOURCES) private readonly sources: readonly DuplicateSignalSource[],
+    @Inject(MembershipWriter) private readonly memberships: MembershipWriter,
+    @Inject(Clock) private readonly clock: Clock,
   ) {}
 
   async createOrganisation(input: CreateOrganisationCommand): Promise<CreatedOrganisation> {
@@ -72,6 +76,25 @@ export class OnboardingService {
       }
 
       const location = await this.locations.insert(trx, scope, command.firstLocation);
+
+      // The owner is invited as organisation_admin of the whole organisation;
+      // they set their password through the invitation (FEAT-002, block B27).
+      const owner = await this.memberships.findRole(trx, organisationId, 'organisation_admin');
+      if (!owner) throw new Error('the standard role organisation_admin is missing');
+      await this.memberships.invite(
+        trx,
+        {
+          organisationId,
+          locationId: null,
+          role: owner,
+          email: command.ownerEmail,
+          // Provisional until the owner accepts and chooses a name (register DR-45).
+          name: command.ownerEmail.split('@')[0] || command.ownerEmail,
+          locale: 'nl',
+          invitedBy: null,
+        },
+        this.clock.now(),
+      );
       return { organisationId, locationId: location.id };
     });
   }

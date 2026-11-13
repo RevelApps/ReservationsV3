@@ -33,7 +33,7 @@ describe('contracts smoke', () => {
     expect(ErrorEnvelope.safeParse({ error: { ...ok.error, type: 'teapot' } }).success).toBe(false);
   });
 
-  it('generates an OpenAPI 3.1 document with the health, auth and location routes', () => {
+  it('generates an OpenAPI 3.1 document with the health, auth, location and membership routes', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -41,6 +41,7 @@ describe('contracts smoke', () => {
       '/auth/devices/{deviceId}',
       '/auth/devices/{deviceId}/staff',
       '/auth/email/verify',
+      '/auth/invitations/accept',
       '/auth/login',
       '/auth/logout',
       '/auth/password',
@@ -54,8 +55,10 @@ describe('contracts smoke', () => {
       '/health',
       '/health/ready',
       '/me',
+      '/memberships/{membershipId}',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',
+      '/orgs/{orgId}/users/invite',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
   });
@@ -104,7 +107,7 @@ describe('contracts smoke', () => {
     }
   });
 
-  it('every signed-in mutation declares the CSRF header; the pre-session routes do not (block B05)', () => {
+  it('every signed-in mutation declares the CSRF header; the pre-session routes do not (blocks B05, B06)', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     const preSession = [
       '/auth/login',
@@ -112,10 +115,11 @@ describe('contracts smoke', () => {
       '/auth/password/reset',
       '/auth/email/verify',
       '/auth/pin-switch',
+      '/auth/invitations/accept',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
-        if (method === 'get' || !path.startsWith('/auth/')) continue;
+        if (method === 'get') continue;
         const params = JSON.stringify(operation.parameters ?? []);
         if (preSession.includes(path)) expect(params, `${method} ${path}`).not.toContain('CsrfToken');
         else expect(params, `${method} ${path}`).toContain('CsrfToken');

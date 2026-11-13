@@ -123,7 +123,10 @@ decided (register DR-17).
 
 - **Invite:** a user with `user.manage` invites by email with a role and scope.
   The invitation link is single-use, expires after 7 days, and lets the invitee
-  set their password.
+  set their password. Built in block B06: an invitee who already has an
+  account confirms their current password instead — an invitation never
+  replaces a password (register DR-45); only roles the inviter holds can be
+  granted (DR-46); the last organisation administrator cannot be removed (DR-47).
 - **Remove or deactivate:** revoke the membership (`revoked_at`) and that user's
   sessions for the organisation. The user continues to exist for other
   organisations.
@@ -175,8 +178,10 @@ passwords, PINs, tokens or codes.
 - Limits and the choices this document left open: register DR-43. Emails
   (lock notice, reset link) are queued in `email_outbox` and delivered from
   block B07 (DR-40). PIN switching and device trust fail closed until block
-  B06 provides memberships and permissions (DR-39). Users exist only through
-  the seed and tests until invitations (DR-41).
+  B06 provides memberships and permissions (DR-39; bound in block B06: only
+  staff with a membership at the device's location appear and can switch).
+  Users are created by invitations (block B06) and otherwise only through the
+  seed and tests (DR-41).
 - Audit events go to `platform_audit_event` (sign-in, sign-out, sessions,
   step-up, PIN set, password change and reset, email verification) or, with
   an organisation, to `audit_event` (device trusted or untrusted, PIN switch,

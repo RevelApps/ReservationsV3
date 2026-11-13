@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module';
 import { configureApp } from '../../configure-app';
 import type { TenantContext } from '../../database/tenant-context';
-import { IdentityResolver, PermissionChecker } from './access';
+import { type AccessDecision, IdentityResolver, PermissionChecker } from './access';
 import { LocationRepository, type UpdateOutcome } from './location.repository';
 
 // Contract test (block B04): every response of the location routes — success
@@ -78,16 +78,20 @@ beforeAll(async () => {
         Promise.resolve(req.header('x-user') ? { userId: req.header('x-user'), csrfExempt: true } : null),
     })
     .overrideProvider(PermissionChecker)
-    .useValue({
-      decide: (userId: string, permission: string, target: { organisationId: string }) =>
-        Promise.resolve(
-          target.organisationId !== ORG
-            ? 'out_of_scope'
-            : userId === 'admin' || permission === 'location.read'
-              ? 'granted'
-              : 'forbidden',
-        ),
-    })
+    .useValue(
+      // A subclass, so the port's default reach() applies (block B06).
+      new (class extends PermissionChecker {
+        decide(userId: string, permission: string, target: { organisationId: string }): Promise<AccessDecision> {
+          return Promise.resolve(
+            target.organisationId !== ORG
+              ? 'out_of_scope'
+              : userId === 'admin' || permission === 'location.read'
+                ? 'granted'
+                : 'forbidden',
+          );
+        }
+      })(),
+    )
     .compile();
   app = configureApp(moduleRef.createNestApplication());
   await app.init();

@@ -163,12 +163,37 @@ Fields: `id`, `user_id`, `organisation_id`, `location_id` (nullable = whole orga
 `accepted_at`, `revoked_at`.
 Unique: `(user_id, organisation_id, location_id)`. Audit: yes (AUTH-004/005).
 
+**Built in block B06:** `status` (`invited|active|revoked`, CHECK that the
+timestamps match), `version`, `created_at`, `updated_at`; the unique key is a
+partial index on non-revoked rows (NULLS NOT DISTINCT), so a revoked person
+can be invited again (DR-45). A trigger checks that the location belongs to
+the organisation, that the role is a standard role or the organisation's own,
+never a platform role, and that the role's scope type fits (a location role
+needs a location, an organisation role none). Tenant table with row-level
+security; the application role cannot delete memberships.
+`platform_membership` (`user_id`, `role_id`, `reason`, `granted_by`,
+`granted_at`, `expires_at`, `revoked_at`, `revoked_by`) holds the Guestit
+roles; read-only for the application until block B27 (DR-45).
+
 ### Role / Permission / RolePermission
 Role: `id`, `organisation_id` (null = platform role), `key`, `name`,
 `scope_type` (`location|organisation|platform`), `system` (bool).
 Permission: `key` (e.g. `reservation.create`), `description`.
 RolePermission: `(role_id, permission_key)`.
 See `../security/AUTHORIZATION-MATRIX.md`.
+
+**Built in block B06:** `scope_type` adds `location_or_organisation`
+(`read_only`); `role_permission.with_reason` marks the ◐ cells. The migration
+seeds the 28 permissions and the 8 standard roles of the matrix; the
+application role can only read `permission`, `role` and `role_permission`.
+Organisation roles (`organisation_id` set, `system = false`) are evaluated
+like the standard ones; their routes come in block B22 (DR-44). Two
+`SECURITY DEFINER` functions return ids and keys only: `app_user_grants(user,
+at)` (the active grants of a user at an instant, ignoring revoked and invited
+memberships, archived places and disabled users) and
+`app_membership_scope(id)`. `one_time_token.membership_id` and
+`email_outbox.membership_id` link an invitation; `session.revoked_reason` adds
+`membership_revoked`.
 
 ### Session / OneTimeToken
 Session: `id` (stored as a hash of the opaque cookie value), `user_id`,
