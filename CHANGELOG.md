@@ -15,6 +15,19 @@ per release (`v1.0.0` is tagged in block B26).
   (`scripts/test-suite-activation.json`); empty suites of blocks not started
   are reported as not applicable (`docs/testing/TEST-STRATEGY.md`). CI
   installs Playwright Chromium before Playwright suites.
+- Block B05 — staff identity: email and password sign-in (Argon2id; one
+  answer for an unknown address and a wrong password; 5 failures per account
+  in 15 minutes lock it with a growing delay and queue an email; per-IP and
+  global limits), server-side sessions (`__Host-` cookies; 7 days idle,
+  30 days absolute; rotation; CSRF token on every change; central
+  revocation), step-up for sensitive actions (10 minutes), personal PINs on
+  trusted devices (5 wrong PINs disable PIN switching on that device until a
+  password sign-in), password reset (single use, 30 minutes, revokes every
+  session) and change, email verification, `GET /me`; the minimal audit
+  tables and the email outbox; the demo staff user in `db:seed`. Memberships,
+  invitations and permissions follow in block B06 (registers DR-39 to DR-43).
+  The api image keeps optional dependencies (the native Argon2 binary) and
+  checks at build time that it loads.
 - GitHub Actions paused (register DR-38): every workflow job runs only when
   the repository variable `CI_ENABLED` is `true`; `npm run ci:local` runs the
   CI jobs on the developer machine and is the merge gate meanwhile.

@@ -61,6 +61,24 @@ async function scoped<T = Record<string, unknown>>(
   }
 }
 
+/**
+ * Global identity tables (block B05; scripts/check_tenancy.py UNSCOPED_TABLES):
+ * a user may belong to several organisations and signs in before any tenant is
+ * chosen, so these carry no tenant scope. The list is exact — a new unscoped
+ * table fails here until it is reviewed and added.
+ */
+const GLOBAL_TABLES = [
+  'auth_attempt',
+  'email_outbox',
+  'one_time_token',
+  'password_credential',
+  'pin_failure',
+  'platform_audit_event',
+  'session',
+  'staff_pin',
+  'user_',
+];
+
 async function sqlState(work: Promise<unknown>): Promise<string | undefined> {
   try {
     await work;
@@ -231,7 +249,7 @@ describe('public slug (acceptance 5)', () => {
 });
 
 describe('scope columns (acceptance 3)', () => {
-  it('every table except the tenant root has organisation_id or location_id NOT NULL', async () => {
+  it('every table except the tenant root and the global identity tables has a scope column NOT NULL', async () => {
     const { rows } = await app.query<{ table_name: string; scoped: boolean }>(`
       SELECT t.table_name,
              EXISTS (SELECT 1 FROM information_schema.columns c
@@ -247,7 +265,7 @@ describe('scope columns (acceptance 3)', () => {
       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations' ORDER BY 1`);
     expect(rows.map((r) => r.table_name)).toEqual(all.rows.map((r) => r.relname));
     const unscoped = rows.filter((r) => !r.scoped).map((r) => r.table_name);
-    expect(unscoped).toEqual(['organisation']);
+    expect(unscoped).toEqual(['organisation', ...GLOBAL_TABLES].sort());
   });
 
   it('every tenant table has row-level security enabled with a tenant_isolation policy', async () => {
@@ -256,7 +274,7 @@ describe('scope columns (acceptance 3)', () => {
              (SELECT p.polname FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = c.relname || '_tenant_isolation') AS policy
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations' ORDER BY 1`);
-    for (const row of rows) {
+    for (const row of rows.filter((r) => !GLOBAL_TABLES.includes(r.relname))) {
       expect(row.relrowsecurity, row.relname).toBe(true);
       expect(row.policy, row.relname).toBe(`${row.relname}_tenant_isolation`);
     }

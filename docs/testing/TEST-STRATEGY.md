@@ -89,6 +89,22 @@ route answers 401 until blocks B05/B06. Suites: `*.tenant-isolation.test.ts`
 (organisation A never sees or changes B; 404, not 403) and `*.security.test.ts`
 (401/403/404, Idempotency-Key, mass assignment, conflicts, concurrent updates).
 
+## Identity tests (block B05)
+
+`identity: 'session'` keeps the real cookie-session identity and binds only
+permissions, location memberships (`locationMembers`) and a `FakeClock`, so
+expiry, locks, step-up and link lifetimes are tested by moving time, never by
+waiting. `test/support/auth-client.ts` is a browser stand-in: it keeps the
+`__Host-` cookies (Supertest's own jar drops Secure cookies over HTTP) and
+sends the CSRF header. `logs` collects the application's log lines. Suites:
+`test/identity/*.integration.test.ts` (sessions, lifetime, rotation,
+revocation, reset, password change, email verification, privileges and
+row-level security of the identity tables) and `auth.security.test.ts`
+(enumeration, brute force and lock email, IP limit, CSRF, PIN rules and
+lockout, step-up, the race on reset-token use, the production wiring until
+block B06, and a scan of every response, log line, stdout/stderr write and
+identity table for passwords, PINs and tokens).
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

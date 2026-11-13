@@ -97,8 +97,9 @@ in the database, not as environment variables.
 | `TEST_DATABASE_ADMIN_URL` | tests only | optional: a disposable server where integration tests create one database per test file instead of starting Testcontainers; never set in staging or production |
 | `APP_BASE_URL` | api, worker | staff app address, for links in emails |
 | `PUBLIC_BOOKING_BASE_URL` | api, web | public pages, proposed `https://reserve.guestit.com` (decision B17; domain control: DR-05) |
-| `SESSION_COOKIE_NAME` | api | `__Host-` prefixed cookie name |
-| `CSRF_SECRET` | api | key for CSRF tokens |
+| `SESSION_COOKIE_NAME` | api | optional; session cookie name, default `__Host-guestit_session`; must keep the `__Host-` prefix or the API refuses it (block B05) |
+| `CSRF_SECRET` | api | reserved, not used since block B05: CSRF tokens are random per session and stored hashed (register DR-43) |
+| `TRUST_PROXY` | api | behind a load balancer: the trusted proxy hops (a number) or addresses (Express `trust proxy` list), so per-IP sign-in limits see the client address; unset = no proxy (block B05) |
 | `ENCRYPTION_KEY` | api, worker | encrypts integration credentials at rest (rotation documented) |
 | `OBJECT_STORAGE_ENDPOINT`, `OBJECT_STORAGE_REGION`, `OBJECT_STORAGE_BUCKET_QUARANTINE`, `OBJECT_STORAGE_BUCKET_CLEAN`, `OBJECT_STORAGE_ACCESS_KEY`, `OBJECT_STORAGE_SECRET_KEY` | api, worker | attachment storage (T12) |
 | `MALWARE_SCANNER_URL` | worker | scanning service (T12) |

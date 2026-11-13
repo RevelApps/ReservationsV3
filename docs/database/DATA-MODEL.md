@@ -142,6 +142,21 @@ TrustedDevice: `id`, `location_id`, `label`, `device_token_hash`,
 PinFailure: `(device_id, user_id)`, `failures`, `disabled_until_password_at`.
 Never stored in clear; never logged (`../security/AUTHENTICATION.md`).
 
+**Built in block B05** (`db/migrations/20261113150000_identity.sql`,
+`20261113150100_audit_and_email_outbox.sql`). The user table is `user_`
+(`user` is a reserved word) with `lock_count` (temporary locks since the last
+successful sign-in; each lasts longer) and `version`; `status` is
+`active|disabled` — a temporary lock is `locked_until`. `trusted_device` also
+carries `organisation_id` (row-level security) and `revoked_by`; a trigger
+checks that its location belongs to its organisation. `pin_failure` is keyed
+by `(trusted_device_id, user_id)`. New: `auth_attempt` (rate-limiter evidence:
+kind, IP, user, device, outcome, time; insert-only), `email_outbox` (DR-40)
+and `platform_audit_event` (DR-32). The identity tables, `auth_attempt`,
+`email_outbox` and `platform_audit_event` are global (no tenant scope; register
+DR-43); the application role never deletes from them. Two `SECURITY DEFINER`
+functions return scope ids only: `app_resolve_trusted_device(token_hash)` and
+`app_trusted_device_scope(id)`.
+
 ### Membership
 Purpose: links a user to an organisation and optionally a location, with a role.
 Fields: `id`, `user_id`, `organisation_id`, `location_id` (nullable = whole organisation), `role_id`, `status`, `invited_by`, `invited_at`,
@@ -164,6 +179,15 @@ Session: `id` (stored as a hash of the opaque cookie value), `user_id`,
 OneTimeToken: `id`, `user_id` or `email`, `purpose`
 (`password_reset|email_verification|invitation`), `token_hash`, `expires_at`,
 `consumed_at`. Single use; stored **hashed** only.
+
+**Built in block B05:** `session.id` is a UUID and the cookie value is stored
+only as a SHA-256 hash in `token_hash` (so a session can be listed and revoked
+by id without exposing anything; DR-43); `csrf_token_hash` replaces
+`csrf_secret_hash`; `revoked_reason` records why
+(`logout|rotated|revoked|password_changed|password_reset|pin_switch|device_untrusted`).
+CHECKs: at most 30 days, idle expiry never past the absolute expiry, a PIN
+session always on a trusted device. `one_time_token.user_id` is NOT NULL;
+consuming is one atomic UPDATE (of two simultaneous uses exactly one wins).
 
 ### Service (week service)
 Purpose: a block in which guests may arrive.
@@ -327,6 +351,10 @@ Fields: `id`, `organisation_id`, `location_id` (nullable), `actor_type`
 `entity_type`, `entity_id`, `before_json`, `after_json`, `reason`,
 `correlation_id`, `request_id`.
 Append-only: no UPDATE/DELETE for application roles; partitioned per month.
+**Minimal table since block B05** (register DR-31): the fields above with row-level
+security on `organisation_id`, not yet partitioned; block B07 adds
+partitioning, search, immutability tests and retention. Events without an
+organisation go to `platform_audit_event` (insert-only for the application).
 Retention: 60 months, like the guest data it describes (decision B9); guest data in
 `before/after` is pseudonymised after a deletion request or anonymisation.
 

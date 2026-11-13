@@ -3,19 +3,25 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { NoMembershipLookup } from '../authorization/membership-lookup';
+import { sha256 } from '../identity/secrets';
 import {
   ACCESS_RULE,
   type AccessDecision,
   type AccessRule,
   DenyAllPermissionChecker,
+  type DevicePrincipal,
+  type DeviceResolver,
   type IdentityResolver,
-  NoSessionIdentityResolver,
   type PermissionChecker,
+  type SessionPrincipal,
 } from './access';
 import { AccessGuard } from './access.guard';
 import { requestContextOf } from './request-context';
 
-// The order of the AccessGuard (block B04): rule → identity → ids → scope and
+// The order of the AccessGuard (blocks B04, B05): rule → device or identity →
+// CSRF on mutations → session rules (password only, step-up) or ids, scope and
 // permission → Idempotency-Key → request context. Each step fails closed.
 
 const ORG = '0192f0a0-0000-7000-8000-00000000000a';
@@ -46,15 +52,52 @@ function contextFor(
   return { ctx, req };
 }
 
+// B04's cases use a cookie-less test identity (csrfExempt, as test/support does).
 const user = (userId: string | null): IdentityResolver => ({
-  resolve: () => Promise.resolve(userId ? { userId } : null),
+  resolve: () => Promise.resolve(userId ? { userId, csrfExempt: true } : null),
 });
 const decides = (decision: AccessDecision) =>
   ({ decide: vi.fn(() => Promise.resolve(decision)) }) as PermissionChecker & {
     decide: ReturnType<typeof vi.fn>;
   };
-const guard = (identities: IdentityResolver, permissions: PermissionChecker) =>
-  new AccessGuard(new Reflector(), identities, permissions);
+const NOW = new Date('2026-11-13T12:00:00Z');
+class FixedClock extends Clock {
+  constructor(private readonly at: Date = NOW) {
+    super();
+  }
+  now(): Date {
+    return this.at;
+  }
+}
+const noDevice: DeviceResolver = { resolve: () => Promise.resolve(null) };
+const guard = (
+  identities: IdentityResolver,
+  permissions: PermissionChecker,
+  devices: DeviceResolver = noDevice,
+  clock: Clock = new FixedClock(),
+) => new AccessGuard(new Reflector(), identities, permissions, devices, clock);
+
+const CSRF = 'csrf-token-of-the-session';
+function session(overrides: Partial<SessionPrincipal> = {}): SessionPrincipal {
+  return {
+    id: 's1',
+    userId: 'u',
+    authMethod: 'password',
+    activeOrganisationId: null,
+    activeLocationId: null,
+    trustedDeviceId: null,
+    stepUpAt: null,
+    csrfTokenHash: sha256(CSRF),
+    idleExpiresAt: new Date('2026-11-20T12:00:00Z'),
+    absoluteExpiresAt: new Date('2026-12-13T12:00:00Z'),
+    ...overrides,
+  };
+}
+/** A production-shaped identity: a session, no CSRF exemption. */
+const signedIn = (overrides: Partial<SessionPrincipal> = {}): IdentityResolver => ({
+  resolve: () => Promise.resolve({ userId: 'u', session: session(overrides) }),
+});
+const SESSION: AccessRule = { kind: 'session' };
 
 const READ: AccessRule = { kind: 'permission', permission: 'location.read' };
 const MANAGE: AccessRule = { kind: 'permission', permission: 'location.manage' };
@@ -146,8 +189,87 @@ describe('AccessGuard (block B04)', () => {
     await expect(g.canActivate(ctx)).rejects.toThrow(/built once/);
   });
 
-  it('production seams: nobody is signed in, and nothing is in scope', async () => {
-    await expect(new NoSessionIdentityResolver().resolve()).resolves.toBeNull();
+  it('production seams until block B06: nothing is in scope and nobody has a membership', async () => {
     await expect(new DenyAllPermissionChecker().decide()).resolves.toBe('out_of_scope');
+    await expect(new NoMembershipLookup().hasLocationAccess()).resolves.toBe(false);
+    await expect(new NoMembershipLookup().staffAtLocation()).resolves.toEqual([]);
+  });
+});
+
+describe('AccessGuard (block B05)', () => {
+  it('a session route needs a session: 401 without one, and for a sessionless test identity', async () => {
+    const { ctx } = contextFor({}, SESSION);
+    expect(await failure(guard(user(null), decides('granted')).canActivate(ctx))).toMatchObject({ status: 401 });
+    const { ctx: again } = contextFor({}, SESSION);
+    expect(await failure(guard(user('u'), decides('granted')).canActivate(again))).toMatchObject({ status: 401 });
+    const { ctx: ok } = contextFor({}, SESSION);
+    await expect(guard(signedIn(), decides('granted')).canActivate(ok)).resolves.toBe(true);
+  });
+
+  it('refuses a state-changing request without the session’s CSRF token (acceptance 7)', async () => {
+    for (const headers of [{}, { 'X-CSRF-Token': 'wrong' }, { 'X-CSRF-Token': '' }] as Record<string, string>[]) {
+      for (const rule of [SESSION, MANAGE]) {
+        const { ctx } = contextFor({ method: 'POST', params: { orgId: ORG }, headers }, rule);
+        expect(await failure(guard(signedIn(), decides('granted')).canActivate(ctx))).toMatchObject({
+          status: 403,
+          code: 'CSRF_INVALID',
+        });
+      }
+    }
+    const { ctx } = contextFor({ method: 'POST', headers: { 'X-CSRF-Token': CSRF } }, SESSION);
+    await expect(guard(signedIn(), decides('granted')).canActivate(ctx)).resolves.toBe(true);
+    // Reads need no token.
+    const { ctx: read } = contextFor({ method: 'GET' }, SESSION);
+    await expect(guard(signedIn(), decides('granted')).canActivate(read)).resolves.toBe(true);
+  });
+
+  it('a step-up holds for 10 minutes, then the sensitive action is refused again (acceptance 5)', async () => {
+    const rule: AccessRule = { kind: 'session', stepUp: true };
+    const cases: [Date | null, boolean][] = [
+      [null, false],
+      [new Date(NOW.getTime() - 9 * 60_000), true],
+      [new Date(NOW.getTime() - 10 * 60_000), false],
+    ];
+    for (const [stepUpAt, allowed] of cases) {
+      const { ctx } = contextFor({}, rule);
+      const result = guard(signedIn({ stepUpAt, authMethod: 'pin' }), decides('granted')).canActivate(ctx);
+      if (allowed) await expect(result).resolves.toBe(true);
+      else expect(await failure(result)).toMatchObject({ status: 403, code: 'STEP_UP_REQUIRED' });
+    }
+  });
+
+  it('a permission route that asks for step-up checks it after scope (out of scope stays 404)', async () => {
+    const rule: AccessRule = { kind: 'permission', permission: 'device.trust', stepUp: true };
+    const { ctx } = contextFor({ params: { orgId: ORG } }, rule);
+    expect(await failure(guard(signedIn(), decides('out_of_scope')).canActivate(ctx))).toMatchObject({ status: 404 });
+    const { ctx: inScope } = contextFor({ params: { orgId: ORG } }, rule);
+    expect(await failure(guard(signedIn(), decides('granted')).canActivate(inScope))).toMatchObject({
+      code: 'STEP_UP_REQUIRED',
+    });
+  });
+
+  it('refuses a PIN session where a password session is required', async () => {
+    const rule: AccessRule = { kind: 'session', passwordOnly: true };
+    const { ctx } = contextFor({}, rule);
+    expect(await failure(guard(signedIn({ authMethod: 'pin' }), decides('granted')).canActivate(ctx))).toMatchObject({
+      status: 403,
+      code: 'PASSWORD_SESSION_REQUIRED',
+    });
+  });
+
+  it('a trusted-device route needs the device cookie and never asks for a user', async () => {
+    const identities = { resolve: vi.fn() };
+    const rule: AccessRule = { kind: 'trusted_device' };
+    const { ctx } = contextFor({ method: 'POST' }, rule);
+    expect(await failure(guard(identities, decides('granted')).canActivate(ctx))).toMatchObject({
+      status: 401,
+      code: 'DEVICE_NOT_TRUSTED',
+    });
+    const device: DevicePrincipal = { deviceId: 'd', organisationId: ORG, locationId: LOC };
+    const { ctx: ok } = contextFor({ method: 'POST' }, rule);
+    await expect(
+      guard(identities, decides('granted'), { resolve: () => Promise.resolve(device) }).canActivate(ok),
+    ).resolves.toBe(true);
+    expect(identities.resolve).not.toHaveBeenCalled();
   });
 });

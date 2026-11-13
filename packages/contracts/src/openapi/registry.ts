@@ -1,5 +1,25 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import {
+  ChangePasswordRequest,
+  CSRF_COOKIE,
+  CSRF_HEADER,
+  DEVICE_COOKIE,
+  DeviceStaffList,
+  ForgotPasswordRequest,
+  LoginRequest,
+  Me,
+  PinSwitchRequest,
+  ResetPasswordRequest,
+  SESSION_COOKIE,
+  SessionList,
+  SessionResponse,
+  SetPinRequest,
+  StepUpRequest,
+  TrustDeviceRequest,
+  TrustedDevice,
+  VerifyEmailRequest,
+} from '../auth/auth.ts';
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
@@ -149,7 +169,263 @@ export function buildRegistry(): OpenAPIRegistry {
     responses: { 200: withRequestId('Updated', 'Location'), ...writeErrors },
   });
 
+  registerAuth(registry);
   return registry;
+}
+
+/**
+ * Staff identity (block B05; docs/security/AUTHENTICATION.md). Auth routes do
+ * not take an Idempotency-Key (register DR-42): each is naturally idempotent
+ * or single-use, and replaying a stored answer would hand out a session.
+ */
+function registerAuth(registry: OpenAPIRegistry): void {
+  const schemas = {
+    LoginRequest,
+    StepUpRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    ChangePasswordRequest,
+    VerifyEmailRequest,
+    SetPinRequest,
+    TrustDeviceRequest,
+    PinSwitchRequest,
+    SessionResponse,
+    SessionList,
+    TrustedDevice,
+    DeviceStaffList,
+    Me,
+  };
+  for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
+  registry.registerComponent('securitySchemes', 'session', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: SESSION_COOKIE,
+    description: `Opaque session cookie (HttpOnly, Secure, SameSite=Lax). State-changing requests also send ${CSRF_HEADER}.`,
+  });
+  registry.registerComponent('securitySchemes', 'trustedDevice', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: DEVICE_COOKIE,
+    description: 'Long-lived cookie of a device trusted for PIN switching at one location.',
+  });
+  registry.registerComponent('parameters', 'CsrfToken', {
+    name: CSRF_HEADER,
+    in: 'header',
+    required: true,
+    description:
+      'CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it.',
+    schema: { type: 'string' },
+  });
+
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const noContent = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+  });
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const csrf = { $ref: '#/components/parameters/CsrfToken' };
+  const session = [{ session: [] }];
+  const signedIn = { 401: err('No valid session (UNAUTHENTICATED)') };
+  const mutation = { ...signedIn, 403: err('CSRF_INVALID') };
+  const sensitive = { ...signedIn, 403: err('CSRF_INVALID or STEP_UP_REQUIRED') };
+  const invalid = { 422: err('Body fails validation (VALIDATION_FAILED, with details)') };
+  const limited = { 429: err('Too many attempts (RATE_LIMITED)') };
+  const sessionOpened = withRequestId(
+    `Session opened or rotated; Set-Cookie ${SESSION_COOKIE} (HttpOnly) and ${CSRF_COOKIE}`,
+    'SessionResponse',
+  );
+
+  const paths: Parameters<OpenAPIRegistry['registerPath']>[0][] = [
+    {
+      method: 'post',
+      path: '/auth/login',
+      operationId: 'login',
+      summary: 'Sign in with email and password',
+      request: { body: body('LoginRequest') },
+      responses: {
+        200: sessionOpened,
+        401: err('Unknown address, wrong password, locked or unverified account — one answer (INVALID_CREDENTIALS)'),
+        ...invalid,
+        ...limited,
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/logout',
+      operationId: 'logout',
+      summary: 'Sign out: the session is revoked server-side',
+      security: session,
+      parameters: [csrf] as never,
+      responses: { 204: noContent('Signed out'), ...mutation },
+    },
+    {
+      method: 'get',
+      path: '/me',
+      operationId: 'getMe',
+      summary: 'The signed-in user and the current session (memberships and permissions: block B06)',
+      security: session,
+      responses: { 200: withRequestId('Profile and session', 'Me'), ...signedIn },
+    },
+    {
+      method: 'get',
+      path: '/auth/sessions',
+      operationId: 'listSessions',
+      summary: 'The user’s active sessions',
+      security: session,
+      responses: { 200: withRequestId('Active sessions', 'SessionList'), ...signedIn },
+    },
+    {
+      method: 'delete',
+      path: '/auth/sessions',
+      operationId: 'revokeOtherSessions',
+      summary: 'Revoke all of the user’s sessions except the current one',
+      security: session,
+      parameters: [csrf] as never,
+      responses: { 204: noContent('Revoked'), ...mutation },
+    },
+    {
+      method: 'delete',
+      path: '/auth/sessions/{sessionId}',
+      operationId: 'revokeSession',
+      summary: 'Revoke one of the user’s own sessions',
+      security: session,
+      parameters: [
+        csrf,
+        { name: 'sessionId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+      ] as never,
+      responses: { 204: noContent('Revoked'), ...mutation, 404: err('Not one of the user’s sessions (NOT_FOUND)') },
+    },
+    {
+      method: 'post',
+      path: '/auth/step-up',
+      operationId: 'stepUp',
+      summary: 'Confirm the password again; sensitive actions are allowed for 10 minutes (session rotates)',
+      security: session,
+      parameters: [csrf] as never,
+      request: { body: body('StepUpRequest') },
+      responses: { 200: sessionOpened, ...mutation, ...invalid, ...limited },
+    },
+    {
+      method: 'post',
+      path: '/auth/password/forgot',
+      operationId: 'forgotPassword',
+      summary: 'Request a password-reset link; the answer is the same for known and unknown addresses',
+      request: { body: body('ForgotPasswordRequest') },
+      responses: { 202: noContent('Accepted'), ...invalid, ...limited },
+    },
+    {
+      method: 'post',
+      path: '/auth/password/reset',
+      operationId: 'resetPassword',
+      summary: 'Set a new password with a single-use link (30 minutes); revokes every session of the user',
+      request: { body: body('ResetPasswordRequest') },
+      responses: {
+        204: noContent('Password reset; sign in again'),
+        400: err('Unknown, used or expired link (TOKEN_INVALID)'),
+        422: err('VALIDATION_FAILED or PASSWORD_POLICY'),
+        ...limited,
+      },
+    },
+    {
+      method: 'put',
+      path: '/auth/password',
+      operationId: 'changePassword',
+      summary: 'Change the password (step-up); revokes every session and opens a new one',
+      security: session,
+      parameters: [csrf] as never,
+      request: { body: body('ChangePasswordRequest') },
+      responses: { 200: sessionOpened, ...sensitive, 422: err('VALIDATION_FAILED or PASSWORD_POLICY') },
+    },
+    {
+      method: 'post',
+      path: '/auth/email/verify',
+      operationId: 'verifyEmail',
+      summary: 'Confirm an email address with a single-use link',
+      request: { body: body('VerifyEmailRequest') },
+      responses: { 204: noContent('Confirmed'), 400: err('TOKEN_INVALID'), ...invalid },
+    },
+    {
+      method: 'put',
+      path: '/auth/pin',
+      operationId: 'setPin',
+      summary: 'Set or change the personal six-digit PIN (password session only)',
+      security: session,
+      parameters: [csrf] as never,
+      request: { body: body('SetPinRequest') },
+      responses: {
+        204: noContent('PIN set'),
+        ...signedIn,
+        403: err('CSRF_INVALID or PASSWORD_SESSION_REQUIRED'),
+        ...invalid,
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/devices',
+      operationId: 'trustDevice',
+      summary: 'Trust this device for PIN switching at a location (permission device.trust, step-up)',
+      security: session,
+      parameters: [csrf] as never,
+      request: { body: body('TrustDeviceRequest') },
+      responses: {
+        201: withRequestId(`Trusted; Set-Cookie ${DEVICE_COOKIE}`, 'TrustedDevice'),
+        ...signedIn,
+        403: err('CSRF_INVALID, STEP_UP_REQUIRED or FORBIDDEN'),
+        404: err('Organisation or location outside the caller’s scope, or unknown (NOT_FOUND)'),
+        ...invalid,
+      },
+    },
+    {
+      method: 'delete',
+      path: '/auth/devices/{deviceId}',
+      operationId: 'untrustDevice',
+      summary: 'Revoke a device’s trust and end its PIN sessions (permission device.trust, step-up)',
+      security: session,
+      parameters: [
+        csrf,
+        { name: 'deviceId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+      ] as never,
+      responses: {
+        204: noContent('Untrusted'),
+        ...signedIn,
+        403: err('CSRF_INVALID, STEP_UP_REQUIRED or FORBIDDEN'),
+        404: err('Unknown device, or outside the caller’s scope (NOT_FOUND)'),
+      },
+    },
+    {
+      method: 'get',
+      path: '/auth/devices/{deviceId}/staff',
+      operationId: 'listDeviceStaff',
+      summary: 'People who may switch to themselves with a PIN on this trusted device',
+      security: [{ trustedDevice: [] }],
+      parameters: [
+        { name: 'deviceId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+      ] as never,
+      responses: {
+        200: withRequestId('Staff of the device’s location with a PIN', 'DeviceStaffList'),
+        401: err('No trusted-device cookie, or the device is no longer trusted (DEVICE_NOT_TRUSTED)'),
+        404: err('Not this device (NOT_FOUND)'),
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/pin-switch',
+      operationId: 'pinSwitch',
+      summary: 'Switch user with a PIN on a trusted device; ends the previous session on the device',
+      security: [{ trustedDevice: [] }],
+      request: { body: body('PinSwitchRequest') },
+      responses: {
+        200: sessionOpened,
+        401: err('DEVICE_NOT_TRUSTED, or a wrong PIN / no access (PIN_INVALID)'),
+        403: err(
+          'Five wrong PINs: PIN switching disabled on this device until a password sign-in (PIN_SWITCH_DISABLED)',
+        ),
+        ...invalid,
+        ...limited,
+      },
+    },
+  ];
+  for (const path of paths) registry.registerPath({ tags: ['auth'], ...path });
 }
 
 export function buildOpenApiDocument(version: string): ReturnType<OpenApiGeneratorV31['generateDocument']> {

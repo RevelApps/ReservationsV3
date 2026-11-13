@@ -80,6 +80,16 @@ table with tenant-wide data has `organisation_id NOT NULL`. Tables with
 neither (identity only) are named explicitly; a new table without scope
 requires a decision in review.
 
+**Global tables (block B05; register DR-43).** A user may belong to several
+organisations and signs in before any tenant is chosen, so the identity tables
+are global: `user_`, `password_credential`, `staff_pin`, `session`,
+`one_time_token`, `pin_failure`, `auth_attempt`, plus `email_outbox` and
+`platform_audit_event`. They carry no tenant scope and no tenant policy; the
+application role cannot delete from them and the audit and outbox tables are
+insert-only. `scripts/check_tenancy.py` and the schema test list them exactly,
+so a new unscoped table fails until it is reviewed. `trusted_device` and
+`audit_event` are tenant tables with row-level security.
+
 ## Enforcing isolation (not "remembering" it)
 
 1. **Request context.** Every request carries an authenticated `userId`, an

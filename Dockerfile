@@ -34,13 +34,17 @@ RUN npm run build:packages \
 
 # ---------------------------------------------------------------- production dependencies
 # --omit=optional also drops typescript, which the lockfile marks devOptional
-# (an optional peer of i18next in the web app).
+# (an optional peer of i18next in the web app). The api keeps its optional
+# dependencies: @node-rs/argon2 (block B05) ships its native binary as an
+# optional package per platform, so the api removes typescript explicitly.
 # npm nests a package under a workspace (apps/api/node_modules, ...) when the
 # root already holds another version; those folders are copied too, so a
 # nested runtime dependency cannot go missing from the image (block B03).
 # mkdir keeps the COPY valid when nothing is nested.
 FROM manifests AS api-deps
-RUN npm ci --omit=dev --omit=optional --ignore-scripts -w @guestit/api \
+RUN npm ci --omit=dev --ignore-scripts -w @guestit/api \
+ && rm -rf node_modules/typescript node_modules/.bin/tsc node_modules/.bin/tsserver \
+ && node -e "require('@node-rs/argon2')" \
  && mkdir -p apps/api/node_modules packages/contracts/node_modules packages/observability/node_modules
 
 FROM manifests AS worker-deps
