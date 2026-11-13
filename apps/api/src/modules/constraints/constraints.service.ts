@@ -117,7 +117,8 @@ export function candidateOf(loaded: LoadedWorld, request: SeatingRequest): Candi
   };
 }
 
-async function loadWorld(
+/** Reads the engine's input inside the caller's transaction (the capacity service reads it under its lock). */
+export async function loadWorld(
   trx: Transaction<DB>,
   scope: TenantContext,
   date: string,
@@ -155,6 +156,7 @@ async function loadWorld(
         onlineBookable: zone.onlineBookable,
         archived: zone.archived,
         sortOrder: zone.sortOrder,
+        overbookPct: zone.overbookPct,
       })),
       tables: tables.map((table) => ({
         id: table.id,

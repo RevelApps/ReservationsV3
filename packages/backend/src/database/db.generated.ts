@@ -23,6 +23,17 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface ArrivalWindow {
+  end_time: string;
+  id: Generated<string>;
+  location_id: string;
+  max_guests: number;
+  organisation_id: string;
+  position: number;
+  start_time: string;
+  weekday: number;
+}
+
 export interface AuditEvent {
   action: string;
   actor_id: string | null;
@@ -48,6 +59,35 @@ export interface AuthAttempt {
   succeeded: boolean;
   trusted_device_id: string | null;
   user_id: string | null;
+}
+
+export interface CapacityHold {
+  business_date: Timestamp;
+  channel: string;
+  combination_id: string | null;
+  consumed_at: Timestamp | null;
+  consumed_by_reservation_id: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  duration_min: number;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  party_size: number;
+  released_at: Timestamp | null;
+  service_id: string | null;
+  start_at: Timestamp;
+  table_id: string | null;
+  widget_session_id: string | null;
+  zone_id: string;
+}
+
+export interface CapacityLock {
+  location_id: string;
+  organisation_id: string;
+  service_day: Timestamp;
+  service_ref: string;
 }
 
 export interface CombinationTable {
@@ -189,6 +229,19 @@ export interface Location {
   version: Generated<number>;
 }
 
+export interface LocationCapacitySettings {
+  arrival_max_per_slot: number | null;
+  arrival_slot_minutes: Generated<number>;
+  created_at: Generated<Timestamp>;
+  hold_minutes: Generated<number>;
+  location_id: string;
+  organisation_id: string;
+  overbooking_enabled: Generated<boolean>;
+  service_cap: number | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface LocationServiceSettings {
   auto_checkout_minutes: Generated<number>;
   default_stay_minutes: Generated<number>;
@@ -283,6 +336,26 @@ export interface PlatformMembership {
   revoked_by: string | null;
   role_id: string;
   user_id: string;
+}
+
+export interface Reservation {
+  booking_status: Generated<string>;
+  business_date: Timestamp;
+  cancelled_at: Timestamp | null;
+  channel: string;
+  created_at: Generated<Timestamp>;
+  duration_min: number;
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  party_size: number;
+  request_id: string | null;
+  source: string;
+  start_at: Timestamp;
+  time_zone: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+  zone_id: string;
 }
 
 export interface Role {
@@ -410,6 +483,25 @@ export interface StayPartyRule {
   party_size: number;
 }
 
+export interface TableAssignment {
+  active: Generated<boolean>;
+  combination_id: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  deactivated_at: Timestamp | null;
+  ends_at: Timestamp;
+  id: Generated<string>;
+  location_id: string;
+  locked: Generated<boolean>;
+  organisation_id: string;
+  origin: string;
+  reservation_id: string;
+  starts_at: Timestamp;
+  state: Generated<string>;
+  table_id: string | null;
+  turn_minutes: number;
+}
+
 export interface TableBlock {
   created_at: Generated<Timestamp>;
   created_by: string | null;
@@ -439,6 +531,14 @@ export interface TableCombination {
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   zone_id: string;
+}
+
+export interface TableOccupancy {
+  assignment_id: string;
+  location_id: string;
+  occupied: string;
+  organisation_id: string;
+  table_id: string;
 }
 
 export interface TrustedDevice {
@@ -489,8 +589,11 @@ export interface Zone {
 }
 
 export interface DB {
+  arrival_window: ArrivalWindow;
   audit_event: AuditEvent;
   auth_attempt: AuthAttempt;
+  capacity_hold: CapacityHold;
+  capacity_lock: CapacityLock;
   combination_table: CombinationTable;
   consent_event: ConsentEvent;
   email_outbox: EmailOutbox;
@@ -499,6 +602,7 @@ export interface DB {
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   location: Location;
+  location_capacity_settings: LocationCapacitySettings;
   location_service_settings: LocationServiceSettings;
   membership: Membership;
   one_time_token: OneTimeToken;
@@ -508,6 +612,7 @@ export interface DB {
   pin_failure: PinFailure;
   platform_audit_event: PlatformAuditEvent;
   platform_membership: PlatformMembership;
+  reservation: Reservation;
   role: Role;
   role_permission: RolePermission;
   service: Service;
@@ -518,8 +623,10 @@ export interface DB {
   staff_pin: StaffPin;
   stay_custom_rule: StayCustomRule;
   stay_party_rule: StayPartyRule;
+  table_assignment: TableAssignment;
   table_block: TableBlock;
   table_combination: TableCombination;
+  table_occupancy: TableOccupancy;
   trusted_device: TrustedDevice;
   user_: User;
   zone: Zone;

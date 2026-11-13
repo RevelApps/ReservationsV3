@@ -6,6 +6,21 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B12 — capacity, concurrency and holds: the service limit (own,
+  unlimited, or the location's limit for `inherit` services), arrival pacing
+  per slot or per weekday window, and zone capacity with and without a table
+  (the overbooking margin only for bookings without a table, behind a master
+  switch) are now part of the one constraint engine. Every capacity write
+  locks the services its stay touches in a fixed order, reads the live
+  bookings under that lock and lets a database exclusion constraint on each
+  physical table have the last word; requests and live holds count. Holds of
+  10 minutes by default (`POST/DELETE /holds`), consumed in the same
+  transaction as the reservation, stop counting when they expire; a job
+  records the release every minute. New per-location capacity settings
+  (`GET/PUT /capacity-settings`), all limits off by default. The reservation
+  core and table assignments exist in the database; block B13 adds the
+  reservation API. Proven with real parallel transactions; the full check
+  p95 19.8 ms (budget 50 ms) (registers DR-04, DR-21, DR-60, DR-61).
 - Block B11 — the constraint engine: one deterministic answer to which
   tables and combinations are valid for a reservation, with the reasons for
   every seat it discards. It covers seats, minimum party (hard online, a

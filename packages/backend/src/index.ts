@@ -18,4 +18,5 @@ export * from './email/delivery.ts';
 export * from './audit/maintenance.ts';
 export * from './guests/retention.ts';
 export * from './services/auto-checkout.ts';
+export * from './capacity/hold-expiry.ts';
 export * from './time/time.ts';

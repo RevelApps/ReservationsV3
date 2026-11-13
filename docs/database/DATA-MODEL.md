@@ -328,14 +328,60 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   under a race; a combination occupies each of its tables (block B12).
 - Lifecycle: cancelling is a status, not a delete. A request (`request`) counts
   toward capacity and caps (decision B14). Retention: see below.
+- **Built in block B12 (the capacity core, register DR-60):** `id`,
+  `organisation_id`, `location_id`, `start_at`, `business_date`, `time_zone`,
+  `duration_min`, `party_size`, `zone_id` (always filled: the zone of the
+  table, or the zone booked without a table), `booking_status`, `channel`,
+  `source`, `request_id` (unique per location), `version`, `created_at`,
+  `updated_at`, `cancelled_at` (CHECK: filled exactly when cancelled). Block
+  B13 adds the remaining fields. The seat is not a column: it is the active
+  TableAssignment. The application role cannot delete reservations.
 
-### CapacityHold (T11)
-Fields: `id`, `location_id`, `business_date`, `service_id`, `start_at`,
-`party_size`, `zone_id`, `table_id` or `combination_id` (nullable), `channel`,
-`created_by_session` or `widget_session_id`, `expires_at`,
-`consumed_by_reservation_id`, `released_at`. Claimed and released inside the
-capacity transaction; expired holds are released by a job. Durations and release
-rules: register DR-04.
+### TableAssignment / TableOccupancy (block B12; ADR 0004)
+TableAssignment: `id`, `organisation_id`, `location_id`, `reservation_id`,
+`table_id` XOR `combination_id`, `state` (`provisional|final`), `locked`,
+`origin` (`staff|engine|optimizer|import|pos`), `active`, `starts_at`,
+`ends_at` (the stay), `turn_minutes`, `created_by`, `created_at`,
+`deactivated_at` (CHECK: filled exactly when inactive). At most one active
+assignment per reservation (unique partial index). Never deleted by the
+application; a change deactivates the old row.
+
+TableOccupancy: `(assignment_id, table_id)` with `organisation_id`,
+`location_id` and `occupied` (`tstzrange [start, end + turn time)`). One row
+per physical table of an active assignment: a combination writes one row per
+member table. The exclusion constraint `table_occupancy_no_overlap_excl`
+(`table_id WITH =, occupied WITH &&`) makes double occupancy of a table
+impossible, also under a race (CAP-003; register DR-61). Rows are removed when
+the assignment is deactivated. Only `AssignmentService`
+(`apps/api/src/modules/assignments/`) writes either table; a unit test scans
+the code for other writers.
+
+### CapacityLock (block B12; ADR 0003)
+`(location_id, service_day, service_ref)` with `organisation_id`. One row per
+operational service and service day, created on first use and locked
+`FOR UPDATE` by every capacity write, in a fixed order. `service_ref` is the
+nil UUID for an override outside every service (register DR-61).
+
+### LocationCapacitySettings / ArrivalWindow (block B12; register DR-60)
+LocationCapacitySettings, one row per location (absent = defaults):
+`service_cap` (the limit of services with capacity `inherit`; null = none),
+`arrival_slot_minutes` (5, 10, 15, 20, 30 or 60; default 15),
+`arrival_max_per_slot` (null = no pacing), `overbooking_enabled` (the master
+switch of CAP-004; default off), `hold_minutes` (1–60; default 10), `version`,
+`created_at`, `updated_at`. ArrivalWindow: `weekday` (1–7), `start_time`,
+`end_time` (both inclusive), `max_guests`, `position`; windows of one weekday
+do not overlap. A window wins over the fixed slot.
+
+### CapacityHold (T11; block B12)
+Fields: `id`, `organisation_id`, `location_id`, `business_date`, `service_id`,
+`start_at`, `duration_min`, `party_size`, `zone_id`, `table_id` or
+`combination_id` (nullable), `channel`, `created_by` (staff user) or
+`widget_session_id`, `expires_at`, `consumed_by_reservation_id`,
+`consumed_at`, `released_at`, `created_at`. Created and consumed inside the
+capacity transaction. A hold counts until it expires, is released or is
+consumed; it stops counting at `expires_at`, before the job
+`capacity.hold-expiry` records `released_at = expires_at` (register DR-04,
+resolved in DR-60). The application role cannot delete holds.
 
 ### Guest
 Fields (block B08): `id`, `organisation_id`, `name`, `name_key` (generated,

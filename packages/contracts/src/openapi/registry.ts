@@ -21,6 +21,7 @@ import {
   TrustedDevice,
   VerifyEmailRequest,
 } from '../auth/auth.ts';
+import { CapacitySettings, CreateHoldRequest, Hold, UpdateCapacitySettingsRequest } from '../capacity/capacity.ts';
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
@@ -238,6 +239,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerGuests(registry);
   registerServices(registry);
   registerFloor(registry);
+  registerCapacity(registry);
   return registry;
 }
 
@@ -1186,5 +1188,93 @@ function registerFloor(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: FloorQuery },
     responses: { 200: withRequestId('The floor', 'Floor'), ...read, 422: err('VALIDATION_FAILED') },
+  });
+}
+
+function registerCapacity(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    CapacitySettings,
+    UpdateCapacitySettingsRequest,
+    CreateHoldRequest,
+    Hold,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'HoldId', {
+    name: 'holdId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without the permission) or CSRF_INVALID'),
+    422: err('VALIDATION_FAILED, with details; nonexistent-local-time; ambiguous-local-time (with options)'),
+  };
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/capacity-settings`,
+    operationId: 'getCapacitySettings',
+    tags: ['capacity'],
+    summary: 'The location’s capacity settings (capacity.modify); version 0 while the defaults apply (all limits off).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The settings', 'CapacitySettings'), ...read },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/capacity-settings`,
+    operationId: 'updateCapacitySettings',
+    tags: ['capacity'],
+    summary:
+      'Replace the capacity settings (capacity.modify; version required): service limit for inherit, arrival ' +
+      'pacing and windows, overbooking master switch, hold length. Never moves a reservation.',
+    security,
+    parameters: change(),
+    request: { body: body('UpdateCapacitySettingsRequest') },
+    responses: { 200: withRequestId('Updated', 'CapacitySettings'), ...write, 409: err('STALE_VERSION') },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/holds`,
+    operationId: 'createHold',
+    tags: ['capacity'],
+    summary:
+      'Hold capacity for a party while a booking is completed (reservation.create; T11). The full capacity check ' +
+      'runs under the capacity lock; the hold counts until it is consumed, released or expires.',
+    security,
+    parameters: change(),
+    request: { body: body('CreateHoldRequest') },
+    responses: {
+      201: withRequestId('Held', 'Hold'),
+      ...write,
+      409: err('CAPACITY_CHANGED: the capacity is no longer there (details name the rule)'),
+    },
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: `${base}/holds/{holdId}`,
+    operationId: 'releaseHold',
+    tags: ['capacity'],
+    summary: 'Release a hold (reservation.create); releasing an expired or released hold succeeds as well.',
+    security,
+    parameters: change('HoldId'),
+    responses: {
+      204: { description: 'Released', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+      409: err('HOLD_CONSUMED: the hold already became a reservation'),
+    },
   });
 }

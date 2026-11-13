@@ -2,13 +2,13 @@
 // Run: node --test "scripts/tests/*.test.mjs"   (part of npm run test:scripts)
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { classify, isGreen, parseBlockStatuses, suiteRequirements } from '../suite-activation.mjs';
-import { VITEST_SUITES, fileInSuite } from '../vitest-suites.mjs';
+import { VITEST_SUITES } from '../vitest-suites.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const ACTIVATION = JSON.parse(readFileSync(join(ROOT, 'scripts/test-suite-activation.json'), 'utf8'));
@@ -69,29 +69,19 @@ test('every CI suite has an activation entry', () => {
   ]);
 });
 
-// The runner tests need a suite that has no test files yet. Which suites are
-// still empty changes as blocks deliver tests, so it is looked up, not fixed.
-function workspaceDirs() {
-  const { workspaces } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  return workspaces.map((w) => join(ROOT, w));
-}
-
-function hasFiles(dir, suite) {
-  for (const entry of readdirSync(dir)) {
-    if (['node_modules', 'dist', 'build', 'coverage', 'test-results', 'playwright-report'].includes(entry)) continue;
-    if (entry.startsWith('.')) continue;
-    const path = join(dir, entry);
-    if (statSync(path).isDirectory() ? hasFiles(path, suite) : fileInSuite(entry, suite)) return true;
-  }
-  return false;
+// The runner tests need a suite without test files. Since block B12 every
+// suite has tests, so the runner looks at a fixture repository with one empty
+// workspace (SUITE_WORKSPACES_ROOT); every suite is empty there.
+function fixtureRoot() {
+  const dir = mkdtempSync(join(tmpdir(), 'suite-workspaces-'));
+  mkdirSync(join(dir, 'packages', 'empty'), { recursive: true });
+  writeFileSync(join(dir, 'packages', 'empty', 'index.ts'), 'export {};\n');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ private: true, workspaces: ['packages/empty'] }));
+  return dir;
 }
 
 function emptySuite() {
-  const suite = ALL.find((s) => !workspaceDirs().some((dir) => hasFiles(dir, s)));
-  assert.ok(
-    suite,
-    'every suite has test files now: rewrite these runner tests with a fixture workspace instead of an empty suite',
-  );
+  const suite = 'concurrency';
   return { suite, block: ACTIVATION.suites[suite].activatedBy };
 }
 
@@ -105,7 +95,7 @@ function runSuite(suite, rows, statusFile) {
   return spawnSync(process.execPath, [join(ROOT, 'scripts/run-suite.mjs'), suite], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...process.env, SUITE_STATUS_FILE: file },
+    env: { ...process.env, SUITE_STATUS_FILE: file, SUITE_WORKSPACES_ROOT: fixtureRoot() },
   });
 }
 

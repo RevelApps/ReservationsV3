@@ -30,7 +30,20 @@ The rule: **the client looks, the server decides** (PRODUCT-DECISIONS §8).
 | Unique constraint on `(location_id, request_id)` | idempotency |
 | Optimistic locking (`version`) | every `PATCH` |
 | Unique constraint on `(provider, provider_ref)` | webhooks |
-| Hold row with `expires_at`, claimed and released inside the capacity transaction | holds (T11); durations and release rules: register DR-04 |
+| Hold row with `expires_at`, claimed and released inside the capacity transaction | holds (T11); durations and release rules: register DR-04, resolved in DR-60 |
+
+**As built in block B12** (`apps/api/src/modules/capacity/capacity.service.ts`;
+register DR-61): the capacity row is `capacity_lock (location_id, service_day,
+service_ref)`, inserted on first use and locked `FOR UPDATE` one key at a time
+in the order (service day, service id). The lock domain is every service of
+the days d−1, d and d+1 whose arrival interval touches [start, end + turn
+time]; an override outside every service locks every service of those days
+plus the nil key. The live bookings are read only after the lock is held, then
+the one constraint engine decides; the occupancy rows (`table_occupancy`, one
+per physical table) carry the exclusion constraint, and a `23P01` from it is
+answered as `409 CAPACITY_CHANGED`. The concurrency suite
+(`apps/api/test/capacity/capacity.concurrency.test.ts`) races 12–36 real
+transactions per scenario.
 
 ## Idempotency contract
 
@@ -78,5 +91,12 @@ reserved while a guest or staff member completes a booking, the server creates a
 **short-lived hold** with an expiry. Confirmation consumes the hold atomically
 inside the capacity transaction and re-validates everything; expired holds are
 released automatically by a job. Pending requests (status `request`) count toward
-capacity and caps (decision B14). The exact durations and release rules are open
-(register DR-04) and must be approved before block B12 closes.
+capacity and caps (decision B14).
+
+Rules approved for block B12 (register DR-04, resolved in DR-60): a hold lasts
+the location's `holdMinutes` (default 10, 1–60). It counts until it expires,
+is released (`DELETE`) or is consumed. Consuming happens in the same
+transaction as the new reservation, after the full re-validation; a consumed
+hold answers `409 HOLD_CONSUMED`, an expired or released one `409
+HOLD_EXPIRED`. An expired hold stops counting at `expires_at`; the job
+`capacity.hold-expiry` (every minute) only records `released_at = expires_at`.

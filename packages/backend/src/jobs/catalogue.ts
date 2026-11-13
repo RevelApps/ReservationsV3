@@ -93,6 +93,18 @@ export const JOBS = {
     policy: 'stately',
     schedule: '*/5 * * * *',
   }),
+  /**
+   * Hold expiry (block B12; T11; register DR-04): records the release of holds
+   * past their expiry. Expired holds stop counting at once, without this job.
+   */
+  holdExpiry: define({
+    name: 'capacity.hold-expiry',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 10, retryDelayMax: 30, expireInSeconds: 50 },
+    policy: 'stately',
+    schedule: '* * * * *',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

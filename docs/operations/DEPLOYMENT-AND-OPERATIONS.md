@@ -156,7 +156,10 @@ in the database, not as environment variables.
   `guest.retention` 02:45. Every 5 minutes: `services.auto-checkout` (block
   B09). It checks out seated reservations past their planned end plus the
   location's margin, acts on reservations from block B13, and logs only when
-  it checked something out (register DR-54).
+  it checked something out (register DR-54). Every minute:
+  `capacity.hold-expiry` (block B12) records the release of holds past their
+  expiry (an expired hold already stopped counting at its expiry) and logs
+  only when it released something (registers DR-04, DR-60).
 
 ## Runbooks (written in block B26)
 
