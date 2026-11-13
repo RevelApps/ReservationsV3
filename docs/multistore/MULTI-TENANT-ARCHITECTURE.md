@@ -85,7 +85,11 @@ requires a decision in review.
    in review.
 3. **Row Level Security** in PostgreSQL as the second lock: policies on
    `organisation_id` and `location_id`, driven by session variables. A
-   forgotten `WHERE` still leaks nothing.
+   forgotten `WHERE` still leaks nothing. Since block B03 the API sets
+   `app.organisation_id` and `app.location_id` per transaction with
+   `withTenantContext` (`apps/api/src/database/tenant-context.ts`), and
+   policies read them through `app_current_organisation_id()` and
+   `app_current_location_id()` — NULL without a context, so nothing matches.
 4. **Authorize before lookup.** On `/reservations/:id` the scope is determined
    first and the record loaded after; an id from another tenant returns
    **404**, not 403, so existence does not leak (IDOR/BOLA,

@@ -109,11 +109,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Migrate up, down and up again
+      - name: Static migration checks (dbmate only, every migration reversible or marked)
+        run: npm run db:check
+      - name: Migrate up, all the way down, and up again
         run: |
           npm run db:up
-          npm run db:status
-          npm run db:down
+          count=$(ls db/migrations/*.sql | wc -l)
+          for step in $(seq 1 "$count"); do npm run db:down; done
+          npm run db:status | tee status.txt
+          grep -q "Applied: 0" status.txt
           npm run db:up
           npm run db:status
       - name: Fail when the generated Kysely types differ from the migrated schema

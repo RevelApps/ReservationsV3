@@ -35,11 +35,17 @@ RUN npm run build:packages \
 # ---------------------------------------------------------------- production dependencies
 # --omit=optional also drops typescript, which the lockfile marks devOptional
 # (an optional peer of i18next in the web app).
+# npm nests a package under a workspace (apps/api/node_modules, ...) when the
+# root already holds another version; those folders are copied too, so a
+# nested runtime dependency cannot go missing from the image (block B03).
+# mkdir keeps the COPY valid when nothing is nested.
 FROM manifests AS api-deps
-RUN npm ci --omit=dev --omit=optional --ignore-scripts -w @guestit/api
+RUN npm ci --omit=dev --omit=optional --ignore-scripts -w @guestit/api \
+ && mkdir -p apps/api/node_modules packages/contracts/node_modules packages/observability/node_modules
 
 FROM manifests AS worker-deps
-RUN npm ci --omit=dev --omit=optional --ignore-scripts -w @guestit/worker
+RUN npm ci --omit=dev --omit=optional --ignore-scripts -w @guestit/worker \
+ && mkdir -p apps/worker/node_modules packages/contracts/node_modules packages/observability/node_modules
 
 # ---------------------------------------------------------------- api
 FROM ${NODE_IMAGE} AS api
@@ -49,6 +55,9 @@ LABEL org.opencontainers.image.title="guestit-api" org.opencontainers.image.revi
 WORKDIR /app
 COPY --from=api-deps /repo/package.json ./
 COPY --from=api-deps /repo/node_modules node_modules
+COPY --from=api-deps /repo/packages/contracts/node_modules packages/contracts/node_modules
+COPY --from=api-deps /repo/packages/observability/node_modules packages/observability/node_modules
+COPY --from=api-deps /repo/apps/api/node_modules apps/api/node_modules
 COPY --from=build /repo/packages/contracts/package.json packages/contracts/
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist
 COPY --from=build /repo/packages/observability/package.json packages/observability/
@@ -68,6 +77,9 @@ LABEL org.opencontainers.image.title="guestit-worker" org.opencontainers.image.r
 WORKDIR /app
 COPY --from=worker-deps /repo/package.json ./
 COPY --from=worker-deps /repo/node_modules node_modules
+COPY --from=worker-deps /repo/packages/contracts/node_modules packages/contracts/node_modules
+COPY --from=worker-deps /repo/packages/observability/node_modules packages/observability/node_modules
+COPY --from=worker-deps /repo/apps/worker/node_modules apps/worker/node_modules
 COPY --from=build /repo/packages/contracts/package.json packages/contracts/
 COPY --from=build /repo/packages/contracts/dist packages/contracts/dist
 COPY --from=build /repo/packages/observability/package.json packages/observability/

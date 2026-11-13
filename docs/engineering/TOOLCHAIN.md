@@ -32,7 +32,7 @@ effect.
 | API and worker | @nestjs/core, @nestjs/common, @nestjs/platform-express, @nestjs/testing | 12.3.2 |
 | | @nestjs/cli | 12.0.11 |
 | | reflect-metadata · rxjs | 0.2.2 · 7.8.2 |
-| Database | pg · kysely-codegen | 8.23.1 · 0.20.0 |
+| Database | pg · kysely · kysely-codegen | 8.23.1 · 0.29.7 · 0.20.0 |
 | Contracts | zod · @asteasolutions/zod-to-openapi · openapi-typescript · tsup | 4.6.7 · 9.1.0 · 7.13.0 · 9.0.0 |
 | Web | react, react-dom · react-router · @tanstack/react-query | 19.3.1 · 8.5.1 · 5.105.0 |
 | | i18next · react-i18next | 26.5.11 · 17.1.9 |
@@ -40,6 +40,7 @@ effect.
 | Tests | vitest · supertest · @playwright/test | 5.0.5 · 7.3.1 · 1.64.1 |
 | | @testing-library/react · @testing-library/jest-dom · jsdom | 16.3.3 · 7.0.1 · 30.1.3 |
 | | unplugin-swc · @swc/core (decorator metadata in tests) | 2.0.0 · 1.16.20 |
+| | testcontainers · @testcontainers/postgresql (image `postgres:16.15-alpine`) | 12.2.1 · 12.2.1 |
 | Lint and format | eslint · @eslint/js · typescript-eslint · eslint-plugin-react-hooks · globals | 10.13.0 · 10.0.1 · 8.72.1 · 7.1.1 · 17.13.0 |
 | | prettier | 3.9.10 |
 | Dev runner | concurrently | 10.0.6 |
@@ -47,7 +48,17 @@ effect.
 
 **Override.** `minimatch` is overridden to 11.0.3 for the range `>=7.0.0
 <11.0.1` (advisory GHSA-g3hv-75wg-m249, denial of service; used only by the
-lint tooling). With it, `npm audit` reports 0 vulnerabilities.
+lint tooling). With it, `npm audit` reported 0 vulnerabilities until block B03.
+
+**Known advisory (block B03).** testcontainers 12.2.1 → archiver 7 →
+archiver-utils 5 → glob 10.5.0 is affected by GHSA-3g3m-2fjr-6pw4 (moderate;
+an aborted glob may keep walking the file system). It is a development
+dependency used only when Testcontainers copies files into a container, which
+the test helper never does. The fixed glob is a new major version (14.x) that
+archiver-utils does not declare, and the Testcontainers path cannot be
+exercised on the build machine, so no override is forced. The CI
+`security-scan` gate (`--audit-level=high`) stays green; revisit when
+testcontainers or archiver update.
 
 ## Deviations from the Phase 0 proposal
 

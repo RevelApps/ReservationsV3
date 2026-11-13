@@ -15,6 +15,14 @@ per release (`v1.0.0` is tagged in block B26).
   (`scripts/test-suite-activation.json`); empty suites of blocks not started
   are reported as not applicable (`docs/testing/TEST-STRATEGY.md`). CI
   installs Playwright Chromium before Playwright suites.
+- Block B03 — database foundation: extensions `btree_gist` and `citext`, the
+  application role `guestit_app` (no DDL) beside the migration role, the
+  row-level-security context helpers, the Kysely instance and the
+  `withTenantContext` transaction helper, one isolated test database per test
+  file (Testcontainers, or a disposable server), the static migration check
+  (`npm run db:check`) and a full down-and-up migration run in CI. The api
+  and worker images also copy workspace-level `node_modules`, so a dependency
+  npm nests under a workspace cannot go missing from an image.
 - Block B02 — CI/CD, quality gates and observability baseline: JSON logs with
   a correlation id on every line, `X-Request-Id` on every API response, the
   redaction list and the error-reporting port (`packages/observability`);

@@ -4,10 +4,11 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
-**Last updated:** 2026-11-12 — block B01 merged (PRs #1, #2); block B02 implemented and committed locally; awaiting the product owner's push and review.
-**Production code:** block B01 (platform skeleton) is merged into `main`;
-block B02 (CI/CD, quality gates, observability baseline) is committed locally
-on `feature/B02-ci-cd-observability` and not yet merged. No product feature is
+**Last updated:** 2026-11-12 — blocks B01 (PRs #1, #2) and B02 (PR #3) merged; block B03 implemented and committed locally; awaiting the product owner's push, review and written approval (high risk).
+**Production code:** blocks B01 (platform skeleton) and B02 (CI/CD, quality
+gates, observability baseline) are merged into `main`; block B03 (database
+foundation) is committed locally on `feature/B03-database-foundation` and not
+yet merged. No product feature is
 implemented; the prototype is reference material only.
 
 ## Now
@@ -15,9 +16,9 @@ implemented; the prototype is reference material only.
 | | |
 |---|---|
 | Phase | 1 — Foundation |
-| Current block | B02 — CI/CD, quality gates, observability baseline (In review: committed locally) |
-| Next action | Product owner pushes `feature/B02-ci-cd-observability`, opens `[B02] CI/CD, quality gates and observability baseline`, adds the new checks to branch protection after the first run (DR-34), reviews and merges; then approves block B03 |
-| Waiting for | B02 review and merge; branch-protection evidence for acceptance 1 (red run, then green run); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
+| Current block | B03 — Database foundation (In review: committed locally; high risk) |
+| Next action | Product owner pushes `feature/B03-database-foundation`, opens `[B03] Database foundation`, checks the first CI run (block-tests: integration and migration with Testcontainers), gives explicit written approval (high risk, B21) and merges; then approves block B04 |
+| Waiting for | B03 review, CI evidence and written approval; CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
 
 ## Open inputs that block the start
 
@@ -54,8 +55,8 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 | Block | Name | Status | Pull request | Tests (evidence) | Notes |
 |---|---|---|---|---|---|
 | B01 | Platform setup | Merged | #1, #2 | `npm run verify` — lint, typecheck, 13 unit tests passed; `npm run test:contract` — 4 passed; `npm run test:e2e` — 2 passed; `npm run test:all` — 3 passed, 6 not applicable (suite activation); `npm run test:scripts` — 20 passed; `npm run build` OK; dbmate up/down/up on PostgreSQL 16.15; dev stack smoke (`/health` 200, `/health/ready` 200 and 503) | committed locally on `feature/B01-platform-setup`; `docker compose up` not run (Docker not installed on the build machine) |
-| B02 | CI/CD, quality gates, observability baseline | In review | to be opened by the product owner (DR-33) | clean install: `npm run verify` — lint, typecheck, 22 script tests, 38 unit tests passed; `npm run test:all` — unit, contract (7), e2e (2) passed, 6 not applicable; `npm run build` OK; `npm audit` 0; migrations up/down/up and Kysely types on PostgreSQL 16.15; contract regeneration deterministic; deliberate lint, type and test errors each fail; docs validator 74 PASS | committed locally on `feature/B02-ci-cd-observability`; Docker images, gitleaks and the new CI jobs not run locally (no Docker; gitleaks run not permitted locally) — first evidence is the B02 PR run |
-| B03 | Database foundation | Not started | | | high risk |
+| B02 | CI/CD, quality gates, observability baseline | Merged | #3 | clean install: `npm run verify` — lint, typecheck, 22 script tests, 38 unit tests passed; `npm run test:all` — unit, contract (7), e2e (2) passed, 6 not applicable; `npm run build` OK; `npm audit` 0; migrations up/down/up and Kysely types on PostgreSQL 16.15; contract regeneration deterministic; deliberate lint, type and test errors each fail; docs validator 74 PASS | committed locally on `feature/B02-ci-cd-observability`; Docker images, gitleaks and the new CI jobs not run locally (no Docker; gitleaks run not permitted locally) — first evidence is the B02 PR run |
+| B03 | Database foundation | In review | to be opened by the product owner (DR-33) | clean install: `npm run verify` — lint, `db:check`, typecheck, 35 script tests, 38 unit tests passed; `npm run test:all` (test databases on local PostgreSQL 16.15 via `TEST_DATABASE_ADMIN_URL`) — unit, integration (26), contract (7), migration (2), e2e (2) passed, 4 not applicable; two integration runs and a migration run side by side passed; CI migration steps (up, all the way down, up, Kysely types) passed locally; a non-reversing migration fails the migration suite; `npm run build` OK; docs validator 74 PASS | high risk — explicit written approval before merge; Testcontainers path not run locally (no Docker) — first evidence is the B03 PR run; fix commits: the first PR run's api image smoke test failed (`Cannot find module 'kysely'`) — kysely was nested in `apps/api/node_modules`, which the image did not copy; now one root kysely 0.29.7 and the images copy workspace `node_modules`; reproduced and fixed in a Docker-free image simulation, regression test `scripts/tests/test_image_dependencies.py` |
 | B04 | Tenancy | Not started | | | high risk |
 | B05 | Staff identity | Not started | | | high risk; DR-18 |
 | B06 | Authorization | Not started | | | high risk |
@@ -108,6 +109,8 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-13 | Claude Code | B03 CI fixes: (1) the api image did not start (`Cannot find module 'kysely'`): the api pinned kysely 0.29.7 while the lockfile already held 0.29.8 (dev-only, kysely-codegen's peer), so npm nested 0.29.7 in `apps/api/node_modules`, which the Dockerfile did not copy; the lockfile now holds a single root kysely 0.29.7 (Kysely types unchanged) and the api and worker images also copy workspace-level `node_modules`. (2) docs-validate failed because a formatter run reflowed this file after the documentation website was built; the file is restored to its own layout and the website rebuilt | clean install: verify, test:all (5 passed, 4 not applicable), build, audit high OK; docs validator 74 PASS on the committed tree; image simulation without Docker: old commit reproduces the crash, the fix starts api (health with SHA, JSON logs) and worker; the real Docker image is verified only by the next CI run | Product owner pushes the fixes, re-checks CI, approves B03 in writing |
+| 2026-11-12 | Claude Code | Block B03 implemented: migrations for `btree_gist` and `citext`, the application role `guestit_app` (no DDL; default privileges from the migration role) and the RLS context helpers; Kysely instance, `withTenantContext`, health probe on the shared pool; test-database helper (Testcontainers, or a disposable server); `npm run db:check`; CI migrations job steps all the way down; naming conventions in DATA-MODEL.md | all local checks green; Testcontainers unverified locally; notes for B04: UUID v7 id generation is not decided (data-model convention, not in B03 scope); a local superuser `DATABASE_URL` bypasses RLS — B04 should run local development as an application login; testcontainers brings a moderate dev-only glob advisory (TOOLCHAIN.md) | Product owner pushes B03, checks CI, approves in writing |
 | 2026-11-12 | Claude Code | Block B02 implemented: `packages/observability` (redaction list, correlation ids, pino JSON logger, `ErrorReporter` port), `X-Request-Id` on every API response, JSON logs in api and worker, browser error reporting, root `Dockerfile` (api, worker, web), PR jobs `contract-diff`, `migrations`, `security-scan`, `images / build-and-smoke`, staging workflow with the deploy job off; decisions DR-34 recorded, DR-07 and DR-08 updated | all local checks green from a clean install; images and gitleaks unverified locally | Product owner pushes B02, checks the first CI run, updates branch protection |
 | 2026-11-12 | Claude Code | B01 CI fixes: PR checker evaluates title and branch separately; contracts built on install and before every suite; suite activation (required vs not applicable, `scripts/test-suite-activation.json`); CI installs Playwright Chromium | all local checks green from a clean install; `docker compose up` still unverified (no Docker) | Product owner pushes; B01 CI and review |
 | 2026-11-12 | Claude Code | Block B01 implemented: monorepo (api, worker, web with staff and public entries, contracts, db), Docker Compose, health endpoints, dbmate bootstrap migration, suite runner, pinned toolchain (`docs/engineering/TOOLCHAIN.md`), CI jobs read `.nvmrc`; DR-29 resolved (initial push verified), DR-33 workflow recorded | all B01 checks green locally except `docker compose up` (no Docker on this machine) | Product owner pushes and reviews B01; approval for B02 |
