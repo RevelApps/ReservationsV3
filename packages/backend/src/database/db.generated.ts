@@ -50,6 +50,18 @@ export interface AuthAttempt {
   user_id: string | null;
 }
 
+export interface ConsentEvent {
+  created_at: Generated<Timestamp>;
+  granted: boolean;
+  guest_id: string;
+  id: Generated<string>;
+  kind: string;
+  occurred_at: Timestamp;
+  organisation_id: string;
+  recorded_by: string | null;
+  source: string;
+}
+
 export interface EmailOutbox {
   correlation_id: string | null;
   created_at: Timestamp;
@@ -61,6 +73,66 @@ export interface EmailOutbox {
   sent_at: Timestamp | null;
   template: string;
   user_id: string;
+}
+
+export interface Guest {
+  anonymised_at: Timestamp | null;
+  archived_at: Timestamp | null;
+  blocked: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  email: string | null;
+  /**
+   * Normalised email (trimmed, lower case): the matching key; unique among live profiles (DR-26).
+   */
+  email_key: Generated<string | null>;
+  external_id: string | null;
+  external_system: string | null;
+  id: Generated<string>;
+  language: string | null;
+  /**
+   * Start of the retention period (decision B9; DR-09).
+   */
+  last_activity_at: Generated<Timestamp>;
+  /**
+   * Set when this profile was merged into another; cleared by an undo.
+   */
+  merged_into_id: string | null;
+  name: string | null;
+  name_key: Generated<string | null>;
+  notes: string | null;
+  organisation_id: string;
+  /**
+   * E.164, normalised by the API with the organisation country as default region; not unique (DR-26).
+   */
+  phone: string | null;
+  tags: Generated<string[]>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface GuestLocationData {
+  created_at: Generated<Timestamp>;
+  guest_id: string;
+  location_id: string;
+  no_shows: Generated<number>;
+  notes: string | null;
+  organisation_id: string;
+  tags: Generated<string[]>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+  visits: Generated<number>;
+}
+
+export interface GuestMerge {
+  id: Generated<string>;
+  merged_at: Timestamp;
+  merged_by: string;
+  organisation_id: string;
+  source_guest_id: string;
+  target_guest_id: string;
+  target_version_after: number;
+  undone_at: Timestamp | null;
+  undone_by: string | null;
 }
 
 export interface Location {
@@ -254,7 +326,11 @@ export interface User {
 export interface DB {
   audit_event: AuditEvent;
   auth_attempt: AuthAttempt;
+  consent_event: ConsentEvent;
   email_outbox: EmailOutbox;
+  guest: Guest;
+  guest_location_data: GuestLocationData;
+  guest_merge: GuestMerge;
   location: Location;
   membership: Membership;
   one_time_token: OneTimeToken;

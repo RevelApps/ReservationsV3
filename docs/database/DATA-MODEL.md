@@ -297,17 +297,31 @@ capacity transaction; expired holds are released by a job. Durations and release
 rules: register DR-04.
 
 ### Guest
-Fields: `id`, `organisation_id`, `name`, `email`, `phone`, `language`
-(preferred language for messages, B7), `marketing_consent`, `tags`, `notes`,
-`blocked`, `external_system`, `external_id`, `last_activity_at`,
-`anonymised_at`, `created_at`, `archived_at`.
-`ConsentEvent`: `id`, `guest_id`, `kind` (`marketing|sms`), `granted`, `source`,
-`occurred_at` — consent and opt-out are recorded, never overwritten.
-Unique: `(organisation_id, email)` where filled (normalised email). The phone is
+Fields (block B08): `id`, `organisation_id`, `name`, `name_key` (generated,
+normalised for search), `email`, `email_key` (generated: trimmed, lower case),
+`phone` (E.164, normalised by the API with the organisation's country),
+`language` (preferred language for messages, B7: `nl|en`), `tags`, `notes`,
+`blocked`, `external_system`, `external_id`, `last_activity_at` (start of the
+retention period), `anonymised_at`, `merged_into_id`, `version`,
+`created_at`, `updated_at`, `archived_at`. Marketing and SMS consent are not
+columns: the current state is derived from `ConsentEvent` (the latest event of
+the guest or of a profile merged into it decides).
+An anonymised guest keeps no name, email, phone, notes, tags or external id
+(a check constraint); a merged guest stays as a row with `merged_into_id`,
+so the merge can be undone. The application may not delete guests.
+`ConsentEvent`: `id`, `organisation_id`, `guest_id`, `kind` (`marketing|sms`),
+`granted`, `source` (`staff|booking|import|guest`), `recorded_by`,
+`occurred_at` — consent and opt-out are recorded, never overwritten (the
+application may neither update nor delete them).
+`GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
+`source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
+`undone_at`, `undone_by`; the before- and after-state of both profiles is the
+audit event `guest.merged`, from which the undo restores (register DR-53).
+Unique: `(organisation_id, email_key)` where filled, among live (not merged) profiles. The phone is
 not unique: it is used to find matching guests, and a number held by several
 guests (family, company switchboard) is flagged as shared, so staff choose the
 right guest (register DR-26, product owner 2026-11-13).
-`GuestLocationData`: `(guest_id, location_id, notes, tags, visits, no_shows)`.
+`GuestLocationData`: `(guest_id, organisation_id, location_id, notes, tags, visits, no_shows, version)`; shown only for the locations the caller reaches. Block B08 creates and merges it; staff edit it from the guest panels of block B17, and reservations count visits from block B13.
 
 ### ImportJob / ImportRecord
 ImportJob: `id`, `organisation_id`, `location_id`, `created_by`, `source_type`

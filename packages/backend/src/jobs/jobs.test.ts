@@ -100,6 +100,7 @@ describe('JobRuntime', () => {
       emailDeliver: vi.fn(async () => 'sent'),
       auditPartitions: vi.fn(async () => 0),
       retentionReport: vi.fn(async () => []),
+      guestRetention: vi.fn(async () => []),
       ...handlers,
     } as JobHandlers;
     const runtime = new JobRuntime(fake.boss, all, { logger, reporter, schedules: true });
@@ -115,6 +116,7 @@ describe('JobRuntime', () => {
     );
     expect(raw.schedule).toHaveBeenCalledWith('audit.partitions', '15 2 * * *', { payload: {} }, { tz: 'UTC' });
     expect(raw.schedule).toHaveBeenCalledWith('retention.report', '30 2 * * *', { payload: {} }, { tz: 'UTC' });
+    expect(raw.schedule).toHaveBeenCalledWith('guest.retention', '45 2 * * *', { payload: {} }, { tz: 'UTC' });
   });
 
   it('runs a job under its correlation id and logs one line without the payload', async () => {

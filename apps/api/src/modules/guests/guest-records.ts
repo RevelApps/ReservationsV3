@@ -1,0 +1,125 @@
+import type { ConsentKind, ConsentState, Guest, GuestLocationData, GuestSummary } from '@guestit/contracts';
+import { sql, type Selectable, type Transaction } from 'kysely';
+import type { DB, Guest as GuestRow, GuestLocationData as LocationDataRow } from '../../database/db.generated';
+import type { Reach } from '../tenancy/access';
+
+/**
+ * Reading guests (block B08), shared by the guest and merge services. Every
+ * function runs inside a transaction that already carries the organisation's
+ * tenant context; the explicit organisation filter is the second lock.
+ */
+
+export type GuestRecord = Selectable<GuestRow>;
+export type LocationDataRecord = Selectable<LocationDataRow>;
+
+const CONSENT_KINDS: ConsentKind[] = ['marketing', 'sms'];
+
+const iso = (value: Date | string) => new Date(value).toISOString();
+
+export function statusOf(row: GuestRecord): Guest['status'] {
+  if (row.anonymised_at) return 'anonymised';
+  if (row.merged_into_id) return 'merged';
+  return 'live';
+}
+
+export async function findGuest(
+  trx: Transaction<DB>,
+  organisationId: string,
+  id: string,
+  options: { forUpdate?: boolean } = {},
+): Promise<GuestRecord | undefined> {
+  let query = trx.selectFrom('guest').selectAll().where('organisation_id', '=', organisationId).where('id', '=', id);
+  if (options.forUpdate) query = query.forUpdate();
+  return query.executeTakeFirst();
+}
+
+/** The guest and every profile merged into it, directly or through earlier merges. */
+export async function mergedFamily(trx: Transaction<DB>, organisationId: string, id: string): Promise<string[]> {
+  const { rows } = await sql<{ id: string }>`
+    WITH RECURSIVE family AS (
+      SELECT g.id FROM guest g WHERE g.organisation_id = ${organisationId} AND g.id = ${id}
+      UNION
+      SELECT g.id FROM guest g JOIN family f ON g.merged_into_id = f.id WHERE g.organisation_id = ${organisationId}
+    )
+    SELECT id FROM family`.execute(trx);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Consent is derived from events (acceptance 5): per kind, the latest event of
+ * the guest or of a profile merged into it decides; no event = not granted.
+ */
+export async function consentOf(
+  trx: Transaction<DB>,
+  organisationId: string,
+  guestIds: string[],
+): Promise<ConsentState[]> {
+  const rows = await trx
+    .selectFrom('consent_event')
+    .select(['kind', 'granted', 'occurred_at'])
+    .where('organisation_id', '=', organisationId)
+    .where('guest_id', 'in', guestIds)
+    .orderBy('occurred_at', 'desc')
+    .orderBy('id', 'desc')
+    .execute();
+  return CONSENT_KINDS.map((kind) => {
+    const latest = rows.find((row) => row.kind === kind);
+    return { kind, granted: latest?.granted ?? false, since: latest ? iso(latest.occurred_at) : null };
+  });
+}
+
+export async function locationDataOf(
+  trx: Transaction<DB>,
+  organisationId: string,
+  guestId: string,
+  reach: Reach,
+): Promise<LocationDataRecord[]> {
+  let query = trx
+    .selectFrom('guest_location_data')
+    .selectAll()
+    .where('organisation_id', '=', organisationId)
+    .where('guest_id', '=', guestId);
+  if (reach !== 'all') {
+    if (reach.length === 0) return [];
+    query = query.where('location_id', 'in', [...reach]);
+  }
+  return query.orderBy('location_id').execute();
+}
+
+export function toLocationData(row: LocationDataRecord): GuestLocationData {
+  return { locationId: row.location_id, notes: row.notes, tags: row.tags, visits: row.visits, noShows: row.no_shows };
+}
+
+export function toSummary(row: GuestRecord, phoneShared: boolean): GuestSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    phoneShared,
+    blocked: row.blocked,
+    tags: row.tags,
+  };
+}
+
+export async function toGuest(
+  trx: Transaction<DB>,
+  row: GuestRecord,
+  context: { reach: Reach; phoneShared: boolean },
+): Promise<Guest> {
+  const family = await mergedFamily(trx, row.organisation_id, row.id);
+  return {
+    ...toSummary(row, context.phoneShared),
+    organisationId: row.organisation_id,
+    language: (row.language as Guest['language']) ?? null,
+    notes: row.notes,
+    status: statusOf(row),
+    mergedIntoId: row.merged_into_id,
+    consent: await consentOf(trx, row.organisation_id, family),
+    locations: (await locationDataOf(trx, row.organisation_id, row.id, context.reach)).map(toLocationData),
+    lastActivityAt: iso(row.last_activity_at),
+    version: row.version,
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+  };
+}

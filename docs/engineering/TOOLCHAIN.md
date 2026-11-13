@@ -33,6 +33,7 @@ effect.
 | | @nestjs/cli | 12.0.11 |
 | | reflect-metadata · rxjs | 0.2.2 · 7.8.2 |
 | Database | pg · kysely · kysely-codegen | 8.23.1 · 0.29.7 · 0.20.0 |
+| Phone numbers (block B08, api) | libphonenumber-js (MIT, no dependencies; `max` metadata for validation) | 1.13.15 |
 | Contracts | zod · @asteasolutions/zod-to-openapi · openapi-typescript · tsup | 4.6.7 · 9.1.0 · 7.13.0 · 9.0.0 |
 | Web | react, react-dom · react-router · @tanstack/react-query | 19.3.1 · 8.5.1 · 5.105.0 |
 | | i18next · react-i18next | 26.5.11 · 17.1.9 |

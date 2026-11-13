@@ -2,7 +2,7 @@
  * @guestit/backend — server-side building blocks shared by api and worker
  * (block B07). Every piece exists once: the database types and tenant
  * context, link tokens, the job catalogue with transactional enqueue and
- * the job runtime, email delivery, audit partitions and retention.
+ * the job runtime, email delivery, audit partitions, audit retention and guest retention.
  */
 export * from './database/database.ts';
 export * from './database/tenant-context.ts';
@@ -16,3 +16,4 @@ export * from './email/texts.ts';
 export * from './email/transport.ts';
 export * from './email/delivery.ts';
 export * from './audit/maintenance.ts';
+export * from './guests/retention.ts';

@@ -69,6 +69,18 @@ export const JOBS = {
     policy: 'standard',
     schedule: '30 2 * * *',
   }),
+  /**
+   * Guest retention (block B08; decision B9): reports the guests due per
+   * organisation; anonymises only with RETENTION_GUEST_ANONYMISE=on (DR-09, DR-52).
+   */
+  guestRetention: define({
+    name: 'guest.retention',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: DEFAULT_RETRY,
+    policy: 'standard',
+    schedule: '45 2 * * *',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

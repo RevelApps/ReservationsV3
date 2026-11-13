@@ -5,6 +5,8 @@ import {
   type Database,
   EmailDelivery,
   ensureAuditPartitions,
+  guestRetention,
+  guestRetentionFromEnv,
   type JobHandlers,
   JobRuntime,
   retentionFromEnv,
@@ -22,7 +24,9 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * APP_BASE_URL (links in emails), EMAIL_PROVIDER=smtp with SMTP_URL and
  * EMAIL_FROM_ADDRESS (locally the mail catcher; the production provider comes
  * in block B22 — until then email jobs fail, retry and raise an alert),
- * RETENTION_AUDIT_MONTHS, RETENTION_PLATFORM_AUDIT_MONTHS.
+ * RETENTION_AUDIT_MONTHS, RETENTION_PLATFORM_AUDIT_MONTHS, and for guests
+ * (block B08) RETENTION_GUEST_MONTHS, RETENTION_GUEST_START and
+ * RETENTION_GUEST_ANONYMISE (off unless `on`; DR-09, DR-52).
  */
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -38,6 +42,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     }
     if (!env.APP_BASE_URL) throw new Error('APP_BASE_URL is required for the links in emails');
     const retention = retentionFromEnv(env);
+    const guestRetentionConfig = guestRetentionFromEnv(env);
     const transport =
       env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
         ? smtpTransport(env.SMTP_URL, env.EMAIL_FROM_ADDRESS || 'no-reply@localhost')
@@ -49,6 +54,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       emailDeliver: (payload) => delivery.deliver(payload.outboxId),
       auditPartitions: () => ensureAuditPartitions(db, this.logger),
       retentionReport: () => retentionReport(db, retention, new Date(), this.logger),
+      guestRetention: () => guestRetention(db, guestRetentionConfig, new Date(), this.logger),
     };
     this.runtime = new JobRuntime(createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' }), handlers, {
       logger: this.logger,

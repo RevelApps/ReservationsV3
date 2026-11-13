@@ -1,0 +1,125 @@
+import { sql } from 'kysely';
+import type { Logger } from '@guestit/observability/node';
+import { retentionCutoff } from '../audit/maintenance.ts';
+import type { Database } from '../database/database.ts';
+import { withTenantContext } from '../database/tenant-context.ts';
+
+/**
+ * Guest retention (block B08; decision B9; register DR-09 pending legal
+ * review, DR-52). After the configured period identifying fields of a guest
+ * are anonymised — name, email, phone, notes, tags, external id, and the
+ * notes and tags of its location data — while visit counts, consent events
+ * (no personal data) and the profile row stay for statistics.
+ *
+ * Anonymisation is OFF unless RETENTION_GUEST_ANONYMISE=on: the job then only
+ * reports, per organisation, how many guests are due (product owner
+ * 2026-11-13, DR-52). It is switched on after the legal review, with the
+ * product owner's written approval. The log carries counts only.
+ */
+export interface GuestRetentionConfig {
+  /** RETENTION_GUEST_MONTHS, default 60 (decision B9). */
+  months: number;
+  /** RETENTION_GUEST_START: `last_activity` (default) or `created` (the start point follows DR-09). */
+  start: 'last_activity' | 'created';
+  /** RETENTION_GUEST_ANONYMISE=on; anything else is off. */
+  anonymise: boolean;
+}
+
+export const DEFAULT_GUEST_RETENTION: GuestRetentionConfig = { months: 60, start: 'last_activity', anonymise: false };
+
+export function guestRetentionFromEnv(env: Record<string, string | undefined>): GuestRetentionConfig {
+  const rawMonths = env.RETENTION_GUEST_MONTHS;
+  const months = rawMonths === undefined || rawMonths === '' ? DEFAULT_GUEST_RETENTION.months : Number(rawMonths);
+  if (!Number.isInteger(months) || months < 1 || months > 240) {
+    throw new Error('RETENTION_GUEST_MONTHS must be a whole number of months between 1 and 240');
+  }
+  const start = env.RETENTION_GUEST_START || DEFAULT_GUEST_RETENTION.start;
+  if (start !== 'last_activity' && start !== 'created') {
+    throw new Error('RETENTION_GUEST_START must be last_activity or created');
+  }
+  const switchValue = env.RETENTION_GUEST_ANONYMISE ?? 'off';
+  if (switchValue !== 'on' && switchValue !== 'off' && switchValue !== '') {
+    throw new Error('RETENTION_GUEST_ANONYMISE must be on or off');
+  }
+  return { months, start, anonymise: switchValue === 'on' };
+}
+
+export interface GuestRetentionLine {
+  organisationId: string;
+  cutoff: Date;
+  guestsDue: number;
+  anonymised: number;
+}
+
+export async function guestRetention(
+  db: Database,
+  config: GuestRetentionConfig,
+  now: Date,
+  logger: Logger,
+): Promise<GuestRetentionLine[]> {
+  const cutoff = retentionCutoff(now, config.months);
+  const { rows } = await sql<{ organisation_id: string; rows_due: string }>`
+    SELECT organisation_id, rows_due FROM app_guest_retention_due(${cutoff}, ${config.start})
+    ORDER BY organisation_id`.execute(db);
+  const report: GuestRetentionLine[] = [];
+  for (const row of rows) {
+    const line: GuestRetentionLine = {
+      organisationId: row.organisation_id,
+      cutoff,
+      guestsDue: Number(row.rows_due),
+      anonymised: 0,
+    };
+    if (config.anonymise) line.anonymised = await anonymise(db, row.organisation_id, cutoff, config.start, now);
+    logger.info('guest retention', {
+      operation: 'retention.guests',
+      outcome: config.anonymise ? 'anonymised' : 'reported',
+      organisationId: line.organisationId,
+      cutoff: cutoff.toISOString(),
+      guestsDue: line.guestsDue,
+      anonymised: line.anonymised,
+      anonymisation: config.anonymise ? 'on' : 'off',
+    });
+    report.push(line);
+  }
+  return report;
+}
+
+/** One organisation, inside its tenant context; running it again finds nothing more to do. */
+async function anonymise(
+  db: Database,
+  organisationId: string,
+  cutoff: Date,
+  start: GuestRetentionConfig['start'],
+  now: Date,
+): Promise<number> {
+  return withTenantContext(db, { organisationId }, async (trx) => {
+    const done = await trx
+      .updateTable('guest')
+      .set((eb) => ({
+        name: null,
+        email: null,
+        phone: null,
+        notes: null,
+        tags: [],
+        external_system: null,
+        external_id: null,
+        anonymised_at: now,
+        version: eb('version', '+', 1),
+      }))
+      .where('organisation_id', '=', organisationId)
+      .where('anonymised_at', 'is', null)
+      .where(start === 'created' ? 'created_at' : 'last_activity_at', '<', cutoff)
+      .returning('id')
+      .execute();
+    const ids = done.map((guest) => guest.id);
+    if (ids.length > 0) {
+      await trx
+        .updateTable('guest_location_data')
+        .set((eb) => ({ notes: null, tags: [], version: eb('version', '+', 1) }))
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', 'in', ids)
+        .execute();
+    }
+    return ids.length;
+  });
+}

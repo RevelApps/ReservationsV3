@@ -4,7 +4,7 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
-**Last updated:** 2026-11-13 — phase 1 complete: blocks B01 to B07 and B16 merged (PRs #1–#10); GitHub Actions paused (DR-38); the human review #1 package is prepared (`reviews/REVIEW-1-PACKAGE.md`); phase 2 waits for review #1.
+**Last updated:** 2026-11-13 — phase 1 complete (PRs #1–#12); human review #1 APPROVED by the product owner; phase 2 started: block B08 (guests) committed on `feature/B08-guest-domain`, awaiting the product owner's push; GitHub Actions paused (DR-38).
 **Production code:** blocks B01 (platform skeleton), B02 (CI/CD, quality
 gates, observability baseline), B03 (database foundation), B04 (tenancy) and
 B05 (staff identity, PR #7), B06 (authorization, PR #8) and B07 (audit and
@@ -16,10 +16,10 @@ prototype is reference material only.
 
 | | |
 |---|---|
-| Phase | 1 — Foundation |
-| Current block | none — phase 1 complete; human review #1 (package `reviews/REVIEW-1-PACKAGE.md`) |
-| Next action | Product owner names the reviewer and the security reviewer (DR-22); the reviewer works through `reviews/REVIEW-1-PACKAGE.md` and writes the review record (`reviews/REVIEW-<n>.md`, n = 1); product owner signs off the B16 screenshots (DR-28) |
-| Waiting for | human review #1 (reviewer not named, DR-22); GitHub Actions billing (DR-38; CI paused until `CI_ENABLED` is set); DR-51 (confirm, from B16); screenshot sign-off (DR-28); DR-49 (confirm, from B07); DR-45 and DR-47 (confirm, from B06); DR-09 (legal review before any retention deletion); DR-42 and DR-43 (confirm, from B05); DR-17 (second factor, open); DR-37 (before B27); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
+| Phase | 2 — Reservation engine |
+| Current block | B08 — Guest domain, identity rules and retention (in review, `feature/B08-guest-domain`) |
+| Next action | Product owner pushes `feature/B08-guest-domain`, opens `[B08] Guest domain, identity rules and retention`, merges; confirms DR-53; then block B09 (services, channel policy, business date and time model) |
+| Waiting for | DR-53 (confirm, from B08); GitHub Actions billing (DR-38; CI paused until `CI_ENABLED` is set); DR-51 (confirm, from B16); screenshot sign-off (DR-28); DR-49 (confirm, from B07); DR-45 and DR-47 (confirm, from B06); DR-09 (legal review before any retention deletion); DR-42 and DR-43 (confirm, from B05); DR-17 (second factor, open); DR-37 (before B27); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
 
 ## Open inputs that block the start
 
@@ -27,7 +27,7 @@ From `docs/decisions/DECISION-REGISTER.md`; the register holds the full text.
 
 | Item | What is needed | Needed before |
 |---|---|---|
-| DR-22 | Verified GitHub username for CODEOWNERS (follow-up); branch protection set by the product owner; security reviewer for the five reviews | block B02 (CODEOWNERS), review #1 |
+| DR-22 | Verified GitHub username for CODEOWNERS (follow-up); branch protection set by the product owner; security reviewer for the five reviews | block B02 (CODEOWNERS), review #2 |
 | DR-04 | Hold duration and release rules | block B12 closes |
 | DR-17 | Second factor for Guestit Admin and support accounts | block B27 |
 
@@ -39,8 +39,8 @@ block in the register and in `FINAL-HANDOVER.md` § 11.
 | Phase | Blocks (in order) | Ends with | Status |
 |---|---|---|---|
 | 0 | — | Phase 0 plan approved | Approved 2026-11-12 |
-| 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | Blocks merged; review #1 pending |
-| 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | Not started |
+| 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | Complete; review #1 approved 2026-11-13 |
+| 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | In progress (B08 in review) |
 | 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | Not started |
 | 4 | B19, B20, B21, B30, B31, B32, B33 | — | Not started |
 | 5 | B34, B35, B36, B23, B24, B25 | Human review #4 | Not started |
@@ -61,7 +61,7 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 | B06 | Authorization | Merged | #8 | clean tree: `npm run verify` — lint, `db:check` (10 migrations), `tenancy:check` (18 tables), typecheck, 38 Python + 8 Node script tests, 128 unit tests passed (api 81); `npm run test:all` (local PostgreSQL 16.15 via `TEST_DATABASE_ADMIN_URL`) — unit, integration (97), contract (18), security (65), tenant-isolation (12), migration (2), e2e (2) passed, 2 not applicable; every role tested against all 28 permissions over HTTP, and the stored matrix compared with `AUTHORIZATION-MATRIX.md`; mutation check: 14 deliberate defects (another location answered 403, location grant covering the organisation, no role ceiling, no last-administrator check, invite without step-up, invitation replacing a password, revoked membership still granting, location list not filtered, membership route skipping the permission check, revocation keeping sessions, reusable invitation link, no row-level security on membership, 70-day invitation, matrix drift) each fail the tests; CI migration steps (up, 10 down, up; Kysely types stable); `db:seed` as an application login twice (created, then unchanged; demo staff is organisation administrator); api image simulation OK; `npm run build` OK; `npm audit` high 0 | high risk — explicit written approval before merge; Testcontainers, real Docker images and gitleaks not run locally; reservation routes (B13) will declare the tested permissions; invitation emails queued, sent from B07 (DR-40); custom-role routes in B22 (DR-44); platform memberships read-only until B27; DR-45 and DR-47 to confirm |
 | B07 | Audit and background jobs | Merged | #9 | clean tree: `npm run verify` — lint, `db:check` (12 migrations), `tenancy:check` (18 tables), typecheck, 38 Python + 8 Node script tests, 147 unit tests passed (api 81, backend 28); `npm run test:all` (local PostgreSQL 16.15 via `TEST_DATABASE_ADMIN_URL`) — unit, integration (115), contract (18), security (65), tenant-isolation (22), migration (5), e2e (2) passed, 2 not applicable; acceptance: audit rows unchangeable (also through partitions), refused audit write rolls back a location change and onboarding, search scope over HTTP (location manager only their location, no organisation events; another organisation 404), worker log scan (no address, name or token), rolled-back enqueue never runs, committed job runs once and a second run has no effect, retry → dead letter → alert against real pg-boss, pgboss migration equals the generator; reset, lock and invitation emails end to end with working links; real SMTP exchange in a unit test; mutation check: audit reach filter removed → caught; CI migration steps (up, 12 down, up; Kysely types stable); `db:seed` as an application login twice (created, then unchanged); api and worker image simulation OK, worker image against a database starts the runtime as the application role (queues and UTC schedules created); `npm run build` OK; `npm audit` high 0 | Testcontainers, real Docker images and gitleaks not run locally; retention reports only, deletion after DR-09 with written approval (DR-48); production email provider in B22; email texts are drafts; queue health alerting in B32; DR-49 to confirm |
 | B16 | Frontend shell, sign-in, Dutch/English | Merged | #10 | clean tree: `npm run verify` — lint, `db:check` (12 migrations), `tenancy:check` (18 tables), typecheck, script tests, unit tests passed (web 64, api 81, backend 28, observability 18, contracts 11, worker 1); `npm run test:all` (local PostgreSQL 16.15 via `TEST_DATABASE_ADMIN_URL`) — unit, integration (115), contract (18), security (66), tenant-isolation (22), migration (5), e2e (10, Playwright against the built api) passed, 2 not applicable; `E2E_SCREENSHOTS=1` — 26 screenshots (13 screens × NL/EN); `npm run build` OK | committed locally on `feature/B16-frontend-shell`; `PUT /auth/locale` (approved as `/me/locale`, DR-50); DR-27 validated (10 corrections); register DR-50 (resolved), DR-51 (confirm); fonts not self-hosted yet (DR-51 (8)); then human review #1 |
-| B08 | Guest domain and retention | Not started | | | DR-26 resolved: email unique, phone shared |
+| B08 | Guest domain and retention | In review | | `npm run verify` passes (13 migrations, 22 tenant tables; unit: web 64, api 86, backend 31, observability 18, contracts 11, worker 1); `npm run test:all` 8 passed, 0 failed, concurrency not applicable — integration 135, contract 18, security 76, tenant-isolation 27, migration 5, performance 2 (guest search p95 16.7 ms at 50,000 guests; budget 300 ms), e2e 10 | DR-26 resolved; DR-52 resolved; DR-53 to confirm |
 | B09 | Services and time model | Not started | | | |
 | B10 | Floor model | Not started | | | |
 | B11 | Constraint engine | Not started | | | |
@@ -95,7 +95,7 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 
 | Review | After | Reviewer | Date | Outcome |
 |---|---|---|---|---|
-| #1 Foundation | B16 | | | |
+| #1 Foundation | B16 | product owner | 2026-11-13 | APPROVED (`reviews/REVIEW-1.md`) |
 | #2 Reservation engine | B15 | | | |
 | #3 Guest flow | B28 | | | |
 | #4 Integrations | B25 | | | |
@@ -108,6 +108,7 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-13 | Claude Code | Recorded human review #1 as APPROVED by the product owner (`reviews/REVIEW-1.md`; DR-28 screenshots signed off, DR-49 and DR-51 confirmed). Block B08: migration `guests` (guest, guest_location_data, consent_event, guest_merge with row-level security; guest retention function), contracts and OpenAPI for eight guest routes, the guests module (E.164 phones with the organisation's country, the one `GuestMatcher`, merge and undo from the audit record, derived consent, data-subject export), the `guest.retention` job (report only; anonymises only with `RETENTION_GUEST_ANONYMISE=on`), libphonenumber-js 1.13.15. Product owner decisions DR-52; interpretations DR-53. The tests caught two defects, both fixed: a merge naming another organisation's guest answered 409 instead of 404, and text searches containing digits also matched phone numbers | `npm run verify` and `npm run test:all` green (8 passed, 0 failed, 1 not applicable) | product owner pushes and merges B08; confirms DR-53; block B09 |
 | 2026-11-13 | Claude Code | B16 merged by the product owner (PR #10, `a90fd52`); phase 1 complete. Prepared the human review #1 package (`reviews/REVIEW-1-PACKAGE.md`): evidence per checklist item, a clean-checkout run of `main`, open register items and known debt. Phase 2 not started: it needs review #1 `APPROVED` | package ready for the reviewer; DR-26 resolved by the product owner (email unique per organisation, phone not unique and flagged when shared; DATA-MODEL.md updated) | product owner names the reviewers (DR-22); review #1 |
 | 2026-11-13 | Claude Code | B07 merged by the product owner (PR #9, `251b0dd`). Block B16 implemented after four product-owner decisions (DR-50: keep the emailed link paths, accept-invitation screen in B16, a per-user language endpoint — built as `PUT /auth/locale` because own-account session routes live under `/auth/`, design validation and screenshots inside B16): design-system document validated against the approved HTML (DR-27, 10 corrections); `PUT /auth/locale` with audit, contract and security tests; web app: API client (same origin `/api`, CSRF, `Idempotency-Key`, session end on `401 UNAUTHENTICATED`, `409` → message and refetch), auth guard, sign-in, forgot/reset password and accept invitation (fragment tokens), PIN switch, inline step-up, location picker, workspace shell, empty day view in the location's zone, account page (language, PIN, password, sessions, trust this device), tokens and styles from the approved files, Dutch and English with a used-key check; component tests with a fake API; Playwright against the built api on a throwaway database; NL/EN screenshots; register DR-50, DR-51; docs updated. A real defect was caught by the tests: a wrong step-up password (401) would have signed the user out | all suites green (see B16 row); committed locally, not pushed | product owner pushes and merges B16; screenshot review; confirms DR-51; human review #1 |
 | 2026-11-13 | Claude Code | B06 merged by the product owner (PR #8, `39a7944`). Block B07 implemented after three product-owner decisions (retention framework without deletion, SMTP delivery now, audit scope organisation-wide only for events without a location; DR-48): shared package `packages/backend` (database types and tenant context, job catalogue, transactional enqueue, job runtime with retries, dead-letter queues and alerts, link minting, email delivery, audit maintenance); migrations for the pg-boss schema (generated SQL, no runtime DDL) and for monthly audit partitions, the partition and retention-report functions and outbox delivery state; `GET /orgs/:o/audit` with scope, filters and keyset pagination; audit events for onboarding and location changes (DR-35); the worker runs the jobs and sends reset, lock and invitation emails in Dutch and English; contracts and OpenAPI; Dockerfile; register DR-48, DR-49; docs updated | all suites green (see B07 row); committed locally, not pushed | product owner pushes and merges B07; confirms DR-49; then B16 |

@@ -13,6 +13,7 @@ const UNIQUE_VIOLATIONS: Record<string, [code: string, message: string]> = {
     'This organisation already has a location with this slug.',
   ],
   organisation_slug_key: ['ORGANISATION_SLUG_TAKEN', 'This organisation slug is already in use.'],
+  guest_live_email_key: ['GUEST_EMAIL_EXISTS', 'Another guest of this organisation has this email address.'],
   membership_live_key: ['MEMBERSHIP_EXISTS', 'This person already has a membership or a pending invitation here.'],
 };
 
