@@ -64,7 +64,13 @@ use the codes from the prototype (`service-cap`, `zone-cap`, `overlap`,
 Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 `SERVICE_TIME_CONFLICT`, `TABLE_CONFLICT`, `ZONE_CONFLICT`,
 `CONFIGURATION_CONFLICT`, `CANCEL_WINDOW_CLOSED`, `HOLD_EXPIRED`,
-`IDEMPOTENCY_MISMATCH` (same key, different body). Time validation (ADR 0016):
+`HOLD_CONSUMED` (the hold already became a reservation; block B12),
+`IDEMPOTENCY_MISMATCH` (same key, different body). Since block B12 a capacity
+refusal that depends on other bookings (`service-cap`, `arrival-cap`,
+`zone-cap`, `overlap`) is `409 CAPACITY_CHANGED` with those codes in
+`details`; a refusal on the request itself (for example `too-small`,
+`outside-service`, `no-table`, `table-offline`) is `422 VALIDATION_FAILED`
+(register DR-61). Time validation (ADR 0016):
 `nonexistent-local-time`, `ambiguous-local-time`; the latter carries both
 readings in the optional `options` array of the envelope (`occurrence`
 `first|second`, the UTC instant `at`, `offsetMinutes`) so the client can ask
@@ -126,7 +132,8 @@ a new invitee sets a password, an existing account confirms its current one
 | POST | `/…/:l/reservations/:id/cancel` | session | `reservation.cancel` | idempotent |
 | POST | `/…/:l/reservations/:id/visit` | session | `reservation.service` | visit status: arrived, seated, done (Floor Staff may) |
 | POST | `/…/:l/reservations/:id/redemptions` | session | `reservation.service` | record a reward as used (FEAT-007) |
-| POST | `/…/:l/holds` · DELETE `/…/:l/holds/:id` | session | `reservation.create` | short-lived hold while booking (T11) |
+| POST | `/…/:l/holds` · DELETE `/…/:l/holds/:id` | session | `reservation.create` | short-lived hold while booking (T11). Since block B12: `POST` with `date`, `time` (+ `occurrence`), `partySize`, `channel`, exactly one of `seatId` (table or combination) and `zoneId` (without a table), optional `durationMinutes` and `requiredAttributes`; runs the full capacity check under the lock and answers `201` with `expiresAt` (now + the location's hold length, default 10 minutes), or `409 CAPACITY_CHANGED`. `DELETE` releases: `204`, also for an expired or released hold; `409 HOLD_CONSUMED` once it became a reservation (register DR-04, DR-60, DR-61) |
+| GET/PUT | `/…/:l/capacity-settings` | session | `capacity.modify` | the location's capacity settings (block B12; register DR-60): `serviceCap` (the limit of services with capacity `inherit`), `arrivalSlotMinutes`, `arrivalMaxPerSlot`, `arrivalWindows` (per weekday, both ends inclusive, no overlaps), `overbookingEnabled` (the CAP-004 master switch), `holdMinutes`; `PUT` with `version` (0 while the defaults apply), audited as `capacity.settings_updated`. Defaults: every limit off, overbooking off, holds of 10 minutes. Changing them never moves or cancels a reservation |
 | GET/POST | `/…/:l/waitlist` · POST `/…/waitlist/:id/offer` · `/answer` | session | `reservation.create` | waitlist |
 | CRUD | `/…/:l/zones`, `/tables`, `/table-combinations`, `/table-blocks` | session | `settings.modify` | floor. Since block B10: `GET` (`?zoneId&includeArchived`), `POST`, `PUT /:id` with `version` (`archived: true` archives) and `DELETE /:id`. Delete is refused with `409 ZONE_IN_USE`, `TABLE_IN_USE` or `COMBINATION_IN_USE` while something refers to the object. Tables: `seats`, `minParty`, `shape` (`round|square|rectangle`), `excluded` (not proposed automatically), `attributes` from `window|wheelchair|quiet`; a table in a combination cannot change zone (`409 TABLE_IN_COMBINATION`). Combinations: at least two live tables of the combination's zone, linked only through `tableIds`. Blocks: `from` and `until` as local moments in the location's zone (`422 nonexistent-local-time` / `ambiguous-local-time`), stored as UTC instants; overlapping blocks of one table are `409 BLOCK_OVERLAP`; `GET ?from&to&tableId`, from the location's today by default (register DR-56, DR-57) |
 | PUT | `/…/:l/zones/:id/overbooking` | session | `capacity.modify` | the zone's overbooking margin, whole percent 0–30, for bookings without a table, with `version` (block B10; CAP-004; register DR-56) |

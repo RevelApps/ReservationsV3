@@ -16,9 +16,14 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const ALL = [...VITEST_SUITES, 'e2e'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', 'test-results', 'playwright-report']);
 
+// SUITE_WORKSPACES_ROOT exists only for the runner's own regression tests: a
+// fixture repository whose workspaces have no test files (block B12 gave the
+// last empty suite its tests). CI and `npm run` never set it.
+const WORKSPACES_ROOT = process.env.SUITE_WORKSPACES_ROOT ?? ROOT;
+
 function workspaces() {
-  const { workspaces: list } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  return list.map((w) => join(ROOT, w));
+  const { workspaces: list } = JSON.parse(readFileSync(join(WORKSPACES_ROOT, 'package.json'), 'utf8'));
+  return list.map((w) => join(WORKSPACES_ROOT, w));
 }
 
 function findFiles(dir, suite, found = []) {

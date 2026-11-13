@@ -73,4 +73,15 @@ export class ApiError extends Error {
   static conflict(code: string, message: string): ApiError {
     return new ApiError(HttpStatus.CONFLICT, 'conflict', code, message);
   }
+
+  /** Capacity disappeared between looking and writing; details name the rules (block B12). */
+  static capacityChanged(details: ErrorDetail[]): ApiError {
+    return new ApiError(
+      HttpStatus.CONFLICT,
+      'conflict',
+      'CAPACITY_CHANGED',
+      'The capacity is no longer available; look again for another time or table.',
+      details,
+    );
+  }
 }

@@ -7,6 +7,14 @@ import {
   type SeatCombination,
 } from '../floor/floor-rules';
 import { type ChannelKey, type DateException, serviceAt, type WeekService } from '../services/service-rules';
+import {
+  arrivalLoad,
+  type CapacityInput,
+  OVERRIDABLE,
+  type OverridableCode,
+  serviceLoad,
+  zoneFits,
+} from './capacity-rules';
 
 /**
  * The constraint engine (block B11; OPT-001; ADR 0005;
@@ -16,9 +24,10 @@ import { type ChannelKey, type DateException, serviceAt, type WeekService } from
  * plain data: no database, no clock, no AI, no fallback guess. Every
  * discarded seat keeps its reasons (input for explanations, block B20).
  *
- * Scope (register DR-58): the table rules. The service limit and zone
- * capacity are added inside this engine by block B12. Existing occupancy is
- * input; block B12 reads it from `table_assignment`.
+ * Scope (register DR-58): the table rules (block B11) and, when the world
+ * carries `capacity`, the service limit, arrival pacing and zone capacity
+ * (block B12, capacity-rules.ts). Existing occupancy and bookings are input;
+ * the capacity service reads them under the capacity lock.
  */
 
 // ---- input ----
@@ -26,6 +35,8 @@ import { type ChannelKey, type DateException, serviceAt, type WeekService } from
 export interface EngineZone {
   id: string;
   onlineBookable: boolean;
+  /** Overbooking margin, whole percent 0–30, only for bookings without a table (CAP-004). */
+  overbookPct?: number;
   archived: boolean;
   sortOrder: number;
 }
@@ -55,7 +66,7 @@ export interface EngineCombination extends SeatCombination {
 
 /** An existing booking holding a seat for [startsAt, endsAt) plus the turn time. */
 export interface Occupancy {
-  /** The reservation it belongs to; the candidate's own one is ignored. */
+  /** The reservation (or hold) it belongs to; the candidate's own reservation and hold are ignored. */
   reservationId: string;
   seatId: string;
   startsAt: Date;
@@ -72,6 +83,8 @@ export interface World {
   /** Minutes a table needs after a stay before the next one (turn time / buffer). */
   turnMinutes: number;
   occupancies: Occupancy[];
+  /** Block B12: the service limit, arrival pacing and zone capacity; without it only the table rules apply. */
+  capacity?: CapacityInput;
 }
 
 export interface Candidate {
@@ -86,12 +99,16 @@ export interface Candidate {
   channel: ChannelKey;
   /** Attributes the reservation requires; only the hard ones (wheelchair) restrict. */
   requiredAttributes: TableAttribute[];
+  /** A hold being consumed; it is not counted against itself. */
+  holdId?: string;
+  /** Staff overrides with `reservation.overbook` and a reason (CAP-007); never table or zone limits. */
+  overrides?: OverridableCode[];
 }
 
 // ---- output ----
 
 /** Why the reservation itself cannot be seated at that moment, whatever the seat. */
-export type CandidateReason = 'outside-service';
+export type CandidateReason = 'outside-service' | 'arrival-cap' | 'service-cap';
 
 /** Why one seat is not valid. */
 export type SeatReason =
@@ -102,7 +119,8 @@ export type SeatReason =
   | 'below-minimum'
   | 'attribute-missing'
   | 'blocked'
-  | 'occupied';
+  | 'occupied'
+  | 'zone-cap';
 
 /** Valid, but worth knowing; suggestions skip `excluded` seats (DR-58). */
 export type SeatWarning = 'below-minimum' | 'excluded';
@@ -130,11 +148,14 @@ export interface FeasibleSet {
   feasible: FeasibleSeat[];
   discarded: DiscardedSeat[];
   candidateReasons: CandidateReason[];
+  /** Candidate reasons waived by an override; recorded in the audit. */
+  overridden: CandidateReason[];
 }
 
 export interface SeatVerdict {
   ok: boolean;
   candidateReasons: CandidateReason[];
+  overridden: CandidateReason[];
   reasons: (SeatReason | 'unknown-seat')[];
   warnings: SeatWarning[];
 }
@@ -200,7 +221,7 @@ export function feasibleSet(world: World, candidate: Candidate): FeasibleSet {
     if (reasons.length === 0 && context.candidateReasons.length === 0) feasible.push({ ...seat, warnings });
     else discarded.push({ ...seat, reasons });
   }
-  return { feasible, discarded, candidateReasons: context.candidateReasons };
+  return { feasible, discarded, candidateReasons: context.candidateReasons, overridden: context.overridden };
 }
 
 /**
@@ -212,15 +233,65 @@ export function validateSeat(world: World, candidate: Candidate, seatId: string)
   const context = prepare(world, candidate);
   const seat = context.seatById.get(seatId);
   if (!seat) {
-    return { ok: false, candidateReasons: context.candidateReasons, reasons: ['unknown-seat'], warnings: [] };
+    return {
+      ok: false,
+      candidateReasons: context.candidateReasons,
+      overridden: context.overridden,
+      reasons: ['unknown-seat'],
+      warnings: [],
+    };
   }
   const { reasons, warnings } = judge(context, seat);
   return {
     ok: reasons.length === 0 && context.candidateReasons.length === 0,
     candidateReasons: context.candidateReasons,
+    overridden: context.overridden,
     reasons,
     warnings,
   };
+}
+
+/** Why a zone cannot carry a booking without a table. */
+export type ZoneReason = 'unknown-zone' | 'zone-archived' | 'not-online' | 'no-fitting-seat' | 'zone-cap';
+
+export interface ZoneVerdict {
+  ok: boolean;
+  candidateReasons: CandidateReason[];
+  overridden: CandidateReason[];
+  reasons: ZoneReason[];
+}
+
+/**
+ * Can the reservation claim capacity in a zone without a table (CAP-008;
+ * prototype `zoneGeschikt` and `zoneRuimte`)? The zone is live, open for the
+ * channel, has a live table or combination the party fits at, and its load
+ * plus the party stays within its seats plus the margin (when switched on).
+ * A table is assigned later; nothing here picks one.
+ */
+export function validateZone(world: World, candidate: Candidate, zoneId: string): ZoneVerdict {
+  const context = prepare(world, candidate);
+  const verdict = (reasons: ZoneReason[]): ZoneVerdict => ({
+    ok: reasons.length === 0 && context.candidateReasons.length === 0,
+    candidateReasons: context.candidateReasons,
+    overridden: context.overridden,
+    reasons,
+  });
+  const zone = context.zones.get(zoneId);
+  if (!zone) return verdict(['unknown-zone']);
+  const reasons: ZoneReason[] = [];
+  if (zone.archived) reasons.push('zone-archived');
+  const online = candidate.channel === 'online';
+  if (online && !zone.onlineBookable) reasons.push('not-online');
+  const fits = context.seats.some((seat) => {
+    if (seat.zoneId !== zoneId || seat.seats < candidate.partySize) return false;
+    const members = seat.tableIds.map((id) => context.tables.get(id)!);
+    const combination = seat.kind === 'combination' ? context.combinations.get(seat.seatId)! : null;
+    if (combination?.archived || members.some((table) => table.archived)) return false;
+    return !online || ((combination?.onlineBookable ?? true) && members.every((table) => table.onlineBookable));
+  });
+  if (!fits) reasons.push('no-fitting-seat');
+  if (world.capacity && !zoneFits(world, world.capacity, candidate, zoneId, false)) reasons.push('zone-cap');
+  return verdict(reasons);
 }
 
 // ---- internals ----
@@ -234,6 +305,7 @@ interface Context {
   tables: Map<string, EngineTable>;
   combinations: Map<string, EngineCombination>;
   candidateReasons: CandidateReason[];
+  overridden: CandidateReason[];
   from: Date;
   to: Date;
   /** Tables held by other bookings in a way that collides with the candidate (turn time included). */
@@ -245,11 +317,21 @@ function prepare(world: World, candidate: Candidate): Context {
   const seats = seatsOf(world);
   const from = candidate.startsAt;
   const to = new Date(from.getTime() + candidate.durationMinutes * MINUTE);
-  const candidateReasons: CandidateReason[] = [];
+  const found: CandidateReason[] = [];
   // Opening hours, services, channel windows and date exceptions (block B09).
   if (!serviceAt(candidate.date, candidate.time, world.services, world.exceptions, candidate.channel)) {
-    candidateReasons.push('outside-service');
+    found.push('outside-service');
   }
+  if (world.capacity) {
+    // Arrival pacing (CAP-005) and the service limit (CAP-001), shared by every channel.
+    const arrivals = arrivalLoad(world.capacity, candidate);
+    if (arrivals && arrivals.load + candidate.partySize > arrivals.max) found.push('arrival-cap');
+    const service = serviceLoad(world, world.capacity, candidate);
+    if (service && service.load + candidate.partySize > service.limit) found.push('service-cap');
+  }
+  const waived = new Set<string>(candidate.overrides ?? []);
+  const candidateReasons = found.filter((reason) => !waived.has(reason));
+  const overridden = found.filter((reason) => waived.has(reason));
   return {
     world,
     candidate,
@@ -259,6 +341,7 @@ function prepare(world: World, candidate: Candidate): Context {
     tables: new Map(world.tables.map((table) => [table.id, table])),
     combinations: new Map(world.combinations.map((combination) => [combination.id, combination])),
     candidateReasons,
+    overridden,
     from,
     to,
     taken: takenTables(world, candidate, from, to),
@@ -273,7 +356,7 @@ function takenTables(world: World, candidate: Candidate, from: Date, to: Date): 
   const turn = world.turnMinutes * MINUTE;
   const taken = new Set<string>();
   for (const occupancy of world.occupancies) {
-    if (candidate.reservationId !== undefined && occupancy.reservationId === candidate.reservationId) continue;
+    if (occupancy.reservationId === candidate.reservationId || occupancy.reservationId === candidate.holdId) continue;
     const collides =
       from.getTime() < occupancy.endsAt.getTime() + turn && occupancy.startsAt.getTime() < to.getTime() + turn;
     if (!collides) continue;
@@ -315,6 +398,8 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
   if (isSeatBlocked(seat.seatId, context.from, context.to, world.combinations, world.blocks)) reasons.push('blocked');
   // Table occupancy, through combinations, with duration and turn time.
   if (seat.tableIds.some((id) => context.taken.has(id))) reasons.push('occupied');
+  // Zone capacity with a table: the zone's seats, never the margin (CAP-002, CAP-004).
+  if (world.capacity && !zoneFits(world, world.capacity, candidate, seat.zoneId, true)) reasons.push('zone-cap');
   // Not proposed automatically: valid, flagged.
   if (members.some((table) => table.excluded)) warnings.push('excluded');
   return { reasons, warnings };
@@ -349,6 +434,14 @@ function check(world: World, candidate: Candidate): void {
       if (!table) fail(`combination ${combination.id} names an unknown table`);
       else if (table.zoneId !== combination.zoneId) fail(`combination ${combination.id} spans zones`);
     }
+  }
+  for (const code of candidate.overrides ?? []) {
+    if (!(OVERRIDABLE as readonly string[]).includes(code)) fail(`${String(code)} cannot be overridden`);
+  }
+  for (const booking of world.capacity?.bookings ?? []) {
+    if (!zones.has(booking.zoneId)) fail('a booking is in an unknown zone');
+    if (booking.seatId !== null && !ids.has(booking.seatId)) fail('a booking holds an unknown seat');
+    if (!(booking.endsAt.getTime() > booking.startsAt.getTime())) fail('a booking ends before it starts');
   }
   for (const occupancy of world.occupancies) {
     if (!ids.has(occupancy.seatId)) fail(`an occupancy holds an unknown seat`);

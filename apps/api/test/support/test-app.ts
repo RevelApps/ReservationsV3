@@ -112,12 +112,14 @@ export interface TestAppOptions {
   logs?: string[];
   /** Test-only controllers, behind the same global guard (block B06 permission probes). */
   controllers?: Type[];
+  /** The app's pool size; default 4. The concurrency suite (block B12) uses more, so writers really run in parallel. */
+  maxConnections?: number;
 }
 
 export async function startTestApp(options: TestAppOptions): Promise<INestApplication> {
   let builder = Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
     .overrideProvider(DATABASE)
-    .useValue(createDatabase(options.url, { maxConnections: 4 }))
+    .useValue(createDatabase(options.url, { maxConnections: options.maxConnections ?? 4 }))
     .overrideProvider(JOBS_CONNECTION)
     .useValue(options.url);
   if (options.memberships !== false) {

@@ -102,6 +102,7 @@ describe('JobRuntime', () => {
       retentionReport: vi.fn(async () => []),
       guestRetention: vi.fn(async () => []),
       autoCheckout: vi.fn(async () => []),
+      holdExpiry: vi.fn(async () => ({ released: 0 })),
       ...handlers,
     } as JobHandlers;
     const runtime = new JobRuntime(fake.boss, all, { logger, reporter, schedules: true });

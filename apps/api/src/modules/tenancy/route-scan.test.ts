@@ -41,7 +41,7 @@ async function routes(): Promise<Route[]> {
   return found;
 }
 
-describe('route scan (blocks B04–B10, B16)', () => {
+describe('route scan (blocks B04–B12, B16)', () => {
   it('finds the application routes', async () => {
     const all = (await routes()).map((r) => r.route).sort();
     expect(all).toEqual([
@@ -49,6 +49,7 @@ describe('route scan (blocks B04–B10, B16)', () => {
       'DELETE /auth/sessions',
       'DELETE /auth/sessions/:sessionId',
       'DELETE /memberships/:membershipId',
+      'DELETE /orgs/:orgId/locations/:locationId/holds/:holdId',
       'DELETE /orgs/:orgId/locations/:locationId/table-blocks/:blockId',
       'DELETE /orgs/:orgId/locations/:locationId/table-combinations/:combinationId',
       'DELETE /orgs/:orgId/locations/:locationId/tables/:tableId',
@@ -63,6 +64,7 @@ describe('route scan (blocks B04–B10, B16)', () => {
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
       'GET /orgs/:orgId/locations/:locationId',
+      'GET /orgs/:orgId/locations/:locationId/capacity-settings',
       'GET /orgs/:orgId/locations/:locationId/floor',
       'GET /orgs/:orgId/locations/:locationId/operational-day',
       'GET /orgs/:orgId/locations/:locationId/service-exceptions',
@@ -87,6 +89,7 @@ describe('route scan (blocks B04–B10, B16)', () => {
       'POST /orgs/:orgId/guests/:guestId/export',
       'POST /orgs/:orgId/guests/:guestId/merge',
       'POST /orgs/:orgId/locations',
+      'POST /orgs/:orgId/locations/:locationId/holds',
       'POST /orgs/:orgId/locations/:locationId/service-exceptions',
       'POST /orgs/:orgId/locations/:locationId/services',
       'POST /orgs/:orgId/locations/:locationId/table-blocks',
@@ -99,6 +102,7 @@ describe('route scan (blocks B04–B10, B16)', () => {
       'PUT /auth/pin',
       'PUT /orgs/:orgId/guests/:guestId',
       'PUT /orgs/:orgId/locations/:locationId',
+      'PUT /orgs/:orgId/locations/:locationId/capacity-settings',
       'PUT /orgs/:orgId/locations/:locationId/service-exceptions/:exceptionId',
       'PUT /orgs/:orgId/locations/:locationId/service-settings',
       'PUT /orgs/:orgId/locations/:locationId/services/:serviceId',
