@@ -22,6 +22,14 @@ export interface TenantAuditEvent {
   reason?: string;
 }
 
+/** Who did it: a signed-in staff member, or the system (seed, onboarding by a channel, jobs). */
+export interface AuditActor {
+  actorType: 'staff' | 'system';
+  actorId: string | null;
+}
+
+export const SYSTEM_ACTOR: AuditActor = { actorType: 'system', actorId: null };
+
 /** An event without an organisation: sign-in, password reset (DR-32). */
 export interface PlatformAuditEvent {
   action: string;

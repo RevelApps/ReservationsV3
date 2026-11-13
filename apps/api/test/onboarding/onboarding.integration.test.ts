@@ -16,6 +16,9 @@ import { LocationRepository } from '../../src/modules/tenancy/location.repositor
 import { DEMO_TENANTS, seedDemoTenants } from '../../src/seed/demo-tenants';
 import { onboardingCommand } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { startTestJobs } from '../support/test-jobs';
+import { AuditWriter } from '../../src/modules/audit/audit-writer';
+import { SystemClock } from '../../src/common/clock';
 
 // Block B04: the one onboarding service — one transaction, duplicate
 // detection across tenants, nothing left behind on failure, and no double
@@ -25,6 +28,7 @@ let tdb: TestDatabase;
 let db: Database;
 let locations: LocationRepository;
 let onboarding: OnboardingService;
+let jobs: Awaited<ReturnType<typeof startTestJobs>>;
 
 const sources = (): DuplicateSignalSource[] => [
   new NameAndTownSource(),
@@ -35,11 +39,13 @@ const sources = (): DuplicateSignalSource[] => [
 beforeAll(async () => {
   tdb = await startTestDatabase();
   db = createDatabase(tdb.appUrl, { maxConnections: 10 });
-  locations = new LocationRepository(db);
-  onboarding = onboardingWithoutNest(db, { sources: sources() });
+  jobs = await startTestJobs(tdb.appUrl);
+  locations = new LocationRepository(db, new AuditWriter(), new SystemClock());
+  onboarding = onboardingWithoutNest(db, { sources: sources(), jobs: jobs.jobs });
 }, 180_000);
 
 afterAll(async () => {
+  await jobs?.stop();
   await db?.destroy();
   await tdb?.stop();
 });
@@ -128,7 +134,7 @@ describe('onboarding service (block B04)', () => {
       find: (_trx, command) =>
         Promise.resolve(command.ownerEmail === 'taken@test.invalid' ? [existing.organisationId] : []),
     };
-    const service = onboardingWithoutNest(db, { sources: [new NameAndTownSource(), byEmail] });
+    const service = onboardingWithoutNest(db, { sources: [new NameAndTownSource(), byEmail], jobs: jobs.jobs });
     await expect(
       service.createOrganisation(onboardingCommand('nine', { ownerEmail: 'taken@test.invalid' })),
     ).rejects.toMatchObject({ matches: [{ organisationId: existing.organisationId, signal: 'owner_email' }] });
@@ -174,7 +180,7 @@ describe('onboarding service (block B04)', () => {
     const pools = Array.from({ length: 6 }, () => createDatabase(tdb.appUrl, { maxConnections: 1 }));
     const attempts = await Promise.allSettled(
       pools.map((pool, i) =>
-        onboardingWithoutNest(pool, { sources: sources() }).createOrganisation(
+        onboardingWithoutNest(pool, { sources: sources(), jobs: jobs.jobs }).createOrganisation(
           // Different slugs, same name and town: only duplicate detection can stop the second one.
           onboardingCommand(`race-${i}`, { name: 'Café Gelijktijdig', town: 'Breda' }),
         ),
@@ -209,7 +215,10 @@ describe('advisory lock', () => {
   it('is transaction-scoped: nothing stays locked after onboarding', async () => {
     await onboarding.createOrganisation(onboardingCommand('fourteen'));
     const { rows } = await sql<{ n: number }>`
-      SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND objid = 4202604`.execute(db);
+      SELECT count(*)::int AS n FROM pg_locks
+      WHERE locktype = 'advisory' AND objid = 4202604
+        -- pg_locks is server-wide; other test databases onboard in parallel.
+        AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`.execute(db);
     expect(rows[0]?.n).toBe(0);
   });
 });

@@ -66,6 +66,10 @@ flowchart LR
 
 One NestJS module per bounded context; the last column names the code folders
 the build plan uses. Background jobs live in `apps/worker/src/jobs/<job>/`.
+Since block B07 the code api and worker both run — database types and tenant
+context, the job catalogue with transactional enqueue and runtime, link
+minting, email delivery, audit maintenance — lives in `packages/backend`
+(`@guestit/backend`); the worker composes the handlers (register DR-49).
 
 | Module | Responsible for | Must not | Code folders (`apps/api/src/modules/…`) |
 |---|---|---|---|

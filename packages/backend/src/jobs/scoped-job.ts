@@ -4,8 +4,10 @@ import { JobScope, type ScopedJobData } from '@guestit/contracts';
  * Background jobs carry an explicit tenant scope (block B04, acceptance 4;
  * docs/multistore/MULTI-TENANT-ARCHITECTURE.md). There is no request context
  * in the worker, so the scope travels in the job data and is checked before
- * the handler runs: a job without a valid scope never starts. pg-boss
- * consumers (block B07) run every handler through runScopedJob.
+ * the handler runs: a job without a valid scope never starts. The job
+ * runtime (block B07) runs every tenant job through runScopedJob; platform
+ * jobs (email delivery, maintenance) have no tenant and say so in the
+ * catalogue (jobs/catalogue.ts).
  */
 export class MissingJobScopeError extends Error {
   readonly code = 'JOB_SCOPE_MISSING';

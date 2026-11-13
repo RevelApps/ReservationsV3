@@ -47,7 +47,7 @@ migration role creates, no DDL, no `TRUNCATE`, no RLS bypass); api and worker
 log in with a role that is a member of `guestit_app`. Row-level-security
 context: `app_current_organisation_id()` and `app_current_location_id()` read
 `app.organisation_id` and `app.location_id`, which the API sets per
-transaction (`withTenantContext`, `apps/api/src/database/tenant-context.ts`);
+transaction (`withTenantContext`, `packages/backend/src/database/tenant-context.ts`);
 unset means NULL, so policies match nothing.
 
 ## ER diagram (core)
@@ -153,7 +153,12 @@ by `(trusted_device_id, user_id)`. New: `auth_attempt` (rate-limiter evidence:
 kind, IP, user, device, outcome, time; insert-only), `email_outbox` (DR-40)
 and `platform_audit_event` (DR-32). The identity tables, `auth_attempt`,
 `email_outbox` and `platform_audit_event` are global (no tenant scope; register
-DR-43); the application role never deletes from them. Two `SECURITY DEFINER`
+DR-43); the application role never deletes from them. Since block B07 the
+application role reads `email_outbox` and updates only its delivery state
+(`sent_at`, or `discarded_at` with `discard_reason` `user_inactive` |
+`invitation_not_pending`); the worker delivers it (DR-48). The pg-boss job
+tables live in schema `pgboss`, created by a dbmate migration; job data holds
+ids only. Two `SECURITY DEFINER`
 functions return scope ids only: `app_resolve_trusted_device(token_hash)` and
 `app_trusted_device_scope(id)`.
 
@@ -380,6 +385,15 @@ Append-only: no UPDATE/DELETE for application roles; partitioned per month.
 security on `organisation_id`, not yet partitioned; block B07 adds
 partitioning, search, immutability tests and retention. Events without an
 organisation go to `platform_audit_event` (insert-only for the application).
+**Partitioned since block B07** (`db/migrations/20261113190100_audit_partitions_and_delivery.sql`;
+register DR-49): monthly partitions on `occurred_at` named
+`audit_event_yYYYYmMM`, primary key `(id, occurred_at)`, from January 2026 to
+twelve months ahead; the daily job `audit.partitions` keeps three months
+ahead through `app_ensure_audit_partitions(months_ahead)` (SECURITY DEFINER).
+The application role has no rights on a partition itself and no `UPDATE`,
+`DELETE` or `TRUNCATE` on the table. `app_retention_due(table, before)`
+counts rows older than a cutoff for the retention report; nothing is deleted
+until the legal review (DR-09, DR-48).
 Retention: 60 months, like the guest data it describes (decision B9); guest data in
 `before/after` is pseudonymised after a deletion request or anonymisation.
 

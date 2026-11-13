@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { hash, verify } from '@node-rs/argon2';
 
@@ -9,14 +9,9 @@ import { hash, verify } from '@node-rs/argon2';
  * random value needs no slow hash). Comparisons are constant-time.
  */
 
-/** A new random token, base64url (43 characters, 256 bits). */
-export function newToken(): string {
-  return randomBytes(32).toString('base64url');
-}
-
-export function sha256(value: string): Buffer {
-  return createHash('sha256').update(value, 'utf8').digest();
-}
+// One implementation for api and worker (the worker mints emailed links, block B07).
+import { newToken, sha256 } from '@guestit/backend';
+export { newToken, sha256 };
 
 /** Constant-time comparison of a presented token with a stored hash. */
 export function matchesHash(presented: string | undefined | null, storedHash: Buffer): boolean {

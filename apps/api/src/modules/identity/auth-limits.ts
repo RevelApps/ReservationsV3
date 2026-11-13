@@ -1,3 +1,4 @@
+import { LINK_LIFETIMES } from '@guestit/backend';
 import { SESSION_ABSOLUTE_DAYS, SESSION_IDLE_DAYS, STEP_UP_MINUTES } from '@guestit/contracts';
 
 /**
@@ -29,7 +30,7 @@ export const AUTH_LIMITS = {
 
   /** Reset links per account per 15 minutes; more are accepted silently but not sent (B05 default). */
   forgotPerAccount: 3,
-  resetTokenMs: 30 * MINUTE,
+  resetTokenMs: LINK_LIFETIMES.password_reset,
   /** Failed step-ups per user per 15 minutes before 429 (B05 default). */
   stepUpFailures: 5,
 
@@ -40,7 +41,7 @@ export const AUTH_LIMITS = {
   pinWindowMs: 15 * MINUTE,
 
   /** An invitation link is single-use and valid for 7 days (block B06; AUTHENTICATION.md § Account management). */
-  invitationTokenMs: 7 * DAY,
+  invitationTokenMs: LINK_LIFETIMES.invitation,
 
   /** Lifetime of the trusted-device cookie (browsers cap cookies at 400 days). */
   deviceCookieMs: 400 * DAY,

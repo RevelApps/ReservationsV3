@@ -5,6 +5,7 @@ import { HealthModule } from './modules/health/health.module';
 import { OnboardingModule } from './modules/onboarding/onboarding.module';
 import { TenancyModule } from './modules/tenancy/tenancy.module';
 import { ObservabilityModule } from './observability/observability.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { MembershipsModule } from './modules/authorization/memberships.module';
@@ -14,6 +15,7 @@ import { MembershipsModule } from './modules/authorization/memberships.module';
     ObservabilityModule,
     ClockModule,
     DatabaseModule,
+    JobsModule,
     AuditModule,
     NotificationsModule,
     HealthModule,

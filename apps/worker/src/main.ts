@@ -10,8 +10,8 @@ import {
 import { WorkerModule } from './worker.module';
 
 async function bootstrap(): Promise<void> {
-  // JSON logs with a correlation id on every line (block B02). Each job run
-  // gets its own correlation id once job consumers exist (block B07).
+  // JSON logs with a correlation id on every line (block B02); each job run
+  // carries the correlation id of the change that enqueued it (block B07).
   const logger = createLogger({ service: 'worker', level: process.env.LOG_LEVEL });
   // A configured ERROR_MONITORING_DSN without a vendor adapter stops start-up (register DR-08).
   installProcessErrorHandlers(createErrorReporter({ dsn: process.env.ERROR_MONITORING_DSN, logger }));

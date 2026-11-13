@@ -381,7 +381,7 @@ export class AuthService {
     });
   }
 
-  /** Mints the 30-minute reset token; called by the email sender (block B07) when it sends the email. */
+  /** Mints a 30-minute reset token the way the email delivery of block B07 does (`mintLinkToken`); tests use it to get a link without the worker. */
   issuePasswordResetToken(userId: string): Promise<string> {
     return this.links.issue(userId, 'password_reset', AUTH_LIMITS.resetTokenMs, this.clock.now());
   }

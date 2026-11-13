@@ -105,7 +105,8 @@ row-level security.
    identity, scope and permission **before** the handler loads anything, and
    the frozen context reaches the handler through `@Ctx()`. Background jobs
    have no request: their data carries an explicit scope, and the worker
-   refuses to start a job without one (`apps/worker/src/jobs/scoped-job.ts`).
+   refuses to start a job without one (`packages/backend/src/jobs/scoped-job.ts`,
+   used by the job runtime since block B07).
 2. **Repository layer.** All queries go through repositories that add scope
    automatically. Raw SQL without scope is forbidden and treated as a BLOCKER
    in review. Since block B04 every tenant repository extends
@@ -115,7 +116,7 @@ row-level security.
    `organisation_id` and `location_id`, driven by session variables. A
    forgotten `WHERE` still leaks nothing. Since block B03 the API sets
    `app.organisation_id` and `app.location_id` per transaction with
-   `withTenantContext` (`apps/api/src/database/tenant-context.ts`), and
+   `withTenantContext` (`packages/backend/src/database/tenant-context.ts`), and
    policies read them through `app_current_organisation_id()` and
    `app_current_location_id()` — NULL without a context, so nothing matches.
 4. **Authorize before lookup.** On `/reservations/:id` the scope is determined

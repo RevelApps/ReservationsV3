@@ -129,7 +129,7 @@ a new invitee sets a password, an existing account confirms its current one
 | CRUD | `/orgs/:o/guests` | session | `guest.read` / `guest.modify` | guests (organisation-wide) |
 | GET | `/…/:l/reports/*` · `?scope=org` | session | `report.read` | reporting |
 | POST | `/…/:l/imports` · GET `/imports/:id` · POST `/imports/:id/map|validate|dry-run|commit|rollback` | session | `import.execute` | see `../ai/IMPORT-PIPELINE.md` |
-| GET | `/orgs/:o/audit?entity&actor&from&to` | session | `audit.read` | audit log |
+| GET | `/orgs/:o/audit?entity&actor&locationId&from&to&limit&cursor` | session | `audit.read` (per location) | audit log, newest first; organisation-wide `audit.read` sees every event, location-level only its locations' events; window ≤ 366 days (default 30), pages of 50 (≤ 200), keyset cursor (block B07; register DR-48, DR-49) |
 | GET/POST/PATCH | `/orgs/:o/reservations` (with `locationId`) | session | `reservation.group_manage` (org) | HQ actions across locations (decision B8) |
 | POST | `/…/:l/imports` | session | `import.execute` | upload a file; starts the job |
 | POST | `/…/:l/imports/:id/analyze` | session | `import.execute` | source analysis + schema discovery |

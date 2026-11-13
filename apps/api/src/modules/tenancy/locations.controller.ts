@@ -11,7 +11,7 @@ import { Ctx, type RequestContext } from './request-context';
  * Scope comes only from the path through the request context; the AccessGuard
  * has authorized it before any lookup. A location of another organisation
  * is invisible (row-level security and the repository filter) and answers 404.
- * Audit events follow with block B07 (register DR-35).
+ * Every change is audited with the signed-in user as actor (block B07; DR-35).
  */
 @Controller('orgs/:orgId/locations')
 export class LocationsController {
@@ -40,7 +40,7 @@ export class LocationsController {
     @Ctx() ctx: RequestContext,
     @Body(new ZodBody(CreateLocationRequest)) body: CreateLocationRequest,
   ): Promise<Location> {
-    return this.locations.create(ctx.scope, body);
+    return this.locations.create(ctx.scope, body, { actorType: 'staff', actorId: ctx.userId });
   }
 
   @Put(':locationId')
@@ -50,7 +50,10 @@ export class LocationsController {
     @Body(new ZodBody(UpdateLocationRequest)) body: UpdateLocationRequest,
   ): Promise<Location> {
     const { version, ...fields } = body;
-    const outcome = await this.locations.update(ctx.scope, locationIdOf(ctx), fields, version);
+    const outcome = await this.locations.update(ctx.scope, locationIdOf(ctx), fields, version, {
+      actorType: 'staff',
+      actorId: ctx.userId,
+    });
     if (outcome.kind === 'not_found') throw ApiError.notFound();
     if (outcome.kind === 'stale') {
       throw ApiError.conflict('STALE_VERSION', 'The location was changed by someone else; reload and try again.');

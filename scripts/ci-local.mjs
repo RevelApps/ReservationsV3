@@ -100,8 +100,8 @@ job('migrations', () => {
     for (let step = 0; ok && step < count; step++) ok = sh('npm run db:down', env);
     ok = ok && capture('npm run db:status', env).out.includes('Applied: 0');
     ok = ok && sh('npm run db:up', env) && sh('npm run db:types', env);
-    if (ok && !sh('git --no-pager diff --exit-code -- apps/api/src/database/db.generated.ts')) {
-      sh('git checkout -- apps/api/src/database/db.generated.ts');
+    if (ok && !sh('git --no-pager diff --exit-code -- packages/backend/src/database/db.generated.ts')) {
+      sh('git checkout -- packages/backend/src/database/db.generated.ts');
       return ['FAIL', 'generated Kysely types differ from the migrated schema'];
     }
     return ok ? ['PASS', `${count} migrations up, all down, up`] : false;

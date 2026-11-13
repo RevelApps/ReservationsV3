@@ -35,6 +35,10 @@ async function inspect(url: string) {
         WHERE n.nspname = 'public'`),
       extensions: await one('SELECT extname AS v FROM pg_extension ORDER BY extname'),
       policies: await one('SELECT policyname AS v FROM pg_policies'),
+      // Schemas of our own besides public (pgboss, block B07).
+      schemas: await one(`
+        SELECT nspname AS v FROM pg_namespace
+        WHERE nspname NOT IN ('public', 'information_schema') AND nspname NOT LIKE 'pg\\_%' ORDER BY 1`),
     };
   } finally {
     await client.end();
@@ -59,10 +63,12 @@ describe('migrations up and all the way down (block B03)', () => {
       expect(empty.functions).toEqual([]);
       expect(empty.extensions).toEqual(['plpgsql']);
       expect(empty.policies).toEqual([]);
+      expect(empty.schemas).toEqual([]);
 
       dbmate(db.migrationUrl, 'up');
     });
     const again = await inspect(db.migrationUrl);
     expect(again.applied).toHaveLength(MIGRATIONS.length);
+    expect(again.schemas).toEqual(['pgboss']);
   });
 });

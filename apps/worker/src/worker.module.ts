@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
+import { JobRunner } from './jobs/job-runner';
 import { WorkerLifecycle } from './worker-lifecycle';
 
-/** Job modules (apps/worker/src/jobs/<job>/) are registered here from block B07. */
+/** The worker: the job runtime of @guestit/backend (block B07) and the process lifecycle. */
 @Module({
-  providers: [WorkerLifecycle],
+  providers: [WorkerLifecycle, JobRunner],
 })
 export class WorkerModule {}

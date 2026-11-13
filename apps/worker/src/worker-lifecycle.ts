@@ -1,8 +1,8 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 
 /**
- * Keeps the worker process alive until it is told to stop. Until pg-boss
- * consumers exist (block B07) nothing else holds the event loop open.
+ * Keeps the worker process alive until it is told to stop, also when the job
+ * runtime is idle (no DATABASE_URL).
  */
 @Injectable()
 export class WorkerLifecycle implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -11,7 +11,7 @@ export class WorkerLifecycle implements OnApplicationBootstrap, OnApplicationShu
 
   onApplicationBootstrap(): void {
     this.keepAlive = setInterval(() => undefined, 60_000);
-    this.logger.log('worker started; no job consumers registered yet (block B07)');
+    this.logger.log('worker started');
   }
 
   onApplicationShutdown(signal?: string): void {

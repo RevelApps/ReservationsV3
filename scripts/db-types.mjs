@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `npm run db:types` — regenerates the Kysely types from the migrated schema
 // (docs/engineering/MIGRATION-STANDARD.md). Reads DATABASE_URL from the
-// environment or from .env. Output: apps/api/src/database/db.generated.ts.
+// environment or from .env. Output: packages/backend/src/database/db.generated.ts.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -23,10 +23,12 @@ const result = spawnSync(
     'kysely-codegen',
     '--dialect',
     'postgres',
+    '--include-pattern',
+    'public.*',
     '--exclude-pattern',
     'public.schema_migrations',
     '--out-file',
-    'apps/api/src/database/db.generated.ts',
+    'packages/backend/src/database/db.generated.ts',
   ],
   { stdio: 'inherit', env: process.env },
 );

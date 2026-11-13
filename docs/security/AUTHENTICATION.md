@@ -177,7 +177,10 @@ passwords, PINs, tokens or codes.
   required and a step-up within 10 minutes for sensitive actions (403).
 - Limits and the choices this document left open: register DR-43. Emails
   (lock notice, reset link) are queued in `email_outbox` and delivered from
-  block B07 (DR-40). PIN switching and device trust fail closed until block
+  block B07 (DR-40): the worker mints the reset or invitation token when it
+  sends, inside the delivery transaction, and puts it only in the link's URL
+  fragment (`/reset-password#token=…`, `/accept-invitation#token=…`), so it
+  never reaches a server log; a failed send rolls the token back (DR-49). PIN switching and device trust fail closed until block
   B06 provides memberships and permissions (DR-39; bound in block B06: only
   staff with a membership at the device's location appear and can switch).
   Users are created by invitations (block B06) and otherwise only through the

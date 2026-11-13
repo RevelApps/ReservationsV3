@@ -122,6 +122,27 @@ concurrency, PIN switching with real memberships, no token in clear) and
 `memberships.tenant-isolation.test.ts`. A mutation check (14 deliberate
 defects, each caught) was run before review.
 
+## Audit and job tests (block B07)
+
+`test/support/test-worker.ts` runs the worker's job runtime in-process: the
+same catalogue, handlers and pg-boss settings, a fake mail transport, a
+captured log and a spy error reporter; `test/support/test-jobs.ts` gives the
+api-side enqueue. Suites: `test/audit/audit.integration.test.ts` (no
+`UPDATE`/`DELETE`/`TRUNCATE`, no access to a partition, a refused audit write
+rolls back a location change and onboarding, the audited events, partition
+bounds, the retention report deletes nothing),
+`audit.tenant-isolation.test.ts` (search scope over HTTP with real sessions:
+organisation administrator, location manager, a role without `audit.read`,
+another organisation; filters, cursor, window), `test/jobs/jobs.integration.test.ts`
+(a job enqueued in a rolled-back transaction never exists or runs; a committed
+one runs once and a second run has no effect; reset, lock and invitation
+emails end to end with working links; discards; retry → dead letter → alert;
+no address, name or token in the worker log) and
+`test/database/pgboss.migration.test.ts` (the migration equals the pg-boss
+construction SQL; no runtime DDL rights). `packages/backend` has unit tests
+for the catalogue, the runtime wrapper, both locale files and a real SMTP
+exchange. A mutation check (the audit reach filter removed) was caught.
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

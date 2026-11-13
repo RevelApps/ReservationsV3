@@ -1,3 +1,4 @@
+import { SYSTEM_ACTOR } from '../modules/audit/audit-writer';
 import type { CreateLocationRequest } from '@guestit/contracts';
 import type { LocationRepository } from '../modules/tenancy/location.repository';
 import type { CreateOrganisationCommand } from '../modules/onboarding/create-organisation.command';
@@ -68,7 +69,7 @@ export async function seedDemoTenants(
   for (const tenant of tenants) {
     try {
       const { organisationId } = await onboarding.createOrganisation(tenant.command);
-      for (const location of tenant.extraLocations) await locations.create({ organisationId }, location);
+      for (const location of tenant.extraLocations) await locations.create({ organisationId }, location, SYSTEM_ACTOR);
       outcomes.push({ name: tenant.command.organisation.name, result: 'created', organisationId });
     } catch (error) {
       if (!(error instanceof PossibleDuplicateOrganisationError)) throw error;

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MissingJobScopeError, runScopedJob } from './scoped-job';
+import { MissingJobScopeError, runScopedJob } from './scoped-job.ts';
 
 // Block B04, acceptance 4: a background job without an explicit scope does not start.
 
