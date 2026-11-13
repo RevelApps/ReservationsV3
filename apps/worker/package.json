@@ -2,7 +2,7 @@
   "name": "@guestit/worker",
   "version": "0.1.0",
   "private": true,
-  "description": "Guestit Reservations background worker — NestJS standalone application; pg-boss consumers arrive in block B07 (decision T6).",
+  "description": "Guestit Reservations background worker \u2014 NestJS standalone application; pg-boss consumers arrive in block B07 (decision T6).",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "nest start --watch",
@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@guestit/contracts": "0.1.0",
     "@guestit/observability": "0.1.0",
     "@nestjs/common": "12.3.2",
     "@nestjs/core": "12.3.2",

@@ -76,6 +76,11 @@ decision DR-34) and the product owner sets `STAGING_DEPLOY_ENABLED=true`.
   `npm run db:up` (dbmate up) · `npm run db:down` (one step back) ·
   `npm run db:new <name>` · `npm run db:status` · after each migration
   `npm run db:types` regenerates the Kysely types.
+- `npm run db:seed` (block B04) creates fictitious demo tenants through the
+  onboarding service, for development and manual testing; running it again
+  changes nothing, and it refuses to run with `NODE_ENV=production`.
+- Until blocks B05 and B06 nobody can sign in, so every tenant route answers
+  401 in every environment (register DR-35); only the health routes are open.
 
 ## Configuration and environment variables
 

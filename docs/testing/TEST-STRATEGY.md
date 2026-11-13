@@ -79,6 +79,16 @@ a member of `guestit_app`, so tests query exactly as the application does
 (row-level security applies). Databases and logins are removed afterwards.
 Two runs side by side never share data (`parallel-runs.integration.test.ts`).
 
+## Tenancy tests (block B04)
+
+HTTP tests start the application with `apps/api/test/support/test-app.ts`. It
+binds test-only stand-ins into the identity and permission seams (a header for
+the user, explicit memberships) and gives each app its own connection pool.
+`memberships: false` keeps the production wiring, in which every protected
+route answers 401 until blocks B05/B06. Suites: `*.tenant-isolation.test.ts`
+(organisation A never sees or changes B; 404, not 403) and `*.security.test.ts`
+(401/403/404, Idempotency-Key, mass assignment, conflicts, concurrent updates).
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ErrorEnvelope, HealthResponse, ReadinessResponse, RequestId } from './index.ts';
+import {
+  CreateLocationRequest,
+  ErrorEnvelope,
+  HealthResponse,
+  IanaTimeZone,
+  IdempotencyKey,
+  JobScope,
+  ReadinessResponse,
+  RequestId,
+  UpdateLocationRequest,
+} from './index.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
 
 describe('contracts smoke', () => {
@@ -19,19 +29,25 @@ describe('contracts smoke', () => {
     expect(ErrorEnvelope.safeParse({ error: { ...ok.error, type: 'teapot' } }).success).toBe(false);
   });
 
-  it('generates an OpenAPI 3.1 document with both health routes', () => {
+  it('generates an OpenAPI 3.1 document with the health and location routes', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     expect(doc.openapi).toBe('3.1.0');
-    expect(Object.keys(doc.paths ?? {}).sort()).toEqual(['/health', '/health/ready']);
+    expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/health',
+      '/health/ready',
+      '/orgs/{orgId}/locations',
+      '/orgs/{orgId}/locations/{locationId}',
+    ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
   });
 
-  it('declares X-Request-Id on every response', () => {
+  it('declares X-Request-Id on every response of every operation', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
+    type Operation = { responses: Record<string, { headers?: object }> };
     const responses = Object.values(doc.paths ?? {}).flatMap((item) =>
-      Object.values((item as { get: { responses: Record<string, { headers?: object }> } }).get.responses),
+      Object.values(item as Record<string, Operation>).flatMap((operation) => Object.values(operation.responses)),
     );
-    expect(responses.length).toBe(3);
+    expect(responses.length).toBe(3 + 4 + 7 + 4 + 7);
     for (const response of responses) expect(response.headers).toHaveProperty('X-Request-Id');
     expect(doc.components?.headers).toHaveProperty('RequestId');
   });
@@ -50,5 +66,52 @@ describe('contracts smoke', () => {
     ]) {
       expect(RequestId.safeParse(id).success, id).toBe(false);
     }
+  });
+
+  it('requires an Idempotency-Key on every mutation and declares 404 on every scoped operation (block B04)', () => {
+    const doc = buildOpenApiDocument('0.0.0-test');
+    for (const [path, item] of Object.entries(doc.paths ?? {})) {
+      for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
+        const params = JSON.stringify(operation.parameters ?? []);
+        const responses = operation.responses as Record<string, unknown>;
+        if (method !== 'get') expect(params, `${method} ${path}`).toContain('IdempotencyKey');
+        else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
+        if (path.startsWith('/orgs/')) {
+          expect(Object.keys(responses), `${method} ${path}`).toEqual(expect.arrayContaining(['401', '403', '404']));
+        }
+      }
+    }
+  });
+
+  it('location bodies refuse fields the client may not set (block B04)', () => {
+    const body = {
+      name: 'De Haven',
+      slug: 'haarlem',
+      publicSlug: 'de-haven',
+      timezone: 'Europe/Amsterdam',
+      address: { town: 'Haarlem', country: 'NL' },
+    };
+    expect(CreateLocationRequest.safeParse(body).success).toBe(true);
+    for (const extra of [{ organisationId: 'x' }, { id: 'x' }, { version: 2 }]) {
+      expect(CreateLocationRequest.safeParse({ ...body, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+    expect(UpdateLocationRequest.safeParse(body).success).toBe(false);
+    expect(UpdateLocationRequest.safeParse({ ...body, version: 1 }).success).toBe(true);
+  });
+
+  it('knows IANA zones, idempotency keys and job scopes (block B04)', () => {
+    for (const zone of ['Europe/Amsterdam', 'UTC', 'America/Argentina/Buenos_Aires']) {
+      expect(IanaTimeZone.safeParse(zone).success, zone).toBe(true);
+    }
+    for (const zone of ['Mars/Base', 'CET', '+01:00', '', 'Europe/Amsterdam ']) {
+      expect(IanaTimeZone.safeParse(zone).success, zone).toBe(false);
+    }
+    expect(IdempotencyKey.safeParse('order-1234').success).toBe(true);
+    expect(IdempotencyKey.safeParse('short').success).toBe(false);
+    expect(JobScope.safeParse({ organisationId: '0192f0a0-0000-7000-8000-00000000000a' }).success).toBe(true);
+    expect(JobScope.safeParse({}).success).toBe(false);
+    expect(JobScope.safeParse({ organisationId: '0192f0a0-0000-7000-8000-00000000000a', all: true }).success).toBe(
+      false,
+    );
   });
 });
