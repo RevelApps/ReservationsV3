@@ -519,6 +519,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The week services of a location (settings.modify), by weekday, start and id; archived ones on request. */
+        get: operations["listServices"];
+        put?: never;
+        /** Create a week service (settings.modify). An end at or before the start runs into the next day; a channel window outside the service is clamped to it. */
+        post: operations["createService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/services/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a service’s editable fields, or archive it with active: false (settings.modify; version required). Never moves or cancels a reservation. */
+        put: operations["updateService"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/service-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Date exceptions of a location that overlap the range (settings.modify); from defaults to the location’s today. Archived ones on request. */
+        get: operations["listServiceExceptions"];
+        put?: never;
+        /** Create a date exception (settings.modify): close, or amend with a mode per service; a service not listed in an amend is closed. At least one channel; at most 366 days. */
+        post: operations["createServiceException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/service-exceptions/{exceptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a date exception, or archive it with active: false (settings.modify; version required). */
+        put: operations["updateServiceException"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/service-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stay duration, turn time, stay rules and the auto-checkout margin of a location (settings.modify); the defaults with version 0 until first saved. */
+        get: operations["getServiceSettings"];
+        /** Replace the service settings and stay rules (settings.modify; version required, 0 for the first save). */
+        put: operations["updateServiceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/operational-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The services of one business date (reservation.read) with their channel windows after exceptions and week policy, in local time and as UTC instants, in the location’s zone. businessDate defaults to the location’s today. Reservation totals and conflicts are added by blocks B12 and B13. */
+        get: operations["getOperationalDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -546,6 +651,13 @@ export interface components {
                 details?: {
                     field: string;
                     code: string;
+                }[];
+                options?: {
+                    /** @enum {string} */
+                    occurrence: "first" | "second";
+                    /** Format: date-time */
+                    at: string;
+                    offsetMinutes: number;
                 }[];
                 correlationId?: string;
             };
@@ -1148,6 +1260,452 @@ export interface components {
                 guestId: string;
             }[];
         };
+        Service: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            locationId: string;
+            weekday: number;
+            name: string;
+            startTime: string;
+            endTime: string;
+            crossesMidnight: boolean;
+            channels: {
+                online: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "closed";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    from: string;
+                    to: string;
+                };
+                counter: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "closed";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    from: string;
+                    to: string;
+                };
+            };
+            capacity: {
+                /** @constant */
+                mode: "inherit";
+            } | {
+                /** @constant */
+                mode: "unlimited";
+            } | {
+                /** @constant */
+                mode: "own";
+                value: number;
+            };
+            sortOrder: number;
+            active: boolean;
+            archived: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            archivedAt: string | null;
+        };
+        ServiceList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                locationId: string;
+                weekday: number;
+                name: string;
+                startTime: string;
+                endTime: string;
+                crossesMidnight: boolean;
+                channels: {
+                    online: {
+                        /** @constant */
+                        mode: "inherit";
+                    } | {
+                        /** @constant */
+                        mode: "closed";
+                    } | {
+                        /** @constant */
+                        mode: "own";
+                        from: string;
+                        to: string;
+                    };
+                    counter: {
+                        /** @constant */
+                        mode: "inherit";
+                    } | {
+                        /** @constant */
+                        mode: "closed";
+                    } | {
+                        /** @constant */
+                        mode: "own";
+                        from: string;
+                        to: string;
+                    };
+                };
+                capacity: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "unlimited";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    value: number;
+                };
+                sortOrder: number;
+                active: boolean;
+                archived: boolean;
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+                archivedAt: string | null;
+            }[];
+        };
+        CreateServiceRequest: {
+            weekday: number;
+            name: string;
+            startTime: string;
+            endTime: string;
+            channels?: {
+                online?: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "closed";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    from: string;
+                    to: string;
+                };
+                counter?: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "closed";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    from: string;
+                    to: string;
+                };
+            };
+            capacity?: {
+                /** @constant */
+                mode: "inherit";
+            } | {
+                /** @constant */
+                mode: "unlimited";
+            } | {
+                /** @constant */
+                mode: "own";
+                value: number;
+            };
+            sortOrder?: number;
+            active?: boolean;
+        };
+        UpdateServiceRequest: {
+            weekday: number;
+            name: string;
+            startTime: string;
+            endTime: string;
+            channels?: {
+                online?: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "closed";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    from: string;
+                    to: string;
+                };
+                counter?: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "closed";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    from: string;
+                    to: string;
+                };
+            };
+            capacity?: {
+                /** @constant */
+                mode: "inherit";
+            } | {
+                /** @constant */
+                mode: "unlimited";
+            } | {
+                /** @constant */
+                mode: "own";
+                value: number;
+            };
+            sortOrder?: number;
+            active: boolean;
+            archived: boolean;
+            version: number;
+        };
+        ServiceException: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            locationId: string;
+            /** @enum {string} */
+            kind: "close" | "amend";
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            online: boolean;
+            counter: boolean;
+            reason: string | null;
+            shifts: ({
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "inherit";
+            } | {
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "closed";
+            } | {
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "override";
+                from: string;
+                to: string;
+            })[];
+            archived: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ServiceExceptionList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                locationId: string;
+                /** @enum {string} */
+                kind: "close" | "amend";
+                /** Format: date */
+                dateFrom: string;
+                /** Format: date */
+                dateTo: string;
+                online: boolean;
+                counter: boolean;
+                reason: string | null;
+                shifts: ({
+                    /** Format: uuid */
+                    serviceId: string;
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** Format: uuid */
+                    serviceId: string;
+                    /** @constant */
+                    mode: "closed";
+                } | {
+                    /** Format: uuid */
+                    serviceId: string;
+                    /** @constant */
+                    mode: "override";
+                    from: string;
+                    to: string;
+                })[];
+                archived: boolean;
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
+        };
+        CreateServiceExceptionRequest: {
+            /** @enum {string} */
+            kind: "close" | "amend";
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            online: boolean;
+            counter: boolean;
+            reason?: string | null;
+            shifts?: ({
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "inherit";
+            } | {
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "closed";
+            } | {
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "override";
+                from: string;
+                to: string;
+            })[];
+        };
+        UpdateServiceExceptionRequest: {
+            /** @enum {string} */
+            kind: "close" | "amend";
+            /** Format: date */
+            dateFrom: string;
+            /** Format: date */
+            dateTo: string;
+            online: boolean;
+            counter: boolean;
+            reason?: string | null;
+            shifts?: ({
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "inherit";
+            } | {
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "closed";
+            } | {
+                /** Format: uuid */
+                serviceId: string;
+                /** @constant */
+                mode: "override";
+                from: string;
+                to: string;
+            })[];
+            archived: boolean;
+            version: number;
+        };
+        ServiceSettings: {
+            /** Format: uuid */
+            locationId: string;
+            defaultStayMinutes: number;
+            turnMinutes: number;
+            autoCheckoutMinutes: number;
+            partySizeRules: {
+                partySize: number;
+                minMinutes: number;
+                maxMinutes: number;
+            }[];
+            customRules: {
+                partySize: number;
+                weekdays: number[];
+                from: string | null;
+                to: string | null;
+                minMinutes: number;
+                maxMinutes: number;
+            }[];
+            version: number;
+        };
+        UpdateServiceSettingsRequest: {
+            defaultStayMinutes: number;
+            turnMinutes: number;
+            autoCheckoutMinutes: number;
+            partySizeRules: {
+                partySize: number;
+                minMinutes: number;
+                maxMinutes: number;
+            }[];
+            customRules: {
+                partySize: number;
+                weekdays: number[];
+                from: string | null;
+                to: string | null;
+                minMinutes: number;
+                maxMinutes: number;
+            }[];
+            version: number;
+        };
+        OperationalDay: {
+            /** Format: uuid */
+            locationId: string;
+            timeZone: string;
+            /** Format: date */
+            businessDate: string;
+            weekday: number;
+            /** Format: date */
+            today: string;
+            services: {
+                /** Format: uuid */
+                serviceId: string;
+                serviceKey: string;
+                name: string;
+                startTime: string;
+                endTime: string;
+                crossesMidnight: boolean;
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+                capacity: {
+                    /** @constant */
+                    mode: "inherit";
+                } | {
+                    /** @constant */
+                    mode: "unlimited";
+                } | {
+                    /** @constant */
+                    mode: "own";
+                    value: number;
+                };
+                channels: {
+                    online: {
+                        open: boolean;
+                        from: string | null;
+                        to: string | null;
+                        fromAt: string | null;
+                        toAt: string | null;
+                        /** @enum {string} */
+                        source: "exception" | "policy" | "service" | "inactive";
+                        clamped: boolean;
+                    };
+                    counter: {
+                        open: boolean;
+                        from: string | null;
+                        to: string | null;
+                        fromAt: string | null;
+                        toAt: string | null;
+                        /** @enum {string} */
+                        source: "exception" | "policy" | "service" | "inactive";
+                        clamped: boolean;
+                    };
+                };
+                closed: boolean;
+                exceptionIds: string[];
+            }[];
+        };
     };
     responses: never;
     parameters: {
@@ -1160,6 +1718,8 @@ export interface components {
         MembershipId: string;
         GuestId: string;
         MergeId: string;
+        ServiceId: string;
+        ExceptionId: string;
     };
     requestBodies: never;
     headers: {
@@ -3337,6 +3897,697 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED, with details (for example phone: invalid_phone) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listServices: {
+        parameters: {
+            query?: {
+                includeArchived?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The services */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createService: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Replay of the first answer within 24 hours arrives in block B15. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Service"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateService: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Replay of the first answer within 24 hours arrives in block B15. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                serviceId: components["parameters"]["ServiceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateServiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Service"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listServiceExceptions: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                includeArchived?: "true" | "false";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The exceptions */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceExceptionList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createServiceException: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Replay of the first answer within 24 hours arrives in block B15. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateServiceExceptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceException"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateServiceException: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Replay of the first answer within 24 hours arrives in block B15. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                exceptionId: components["parameters"]["ExceptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateServiceExceptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceException"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getServiceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSettings"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateServiceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Replay of the first answer within 24 hours arrives in block B15. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateServiceSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceSettings"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getOperationalDay: {
+        parameters: {
+            query?: {
+                businessDate?: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The operational day */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalDay"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

@@ -41,7 +41,7 @@ async function routes(): Promise<Route[]> {
   return found;
 }
 
-describe('route scan (blocks B04–B08, B16)', () => {
+describe('route scan (blocks B04–B09, B16)', () => {
   it('finds the application routes', async () => {
     const all = (await routes()).map((r) => r.route).sort();
     expect(all).toEqual([
@@ -59,6 +59,10 @@ describe('route scan (blocks B04–B08, B16)', () => {
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
       'GET /orgs/:orgId/locations/:locationId',
+      'GET /orgs/:orgId/locations/:locationId/operational-day',
+      'GET /orgs/:orgId/locations/:locationId/service-exceptions',
+      'GET /orgs/:orgId/locations/:locationId/service-settings',
+      'GET /orgs/:orgId/locations/:locationId/services',
       'POST /auth/devices',
       'POST /auth/email/verify',
       'POST /auth/invitations/accept',
@@ -74,12 +78,17 @@ describe('route scan (blocks B04–B08, B16)', () => {
       'POST /orgs/:orgId/guests/:guestId/export',
       'POST /orgs/:orgId/guests/:guestId/merge',
       'POST /orgs/:orgId/locations',
+      'POST /orgs/:orgId/locations/:locationId/service-exceptions',
+      'POST /orgs/:orgId/locations/:locationId/services',
       'POST /orgs/:orgId/users/invite',
       'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
       'PUT /orgs/:orgId/guests/:guestId',
       'PUT /orgs/:orgId/locations/:locationId',
+      'PUT /orgs/:orgId/locations/:locationId/service-exceptions/:exceptionId',
+      'PUT /orgs/:orgId/locations/:locationId/service-settings',
+      'PUT /orgs/:orgId/locations/:locationId/services/:serviceId',
     ]);
   });
 

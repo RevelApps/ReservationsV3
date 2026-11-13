@@ -39,6 +39,7 @@ export class ReportingExceptionFilter extends BaseExceptionFilter {
         code: exception.code,
         message: exception.message,
         ...(exception.details ? { details: exception.details } : {}),
+        ...(exception.options ? { options: exception.options } : {}),
       });
       return;
     }

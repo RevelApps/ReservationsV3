@@ -12,6 +12,7 @@ import {
   DEFAULT_RETENTION,
   DEFAULT_GUEST_RETENTION,
   guestRetention,
+  autoCheckout,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -68,6 +69,7 @@ export async function startTestWorker(url: string, options: { now?: () => Date }
       auditPartitions: () => ensureAuditPartitions(db, logger),
       retentionReport: () => retentionReport(db, DEFAULT_RETENTION, now(), logger),
       guestRetention: () => guestRetention(db, DEFAULT_GUEST_RETENTION, now(), logger),
+      autoCheckout: () => autoCheckout(db, now(), logger),
     },
     { logger, reporter, pollingIntervalSeconds: 0.5, schedules: false },
   );

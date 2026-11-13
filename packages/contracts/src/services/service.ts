@@ -1,0 +1,251 @@
+import { z } from 'zod';
+
+/**
+ * Services, channel policy, date exceptions, service settings and the
+ * operational day (block B09; SVC-001..007; PRODUCT-DECISIONS §1–3, §5, §7;
+ * ADR 0016; register DR-54). Routes under /orgs/{orgId}/locations/{locationId}:
+ *   GET/POST /services · PUT /services/{serviceId}                 settings.modify
+ *   GET/POST /service-exceptions · PUT /service-exceptions/{id}    settings.modify
+ *   GET/PUT  /service-settings                                     settings.modify
+ *   GET      /operational-day?businessDate                         reservation.read
+ * Nothing is deleted: services and exceptions are archived (`archived: true`).
+ * A service can also be switched off for a while (`active: false`): closed on
+ * every channel, still listed and still classifying existing reservations.
+ * Explicit modes, never an ambiguous null (PRODUCT-DECISIONS §3).
+ */
+
+const Instant = z.iso.datetime({ offset: true });
+
+/** A wall-clock time `HH:MM` (00:00–23:59). */
+export const LocalTimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time: HH:MM');
+/** A calendar date `YYYY-MM-DD`. */
+export const LocalDateString = z.iso.date();
+
+export const Channel = z.enum(['online', 'counter']);
+export type Channel = z.infer<typeof Channel>;
+
+const trimmed = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value === value.trim(), 'no leading or trailing spaces');
+
+/** inherit = the service times · own = own window, clamped to the service · closed. */
+export const ChannelPolicy = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('inherit') }),
+  z.strictObject({ mode: z.literal('closed') }),
+  z.strictObject({ mode: z.literal('own'), from: LocalTimeOfDay, to: LocalTimeOfDay }),
+]);
+export type ChannelPolicy = z.infer<typeof ChannelPolicy>;
+
+/** inherit = the location's limit (block B12) · own = a number · unlimited. */
+export const ServiceCapacity = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('inherit') }),
+  z.strictObject({ mode: z.literal('unlimited') }),
+  z.strictObject({ mode: z.literal('own'), value: z.int().min(1).max(100_000) }),
+]);
+export type ServiceCapacity = z.infer<typeof ServiceCapacity>;
+
+const ServiceFields = {
+  /** ISO weekday: 1 = Monday … 7 = Sunday. */
+  weekday: z.int().min(1).max(7),
+  name: trimmed(100),
+  /** First arrival. */
+  startTime: LocalTimeOfDay,
+  /** Last arrival; at or before startTime = on the next calendar day. */
+  endTime: LocalTimeOfDay,
+  channels: z.strictObject({ online: ChannelPolicy.optional(), counter: ChannelPolicy.optional() }).optional(),
+  capacity: ServiceCapacity.optional(),
+  sortOrder: z.int().min(0).max(10_000).optional(),
+  /** false = temporarily closed on every channel (default true). */
+  active: z.boolean().optional(),
+};
+
+export const CreateServiceRequest = z.strictObject(ServiceFields);
+export type CreateServiceRequest = z.infer<typeof CreateServiceRequest>;
+
+/** The full set of editable fields, `archived` and the version last read. */
+export const UpdateServiceRequest = z.strictObject({
+  ...ServiceFields,
+  active: z.boolean(),
+  /** true = archived: no longer bookable or listed; still classifies existing reservations. */
+  archived: z.boolean(),
+  version: z.int().min(1),
+});
+export type UpdateServiceRequest = z.infer<typeof UpdateServiceRequest>;
+
+export const Service = z.object({
+  id: z.uuid(),
+  locationId: z.uuid(),
+  weekday: z.int(),
+  name: z.string(),
+  startTime: LocalTimeOfDay,
+  endTime: LocalTimeOfDay,
+  crossesMidnight: z.boolean(),
+  channels: z.object({ online: ChannelPolicy, counter: ChannelPolicy }),
+  capacity: ServiceCapacity,
+  sortOrder: z.int(),
+  active: z.boolean(),
+  archived: z.boolean(),
+  version: z.int(),
+  createdAt: Instant,
+  updatedAt: Instant,
+  archivedAt: Instant.nullable(),
+});
+export type Service = z.infer<typeof Service>;
+
+export const ServiceList = z.object({ items: z.array(Service) });
+export type ServiceList = z.infer<typeof ServiceList>;
+
+const Flag = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+export const ServiceListQuery = z.strictObject({ includeArchived: Flag.optional() });
+export type ServiceListQuery = z.infer<typeof ServiceListQuery>;
+
+/** Per service of an amend exception; a service not listed is closed that day. */
+export const ExceptionShift = z.discriminatedUnion('mode', [
+  z.strictObject({ serviceId: z.uuid(), mode: z.literal('inherit') }),
+  z.strictObject({ serviceId: z.uuid(), mode: z.literal('closed') }),
+  z.strictObject({ serviceId: z.uuid(), mode: z.literal('override'), from: LocalTimeOfDay, to: LocalTimeOfDay }),
+]);
+export type ExceptionShift = z.infer<typeof ExceptionShift>;
+
+const ExceptionFields = {
+  kind: z.enum(['close', 'amend']),
+  dateFrom: LocalDateString,
+  dateTo: LocalDateString,
+  /** Which channels the exception applies to (at least one). */
+  online: z.boolean(),
+  counter: z.boolean(),
+  reason: z.string().max(500).nullable().optional(),
+  /** Only for `amend`. */
+  shifts: z.array(ExceptionShift).max(50).optional(),
+};
+
+export const CreateServiceExceptionRequest = z.strictObject(ExceptionFields);
+export type CreateServiceExceptionRequest = z.infer<typeof CreateServiceExceptionRequest>;
+
+export const UpdateServiceExceptionRequest = z.strictObject({
+  ...ExceptionFields,
+  /** true = archived: no longer in force. */
+  archived: z.boolean(),
+  version: z.int().min(1),
+});
+export type UpdateServiceExceptionRequest = z.infer<typeof UpdateServiceExceptionRequest>;
+
+export const ServiceException = z.object({
+  id: z.uuid(),
+  locationId: z.uuid(),
+  kind: z.enum(['close', 'amend']),
+  dateFrom: LocalDateString,
+  dateTo: LocalDateString,
+  online: z.boolean(),
+  counter: z.boolean(),
+  reason: z.string().nullable(),
+  shifts: z.array(ExceptionShift),
+  archived: z.boolean(),
+  version: z.int(),
+  createdAt: Instant,
+  updatedAt: Instant,
+});
+export type ServiceException = z.infer<typeof ServiceException>;
+
+export const ServiceExceptionList = z.object({ items: z.array(ServiceException) });
+export type ServiceExceptionList = z.infer<typeof ServiceExceptionList>;
+
+/** Exceptions overlapping a date range (default: from today on); archived ones only on request. */
+export const ServiceExceptionQuery = z.strictObject({
+  from: LocalDateString.optional(),
+  to: LocalDateString.optional(),
+  includeArchived: Flag.optional(),
+});
+export type ServiceExceptionQuery = z.infer<typeof ServiceExceptionQuery>;
+
+const Minutes = z.int().min(15).max(720);
+
+export const StayPartyRule = z.strictObject({
+  partySize: z.int().min(1).max(100),
+  minMinutes: Minutes,
+  maxMinutes: Minutes,
+});
+export type StayPartyRule = z.infer<typeof StayPartyRule>;
+
+/** A party size on chosen weekdays (empty = every day) and an optional time window (may pass midnight). */
+export const StayCustomRule = z.strictObject({
+  partySize: z.int().min(1).max(100),
+  weekdays: z.array(z.int().min(1).max(7)).max(7),
+  from: LocalTimeOfDay.nullable(),
+  to: LocalTimeOfDay.nullable(),
+  minMinutes: Minutes,
+  maxMinutes: Minutes,
+});
+export type StayCustomRule = z.infer<typeof StayCustomRule>;
+
+const SettingsFields = {
+  /** Stay for a party size without its own rule (SVC-007). */
+  defaultStayMinutes: Minutes,
+  /** Turn time: the table stays occupied this long after a stay. */
+  turnMinutes: z.int().min(0).max(240),
+  /** Seated guests are checked out this long after their planned end; 0 = off. */
+  autoCheckoutMinutes: z.int().min(0).max(720),
+  partySizeRules: z.array(StayPartyRule).max(100),
+  customRules: z.array(StayCustomRule).max(200),
+};
+
+/** PUT body: everything, plus the version last read (0 while the location still has the defaults). */
+export const UpdateServiceSettingsRequest = z.strictObject({ ...SettingsFields, version: z.int().min(0) });
+export type UpdateServiceSettingsRequest = z.infer<typeof UpdateServiceSettingsRequest>;
+
+export const ServiceSettings = z.object({ locationId: z.uuid(), ...SettingsFields, version: z.int().min(0) });
+export type ServiceSettings = z.infer<typeof ServiceSettings>;
+
+export const OperationalDayQuery = z.strictObject({ businessDate: LocalDateString.optional() });
+export type OperationalDayQuery = z.infer<typeof OperationalDayQuery>;
+
+/** Where a channel window comes from (precedence: exception → week policy → service times). */
+export const WindowSource = z.enum(['exception', 'policy', 'service', 'inactive']);
+
+export const ChannelWindow = z.object({
+  open: z.boolean(),
+  /** Local wall clock of the first and last arrival on this channel; null when closed. */
+  from: LocalTimeOfDay.nullable(),
+  to: LocalTimeOfDay.nullable(),
+  fromAt: Instant.nullable(),
+  toAt: Instant.nullable(),
+  source: WindowSource,
+  /** The configured window was cut back to the service times. */
+  clamped: z.boolean(),
+});
+export type ChannelWindow = z.infer<typeof ChannelWindow>;
+
+export const OperationalService = z.object({
+  serviceId: z.uuid(),
+  /** serviceDay|serviceId — the identity of this operational service (PRODUCT-DECISIONS §1). */
+  serviceKey: z.string(),
+  name: z.string(),
+  startTime: LocalTimeOfDay,
+  endTime: LocalTimeOfDay,
+  crossesMidnight: z.boolean(),
+  /** UTC instants of the first and last arrival. */
+  startsAt: Instant,
+  endsAt: Instant,
+  capacity: ServiceCapacity,
+  channels: z.object({ online: ChannelWindow, counter: ChannelWindow }),
+  /** Both channels closed: nobody may book, existing reservations keep this service. */
+  closed: z.boolean(),
+  exceptionIds: z.array(z.uuid()),
+});
+export type OperationalService = z.infer<typeof OperationalService>;
+
+export const OperationalDay = z.object({
+  locationId: z.uuid(),
+  timeZone: z.string(),
+  businessDate: LocalDateString,
+  weekday: z.int(),
+  /** The location's current business date (its own zone, never the server's). */
+  today: LocalDateString,
+  /** Ordered by start (earliest start, shortest, id). Archived services are left out; inactive ones are closed. */
+  services: z.array(OperationalService),
+});
+export type OperationalDay = z.infer<typeof OperationalDay>;

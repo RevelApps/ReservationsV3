@@ -81,6 +81,18 @@ export const JOBS = {
     policy: 'standard',
     schedule: '45 2 * * *',
   }),
+  /**
+   * Auto-checkout (block B09; register DR-54): seated reservations past their
+   * planned end plus the location's margin. Acts on reservations from block B13.
+   */
+  autoCheckout: define({
+    name: 'services.auto-checkout',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 30, retryDelayMax: 120, expireInSeconds: 240 },
+    policy: 'stately',
+    schedule: '*/5 * * * *',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import {
+  autoCheckout,
   createBoss,
   createDatabase,
   type Database,
@@ -55,6 +56,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       auditPartitions: () => ensureAuditPartitions(db, this.logger),
       retentionReport: () => retentionReport(db, retention, new Date(), this.logger),
       guestRetention: () => guestRetention(db, guestRetentionConfig, new Date(), this.logger),
+      autoCheckout: () => autoCheckout(db, new Date(), this.logger),
     };
     this.runtime = new JobRuntime(createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' }), handlers, {
       logger: this.logger,

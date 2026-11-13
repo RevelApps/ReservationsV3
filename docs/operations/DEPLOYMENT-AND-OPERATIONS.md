@@ -152,7 +152,11 @@ in the database, not as environment variables.
   (operation `job.<name>`, outcome, attempt, duration; never the payload). A
   job that exhausts its retries moves to `dead.<name>` and raises an alert
   through the error reporter plus an error line with `alert: true`. Daily
-  jobs (UTC): `audit.partitions` 02:15, `retention.report` 02:30.
+  jobs (UTC): `audit.partitions` 02:15, `retention.report` 02:30,
+  `guest.retention` 02:45. Every 5 minutes: `services.auto-checkout` (block
+  B09). It checks out seated reservations past their planned end plus the
+  location's margin, acts on reservations from block B13, and logs only when
+  it checked something out (register DR-54).
 
 ## Runbooks (written in block B26)
 

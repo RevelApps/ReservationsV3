@@ -6,6 +6,17 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B09 — services and time model: week services with a stable id, an
+  explicit capacity mode and a window per channel (online, counter) clamped
+  to the service. Date exceptions (close, or amend per service) win over the
+  week policy. A service past midnight keeps its business date; inactive and
+  archived services are separate, and nothing is deleted. The one local↔UTC
+  conversion (ADR 0016) refuses non-existent times and lists both readings
+  of an ambiguous one (`422 ambiguous-local-time` with `options`). Stay
+  duration and turn time per party size, weekday and time window (SVC-007).
+  `GET /operational-day` gives local times and UTC instants per location
+  zone (p95 3.9 ms; budget 200 ms). The auto-checkout base and the
+  `services.auto-checkout` job (registers DR-54, DR-55).
 - Block B08 — guest domain: organisation-wide guests (HQ-005) with the
   email unique per organisation and E.164 phone numbers that may be shared
   (more than 3 live guests = shared; register DR-26); one matching service

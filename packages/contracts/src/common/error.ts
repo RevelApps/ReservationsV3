@@ -11,12 +11,27 @@ export const ErrorDetail = z.object({
   code: z.string(),
 });
 
+/**
+ * The two readings of an ambiguous local time (ADR 0016): returned with
+ * `422 ambiguous-local-time` so the client can ask which one is meant.
+ */
+export const LocalTimeOption = z.object({
+  occurrence: z.enum(['first', 'second']),
+  /** The UTC instant of this reading. */
+  at: z.iso.datetime({ offset: true }),
+  /** The zone's offset from UTC at that instant, in minutes. */
+  offsetMinutes: z.int(),
+});
+export type LocalTimeOption = z.infer<typeof LocalTimeOption>;
+
 export const ErrorEnvelope = z.object({
   error: z.object({
     type: ErrorType,
     code: z.string(),
     message: z.string(),
     details: z.array(ErrorDetail).optional(),
+    /** Only with `ambiguous-local-time`. */
+    options: z.array(LocalTimeOption).optional(),
     correlationId: z.string().optional(),
   }),
 });

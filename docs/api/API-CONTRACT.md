@@ -65,7 +65,10 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 `SERVICE_TIME_CONFLICT`, `TABLE_CONFLICT`, `ZONE_CONFLICT`,
 `CONFIGURATION_CONFLICT`, `CANCEL_WINDOW_CLOSED`, `HOLD_EXPIRED`,
 `IDEMPOTENCY_MISMATCH` (same key, different body). Time validation (ADR 0016):
-`nonexistent-local-time`, `ambiguous-local-time`.
+`nonexistent-local-time`, `ambiguous-local-time`; the latter carries both
+readings in the optional `options` array of the envelope (`occurrence`
+`first|second`, the UTC instant `at`, `offsetMinutes`) so the client can ask
+which one is meant (block B09; register DR-55).
 
 ## Endpoints
 
@@ -115,7 +118,7 @@ a new invitee sets a password, an existing account confirms its current one
 | GET/PUT | `/…/locations/:l/settings` | session | `settings.modify` | local override |
 | GET | `/…/:l/availability?date&pax&channel` | public/session | — | slots, indicative |
 | GET | `/…/:l/availability/month?month&pax&channel` | public/session | — | day status per month |
-| GET | `/…/:l/operational-day?businessDate` | session | `reservation.read` | services, totals, conflicts |
+| GET | `/…/:l/operational-day?businessDate` | session | `reservation.read` | services, totals, conflicts. Since block B09: the services of the business date (default: the location's current business date, `today`) in priority order (earliest start, shortest, id), each with its `serviceKey` (`businessDate|serviceId`), local times and UTC instants in the location's zone, capacity mode, and per channel the window after exceptions and week policy with its `source` (`exception|policy|service|inactive`) and `clamped`. Archived services are left out. Totals and conflicts are added in blocks B12 and B13 (register DR-55) |
 | GET | `/…/:l/reservations?businessDate&status&zone&q&unassigned` | session | `reservation.read` | list |
 | POST | `/…/:l/reservations` | public (widget) or session | `reservation.create` | **authoritative** capacity check |
 | GET | `/…/:l/reservations/:id` | session | `reservation.read` | detail + conflicts |
@@ -126,7 +129,8 @@ a new invitee sets a password, an existing account confirms its current one
 | POST | `/…/:l/holds` · DELETE `/…/:l/holds/:id` | session | `reservation.create` | short-lived hold while booking (T11) |
 | GET/POST | `/…/:l/waitlist` · POST `/…/waitlist/:id/offer` · `/answer` | session | `reservation.create` | waitlist |
 | CRUD | `/…/:l/zones`, `/tables`, `/table-combinations` | session | `settings.modify` | floor |
-| CRUD | `/…/:l/services`, `/service-exceptions` | session | `settings.modify` | services and channel policy |
+| CRUD | `/…/:l/services`, `/service-exceptions` | session | `settings.modify` | services and channel policy. Since block B09: `GET` (`?includeArchived=true`), `POST` and `PUT /services/:id` with `version`. A service has an explicit `capacity` (`inherit|own|unlimited`) and a policy per channel (`inherit|own|closed`); a window outside the service is `422 outside_service`. `active: false` closes the service on every channel; `archived: true` archives it, and nothing is deleted. Exceptions: `kind` `close|amend`, the channels they apply to, at most 366 days; in an `amend` each service is `inherit|override|closed`, and a service that is not listed is closed. `GET ?from&to&includeArchived` lists them, from the location's calendar date by default. `409 STALE_VERSION` (register DR-54, DR-55) |
+| GET/PUT | `/…/:l/service-settings` | session | `settings.modify` | stay duration and turn time (SVC-007): the default stay, min–max per party size, custom rules per party size, weekdays and time window; the auto-checkout margin (0 = off). The defaults come with `version: 0` until the first save; `PUT` replaces everything with the version last read (block B09; register DR-54) |
 | GET/POST | `/orgs/:o/guests?q&limit&cursor` · GET/PUT `/orgs/:o/guests/:id` | session | `guest.read` / `guest.modify` (per location) | guests, organisation-wide (HQ-005): a grant at any location reaches the organisation's guests, location data only for the reached locations; search on part of the name, the start of the email or phone digits, keyset cursor; the email is unique per organisation (409 `GUEST_EMAIL_EXISTS`), the phone is normalised to E.164 with the organisation's country (422 `invalid_phone`) and may be shared — more than 3 live guests = `phoneShared`; PUT with `version` (409 `STALE_VERSION`, `GUEST_NOT_LIVE`) (block B08; register DR-26, DR-52, DR-53) |
 | POST | `/orgs/:o/guests/:id/consent-events` | session | `guest.modify` (per location) | consent or opt-out as a new event; the state is derived, events never change (block B08) |
 | POST | `/orgs/:o/guests/:id/merge` · `/orgs/:o/guest-merges/:mergeId/undo` | session | `guest.merge` (per location) | merge another profile into this one with a `reason`; version-checked on both; undo from the audit record, refused once the survivor changed (409 `MERGE_CHANGED_SINCE`, `MERGE_ALREADY_UNDONE`) (block B08) |

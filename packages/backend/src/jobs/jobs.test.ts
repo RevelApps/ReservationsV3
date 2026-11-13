@@ -101,6 +101,7 @@ describe('JobRuntime', () => {
       auditPartitions: vi.fn(async () => 0),
       retentionReport: vi.fn(async () => []),
       guestRetention: vi.fn(async () => []),
+      autoCheckout: vi.fn(async () => []),
       ...handlers,
     } as JobHandlers;
     const runtime = new JobRuntime(fake.boss, all, { logger, reporter, schedules: true });
