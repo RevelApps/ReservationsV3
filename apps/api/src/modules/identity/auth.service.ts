@@ -18,6 +18,7 @@ import { passwordViolations } from './password-policy';
 import { RateLimiter } from './rate-limiter';
 import { SecretHasher } from './secrets';
 import { type IssuedSession, SessionService, sessionInfo, toPrincipal } from './session.service';
+import { GrantReader } from '../authorization/grants';
 
 const ago = (now: Date, ms: number) => new Date(now.getTime() - ms);
 const latest = (...dates: (Date | null)[]) =>
@@ -43,6 +44,7 @@ export class AuthService {
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(EmailOutbox) private readonly outbox: EmailOutbox,
     @Inject(LinkTokens) private readonly links: LinkTokens,
+    @Inject(GrantReader) private readonly grants: GrantReader,
   ) {}
 
   private get db(): Database {
@@ -453,14 +455,26 @@ export class AuthService {
   }
 
   async me(auth: AuthContext): Promise<Me> {
-    const user = await this.db
-      .selectFrom('user_')
-      .select(['id', 'email', 'name', 'locale'])
-      .where('id', '=', auth.userId)
-      .executeTakeFirstOrThrow();
+    const [user, grants] = await Promise.all([
+      this.db
+        .selectFrom('user_')
+        .select(['id', 'email', 'name', 'locale'])
+        .where('id', '=', auth.userId)
+        .executeTakeFirstOrThrow(),
+      this.grants.grants(auth.userId),
+    ]);
     return {
       user: { id: user.id, email: user.email, name: user.name, locale: user.locale as 'nl' | 'en' },
       session: sessionInfo(auth.session, this.clock.now()),
+      // Effective permissions per membership (block B06); the server still decides every action.
+      memberships: grants.map((grant) => ({
+        membershipId: grant.membershipId,
+        scope: grant.organisationId === null ? 'platform' : grant.locationId === null ? 'organisation' : 'location',
+        organisationId: grant.organisationId,
+        locationId: grant.locationId,
+        role: grant.role,
+        permissions: [...grant.permissions].sort(),
+      })),
     };
   }
 

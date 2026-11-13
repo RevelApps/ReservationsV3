@@ -72,7 +72,11 @@ export async function seedDemoTenants(
       outcomes.push({ name: tenant.command.organisation.name, result: 'created', organisationId });
     } catch (error) {
       if (!(error instanceof PossibleDuplicateOrganisationError)) throw error;
-      outcomes.push({ name: tenant.command.organisation.name, result: 'already present' });
+      outcomes.push({
+        name: tenant.command.organisation.name,
+        result: 'already present',
+        organisationId: error.matches[0]?.organisationId,
+      });
     }
   }
   return outcomes;

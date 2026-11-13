@@ -14,15 +14,18 @@ import {
   type DevicePrincipal,
   type DeviceResolver,
   type IdentityResolver,
-  type PermissionChecker,
+  PermissionChecker,
+  type ReachDecision,
+  type ScopeResolver,
   type SessionPrincipal,
 } from './access';
 import { AccessGuard } from './access.guard';
 import { requestContextOf } from './request-context';
 
-// The order of the AccessGuard (blocks B04, B05): rule → device or identity →
-// CSRF on mutations → session rules (password only, step-up) or ids, scope and
-// permission → Idempotency-Key → request context. Each step fails closed.
+// The order of the AccessGuard (blocks B04, B05, B06): rule → device or
+// identity → CSRF on mutations → session rules (password only, step-up) or
+// scope (path ids, or the named record) and permission (or reach) →
+// Idempotency-Key → request context. Each step fails closed.
 
 const ORG = '0192f0a0-0000-7000-8000-00000000000a';
 const LOC = '0192f0a0-0000-7000-8000-0000000000a1';
@@ -70,12 +73,14 @@ class FixedClock extends Clock {
   }
 }
 const noDevice: DeviceResolver = { resolve: () => Promise.resolve(null) };
+const noScopes: ScopeResolver = { resolve: () => Promise.resolve(null) };
 const guard = (
   identities: IdentityResolver,
   permissions: PermissionChecker,
   devices: DeviceResolver = noDevice,
   clock: Clock = new FixedClock(),
-) => new AccessGuard(new Reflector(), identities, permissions, devices, clock);
+  scopes: ScopeResolver = noScopes,
+) => new AccessGuard(new Reflector(), identities, permissions, devices, scopes, clock);
 
 const CSRF = 'csrf-token-of-the-session';
 function session(overrides: Partial<SessionPrincipal> = {}): SessionPrincipal {
@@ -161,7 +166,11 @@ describe('AccessGuard (block B04)', () => {
     const { ctx, req } = contextFor({ params: { orgId: ORG, locationId: LOC } }, READ);
     await guard(user('u'), permissions).canActivate(ctx);
     expect(permissions.decide).toHaveBeenCalledWith('u', 'location.read', { organisationId: ORG, locationId: LOC });
-    expect(requestContextOf(req as never)).toEqual({ userId: 'u', scope: { organisationId: ORG, locationId: LOC } });
+    expect(requestContextOf(req as never)).toEqual({
+      userId: 'u',
+      scope: { organisationId: ORG, locationId: LOC },
+      reach: 'all',
+    });
   });
 
   it('requires an Idempotency-Key on mutations only, after authorization', async () => {
@@ -189,7 +198,7 @@ describe('AccessGuard (block B04)', () => {
     await expect(g.canActivate(ctx)).rejects.toThrow(/built once/);
   });
 
-  it('production seams until block B06: nothing is in scope and nobody has a membership', async () => {
+  it('the seams fail closed by default: nothing is in scope and nobody has a membership', async () => {
     await expect(new DenyAllPermissionChecker().decide()).resolves.toBe('out_of_scope');
     await expect(new NoMembershipLookup().hasLocationAccess()).resolves.toBe(false);
     await expect(new NoMembershipLookup().staffAtLocation()).resolves.toEqual([]);
@@ -271,5 +280,82 @@ describe('AccessGuard (block B05)', () => {
       guard(identities, decides('granted'), { resolve: () => Promise.resolve(device) }).canActivate(ok),
     ).resolves.toBe(true);
     expect(identities.resolve).not.toHaveBeenCalled();
+  });
+});
+
+describe('AccessGuard (block B06)', () => {
+  const PER_LOCATION: AccessRule = { kind: 'permission', permission: 'user.manage', perLocation: true };
+  const BY_MEMBERSHIP: AccessRule = { kind: 'permission', permission: 'user.manage', scopeFrom: 'membership' };
+  const MEMBERSHIP = '0192f0a0-0000-7000-8000-0000000000b1';
+  const reaching = (decision: ReachDecision): PermissionChecker =>
+    ({
+      decide: vi.fn(() => Promise.reject(new Error('decide must not be asked'))),
+      reach: vi.fn(() => Promise.resolve(decision)),
+    }) as unknown as PermissionChecker;
+
+  it('a perLocation route admits location grants and records the reach', async () => {
+    const { ctx, req } = contextFor({ params: { orgId: ORG } }, PER_LOCATION);
+    await guard(user('u'), reaching({ decision: 'granted', reach: [LOC] })).canActivate(ctx);
+    expect(requestContextOf(req as never)).toEqual({ userId: 'u', scope: { organisationId: ORG }, reach: [LOC] });
+    const { ctx: none } = contextFor({ params: { orgId: ORG } }, PER_LOCATION);
+    expect(await failure(guard(user('u'), reaching({ decision: 'out_of_scope' })).canActivate(none))).toMatchObject({
+      status: 404,
+    });
+    const { ctx: forbidden } = contextFor({ params: { orgId: ORG } }, PER_LOCATION);
+    expect(await failure(guard(user('u'), reaching({ decision: 'forbidden' })).canActivate(forbidden))).toMatchObject({
+      status: 403,
+    });
+  });
+
+  it('without the perLocation option an organisation route asks decide (organisation-wide grants only)', async () => {
+    const permissions = decides('granted');
+    const { ctx } = contextFor({ params: { orgId: ORG } }, READ);
+    await guard(user('u'), permissions).canActivate(ctx);
+    expect(permissions.decide).toHaveBeenCalledWith('u', 'location.read', { organisationId: ORG });
+  });
+
+  it('the port’s default reach is all with an organisation-wide grant, and nothing otherwise', async () => {
+    class Fixed extends PermissionChecker {
+      constructor(private readonly decision: AccessDecision) {
+        super();
+      }
+      decide(): Promise<AccessDecision> {
+        return Promise.resolve(this.decision);
+      }
+    }
+    await expect(new Fixed('granted').reach('u', 'user.manage', ORG)).resolves.toEqual({
+      decision: 'granted',
+      reach: 'all',
+    });
+    await expect(new Fixed('forbidden').reach('u', 'user.manage', ORG)).resolves.toEqual({ decision: 'forbidden' });
+  });
+
+  it('a scopeFrom route looks the record up first: malformed or unknown → 404, without a permission check', async () => {
+    for (const membershipId of [undefined, 'not-a-uuid']) {
+      const scopes = { resolve: vi.fn(() => Promise.resolve(null)) };
+      const permissions = decides('granted');
+      const params: Record<string, string> = membershipId ? { membershipId } : {};
+      const { ctx } = contextFor({ params }, BY_MEMBERSHIP);
+      const refused = guard(user('u'), permissions, noDevice, new FixedClock(), scopes);
+      expect(await failure(refused.canActivate(ctx))).toMatchObject({ status: 404 });
+      expect(scopes.resolve).not.toHaveBeenCalled();
+      expect(permissions.decide).not.toHaveBeenCalled();
+    }
+    const permissions = decides('granted');
+    const { ctx } = contextFor({ params: { membershipId: MEMBERSHIP } }, BY_MEMBERSHIP);
+    expect(await failure(guard(user('u'), permissions).canActivate(ctx))).toMatchObject({ status: 404 });
+    expect(permissions.decide).not.toHaveBeenCalled();
+  });
+
+  it('a scopeFrom route authorizes the record’s scope exactly like a path scope', async () => {
+    const scopes: ScopeResolver = { resolve: () => Promise.resolve({ organisationId: ORG, locationId: LOC }) };
+    const permissions = decides('granted');
+    const { ctx, req } = contextFor({ params: { membershipId: MEMBERSHIP } }, BY_MEMBERSHIP);
+    await guard(user('u'), permissions, noDevice, new FixedClock(), scopes).canActivate(ctx);
+    expect(permissions.decide).toHaveBeenCalledWith('u', 'user.manage', { organisationId: ORG, locationId: LOC });
+    expect(requestContextOf(req as never).scope).toEqual({ organisationId: ORG, locationId: LOC });
+    const { ctx: outside } = contextFor({ params: { membershipId: MEMBERSHIP } }, BY_MEMBERSHIP);
+    const denied = guard(user('u'), decides('out_of_scope'), noDevice, new FixedClock(), scopes);
+    expect(await failure(denied.canActivate(outside))).toMatchObject({ status: 404 });
   });
 });

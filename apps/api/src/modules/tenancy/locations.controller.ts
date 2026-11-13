@@ -18,9 +18,11 @@ export class LocationsController {
   constructor(@Inject(LocationRepository) private readonly locations: LocationRepository) {}
 
   @Get()
-  @RequirePermission('location.read')
+  @RequirePermission('location.read', { perLocation: true })
   async list(@Ctx() ctx: RequestContext): Promise<LocationList> {
-    return { items: await this.locations.list(ctx.scope) };
+    // Each user sees only the locations in their scope (register DR-36).
+    const items = await this.locations.list(ctx.scope);
+    return { items: ctx.reach === 'all' ? items : items.filter((location) => ctx.reach.includes(location.id)) };
   }
 
   @Get(':locationId')

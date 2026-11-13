@@ -55,6 +55,7 @@ export interface EmailOutbox {
   created_at: Timestamp;
   id: Generated<string>;
   locale: string;
+  membership_id: string | null;
   sent_at: Timestamp | null;
   template: string;
   user_id: string;
@@ -86,11 +87,29 @@ export interface Location {
   version: Generated<number>;
 }
 
+export interface Membership {
+  accepted_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  invited_at: Timestamp | null;
+  invited_by: string | null;
+  location_id: string | null;
+  organisation_id: string;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  role_id: string;
+  status: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+  version: Generated<number>;
+}
+
 export interface OneTimeToken {
   consumed_at: Timestamp | null;
   created_at: Timestamp;
   expires_at: Timestamp;
   id: Generated<string>;
+  membership_id: string | null;
   purpose: string;
   token_hash: Buffer;
   user_id: string;
@@ -114,6 +133,11 @@ export interface PasswordCredential {
   user_id: string;
 }
 
+export interface Permission {
+  description: string | null;
+  key: string;
+}
+
 export interface PinFailure {
   disabled_until_password_at: Timestamp | null;
   failures: Generated<number>;
@@ -135,6 +159,35 @@ export interface PlatformAuditEvent {
   occurred_at: Timestamp;
   reason: string | null;
   request_id: string | null;
+}
+
+export interface PlatformMembership {
+  expires_at: Timestamp | null;
+  granted_at: Timestamp;
+  granted_by: string | null;
+  id: Generated<string>;
+  reason: string | null;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  role_id: string;
+  user_id: string;
+}
+
+export interface Role {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  key: string;
+  name: string;
+  organisation_id: string | null;
+  scope_type: string;
+  system: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface RolePermission {
+  permission_key: string;
+  role_id: string;
+  with_reason: Generated<boolean>;
 }
 
 export interface Session {
@@ -201,11 +254,16 @@ export interface DB {
   auth_attempt: AuthAttempt;
   email_outbox: EmailOutbox;
   location: Location;
+  membership: Membership;
   one_time_token: OneTimeToken;
   organisation: Organisation;
   password_credential: PasswordCredential;
+  permission: Permission;
   pin_failure: PinFailure;
   platform_audit_event: PlatformAuditEvent;
+  platform_membership: PlatformMembership;
+  role: Role;
+  role_permission: RolePermission;
   session: Session;
   staff_pin: StaffPin;
   trusted_device: TrustedDevice;

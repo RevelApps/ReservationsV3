@@ -101,12 +101,16 @@ describe('privileges of the application role', () => {
   });
 
   it('audit events of another organisation are invisible and cannot be written', async () => {
-    await scoped(
+    const [written] = await scoped(
       orgA,
-      `INSERT INTO audit_event (organisation_id, actor_type, occurred_at, action) VALUES ($1, 'system', now(), 'test.event')`,
+      `INSERT INTO audit_event (organisation_id, actor_type, occurred_at, action)
+       VALUES ($1, 'system', now(), 'test.event') RETURNING id`,
       [orgA.organisationId],
     );
-    expect(await scoped(orgB, 'SELECT id FROM audit_event')).toEqual([]);
+    // Organisation B has events of its own (its owner invitation, block B06), never A's.
+    const seenByB = await scoped(orgB, 'SELECT id, organisation_id FROM audit_event');
+    expect(seenByB.map((row) => row.id)).not.toContain(written!.id);
+    expect(seenByB.every((row) => row.organisation_id === orgB.organisationId)).toBe(true);
     expect((await scoped(orgA, 'SELECT id FROM audit_event')).length).toBeGreaterThan(0);
     expect(
       await sqlState(

@@ -21,7 +21,7 @@ export const CreateOrganisationCommand = z.strictObject({
   organisation: z.strictObject({ name, slug: Slug, country: CountryCode }),
   /** Every organisation starts with one location; its town feeds duplicate detection. */
   firstLocation: CreateLocationRequest,
-  /** The future owner (organisation_admin). The membership is created in block B06. */
+  /** The future owner: invited as organisation_admin in the same transaction (block B06). */
   ownerEmail: z.email().max(254),
   /** The organisation's record in the third-party restaurant system (block B34). */
   externalReference: z

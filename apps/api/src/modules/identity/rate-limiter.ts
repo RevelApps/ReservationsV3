@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { type Kysely, sql, type Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 
-export type AttemptKind = 'login' | 'password_forgot' | 'password_reset' | 'step_up' | 'pin_switch';
+export type AttemptKind =
+  'login' | 'password_forgot' | 'password_reset' | 'step_up' | 'pin_switch' | 'invitation_accept';
 
 export interface Attempt {
   kind: AttemptKind;

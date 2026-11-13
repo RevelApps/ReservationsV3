@@ -9,16 +9,17 @@ import type { DB } from '../../database/db.generated';
  * mail catcher locally) and the provider of block B22 in production. A row
  * names a template, a locale and a user — never a token or a text: the
  * password-reset token is minted when the email is sent
- * (PasswordResetTokens.issue), so it is never stored in clear, and the text
+ * (LinkTokens.issue; for invitations with the membership, block B06), so it
+ * is never stored in clear, and the text
  * comes from the locale files at sending time.
  */
-export type EmailTemplate = 'account_locked' | 'password_reset';
+export type EmailTemplate = 'account_locked' | 'password_reset' | 'invitation';
 
 @Injectable()
 export class EmailOutbox {
   async enqueue(
     trx: Transaction<DB>,
-    email: { userId: string; template: EmailTemplate; locale: 'nl' | 'en' },
+    email: { userId: string; template: EmailTemplate; locale: 'nl' | 'en'; membershipId?: string },
     at: Date,
   ): Promise<void> {
     await trx
@@ -27,6 +28,7 @@ export class EmailOutbox {
         user_id: email.userId,
         template: email.template,
         locale: email.locale,
+        membership_id: email.membershipId ?? null,
         created_at: at,
         correlation_id: currentCorrelationId() ?? null,
       })

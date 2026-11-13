@@ -14,12 +14,18 @@ import {
   type Identity,
   IdentityResolver,
   PermissionChecker,
+  type Reach,
+  ScopeResolver,
+  type ScopeSource,
+  type ScopeTarget,
   type SessionPrincipal,
 } from './access';
 import { attachAuthContext, attachDeviceContext, attachRequestContext } from './request-context';
 
 const Uuid = z.uuid();
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/** The path parameter that names the record of a scopeFrom route. */
+const SCOPE_PARAM: Record<ScopeSource, string> = { membership: 'membershipId' };
 
 /**
  * Global guard (authorize before lookup — ADR 0002). In this order:
@@ -30,9 +36,12 @@ const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
  * 4. a state-changing request needs the session's CSRF token → 403 (block B05);
  * 5. session routes: PIN sessions refused where a password session is
  *    required, and sensitive actions need a step-up within 10 minutes → 403;
- * 6. permission routes: :orgId / :locationId must be UUIDs → otherwise 404;
- *    out of scope → 404, without the permission → 403; step-up where the
- *    route asks for it; mutations need a valid Idempotency-Key → 400;
+ * 6. permission routes: the scope comes from :orgId / :locationId (UUIDs,
+ *    otherwise 404) or, on scopeFrom routes, from the named record (unknown →
+ *    404); out of scope → 404, without the permission → 403 (block B06:
+ *    memberships and roles; perLocation routes also admit location grants and
+ *    record the reach); step-up where the route asks for it; mutations need a
+ *    valid Idempotency-Key → 400;
  * 7. the request context is built, once.
  * Only then does the handler load anything.
  */
@@ -43,6 +52,7 @@ export class AccessGuard implements CanActivate {
     @Inject(IdentityResolver) private readonly identities: IdentityResolver,
     @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
     @Inject(DeviceResolver) private readonly devices: DeviceResolver,
+    @Inject(ScopeResolver) private readonly scopes: ScopeResolver,
     @Inject(Clock) private readonly clock: Clock,
   ) {}
 
@@ -78,14 +88,21 @@ export class AccessGuard implements CanActivate {
       return true;
     }
 
-    const { orgId, locationId } = request.params as { orgId?: string; locationId?: string };
-    if (!orgId || !Uuid.safeParse(orgId).success) throw ApiError.notFound();
-    if (locationId !== undefined && !Uuid.safeParse(locationId).success) throw ApiError.notFound();
-    const scope = { organisationId: orgId, ...(locationId ? { locationId } : {}) };
+    const scope = rule.scopeFrom
+      ? await this.scopeOfRecord(rule.scopeFrom, request.params as Record<string, string | undefined>)
+      : scopeOfPath(request.params as { orgId?: string; locationId?: string });
 
-    const decision = await this.permissions.decide(identity.userId, rule.permission, scope);
-    if (decision === 'out_of_scope') throw ApiError.notFound();
-    if (decision !== 'granted') throw ApiError.forbidden();
+    let reach: Reach = 'all';
+    if (rule.perLocation && scope.locationId === undefined) {
+      const reached = await this.permissions.reach(identity.userId, rule.permission, scope.organisationId);
+      if (reached.decision === 'out_of_scope') throw ApiError.notFound();
+      if (reached.decision !== 'granted') throw ApiError.forbidden();
+      reach = reached.reach;
+    } else {
+      const decision = await this.permissions.decide(identity.userId, rule.permission, scope);
+      if (decision === 'out_of_scope') throw ApiError.notFound();
+      if (decision !== 'granted') throw ApiError.forbidden();
+    }
     if (rule.stepUp && !(identity.session && this.steppedUp(identity.session))) throw stepUpRequired();
 
     if (MUTATIONS.has(request.method) && !IdempotencyKey.safeParse(request.header(IDEMPOTENCY_KEY_HEADER)).success) {
@@ -97,14 +114,29 @@ export class AccessGuard implements CanActivate {
       );
     }
 
-    attachRequestContext(request, { userId: identity.userId, scope });
+    attachRequestContext(request, { userId: identity.userId, scope, reach });
     if (identity.session) attachAuthContext(request, { userId: identity.userId, session: identity.session });
     return true;
+  }
+
+  private async scopeOfRecord(source: ScopeSource, params: Record<string, string | undefined>): Promise<ScopeTarget> {
+    const id = params[SCOPE_PARAM[source]];
+    if (!id || !Uuid.safeParse(id).success) throw ApiError.notFound();
+    const scope = await this.scopes.resolve(source, id);
+    if (!scope) throw ApiError.notFound();
+    return scope;
   }
 
   private steppedUp(session: SessionPrincipal): boolean {
     return session.stepUpAt !== null && this.clock.now().getTime() - session.stepUpAt.getTime() < AUTH_LIMITS.stepUpMs;
   }
+}
+
+function scopeOfPath(params: { orgId?: string; locationId?: string }): ScopeTarget {
+  const { orgId, locationId } = params;
+  if (!orgId || !Uuid.safeParse(orgId).success) throw ApiError.notFound();
+  if (locationId !== undefined && !Uuid.safeParse(locationId).success) throw ApiError.notFound();
+  return { organisationId: orgId, ...(locationId ? { locationId } : {}) };
 }
 
 function csrfValid(identity: Identity, presented: string | undefined): boolean {

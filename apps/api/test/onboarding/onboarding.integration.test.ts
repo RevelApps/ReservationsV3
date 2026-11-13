@@ -11,6 +11,7 @@ import {
   PossibleDuplicateOrganisationError,
 } from '../../src/modules/onboarding/duplicate-detection';
 import { OnboardingService } from '../../src/modules/onboarding/onboarding.service';
+import { onboardingWithoutNest } from '../../src/modules/onboarding/onboarding.factory';
 import { LocationRepository } from '../../src/modules/tenancy/location.repository';
 import { DEMO_TENANTS, seedDemoTenants } from '../../src/seed/demo-tenants';
 import { onboardingCommand } from '../support/test-app';
@@ -35,7 +36,7 @@ beforeAll(async () => {
   tdb = await startTestDatabase();
   db = createDatabase(tdb.appUrl, { maxConnections: 10 });
   locations = new LocationRepository(db);
-  onboarding = new OnboardingService(db, locations, sources());
+  onboarding = onboardingWithoutNest(db, { sources: sources() });
 }, 180_000);
 
 afterAll(async () => {
@@ -127,7 +128,7 @@ describe('onboarding service (block B04)', () => {
       find: (_trx, command) =>
         Promise.resolve(command.ownerEmail === 'taken@test.invalid' ? [existing.organisationId] : []),
     };
-    const service = new OnboardingService(db, locations, [new NameAndTownSource(), byEmail]);
+    const service = onboardingWithoutNest(db, { sources: [new NameAndTownSource(), byEmail] });
     await expect(
       service.createOrganisation(onboardingCommand('nine', { ownerEmail: 'taken@test.invalid' })),
     ).rejects.toMatchObject({ matches: [{ organisationId: existing.organisationId, signal: 'owner_email' }] });
@@ -173,7 +174,7 @@ describe('onboarding service (block B04)', () => {
     const pools = Array.from({ length: 6 }, () => createDatabase(tdb.appUrl, { maxConnections: 1 }));
     const attempts = await Promise.allSettled(
       pools.map((pool, i) =>
-        new OnboardingService(pool, new LocationRepository(pool), sources()).createOrganisation(
+        onboardingWithoutNest(pool, { sources: sources() }).createOrganisation(
           // Different slugs, same name and town: only duplicate detection can stop the second one.
           onboardingCommand(`race-${i}`, { name: 'Café Gelijktijdig', town: 'Breda' }),
         ),

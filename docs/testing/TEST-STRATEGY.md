@@ -105,6 +105,23 @@ lockout, step-up, the race on reset-token use, the production wiring until
 block B06, and a scan of every response, log line, stdout/stderr write and
 identity table for passwords, PINs and tokens).
 
+## Authorization tests (block B06)
+
+`memberships: false` runs the production wiring: memberships and roles in
+the database decide. `test/support/authz.ts` grants memberships (`grant`,
+`grantPlatform`), signs in and parses the matrix of
+`docs/security/AUTHORIZATION-MATRIX.md`; `probeController()` adds test-only
+routes, one per permission, behind the real guard. Suites:
+`test/authorization/authorization-schema.integration.test.ts` (the stored
+matrix equals the document, the catalogue is read-only, membership row-level
+security and triggers, `app_user_grants`), `authorization.security.test.ts`
+(401/403/404, every role against every permission, Floor Staff, organisation
+administrators across locations, invitations, the role ceiling, mass
+assignment, revocation on live sessions, the last administrator under
+concurrency, PIN switching with real memberships, no token in clear) and
+`memberships.tenant-isolation.test.ts`. A mutation check (14 deliberate
+defects, each caught) was run before review.
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

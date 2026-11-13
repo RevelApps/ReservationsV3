@@ -80,14 +80,18 @@ failed sign-in is always `401 INVALID_CREDENTIALS`; limits answer
 `429 RATE_LIMITED`; a used, expired or unknown link `400 TOKEN_INVALID`; a
 weak password `422 PASSWORD_POLICY`; PIN switching `401 PIN_INVALID`,
 `403 PIN_SWITCH_DISABLED` or `401 DEVICE_NOT_TRUSTED`. The `/auth/*` routes
-take no Idempotency-Key (register DR-42). `GET /me` returns the profile and
-the session; memberships and permissions follow in block B06. Contracts:
-`packages/contracts/src/auth/auth.ts`.
+take no Idempotency-Key (register DR-42). `GET /me` returns the profile, the
+session and the memberships with their effective permissions (block B06).
+`POST /auth/invitations/accept {token, password, name?}` accepts an invitation:
+a new invitee sets a password, an existing account confirms its current one
+(register DR-45); it answers like a sign-in and opens a session. Contracts:
+`packages/contracts/src/auth/auth.ts`, `packages/contracts/src/authorization/`.
 
 | Method | Route | Auth | Permission / scope | Purpose |
 |---|---|---|---|---|
 | GET | `/me` | session | — | profile, memberships, effective permissions |
 | POST | `/auth/login` | none | rate limited | email + password → session |
+| POST | `/auth/invitations/accept` | token | rate limited | accept an invitation → session (block B06) |
 | POST | `/auth/logout` | session | — | revoke the session |
 | GET | `/auth/sessions` · DELETE `/auth/sessions/:id` · DELETE `/auth/sessions` | session | own | list sessions; revoke one, or all others (block B05) |
 | POST | `/auth/password/forgot` · `/auth/password/reset` · PUT `/auth/password` | none / token / session + step-up | rate limited | password reset and change |
@@ -144,7 +148,7 @@ the session; memberships and permissions follow in block B06. Contracts:
 | GET | `/…/:l/optimizer/decisions?from&to` | session | `audit.read` | decision log |
 | GET | `/…/:l/predictions?kind&date` | session | `prediction.read` | duration, demand, no-show (advisory) |
 | GET | `/manage/:token` · POST `/manage/:token/cancel` | token | — | guest self-service |
-| POST | `/…/:l/users/invite` · DELETE `/memberships/:id` | session | `user.manage` | team |
+| POST | `/orgs/:o/users/invite` · DELETE `/memberships/:id` | session + step-up | `user.manage`; only roles you hold, within your scope (DR-46) | team: invite `{email, name, roleKey, locationId?}`, revoke (block B06; DR-45, DR-47) |
 
 ## POST /reservations — in full
 

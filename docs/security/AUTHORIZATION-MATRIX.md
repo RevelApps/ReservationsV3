@@ -30,7 +30,10 @@ sufficient.
 | `support` | Guestit support | platform, temporary and audited | read plus limited assist actions |
 | `platform_admin` | Guestit Admin (internal) | platform | everything, a strictly limited number of people; the Guestit Admin console |
 
-An organisation may compose its own roles from the same permissions.
+An organisation may compose its own roles from the same permissions. Block
+B06 stores custom roles (`role.organisation_id`) and evaluates them like the
+standard roles; the routes to create and change them come with the HQ settings
+in block B22 (register DR-44).
 
 ## Matrix (role × permission)
 
@@ -40,6 +43,7 @@ mandatory)
 | Permission | floor_staff | host | reservation_manager | location_manager | organisation_admin | read_only | support | platform_admin |
 |---|---|---|---|---|---|---|---|---|
 | `reservation.read` | ● | ● | ● | ● | ● | ● | ● | ● |
+| `location.read` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `reservation.create` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
 | `reservation.modify` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
 | `reservation.cancel` | ○ | ● | ● | ● | ● | ○ | ○ | ● |
@@ -74,6 +78,8 @@ date, time, party, table or status, and cancelling, need `reservation.modify` or
 reservation (`reservation.create`). `reservation.group_manage` lets HQ users
 create, edit and cancel reservations at every location of their organisation;
 each such action is audited with the HQ actor and the target location (decision B8).
+`location.read` lists and reads locations; each user sees only the locations
+in their scope (register DR-36, confirmed 2026-11-13).
 `device.trust` marks a shared device for PIN switching (`AUTHENTICATION.md`).
 `integration.manage` connects a POS where the provider supports self-service;
 otherwise a Guestit Admin does it (T9). `organisation.create`,
@@ -98,7 +104,9 @@ Scope per role applies on top of the permission: a `location_manager` with
   declaration fails the automated route scan (block B06).
 - The check happens **before** loading the object; out of scope returns 404.
 - Effective permissions are cached per session and invalidated immediately on
-  a role or membership change.
+  a role or membership change. Block B06 reads them from the database on every
+  request instead (no cache to invalidate), so a change applies to the next
+  request (register DR-45).
 - Role or scope sent in the request body is ignored (no mass assignment).
 
 ## Support access

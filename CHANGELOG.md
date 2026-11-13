@@ -28,6 +28,18 @@ per release (`v1.0.0` is tagged in block B26).
   invitations and permissions follow in block B06 (registers DR-39 to DR-43).
   The api image keeps optional dependencies (the native Argon2 binary) and
   checks at build time that it loads.
+- Block B06 — authorization: the permission catalogue and the eight standard
+  roles of the matrix in the database (with `location.read`, DR-36), custom
+  organisation roles modelled (routes in B22, DR-44), memberships with
+  row-level security, permissions checked from the database on every request
+  (401 / 403 / 404; revocation applies at once), organisation administrators
+  across all their locations, the location list filtered by scope,
+  invitations (`POST /orgs/:o/users/invite`, `POST /auth/invitations/accept`;
+  single use, 7 days), revoking (`DELETE /memberships/:id`, ending the
+  person's sessions in that organisation), the role ceiling (DR-46) and the
+  last-administrator rule (DR-47); `GET /me` lists memberships and effective
+  permissions; onboarding invites the owner as organisation administrator;
+  PIN switching and device trust use real memberships (registers DR-44 to DR-47).
 - GitHub Actions paused (register DR-38): every workflow job runs only when
   the repository variable `CI_ENABLED` is `true`; `npm run ci:local` runs the
   CI jobs on the developer machine and is the merge gate meanwhile.

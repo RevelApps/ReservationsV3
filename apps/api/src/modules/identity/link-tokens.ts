@@ -19,12 +19,20 @@ export type LinkPurpose = 'password_reset' | 'email_verification' | 'invitation'
 export class LinkTokens {
   constructor(@Inject(DATABASE) private readonly database: Database | null) {}
 
-  async issue(userId: string, purpose: LinkPurpose, lifetimeMs: number, now: Date): Promise<string> {
+  /** An invitation link also names its membership (block B06). */
+  async issue(
+    userId: string,
+    purpose: LinkPurpose,
+    lifetimeMs: number,
+    now: Date,
+    membershipId?: string,
+  ): Promise<string> {
     const token = newToken();
     await requireDatabase(this.database)
       .insertInto('one_time_token')
       .values({
         user_id: userId,
+        membership_id: membershipId ?? null,
         purpose,
         token_hash: sha256(token),
         created_at: now,
@@ -32,6 +40,29 @@ export class LinkTokens {
       })
       .execute();
     return token;
+  }
+
+  /**
+   * A valid, unused, unexpired token, locked until the transaction ends, without
+   * using it up: for a flow that must check something first (accepting an
+   * invitation checks the password) and then calls `consume`.
+   */
+  async find(
+    trx: Transaction<DB>,
+    token: string,
+    purpose: LinkPurpose,
+    now: Date,
+  ): Promise<{ userId: string; membershipId: string | null } | null> {
+    const row = await trx
+      .selectFrom('one_time_token')
+      .select(['user_id', 'membership_id'])
+      .where('token_hash', '=', sha256(token))
+      .where('purpose', '=', purpose)
+      .where('consumed_at', 'is', null)
+      .where('expires_at', '>', now)
+      .forUpdate()
+      .executeTakeFirst();
+    return row ? { userId: row.user_id, membershipId: row.membership_id } : null;
   }
 
   /** The user id when the token is valid, unused and unexpired; it is used up in the same statement. */

@@ -21,9 +21,10 @@ export class Browser {
     method: 'get' | 'post' | 'put' | 'delete',
     path: string,
     body?: object,
-    options: { csrf?: string | null } = {},
+    options: { csrf?: string | null; headers?: Record<string, string> } = {},
   ): Promise<request.Response> {
     let req = request(this.app.getHttpServer())[method](path);
+    for (const [name, value] of Object.entries(options.headers ?? {})) req = req.set(name, value);
     if (this.cookies.size > 0) {
       req = req.set('Cookie', [...this.cookies].map(([name, value]) => `${name}=${value}`).join('; '));
     }
