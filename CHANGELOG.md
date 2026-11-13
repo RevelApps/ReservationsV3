@@ -6,6 +6,15 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B11 — the constraint engine: one deterministic answer to which
+  tables and combinations are valid for a reservation, with the reasons for
+  every seat it discards. It covers seats, minimum party (hard online, a
+  warning for staff), defined combinations only, archived tables and zones,
+  online-bookable seats, opening hours and channel windows, wheelchair
+  access, blocks, duration and turn time. Engine and validation are proven
+  to agree over 400 generated situations. One reservation p95 5.4 ms (budget
+  50 ms); a whole service of 300 reservations 94 ms (budget 500 ms)
+  (registers DR-58, DR-59).
 - Block B10 — the floor: zones (with the overbooking margin, whole 0–30%,
   set only with `capacity.modify`), tables (shape, seats, minimum party,
   online bookable, not proposed automatically, attributes window, wheelchair

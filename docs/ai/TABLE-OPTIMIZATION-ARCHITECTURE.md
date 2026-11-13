@@ -39,6 +39,14 @@ Output: `FeasibleSet` — every valid assignment for a reservation or for a
 whole service, with the reason anything was discarded (usable for
 explanation). Technique: constraint solving, no AI.
 
+**Built (block B11):** `apps/api/src/modules/constraints/constraint-engine.ts`
+holds the table rules: seats, minimum party (hard online, a warning for
+staff), defined combinations only, archived tables and zones, online-bookable
+seats, opening hours and channel windows, required attributes, blocks,
+duration and turn time. Excluded tables are valid and flagged. The service
+limit and zone capacity join the same engine in block B12 (register DR-58,
+DR-59).
+
 ## 2. Optimizer (layer 2, mathematical scoring)
 
 Within the valid solutions the optimizer chooses on an **explicit, auditable**
