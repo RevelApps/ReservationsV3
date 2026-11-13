@@ -42,6 +42,7 @@ describe('contracts smoke', () => {
       '/auth/devices/{deviceId}/staff',
       '/auth/email/verify',
       '/auth/invitations/accept',
+      '/auth/locale',
       '/auth/login',
       '/auth/logout',
       '/auth/password',

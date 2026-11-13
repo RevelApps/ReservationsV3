@@ -1,17 +1,211 @@
 {
   "app": {
     "documentTitle": "Guestit Reservations",
-    "productName": "Guestit Reservations"
+    "productName": "Guestit Reservations",
+    "skipToContent": "Skip to content"
   },
   "language": {
     "label": "Language",
     "nl": "Nederlands",
-    "en": "English"
+    "en": "English",
+    "saveFailed": "Your language choice was not saved. It applies in this browser only until you try again."
+  },
+  "common": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "back": "Back",
+    "continue": "Continue",
+    "show": "Show",
+    "hide": "Hide",
+    "required": "Fill in this field.",
+    "saved": "Saved"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "INVALID_CREDENTIALS": "This email address and password do not match. Tried too often? Then your account is temporarily locked; we sent you an email about it.",
+    "RATE_LIMITED": "Too many attempts. Wait a moment and try again.",
+    "PASSWORD_POLICY": "This password does not meet the requirements.",
+    "TOKEN_INVALID": "This link no longer works. It has been used, has expired or was withdrawn.",
+    "PIN_INVALID": "This PIN is not correct.",
+    "PIN_SWITCH_DISABLED": "Switching with your PIN is disabled on this device after too many wrong attempts. Sign in once with your password.",
+    "DEVICE_NOT_TRUSTED": "This device is not (or no longer) trusted for PIN switching.",
+    "PASSWORD_SESSION_REQUIRED": "Sign in with your password instead of your PIN for this.",
+    "STEP_UP_REQUIRED": "Confirm with your password first.",
+    "CSRF_INVALID": "Your session is no longer valid. Reload the page.",
+    "FORBIDDEN": "You do not have permission for this action.",
+    "NOT_FOUND": "Not found.",
+    "VALIDATION_FAILED": "Check the highlighted fields.",
+    "CONFLICT": "Someone else changed this in the meantime. We refreshed the data; check it and try again.",
+    "SERVER_ERROR": "The server could not handle this right now. Try again shortly.",
+    "UNKNOWN": "Something went wrong. Try again.",
+    "NETWORK": "No connection to the server. Check your internet connection."
+  },
+  "passwordPolicy": {
+    "too_short": "At least 12 characters.",
+    "too_long": "At most 128 characters.",
+    "common": "This password is used too often; choose another.",
+    "contains_email": "Do not use your email address in your password.",
+    "hint": "At least 12 characters. A sentence of a few words works well."
+  },
+  "auth": {
+    "sessionEnded": "Your session expired or was ended. Sign in again.",
+    "signedOut": "You are signed out.",
+    "signIn": {
+      "title": "Sign in",
+      "subtitle": "Sign in to work with the reservations.",
+      "email": "Email address",
+      "password": "Password",
+      "submit": "Sign in",
+      "submitting": "Signing in…",
+      "forgot": "Forgot your password?",
+      "pinSwitch": "Switch with PIN"
+    },
+    "forgot": {
+      "title": "Forgot password",
+      "intro": "Enter your email address. If it belongs to an account, we send a link to set a new password.",
+      "email": "Email address",
+      "submit": "Send the link",
+      "sent": "If this address belongs to an account, an email is on its way. The link works for 30 minutes.",
+      "backToSignIn": "Back to sign in"
+    },
+    "reset": {
+      "title": "New password",
+      "intro": "Choose a new password. You are then signed out everywhere and sign in again.",
+      "newPassword": "New password",
+      "submit": "Save password",
+      "done": "Your password has been changed. Sign in with your new password.",
+      "missingToken": "This link is incomplete. Open the link in the email again or request a new one.",
+      "requestNew": "Request a new link"
+    },
+    "invitation": {
+      "title": "Accept invitation",
+      "intro": "You have been invited to Guestit Reservations.",
+      "newAccount": "New to Guestit? Choose a password.",
+      "existingAccount": "Already have an account? Enter your current password.",
+      "name": "Your name (optional)",
+      "password": "Password",
+      "submit": "Accept and sign in",
+      "missingToken": "This invitation link is incomplete. Open the link in the email again."
+    },
+    "pin": {
+      "title": "Who is working?",
+      "intro": "Choose your name and enter your PIN.",
+      "nobody": "Nobody at this location can switch with a PIN yet.",
+      "pinLabel": "PIN of {{name}}",
+      "submit": "Switch",
+      "otherPerson": "Someone else",
+      "notTrusted": "This device is not trusted for PIN switching. Sign in with your email address and password.",
+      "usePassword": "Sign in with password"
+    },
+    "stepUp": {
+      "title": "Confirm with your password",
+      "intro": "This action needs your password once more. After that you can continue for 10 minutes without confirming again.",
+      "password": "Password",
+      "submit": "Confirm"
+    },
+    "panel": {
+      "kicker": "Guestit Reservations",
+      "title": "A good table for every guest",
+      "body": "Reservations, tables and guests of all your restaurants in one place.",
+      "foot": "Guestit · hosted in the EU"
+    }
+  },
+  "shell": {
+    "nav": {
+      "label": "Main menu",
+      "reservations": "Reservations",
+      "account": "My account",
+      "collapse": "Collapse menu",
+      "expand": "Expand menu"
+    },
+    "location": {
+      "label": "Location",
+      "switch": "Switch location",
+      "current": "Current location: {{name}}"
+    },
+    "user": {
+      "menu": "User menu",
+      "account": "My account",
+      "switchUser": "Switch with PIN",
+      "signOut": "Sign out",
+      "pinSession": "Signed in with PIN"
+    },
+    "emptyPanel": {
+      "title": "Nothing selected",
+      "body": "Choose a reservation to see its details."
+    }
+  },
+  "locations": {
+    "title": "Where are you working today?",
+    "intro": "You have access to several locations. Choose one; you can switch later.",
+    "lastUsed": "Last used",
+    "none": "You do not have access to a location yet. Ask your administrator for an invitation.",
+    "count_one": "{{count}} location",
+    "count_other": "{{count}} locations"
+  },
+  "day": {
+    "title": "Reservations",
+    "previous": "Previous day",
+    "next": "Next day",
+    "today": "Today",
+    "dateLabel": "Date",
+    "emptyTitle": "No reservations",
+    "emptyBody": "There are no reservations for {{date}} yet. Making reservations comes in a later version.",
+    "reservations_one": "{{count}} reservation",
+    "reservations_other": "{{count}} reservations"
+  },
+  "account": {
+    "title": "My account",
+    "profile": "Details",
+    "languageIntro": "The language of the app and of emails to you.",
+    "pin": {
+      "title": "PIN",
+      "intro": "With your personal 6-digit PIN you switch user quickly on a trusted device.",
+      "label": "New PIN",
+      "submit": "Save PIN",
+      "saved": "Your PIN has been saved.",
+      "invalid": "A PIN is exactly 6 digits."
+    },
+    "password": {
+      "title": "Change password",
+      "label": "New password",
+      "submit": "Change password",
+      "saved": "Your password has been changed. Your other sessions have been ended."
+    },
+    "sessions": {
+      "title": "Active sessions",
+      "intro": "You are signed in here. End a session you do not recognise.",
+      "current": "This session",
+      "password": "Password",
+      "pin": "PIN",
+      "lastSeen": "Last active {{when}}",
+      "revoke": "End",
+      "revokeOthers": "End all other sessions",
+      "none": "No other sessions."
+    },
+    "device": {
+      "title": "This device",
+      "intro": "Trust a shared device (for example the iPad at the entrance) so colleagues can switch on it with their PIN.",
+      "label": "Device name",
+      "submit": "Trust this device",
+      "trusted": "This device is trusted for {{location}}.",
+      "isTrusted": "This device is trusted for PIN switching."
+    }
   },
   "placeholder": {
-    "staffTitle": "Workspace",
-    "staffBody": "The platform is running. The sign-in and day-planning screens follow in block B16.",
     "publicTitle": "Book online",
-    "publicBody": "The restaurant's booking page will appear here."
+    "publicBody": "The restaurant's booking page will be here.",
+    "orgTitle": "Head office",
+    "orgBody": "The overview across your locations comes in a later version.",
+    "adminTitle": "Guestit Admin",
+    "adminBody": "The Guestit admin console comes in a later version."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This page does not exist or you do not have access to it.",
+    "home": "Go to start"
   }
 }

@@ -1,0 +1,159 @@
+import type { Locale } from '@guestit/contracts';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink, Outlet, useNavigate } from 'react-router';
+import { api } from '../lib/api/endpoints';
+import { ME_KEY } from '../lib/session/session';
+import { Icon } from '../ui/Icon';
+import { LanguageSwitch } from '../ui/LanguageSwitch';
+import { Menu } from '../ui/Menu';
+import { useToast } from '../ui/Toast';
+import { useCurrent } from './LocationContext';
+
+/** Saves a language change for the signed-in user (PUT /auth/locale, register DR-50). */
+export function useSaveLocale() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (locale: Locale) => api.setLocale(locale),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ME_KEY }),
+    onError: () => toast.show(t('language.saveFailed')),
+  });
+}
+
+/**
+ * The workspace shell (A-00): dark side navigation, top bar with the
+ * location switch, language and user menu, and the main area. Collapsing the
+ * navigation is remembered for the visit only.
+ */
+export function StaffLayout() {
+  const { t } = useTranslation();
+  const { me, location, locations } = useCurrent();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const saveLocale = useSaveLocale();
+  const [collapsed, setCollapsed] = useState(false);
+  const base = `/l/${location.id}`;
+
+  useEffect(() => {
+    document.title = `${location.name} · ${t('app.documentTitle')}`;
+  }, [location.name, t]);
+
+  const signOut = async () => {
+    try {
+      await api.logout();
+    } finally {
+      queryClient.clear();
+      await navigate('/login?reason=signed-out', { replace: true });
+    }
+  };
+
+  const initials = me.user.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');
+
+  return (
+    <div className="shell">
+      <a className="skip-link" href="#main">
+        {t('app.skipToContent')}
+      </a>
+      <nav className={`gnav${collapsed ? ' collapsed' : ''}`} aria-label={t('shell.nav.label')}>
+        <div className="gnav-brand">
+          <span className="gnav-logo" aria-hidden="true">
+            G
+          </span>
+          <span className="gnav-wm">
+            <b>Guestit</b>
+            <small>{t('day.title')}</small>
+          </span>
+        </div>
+        <div className="gnav-scroll">
+          <ul>
+            <li>
+              <NavLink className="gnav-item" to={`${base}/reservations`}>
+                <Icon name="calendar" />
+                <span className="lbl">{t('shell.nav.reservations')}</span>
+              </NavLink>
+            </li>
+            <li>
+              <NavLink className="gnav-item" to={`${base}/account`}>
+                <Icon name="user" />
+                <span className="lbl">{t('shell.nav.account')}</span>
+              </NavLink>
+            </li>
+          </ul>
+        </div>
+        <div className="gnav-foot">
+          <button
+            type="button"
+            className="gnav-item"
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            <Icon name={collapsed ? 'right' : 'left'} />
+            <span className="lbl">{collapsed ? t('shell.nav.expand') : t('shell.nav.collapse')}</span>
+            {collapsed ? <span className="sr-only">{t('shell.nav.expand')}</span> : null}
+          </button>
+        </div>
+      </nav>
+      <div className="workspace">
+        <header className="topbar">
+          <Menu
+            label={t('shell.location.switch')}
+            align="left"
+            triggerClassName="locswitch"
+            trigger={
+              <>
+                <Icon name="location" className="chev" />
+                <span className="nm">{location.name}</span>
+                <Icon name="chev" className="chev" />
+              </>
+            }
+          >
+            {locations.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={l.id === location.id}
+                onClick={() => void navigate(`/l/${l.id}/reservations`)}
+              >
+                {l.name}
+              </button>
+            ))}
+          </Menu>
+          <span className="spacer" />
+          <LanguageSwitch onChange={(locale) => saveLocale.mutate(locale)} />
+          <Menu label={t('shell.user.menu')} triggerClassName="av" trigger={<span aria-hidden="true">{initials}</span>}>
+            <>
+              <div className="menu-label" role="presentation">
+                <b>{me.user.name}</b>
+                <br />
+                {me.session.authMethod === 'pin' ? t('shell.user.pinSession') : me.user.email}
+              </div>
+              <button type="button" role="menuitem" onClick={() => void navigate(`${base}/account`)}>
+                {t('shell.user.account')}
+              </button>
+              <button type="button" role="menuitem" onClick={() => void navigate('/pin')}>
+                {t('shell.user.switchUser')}
+              </button>
+              <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
+                {t('shell.user.signOut')}
+              </button>
+            </>
+          </Menu>
+        </header>
+        <div className="work">
+          <main className="work-main" id="main" tabIndex={-1}>
+            <Outlet />
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}

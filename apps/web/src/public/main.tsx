@@ -9,7 +9,7 @@ import { createI18n, localeFromBrowser } from '../lib/i18n';
 
 // Public booking entry point (reserve.guestit.com/book/<slug>, decision B17).
 // Must never import from src/staff. The booking flow arrives in block B37.
-const router = createBrowserRouter([{ path: '*', element: <PlaceholderPage variant="public" /> }]);
+const router = createBrowserRouter([{ path: '*', element: <PlaceholderPage /> }]);
 installGlobalErrorHandlers(new ConsoleErrorReporter('public'));
 const queryClient = new QueryClient();
 const i18n = createI18n(localeFromBrowser(navigator.languages));

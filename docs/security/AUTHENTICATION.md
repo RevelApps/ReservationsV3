@@ -151,7 +151,8 @@ decided (register DR-17).
 `auth.device_trusted`, `auth.device_untrusted`, `auth.step_up`,
 `auth.password_changed`, `auth.password_reset_requested`,
 `auth.password_reset_completed`, `auth.invite_sent`, `auth.invite_accepted`,
-`auth.membership_revoked`, `auth.email_changed`, `auth.role_changed`. Never log
+`auth.membership_revoked`, `auth.email_changed`, `auth.role_changed`,
+`auth.locale_changed` (block B16). Never log
 passwords, PINs, tokens or codes.
 
 ## Endpoints
@@ -161,7 +162,24 @@ passwords, PINs, tokens or codes.
 `POST /auth/password/reset` · `PUT /auth/password` · `PUT /auth/pin` ·
 `POST /auth/devices` · `DELETE /auth/devices/{id}` · `GET /auth/devices/{id}/staff` ·
 `POST /auth/pin-switch` · `POST /auth/step-up` · `POST /auth/email/verify` ·
-`GET /me`. Contracts: `../api/API-CONTRACT.md`; build: block B05.
+`PUT /auth/locale` (block B16) · `GET /me`. Contracts: `../api/API-CONTRACT.md`;
+build: block B05.
+
+## Sign-in screens (block B16)
+
+The staff app's screens use these routes: `/login`, `/forgot-password`,
+`/reset-password#token=…` and `/accept-invitation#token=…` (the token stays
+in the URL fragment, is never sent to a server as part of a URL and is removed
+from the address bar on load), `/pin` (PIN switch on the trusted device whose
+id the browser remembers), and the account page `/l/:locationId/account`
+(language, PIN, password change, sessions, trust this device). Step-up is an
+inline panel at the action that needs it, never a dialog; the action repeats
+after confirming. Every other route needs a session; without one the browser
+goes to `/login` and returns to where the user wanted to go (same-app paths
+only). A session that ends while the app is open (`401 UNAUTHENTICATED`)
+forgets all data and asks to sign in again. The user's language is stored with
+`PUT /auth/locale` and applies after sign-in and to emails (registers DR-50,
+DR-51).
 
 ## As built in block B05
 

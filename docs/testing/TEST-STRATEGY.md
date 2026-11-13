@@ -143,6 +143,34 @@ construction SQL; no runtime DDL rights). `packages/backend` has unit tests
 for the catalogue, the runtime wrapper, both locale files and a real SMTP
 exchange. A mutation check (the audit reach filter removed) was caught.
 
+## Frontend tests (block B16)
+
+Component tests run the real routes with a fake API behind `fetch`
+(`apps/web/src/test/harness.tsx`): the auth guard on every route, the way
+back after sign-in and no open redirect, a session ended elsewhere, the
+location picker and the "not found" answer for a location outside the user's
+memberships, the day view in the location's time zone, language switching
+that keeps unsaved input and saves the choice, the stored language after
+sign-in, a `409` that shows a message and refetches, keyboard operation and
+focus restoration of the menus, the inline step-up panel (focus in, Escape,
+focus back to the action, the action repeated after confirming), PIN
+switching and email links with the token in the URL fragment. Unit tests
+cover the API client (CSRF header, `Idempotency-Key` outside `/auth`, which
+`401` ends a session, `409` only on changes), error messages, formatting and
+browser memory. `src/lib/i18n/used-keys.test.ts` fails when a key the code
+uses is missing in either language or a screen holds a hard-coded sentence.
+
+End-to-end tests (`apps/web/e2e/`, Playwright) run the built web app against
+the built api on a throwaway database — `TEST_DATABASE_ADMIN_URL` or
+Testcontainers, as the integration tests — with the demo seed and fixture
+staff (`e2e/support/environment.ts`): sign-in to the empty day view, the
+organisation administrator's location picker, keyboard-only sign-in, the
+generic wrong-password message, language switching with unsaved input and
+the stored language in a fresh browser, a `409`, a session ended from another
+browser, and trusting a device with inline step-up followed by a PIN switch.
+`E2E_SCREENSHOTS=1` also writes the Dutch and English screenshots of every block
+B16 screen for the product owner's review (DR-28).
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

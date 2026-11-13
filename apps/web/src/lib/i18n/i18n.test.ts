@@ -24,12 +24,31 @@ describe('locale files', () => {
   });
 });
 
+describe('placeholders and plurals', () => {
+  it('every placeholder of a Dutch text exists in the English one and back', () => {
+    const vars = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+    for (const key of keys(nl)) {
+      const get = (file: unknown) => key.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)[p], file);
+      expect(vars(get(en) as string), key).toEqual(vars(get(nl) as string));
+    }
+  });
+
+  it('pluralises in both languages', async () => {
+    const i18n = createI18n();
+    expect(i18n.t('locations.count', { count: 1 })).toBe('1 locatie');
+    expect(i18n.t('locations.count', { count: 3 })).toBe('3 locaties');
+    await i18n.changeLanguage('en');
+    expect(i18n.t('day.reservations', { count: 1 })).toBe('1 reservation');
+    expect(i18n.t('day.reservations', { count: 0 })).toBe('0 reservations');
+  });
+});
+
 describe('i18n instance', () => {
   it('defaults to Dutch and switches to English', async () => {
     const i18n = createI18n();
-    expect(i18n.t('placeholder.staffTitle')).toBe('Werkplek');
+    expect(i18n.t('auth.signIn.title')).toBe('Inloggen');
     await i18n.changeLanguage('en');
-    expect(i18n.t('placeholder.staffTitle')).toBe('Workspace');
+    expect(i18n.t('auth.signIn.title')).toBe('Sign in');
   });
 
   it('picks the browser language for public pages, falling back to Dutch', () => {

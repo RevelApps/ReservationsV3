@@ -1,0 +1,67 @@
+import type { Locale } from '@guestit/contracts';
+
+/**
+ * Dates, times and amounts through Intl (block B16; decision B7). Every
+ * restaurant date is a local business date in the location's IANA zone,
+ * never the browser's or the server's zone (ADR 0016).
+ */
+const TAG: Record<Locale, string> = { nl: 'nl-NL', en: 'en-GB' };
+
+export const localeTag = (locale: Locale) => TAG[locale];
+
+/** A calendar date (YYYY-MM-DD) in the given zone at the given instant. */
+export function businessDate(instant: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(instant);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** Adds whole days to a YYYY-MM-DD date (calendar arithmetic, no zone involved). */
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const next = new Date(Date.UTC(y, m - 1, d + days));
+  return next.toISOString().slice(0, 10);
+}
+
+export function isBusinessDate(value: string | null | undefined): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** "zaterdag 19 september 2026" / "Saturday 19 September 2026". */
+export function formatBusinessDate(date: string, locale: Locale): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat(TAG[locale], {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** A time of day of an instant in the location's zone ("20:30"). */
+export function formatTime(instant: Date | string, locale: Locale, timeZone: string): string {
+  return new Intl.DateTimeFormat(TAG[locale], { hour: '2-digit', minute: '2-digit', timeZone }).format(
+    typeof instant === 'string' ? new Date(instant) : instant,
+  );
+}
+
+/** Date and time of an instant, for lists like active sessions. */
+export function formatDateTime(instant: Date | string, locale: Locale, timeZone?: string): string {
+  return new Intl.DateTimeFormat(TAG[locale], { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(
+    typeof instant === 'string' ? new Date(instant) : instant,
+  );
+}
+
+/** An amount in minor units ("€ 12,50" / "€12.50"). */
+export function formatMoney(minorUnits: number, currency: string, locale: Locale): string {
+  return new Intl.NumberFormat(TAG[locale], { style: 'currency', currency }).format(minorUnits / 100);
+}

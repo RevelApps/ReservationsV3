@@ -1,0 +1,124 @@
+import { CSRF_COOKIE, CSRF_HEADER, ErrorEnvelope, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
+import type { z } from 'zod';
+
+/**
+ * The browser's only way to the API (block B16). Same origin under `/api`
+ * (the dev and preview servers proxy it; in production the reverse proxy
+ * does — register DR-51), so the session cookies travel without CORS.
+ *
+ * - The session itself is an HttpOnly cookie; nothing is kept in browser
+ *   storage. The CSRF token is read from its (non-HttpOnly) cookie and sent
+ *   in a header on every change (double submit).
+ * - Every change outside /auth carries a fresh Idempotency-Key (the /auth
+ *   routes take none, register DR-42).
+ * - Answers are parsed with the contract's Zod schema; errors become ApiError
+ *   with the stable code of the error envelope.
+ */
+export const API_BASE = '/api';
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly details: { field: string; code: string }[] = [],
+  ) {
+    super(`${status} ${code}`);
+    this.name = 'ApiError';
+  }
+
+  /** The field-level codes of a validation error, keyed by field. */
+  fieldCodes(): Record<string, string> {
+    return Object.fromEntries(this.details.map((d) => [d.field, d.code]));
+  }
+}
+
+/** Raised for network failures, so screens can show "no connection" instead of a server error. */
+export class NetworkError extends Error {
+  constructor() {
+    super('network');
+    this.name = 'NetworkError';
+  }
+}
+
+export interface ApiEvents {
+  /** A signed-in request answered 401 UNAUTHENTICATED: the session ended (expired or revoked). */
+  onSessionEnded?: () => void;
+  /** A change answered 409: the data on screen is stale. */
+  onConflict?: (error: ApiError) => void;
+}
+
+let events: ApiEvents = {};
+
+/** Installs the app-wide reactions to 401 and 409 (see app/providers). */
+export function setApiEvents(next: ApiEvents): void {
+  events = next;
+}
+
+export function readCookie(name: string, source: string = typeof document === 'undefined' ? '' : document.cookie) {
+  for (const part of source.split(';')) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return decodeURIComponent(rest.join('='));
+  }
+  return undefined;
+}
+
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID();
+}
+
+export interface RequestOptions<T> {
+  body?: unknown;
+  schema?: z.ZodType<T>;
+  /**
+   * A request made before anyone is signed in (sign-in, reset, invitation,
+   * PIN switch): a 401 is an answer to show, not an ended session.
+   */
+  anonymous?: boolean;
+}
+
+export async function apiRequest<T = void>(method: Method, path: string, options: RequestOptions<T> = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET') {
+    const csrf = readCookie(CSRF_COOKIE);
+    if (csrf) headers[CSRF_HEADER] = csrf;
+    if (!path.startsWith('/auth/')) headers[IDEMPOTENCY_KEY_HEADER] = newIdempotencyKey();
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch {
+    throw new NetworkError();
+  }
+
+  if (!response.ok) {
+    const error = await toApiError(response);
+    // Only UNAUTHENTICATED means the session is gone; a wrong password at step-up
+    // is also a 401 (INVALID_CREDENTIALS) but the session is still alive.
+    if (error.status === 401 && error.code === 'UNAUTHENTICATED' && !options.anonymous) events.onSessionEnded?.();
+    if (error.status === 409 && method !== 'GET') events.onConflict?.(error);
+    throw error;
+  }
+  if (response.status === 204 || !options.schema) return undefined as T;
+  return options.schema.parse(await response.json());
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  try {
+    const parsed = ErrorEnvelope.safeParse(await response.json());
+    if (parsed.success) {
+      return new ApiError(response.status, parsed.data.error.code, parsed.data.error.details ?? []);
+    }
+  } catch {
+    // Not JSON (a proxy page, for example): fall through to a generic code.
+  }
+  return new ApiError(response.status, response.status >= 500 ? 'SERVER_ERROR' : 'UNKNOWN');
+}

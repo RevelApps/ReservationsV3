@@ -21,6 +21,7 @@ import {
   ResetPasswordRequest,
   type SessionList,
   type SessionResponse,
+  SetLocaleRequest,
   SetPinRequest,
   StepUpRequest,
   VerifyEmailRequest,
@@ -77,6 +78,13 @@ export class AuthController {
   @RequireSession()
   me(@Auth() auth: AuthContext): Promise<Me> {
     return this.auth.me(auth);
+  }
+
+  @Put('auth/locale')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequireSession()
+  setLocale(@Auth() auth: AuthContext, @Body(new ZodBody(SetLocaleRequest)) body: SetLocaleRequest): Promise<void> {
+    return this.auth.setLocale(auth, body.locale);
   }
 
   @Get('auth/sessions')

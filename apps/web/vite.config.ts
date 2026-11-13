@@ -1,15 +1,39 @@
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
+
+// The API under /api on the same origin, so the session cookies travel
+// without CORS (register DR-51). In production the reverse proxy does the
+// same: /api/* → the api service with the prefix removed.
+const apiProxy: Record<string, ProxyOptions> = {
+  '/api': {
+    target: process.env.API_PROXY_TARGET ?? 'http://localhost:3000',
+    changeOrigin: false,
+    rewrite: (path) => path.replace(/^\/api/, '') || '/',
+  },
+};
+
+/** Serves book.html for /book/* in dev and preview, like the production web server (decision DR-30). */
+function publicEntry(): Plugin {
+  const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
+    if (req.url && /^\/book(\/|$)/.test(req.url) && !req.url.includes('.')) req.url = '/book.html';
+    next();
+  };
+  return {
+    name: 'guestit-public-entry',
+    configureServer: (server) => void server.middlewares.use(rewrite),
+    configurePreviewServer: (server) => void server.middlewares.use(rewrite),
+  };
+}
 
 // Two entry points in one app (decision DR-30): the staff app (workspace, HQ,
 // Guestit Admin) and the public booking pages (reserve.guestit.com/book/<slug>,
 // block B37). They share ui/, lib/ and the locale files; the public bundle
 // never imports staff code.
 export default defineConfig({
-  plugins: [react()],
-  server: { port: 5173, strictPort: true },
-  preview: { port: 4173, strictPort: true },
+  plugins: [react(), publicEntry()],
+  server: { port: 5173, strictPort: true, proxy: apiProxy },
+  preview: { port: 4173, strictPort: true, proxy: apiProxy },
   build: {
     rollupOptions: {
       input: {

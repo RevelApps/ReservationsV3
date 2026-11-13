@@ -97,6 +97,7 @@ a new invitee sets a password, an existing account confirms its current one
 | POST | `/auth/password/forgot` · `/auth/password/reset` · PUT `/auth/password` | none / token / session + step-up | rate limited | password reset and change |
 | POST | `/auth/email/verify` | token | — | confirm an email address |
 | PUT | `/auth/pin` | session (password) | own | set or change the personal PIN |
+| PUT | `/auth/locale` | session | own | the user's own interface and email language (`nl`, `en`); 204; audited; no `Idempotency-Key`, last write wins (block B16, registers DR-50, DR-51) |
 | POST | `/auth/devices` · DELETE `/auth/devices/:id` | session + step-up | `device.trust` | trust or untrust a shared device |
 | GET | `/auth/devices/:id/staff` | trusted device | — | people who may PIN-switch on this device |
 | POST | `/auth/pin-switch` | trusted device | rate limited | switch user with a PIN |

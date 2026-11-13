@@ -14,6 +14,7 @@ import {
   SESSION_COOKIE,
   SessionList,
   SessionResponse,
+  SetLocaleRequest,
   SetPinRequest,
   StepUpRequest,
   TrustDeviceRequest,
@@ -311,6 +312,7 @@ function registerAuth(registry: OpenAPIRegistry): void {
     ResetPasswordRequest,
     ChangePasswordRequest,
     VerifyEmailRequest,
+    SetLocaleRequest,
     SetPinRequest,
     TrustDeviceRequest,
     PinSwitchRequest,
@@ -390,6 +392,18 @@ function registerAuth(registry: OpenAPIRegistry): void {
       summary: 'The signed-in user and the current session (memberships and permissions: block B06)',
       security: session,
       responses: { 200: withRequestId('Profile and session', 'Me'), ...signedIn },
+    },
+    {
+      method: 'put',
+      path: '/auth/locale',
+      operationId: 'setMyLocale',
+      summary:
+        "Set the signed-in user's own language (nl or en) for the interface and for emails; " +
+        'takes no Idempotency-Key: setting a value twice has the same effect (block B16, DR-50)',
+      security: session,
+      parameters: [csrf] as never,
+      request: { body: body('SetLocaleRequest') },
+      responses: { 204: noContent('Language saved'), ...mutation, ...invalid },
     },
     {
       method: 'get',

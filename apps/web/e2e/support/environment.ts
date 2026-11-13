@@ -1,0 +1,222 @@
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { hash } from '@node-rs/argon2';
+import pg from 'pg';
+
+/**
+ * The end-to-end environment of block B16: a throwaway PostgreSQL database
+ * (TEST_DATABASE_ADMIN_URL on machines without Docker, Testcontainers
+ * otherwise — as the api's integration tests), migrated with dbmate, the
+ * demo seed, fixture staff, and the built api on API_PORT. The web preview
+ * proxies /api to it. Passwords are random per run and live only in
+ * test-results/ (git-ignored).
+ */
+export const ROOT = resolve(import.meta.dirname, '../../../..');
+const STATE = resolve(import.meta.dirname, '../../test-results/e2e-environment.json');
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+
+export interface Person {
+  email: string;
+  name: string;
+  password: string;
+}
+
+export interface Environment {
+  pid: number;
+  database: string;
+  adminUrl: string | null;
+  containerId: string | null;
+  appRole: string;
+  people: { admin: Person; manager: Person; host: Person & { pin: string } };
+  locations: { utrecht: string; amersfoort: string };
+}
+
+export function readEnvironment(): Environment {
+  return JSON.parse(readFileSync(STATE, 'utf8')) as Environment;
+}
+
+const ARGON2ID = 2; // Algorithm.Argon2id (a const enum in @node-rs/argon2)
+const secret = () => randomBytes(15).toString('base64url');
+
+function withDatabase(url: string, database: string, user?: { name: string; password: string }) {
+  const parsed = new URL(url);
+  parsed.pathname = `/${database}`;
+  if (user) {
+    parsed.username = user.name;
+    parsed.password = user.password;
+  }
+  if (!parsed.searchParams.has('sslmode')) parsed.searchParams.set('sslmode', 'disable');
+  return parsed.toString();
+}
+
+async function sql<T extends pg.QueryResultRow = pg.QueryResultRow>(url: string, text: string, values: unknown[] = []) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    return (await client.query<T>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+function run(command: string, args: string[], env: Record<string, string> = {}) {
+  const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8', env: { ...process.env, ...env } });
+  if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed:\n${result.stdout}\n${result.stderr}`);
+  return result.stdout;
+}
+
+async function waitForApi(child: ChildProcess) {
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) throw new Error(`the api exited with ${child.exitCode}`);
+    try {
+      const res = await fetch(`http://localhost:${API_PORT}/health/ready`);
+      if (res.ok) return;
+    } catch {
+      // not listening yet
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('the api did not become ready');
+}
+
+/** Adds an active staff member with a password (and optionally a PIN) directly, as the seed does. */
+async function addPerson(
+  url: string,
+  person: Person,
+  membership: { organisationId: string; locationId: string | null; role: string },
+  pin?: string,
+) {
+  const [user] = await sql<{ id: string }>(
+    url,
+    `INSERT INTO user_ (email, name, locale, email_verified_at) VALUES ($1, $2, 'nl', now()) RETURNING id`,
+    [person.email, person.name],
+  );
+  await sql(url, 'INSERT INTO password_credential (user_id, password_hash) VALUES ($1, $2)', [
+    user!.id,
+    await hash(person.password, { algorithm: ARGON2ID }),
+  ]);
+  if (pin) {
+    await sql(url, 'INSERT INTO staff_pin (user_id, pin_hash) VALUES ($1, $2)', [
+      user!.id,
+      await hash(pin, { algorithm: ARGON2ID }),
+    ]);
+  }
+  await sql(
+    url,
+    `INSERT INTO membership (user_id, organisation_id, location_id, role_id, status, accepted_at)
+     SELECT $1, $2, $3, r.id, 'active', now() FROM role r WHERE r.organisation_id IS NULL AND r.key = $4`,
+    [user!.id, membership.organisationId, membership.locationId, membership.role],
+  );
+}
+
+export async function startEnvironment(): Promise<void> {
+  mkdirSync(resolve(STATE, '..'), { recursive: true });
+  const id = randomBytes(5).toString('hex');
+  const database = `guestit_e2e_${id}`;
+  const appRole = `guestit_e2e_app_${id}`;
+  const appPassword = secret();
+  const adminUrl = process.env.TEST_DATABASE_ADMIN_URL ?? null;
+  let serverUrl: string;
+  let containerId: string | null = null;
+  if (adminUrl) {
+    await sql(adminUrl, `CREATE DATABASE "${database}"`);
+    serverUrl = adminUrl;
+  } else {
+    const { PostgreSqlContainer } = await import('@testcontainers/postgresql');
+    const container = await new PostgreSqlContainer('postgres:16.15-alpine').withDatabase(database).start();
+    serverUrl = container.getConnectionUri();
+    containerId = container.getId();
+  }
+  const ownerUrl = withDatabase(serverUrl, database);
+  run('npx', ['--no-install', 'dbmate', '--migrations-dir', 'db/migrations', '--no-dump-schema', 'up'], {
+    DATABASE_URL: ownerUrl,
+  });
+  await sql(
+    ownerUrl,
+    `CREATE ROLE "${appRole}" LOGIN PASSWORD '${appPassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`,
+  );
+  await sql(ownerUrl, `GRANT guestit_app TO "${appRole}"`);
+  const appUrl = withDatabase(serverUrl, database, { name: appRole, password: appPassword });
+
+  if (!existsSync(resolve(ROOT, 'apps/api/dist/main.js')) || process.env.E2E_BUILD_API !== '0') {
+    run('npm', ['run', 'build', '--workspace', '@guestit/api']);
+  }
+  run('node', ['apps/api/dist/seed/main.js'], { DATABASE_URL: appUrl, NODE_ENV: 'development' });
+
+  const [group] = await sql<{ id: string }>(ownerUrl, `SELECT id FROM organisation WHERE name = 'Demo Groep Noord'`);
+  const locations = await sql<{ id: string; name: string }>(
+    ownerUrl,
+    'SELECT id, name FROM location WHERE organisation_id = $1',
+    [group!.id],
+  );
+  const utrecht = locations.find((l) => l.name.includes('Utrecht'))!.id;
+  const amersfoort = locations.find((l) => l.name.includes('Amersfoort'))!.id;
+  const people = {
+    admin: { email: `admin-${id}@e2e.invalid`, name: 'Anouk Beheer', password: secret() },
+    manager: { email: `manager-${id}@e2e.invalid`, name: 'Mila Manager', password: secret() },
+    host: { email: `host-${id}@e2e.invalid`, name: 'Hanna Host', password: secret(), pin: '135790' },
+  };
+  await addPerson(ownerUrl, people.admin, { organisationId: group!.id, locationId: null, role: 'organisation_admin' });
+  await addPerson(ownerUrl, people.manager, {
+    organisationId: group!.id,
+    locationId: utrecht,
+    role: 'location_manager',
+  });
+  await addPerson(
+    ownerUrl,
+    people.host,
+    { organisationId: group!.id, locationId: utrecht, role: 'host' },
+    people.host.pin,
+  );
+
+  const api = spawn('node', ['apps/api/dist/main.js'], {
+    cwd: ROOT,
+    detached: true,
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      NODE_ENV: 'development',
+      DATABASE_URL: appUrl,
+      PORT: String(API_PORT),
+      COMMIT_SHA: 'e2e',
+      LOG_LEVEL: 'warn',
+    },
+  });
+  api.unref();
+  await waitForApi(api);
+
+  const environment: Environment = {
+    pid: api.pid!,
+    database,
+    adminUrl,
+    containerId,
+    appRole,
+    people,
+    locations: { utrecht, amersfoort },
+  };
+  writeFileSync(STATE, JSON.stringify(environment, null, 2), { mode: 0o600 });
+}
+
+export async function stopEnvironment(): Promise<void> {
+  if (!existsSync(STATE)) return;
+  const environment = readEnvironment();
+  try {
+    process.kill(-environment.pid, 'SIGTERM');
+  } catch {
+    try {
+      process.kill(environment.pid, 'SIGTERM');
+    } catch {
+      // already gone
+    }
+  }
+  if (environment.adminUrl) {
+    await sql(environment.adminUrl, `DROP DATABASE IF EXISTS "${environment.database}" WITH (FORCE)`);
+    await sql(environment.adminUrl, `DROP ROLE IF EXISTS "${environment.appRole}"`);
+  } else if (environment.containerId) {
+    spawnSync('docker', ['rm', '-f', environment.containerId]);
+  }
+  rmSync(STATE, { force: true });
+}

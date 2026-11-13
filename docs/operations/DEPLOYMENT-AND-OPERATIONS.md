@@ -21,6 +21,11 @@ own secrets, own provider accounts or sub-accounts.
 
 - **web** — the built React app, static files behind a web server with TLS.
 - **api** — NestJS HTTP, one or more containers behind a reverse proxy.
+- **Same origin for the staff app (block B16, register DR-51).** The reverse
+  proxy serves the web app and forwards `/api/*` to the api with the `/api`
+  prefix removed (`/api/me` → api `/me`), on the same host name, so the
+  `__Host-` session cookies need no CORS. The web image's nginx serves only the
+  static files; locally the Vite dev and preview servers do the forwarding.
 - **worker** — NestJS pg-boss consumers: reminders, automatic check-out,
   notifications, external data sync, POS event processing, file-scan
   orchestration, retention clean-up.
@@ -112,6 +117,8 @@ in the database, not as environment variables.
 | `AI_PROVIDER`, `AI_PROVIDER_API_KEY`, `AI_PROVIDER_REGION` | worker | import column matching (DR-23); masked data only |
 | `TZ` | all | always `UTC`; restaurant logic uses each location's IANA zone |
 | `PORT` | api | HTTP port of the API (default 3000) |
+| `API_PROXY_TARGET` | web (dev and preview only) | where the Vite dev and preview servers forward `/api` (default `http://localhost:3000`); the end-to-end tests point it at their own api (block B16) |
+| `E2E_API_PORT`, `E2E_BUILD_API`, `E2E_SCREENSHOTS` | tests only | end-to-end tests (block B16): port of the test api (default 3100); `0` reuses an existing api build; `1` writes the review screenshots to `docs/implementation/screenshots/b16/` |
 | `COMMIT_SHA` | api | commit of the running build, reported by `GET /health`; set at image build (block B02); outside production the API falls back to the local git checkout |
 | `SMTP_URL` | worker | SMTP server for `EMAIL_PROVIDER=smtp`; locally the mail catcher of `docker-compose.yml` (`smtp://localhost:1025`); not used in production before block B22 |
 | `RETENTION_AUDIT_MONTHS`, `RETENTION_PLATFORM_AUDIT_MONTHS` | worker | retention periods of the audit tables in whole months (1–240, default 60, decision B9); the daily report only counts what is due, nothing is deleted before the legal review (DR-09, DR-48) |

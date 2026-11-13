@@ -1,28 +1,35 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { I18nextProvider } from 'react-i18next';
 import { createBrowserRouter, RouterProvider } from 'react-router';
-import { PlaceholderPage } from '../features/placeholder/PlaceholderPage';
+import { AppProviders, createQueryClient } from '../app/providers';
+import { routes } from '../app/routes';
 import { ConsoleErrorReporter, installGlobalErrorHandlers } from '../lib/observability';
 import { createI18n } from '../lib/i18n';
+import { uiLocale } from '../lib/session/browser-memory';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/auth.css';
+import '../styles/shell.css';
 
-// Staff entry point. Routes /l/:locationId/…, /org/…, /admin/… and the auth
-// guard arrive in block B16.
-const router = createBrowserRouter([{ path: '*', element: <PlaceholderPage variant="staff" /> }]);
+// Staff entry point (decision DR-30): workspace, HQ and Guestit Admin.
 installGlobalErrorHandlers(new ConsoleErrorReporter('staff'));
-const queryClient = new QueryClient();
-const i18n = createI18n();
+const router = createBrowserRouter(routes);
+const queryClient = createQueryClient();
+// The language last chosen in this browser; after sign-in the user's own setting applies.
+const i18n = createI18n(uiLocale.get() ?? undefined);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');
 
 createRoot(root).render(
   <StrictMode>
-    <I18nextProvider i18n={i18n}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </I18nextProvider>
+    <AppProviders
+      i18n={i18n}
+      queryClient={queryClient}
+      navigate={(to) => void router.navigate(to, { replace: true })}
+      currentPath={() => `${router.state.location.pathname}${router.state.location.search}`}
+    >
+      <RouterProvider router={router} />
+    </AppProviders>
   </StrictMode>,
 );
