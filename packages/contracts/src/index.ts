@@ -7,6 +7,7 @@ export * from './common/idempotency.ts';
 export * from './common/job-scope.ts';
 export * from './common/locale.ts';
 export * from './common/request-id.ts';
+export * from './guests/guest.ts';
 export * from './health/health.ts';
 export * from './tenancy/location.ts';
 // The OpenAPI registry lives in ./openapi/registry.ts and is used only by the

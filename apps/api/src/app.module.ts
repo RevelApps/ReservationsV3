@@ -9,6 +9,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { MembershipsModule } from './modules/authorization/memberships.module';
+import { GuestsModule } from './modules/guests/guests.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { MembershipsModule } from './modules/authorization/memberships.module';
     TenancyModule,
     MembershipsModule,
     OnboardingModule,
+    GuestsModule,
   ],
 })
 export class AppModule {}

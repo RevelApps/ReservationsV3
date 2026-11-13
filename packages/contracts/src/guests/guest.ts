@@ -1,0 +1,185 @@
+import { z } from 'zod';
+
+/**
+ * Guests (block B08; GUEST-001..004, HQ-005; docs/database/DATA-MODEL.md
+ * § Guest; register DR-26, DR-52, DR-53). Guests belong to the organisation and
+ * are recognised in every location; notes and counts for one location live in
+ * the location data. Routes (all perLocation: a grant at any location of the
+ * organisation reaches its guests; location data is shown only for the
+ * locations the caller reaches):
+ *   GET  /orgs/{orgId}/guests                              guest.read (search)
+ *   GET  /orgs/{orgId}/guests/{guestId}                    guest.read
+ *   POST /orgs/{orgId}/guests                              guest.modify
+ *   PUT  /orgs/{orgId}/guests/{guestId}                    guest.modify (with version)
+ *   POST /orgs/{orgId}/guests/{guestId}/consent-events     guest.modify (append-only)
+ *   POST /orgs/{orgId}/guests/{guestId}/merge              guest.merge (reason required)
+ *   POST /orgs/{orgId}/guest-merges/{mergeId}/undo         guest.merge (reason required)
+ *   POST /orgs/{orgId}/guests/{guestId}/export             guest.export (reason required)
+ * A guest of another organisation answers 404, never 403.
+ */
+
+const Instant = z.iso.datetime({ offset: true });
+
+const trimmed = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value === value.trim(), 'no leading or trailing spaces');
+
+export const GuestLanguage = z.enum(['nl', 'en']);
+export const ConsentKind = z.enum(['marketing', 'sms']);
+export type ConsentKind = z.infer<typeof ConsentKind>;
+export const ConsentSource = z.enum(['staff', 'booking', 'import', 'guest']);
+
+/** A reason for a merge, an undo or an export: stored in the audit (decision B21 audit rules). */
+export const AuditReason = z
+  .string()
+  .min(3)
+  .max(500)
+  .refine((value) => value === value.trim(), 'no leading or trailing spaces');
+
+/**
+ * A phone number as typed. The server normalises it to E.164 with the
+ * organisation's country as the default region and refuses an invalid number
+ * (422, code invalid_phone).
+ */
+export const PhoneInput = z.string().min(3).max(40);
+
+const Tags = z.array(trimmed(40)).max(50);
+
+const GuestFields = {
+  name: trimmed(200),
+  email: z.email().max(254).nullable().optional(),
+  phone: PhoneInput.nullable().optional(),
+  language: GuestLanguage.nullable().optional(),
+  tags: Tags.optional(),
+  notes: z.string().max(4000).nullable().optional(),
+  blocked: z.boolean().optional(),
+};
+
+/** POST body. Strict: an id, organisationId or version in the body is refused. */
+export const CreateGuestRequest = z.strictObject(GuestFields);
+export type CreateGuestRequest = z.infer<typeof CreateGuestRequest>;
+
+/** PUT body: the full set of editable fields plus the version last read. */
+export const UpdateGuestRequest = z.strictObject({ ...GuestFields, version: z.int().min(1) });
+export type UpdateGuestRequest = z.infer<typeof UpdateGuestRequest>;
+
+export const ConsentState = z.object({
+  kind: ConsentKind,
+  granted: z.boolean(),
+  /** When the deciding event happened; null when no event exists (not granted). */
+  since: Instant.nullable(),
+});
+export type ConsentState = z.infer<typeof ConsentState>;
+
+export const GuestLocationData = z.object({
+  locationId: z.uuid(),
+  notes: z.string().nullable(),
+  tags: z.array(z.string()),
+  visits: z.int(),
+  noShows: z.int(),
+});
+export type GuestLocationData = z.infer<typeof GuestLocationData>;
+
+/** live: in use · merged: merged into `mergedIntoId` · anonymised: retention ran (decision B9). */
+export const GuestStatus = z.enum(['live', 'merged', 'anonymised']);
+
+export const GuestSummary = z.object({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  /** E.164. */
+  phone: z.string().nullable(),
+  /** The phone is held by more than N live guests (default 3) and is no strong signal (DR-26). */
+  phoneShared: z.boolean(),
+  blocked: z.boolean(),
+  tags: z.array(z.string()),
+});
+export type GuestSummary = z.infer<typeof GuestSummary>;
+
+export const Guest = GuestSummary.extend({
+  organisationId: z.uuid(),
+  language: GuestLanguage.nullable(),
+  notes: z.string().nullable(),
+  status: GuestStatus,
+  mergedIntoId: z.uuid().nullable(),
+  consent: z.array(ConsentState),
+  /** Only the locations the caller reaches. */
+  locations: z.array(GuestLocationData),
+  lastActivityAt: Instant,
+  version: z.int().min(1),
+  createdAt: Instant,
+  updatedAt: Instant,
+});
+export type Guest = z.infer<typeof Guest>;
+
+export const GUEST_PAGE_DEFAULT = 25;
+export const GUEST_PAGE_MAX = 100;
+
+/**
+ * Search: `q` (2–100 characters) matches part of the name, the start of the
+ * email, or — when it looks like a phone number — digits of the phone number. Without `q`: all live guests by name.
+ * Never matches anonymised or merged profiles.
+ */
+export const GuestQuery = z.strictObject({
+  q: z.string().trim().min(2).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(GUEST_PAGE_MAX).optional(),
+  cursor: z.string().min(1).max(400).optional(),
+});
+export type GuestQuery = z.infer<typeof GuestQuery>;
+
+export const GuestPage = z.object({
+  items: z.array(GuestSummary),
+  nextCursor: z.string().nullable(),
+});
+export type GuestPage = z.infer<typeof GuestPage>;
+
+export const RecordConsentRequest = z.strictObject({
+  kind: ConsentKind,
+  granted: z.boolean(),
+  /** Defaults to staff (recorded by the signed-in user). */
+  source: ConsentSource.optional(),
+});
+export type RecordConsentRequest = z.infer<typeof RecordConsentRequest>;
+
+/** Merge `sourceGuestId` into the guest of the path (the survivor). Both versions are checked. */
+export const MergeGuestRequest = z.strictObject({
+  sourceGuestId: z.uuid(),
+  version: z.int().min(1),
+  sourceVersion: z.int().min(1),
+  reason: AuditReason,
+});
+export type MergeGuestRequest = z.infer<typeof MergeGuestRequest>;
+
+export const MergeResult = z.object({
+  mergeId: z.uuid(),
+  guest: Guest,
+});
+export type MergeResult = z.infer<typeof MergeResult>;
+
+export const ReasonRequest = z.strictObject({ reason: AuditReason });
+export type ReasonRequest = z.infer<typeof ReasonRequest>;
+
+export const UndoMergeResult = z.object({
+  guest: Guest,
+  restored: Guest,
+});
+export type UndoMergeResult = z.infer<typeof UndoMergeResult>;
+
+export const ConsentEvent = z.object({
+  kind: ConsentKind,
+  granted: z.boolean(),
+  source: ConsentSource,
+  occurredAt: Instant,
+});
+
+/** A guest's data for a data-subject access request (GDPR); profiles merged into it are included. */
+export const GuestExport = z.object({
+  exportedAt: Instant,
+  guest: Guest,
+  mergedProfiles: z.array(Guest),
+  consentHistory: z.array(ConsentEvent.extend({ guestId: z.uuid() })),
+});
+export type GuestExport = z.infer<typeof GuestExport>;

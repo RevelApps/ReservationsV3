@@ -6,6 +6,15 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B08 — guest domain: organisation-wide guests (HQ-005) with the
+  email unique per organisation and E.164 phone numbers that may be shared
+  (more than 3 live guests = shared; register DR-26); one matching service
+  that links but never merges and turns conflicting evidence into a conflict;
+  merge with a reason, version-checked, and its undo from the audit record;
+  consent and opt-out as append-only events with a derived state;
+  a data-subject export of one guest; guest search (p95 16.7 ms at 50,000
+  guests); the `guest.retention` job, which reports only until anonymisation
+  is switched on after the legal review (registers DR-09, DR-52, DR-53).
 - Block B01 — platform setup: npm-workspaces monorepo (`apps/api`,
   `apps/worker`, `apps/web`, `packages/contracts`, `db/`), Docker Compose for
   local services, `GET /health` and `GET /health/ready`, the dbmate bootstrap

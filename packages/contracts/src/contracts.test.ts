@@ -33,7 +33,7 @@ describe('contracts smoke', () => {
     expect(ErrorEnvelope.safeParse({ error: { ...ok.error, type: 'teapot' } }).success).toBe(false);
   });
 
-  it('generates an OpenAPI 3.1 document with the health, auth, location and membership routes', () => {
+  it('generates an OpenAPI 3.1 document with the health, auth, location, membership and guest routes', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
@@ -58,6 +58,12 @@ describe('contracts smoke', () => {
       '/me',
       '/memberships/{membershipId}',
       '/orgs/{orgId}/audit',
+      '/orgs/{orgId}/guest-merges/{mergeId}/undo',
+      '/orgs/{orgId}/guests',
+      '/orgs/{orgId}/guests/{guestId}',
+      '/orgs/{orgId}/guests/{guestId}/consent-events',
+      '/orgs/{orgId}/guests/{guestId}/export',
+      '/orgs/{orgId}/guests/{guestId}/merge',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',
       '/orgs/{orgId}/users/invite',

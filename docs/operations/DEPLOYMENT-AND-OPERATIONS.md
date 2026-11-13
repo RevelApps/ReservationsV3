@@ -121,6 +121,8 @@ in the database, not as environment variables.
 | `E2E_API_PORT`, `E2E_BUILD_API`, `E2E_SCREENSHOTS` | tests only | end-to-end tests (block B16): port of the test api (default 3100); `0` reuses an existing api build; `1` writes the review screenshots to `docs/implementation/screenshots/b16/` |
 | `COMMIT_SHA` | api | commit of the running build, reported by `GET /health`; set at image build (block B02); outside production the API falls back to the local git checkout |
 | `SMTP_URL` | worker | SMTP server for `EMAIL_PROVIDER=smtp`; locally the mail catcher of `docker-compose.yml` (`smtp://localhost:1025`); not used in production before block B22 |
+| `RETENTION_GUEST_MONTHS`, `RETENTION_GUEST_START`, `RETENTION_GUEST_ANONYMISE` | worker | guest retention (block B08, decision B9): period in whole months (1–240, default 60), start point `last_activity` (default) or `created`, and the anonymisation switch — **off** unless exactly `on`; while off the daily job only reports per organisation how many guests are due. Switch it on only after the legal review and with the product owner's written approval (DR-09, DR-52) |
+| `GUEST_SHARED_PHONE_THRESHOLD` | api | a phone on more than this many live guests counts as shared and is no matching signal (default 3, 1–100; DR-26) |
 | `RETENTION_AUDIT_MONTHS`, `RETENTION_PLATFORM_AUDIT_MONTHS` | worker | retention periods of the audit tables in whole months (1–240, default 60, decision B9); the daily report only counts what is due, nothing is deleted before the legal review (DR-09, DR-48) |
 | `POSTGRES_PORT`, `MAIL_SMTP_PORT`, `MAIL_UI_PORT`, `STORAGE_PORT`, `SCANNER_PORT` | docker compose | local development only: host ports of the compose services |
 

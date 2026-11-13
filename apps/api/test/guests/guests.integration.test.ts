@@ -1,0 +1,597 @@
+import type { INestApplication } from '@nestjs/common';
+import { createDatabase, type Database, guestRetention } from '@guestit/backend';
+import { Guest, GuestExport, GuestPage, MergeResult, UndoMergeResult } from '@guestit/contracts';
+import { createLogger } from '@guestit/observability/node';
+import { Client } from 'pg';
+import { Writable } from 'node:stream';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DATABASE } from '../../src/database/database.module';
+import { withTenantContext } from '../../src/database/tenant-context';
+import { GuestMatcher } from '../../src/modules/guests/guest-matcher';
+import { createStaff, errorOf } from '../support/auth-client';
+import { grant, idempotency, signIn } from '../support/authz';
+import { FakeClock, onboardingCommand, services, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+
+// Block B08: guests, matching, merge and undo, consent, export and the
+// retention job, against a real database with the production wiring (real
+// sessions, memberships and permission check).
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+const clock = new FakeClock(new Date('2026-11-13T10:00:00.000Z'));
+let org: { organisationId: string; locationId: string };
+let secondLocation: string;
+let admin: Awaited<ReturnType<typeof signIn>>;
+let adminId: string;
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  const { onboarding, locations } = services(app);
+  org = await onboarding.createOrganisation(onboardingCommand('guests-a'));
+  const second = await locations.create(
+    { organisationId: org.organisationId },
+    { ...onboardingCommand('guests-a2').firstLocation, slug: 'second', publicSlug: 'guests-a-second' },
+    { actorType: 'system', actorId: null },
+  );
+  secondLocation = second.id;
+  const user = await createStaff(app);
+  adminId = user.id;
+  await grant(app, user.id, { organisationId: org.organisationId }, 'organisation_admin');
+  admin = await signIn(app, user.email);
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+}, 180_000);
+
+afterAll(async () => {
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+const base = () => `/orgs/${org.organisationId}`;
+let unique = 0;
+const nextEmail = (label = 'guest') => `${label}-${(unique += 1)}@example.test`;
+
+async function create(body: Record<string, unknown>): Promise<Guest> {
+  const res = await admin.send('post', `${base()}/guests`, body, { headers: idempotency() });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return Guest.parse(res.body);
+}
+
+async function fetchGuest(id: string): Promise<Guest> {
+  const res = await admin.send('get', `${base()}/guests/${id}`);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return Guest.parse(res.body);
+}
+
+async function match(keys: { email?: string | null; phone?: string | null }) {
+  return withTenantContext(app.get<Database>(DATABASE), { organisationId: org.organisationId }, (trx) =>
+    app.get(GuestMatcher).match(trx, org.organisationId, keys),
+  );
+}
+
+describe('creating and changing a guest (GUEST-001, GUEST-002)', () => {
+  it('stores a normalised phone (organisation country NL) and the email as given; email unique ignoring case', async () => {
+    const email = nextEmail('Anna');
+    const guest = await create({ name: 'Anna de Vries', email, phone: '06 1234 5601', language: 'nl', tags: ['vip'] });
+    expect(guest).toMatchObject({ name: 'Anna de Vries', email, phone: '+31612345601', status: 'live', version: 1 });
+    expect(guest.consent).toEqual([
+      { kind: 'marketing', granted: false, since: null },
+      { kind: 'sms', granted: false, since: null },
+    ]);
+    const again = await admin.send(
+      'post',
+      `${base()}/guests`,
+      { name: 'Someone Else', email: `  ${email.toUpperCase()}  `.trim() },
+      { headers: idempotency() },
+    );
+    expect(again.status).toBe(409);
+    expect(errorOf(again).code).toBe('GUEST_EMAIL_EXISTS');
+  });
+
+  it('refuses a phone number that is not valid, naming the field', async () => {
+    const res = await admin.send(
+      'post',
+      `${base()}/guests`,
+      { name: 'Bad Phone', phone: '0612' },
+      { headers: idempotency() },
+    );
+    expect(res.status).toBe(422);
+    expect(errorOf(res).details).toContainEqual({ field: 'phone', code: 'invalid_phone' });
+  });
+
+  it('a guest with only a name is allowed (incomplete identity) and matches nothing', async () => {
+    const guest = await create({ name: 'Walk-in Zonder Gegevens' });
+    expect(guest).toMatchObject({ email: null, phone: null });
+    expect(await match({})).toEqual({ kind: 'none', phoneShared: false });
+  });
+
+  it('updates with the version last read; a stale version is refused', async () => {
+    const guest = await create({ name: 'Bram Bakker', email: nextEmail() });
+    const put = (version: number, name: string) =>
+      admin.send(
+        'put',
+        `${base()}/guests/${guest.id}`,
+        { name, email: guest.email, phone: '0612345602', version },
+        { headers: idempotency() },
+      );
+    const ok = await put(1, 'Bram Bakker-Jansen');
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(Guest.parse(ok.body)).toMatchObject({ name: 'Bram Bakker-Jansen', phone: '+31612345602', version: 2 });
+    const stale = await put(1, 'Too Late');
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    // The audit names the changed fields, not their values (DR-53).
+    const { rows } = await owner.query<{ after_json: { fields: string[] } }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.updated'",
+      [guest.id],
+    );
+    expect(rows[0]!.after_json).toEqual({ fields: ['name', 'phone'] });
+    expect(JSON.stringify(rows)).not.toContain('Bakker');
+  });
+});
+
+describe('matching (GUEST-001; acceptances 1, 2, 3; DR-26)', () => {
+  it('email links to its guest; email and phone of the same guest give both signals', async () => {
+    const guest = await create({ name: 'Carla Claes', email: nextEmail(), phone: '0612345610' });
+    expect(await match({ email: guest.email!.toLowerCase() })).toMatchObject({
+      kind: 'match',
+      guestId: guest.id,
+      signals: ['email'],
+    });
+    expect(await match({ email: guest.email!.toLowerCase(), phone: '+31612345610' })).toMatchObject({
+      kind: 'match',
+      guestId: guest.id,
+      signals: ['email', 'phone'],
+    });
+  });
+
+  it('email → guest A while phone → guest B is a conflict, never a link (acceptance 2)', async () => {
+    const a = await create({ name: 'Dirk A', email: nextEmail() });
+    const b = await create({ name: 'Dirk B', phone: '0612345611' });
+    const outcome = await match({ email: a.email!.toLowerCase(), phone: '+31612345611' });
+    expect(outcome).toEqual({ kind: 'conflict', candidateIds: [a.id, b.id], reason: 'email_phone_disagree' });
+  });
+
+  it('a phone whose only guest has another email is a conflict; a phone alone links its single guest', async () => {
+    const b = await create({ name: 'Eva Elshout', email: nextEmail(), phone: '0612345612' });
+    expect(await match({ email: 'someone-new@example.test', phone: '+31612345612' })).toEqual({
+      kind: 'conflict',
+      candidateIds: [b.id],
+      reason: 'email_differs',
+    });
+    expect(await match({ phone: '+31612345612' })).toMatchObject({ kind: 'match', guestId: b.id, signals: ['phone'] });
+  });
+
+  it('a family phone on two or three guests is ambiguous: a person chooses', async () => {
+    const one = await create({ name: 'Fam Jansen 1', phone: '0612345613' });
+    const two = await create({ name: 'Fam Jansen 2', phone: '0612345613' });
+    expect(await match({ phone: '+31612345613' })).toEqual({ kind: 'ambiguous', candidateIds: [one.id, two.id] });
+  });
+
+  it('a switchboard number on more than 3 guests is shared, flagged, and links nothing (acceptance 3)', async () => {
+    const staff: Guest[] = [];
+    for (let i = 1; i <= 4; i += 1) {
+      staff.push(await create({ name: `Bedrijf Medewerker ${i}`, email: nextEmail('bedrijf'), phone: '030 123 4567' }));
+    }
+    expect(await match({ phone: '+31301234567' })).toEqual({ kind: 'none', phoneShared: true });
+    // With an email the email decides; the shared phone is no counter-evidence.
+    expect(await match({ email: staff[2]!.email!.toLowerCase(), phone: '+31301234567' })).toMatchObject({
+      kind: 'match',
+      guestId: staff[2]!.id,
+      signals: ['email'],
+      phoneShared: true,
+    });
+    expect((await fetchGuest(staff[0]!.id)).phoneShared).toBe(true);
+    const page = GuestPage.parse((await admin.send('get', `${base()}/guests?q=bedrijf`)).body);
+    expect(page.items).toHaveLength(4);
+    expect(page.items.every((item) => item.phoneShared)).toBe(true);
+    // Three guests on a number is not shared yet.
+    expect((await fetchGuest((await create({ name: 'Solo', phone: '0612345614' })).id)).phoneShared).toBe(false);
+  });
+
+  it('never matches on a name, and two existing profiles are never merged by matching (acceptance 1)', async () => {
+    await create({ name: 'Gerrit Gelijk' });
+    await create({ name: 'Gerrit Gelijk' });
+    expect(await match({ email: 'gerrit-unknown@example.test' })).toEqual({ kind: 'none', phoneShared: false });
+    const { rows } = await owner.query(
+      'SELECT 1 FROM guest WHERE organisation_id = $1 AND merged_into_id IS NOT NULL',
+      [org.organisationId],
+    );
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('consent (GUEST-004; acceptance 5)', () => {
+  it('is recorded as events; the current state is the latest event', async () => {
+    const guest = await create({ name: 'Hanna Hendriks', email: nextEmail() });
+    const record = (kind: string, granted: boolean) =>
+      admin.send('post', `${base()}/guests/${guest.id}/consent-events`, { kind, granted }, { headers: idempotency() });
+    expect((await record('marketing', true)).status).toBe(201);
+    clock.advance(60_000);
+    const res = await record('marketing', false);
+    expect(res.status).toBe(201);
+    expect(Guest.parse(res.body).consent).toContainEqual({
+      kind: 'marketing',
+      granted: false,
+      since: clock.now().toISOString(),
+    });
+    const { rows } = await owner.query<{ granted: boolean; source: string; recorded_by: string }>(
+      'SELECT granted, source, recorded_by FROM consent_event WHERE guest_id = $1 ORDER BY occurred_at',
+      [guest.id],
+    );
+    expect(rows).toEqual([
+      { granted: true, source: 'staff', recorded_by: adminId },
+      { granted: false, source: 'staff', recorded_by: adminId },
+    ]);
+  });
+
+  it('the application can never change or delete a consent event', async () => {
+    const app_ = new Client({ connectionString: tdb.appUrl });
+    await app_.connect();
+    try {
+      await app_.query('BEGIN');
+      await app_.query("SELECT set_config('app.organisation_id', $1, true)", [org.organisationId]);
+      await expect(app_.query('UPDATE consent_event SET granted = true')).rejects.toThrow(/permission denied/);
+      await app_.query('ROLLBACK');
+      await app_.query('BEGIN');
+      await app_.query("SELECT set_config('app.organisation_id', $1, true)", [org.organisationId]);
+      await expect(app_.query('DELETE FROM consent_event')).rejects.toThrow(/permission denied/);
+      await app_.query('ROLLBACK');
+    } finally {
+      await app_.end();
+    }
+  });
+});
+
+describe('merge and undo (acceptances 1 and 4)', () => {
+  async function seedLocationData(guestId: string, locationId: string, data: { notes: string; visits: number }) {
+    await owner.query(
+      `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, notes, tags, visits, no_shows)
+       VALUES ($1, $2, $3, $4, '{}', $5, 1)`,
+      [guestId, org.organisationId, locationId, data.notes, data.visits],
+    );
+  }
+
+  it('merges transactionally, keeps both profiles in the audit, and the undo restores both', async () => {
+    const target = await create({ name: 'Ivo Ilse', phone: '0612345620', tags: ['vip'], notes: 'Raam' });
+    const source = await create({ name: 'I. Ilse', email: nextEmail('ivo'), tags: ['wijn'], language: 'en' });
+    await seedLocationData(target.id, org.locationId, { notes: 'Vaste tafel', visits: 3 });
+    await seedLocationData(source.id, org.locationId, { notes: 'Notitie bron', visits: 2 });
+    await seedLocationData(source.id, secondLocation, { notes: 'Tweede zaak', visits: 5 });
+    await admin.send(
+      'post',
+      `${base()}/guests/${source.id}/consent-events`,
+      { kind: 'marketing', granted: true },
+      { headers: idempotency() },
+    );
+
+    const res = await admin.send(
+      'post',
+      `${base()}/guests/${target.id}/merge`,
+      { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Zelfde persoon, bevestigd aan de telefoon' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const { mergeId, guest } = MergeResult.parse(res.body);
+    expect(guest).toMatchObject({
+      name: 'Ivo Ilse',
+      email: source.email,
+      phone: '+31612345620',
+      language: 'en',
+      notes: 'Raam',
+      status: 'live',
+      version: 2,
+    });
+    expect(guest.tags.sort()).toEqual(['vip', 'wijn']);
+    // The other profile's consent counts for the survivor.
+    expect(guest.consent.find((c) => c.kind === 'marketing')!.granted).toBe(true);
+    const byLocation = new Map(guest.locations.map((l) => [l.locationId, l]));
+    expect(byLocation.get(org.locationId)).toMatchObject({
+      visits: 5,
+      noShows: 2,
+      notes: 'Vaste tafel\n\nNotitie bron',
+    });
+    expect(byLocation.get(secondLocation)).toMatchObject({ visits: 5, notes: 'Tweede zaak' });
+    expect(await fetchGuest(source.id)).toMatchObject({ status: 'merged', mergedIntoId: target.id });
+
+    // The audit event holds both profiles before and after, with the reason.
+    const { rows } = await owner.query<{
+      before_json: Record<string, unknown>;
+      after_json: Record<string, unknown>;
+      reason: string;
+    }>("SELECT before_json, after_json, reason FROM audit_event WHERE entity_id = $1 AND action = 'guest.merged'", [
+      mergeId,
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.reason).toBe('Zelfde persoon, bevestigd aan de telefoon');
+    expect(rows[0]!.before_json).toMatchObject({
+      target: { id: target.id, email: null, mergedIntoId: null },
+      source: { id: source.id, email: source.email, mergedIntoId: null },
+    });
+    expect(rows[0]!.after_json).toMatchObject({
+      target: { id: target.id, email: source.email },
+      source: { id: source.id, mergedIntoId: target.id },
+    });
+
+    // Undo restores both profiles and their location data.
+    const undo = await admin.send(
+      'post',
+      `${base()}/guest-merges/${mergeId}/undo`,
+      { reason: 'Toch twee verschillende mensen' },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(200);
+    const restored = UndoMergeResult.parse(undo.body);
+    expect(restored.guest).toMatchObject({ id: target.id, email: null, language: null, tags: ['vip'], status: 'live' });
+    expect(restored.restored).toMatchObject({ id: source.id, email: source.email, status: 'live', mergedIntoId: null });
+    expect(restored.guest.consent.find((c) => c.kind === 'marketing')!.granted).toBe(false);
+    const targetData = new Map(restored.guest.locations.map((l) => [l.locationId, l]));
+    expect(targetData.get(org.locationId)).toMatchObject({ visits: 3, noShows: 1, notes: 'Vaste tafel' });
+    expect(targetData.has(secondLocation)).toBe(false);
+    const sourceData = new Map(restored.restored.locations.map((l) => [l.locationId, l]));
+    expect(sourceData.get(org.locationId)).toMatchObject({ visits: 2, notes: 'Notitie bron' });
+    expect(sourceData.get(secondLocation)).toMatchObject({ visits: 5, notes: 'Tweede zaak' });
+
+    const again = await admin.send(
+      'post',
+      `${base()}/guest-merges/${mergeId}/undo`,
+      { reason: 'Nog een keer' },
+      { headers: idempotency() },
+    );
+    expect(again.status).toBe(409);
+    expect(errorOf(again).code).toBe('MERGE_ALREADY_UNDONE');
+  });
+
+  it('an undo is refused once the surviving profile changed after the merge', async () => {
+    const target = await create({ name: 'Jan Jonker', email: nextEmail() });
+    const source = await create({ name: 'J. Jonker', phone: '0612345621' });
+    const merged = MergeResult.parse(
+      (
+        await admin.send(
+          'post',
+          `${base()}/guests/${target.id}/merge`,
+          { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Dubbel profiel' },
+          { headers: idempotency() },
+        )
+      ).body,
+    );
+    const put = await admin.send(
+      'put',
+      `${base()}/guests/${target.id}`,
+      { name: 'Jan Jonker', email: target.email, phone: '0612345621', notes: 'Nieuw', version: merged.guest.version },
+      { headers: idempotency() },
+    );
+    expect(put.status).toBe(200);
+    const undo = await admin.send(
+      'post',
+      `${base()}/guest-merges/${merged.mergeId}/undo`,
+      { reason: 'Te laat' },
+      { headers: idempotency() },
+    );
+    expect(undo.status).toBe(409);
+    expect(errorOf(undo).code).toBe('MERGE_CHANGED_SINCE');
+  });
+
+  it('refuses stale versions, a merged profile, and merging a guest into itself', async () => {
+    const a = await create({ name: 'Kees Kok' });
+    const b = await create({ name: 'K. Kok' });
+    const c = await create({ name: 'Kees K.' });
+    const merge = (target: string, sourceGuestId: string, version = 1, sourceVersion = 1) =>
+      admin.send(
+        'post',
+        `${base()}/guests/${target}/merge`,
+        { sourceGuestId, version, sourceVersion, reason: 'Test merge' },
+        { headers: idempotency() },
+      );
+    expect(errorOf(await merge(a.id, b.id, 1, 7)).code).toBe('STALE_VERSION');
+    expect(errorOf(await merge(a.id, a.id)).code).toBe('GUEST_MERGE_SELF');
+    expect((await merge(a.id, b.id)).status).toBe(200);
+    // b is merged now: neither side of a new merge, and not editable.
+    expect(errorOf(await merge(c.id, b.id, 1, 2)).code).toBe('GUEST_NOT_LIVE');
+    const put = await admin.send(
+      'put',
+      `${base()}/guests/${b.id}`,
+      { name: 'X', version: 2 },
+      { headers: idempotency() },
+    );
+    expect(errorOf(put).code).toBe('GUEST_NOT_LIVE');
+    // A merged profile never appears in search.
+    const page = GuestPage.parse((await admin.send('get', `${base()}/guests?q=kok`)).body);
+    expect(page.items.map((g) => g.id)).toEqual([a.id]);
+  });
+});
+
+describe('search (GUEST-003)', () => {
+  it('finds by part of the name, the start of the email and digits of the phone; pages with a cursor', async () => {
+    const lisa = await create({ name: 'Lisa Lommerse', email: nextEmail('lisa.lommerse'), phone: '0687654321' });
+    for (const q of ['ommers', 'lisa.lommerse', '87654321', 'LISA LOM']) {
+      const page = GuestPage.parse((await admin.send('get', `${base()}/guests?q=${encodeURIComponent(q)}`)).body);
+      expect(
+        page.items.map((g) => g.id),
+        q,
+      ).toContain(lisa.id);
+    }
+    // Wildcards in the query are literal characters.
+    const wild = GuestPage.parse((await admin.send('get', `${base()}/guests?q=${encodeURIComponent('%_')}`)).body);
+    expect(wild.items).toEqual([]);
+
+    const all: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const res = await admin.send('get', `${base()}/guests?limit=7${cursor ? `&cursor=${cursor}` : ''}`);
+      const page: GuestPage = GuestPage.parse(res.body);
+      all.push(...page.items.map((g) => g.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(new Set(all).size).toBe(all.length);
+    const { rows } = await owner.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM guest WHERE organisation_id = $1 AND merged_into_id IS NULL AND anonymised_at IS NULL',
+      [org.organisationId],
+    );
+    expect(all).toHaveLength(rows[0]!.n);
+  });
+
+  it('refuses a bad cursor and a query that is too short', async () => {
+    expect((await admin.send('get', `${base()}/guests?cursor=nonsense`)).status).toBe(422);
+    expect((await admin.send('get', `${base()}/guests?q=a`)).status).toBe(422);
+  });
+});
+
+describe('export (product owner 2026-11-13, DR-52)', () => {
+  it('exports one guest with its merged profiles and consent history, audited with the reason', async () => {
+    const target = await create({ name: 'Mila Mertens', email: nextEmail() });
+    const source = await create({ name: 'M. Mertens', phone: '0612345630' });
+    await admin.send(
+      'post',
+      `${base()}/guests/${source.id}/consent-events`,
+      { kind: 'sms', granted: true },
+      { headers: idempotency() },
+    );
+    await admin.send(
+      'post',
+      `${base()}/guests/${target.id}/merge`,
+      { sourceGuestId: source.id, version: 1, sourceVersion: 1, reason: 'Dubbel' },
+      { headers: idempotency() },
+    );
+    const res = await admin.send(
+      'post',
+      `${base()}/guests/${target.id}/export`,
+      { reason: 'Inzageverzoek van de gast (AVG)' },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const exported = GuestExport.parse(res.body);
+    expect(exported.guest.id).toBe(target.id);
+    expect(exported.mergedProfiles.map((g) => g.id)).toEqual([source.id]);
+    expect(exported.consentHistory).toEqual([
+      expect.objectContaining({ guestId: source.id, kind: 'sms', granted: true, source: 'staff' }),
+    ]);
+    const { rows } = await owner.query<{ reason: string; after_json: object }>(
+      "SELECT reason, after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.exported'",
+      [target.id],
+    );
+    expect(rows).toEqual([
+      { reason: 'Inzageverzoek van de gast (AVG)', after_json: { profiles: 2, consentEvents: 1 } },
+    ]);
+  });
+
+  it('needs a reason', async () => {
+    const guest = await create({ name: 'Nina Noor' });
+    const res = await admin.send('post', `${base()}/guests/${guest.id}/export`, {}, { headers: idempotency() });
+    expect(res.status).toBe(422);
+    expect(errorOf(res).details).toContainEqual(expect.objectContaining({ field: 'reason' }));
+  });
+});
+
+describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
+  function logger() {
+    const lines: string[] = [];
+    const destination = new Writable({
+      write(chunk, _encoding, done) {
+        lines.push(String(chunk));
+        done();
+      },
+    });
+    return { lines, logger: createLogger({ service: 'worker', level: 'info', destination }) };
+  }
+
+  it('reports only while switched off; anonymises identifying fields when on; statistics stay; a rerun changes nothing', async () => {
+    const { onboarding } = services(app);
+    const own = await onboarding.createOrganisation(onboardingCommand('guests-retention'));
+    const guests = await withTenantContext(
+      app.get<Database>(DATABASE),
+      { organisationId: own.organisationId },
+      async (trx) =>
+        trx
+          .insertInto('guest')
+          .values([
+            {
+              organisation_id: own.organisationId,
+              name: 'Oud Gast',
+              email: 'oud@example.test',
+              phone: '+31612345640',
+              notes: 'Allergie noten',
+              tags: ['vip'],
+            },
+            { organisation_id: own.organisationId, name: 'Recent Gast', email: 'recent@example.test' },
+          ])
+          .returning(['id', 'name'])
+          .execute(),
+    );
+    const old = guests.find((g) => g.name === 'Oud Gast')!.id;
+    const recent = guests.find((g) => g.name === 'Recent Gast')!.id;
+    await owner.query("UPDATE guest SET last_activity_at = '2021-11-01T00:00:00Z' WHERE id = $1", [old]);
+    await owner.query("UPDATE guest SET last_activity_at = '2026-10-01T00:00:00Z' WHERE id = $1", [recent]);
+    await owner.query(
+      `INSERT INTO guest_location_data (guest_id, organisation_id, location_id, notes, tags, visits, no_shows)
+       VALUES ($1, $2, $3, 'Houdt van het raam', '{vaste-gast}', 12, 1)`,
+      [old, own.organisationId, own.locationId],
+    );
+    await owner.query(
+      `INSERT INTO consent_event (organisation_id, guest_id, kind, granted, source, occurred_at)
+       VALUES ($1, $2, 'marketing', true, 'booking', '2021-10-01T00:00:00Z')`,
+      [own.organisationId, old],
+    );
+
+    // A controlled clock: 2026-11-13 → cutoff 2021-11-13 (60 months).
+    const now = new Date('2026-11-13T02:45:00.000Z');
+    const db = createDatabase(tdb.appUrl, { maxConnections: 2 });
+    try {
+      const off = logger();
+      const report = await guestRetention(
+        db,
+        { months: 60, start: 'last_activity', anonymise: false },
+        now,
+        off.logger,
+      );
+      expect(report.find((line) => line.organisationId === own.organisationId)).toMatchObject({
+        guestsDue: 1,
+        anonymised: 0,
+        cutoff: new Date('2021-11-13T02:45:00.000Z'),
+      });
+      expect((await owner.query('SELECT name FROM guest WHERE id = $1', [old])).rows[0]).toEqual({ name: 'Oud Gast' });
+
+      const on = logger();
+      const done = await guestRetention(db, { months: 60, start: 'last_activity', anonymise: true }, now, on.logger);
+      expect(done.find((line) => line.organisationId === own.organisationId)).toMatchObject({
+        guestsDue: 1,
+        anonymised: 1,
+      });
+      const { rows } = await owner.query(
+        'SELECT name, email, phone, notes, tags, external_id, anonymised_at FROM guest WHERE id = $1',
+        [old],
+      );
+      expect(rows[0]).toEqual({
+        name: null,
+        email: null,
+        phone: null,
+        notes: null,
+        tags: [],
+        external_id: null,
+        anonymised_at: now,
+      });
+      const data = await owner.query(
+        'SELECT notes, tags, visits, no_shows FROM guest_location_data WHERE guest_id = $1',
+        [old],
+      );
+      expect(data.rows).toEqual([{ notes: null, tags: [], visits: 12, no_shows: 1 }]);
+      expect((await owner.query('SELECT 1 FROM consent_event WHERE guest_id = $1', [old])).rows).toHaveLength(1);
+      expect((await owner.query('SELECT name FROM guest WHERE id = $1', [recent])).rows[0]).toEqual({
+        name: 'Recent Gast',
+      });
+
+      const rerun = await guestRetention(db, { months: 60, start: 'last_activity', anonymise: true }, now, on.logger);
+      expect(rerun.find((line) => line.organisationId === own.organisationId)).toBeUndefined();
+      // The log carries counts only.
+      const log = [...off.lines, ...on.lines].join('\n');
+      expect(log).toContain('"guestsDue":1');
+      expect(log).not.toMatch(/Oud Gast|oud@example|612345640|Allergie/);
+    } finally {
+      await db.destroy();
+    }
+  });
+});

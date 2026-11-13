@@ -1,0 +1,366 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type {
+  CreateGuestRequest,
+  Guest,
+  GuestExport,
+  GuestPage,
+  GuestQuery,
+  RecordConsentRequest,
+  UpdateGuestRequest,
+} from '@guestit/contracts';
+import { GUEST_PAGE_DEFAULT } from '@guestit/contracts';
+import { sql, type Transaction } from 'kysely';
+import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { mapDatabaseError } from '../../common/database-errors';
+import { DATABASE } from '../../database/database.module';
+import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
+import { AuditWriter } from '../audit/audit-writer';
+import { ScopedRepository } from '../tenancy/scoped-repository';
+import type { RequestContext } from '../tenancy/request-context';
+import { GuestMatcher } from './guest-matcher';
+import { findGuest, type GuestRecord, mergedFamily, statusOf, toGuest, toSummary } from './guest-records';
+import { normalisePhone } from './identity-keys';
+
+/** The fields a staff member edits; identity keys already normalised. */
+interface GuestColumns {
+  name: string;
+  email: string | null;
+  phone: string | null;
+  language: string | null;
+  tags: string[];
+  notes: string | null;
+  blocked: boolean;
+}
+
+const EDITABLE: (keyof GuestColumns)[] = ['name', 'email', 'phone', 'language', 'tags', 'notes', 'blocked'];
+
+/**
+ * Guests of one organisation (block B08; GUEST-001..004, HQ-005). Every method
+ * runs in the caller's scope (organisation-wide; location data limited to the
+ * caller's reach) and writes its audit event in the same transaction. Audit
+ * events of creates, updates and consent name the changed fields, not their
+ * values (register DR-53); merges keep both profiles for their undo.
+ */
+@Injectable()
+export class GuestService extends ScopedRepository {
+  constructor(
+    @Inject(DATABASE) database: Database | null,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(GuestMatcher) private readonly matcher: GuestMatcher,
+  ) {
+    super(database);
+  }
+
+  search(ctx: RequestContext, query: GuestQuery): Promise<GuestPage> {
+    const scope = orgScope(ctx);
+    const limit = query.limit ?? GUEST_PAGE_DEFAULT;
+    const after = query.cursor ? decodeCursor(query.cursor) : null;
+    return this.inScope(scope, async (trx) => {
+      let select = trx
+        .selectFrom('guest')
+        .selectAll()
+        .where(this.organisationFilter('guest', scope))
+        .where('merged_into_id', 'is', null)
+        .where('anonymised_at', 'is', null);
+      if (query.q) {
+        const text = likeEscape(query.q.trim().toLowerCase().replace(/\s+/g, ' '));
+        // Digits search the phone only when the query looks like a phone number.
+        const digits = /^[+\d\s().-]+$/.test(query.q) ? query.q.replace(/\D/g, '') : '';
+        select = select.where((eb) =>
+          eb.or([
+            eb('name_key', 'like', `%${text}%`),
+            eb('email_key', 'like', `${text}%`),
+            ...(digits.length >= 3 ? [eb('phone', 'like', `%${digits}%`)] : []),
+          ]),
+        );
+      }
+      if (after) {
+        select = select.where((eb) => eb(eb.refTuple('name_key', 'id'), '>', eb.tuple(after.name, after.id)));
+      }
+      const rows = await select
+        .orderBy('name_key')
+        .orderBy('id')
+        .limit(limit + 1)
+        .execute();
+      const page = rows.slice(0, limit);
+      const shared = await this.sharedPhones(trx, scope.organisationId, page);
+      const last = page[page.length - 1];
+      return {
+        items: page.map((row) => toSummary(row, row.phone !== null && shared.has(row.phone))),
+        nextCursor: rows.length > limit && last ? encodeCursor(last.name_key ?? '', last.id) : null,
+      };
+    });
+  }
+
+  get(ctx: RequestContext, id: string): Promise<Guest> {
+    const scope = orgScope(ctx);
+    return this.inScope(scope, async (trx) => {
+      const row = await findGuest(trx, scope.organisationId, id);
+      if (!row) throw ApiError.notFound();
+      return this.present(trx, row, ctx);
+    });
+  }
+
+  create(ctx: RequestContext, body: CreateGuestRequest): Promise<Guest> {
+    const scope = orgScope(ctx);
+    return this.inScope(scope, async (trx) => {
+      const columns = await this.columns(trx, scope.organisationId, body);
+      const now = this.clock.now();
+      let row: GuestRecord;
+      try {
+        row = await trx
+          .insertInto('guest')
+          .values({ organisation_id: scope.organisationId, ...columns, last_activity_at: now })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      } catch (error) {
+        mapDatabaseError(error);
+      }
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: 'guest.created',
+          entityType: 'guest',
+          entityId: row.id,
+          after: { fields: filled(columns) },
+        },
+        now,
+      );
+      return this.present(trx, row, ctx);
+    });
+  }
+
+  update(ctx: RequestContext, id: string, body: UpdateGuestRequest): Promise<Guest> {
+    const scope = orgScope(ctx);
+    const { version, ...fields } = body;
+    return this.inScope(scope, async (trx) => {
+      const before = await findGuest(trx, scope.organisationId, id, { forUpdate: true });
+      if (!before) throw ApiError.notFound();
+      requireLive(before);
+      if (before.version !== version) throw stale();
+      const columns = await this.columns(trx, scope.organisationId, fields);
+      let row: GuestRecord;
+      try {
+        row = await trx
+          .updateTable('guest')
+          .set((eb) => ({ ...columns, version: eb('version', '+', 1) }))
+          .where(this.organisationFilter('guest', scope))
+          .where('id', '=', id)
+          .where('version', '=', version)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      } catch (error) {
+        mapDatabaseError(error);
+      }
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: 'guest.updated',
+          entityType: 'guest',
+          entityId: id,
+          after: { fields: changed(before, row) },
+        },
+        this.clock.now(),
+      );
+      return this.present(trx, row, ctx);
+    });
+  }
+
+  /** Consent and opt-out are new events, never changes (acceptance 5). */
+  recordConsent(ctx: RequestContext, id: string, body: RecordConsentRequest): Promise<Guest> {
+    const scope = orgScope(ctx);
+    return this.inScope(scope, async (trx) => {
+      const row = await findGuest(trx, scope.organisationId, id, { forUpdate: true });
+      if (!row) throw ApiError.notFound();
+      requireLive(row);
+      const now = this.clock.now();
+      const source = body.source ?? 'staff';
+      await trx
+        .insertInto('consent_event')
+        .values({
+          organisation_id: scope.organisationId,
+          guest_id: id,
+          kind: body.kind,
+          granted: body.granted,
+          source,
+          recorded_by: ctx.userId,
+          occurred_at: now,
+        })
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: body.granted ? 'guest.consent_granted' : 'guest.consent_withdrawn',
+          entityType: 'guest',
+          entityId: id,
+          after: { kind: body.kind, granted: body.granted, source },
+        },
+        now,
+      );
+      return this.present(trx, row, ctx);
+    });
+  }
+
+  /**
+   * A data-subject export (product owner 2026-11-13, DR-52): one guest as
+   * JSON, with the profiles merged into it and the full consent history.
+   * Audited with the reason; the audit holds ids only.
+   */
+  export(ctx: RequestContext, id: string, reason: string): Promise<GuestExport> {
+    const scope = orgScope(ctx);
+    return this.inScope(scope, async (trx) => {
+      const row = await findGuest(trx, scope.organisationId, id);
+      if (!row) throw ApiError.notFound();
+      const family = await mergedFamily(trx, scope.organisationId, id);
+      const others = family.filter((member) => member !== id);
+      const merged: Guest[] = [];
+      for (const memberId of others) {
+        const member = await findGuest(trx, scope.organisationId, memberId);
+        if (member) merged.push(await toGuest(trx, member, { reach: ctx.reach, phoneShared: false }));
+      }
+      const history = await trx
+        .selectFrom('consent_event')
+        .select(['guest_id', 'kind', 'granted', 'source', 'occurred_at'])
+        .where('organisation_id', '=', scope.organisationId)
+        .where('guest_id', 'in', family)
+        .orderBy('occurred_at')
+        .orderBy('id')
+        .execute();
+      const now = this.clock.now();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: 'guest.exported',
+          entityType: 'guest',
+          entityId: id,
+          after: { profiles: family.length, consentEvents: history.length },
+          reason,
+        },
+        now,
+      );
+      return {
+        exportedAt: now.toISOString(),
+        guest: await this.present(trx, row, ctx),
+        mergedProfiles: merged,
+        consentHistory: history.map((event) => ({
+          guestId: event.guest_id,
+          kind: event.kind as 'marketing' | 'sms',
+          granted: event.granted,
+          source: event.source as 'staff' | 'booking' | 'import' | 'guest',
+          occurredAt: new Date(event.occurred_at).toISOString(),
+        })),
+      };
+    });
+  }
+
+  /** The contract shape, with the shared-phone flag of the live profile. */
+  async present(trx: Transaction<DB>, row: GuestRecord, ctx: RequestContext): Promise<Guest> {
+    const phoneShared = statusOf(row) === 'live' && (await this.matcher.isShared(trx, row.organisation_id, row.phone));
+    return toGuest(trx, row, { reach: ctx.reach, phoneShared });
+  }
+
+  private async columns(trx: Transaction<DB>, organisationId: string, body: CreateGuestRequest): Promise<GuestColumns> {
+    let phone: string | null = null;
+    if (body.phone) {
+      const organisation = await trx
+        .selectFrom('organisation')
+        .select('country')
+        .where('id', '=', organisationId)
+        .executeTakeFirstOrThrow();
+      const result = normalisePhone(body.phone, organisation.country);
+      if (!result.ok) throw ApiError.validation([{ field: 'phone', code: 'invalid_phone' }]);
+      phone = result.e164;
+    }
+    return {
+      name: body.name,
+      email: body.email ? body.email.trim() : null,
+      phone,
+      language: body.language ?? null,
+      tags: [...new Set(body.tags ?? [])],
+      notes: body.notes ? body.notes : null,
+      blocked: body.blocked ?? false,
+    };
+  }
+
+  private async sharedPhones(trx: Transaction<DB>, organisationId: string, rows: GuestRecord[]): Promise<Set<string>> {
+    const phones = [...new Set(rows.map((row) => row.phone).filter((phone): phone is string => phone !== null))];
+    if (phones.length === 0) return new Set();
+    const counts = await trx
+      .selectFrom('guest')
+      .select(['phone', sql<number>`count(*)::int`.as('n')])
+      .where('organisation_id', '=', organisationId)
+      .where('merged_into_id', 'is', null)
+      .where('anonymised_at', 'is', null)
+      .where('phone', 'in', phones)
+      .groupBy('phone')
+      .execute();
+    return new Set(counts.filter((row) => row.n > this.matcher.threshold).map((row) => row.phone as string));
+  }
+}
+
+export function orgScope(ctx: RequestContext): { organisationId: string } {
+  // Guests are organisation-wide: never a location context on these tables.
+  return { organisationId: ctx.scope.organisationId };
+}
+
+export function requireLive(row: GuestRecord): void {
+  if (statusOf(row) !== 'live') {
+    throw ApiError.conflict('GUEST_NOT_LIVE', 'This guest profile was merged or anonymised.');
+  }
+}
+
+export function stale(): ApiError {
+  return ApiError.conflict('STALE_VERSION', 'The guest was changed by someone else; reload and try again.');
+}
+
+function filled(columns: GuestColumns): string[] {
+  return EDITABLE.filter((key) => {
+    const value = columns[key];
+    return Array.isArray(value) ? value.length > 0 : value !== null && value !== false;
+  });
+}
+
+function changed(before: GuestRecord, after: GuestRecord): string[] {
+  return EDITABLE.filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+}
+
+function likeEscape(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+function encodeCursor(name: string, id: string): string {
+  return Buffer.from(JSON.stringify([name, id])).toString('base64url');
+}
+
+function decodeCursor(cursor: string): { name: string; id: string } {
+  try {
+    const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (
+      Array.isArray(value) &&
+      value.length === 2 &&
+      typeof value[0] === 'string' &&
+      typeof value[1] === 'string' &&
+      /^[0-9a-f-]{36}$/.test(value[1])
+    ) {
+      return { name: value[0], id: value[1] };
+    }
+  } catch {
+    // fall through
+  }
+  throw ApiError.validation([{ field: 'cursor', code: 'invalid_cursor' }]);
+}

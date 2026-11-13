@@ -29,6 +29,19 @@ import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } 
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
+import {
+  CreateGuestRequest,
+  Guest,
+  GuestExport,
+  GuestPage,
+  GuestQuery,
+  MergeGuestRequest,
+  MergeResult,
+  ReasonRequest,
+  RecordConsentRequest,
+  UndoMergeResult,
+  UpdateGuestRequest,
+} from '../guests/guest.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -183,6 +196,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerAuth(registry);
   registerAuthorization(registry);
   registerAudit(registry);
+  registerGuests(registry);
   return registry;
 }
 
@@ -210,6 +224,181 @@ function registerAudit(registry: OpenAPIRegistry): void {
       404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
       422: err('VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor)'),
     },
+  });
+}
+
+/**
+ * Guests (block B08; GUEST-001..004, HQ-005; register DR-26, DR-52, DR-53).
+ * Organisation-wide; a grant at any location of the organisation reaches its
+ * guests, and location data is shown only for the locations the caller
+ * reaches. Every change takes an Idempotency-Key and the CSRF token; merge,
+ * undo and export need a reason, which the audit stores.
+ */
+function registerGuests(registry: OpenAPIRegistry): void {
+  const schemas = {
+    Guest,
+    GuestPage,
+    CreateGuestRequest,
+    UpdateGuestRequest,
+    RecordConsentRequest,
+    MergeGuestRequest,
+    MergeResult,
+    ReasonRequest,
+    UndoMergeResult,
+    GuestExport,
+  };
+  for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
+  for (const name of ['guestId', 'mergeId']) {
+    registry.registerComponent('parameters', name === 'guestId' ? 'GuestId' : 'MergeId', {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation or guest outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without the permission) or CSRF_INVALID'),
+    422: err('VALIDATION_FAILED, with details (for example phone: invalid_phone)'),
+  };
+  const change = (...names: string[]) => params('OrgId', ...names, 'IdempotencyKey', 'CsrfToken');
+
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/guests',
+    operationId: 'searchGuests',
+    tags: ['guests'],
+    summary:
+      'Search the organisation’s live guests (permission guest.read): q matches part of the name, the start of ' +
+      'the email or, when it looks like a phone number, digits of the phone; without q, all live guests by name. ' +
+      'Cursor pagination.',
+    security,
+    parameters: params('OrgId'),
+    request: { query: GuestQuery },
+    responses: {
+      200: withRequestId('One page of guests', 'GuestPage'),
+      ...read,
+      422: err('VALIDATION_FAILED (also a bad cursor)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/guests',
+    operationId: 'createGuest',
+    tags: ['guests'],
+    summary:
+      'Create a guest (permission guest.modify). The email is unique per organisation; the phone is normalised to ' +
+      'E.164 with the organisation’s country and may be shared by several guests.',
+    security,
+    parameters: change(),
+    request: { body: body('CreateGuestRequest') },
+    responses: {
+      201: withRequestId('Created', 'Guest'),
+      ...write,
+      409: err('Another live guest has this email (GUEST_EMAIL_EXISTS)'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/guests/{guestId}',
+    operationId: 'getGuest',
+    tags: ['guests'],
+    summary:
+      'One guest with consent state and the location data of the locations the caller reaches (guest.read). ' +
+      'A merged profile answers with status merged and mergedIntoId.',
+    security,
+    parameters: params('OrgId', 'GuestId'),
+    responses: { 200: withRequestId('The guest', 'Guest'), ...read },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/guests/{guestId}',
+    operationId: 'updateGuest',
+    tags: ['guests'],
+    summary: 'Replace a live guest’s editable fields (permission guest.modify; version required).',
+    security,
+    parameters: change('GuestId'),
+    request: { body: body('UpdateGuestRequest') },
+    responses: {
+      200: withRequestId('Updated', 'Guest'),
+      ...write,
+      409: err('STALE_VERSION, GUEST_EMAIL_EXISTS or GUEST_NOT_LIVE (merged or anonymised)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/guests/{guestId}/consent-events',
+    operationId: 'recordGuestConsent',
+    tags: ['guests'],
+    summary:
+      'Record consent or an opt-out as a new event (permission guest.modify); events are never changed and the ' +
+      'current state is derived from them.',
+    security,
+    parameters: change('GuestId'),
+    request: { body: body('RecordConsentRequest') },
+    responses: {
+      201: withRequestId('Recorded; the guest with its derived consent state', 'Guest'),
+      ...write,
+      409: err('GUEST_NOT_LIVE (merged or anonymised)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/guests/{guestId}/merge',
+    operationId: 'mergeGuest',
+    tags: ['guests'],
+    summary:
+      'Merge another profile into this guest (permission guest.merge, reason required). Transactional and ' +
+      'version-checked on both profiles; the audit event holds both profiles before and after, and the merge can ' +
+      'be undone.',
+    security,
+    parameters: change('GuestId'),
+    request: { body: body('MergeGuestRequest') },
+    responses: {
+      200: withRequestId('Merged', 'MergeResult'),
+      ...write,
+      409: err('STALE_VERSION, GUEST_NOT_LIVE or GUEST_MERGE_SELF'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/guest-merges/{mergeId}/undo',
+    operationId: 'undoGuestMerge',
+    tags: ['guests'],
+    summary:
+      'Undo a merge from its audit record (permission guest.merge, reason required): both profiles return to ' +
+      'their state before the merge. Refused when the surviving profile changed since.',
+    security,
+    parameters: change('MergeId'),
+    request: { body: body('ReasonRequest') },
+    responses: {
+      200: withRequestId('Undone', 'UndoMergeResult'),
+      ...write,
+      409: err('MERGE_ALREADY_UNDONE, MERGE_CHANGED_SINCE or GUEST_EMAIL_EXISTS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/guests/{guestId}/export',
+    operationId: 'exportGuest',
+    tags: ['guests'],
+    summary:
+      'Export one guest’s data for a data-subject request (permission guest.export, reason required, audited): ' +
+      'the profile, profiles merged into it, location data of the reached locations and the consent history.',
+    security,
+    parameters: change('GuestId'),
+    request: { body: body('ReasonRequest') },
+    responses: { 200: withRequestId('The export', 'GuestExport'), ...write },
   });
 }
 
