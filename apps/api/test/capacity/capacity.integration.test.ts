@@ -114,38 +114,36 @@ describe('capacity settings (DR-60)', () => {
 
 describe('table and zone capacity through the lock (CAP-002, CAP-003)', () => {
   it('a table taken for an overlapping stay is refused with CAPACITY_CHANGED (overlap)', async () => {
-    await r.capacity.createReservation(r.scope, on({ seatId: r.k1.id }), staff());
-    const error = await refused(r.capacity.createReservation(r.scope, on({ seatId: r.k1.id, time: '20:00' }), staff()));
+    await r.reservations.create(r.scope, on({ seatId: r.k1.id }), staff());
+    const error = await refused(r.reservations.create(r.scope, on({ seatId: r.k1.id, time: '20:00' }), staff()));
     expect(error).toMatchObject({ code: 'CAPACITY_CHANGED', details: [{ field: 'seatId', code: 'overlap' }] });
   });
 
   it('a combination occupies both its tables in the database', async () => {
-    const res = await r.capacity.createReservation(r.scope, on({ seatId: r.duo.id }), staff());
+    const res = await r.reservations.create(r.scope, on({ seatId: r.duo.id }), staff());
     const { rows } = await owner.query(
       `SELECT o.table_id FROM table_occupancy o JOIN table_assignment a ON a.id = o.assignment_id
        WHERE a.reservation_id = $1 ORDER BY o.table_id`,
       [res.id],
     );
     expect(rows.map((row: { table_id: string }) => row.table_id)).toEqual([r.s1.id, r.s2.id].sort());
-    const single = await refused(r.capacity.createReservation(r.scope, on({ seatId: r.s1.id, partySize: 2 }), staff()));
+    const single = await refused(r.reservations.create(r.scope, on({ seatId: r.s1.id, partySize: 2 }), staff()));
     expect(single.code).toBe('CAPACITY_CHANGED');
   });
 
   it('guests without a table fill the zone; a table there is then refused (zone-cap)', async () => {
-    await r.capacity.createReservation(r.scope, on({ zoneId: r.serre.id }), staff());
-    const error = await refused(r.capacity.createReservation(r.scope, on({ seatId: r.duo.id }), staff()));
+    await r.reservations.create(r.scope, on({ zoneId: r.serre.id }), staff());
+    const error = await refused(r.reservations.create(r.scope, on({ seatId: r.duo.id }), staff()));
     expect(error).toMatchObject({ code: 'CAPACITY_CHANGED', details: [{ field: 'seatId', code: 'zone-cap' }] });
   });
 
   it('static problems are 422, not a capacity change', async () => {
-    const tooBig = await refused(r.capacity.createReservation(r.scope, on({ seatId: r.s1.id, partySize: 3 }), staff()));
+    const tooBig = await refused(r.reservations.create(r.scope, on({ seatId: r.s1.id, partySize: 3 }), staff()));
     expect(tooBig).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'seatId', code: 'too-small' }] });
-    const closed = await refused(
-      r.capacity.createReservation(r.scope, on({ seatId: r.k1.id, time: '15:00' }), staff()),
-    );
+    const closed = await refused(r.reservations.create(r.scope, on({ seatId: r.k1.id, time: '15:00' }), staff()));
     expect(closed.details).toContainEqual({ field: 'time', code: 'outside-service' });
     const spring = await refused(
-      r.capacity.createReservation(r.scope, on({ date: '2026-03-29', time: '02:30', zoneId: r.kamer.id }), staff()),
+      r.reservations.create(r.scope, on({ date: '2026-03-29', time: '02:30', zoneId: r.kamer.id }), staff()),
     );
     expect(spring.code).toBe('nonexistent-local-time');
   });
@@ -155,19 +153,19 @@ describe('cancelling frees everything at once (acceptance 5)', () => {
   it('service, zone and table capacity are free in the same transaction', async () => {
     await settings({ serviceCap: 4 });
     try {
-      const first = await r.capacity.createReservation(r.scope, on({ seatId: r.k1.id }), staff());
-      const blocked = await refused(r.capacity.createReservation(r.scope, on({ seatId: r.k1.id }), staff()));
+      const first = await r.reservations.create(r.scope, on({ seatId: r.k1.id }), staff());
+      const blocked = await refused(r.reservations.create(r.scope, on({ seatId: r.k1.id }), staff()));
       expect(blocked.details?.map((d) => d.code).sort()).toEqual(['overlap', 'service-cap']);
-      await r.capacity.cancelReservation(r.scope, first.id, staff());
+      await r.reservations.cancel(r.scope, first.id, staff());
       const { rows } = await owner.query(
         `SELECT r.booking_status, a.active, (SELECT count(*)::int FROM table_occupancy o WHERE o.assignment_id = a.id) AS held
          FROM reservation r JOIN table_assignment a ON a.reservation_id = r.id WHERE r.id = $1`,
         [first.id],
       );
       expect(rows[0]).toEqual({ booking_status: 'cancelled', active: false, held: 0 });
-      await r.capacity.createReservation(r.scope, on({ seatId: r.k1.id }), staff());
+      await r.reservations.create(r.scope, on({ seatId: r.k1.id }), staff());
       // Cancelling twice changes nothing.
-      await r.capacity.cancelReservation(r.scope, first.id, staff());
+      await r.reservations.cancel(r.scope, first.id, staff());
     } finally {
       await settings({ serviceCap: null });
     }
@@ -178,17 +176,11 @@ describe('requests count (acceptance 8; decision B14)', () => {
   it('a request counts toward the service limit and the zone', async () => {
     await settings({ serviceCap: 6 });
     try {
-      await r.capacity.createReservation(
-        r.scope,
-        on({ zoneId: r.kamer.id, bookingStatus: 'request', partySize: 4 }),
-        staff(),
-      );
-      const service = await refused(
-        r.capacity.createReservation(r.scope, on({ zoneId: r.serre.id, partySize: 3 }), staff()),
-      );
+      await r.reservations.create(r.scope, on({ zoneId: r.kamer.id, bookingStatus: 'request', partySize: 4 }), staff());
+      const service = await refused(r.reservations.create(r.scope, on({ zoneId: r.serre.id, partySize: 3 }), staff()));
       expect(service.details).toContainEqual({ field: 'time', code: 'service-cap' });
       const zone = await refused(
-        r.capacity.createReservation(r.scope, on({ seatId: r.k2.id, partySize: 4, date, time: '19:30' }), staff()),
+        r.reservations.create(r.scope, on({ seatId: r.k2.id, partySize: 4, date, time: '19:30' }), staff()),
       );
       expect(zone.details?.map((d) => d.code)).toContain('service-cap');
     } finally {
@@ -211,21 +203,19 @@ describe('the overbooking margin (acceptance 9; CAP-004; DR-21)', () => {
     expect(margin.status).toBe(200);
     try {
       // A party only books a zone it fits at some table (no-fitting-seat), so 8 guests come as two parties of 4.
-      await r.capacity.createReservation(r.scope, on({ zoneId: r.kamer.id, partySize: 4 }), staff());
-      await r.capacity.createReservation(r.scope, on({ zoneId: r.kamer.id, partySize: 4 }), staff());
+      await r.reservations.create(r.scope, on({ zoneId: r.kamer.id, partySize: 4 }), staff());
+      await r.reservations.create(r.scope, on({ zoneId: r.kamer.id, partySize: 4 }), staff());
       // Switch off: Kamer's 8 seats are full.
       expect(
-        (await refused(r.capacity.createReservation(r.scope, on({ zoneId: r.kamer.id, partySize: 2 }), staff()))).code,
+        (await refused(r.reservations.create(r.scope, on({ zoneId: r.kamer.id, partySize: 2 }), staff()))).code,
       ).toBe('CAPACITY_CHANGED');
       await settings({ overbookingEnabled: true });
       // 8 seats + 25% = 10 without a table.
-      await r.capacity.createReservation(r.scope, on({ zoneId: r.kamer.id, partySize: 2 }), staff());
-      const over = await refused(
-        r.capacity.createReservation(r.scope, on({ zoneId: r.kamer.id, partySize: 1 }), staff()),
-      );
+      await r.reservations.create(r.scope, on({ zoneId: r.kamer.id, partySize: 2 }), staff());
+      const over = await refused(r.reservations.create(r.scope, on({ zoneId: r.kamer.id, partySize: 1 }), staff()));
       expect(over.details).toEqual([{ field: 'zoneId', code: 'zone-cap' }]);
       const seated = await refused(
-        r.capacity.createReservation(r.scope, on({ seatId: r.k1.id, partySize: 1, time: '20:00' }), staff()),
+        r.reservations.create(r.scope, on({ seatId: r.k1.id, partySize: 1, time: '20:00' }), staff()),
       );
       expect(seated.details).toEqual([{ field: 'seatId', code: 'zone-cap' }]);
     } finally {
@@ -269,15 +259,11 @@ describe('an earlier service blocks the table, not the next limit (acceptance 4)
       { headers: idempotency() },
     );
     expect(limited.status, JSON.stringify(limited.body)).toBe(200);
-    await r.capacity.createReservation(r.scope, on({ seatId: r.k1.id, time: '21:00', durationMinutes: 120 }), staff());
+    await r.reservations.create(r.scope, on({ seatId: r.k1.id, time: '21:00', durationMinutes: 120 }), staff());
     const lateGuests = on({ seatId: r.k2.id, time: '22:30', durationMinutes: 90 });
-    await r.capacity.createReservation(r.scope, lateGuests, staff());
+    await r.reservations.create(r.scope, lateGuests, staff());
     const onK1 = await refused(
-      r.capacity.createReservation(
-        r.scope,
-        on({ seatId: r.k1.id, time: '22:45', partySize: 2, zoneId: undefined }),
-        staff(),
-      ),
+      r.reservations.create(r.scope, on({ seatId: r.k1.id, time: '22:45', partySize: 2, zoneId: undefined }), staff()),
     );
     expect(onK1.details?.map((d) => d.code)).toContain('overlap');
   });
@@ -287,13 +273,11 @@ describe('overrides (acceptance 10; CAP-007)', () => {
   it('only with reservation.overbook, a reason and an overridable code; audited', async () => {
     await settings({ serviceCap: 2 });
     try {
-      await r.capacity.createReservation(r.scope, on({ zoneId: r.kamer.id, partySize: 2 }), staff());
-      const full = await refused(
-        r.capacity.createReservation(r.scope, on({ zoneId: r.serre.id, partySize: 2 }), staff()),
-      );
+      await r.reservations.create(r.scope, on({ zoneId: r.kamer.id, partySize: 2 }), staff());
+      const full = await refused(r.reservations.create(r.scope, on({ zoneId: r.serre.id, partySize: 2 }), staff()));
       expect(full.details).toEqual([{ field: 'time', code: 'service-cap' }]);
       const noReason = await refused(
-        r.capacity.createReservation(
+        r.reservations.create(
           r.scope,
           on({ zoneId: r.serre.id, partySize: 2, override: { codes: ['service-cap'], reason: ' ' } }),
           staff(),
@@ -301,7 +285,7 @@ describe('overrides (acceptance 10; CAP-007)', () => {
       );
       expect(noReason.details).toContainEqual({ field: 'override.reason', code: 'required' });
       const zoneCap = await refused(
-        r.capacity.createReservation(
+        r.reservations.create(
           r.scope,
           on({ zoneId: r.serre.id, partySize: 2, override: { codes: ['zone-cap' as never], reason: 'VIP' } }),
           staff(),
@@ -311,7 +295,7 @@ describe('overrides (acceptance 10; CAP-007)', () => {
       const host = await createStaff(app);
       await grant(app, host.id, r.scope, 'host');
       const hostTry = await refused(
-        r.capacity.createReservation(
+        r.reservations.create(
           r.scope,
           on({ zoneId: r.serre.id, partySize: 2, override: { codes: ['service-cap'], reason: 'VIP' } }),
           {
@@ -321,7 +305,7 @@ describe('overrides (acceptance 10; CAP-007)', () => {
         ),
       );
       expect(hostTry.code).toBe('FORBIDDEN');
-      const ok = await r.capacity.createReservation(
+      const ok = await r.reservations.create(
         r.scope,
         on({ zoneId: r.serre.id, partySize: 2, override: { codes: ['service-cap'], reason: 'Vaste gast' } }),
         staff(),
@@ -334,7 +318,7 @@ describe('overrides (acceptance 10; CAP-007)', () => {
       expect(rows[0].after_json).toEqual({ codes: ['service-cap'], reason: 'Vaste gast' });
       // Zone and table limits stay hard even with an override of the service limit.
       const table = await refused(
-        r.capacity.createReservation(
+        r.reservations.create(
           r.scope,
           on({ seatId: r.duo.id, override: { codes: ['service-cap'], reason: 'VIP' } }),
           staff(),
@@ -381,11 +365,11 @@ describe('holds (CAP-009; acceptance 7; DR-04)', () => {
     const hold = Hold.parse(
       (await r.admin.send('post', r.path('/holds'), holdBody({ seatId: r.k2.id }), { headers: idempotency() })).body,
     );
-    const made = await r.capacity.createReservation(r.scope, on({ seatId: r.k2.id, holdId: hold.id }), staff());
+    const made = await r.reservations.create(r.scope, on({ seatId: r.k2.id, holdId: hold.id }), staff());
     const { rows } = await owner.query('SELECT consumed_by_reservation_id FROM capacity_hold WHERE id = $1', [hold.id]);
     expect(rows[0].consumed_by_reservation_id).toBe(made.id);
     const again = await refused(
-      r.capacity.createReservation(r.scope, on({ seatId: r.k2.id, time: '22:00', holdId: hold.id }), staff()),
+      r.reservations.create(r.scope, on({ seatId: r.k2.id, time: '22:00', holdId: hold.id }), staff()),
     );
     expect(again.code).toBe('HOLD_CONSUMED');
     const release = await r.admin.send('delete', r.path(`/holds/${hold.id}`), undefined, { headers: idempotency() });
@@ -398,12 +382,10 @@ describe('holds (CAP-009; acceptance 7; DR-04)', () => {
     );
     clock.advance(10 * 60_000);
     try {
-      const expired = await refused(
-        r.capacity.createReservation(r.scope, on({ seatId: r.duo.id, holdId: hold.id }), staff()),
-      );
+      const expired = await refused(r.reservations.create(r.scope, on({ seatId: r.duo.id, holdId: hold.id }), staff()));
       expect(expired.code).toBe('HOLD_EXPIRED');
       // Without the hold the table is free again, before the job has run.
-      await r.capacity.createReservation(r.scope, on({ seatId: r.duo.id }), staff());
+      await r.reservations.create(r.scope, on({ seatId: r.duo.id }), staff());
       const db = createDatabase(tdb.appUrl, { maxConnections: 1 });
       try {
         const first = await releaseExpiredHolds(db, clock.now(), createLogger({ service: 'test', level: 'silent' }));
@@ -430,7 +412,7 @@ describe('holds (CAP-009; acceptance 7; DR-04)', () => {
       headers: idempotency(),
     });
     expect(zone.status, JSON.stringify(zone.body)).toBe(201);
-    const seated = await refused(r.capacity.createReservation(r.scope, on({ seatId: r.duo.id }), staff()));
+    const seated = await refused(r.reservations.create(r.scope, on({ seatId: r.duo.id }), staff()));
     expect(seated.details).toContainEqual({ field: 'seatId', code: 'zone-cap' });
   });
 });

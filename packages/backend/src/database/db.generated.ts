@@ -3,11 +3,10 @@
  * Please do not edit it manually.
  */
 
-import type { ColumnType } from "kysely";
+import type { ColumnType } from 'kysely';
 
-export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
-  ? ColumnType<S, I | undefined, U>
-  : ColumnType<T, T | undefined, T>;
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U> ? ColumnType<S, I | undefined, U> : ColumnType<T, T | undefined, T>;
 
 export type Json = JsonValue;
 
@@ -20,6 +19,8 @@ export type JsonObject = {
 export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
@@ -242,6 +243,18 @@ export interface LocationCapacitySettings {
   version: Generated<number>;
 }
 
+export interface LocationReservationSettings {
+  created_at: Generated<Timestamp>;
+  group_requests_enabled: Generated<boolean>;
+  location_id: string;
+  no_show_fee_currency: string | null;
+  no_show_fee_per_guest: Numeric | null;
+  online_max_party: Generated<number>;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface LocationServiceSettings {
   auto_checkout_minutes: Generated<number>;
   default_stay_minutes: Generated<number>;
@@ -339,22 +352,53 @@ export interface PlatformMembership {
 }
 
 export interface Reservation {
+  arrived_at: Timestamp | null;
   booking_status: Generated<string>;
   business_date: Timestamp;
   cancelled_at: Timestamp | null;
   channel: string;
   created_at: Generated<Timestamp>;
+  deposit_amount: Numeric | null;
+  deposit_currency: string | null;
+  deposit_required: Generated<boolean>;
+  /**
+   * Deposit-ready only (decision B19): none, required or waived. No code path charges or refunds money in V1.
+   */
+  deposit_status: Generated<string>;
   duration_min: number;
+  guest_id: string | null;
   id: Generated<string>;
+  language: Generated<string>;
+  /**
+   * When the table was given free (visit done). Earlier than the planned end frees the table early; the auto-checkout job records the planned end.
+   */
+  left_at: Timestamp | null;
   location_id: string;
+  no_show_at: Timestamp | null;
+  /**
+   * The fee recorded when marked a no-show: the location's fee per guest times the party size (RES-005). Recorded, never charged.
+   */
+  no_show_fee: Numeric | null;
+  no_show_fee_currency: string | null;
+  occasion: string | null;
   organisation_id: string;
   party_size: number;
   request_id: string | null;
+  /**
+   * The reservation type (decision B13); its table and foreign key arrive in block B29.
+   */
+  reservation_type_id: string | null;
+  seated_at: Timestamp | null;
   source: string;
+  source_detail: string | null;
   start_at: Timestamp;
   time_zone: string;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+  /**
+   * The visit axis, separate from booking_status (RES-006): expected, arrived, seated, done. done records left_at; the table is free from left_at plus turn time.
+   */
+  visit_status: Generated<string>;
   zone_id: string;
 }
 
@@ -603,6 +647,7 @@ export interface DB {
   guest_merge: GuestMerge;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
+  location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
   membership: Membership;
   one_time_token: OneTimeToken;

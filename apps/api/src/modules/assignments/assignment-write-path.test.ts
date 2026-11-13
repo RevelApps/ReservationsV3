@@ -6,8 +6,11 @@ import { describe, expect, it } from 'vitest';
 // assignments and table occupancy. Any other insert, update or delete fails here.
 
 const SRC = join(__dirname, '..', '..');
+const BACKEND = join(SRC, '..', '..', '..', 'packages', 'backend', 'src');
 const ALLOWED = 'modules/assignments/assignment.service.ts';
-const WRITE = /(insertInto|updateTable|deleteFrom)\(\s*'(table_assignment|table_occupancy)'/;
+// Kysely writes, and raw SQL writes (block B13 shortens and restores occupancy in SQL).
+const WRITE =
+  /(insertInto|updateTable|deleteFrom)\(\s*'(table_assignment|table_occupancy)'|(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(table_assignment|table_occupancy)\b/i;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -23,5 +26,16 @@ describe('one write path for table assignments (ADR 0004)', () => {
       .filter((path) => WRITE.test(readFileSync(path, 'utf8')))
       .map((path) => relative(SRC, path));
     expect(writers).toEqual([ALLOWED]);
+  });
+
+  it('no shared backend code (the worker) writes them either', () => {
+    const writers = files(BACKEND).filter((path) => WRITE.test(readFileSync(path, 'utf8')));
+    expect(writers).toEqual([]);
+  });
+
+  it('recognises both write styles', () => {
+    expect(WRITE.test(`trx.updateTable('table_occupancy')`)).toBe(true);
+    expect(WRITE.test('UPDATE table_occupancy o SET occupied = x')).toBe(true);
+    expect(WRITE.test('SELECT * FROM table_occupancy')).toBe(false);
   });
 });

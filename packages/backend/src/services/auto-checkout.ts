@@ -10,10 +10,9 @@ import type { Database } from '../database/database.ts';
  * midnight or across a summer-time change needs no calendar logic: the check
  * is one comparison of instants, never the server's clock zone (ADR 0016).
  *
- * Reservations arrive in block B13, which wires the update (status, left-at =
- * planned end, one audit event, idempotent on re-runs) into
- * `checkOutDue`. Until then the job finds the switched-on locations and checks
- * out nothing.
+ * Block B13 supplies `checkOutDue` (`../reservations/check-out-due.ts`):
+ * visit status done, left at the planned end, one audit event each,
+ * idempotent on re-runs.
  */
 
 /** Due when now is at or after the planned end plus the margin; a margin of 0 means off. */
@@ -39,7 +38,7 @@ export interface AutoCheckoutLine extends AutoCheckoutLocation {
   checkedOut: number;
 }
 
-/** Checks out the due reservations of one location; block B13 supplies the implementation. */
+/** Checks out the due reservations of one location (`checkOutDueReservations`, block B13). */
 export type CheckOutDue = (db: Database, location: AutoCheckoutLocation, cutoff: Date, now: Date) => Promise<number>;
 
 const nothingYet: CheckOutDue = async () => 0;

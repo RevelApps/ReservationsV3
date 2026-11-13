@@ -71,7 +71,7 @@ describe('races for the last capacity', () => {
         times(
           WRITERS,
           (i) => () =>
-            r.capacity.createReservation(
+            r.reservations.create(
               r.scope,
               booking({
                 date,
@@ -100,7 +100,7 @@ describe('races for the last capacity', () => {
       times(
         WRITERS,
         (i) => () =>
-          r.capacity.createReservation(
+          r.reservations.create(
             r.scope,
             booking({ date: '2026-09-29', seatId: r.k1.id, time: i % 2 ? '19:00' : '19:45' }),
             staff(),
@@ -116,7 +116,7 @@ describe('races for the last capacity', () => {
       times(
         WRITERS,
         (i) => () =>
-          r.capacity.createReservation(
+          r.reservations.create(
             r.scope,
             booking({ date: '2026-10-06', partySize: 2, seatId: [r.duo.id, r.s1.id, r.s2.id][i % 3] }),
             staff(),
@@ -135,7 +135,7 @@ describe('races for the last capacity', () => {
       times(
         WRITERS,
         (i) => () =>
-          r.capacity.createReservation(
+          r.reservations.create(
             r.scope,
             i % 2 === 0
               ? booking({ date: '2026-10-13', seatId: r.k2.id, time: '21:00', durationMinutes: 105 })
@@ -177,7 +177,7 @@ describe('races for the last capacity', () => {
                 { date, time: '19:00', partySize: 2, durationMinutes: 105, zoneId: r.serre.id },
                 staff(),
               )
-            : r.capacity.createReservation(r.scope, booking({ date, partySize: 2, zoneId: r.serre.id }), staff()),
+            : r.reservations.create(r.scope, booking({ date, partySize: 2, zoneId: r.serre.id }), staff()),
       ),
     );
     // Serre has 4 seats: two parties of two.
@@ -190,7 +190,7 @@ describe('races for the last capacity', () => {
       times(
         WRITERS * 3,
         (i) => () =>
-          r.capacity.createReservation(
+          r.reservations.create(
             r.scope,
             booking({
               date: dates[i % 3],
@@ -210,16 +210,8 @@ describe('races for the last capacity', () => {
 describe('the exclusion constraint is the last word (ADR 0003)', () => {
   it('refuses an overlapping occupancy of a physical table written past the service', async () => {
     const date = '2026-11-10';
-    const first = await r.capacity.createReservation(
-      r.scope,
-      booking({ date, seatId: r.s1.id, partySize: 2 }),
-      staff(),
-    );
-    const second = await r.capacity.createReservation(
-      r.scope,
-      booking({ date, seatId: r.s2.id, partySize: 2 }),
-      staff(),
-    );
+    const first = await r.reservations.create(r.scope, booking({ date, seatId: r.s1.id, partySize: 2 }), staff());
+    const second = await r.reservations.create(r.scope, booking({ date, seatId: r.s2.id, partySize: 2 }), staff());
     const { rows } = await owner.query(
       `SELECT reservation_id, id FROM table_assignment WHERE reservation_id = ANY($1::uuid[])`,
       [[first.id, second.id]],
