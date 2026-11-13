@@ -1,6 +1,8 @@
 # Design system and visual parity
 
-**Status:** proposal for Phase 0 (block B16 and every block with screens).
+**Status:** validated against the approved HTML files on 2026-11-13 in block
+B16 (register DR-27): 124 checks, 10 corrections applied; all 71 app tokens
+and 24 login tokens exact. Applies to block B16 and every block with screens.
 **Date:** 2026-11-12. **Scope:** what the production React frontend must
 reproduce from the two approved UI files, how to name and ship the tokens and
 components, and how to prove visual parity with Playwright.
@@ -23,10 +25,10 @@ decision **B16**. Repository layout:
 
 | Source | Role | Notes |
 |---|---|---|
-| `prototype/approved-ui/reserveringen.html` (978,527 bytes) | Authoritative visual reference for the staff workspace, the POS stand-in, Google, experiences and the public booking page | sha256 `2a660021…6933`, byte-identical to `site/reserveringen.html` of `prototype/reference-demo/guestit-reserveringen-netlify-v4.zip` and to the hash in `prototype/reference-demo/README.md`. Built from the round-13 prototype by `patch_proto.py` → `patch_bx.py` → `patch_pos.py` → `patch_google.py` → `build_netlify.py`. |
+| `prototype/approved-ui/reserveringen.html` (978,527 bytes) | Authoritative visual reference for the staff workspace, the POS stand-in, Google, experiences and the public booking page | sha256 `2a660021…6933`, byte-identical to `reserveringen.html` at the root of `prototype/reference-demo/guestit-reserveringen-netlify-v4.zip` (listed as `site/reserveringen.html` in `prototype/reference-demo/README.md`) and to the hash in `prototype/reference-demo/README.md`. Built from the round-13 prototype by `patch_proto.py` → `patch_bx.py` → `patch_pos.py` → `patch_google.py` → `build_netlify.py`. |
 | `prototype/approved-ui/Guestit Reserveringen — toegang.html` (146 KB) | Authoritative visual reference for the access page (entry, sign-up, sign-in) | sha256 `9e699372…62c1`. A browser-saved variant of the deployed `index.html` (whose hash `f4ddc348…` differs): demo accounts `alex@sojubar.nl`, `sam@`, `rosa@`, `eva@` for three Sojubar locations, `DB_KEY = 'gr_demo_v2'`, and a small built-in back-office stand-in instead of a redirect. The saved file wraps the page in a second `<html>` skeleton. |
 | `prototype/reference-demo/src/*.css`, `src/*.js` | Readable sources of FEAT-003 to FEAT-009, used to attribute screens | `features.*` FEAT-003..006, `experiences.*` FEAT-007, `pos.*` FEAT-008, `google.*` FEAT-009, `poort.js` the gate and the public route. |
-| `prototype/reference-demo/door/`, `vendor/guestit-login/` | Readable sources of the access page | `guestit-login.css` is identical to the first style block of both approved files (apart from a two-line header). `door/onboarding.css` equals the access page's third style block plus the `.ob-rol` rule. |
+| `prototype/reference-demo/door/`, `vendor/guestit-login/` | Readable sources of the access page | `guestit-login.css` is identical to style block 1 of the app file and style block 2 of the access page (apart from a two-line header); the access page's style block 1 is the 209-byte wrapper stylesheet of the browser-saved skeleton. `door/onboarding.css` equals the access page's third style block plus the `.ob-rol` rule. |
 | `prototype/reference-demo/proto/docs/screenshots/` | 24 existing reference screenshots from the demo test runs | Useful for manual comparison; not produced under the parity harness of § 8. |
 
 **Method.** The `<style>` and `<script>` blocks of both approved files were
@@ -205,8 +207,9 @@ Data palettes (seed data, not CSS): reservation type colours
 tag colours `TAGCOLS = #7D7B57 #3E8E5A #C84B4B #4D8A8C #A8761F #4D8A8C #8A7B5A #8A7B5A #4A5A4E #6F6F69`
 (two duplicates); integration logo tiles `#4285F4` (Google), `#C13584`
 (Instagram/Facebook), `#00644B` (TheFork), `#23231F` (Guestit Kassa),
-`#A8761F` (payment providers). Tag pills derive tints in code:
-`color:c; border-color:c+'44'; background:c+'14'`.
+`#A8761F` (payment providers), `#7D7B57` (Website-widget). Tag pills derive
+tints in code: `` color:${c}; border-color:${c}44; background:${c}14 ``
+(template literal).
 
 ### 2.5 Typography
 
@@ -240,8 +243,9 @@ tag colours `TAGCOLS = #7D7B57 #3E8E5A #C84B4B #4D8A8C #A8761F #4D8A8C #8A7B5A #
   (29×), 13.5px (27×), 14px (`--fs-ui` 26× + 20×), 12px literal (22×), 15px,
   16px, 17px, 18px, 19px, 20px, 21px, 22px, 23px, 24px, 25px, 28px, 32px, 11px,
   11.5px, 14.5px, 15.5px. Line heights: 1.45 (10×), 1.5, 1.2, 1.3, 1.35, 1.25,
-  1.4, 1, 1.15, 1.6, 1.1, 1.55. Letter spacing: -.02em, -.015em, -.01em,
-  .02em, .04em, .06em, .07em, .09em, .14em (uppercase labels).
+  1.4, 1, 1.15, 1.6, 1.1, 1.55, plus literal `14px` and `17px`. Letter
+  spacing: -.02em, -.018em, -.015em, -.01em, 0, .02em, .03em, .04em, .06em,
+  .07em, .09em, .14em (uppercase labels).
 
 ### 2.6 Spacing, radii, shadows
 
@@ -252,7 +256,8 @@ tag colours `TAGCOLS = #7D7B57 #3E8E5A #C84B4B #4D8A8C #A8761F #4D8A8C #8A7B5A #
   820 px). *Proposal:* keep the literal values in components and expose only
   the named tokens above; do not invent a 4-px scale that would shift pixels.
 - **Radii.** Tokens `--r-card` 12, `--r-btn`/`--r-input` 8, `--r-pill` 999;
-  literals 2, 3, 4, 5, 6, 7, 9, 10, 11, 14, 16, 20, 26 px and 50 %. Sign-in:
+  literals 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 26, 99 (8×) and
+  999 px and 50 %. Sign-in:
   card 26px (22px mobile), fields and primary button 14px, OTP 14px, sheet
   16px, mailbox 18px.
 - **Shadows.** `--shadow-card`; `--ed-sh` (menus, popovers, override box);
@@ -270,7 +275,7 @@ tag colours `TAGCOLS = #7D7B57 #3E8E5A #C84B4B #4D8A8C #A8761F #4D8A8C #8A7B5A #
 
 | Value | Element |
 |---|---|
-| 0 – 7 | matrix internals: cancelled/no-show blocks 0, live blocks 1, selected 2, drop zone/grip 3, now-line 4, service row 5, header 6, corner 7; availability calendar 2–4 |
+| 0 – 7 | matrix internals: cancelled/no-show blocks 0, live blocks 1, selected 2, drop zone/grip 3, now-line 4, service row 5, header 6, corner 7; availability calendar 2–4; also `.mx-zone` 3, `.mx-tab` 2, `.mx-blk.resizing` 3, `.mx-blk.wacht` 0, mobile list `.mob-tijd` 2, arrival grid `.amday` 2 |
 | 20 | access page stand-in header `.ap-top` |
 | 40 | filter popover `.filterpop` |
 | 45 | menu popover `.menupop` |
@@ -406,7 +411,7 @@ feature that added or changed the screen; "core" = round-13 prototype
 
 | ID | Dutch title | How | Main components | Notable states | Responsive | FEAT / block |
 |---|---|---|---|---|---|---|
-| A-00 | Shell | always | `gnav` (dark rail, groups, counters, collapse), `topbar` (hamburger, location switch `Tatsu Haarlem 1 ▾`, `Hulp`, bell with badge, user menu) | nav collapsed/expanded; settings mode shows `Terug naar reserveringen` + grouped settings; trial badge `Proefperiode · nog n dagen` | rail 68 px at 821–1100; drawer with backdrop ≤ 820 | core / B16 |
+| A-00 | Shell | always | `gnav` (dark rail, groups, counters, collapse), `topbar` (hamburger, location switch `Tatsu Haarlem 1` + `chev` icon (click shows the toast `Eén vestiging actief.`), `Hulp`, bell with badge, user menu) | nav collapsed/expanded; settings mode shows `Terug naar reserveringen` + grouped settings; trial badge `Proefperiode · nog n dagen` (top-bar pill `.pill.sig.acctbadge`, text built in `poort.js`) | rail 68 px at 821–1100; drawer with backdrop ≤ 820 | core / B16 |
 | A-01 | `Reserveringen` (nav `Instapstappen`, key `setup`) | first screen for a new restaurant; settings group `Aan de slag` | hero next step, five step rows, progress card, quick actions, help card | steps done / `Markeer als klaar` / `Nog niet gedaan` | two columns → one at 1240 | core / B28 (getting started) |
 | A-02 | `Goedemorgen, <name> 👋` (nav `Vandaag`) | `go('dash')`, brand click | KPI tiles, date navigator, upcoming list, `Reservering +` | empty upcoming list | grid 5→3→1 | core / B17, B21 |
 | A-03 | `Reserveringen` (day view) | nav `Reserveringen` | plan header (date nav, `Dag`/`Dienst` segment, zone segment, search, filter popover, matrix/list toggle, walk-in, new), type bar chips, **time matrix** (zones, tables, service band, now-line, blocks with drag and resize, drop preview ok/fout, buffer stripes, closed hatch), legend; list table with quick actions | empty `Geen reserveringen gevonden`; closed day `Gesloten op …`; drag invalid; conflict codes; draft block (striped) | header drops parts at 1800/1560/1460/1400/1360 px; wraps at 1000; ≤ 820 mobile list `moblist` with sticky time headers | core + FEAT-003 (type bar, row colour) + FEAT-004 (paperclip) + FEAT-007 (gift icon) / B17, B29, B31, B32 |
@@ -440,9 +445,9 @@ feature that added or changed the screen; "core" = round-13 prototype
 | A-31 | `Medewerkers` | settings, user menu | staff table (`geen pincode` pill), editor with role, permissions, PIN, `Toegang actief` | no PIN | modegrid | core / B06, B05 |
 | A-32 | `Integraties` | settings | integration rows with logo tiles and switches | — | — | core / B22 |
 | A-33 | `Google Reservations` | `Integraties` › Google | breadcrumb, segment `Overzicht`/`Testomgeving`; cards `Status`, `Verbindingsvormen`, `Reserveringslink` (URL + copy/open), `Google-locatie`, `Partnerkoppeling`, `Beheer`, `Google als kanaal`; test view with `Simulatie` labels, JSON `g-pre`, run logs | not set up / link available / waiting / paused; every simulated card labelled | modegrid | FEAT-009 / B33 |
-| A-34 | `Meer uit Guestit` | settings, sidebar upsell card | product cards | — | — | core / no V1 block *(inferred)* |
-| A-35 | User menu | avatar in top bar | `menupop`: account label, `Actieve sessies`, `Uitloggen`, `Medewerkers beheren`; without a session the prototype shows `Werken als — prototype` user switch | — | — | core / B16 |
-| A-36 | Toast | after mutations | dark pill bottom-centre, optional `Ongedaan maken` | — | — | core / B16 |
+| A-34 | `Meer uit Guestit` | settings `Meer uit Guestit`; `upsell()` buttons (`Meer informatie`, `Bekijken`). The `.ups` sidebar card is styled but never rendered | product cards | — | — | core / no V1 block *(inferred)* |
+| A-35 | User menu | avatar in top bar | `menupop`: without a session `Werken als — prototype` user switch; `Medewerkers beheren`; with a session `Account · <email>`, `Actieve sessies`, `Uitloggen` (in that order) | — | — | core / B16 |
+| A-36 | Toast | after mutations | dark box (`--ink`, radius `--r-btn` 8px) bottom-centre, 22px from the bottom, optional `Ongedaan maken` | — | — | core / B16 |
 | A-37 | Empty editor panel `Niets geselecteerd` and fold rail `Details` | any list screen without selection; fold button | `emptyPanel`, `foldrail` | folded with selection dot | rail becomes a horizontal bar ≤ 1240 | core / B16 |
 
 ### 4.2 Public booking page (`reserveringen.html` at `/boek/<slug>` or `#/boek/<slug>`)
@@ -554,12 +559,12 @@ for `apps/web/src/ui/`.
 | Messaging | `.msgthread`, `.bub.them/.us` | — | `MessageThread` |
 | Lists | `.sideitem`, `.linkrow`, `.intg`, `.hmstep`, `.hmqa`, `.g-niveau`, `.g-run` | — | `ListRow` variants |
 | Guest widget | `.gs`, `.g-brand/.g-logo/.g-nm`, `.g-h/.g-p/.g-lb`, `.g-steps`, `.g-opts/.g-opt(.on/.off)`, `.g-in`, `.g-cta`, `.g-back`, `.g-note(.g-err)`, `.g-check`, `.g-sum`, `.g-ok`, `.g-bx*`, `.phone` frame | accent and radius from settings, optional serif | `public-booking` feature components; `PhonePreview` for A-28 |
-| POS | `.kassa(.hh)`, `.pos-*` (60+ classes) | — | not in V1 (decision B16); keep classes as reference only |
+| POS | `.kassa(.hh)`, `.pos-*` (35 classes) | — | not in V1 (decision B16); keep classes as reference only |
 | Sign-in card | `.au`, `.au-bg/.au-ring/.au-dish`, `.au-card`, `.au-pane(-a/-b)`, `.au-over` + `.au-over-in`, `.au-ov-*`, `.au-chips/.au-chip`, `.au-scene`, `.au-brand/.au-logo`, `.au-tenant`, `.au-h1/.au-lead`, `.au-trust`, `.au-req`, `.au-scopes/.au-scope`, `.au-remember`, `.au-foot`, `.ob-doors/.ob-door`, `.ob-steps/.ob-stepn`, `.ob-grid`, `.ob-sum`, `.ob-ok` | `data-side="a\|b"`, `data-step` drives the illustration | `AuthLayout`, `AuthBrandPanel`, `DoorChoice`, `StepProgress`, `LocationChoice` |
 
 Count: **44** primitive families in the table, covering about 490 distinct
-class names in the app stylesheet plus about 165 in the sign-in and access
-styles.
+class names in the app stylesheet plus about 157 in the sign-in and access
+styles (138 not shared with the app stylesheet).
 
 **Cascade collisions to resolve, not copy.** `.g-ok` is defined twice (widget
 success circle, then Google "ok" text: the later rule sets
@@ -584,13 +589,15 @@ BUILD-PLAN block B37 (`/manage/:token`). Entry points per DR-30 (proposed):
 
 | Prototype | Production route | Feature folder / page component | Block |
 |---|---|---|---|
-| L-01 | `/` (signed out) → `/login` | `features/auth/EntryPage` | B16 |
+| L-01 | `/` (signed out) → `/login` | `app/RootRedirect` | B16 |
 | L-02 (rebuilt) | `/login` | `features/auth/SignInPage` (email + password) | B05, B16 |
-| — (new) | `/login/forgot`, `/login/reset/:token` | `ForgotPasswordPage`, `ResetPasswordPage` | B16 |
-| — (new) | `/pin` (trusted device), `/account/pin` | `PinSwitchPage`, `SetPinPage` | B16 |
+| — (new) | `/forgot-password`, `/reset-password#token=…` (token in the URL fragment, removed from the address bar on load; DR-49) | `ForgotPasswordPage`, `ResetPasswordPage` | B16 |
+| — (new) | `/accept-invitation#token=…` (fragment token, as above; DR-50) | `AcceptInvitationPage`: a new person chooses a password, an existing account confirms its password | B16 |
+| — (new) | `/pin` (trusted device) | `PinSwitchPage` | B16 |
+| — (new) | `/l/:locationId/account` | `AccountPage`: language, PIN, password change with inline step-up, active sessions, trust this device | B16 |
 | L-05 | `/select-location` | `LocationSelectPage` (also the top-bar switcher) | B16 |
 | L-06…L-10 | `/signup`, `/signup/verify`, `/signup/room`, `/signup/done` | `features/onboarding/SignupFlow` | B28 |
-| L-11 | `/account/sessions` (sheet) | `SessionsSheet` | B16 |
+| L-11 | `/l/:locationId/account` (active sessions section) | `AccountPage` | B16 |
 | L-12 (rebuilt) | inline panel in place | `StepUpPanel` | B16 |
 | A-00 | layout for `/l/:locationId/*` | `app/StaffLayout` (`SideNav`, `TopBar`) | B16 |
 | A-01 | `/l/:locationId/getting-started` | `features/onboarding/GettingStartedPage` | B28 |

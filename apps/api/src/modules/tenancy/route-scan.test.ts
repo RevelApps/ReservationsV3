@@ -41,7 +41,7 @@ async function routes(): Promise<Route[]> {
   return found;
 }
 
-describe('route scan (blocks B04–B07)', () => {
+describe('route scan (blocks B04–B07, B16)', () => {
   it('finds the application routes', async () => {
     const all = (await routes()).map((r) => r.route).sort();
     expect(all).toEqual([
@@ -68,6 +68,7 @@ describe('route scan (blocks B04–B07)', () => {
       'POST /auth/step-up',
       'POST /orgs/:orgId/locations',
       'POST /orgs/:orgId/users/invite',
+      'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
       'PUT /orgs/:orgId/locations/:locationId',

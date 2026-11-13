@@ -6,6 +6,8 @@ import nl from './locales/nl.json';
 
 export const resources = { nl: { translation: nl }, en: { translation: en } } as const;
 
+export * from './format';
+
 /**
  * Creates the i18n instance. Every visible string comes from the locale
  * files (decisions B7, T17). Dutch is the default for restaurant staff; the

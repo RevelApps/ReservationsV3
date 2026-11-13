@@ -188,6 +188,7 @@ describe('CSRF (acceptance 7)', () => {
       ['post', '/auth/logout'],
       ['post', '/auth/step-up', { password: PASSWORD }],
       ['put', '/auth/pin', { pin: PIN }],
+      ['put', '/auth/locale', { locale: 'en' }],
       ['put', '/auth/password', { newPassword: 'would be a fine password' }],
       ['delete', '/auth/sessions'],
       ['post', '/auth/devices', { organisationId: orgA.organisationId, locationId: orgA.locationId, label: 'x' }],
@@ -210,6 +211,35 @@ describe('CSRF (acceptance 7)', () => {
     await a.login(user.email, PASSWORD);
     await b.login(user.email, PASSWORD);
     expect((await a.send('post', '/auth/logout', undefined, { csrf: b.csrf! })).status).toBe(403);
+  });
+});
+
+describe('own language, PUT /auth/locale (block B16; decision B7; register DR-50)', () => {
+  it('is saved per user, shown by /me, used for emails, and audited once per change', async () => {
+    const user = await createStaff(app);
+    expect((await new Browser(app).send('put', '/auth/locale', { locale: 'en' })).status).toBe(401);
+    const browser = new Browser(app);
+    await browser.login(user.email, PASSWORD);
+    expect((await browser.send('get', '/me')).body.user.locale).toBe('nl');
+    for (const locale of ['de', 'EN', '']) {
+      const res = await browser.send('put', '/auth/locale', { locale });
+      expect(res.status, locale).toBe(422);
+    }
+    expect((await browser.send('put', '/auth/locale', { locale: 'en', userId: manager.id })).status).toBe(422);
+    expect((await browser.send('put', '/auth/locale', { locale: 'en' })).status).toBe(204);
+    expect((await browser.send('put', '/auth/locale', { locale: 'en' })).status).toBe(204);
+    expect((await browser.send('get', '/me')).body.user.locale).toBe('en');
+    const audit = await owner.query(
+      `SELECT after_json FROM platform_audit_event WHERE action = 'auth.locale_changed' AND actor_id = $1`,
+      [user.id],
+    );
+    expect(audit.rows).toEqual([{ after_json: { locale: 'en', previous: 'nl' } }]);
+    await new Browser(app).send('post', '/auth/password/forgot', { email: user.email });
+    const outbox = await owner.query(`SELECT locale FROM email_outbox WHERE user_id = $1`, [user.id]);
+    expect(outbox.rows).toEqual([{ locale: 'en' }]);
+    // Nobody else's language changed.
+    const other = await owner.query(`SELECT locale FROM user_ WHERE id = $1`, [manager.id]);
+    expect(other.rows).toEqual([{ locale: 'nl' }]);
   });
 });
 

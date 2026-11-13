@@ -1,0 +1,72 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import en from './locales/en.json';
+import nl from './locales/nl.json';
+
+// Acceptance 5 (block B16): every visible string comes from the locale files,
+// and CI fails when a key the code uses is missing in either language.
+// Every string literal in src/ that looks like a locale key is checked; keys
+// built at runtime are listed explicitly below.
+
+const SRC = join(import.meta.dirname, '..', '..');
+const GROUPS = Object.keys(nl).join('|');
+const KEY = new RegExp(`['"\`]((?:${GROUPS})\\.[A-Za-z0-9_.]+)['"\`]`, 'g');
+
+/** Keys composed at runtime: template literals with a variable part. */
+const DYNAMIC = [
+  'language.nl',
+  'language.en',
+  'placeholder.orgTitle',
+  'placeholder.orgBody',
+  'placeholder.adminTitle',
+  'placeholder.adminBody',
+  'account.sessions.password',
+  'account.sessions.pin',
+];
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return name === 'locales' ? [] : sources(path);
+    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const has = (file: unknown, key: string) => {
+  const get = (k: string) =>
+    k.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown> | undefined)?.[p], file);
+  return typeof get(key) === 'string' || typeof get(`${key}_one`) === 'string';
+};
+
+describe('locale keys used by the code', () => {
+  const used = new Map<string, string>();
+  for (const path of sources(SRC)) {
+    for (const match of readFileSync(path, 'utf8').matchAll(KEY)) used.set(match[1]!, relative(SRC, path));
+  }
+  for (const key of DYNAMIC) used.set(key, '(dynamic)');
+
+  it('finds the keys of the screens', () => {
+    expect(used.size).toBeGreaterThan(80);
+  });
+
+  it.each([
+    ['nl', nl],
+    ['en', en],
+  ])('every used key exists in %s', (_name, file) => {
+    const missing = [...used].filter(([key]) => !has(file, key)).map(([key, where]) => `${key} (${where})`);
+    expect(missing).toEqual([]);
+  });
+
+  it('the screens contain no hard-coded user-facing sentences', () => {
+    // A JSX text node of two or more words outside {t(...)} is visible text that bypasses the locale files.
+    const offenders: string[] = [];
+    for (const path of sources(SRC).filter((p) => p.endsWith('.tsx'))) {
+      const text = readFileSync(path, 'utf8');
+      for (const match of text.matchAll(/>\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’,.!?]*(?:\s+[A-Za-zÀ-ÿ'’,.!?]+)+)\s*</g)) {
+        offenders.push(`${relative(SRC, path)}: ${match[1]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

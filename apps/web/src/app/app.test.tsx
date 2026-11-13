@@ -1,0 +1,229 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { error, fakeApi, LOC_A, LOC_B, LOC_OTHER, location, me, ok, ORG, renderApp, session } from '../test/harness';
+
+// Block B16 component tests: the app's routes with a fake API behind fetch.
+
+beforeEach(() => {
+  localStorage.clear();
+  document.cookie = '__Host-guestit_csrf=csrf-token-1; Secure; Path=/';
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const locations = (...items: ReturnType<typeof location>[]) => ok({ items });
+
+describe('the auth guard (acceptance 1)', () => {
+  it.each(['/', '/select-location', `/l/${LOC_A}/reservations`, `/l/${LOC_A}/account`, '/org/x', '/admin'])(
+    'without a session %s goes to sign-in',
+    async (path) => {
+      fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
+      const { router } = renderApp(path);
+      expect(await screen.findByRole('heading', { level: 1, name: 'Inloggen' })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe('/login');
+    },
+  );
+
+  it('remembers where the user wanted to go and returns there after signing in', async () => {
+    let signedIn = false;
+    fakeApi({
+      'GET /me': () => (signedIn ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
+      'POST /auth/login': () => {
+        signedIn = true;
+        return ok({ csrfToken: 'x', session: session() });
+      },
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/account`);
+    await screen.findByRole('heading', { name: 'Inloggen' });
+    expect(router.state.location.search).toContain(encodeURIComponent(`/l/${LOC_A}/account`));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'manager@test.invalid' } });
+    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'correct horse battery' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mijn account' })).toBeInTheDocument();
+  });
+
+  it('a session that ends while working sends the user to sign-in with a message', async () => {
+    let alive = true;
+    fakeApi({
+      'GET /me': () => (alive ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+      'GET /auth/sessions': () => error(401, 'UNAUTHENTICATED'),
+    });
+    alive = true;
+    const { router } = renderApp(`/l/${LOC_A}/reservations`);
+    await screen.findByRole('heading', { name: 'Reserveringen' });
+    alive = false;
+    fireEvent.click(screen.getByRole('link', { name: 'Mijn account' }));
+    expect(await screen.findByText('Je sessie is verlopen of beëindigd. Log opnieuw in.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('a wrong password shows the generic message and clears the password field', async () => {
+    fakeApi({
+      'GET /me': () => error(401, 'UNAUTHENTICATED'),
+      'POST /auth/login': () => error(401, 'INVALID_CREDENTIALS'),
+    });
+    renderApp('/login');
+    await screen.findByRole('heading', { name: 'Inloggen' });
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'wrong password!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByLabelText('Wachtwoord')).toHaveValue('');
+    expect(screen.getByLabelText('E-mailadres')).toHaveValue('a@test.invalid');
+  });
+
+  it('never follows an open redirect in ?next=', async () => {
+    fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A })),
+      'POST /auth/login': () => ok({ csrfToken: 'x', session: session() }),
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    const { router } = renderApp('/login?next=//evil.example/x');
+    fireEvent.change(await screen.findByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'a long password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await screen.findByRole('heading', { name: 'Reserveringen' });
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
+  });
+});
+
+describe('locations (acceptance 4)', () => {
+  it('one location: straight to its empty day view', async () => {
+    fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A })),
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    const { router } = renderApp('/');
+    expect(await screen.findByRole('heading', { name: 'Geen reserveringen' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
+    expect(screen.getByRole('button', { name: 'Wissel van locatie' })).toHaveTextContent('Noord Utrecht');
+  });
+
+  it('several locations: the picker lists exactly the API’s locations, the last used one marked', async () => {
+    localStorage.setItem('guestit.lastLocationId', LOC_B);
+    fakeApi({
+      'GET /me': () => ok(me()),
+      [`GET /orgs/${ORG}/locations`]: () =>
+        locations(location(LOC_B, 'Noord Utrecht'), location(LOC_A, 'Noord Amersfoort')),
+    });
+    renderApp('/');
+    const list = await screen.findByRole('list', { name: '2 locaties' });
+    const items = within(list).getAllByRole('link');
+    expect(items.map((i) => i.textContent)).toEqual([
+      expect.stringContaining('Noord Amersfoort'),
+      expect.stringContaining('Noord Utrecht'),
+    ]);
+    expect(items[1]).toHaveAttribute('aria-current', 'true');
+    expect(items[1]).toHaveTextContent('Laatst gebruikt');
+  });
+
+  it('a location outside the user’s memberships answers "not found"; the switcher shows only own locations', async () => {
+    fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A })),
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    renderApp(`/l/${LOC_OTHER}/reservations`);
+    expect(await screen.findByRole('heading', { name: 'Pagina niet gevonden' })).toBeInTheDocument();
+  });
+
+  it('no membership at all: says so', async () => {
+    fakeApi({
+      'GET /me': () => ok({ ...me(), memberships: [] }),
+    });
+    renderApp('/select-location');
+    expect(await screen.findByText(/Je hebt nog geen toegang tot een locatie/)).toBeInTheDocument();
+  });
+});
+
+describe('the day view', () => {
+  it('moves between days in the location’s time zone and back to today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 23:30 UTC on 13 November is already 14 November in Amsterdam.
+    vi.setSystemTime(new Date('2026-11-13T23:30:00Z'));
+    try {
+      fakeApi({
+        'GET /me': () => ok(me({ locationId: LOC_A })),
+        [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+      });
+      const { router } = renderApp(`/l/${LOC_A}/reservations`);
+      expect(await screen.findByText('zaterdag 14 november 2026')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Vandaag' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Volgende dag' }));
+      expect(await screen.findByText('zondag 15 november 2026')).toBeInTheDocument();
+      expect(router.state.location.search).toBe('?date=2026-11-15');
+      fireEvent.click(screen.getByRole('button', { name: 'Vandaag' }));
+      expect(await screen.findByText('zaterdag 14 november 2026')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('language (acceptances 5 and 6)', () => {
+  it('switching on the sign-in screen keeps what was typed', async () => {
+    fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
+    renderApp('/login');
+    const email = await screen.findByLabelText('E-mailadres');
+    fireEvent.change(email, { target: { value: 'half-typed@exa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Email address')).toBe(email);
+    expect(email).toHaveValue('half-typed@exa');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('signed in: the switch is saved for the user and unsaved input stays', async () => {
+    const api = fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A })),
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+      'GET /auth/sessions': () => ok({ items: [] }),
+      'PUT /auth/locale': () => ok(),
+    });
+    renderApp(`/l/${LOC_A}/account`);
+    const pin = await screen.findByLabelText('Nieuwe pincode');
+    fireEvent.change(pin, { target: { value: '1234' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'English' })[0]!);
+    expect(await screen.findByRole('heading', { level: 1, name: 'My account' })).toBeInTheDocument();
+    expect(screen.getByLabelText('New PIN')).toHaveValue('1234');
+    await waitFor(() => expect(api.count('PUT /auth/locale')).toBe(1));
+    const call = api.calls.find((c) => c.key === 'PUT /auth/locale')!;
+    expect(call.body).toEqual({ locale: 'en' });
+    expect(call.headers['X-CSRF-Token']).toBe('csrf-token-1');
+    expect(call.headers['Idempotency-Key']).toBeUndefined();
+  });
+
+  it('after sign-in the user’s stored language applies', async () => {
+    fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A, locale: 'en' })),
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    renderApp(`/l/${LOC_A}/reservations`);
+    expect(await screen.findByRole('heading', { name: 'No reservations' })).toBeInTheDocument();
+  });
+});
+
+describe('conflicts (acceptance 2)', () => {
+  it('a 409 on a change shows a message and refreshes the data', async () => {
+    const api = fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A })),
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+      'GET /auth/sessions': () => ok({ items: [] }),
+      'PUT /auth/locale': () => error(409, 'VERSION_CONFLICT'),
+    });
+    renderApp(`/l/${LOC_A}/account`);
+    await screen.findByRole('heading', { level: 1, name: 'Mijn account' });
+    const before = api.count('GET /me');
+    const sessionsBefore = api.count('GET /auth/sessions');
+    fireEvent.click(screen.getAllByRole('button', { name: 'English' })[0]!);
+    expect(
+      await screen.findByText(
+        'Someone else changed this in the meantime. We refreshed the data; check it and try again.',
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(api.count('GET /me')).toBeGreaterThan(before));
+    await waitFor(() => expect(api.count('GET /auth/sessions')).toBeGreaterThan(sessionsBefore));
+    // The failed save is reported too: the choice holds in this browser only.
+    expect(screen.getByText(/Your language choice was not saved/)).toBeInTheDocument();
+  });
+});

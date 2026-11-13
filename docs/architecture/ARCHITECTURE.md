@@ -142,7 +142,12 @@ never undoes the reservation (decision B18).
   (`/book/:slug`, served at `reserve.guestit.com`, decision B17; block B37).
 - **API client:** generated from the shared Zod contracts
   (`packages/contracts`), automatic `Idempotency-Key` on mutations, CSRF token
-  on every state-changing request, uniform error handling.
+  on every state-changing request, uniform error handling. Since block B16:
+  `apps/web/src/lib/api/` calls the API under `/api` on the web app's own
+  origin (dev and preview proxy, production reverse proxy; register DR-51);
+  answers are parsed with the contract's Zod schemas; `401 UNAUTHENTICATED`
+  ends the session in the browser and `409` on a change shows a message and
+  refetches.
 - **Auth state:** opaque session cookie (HttpOnly); the client knows only
   "signed in or not" plus profile, permissions and active location from
   `GET /me`.
@@ -171,7 +176,11 @@ Dutch and English across the whole product from the first frontend block
   locale-aware date, time and currency formatting; translated validation
   messages;
 - **Dutch is the default** for restaurant-facing screens, English selectable
-  per user; switching language never loses unsaved form input;
+  per user; switching language never loses unsaved form input; since block
+  B16 the user's choice is stored (`PUT /auth/locale`) and applies after
+  sign-in, and before sign-in the browser keeps the last choice (DR-51); a
+  test fails when a key the code uses is missing in either language
+  (`apps/web/src/lib/i18n/used-keys.test.ts`);
 - public booking pages follow the guest's choice, then the browser language;
 - emails and SMS go out in the guest's preferred language, stored on the guest
   and on the reservation; templates exist in both languages;

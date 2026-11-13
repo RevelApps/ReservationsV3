@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Me } from '@guestit/contracts';
+import type { Locale, Me } from '@guestit/contracts';
 import type { Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -285,6 +285,37 @@ export class AuthService {
         .where('user_id', '=', auth.userId)
         .execute();
       await this.audit.platform(trx, { action: 'auth.pin_set', actorType: 'staff', actorId: auth.userId }, now);
+    });
+  }
+
+  /**
+   * The user's own language (block B16; decision B7; register DR-50): the
+   * interface follows it on every device and emails are sent in it. Setting
+   * the same value again changes nothing and writes no audit event.
+   */
+  async setLocale(auth: AuthContext, locale: Locale): Promise<void> {
+    const now = this.clock.now();
+    await this.db.transaction().execute(async (trx) => {
+      const user = await trx
+        .selectFrom('user_')
+        .select('locale')
+        .where('id', '=', auth.userId)
+        .forUpdate()
+        .executeTakeFirstOrThrow();
+      if (user.locale === locale) return;
+      await trx.updateTable('user_').set({ locale }).where('id', '=', auth.userId).execute();
+      await this.audit.platform(
+        trx,
+        {
+          action: 'auth.locale_changed',
+          actorType: 'staff',
+          actorId: auth.userId,
+          entityType: 'user',
+          entityId: auth.userId,
+          after: { locale, previous: user.locale },
+        },
+        now,
+      );
     });
   }
 

@@ -67,6 +67,10 @@ export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequest>;
 export const SetPinRequest = z.strictObject({ pin: Pin });
 export type SetPinRequest = z.infer<typeof SetPinRequest>;
 
+/** The user's own interface and email language (block B16; decision B7; register DR-50). */
+export const SetLocaleRequest = z.strictObject({ locale: Locale });
+export type SetLocaleRequest = z.infer<typeof SetLocaleRequest>;
+
 export const TrustDeviceRequest = z.strictObject({
   organisationId: z.uuid(),
   locationId: z.uuid(),

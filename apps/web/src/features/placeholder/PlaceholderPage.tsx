@@ -2,15 +2,11 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 
-interface Props {
-  variant: 'staff' | 'public';
-}
-
 /**
- * Block B01 placeholder: proves the locale pipeline in both languages.
- * Replaced by the real shell in block B16 (staff) and block B37 (public).
+ * Public booking placeholder (block B01): proves the locale pipeline of the
+ * public entry point. Replaced by the booking flow in block B37.
  */
-export function PlaceholderPage({ variant }: Props) {
+export function PlaceholderPage() {
   const { t, i18n } = useTranslation();
 
   useEffect(() => {
@@ -20,8 +16,8 @@ export function PlaceholderPage({ variant }: Props) {
   return (
     <main>
       <p>{t('app.productName')}</p>
-      <h1>{t(variant === 'staff' ? 'placeholder.staffTitle' : 'placeholder.publicTitle')}</h1>
-      <p>{t(variant === 'staff' ? 'placeholder.staffBody' : 'placeholder.publicBody')}</p>
+      <h1>{t('placeholder.publicTitle')}</h1>
+      <p>{t('placeholder.publicBody')}</p>
       <LanguageSwitch />
     </main>
   );

@@ -51,6 +51,17 @@ per release (`v1.0.0` is tagged in block B26).
   English; tokens minted at sending), and the retention framework (configured
   periods, a daily report, no deletion). Shared api/worker code moves to
   `packages/backend` (registers DR-48, DR-49).
+- Block B16 — frontend shell, sign-in screens and Dutch/English: sign-in,
+  forgot and reset password and accept invitation (links with the token in
+  the URL fragment), PIN switching on a trusted device, inline step-up, the
+  location picker (only the user's own locations), the workspace shell (side
+  navigation, location switch, language, user menu), the empty day view in
+  the location's time zone and the account page (language, PIN, password,
+  sessions, trust this device); `PUT /auth/locale` stores the user's language
+  (DR-50); the API client with CSRF, `Idempotency-Key`, session-end and
+  conflict handling; design tokens from the validated design-system document
+  (DR-27); component, unit and Playwright end-to-end tests against the real
+  api; screenshots in Dutch and English for review (DR-28).
 - GitHub Actions paused (register DR-38): every workflow job runs only when
   the repository variable `CI_ENABLED` is `true`; `npm run ci:local` runs the
   CI jobs on the developer machine and is the merge gate meanwhile.

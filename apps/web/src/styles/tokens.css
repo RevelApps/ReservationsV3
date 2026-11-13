@@ -1,0 +1,130 @@
+/*
+ * Design tokens (block B16; register DR-27). Values verbatim from
+ * prototype/approved-ui/reserveringen.html (app layer) and the access page
+ * (login layer) — docs/implementation/DESIGN-SYSTEM-AND-VISUAL-PARITY.md § 2.
+ * The workspace uses the app layer; the sign-in screens use the login layer,
+ * scoped to .auth. The two sets are not merged. No dark mode in V1.
+ */
+:root {
+  --color-brand-primary: #7d7b57;
+  --color-brand-primary-hover: #646246;
+  --color-brand-primary-light: #a5a381;
+  --color-brand-tint: #f1f1ea;
+  --color-bg: #fafaf8;
+  --color-surface: #ffffff;
+  --color-text-primary: #1f1f1c;
+  --color-text-secondary: #6f6f69;
+  --color-text-disabled: #a8a8a1;
+  --color-border: #e6e6e1;
+  --color-success: #3e8e5a;
+  --color-warning: #d9a441;
+  --color-error: #c84b4b;
+  --color-info: #4d8a8c;
+  --font-family-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --surface-0: var(--color-bg);
+  --surface-1: var(--color-surface);
+  --hairline: var(--color-border);
+  --divider: #edede8;
+  --input-bg: #fcfcfa;
+  --hover: #f5f5f0;
+  --selected: var(--color-brand-tint);
+  --ink: var(--color-text-primary);
+  --ink-2: var(--color-text-secondary);
+  --ink-3: var(--color-text-disabled);
+  --signal: var(--color-brand-primary);
+  --signal-press: var(--color-brand-primary-hover);
+  --signal-soft: var(--color-brand-tint);
+  --signal-tint-ink: #5e5c40;
+  --positive: var(--color-success);
+  --caution: #a8761f;
+  --critical: var(--color-error);
+  --positive-soft: rgba(62, 142, 90, 0.1);
+  --caution-soft: rgba(217, 164, 65, 0.16);
+  --critical-soft: rgba(200, 75, 75, 0.1);
+  --info-soft: rgba(77, 138, 140, 0.12);
+  --caution-ink: #8a6013;
+  --critical-ink: #93393b;
+  --shadow-card: 0 1px 2px rgba(31, 31, 28, 0.04), 0 1px 3px rgba(31, 31, 28, 0.05);
+  --ed-sh: 0 10px 32px rgba(31, 31, 28, 0.1), 0 2px 6px rgba(31, 31, 28, 0.05);
+  --r-card: 12px;
+  --r-btn: 8px;
+  --r-input: 8px;
+  --r-pill: 999px;
+  --m-fast: 120ms;
+  --m-base: 180ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --font-ui: var(--font-family-ui);
+  --h-topbar: 60px;
+  --gnav-w: 238px;
+  --fs-base: 16px;
+  --fs-ui: 14px;
+  --fs-cap: 12px;
+  --fs-input: 16px;
+  --btn-h: 38px;
+  --ctl-h2: 44px;
+  --pad-card: 16px;
+  --pad-main-y: 16px;
+  --pad-main-x: 24px;
+  --nav-bg: #23231f;
+  --nav-2: #2c2c27;
+  --nav-line: rgba(255, 255, 255, 0.09);
+  --nav-ink: #f0f0ec;
+  --nav-ink-2: #9c9c93;
+  --nav-hover: rgba(255, 255, 255, 0.07);
+}
+
+/* Viewport-height density modes (applyViewport in the prototype). */
+@media (max-height: 879px) {
+  :root {
+    --h-topbar: 54px;
+    --pad-main-y: 12px;
+    --pad-card: 14px;
+    --btn-h: 36px;
+    --ctl-h2: 40px;
+    --gnav-w: 230px;
+    --fs-base: 15px;
+    --fs-input: 15px;
+  }
+}
+@media (max-height: 719px) {
+  :root {
+    --h-topbar: 50px;
+    --pad-main-y: 10px;
+    --pad-card: 12px;
+    --btn-h: 34px;
+    --ctl-h2: 38px;
+    --gnav-w: 238px;
+    --fs-base: 14px;
+  }
+}
+
+/* Login layer, only inside the sign-in screens (DR-27 b). */
+.auth {
+  --surface-0: #fafaf8;
+  --surface-1: #ffffff;
+  --hairline: #e6e6e1;
+  --divider: #efefea;
+  --selected: #f1f1ea;
+  --ink: #1f1f1c;
+  --ink-2: #6f6f69;
+  --ink-3: #a8a8a1;
+  --signal: #7d7b57;
+  --signal-press: #646246;
+  --signal-ink: #646246;
+  --signal-light: #a5a381;
+  --signal-tint: #f1f1ea;
+  --signal-soft: rgba(125, 123, 87, 0.12);
+  --positive: #3e8e5a;
+  --caution: #d9a441;
+  --critical: #c84b4b;
+  --positive-soft: rgba(62, 142, 90, 0.12);
+  --caution-soft: rgba(217, 164, 65, 0.16);
+  --critical-soft: rgba(200, 75, 75, 0.12);
+  --font-ui: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui, sans-serif;
+  --au-ov-a: #6b6a4c;
+  --au-ov-b: #4b4a35;
+  --au-ink-on: #ffffff;
+  --au-ink-on-2: rgba(255, 255, 255, 0.82);
+  --au-btn-bg: var(--signal-press);
+  --au-btn-ink: #ffffff;
+}

@@ -1,0 +1,56 @@
+import { Navigate, Outlet, type RouteObject } from 'react-router';
+import { AccountPage } from '../features/account/AccountPage';
+import { AcceptInvitationPage } from '../features/auth/AcceptInvitationPage';
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
+import { PinSwitchPage } from '../features/auth/PinSwitchPage';
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
+import { SignInPage } from '../features/auth/SignInPage';
+import { DayViewPage } from '../features/day/DayViewPage';
+import { LocationSelectPage } from '../features/locations/LocationSelectPage';
+import { AreaPlaceholder, NotFoundPage } from '../features/system/NotFoundPage';
+import { RequireSession } from '../lib/session/RequireSession';
+import { LocationGate } from './LocationContext';
+import { RootRedirect } from './RootRedirect';
+import { StaffLayout } from './StaffLayout';
+
+/**
+ * The staff app's routes (block B16). Public: sign-in, forgot and reset
+ * password, accept invitation, PIN switch. Everything else needs a session
+ * (acceptance 1) and, under /l/:locationId, a membership at that location
+ * (acceptance 4).
+ */
+export const routes: RouteObject[] = [
+  { path: '/', element: <RootRedirect /> },
+  { path: '/login', element: <SignInPage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password', element: <ResetPasswordPage /> },
+  { path: '/accept-invitation', element: <AcceptInvitationPage /> },
+  { path: '/pin', element: <PinSwitchPage /> },
+  {
+    element: (
+      <RequireSession>
+        <Outlet />
+      </RequireSession>
+    ),
+    children: [
+      { path: '/select-location', element: <LocationSelectPage /> },
+      {
+        path: '/l/:locationId',
+        element: (
+          <LocationGate>
+            <StaffLayout />
+          </LocationGate>
+        ),
+        children: [
+          { index: true, element: <Navigate to="reservations" replace /> },
+          { path: 'reservations', element: <DayViewPage /> },
+          { path: 'account', element: <AccountPage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+      { path: '/org/*', element: <AreaPlaceholder area="org" /> },
+      { path: '/admin/*', element: <AreaPlaceholder area="admin" /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+];
