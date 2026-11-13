@@ -63,11 +63,11 @@ services (no Docker on the build machine).
 DR-42 and DR-43 (block B05), DR-45 and DR-47 (B06), DR-49 (B07), DR-51 (B16),
 DR-37 (before B27), DR-20 and DR-21.
 
-**Needed before a phase 2 block:**
+**Needed before a phase 2 block** (DR-26, guest uniqueness, was resolved on
+2026-11-13: email unique, phone shared):
 
 | Item | Needed before | What |
 |---|---|---|
-| DR-26 | block B08 (first block of phase 2) | guest uniqueness: email only, or email and phone |
 | DR-04 | block B12 closes | hold duration and release rules |
 
 **Later:** DR-17 (second factor, B27), DR-22 (reviewer names, CODEOWNERS),
