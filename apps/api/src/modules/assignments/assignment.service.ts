@@ -96,4 +96,49 @@ export class AssignmentService {
       )
       .execute();
   }
+
+  /**
+   * The guests left (visit status done, RES-006): the tables are free from
+   * `leftAt` plus the assignment's turn time, never later than planned.
+   */
+  async endStay(
+    trx: Transaction<DB>,
+    scope: TenantContext & { locationId: string },
+    reservationId: string,
+    leftAt: Date,
+  ): Promise<void> {
+    await sql`
+      UPDATE table_occupancy o
+         SET occupied = tstzrange(
+               lower(o.occupied),
+               least(upper(o.occupied),
+                     greatest(${leftAt}::timestamptz, lower(o.occupied) + interval '1 minute')
+                       + make_interval(mins => a.turn_minutes)),
+               '[)')
+        FROM table_assignment a
+       WHERE a.id = o.assignment_id
+         AND a.location_id = ${scope.locationId}
+         AND a.reservation_id = ${reservationId}
+         AND a.active`.execute(trx);
+  }
+
+  /**
+   * A visit that was done is reopened: its tables are held for the full
+   * planned stay again. When another reservation took a table meanwhile the
+   * exclusion constraint refuses (23P01; acceptance 6 of block B13).
+   */
+  async restoreStay(
+    trx: Transaction<DB>,
+    scope: TenantContext & { locationId: string },
+    reservationId: string,
+  ): Promise<void> {
+    await sql`
+      UPDATE table_occupancy o
+         SET occupied = tstzrange(a.starts_at, a.ends_at + make_interval(mins => a.turn_minutes), '[)')
+        FROM table_assignment a
+       WHERE a.id = o.assignment_id
+         AND a.location_id = ${scope.locationId}
+         AND a.reservation_id = ${reservationId}
+         AND a.active`.execute(trx);
+  }
 }

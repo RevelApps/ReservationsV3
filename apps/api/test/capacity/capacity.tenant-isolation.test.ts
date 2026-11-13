@@ -38,19 +38,19 @@ async function refused(promise: Promise<unknown>): Promise<ApiError> {
 
 describe('capacity is per location', () => {
   it("B's full table and zone do not limit A", async () => {
-    await b.capacity.createReservation(b.scope, booking({ seatId: b.k1.id }), actor(b));
-    await b.capacity.createReservation(b.scope, booking({ zoneId: b.serre.id }), actor(b));
-    await a.capacity.createReservation(a.scope, booking({ seatId: a.k1.id }), actor(a));
-    await a.capacity.createReservation(a.scope, booking({ seatId: a.duo.id }), actor(a));
+    await b.reservations.create(b.scope, booking({ seatId: b.k1.id }), actor(b));
+    await b.reservations.create(b.scope, booking({ zoneId: b.serre.id }), actor(b));
+    await a.reservations.create(a.scope, booking({ seatId: a.k1.id }), actor(a));
+    await a.reservations.create(a.scope, booking({ seatId: a.duo.id }), actor(a));
   });
 
   it("A cannot book or hold B's table, nor book into B's zone", async () => {
     const table = await refused(
-      a.capacity.createReservation(a.scope, booking({ seatId: b.k2.id, date: '2026-09-29' }), actor(a)),
+      a.reservations.create(a.scope, booking({ seatId: b.k2.id, date: '2026-09-29' }), actor(a)),
     );
     expect(table.details).toContainEqual({ field: 'seatId', code: 'no-table' });
     const zone = await refused(
-      a.capacity.createReservation(a.scope, booking({ zoneId: b.kamer.id, date: '2026-09-29' }), actor(a)),
+      a.reservations.create(a.scope, booking({ zoneId: b.kamer.id, date: '2026-09-29' }), actor(a)),
     );
     expect(zone.details).toContainEqual({ field: 'zoneId', code: 'no-zone' });
     const hold = await refused(
@@ -67,19 +67,15 @@ describe('capacity is per location', () => {
     );
     expect((await refused(a.capacity.releaseHold(a.scope, hold.id, actor(a)))).code).toBe('NOT_FOUND');
     const consume = await refused(
-      a.capacity.createReservation(
-        a.scope,
-        booking({ date: '2026-10-06', seatId: a.k2.id, holdId: hold.id }),
-        actor(a),
-      ),
+      a.reservations.create(a.scope, booking({ date: '2026-10-06', seatId: a.k2.id, holdId: hold.id }), actor(a)),
     );
     expect(consume.details).toContainEqual({ field: 'holdId', code: 'unknown_hold' });
-    const reservation = await b.capacity.createReservation(
+    const reservation = await b.reservations.create(
       b.scope,
       booking({ date: '2026-10-13', seatId: b.k1.id }),
       actor(b),
     );
-    expect((await refused(a.capacity.cancelReservation(a.scope, reservation.id, actor(a)))).code).toBe('NOT_FOUND');
+    expect((await refused(a.reservations.cancel(a.scope, reservation.id, actor(a)))).code).toBe('NOT_FOUND');
   });
 
   it('row-level security hides another tenant’s reservations, assignments, occupancy, holds and settings', async () => {

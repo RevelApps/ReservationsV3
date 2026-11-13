@@ -74,6 +74,17 @@ export class ApiError extends Error {
     return new ApiError(HttpStatus.CONFLICT, 'conflict', code, message);
   }
 
+  /** A status change the reservation's current status does not allow (block B13); details name it. */
+  static invalidTransition(field: string, code: string): ApiError {
+    return new ApiError(
+      HttpStatus.CONFLICT,
+      'conflict',
+      'INVALID_TRANSITION',
+      "This status change is not possible from the reservation's current status.",
+      [{ field, code }],
+    );
+  }
+
   /** Capacity disappeared between looking and writing; details name the rules (block B12). */
   static capacityChanged(details: ErrorDetail[]): ApiError {
     return new ApiError(

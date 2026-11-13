@@ -65,6 +65,9 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 `SERVICE_TIME_CONFLICT`, `TABLE_CONFLICT`, `ZONE_CONFLICT`,
 `CONFIGURATION_CONFLICT`, `CANCEL_WINDOW_CLOSED`, `HOLD_EXPIRED`,
 `HOLD_CONSUMED` (the hold already became a reservation; block B12),
+`INVALID_TRANSITION` (a status change the current booking or visit status does
+not allow, with `details` naming it, for example `no_show->cancelled` or
+`visit-in-progress`; block B13, register DR-63),
 `IDEMPOTENCY_MISMATCH` (same key, different body). Since block B12 a capacity
 refusal that depends on other bookings (`service-cap`, `arrival-cap`,
 `zone-cap`, `overlap`) is `409 CAPACITY_CHANGED` with those codes in

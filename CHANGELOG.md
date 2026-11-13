@@ -6,6 +6,18 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B13 — the reservation domain: booking status (confirmed, request,
+  cancelled, no-show) and visit status (expected, arrived, seated, done) as
+  two axes with a strict status machine; changes with optimistic locking that
+  re-run the full capacity check and move the table only through the
+  assignment service; cancelling and no-shows free the table at once (no-show
+  fee per guest recorded, never charged); restoring a cancellation or no-show
+  after a full check; large online parties stored as requests with a zone and
+  no table; a guest leaving early frees the table from then plus turn time;
+  deposit-ready fields (required or waived, nothing charged); the guest link;
+  the auto-checkout job now checks guests out. Permissions per action are
+  enforced in the domain: Floor Staff set the visit status and nothing else.
+  A status change p95 10.7 ms (budget 200 ms) (registers DR-61, DR-62, DR-63).
 - Block B12 — capacity, concurrency and holds: the service limit (own,
   unlimited, or the location's limit for `inherit` services), arrival pacing
   per slot or per weekday window, and zone capacity with and without a table

@@ -8,7 +8,6 @@ import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
-import { AssignmentService } from '../assignments/assignment.service';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import {
@@ -45,32 +44,17 @@ export interface Override {
   reason: string;
 }
 
-export interface CreateReservationInput extends CapacityRequest {
-  bookingStatus: 'confirmed' | 'request';
-  source: 'widget' | 'google' | 'thefork' | 'phone' | 'walkin' | 'manual';
+export interface CheckExtras {
   holdId?: string;
-  override?: Override;
+  overrides?: OverridableCode[];
+  /** An existing reservation being re-validated (block B13). */
+  reservationId?: string;
+  /** An online large-party request without a table (RES-014). */
+  groupRequest?: boolean;
 }
 
-/** The capacity core of a reservation (register DR-60); block B13 adds the rest. */
-export interface ReservationCore {
-  id: string;
-  locationId: string;
-  startAt: string;
-  businessDate: string;
-  timeZone: string;
-  durationMinutes: number;
-  partySize: number;
-  zoneId: string;
-  seatId: string | null;
-  bookingStatus: string;
-  channel: string;
-  source: string;
-  version: number;
-  overridden: CandidateReason[];
-}
-
-interface Checked {
+/** The outcome of a successful check under the lock. */
+export interface Checked {
   loaded: LoadedWorld;
   candidate: Candidate;
   businessDate: string;
@@ -89,15 +73,14 @@ const MINUTE = 60_000;
  * it locks every operational service whose interval touches the booking's
  * time range (plus turn time) in a fixed order, reads the live bookings under
  * that lock, runs the one constraint engine, and only then writes; the
- * exclusion constraint on table occupancy is the last word. Reservations are
- * created internally in this block (register DR-60); the reservation API
- * follows in blocks B13 and B15.
+ * exclusion constraint on table occupancy is the last word. Block B13's
+ * reservation domain (`../reservations/reservations.service.ts`) writes
+ * reservations through these steps; the reservation API follows in block B15.
  */
 @Injectable()
 export class CapacityService extends ScopedRepository {
   constructor(
     @Inject(DATABASE) database: Database | null,
-    @Inject(AssignmentService) private readonly assignments: AssignmentService,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
@@ -110,135 +93,6 @@ export class CapacityService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const checked = await this.lockAndCheck(trx, scope, request, {});
       return { ok: true as const, overridden: checked.overridden };
-    });
-  }
-
-  /** Creates a reservation through the capacity check (internal in block B12; register DR-60). */
-  async createReservation(
-    scope: TenantContext,
-    input: CreateReservationInput,
-    actor: AuditActor,
-  ): Promise<ReservationCore> {
-    const location = locationOf(scope);
-    if (input.override) await this.authoriseOverride(scope, input.override, actor);
-    return this.inScope(scope, async (trx) => {
-      const checked = await this.lockAndCheck(trx, scope, input, {
-        holdId: input.holdId,
-        overrides: input.override?.codes,
-      });
-      if (input.holdId) await this.claimHold(trx, scope, input.holdId);
-      const row = await trx
-        .insertInto('reservation')
-        .values({
-          organisation_id: scope.organisationId,
-          location_id: location,
-          start_at: checked.candidate.startsAt,
-          business_date: checked.businessDate as never,
-          time_zone: checked.loaded.timeZone,
-          duration_min: checked.candidate.durationMinutes,
-          party_size: checked.candidate.partySize,
-          zone_id: checked.zoneId,
-          booking_status: input.bookingStatus,
-          channel: input.channel,
-          source: input.source,
-        })
-        .returning(['id', 'version'])
-        .executeTakeFirstOrThrow();
-      if (checked.seat) {
-        await this.occupy(() =>
-          this.assignments.assign(
-            trx,
-            { ...scope, locationId: location },
-            {
-              reservationId: row.id,
-              seat: { kind: checked.seat!.kind, id: checked.seat!.seatId, tableIds: checked.seat!.tableIds },
-              startsAt: checked.candidate.startsAt,
-              endsAt: new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE),
-              turnMinutes: checked.loaded.world.turnMinutes,
-              origin: 'staff',
-              createdBy: actor.actorId,
-            },
-          ),
-        );
-      }
-      if (input.holdId) {
-        await trx
-          .updateTable('capacity_hold')
-          .set({ consumed_by_reservation_id: row.id, consumed_at: this.clock.now() })
-          .where('location_id', '=', location)
-          .where('id', '=', input.holdId)
-          .execute();
-      }
-      const core: ReservationCore = {
-        id: row.id,
-        locationId: location,
-        startAt: checked.candidate.startsAt.toISOString(),
-        businessDate: checked.businessDate,
-        timeZone: checked.loaded.timeZone,
-        durationMinutes: checked.candidate.durationMinutes,
-        partySize: checked.candidate.partySize,
-        zoneId: checked.zoneId,
-        seatId: checked.seat?.seatId ?? null,
-        bookingStatus: input.bookingStatus,
-        channel: input.channel,
-        source: input.source,
-        version: row.version,
-        overridden: checked.overridden,
-      };
-      const { overridden: _o, locationId: _l, ...after } = core;
-      await this.record(trx, scope, actor, 'reservation.create', 'reservation', row.id, undefined, after);
-      if (checked.overridden.length > 0) {
-        await this.record(trx, scope, actor, 'capacity.override', 'reservation', row.id, undefined, {
-          codes: checked.overridden,
-          reason: input.override!.reason,
-        });
-      }
-      return core;
-    });
-  }
-
-  /** Cancels a reservation: service, zone and table capacity are free in the same transaction (acceptance 5). */
-  cancelReservation(scope: TenantContext, id: string, actor: AuditActor): Promise<void> {
-    const location = locationOf(scope);
-    return this.inScope(scope, async (trx) => {
-      const current = await trx
-        .selectFrom('reservation')
-        .select(['id', 'start_at', 'duration_min', 'booking_status'])
-        .where('location_id', '=', location)
-        .where('id', '=', id)
-        .executeTakeFirst();
-      if (!current) throw ApiError.notFound();
-      if (current.booking_status === 'cancelled') return;
-      const start = new Date(current.start_at);
-      const local = toLocal(start, await this.zoneOf(trx, scope));
-      const loaded = await loadWorld(trx, scope, local.date, []);
-      await this.lock(trx, scope, lockKeys(loaded, local.date, local.time, start, current.duration_min));
-      const locked = await trx
-        .selectFrom('reservation')
-        .select(['booking_status', 'version'])
-        .where('location_id', '=', location)
-        .where('id', '=', id)
-        .forUpdate()
-        .executeTakeFirstOrThrow();
-      if (locked.booking_status === 'cancelled') return;
-      const now = this.clock.now();
-      await trx
-        .updateTable('reservation')
-        .set((eb) => ({ booking_status: 'cancelled', cancelled_at: now, version: eb('version', '+', 1) }))
-        .where('location_id', '=', location)
-        .where('id', '=', id)
-        .execute();
-      await this.assignments.release(trx, { ...scope, locationId: location }, id, now);
-      await this.record(
-        trx,
-        scope,
-        actor,
-        'reservation.cancel',
-        'reservation',
-        id,
-        { bookingStatus: locked.booking_status },
-        { bookingStatus: 'cancelled' },
-      );
     });
   }
 
@@ -321,11 +175,17 @@ export class CapacityService extends ScopedRepository {
 
   // ---- the check under the lock ----
 
-  private async lockAndCheck(
+  /**
+   * Locks the capacity domain of the request and runs the full check against
+   * the live bookings read under that lock. The caller writes in the same
+   * transaction (block B13 reservations, holds). `reservationId` re-validates
+   * an existing reservation: its own seat and guests are not counted against it.
+   */
+  async lockAndCheck(
     trx: Transaction<DB>,
     scope: TenantContext,
     request: CapacityRequest,
-    extra: { holdId?: string; overrides?: OverridableCode[] },
+    extra: CheckExtras = {},
   ): Promise<Checked> {
     if ((request.seatId === undefined) === (request.zoneId === undefined)) {
       throw ApiError.validation([{ field: 'seatId', code: 'seat_or_zone' }]);
@@ -345,6 +205,8 @@ export class CapacityService extends ScopedRepository {
       requiredAttributes: request.requiredAttributes ?? [],
       holdId: extra.holdId,
       overrides: extra.overrides,
+      reservationId: extra.reservationId,
+      groupRequest: extra.groupRequest,
     };
     await this.lock(trx, scope, lockKeys(loaded, request.date, request.time, arrival.at, candidate.durationMinutes));
     const [settings, live] = await Promise.all([
@@ -386,7 +248,7 @@ export class CapacityService extends ScopedRepository {
   }
 
   /** Locks the capacity domain one key at a time in the fixed order (ADR 0003), so two writers never deadlock. */
-  private async lock(trx: Transaction<DB>, scope: TenantContext, keys: LockKey[]): Promise<void> {
+  async lock(trx: Transaction<DB>, scope: TenantContext, keys: LockKey[]): Promise<void> {
     const location = locationOf(scope);
     for (const key of keys) {
       await trx
@@ -410,7 +272,8 @@ export class CapacityService extends ScopedRepository {
     }
   }
 
-  private async claimHold(trx: Transaction<DB>, scope: TenantContext, holdId: string): Promise<void> {
+  /** A hold being consumed must be live (DR-04): consumed → HOLD_CONSUMED, released or expired → HOLD_EXPIRED. */
+  async claimHold(trx: Transaction<DB>, scope: TenantContext, holdId: string): Promise<void> {
     const hold = await trx
       .selectFrom('capacity_hold')
       .select(['consumed_at', 'released_at', 'expires_at'])
@@ -428,7 +291,31 @@ export class CapacityService extends ScopedRepository {
     }
   }
 
-  private async authoriseOverride(scope: TenantContext, override: Override, actor: AuditActor): Promise<void> {
+  /** Marks a claimed hold as consumed by the new reservation, in the same transaction. */
+  async consumeHold(trx: Transaction<DB>, scope: TenantContext, holdId: string, reservationId: string): Promise<void> {
+    await trx
+      .updateTable('capacity_hold')
+      .set({ consumed_by_reservation_id: reservationId, consumed_at: this.clock.now() })
+      .where('location_id', '=', locationOf(scope))
+      .where('id', '=', holdId)
+      .execute();
+  }
+
+  /** Locks the capacity domain of an existing stay (changes that free or restore capacity). */
+  async lockStay(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    start: Date,
+    durationMinutes: number,
+  ): Promise<LoadedWorld> {
+    const local = toLocal(start, await this.zoneOf(trx, scope));
+    const loaded = await loadWorld(trx, scope, local.date, []);
+    await this.lock(trx, scope, lockKeys(loaded, local.date, local.time, start, durationMinutes));
+    return loaded;
+  }
+
+  /** An override needs overridable codes, a reason and `reservation.overbook` (CAP-007). */
+  async authoriseOverride(scope: TenantContext, override: Override, actor: AuditActor): Promise<void> {
     const details: ErrorDetail[] = [];
     if (override.codes.length === 0) details.push({ field: 'override.codes', code: 'empty' });
     override.codes.forEach((code, index) => {
@@ -446,7 +333,8 @@ export class CapacityService extends ScopedRepository {
     if (decision !== 'granted') throw ApiError.forbidden();
   }
 
-  private async occupy<T>(write: () => Promise<T>): Promise<T> {
+  /** Runs a seat write; the exclusion constraint's 23P01 becomes 409 CAPACITY_CHANGED. */
+  async occupy<T>(write: () => Promise<T>): Promise<T> {
     try {
       return await write();
     } catch (error) {
@@ -457,7 +345,8 @@ export class CapacityService extends ScopedRepository {
     }
   }
 
-  private async zoneOf(trx: Transaction<DB>, scope: TenantContext): Promise<string> {
+  /** The location's IANA zone. */
+  async zoneOf(trx: Transaction<DB>, scope: TenantContext): Promise<string> {
     const row = await trx
       .selectFrom('location')
       .select('timezone')

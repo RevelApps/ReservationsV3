@@ -12,7 +12,8 @@ import { type DateException, serviceAt, serviceKey, type WeekService } from '../
  * instants are UTC. A live booking is a reservation with status `confirmed`
  * or `request` (decision B14) or a hold that is neither consumed, released
  * nor past its expiry (T11; DR-04): an expired hold stops counting at once,
- * before the release job runs.
+ * before the release job runs. A visit given free early (visit status done,
+ * block B13) counts until it left.
  */
 
 export const DEFAULT_CAPACITY = {
@@ -117,6 +118,7 @@ export async function loadLiveBookings(
         'a.combination_id',
         'a.starts_at as assigned_from',
         'a.ends_at as assigned_until',
+        'r.left_at',
       ])
       .where('r.location_id', '=', locationId)
       .where('r.booking_status', 'in', ['confirmed', 'request'])
@@ -170,15 +172,24 @@ export async function loadLiveBookings(
   };
   for (const row of reservations) {
     const seatId = row.table_id ?? row.combination_id ?? null;
+    const start = new Date(row.start_at);
+    // A visit given free before its planned end frees seats and table from then on (RES-006; block B13).
+    const plannedEnd = start.getTime() + row.duration_min * 60_000;
+    const left = row.left_at ? new Date(row.left_at).getTime() : null;
+    const minutes =
+      left !== null && left < plannedEnd ? Math.max(1, Math.ceil((left - start.getTime()) / 60_000)) : row.duration_min;
     add(
       row.id,
-      new Date(row.start_at),
-      row.duration_min,
+      start,
+      minutes,
       row.party_size,
       row.zone_id,
       seatId,
       seatId && row.assigned_from && row.assigned_until
-        ? { from: new Date(row.assigned_from), until: new Date(row.assigned_until) }
+        ? {
+            from: new Date(row.assigned_from),
+            until: new Date(Math.min(new Date(row.assigned_until).getTime(), start.getTime() + minutes * 60_000)),
+          }
         : undefined,
     );
   }

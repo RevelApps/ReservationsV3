@@ -103,6 +103,13 @@ export interface Candidate {
   holdId?: string;
   /** Staff overrides with `reservation.overbook` and a reason (CAP-007); never table or zone limits. */
   overrides?: OverridableCode[];
+  /**
+   * An online request for a party above the online maximum (RES-014; block
+   * B13): it arrives without a table, the team judges the arrival and service
+   * limits when confirming, and it does not need a table it fits at. Zone
+   * capacity stays hard (prototype `groepsaanvraag`).
+   */
+  groupRequest?: boolean;
 }
 
 // ---- output ----
@@ -289,7 +296,7 @@ export function validateZone(world: World, candidate: Candidate, zoneId: string)
     if (combination?.archived || members.some((table) => table.archived)) return false;
     return !online || ((combination?.onlineBookable ?? true) && members.every((table) => table.onlineBookable));
   });
-  if (!fits) reasons.push('no-fitting-seat');
+  if (!fits && !candidate.groupRequest) reasons.push('no-fitting-seat');
   if (world.capacity && !zoneFits(world, world.capacity, candidate, zoneId, false)) reasons.push('zone-cap');
   return verdict(reasons);
 }
@@ -325,9 +332,11 @@ function prepare(world: World, candidate: Candidate): Context {
   if (world.capacity) {
     // Arrival pacing (CAP-005) and the service limit (CAP-001), shared by every channel.
     const arrivals = arrivalLoad(world.capacity, candidate);
-    if (arrivals && arrivals.load + candidate.partySize > arrivals.max) found.push('arrival-cap');
-    const service = serviceLoad(world, world.capacity, candidate);
-    if (service && service.load + candidate.partySize > service.limit) found.push('service-cap');
+    if (!candidate.groupRequest) {
+      if (arrivals && arrivals.load + candidate.partySize > arrivals.max) found.push('arrival-cap');
+      const service = serviceLoad(world, world.capacity, candidate);
+      if (service && service.load + candidate.partySize > service.limit) found.push('service-cap');
+    }
   }
   const waived = new Set<string>(candidate.overrides ?? []);
   const candidateReasons = found.filter((reason) => !waived.has(reason));

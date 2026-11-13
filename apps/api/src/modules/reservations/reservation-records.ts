@@ -1,0 +1,247 @@
+import { resolveLocal, toLocal, type Occurrence } from '@guestit/backend';
+import { sql, type Transaction } from 'kysely';
+import { ApiError, type ErrorDetail } from '../../common/api-error';
+import type { DB } from '../../database/db.generated';
+import type { BookingStatus, VisitStatus } from './reservation-transitions';
+
+/**
+ * Reading reservations and the location's reservation settings (block B13).
+ * The seat is never a reservation column: it is the active table assignment
+ * (ADR 0004). Money amounts stay decimal strings ("20.00"); nothing is ever
+ * charged (decision B19).
+ */
+
+export type Source = 'widget' | 'google' | 'thefork' | 'phone' | 'walkin' | 'manual';
+export type Language = 'nl' | 'en';
+
+export type DepositInput =
+  { status: 'none' } | { status: 'required' | 'waived'; amount: string | number; currency: string };
+
+export interface Deposit {
+  status: 'none' | 'required' | 'waived';
+  amount: string | null;
+  currency: string | null;
+}
+
+export interface Reservation {
+  id: string;
+  locationId: string;
+  startAt: string;
+  /** The arrival on the location's wall clock. */
+  date: string;
+  time: string;
+  businessDate: string;
+  timeZone: string;
+  durationMinutes: number;
+  partySize: number;
+  zoneId: string;
+  /** The table or combination of the active assignment, or null without a table. */
+  seatId: string | null;
+  bookingStatus: BookingStatus;
+  visitStatus: VisitStatus;
+  arrivedAt: string | null;
+  seatedAt: string | null;
+  leftAt: string | null;
+  channel: 'online' | 'counter';
+  source: Source;
+  sourceDetail: string | null;
+  guestId: string | null;
+  language: Language;
+  occasion: string | null;
+  reservationTypeId: string | null;
+  deposit: Deposit;
+  noShowAt: string | null;
+  noShowFee: { amount: string; currency: string } | null;
+  requestId: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt: string | null;
+}
+
+const iso = (value: Date | string | null) => (value === null ? null : new Date(value).toISOString());
+
+export async function loadReservation(
+  trx: Transaction<DB>,
+  locationId: string,
+  id: string,
+  options: { forUpdate?: boolean } = {},
+): Promise<Reservation | null> {
+  let query = trx
+    .selectFrom('reservation as r')
+    .selectAll('r')
+    .select(sql<string>`to_char(r.business_date, 'YYYY-MM-DD')`.as('business_day'))
+    .where('r.location_id', '=', locationId)
+    .where('r.id', '=', id);
+  if (options.forUpdate) query = query.forUpdate();
+  const row = await query.executeTakeFirst();
+  if (!row) return null;
+  const seat = await trx
+    .selectFrom('table_assignment')
+    .select(['table_id', 'combination_id'])
+    .where('location_id', '=', locationId)
+    .where('reservation_id', '=', id)
+    .where('active', '=', true)
+    .executeTakeFirst();
+  const start = new Date(row.start_at);
+  const local = toLocal(start, row.time_zone);
+  return {
+    id: row.id,
+    locationId,
+    startAt: start.toISOString(),
+    date: local.date,
+    time: local.time,
+    businessDate: row.business_day,
+    timeZone: row.time_zone,
+    durationMinutes: row.duration_min,
+    partySize: row.party_size,
+    zoneId: row.zone_id,
+    seatId: seat?.table_id ?? seat?.combination_id ?? null,
+    bookingStatus: row.booking_status as BookingStatus,
+    visitStatus: row.visit_status as VisitStatus,
+    arrivedAt: iso(row.arrived_at),
+    seatedAt: iso(row.seated_at),
+    leftAt: iso(row.left_at),
+    channel: row.channel as Reservation['channel'],
+    source: row.source as Source,
+    sourceDetail: row.source_detail,
+    guestId: row.guest_id,
+    language: row.language as Language,
+    occasion: row.occasion,
+    reservationTypeId: row.reservation_type_id,
+    deposit: {
+      status: row.deposit_status as Deposit['status'],
+      amount: row.deposit_amount === null ? null : String(row.deposit_amount),
+      currency: row.deposit_currency,
+    },
+    noShowAt: iso(row.no_show_at),
+    noShowFee:
+      row.no_show_fee === null ? null : { amount: String(row.no_show_fee), currency: row.no_show_fee_currency! },
+    requestId: row.request_id,
+    version: row.version,
+    createdAt: iso(row.created_at)!,
+    updatedAt: iso(row.updated_at)!,
+    cancelledAt: iso(row.cancelled_at),
+  };
+}
+
+/** The seat a cancelled or no-show reservation last had, to try again on restore. */
+export async function lastSeat(trx: Transaction<DB>, locationId: string, id: string): Promise<string | null> {
+  const row = await trx
+    .selectFrom('table_assignment')
+    .select(['table_id', 'combination_id'])
+    .where('location_id', '=', locationId)
+    .where('reservation_id', '=', id)
+    .orderBy('created_at', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  return row ? (row.table_id ?? row.combination_id) : null;
+}
+
+/** Which reading of the stored arrival's wall-clock time it is, so re-resolving it never asks (ADR 0016). */
+export function occurrenceOf(start: Date, timeZone: string): Occurrence | undefined {
+  const local = toLocal(start, timeZone);
+  const resolution = resolveLocal(local.date, local.time, timeZone);
+  if (resolution.kind !== 'ambiguous') return undefined;
+  return resolution.options.find((option) => option.instant.getTime() === start.getTime())?.occurrence;
+}
+
+// ---- settings (register DR-62) ----
+
+export interface ReservationSettings {
+  onlineMaxParty: number;
+  groupRequestsEnabled: boolean;
+  noShowFeePerGuest: string | null;
+  noShowFeeCurrency: string | null;
+}
+
+export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
+  onlineMaxParty: 10,
+  groupRequestsEnabled: true,
+  noShowFeePerGuest: null,
+  noShowFeeCurrency: null,
+};
+
+export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
+  const row = await trx
+    .selectFrom('location_reservation_settings')
+    .selectAll()
+    .where('location_id', '=', locationId)
+    .executeTakeFirst();
+  if (!row) return DEFAULT_RESERVATION_SETTINGS;
+  return {
+    onlineMaxParty: row.online_max_party,
+    groupRequestsEnabled: row.group_requests_enabled,
+    noShowFeePerGuest: row.no_show_fee_per_guest === null ? null : String(row.no_show_fee_per_guest),
+    noShowFeeCurrency: row.no_show_fee_currency,
+  };
+}
+
+/** The no-show fee (RES-005): the fee per guest times the party size, in cents to stay exact; null when off. */
+export function noShowFeeFor(
+  settings: ReservationSettings,
+  partySize: number,
+): { amount: string; currency: string; basis: string } | null {
+  if (settings.noShowFeePerGuest === null || settings.noShowFeeCurrency === null) return null;
+  const cents = Math.round(Number(settings.noShowFeePerGuest) * 100) * partySize;
+  return {
+    amount: (cents / 100).toFixed(2),
+    currency: settings.noShowFeeCurrency,
+    basis: `${settings.noShowFeePerGuest} ${settings.noShowFeeCurrency} per guest × ${partySize}`,
+  };
+}
+
+// ---- field checks the database repeats ----
+
+export interface DetailFields {
+  occasion?: string | null;
+  sourceDetail?: string | null;
+  language?: string;
+  reservationTypeId?: string | null;
+  deposit?: DepositInput;
+}
+
+const AMOUNT = /^\d{1,8}(\.\d{1,2})?$/;
+
+/** Validates the reservation's own fields; the database constraints are the second lock. */
+export function checkDetails(fields: DetailFields): void {
+  const details: ErrorDetail[] = [];
+  if (fields.occasion !== undefined && fields.occasion !== null) {
+    const occasion = fields.occasion.trim();
+    if (occasion.length === 0 || occasion.length > 200) details.push({ field: 'occasion', code: 'length' });
+  }
+  if (
+    fields.sourceDetail !== undefined &&
+    fields.sourceDetail !== null &&
+    !/^[a-z0-9_.-]{1,50}$/.test(fields.sourceDetail)
+  ) {
+    details.push({ field: 'sourceDetail', code: 'format' });
+  }
+  if (fields.language !== undefined && fields.language !== 'nl' && fields.language !== 'en') {
+    details.push({ field: 'language', code: 'unsupported' });
+  }
+  // Reservation types arrive in block B29; until then nothing can point at one (register DR-62).
+  if (fields.reservationTypeId !== undefined && fields.reservationTypeId !== null) {
+    details.push({ field: 'reservationTypeId', code: 'not_available' });
+  }
+  const deposit = fields.deposit;
+  if (deposit && deposit.status !== 'none') {
+    const amount = String(deposit.amount);
+    if (!AMOUNT.test(amount) || Number(amount) <= 0) details.push({ field: 'deposit.amount', code: 'invalid' });
+    if (!/^[A-Z]{3}$/.test(deposit.currency)) details.push({ field: 'deposit.currency', code: 'invalid' });
+  }
+  if (details.length > 0) throw ApiError.validation(details);
+}
+
+/** The deposit columns (decision B19): recorded as required or waived, never charged. */
+export function depositColumns(deposit: DepositInput) {
+  if (deposit.status === 'none') {
+    return { deposit_status: 'none', deposit_required: false, deposit_amount: null, deposit_currency: null } as const;
+  }
+  return {
+    deposit_status: deposit.status,
+    deposit_required: true,
+    deposit_amount: String(deposit.amount),
+    deposit_currency: deposit.currency,
+  } as const;
+}

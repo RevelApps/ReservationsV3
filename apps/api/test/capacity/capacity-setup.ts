@@ -1,7 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { Combination, Table, Zone } from '@guestit/contracts';
 import { expect } from 'vitest';
-import { CapacityService, type CreateReservationInput } from '../../src/modules/capacity/capacity.service';
+import { CapacityService } from '../../src/modules/capacity/capacity.service';
+import { type CreateReservationInput, ReservationsService } from '../../src/modules/reservations/reservations.service';
 import { createStaff } from '../support/auth-client';
 import { grant, idempotency, signIn } from '../support/authz';
 import { onboardingCommand, services } from '../support/test-app';
@@ -17,6 +18,8 @@ export interface Restaurant {
   admin: Awaited<ReturnType<typeof signIn>>;
   adminId: string;
   capacity: CapacityService;
+  /** Reservations are created and cancelled through the domain service since block B13. */
+  reservations: ReservationsService;
   kamer: Zone;
   serre: Zone;
   k1: Table;
@@ -74,6 +77,7 @@ export async function restaurant(app: INestApplication, key: string): Promise<Re
     admin,
     adminId: user.id,
     capacity: app.get(CapacityService),
+    reservations: app.get(ReservationsService),
     kamer,
     serre,
     k1,

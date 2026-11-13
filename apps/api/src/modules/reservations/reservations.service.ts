@@ -1,0 +1,735 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { PermissionKey, TableAttribute } from '@guestit/contracts';
+import type { Transaction } from 'kysely';
+import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { DATABASE } from '../../database/database.module';
+import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
+import type { TenantContext } from '../../database/tenant-context';
+import { AssignmentService } from '../assignments/assignment.service';
+import { type AuditActor, AuditWriter } from '../audit/audit-writer';
+import { type CapacityRequest, CapacityService, type Checked, type Override } from '../capacity/capacity.service';
+import type { CandidateReason } from '../constraints/constraint-engine';
+import { PermissionChecker } from '../tenancy/access';
+import { ScopedRepository } from '../tenancy/scoped-repository';
+import {
+  checkDetails,
+  type DepositInput,
+  depositColumns,
+  type Language,
+  lastSeat,
+  loadReservation,
+  loadReservationSettings,
+  noShowFeeFor,
+  occurrenceOf,
+  type Reservation,
+  type ReservationSettings,
+  type Source,
+} from './reservation-records';
+import {
+  type BookingCommand,
+  bookingTransition,
+  type VisitStatus,
+  visitMoments,
+  visitTransition,
+} from './reservation-transitions';
+
+export interface CreateReservationInput extends CapacityRequest {
+  /** Default `confirmed`; an online party above the online maximum always becomes a request (RES-014). */
+  bookingStatus?: 'confirmed' | 'request';
+  source: Source;
+  sourceDetail?: string;
+  /** Idempotency (PRODUCT-DECISIONS §8): the same request id returns the same reservation. */
+  requestId?: string;
+  holdId?: string;
+  override?: Override;
+  guestId?: string;
+  language?: Language;
+  occasion?: string;
+  reservationTypeId?: string | null;
+  deposit?: DepositInput;
+}
+
+/** A change (RES-003). `version` is the one last read; anything left out stays. */
+export interface UpdateReservationInput {
+  version: number;
+  date?: string;
+  time?: string;
+  occurrence?: CapacityRequest['occurrence'];
+  partySize?: number;
+  durationMinutes?: number;
+  /** A table or combination; null takes the table away (the reservation keeps a zone). */
+  seatId?: string | null;
+  /** Without a table in this zone. */
+  zoneId?: string;
+  requiredAttributes?: TableAttribute[];
+  override?: Override;
+  guestId?: string | null;
+  language?: Language;
+  occasion?: string | null;
+  reservationTypeId?: string | null;
+  sourceDetail?: string | null;
+  deposit?: DepositInput;
+}
+
+export interface StatusOptions {
+  /** When given, a stale version is refused with 409 STALE_VERSION. */
+  version?: number;
+}
+
+export interface ConfirmRequestInput extends StatusOptions {
+  seatId?: string;
+  zoneId?: string;
+  override?: Override;
+}
+
+export type CreatedReservation = Reservation & { overridden: CandidateReason[] };
+
+const MINUTE = 60_000;
+const REQUEST_ID_KEY = 'reservation_location_request_id_key';
+
+/**
+ * The reservation domain (block B13; RES-001, RES-003..007, RES-014;
+ * decisions B3, B13, B14, B19; registers DR-60, DR-62). Every write runs in
+ * one transaction: permission for the action (enforced here, not only in a
+ * route), the capacity lock and full check for anything that touches
+ * capacity, the table through the assignment service, and one audit event
+ * that carries the correlation id. A refused change leaves the reservation
+ * exactly as it was. The reservation API follows in block B15.
+ */
+@Injectable()
+export class ReservationsService extends ScopedRepository {
+  constructor(
+    @Inject(DATABASE) database: Database | null,
+    @Inject(CapacityService) private readonly capacity: CapacityService,
+    @Inject(AssignmentService) private readonly assignments: AssignmentService,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
+  ) {
+    super(database);
+  }
+
+  get(scope: TenantContext, id: string): Promise<Reservation> {
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, locationOf(scope), id);
+      if (!found) throw ApiError.notFound();
+      return found;
+    });
+  }
+
+  // ---- create (RES-001, RES-014) ----
+
+  async create(scope: TenantContext, input: CreateReservationInput, actor: AuditActor): Promise<CreatedReservation> {
+    await this.authorise(scope, actor, 'reservation.create');
+    if (input.seatId !== undefined) await this.authorise(scope, actor, 'table.assign');
+    if (input.override) await this.capacity.authoriseOverride(scope, input.override, actor);
+    checkDetails(input);
+    try {
+      return await this.inScope(scope, (trx) => this.createIn(trx, scope, input, actor));
+    } catch (error) {
+      // Two identical requests at once: the second finds the first (PRODUCT-DECISIONS §8).
+      if (input.requestId && isUniqueViolation(error, REQUEST_ID_KEY)) {
+        return this.inScope(scope, async (trx) => {
+          const existing = await this.byRequestId(trx, scope, input.requestId!);
+          return { ...existing!, overridden: [] };
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async createIn(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    input: CreateReservationInput,
+    actor: AuditActor,
+  ): Promise<CreatedReservation> {
+    const location = locationOf(scope);
+    if (input.requestId) {
+      const existing = await this.byRequestId(trx, scope, input.requestId);
+      if (existing) return { ...existing, overridden: [] };
+    }
+    if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
+    const settings = await loadReservationSettings(trx, location);
+    const { bookingStatus, groupRequest } = this.statusFor(input, settings);
+    let checked: Checked;
+    try {
+      checked = await this.capacity.lockAndCheck(trx, scope, input, {
+        holdId: input.holdId,
+        overrides: input.override?.codes,
+        groupRequest,
+      });
+    } catch (error) {
+      // The same request committed while this one waited for the capacity lock: it is that reservation.
+      const existing = input.requestId ? await this.byRequestId(trx, scope, input.requestId) : null;
+      if (existing) return { ...existing, overridden: [] };
+      throw error;
+    }
+    if (input.holdId) await this.capacity.claimHold(trx, scope, input.holdId);
+    const row = await trx
+      .insertInto('reservation')
+      .values({
+        organisation_id: scope.organisationId,
+        location_id: location,
+        start_at: checked.candidate.startsAt,
+        business_date: checked.businessDate as never,
+        time_zone: checked.loaded.timeZone,
+        duration_min: checked.candidate.durationMinutes,
+        party_size: checked.candidate.partySize,
+        zone_id: checked.zoneId,
+        booking_status: bookingStatus,
+        channel: input.channel,
+        source: input.source,
+        source_detail: input.sourceDetail ?? null,
+        request_id: input.requestId ?? null,
+        guest_id: input.guestId ?? null,
+        language: input.language ?? 'nl',
+        occasion: input.occasion?.trim() ?? null,
+        ...depositColumns(input.deposit ?? { status: 'none' }),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    if (checked.seat) await this.seat(trx, scope, row.id, checked, actor);
+    if (input.holdId) await this.capacity.consumeHold(trx, scope, input.holdId, row.id);
+    const created = (await loadReservation(trx, location, row.id))!;
+    await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
+    await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
+    return { ...created, overridden: checked.overridden };
+  }
+
+  /** RES-014: an online party above the online maximum arrives as a request without a table. */
+  private statusFor(
+    input: CreateReservationInput,
+    settings: ReservationSettings,
+  ): { bookingStatus: 'confirmed' | 'request'; groupRequest: boolean } {
+    const requested = input.bookingStatus ?? 'confirmed';
+    if (input.channel !== 'online' || input.partySize <= settings.onlineMaxParty) {
+      return { bookingStatus: requested, groupRequest: false };
+    }
+    if (!settings.groupRequestsEnabled) throw ApiError.validation([{ field: 'partySize', code: 'maxpax' }]);
+    if (input.seatId !== undefined) {
+      throw ApiError.validation([{ field: 'seatId', code: 'group-request-without-table' }]);
+    }
+    return { bookingStatus: 'request', groupRequest: true };
+  }
+
+  // ---- change (RES-003) ----
+
+  async update(
+    scope: TenantContext,
+    id: string,
+    patch: UpdateReservationInput,
+    actor: AuditActor,
+  ): Promise<CreatedReservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    checkDetails(patch);
+    const location = locationOf(scope);
+    const current = await this.get(scope, id);
+    const seatChanges = this.seatChange(current, patch);
+    if (seatChanges) await this.authorise(scope, actor, 'table.assign');
+    if (patch.override) await this.capacity.authoriseOverride(scope, patch.override, actor);
+    return this.inScope(scope, async (trx) => {
+      const touchesCapacity = capacityFieldsChange(current, patch) || seatChanges;
+      let checked: Checked | null = null;
+      if (touchesCapacity) {
+        if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
+        const request = this.requestFor(current, patch);
+        const settings = await loadReservationSettings(trx, location);
+        const groupRequest =
+          current.bookingStatus === 'request' &&
+          current.channel === 'online' &&
+          request.seatId === undefined &&
+          request.partySize > settings.onlineMaxParty &&
+          settings.groupRequestsEnabled;
+        checked = await this.capacity.lockAndCheck(trx, scope, request, {
+          reservationId: id,
+          overrides: patch.override?.codes,
+          groupRequest,
+        });
+      }
+      const before = await this.locked(trx, scope, id, patch.version);
+      if (before.bookingStatus === 'cancelled' || before.bookingStatus === 'no_show') {
+        throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->changed`);
+      }
+      if (patch.guestId) await this.checkGuest(trx, scope, patch.guestId);
+      const now = this.clock.now();
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({
+          version: eb('version', '+', 1),
+          ...(checked
+            ? {
+                start_at: checked.candidate.startsAt,
+                business_date: checked.businessDate as never,
+                duration_min: checked.candidate.durationMinutes,
+                party_size: checked.candidate.partySize,
+                zone_id: checked.zoneId,
+              }
+            : {}),
+          ...(patch.guestId !== undefined ? { guest_id: patch.guestId } : {}),
+          ...(patch.language !== undefined ? { language: patch.language } : {}),
+          ...(patch.occasion !== undefined ? { occasion: patch.occasion?.trim() ?? null } : {}),
+          ...(patch.sourceDetail !== undefined ? { source_detail: patch.sourceDetail } : {}),
+          ...(patch.deposit !== undefined ? depositColumns(patch.deposit) : {}),
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      if (checked) {
+        // The table moves only through the assignment service, in this transaction (acceptance 4).
+        await this.assignments.release(trx, withLocation(scope), id, now);
+        if (checked.seat) await this.seat(trx, scope, id, checked, actor);
+      }
+      const after = (await loadReservation(trx, location, id))!;
+      const changes = diff(snapshot(before), snapshot(after));
+      await this.record(trx, scope, actor, 'reservation.update', id, changes.before, changes.after);
+      if (checked) await this.recordOverride(trx, scope, actor, id, checked, patch.override);
+      return { ...after, overridden: checked?.overridden ?? [] };
+    });
+  }
+
+  private seatChange(current: Reservation, patch: UpdateReservationInput): boolean {
+    if (patch.seatId !== undefined) return patch.seatId !== current.seatId;
+    if (patch.zoneId !== undefined) return current.seatId !== null || patch.zoneId !== current.zoneId;
+    return false;
+  }
+
+  private requestFor(current: Reservation, patch: UpdateReservationInput): CapacityRequest {
+    const keepsTime = patch.date === undefined && patch.time === undefined;
+    const date = patch.date ?? current.date;
+    const time = patch.time ?? current.time;
+    const seat =
+      patch.seatId !== undefined
+        ? patch.seatId === null
+          ? { zoneId: patch.zoneId ?? current.zoneId }
+          : { seatId: patch.seatId }
+        : patch.zoneId !== undefined
+          ? { zoneId: patch.zoneId }
+          : current.seatId
+            ? { seatId: current.seatId }
+            : { zoneId: current.zoneId };
+    return {
+      date,
+      time,
+      occurrence:
+        patch.occurrence ?? (keepsTime ? occurrenceOf(new Date(current.startAt), current.timeZone) : undefined),
+      partySize: patch.partySize ?? current.partySize,
+      durationMinutes: patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : undefined),
+      channel: current.channel,
+      requiredAttributes: patch.requiredAttributes,
+      ...seat,
+    };
+  }
+
+  // ---- booking status (RES-004, RES-005, RES-014) ----
+
+  /** Cancelling frees service, zone and table capacity at once; twice is one audit record (RES-004). */
+  async cancel(scope: TenantContext, id: string, actor: AuditActor, options: StatusOptions = {}): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.cancel');
+    return this.release(scope, id, actor, 'cancel', options);
+  }
+
+  /** A no-show frees the table and records the fee per guest × party size; nothing is charged (RES-005). */
+  async markNoShow(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    options: StatusOptions = {},
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.cancel');
+    return this.release(scope, id, actor, 'no_show', options);
+  }
+
+  private release(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    command: 'cancel' | 'no_show',
+    options: StatusOptions,
+  ): Promise<Reservation> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const current = await loadReservation(trx, location, id);
+      if (!current) throw ApiError.notFound();
+      const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
+      if (first.kind === 'noop') return current;
+      if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
+      await this.capacity.lockStay(trx, scope, new Date(current.startAt), current.durationMinutes);
+      const before = await this.locked(trx, scope, id, options.version, true);
+      const verdict = bookingTransition(before.bookingStatus, before.visitStatus, command);
+      if (verdict.kind === 'noop') return before;
+      if (verdict.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', verdict.code);
+      const now = this.clock.now();
+      const fee =
+        command === 'no_show' ? noShowFeeFor(await loadReservationSettings(trx, location), before.partySize) : null;
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({
+          booking_status: verdict.to,
+          version: eb('version', '+', 1),
+          ...(command === 'cancel' ? { cancelled_at: now } : { no_show_at: now }),
+          ...(fee ? { no_show_fee: fee.amount, no_show_fee_currency: fee.currency } : {}),
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      await this.assignments.release(trx, withLocation(scope), id, now);
+      const after = (await loadReservation(trx, location, id))!;
+      await this.record(
+        trx,
+        scope,
+        actor,
+        command === 'cancel' ? 'reservation.cancel' : 'reservation.no_show',
+        id,
+        { bookingStatus: before.bookingStatus, seatId: before.seatId },
+        {
+          bookingStatus: after.bookingStatus,
+          ...(fee ? { noShowFee: { amount: fee.amount, currency: fee.currency }, basis: fee.basis } : {}),
+        },
+      );
+      return after;
+    });
+  }
+
+  /**
+   * A cancelled or no-show reservation back to confirmed (register DR-62):
+   * the full capacity check runs again, on its last table when it had one; if
+   * that table or the capacity is gone it is refused and stays as it was.
+   */
+  async restore(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    options: StatusOptions = {},
+  ): Promise<CreatedReservation> {
+    await this.authorise(scope, actor, 'reservation.cancel');
+    return this.reactivate(scope, id, actor, 'restore', options, {});
+  }
+
+  /** A request confirmed by staff (RES-014): the full check runs, without the large-party exemption. */
+  async confirmRequest(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    input: ConfirmRequestInput = {},
+  ): Promise<CreatedReservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    if (input.seatId !== undefined) await this.authorise(scope, actor, 'table.assign');
+    if (input.override) await this.capacity.authoriseOverride(scope, input.override, actor);
+    return this.reactivate(scope, id, actor, 'confirm', input, input);
+  }
+
+  private reactivate(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    command: Extract<BookingCommand, 'restore' | 'confirm'>,
+    options: StatusOptions,
+    choice: { seatId?: string; zoneId?: string; override?: Override },
+  ): Promise<CreatedReservation> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const current = await loadReservation(trx, location, id);
+      if (!current) throw ApiError.notFound();
+      const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
+      if (first.kind === 'noop') return { ...current, overridden: [] };
+      if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
+      const previousSeat = command === 'restore' ? await lastSeat(trx, location, id) : current.seatId;
+      const seat =
+        choice.seatId !== undefined
+          ? { seatId: choice.seatId }
+          : choice.zoneId !== undefined
+            ? { zoneId: choice.zoneId }
+            : previousSeat
+              ? { seatId: previousSeat }
+              : { zoneId: current.zoneId };
+      const checked = await this.capacity.lockAndCheck(
+        trx,
+        scope,
+        {
+          date: current.date,
+          time: current.time,
+          occurrence: occurrenceOf(new Date(current.startAt), current.timeZone),
+          partySize: current.partySize,
+          durationMinutes: current.durationMinutes,
+          channel: current.channel,
+          ...seat,
+        },
+        { reservationId: id, overrides: choice.override?.codes },
+      );
+      const before = await this.locked(trx, scope, id, options.version, true);
+      const verdict = bookingTransition(before.bookingStatus, before.visitStatus, command);
+      if (verdict.kind === 'noop') return { ...before, overridden: [] };
+      if (verdict.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', verdict.code);
+      const now = this.clock.now();
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({
+          booking_status: 'confirmed',
+          version: eb('version', '+', 1),
+          zone_id: checked.zoneId,
+          cancelled_at: null,
+          no_show_at: null,
+          no_show_fee: null,
+          no_show_fee_currency: null,
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      await this.assignments.release(trx, withLocation(scope), id, now);
+      if (checked.seat) await this.seat(trx, scope, id, checked, actor);
+      const after = (await loadReservation(trx, location, id))!;
+      await this.record(
+        trx,
+        scope,
+        actor,
+        command === 'restore' ? 'reservation.restore' : 'reservation.confirm',
+        id,
+        { bookingStatus: before.bookingStatus, seatId: before.seatId },
+        { bookingStatus: after.bookingStatus, seatId: after.seatId, zoneId: after.zoneId },
+      );
+      await this.recordOverride(trx, scope, actor, id, checked, choice.override);
+      return { ...after, overridden: checked.overridden };
+    });
+  }
+
+  // ---- visit status (RES-006) ----
+
+  /**
+   * Arrived, seated, done — Floor Staff may (decision B3, `reservation.service`).
+   * Done frees the table from now plus turn time; reopening a done visit holds
+   * the full stay again and is refused when the table was taken meanwhile.
+   */
+  async setVisit(
+    scope: TenantContext,
+    id: string,
+    to: VisitStatus,
+    actor: AuditActor,
+    options: StatusOptions = {},
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.service');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const current = await loadReservation(trx, location, id);
+      if (!current) throw ApiError.notFound();
+      const first = visitTransition(current.bookingStatus, current.visitStatus, to);
+      if (first.kind === 'noop') return current;
+      if (first.kind === 'invalid') throw ApiError.invalidTransition('visitStatus', first.code);
+      const reopens = current.visitStatus === 'done';
+      if (reopens) await this.capacity.lockStay(trx, scope, new Date(current.startAt), current.durationMinutes);
+      const before = await this.locked(trx, scope, id, options.version, true);
+      const verdict = visitTransition(before.bookingStatus, before.visitStatus, to);
+      if (verdict.kind === 'noop') return before;
+      if (verdict.kind === 'invalid') throw ApiError.invalidTransition('visitStatus', verdict.code);
+      const now = this.clock.now();
+      const moments = visitMoments(
+        to,
+        {
+          arrivedAt: before.arrivedAt ? new Date(before.arrivedAt) : null,
+          seatedAt: before.seatedAt ? new Date(before.seatedAt) : null,
+        },
+        now,
+      );
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({
+          visit_status: to,
+          arrived_at: moments.arrivedAt,
+          seated_at: moments.seatedAt,
+          left_at: moments.leftAt,
+          version: eb('version', '+', 1),
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      if (before.visitStatus === 'done') {
+        await this.capacity.occupy(() => this.assignments.restoreStay(trx, withLocation(scope), id));
+      }
+      if (to === 'done') await this.assignments.endStay(trx, withLocation(scope), id, now);
+      const after = (await loadReservation(trx, location, id))!;
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.visit',
+        id,
+        { visitStatus: before.visitStatus },
+        { visitStatus: after.visitStatus, ...(after.leftAt ? { leftAt: after.leftAt } : {}) },
+      );
+      return after;
+    });
+  }
+
+  // ---- helpers ----
+
+  /**
+   * Permission per action, in the domain (acceptance 5): staff need the
+   * permission at this location; the system (jobs, onboarding) acts as itself.
+   */
+  private async authorise(scope: TenantContext, actor: AuditActor, permission: PermissionKey): Promise<void> {
+    if (actor.actorType === 'system') return;
+    if (!actor.actorId) throw ApiError.forbidden();
+    const decision = await this.permissions.decide(actor.actorId, permission, {
+      organisationId: scope.organisationId,
+      locationId: locationOf(scope),
+    });
+    if (decision === 'out_of_scope') throw ApiError.notFound();
+    if (decision !== 'granted') throw ApiError.forbidden();
+  }
+
+  /** Reads the reservation FOR UPDATE and checks the version the caller last read. */
+  private async locked(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    version: number | undefined,
+    optional = false,
+  ): Promise<Reservation> {
+    const row = await loadReservation(trx, locationOf(scope), id, { forUpdate: true });
+    if (!row) throw ApiError.notFound();
+    if ((version !== undefined || !optional) && row.version !== version) {
+      throw ApiError.conflict('STALE_VERSION', 'The reservation was changed by someone else; reload and try again.');
+    }
+    return row;
+  }
+
+  private async seat(trx: Transaction<DB>, scope: TenantContext, id: string, checked: Checked, actor: AuditActor) {
+    const seat = checked.seat!;
+    await this.capacity.occupy(() =>
+      this.assignments.assign(trx, withLocation(scope), {
+        reservationId: id,
+        seat: { kind: seat.kind, id: seat.seatId, tableIds: seat.tableIds },
+        startsAt: checked.candidate.startsAt,
+        endsAt: new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE),
+        turnMinutes: checked.loaded.world.turnMinutes,
+        origin: 'staff',
+        createdBy: actor.actorId,
+      }),
+    );
+  }
+
+  private async byRequestId(trx: Transaction<DB>, scope: TenantContext, requestId: string) {
+    const row = await trx
+      .selectFrom('reservation')
+      .select('id')
+      .where('location_id', '=', locationOf(scope))
+      .where('request_id', '=', requestId)
+      .executeTakeFirst();
+    return row ? loadReservation(trx, locationOf(scope), row.id) : null;
+  }
+
+  private async checkGuest(trx: Transaction<DB>, scope: TenantContext, guestId: string): Promise<void> {
+    const guest = await trx
+      .selectFrom('guest')
+      .select('id')
+      .where('organisation_id', '=', scope.organisationId)
+      .where('id', '=', guestId)
+      .executeTakeFirst();
+    if (!guest) throw ApiError.validation([{ field: 'guestId', code: 'unknown_guest' }]);
+  }
+
+  private recordOverride(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    actor: AuditActor,
+    id: string,
+    checked: Checked,
+    override: Override | undefined,
+  ): Promise<void> {
+    if (checked.overridden.length === 0) return Promise.resolve();
+    return this.audit.tenant(
+      trx,
+      {
+        organisationId: scope.organisationId,
+        locationId: locationOf(scope),
+        ...actor,
+        action: 'capacity.override',
+        entityType: 'reservation',
+        entityId: id,
+        after: { codes: checked.overridden, reason: override!.reason.trim() },
+      },
+      this.clock.now(),
+    );
+  }
+
+  private record(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    actor: AuditActor,
+    action: string,
+    id: string,
+    before: Record<string, unknown> | undefined,
+    after: Record<string, unknown>,
+  ): Promise<void> {
+    return this.audit.tenant(
+      trx,
+      {
+        organisationId: scope.organisationId,
+        locationId: locationOf(scope),
+        ...actor,
+        action,
+        entityType: 'reservation',
+        entityId: id,
+        before,
+        after,
+      },
+      this.clock.now(),
+    );
+  }
+}
+
+function locationOf(scope: TenantContext): string {
+  if (!scope.locationId) throw new Error('reservations need a location scope');
+  return scope.locationId;
+}
+
+const withLocation = (scope: TenantContext) => ({ ...scope, locationId: locationOf(scope) });
+
+function capacityFieldsChange(current: Reservation, patch: UpdateReservationInput): boolean {
+  return (
+    (patch.date !== undefined && patch.date !== current.date) ||
+    (patch.time !== undefined && patch.time !== current.time) ||
+    patch.occurrence !== undefined ||
+    (patch.partySize !== undefined && patch.partySize !== current.partySize) ||
+    (patch.durationMinutes !== undefined && patch.durationMinutes !== current.durationMinutes) ||
+    (patch.requiredAttributes !== undefined && patch.requiredAttributes.length > 0)
+  );
+}
+
+function isUniqueViolation(error: unknown, constraint: string): boolean {
+  const e = error as { code?: string; constraint?: string };
+  return e.code === '23505' && e.constraint === constraint;
+}
+
+/**
+ * What the audit record shows: the reservation without timestamps and
+ * without free text that may hold personal data (only whether an occasion is set).
+ */
+function snapshot(reservation: Reservation): Record<string, unknown> {
+  return {
+    startAt: reservation.startAt,
+    businessDate: reservation.businessDate,
+    durationMinutes: reservation.durationMinutes,
+    partySize: reservation.partySize,
+    zoneId: reservation.zoneId,
+    seatId: reservation.seatId,
+    bookingStatus: reservation.bookingStatus,
+    channel: reservation.channel,
+    source: reservation.source,
+    sourceDetail: reservation.sourceDetail,
+    guestId: reservation.guestId,
+    language: reservation.language,
+    hasOccasion: reservation.occasion !== null,
+    deposit: reservation.deposit,
+  };
+}
+
+function diff(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const changed = Object.keys(after).filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+  return {
+    before: Object.fromEntries(changed.map((key) => [key, before[key]])),
+    after: Object.fromEntries(changed.map((key) => [key, after[key]])),
+  };
+}

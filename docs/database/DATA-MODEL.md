@@ -336,6 +336,22 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   `updated_at`, `cancelled_at` (CHECK: filled exactly when cancelled). Block
   B13 adds the remaining fields. The seat is not a column: it is the active
   TableAssignment. The application role cannot delete reservations.
+- **Added in block B13 (register DR-62, DR-63):** `guest_id` (optional; the
+  organisation's guest, composite foreign key; matching arrives in block B15),
+  `visit_status` (`expected|arrived|seated|done`, default `expected`),
+  `arrived_at`, `seated_at`, `left_at`, `language` (`nl|en`, default `nl`),
+  `occasion`, `reservation_type_id` (no foreign key until block B29; only null
+  until then), `source_detail`, `deposit_required`, `deposit_amount`,
+  `deposit_currency`, `deposit_status`, `no_show_at`, `no_show_fee`,
+  `no_show_fee_currency`. Database constraints: a visit other than `expected`
+  only while `confirmed`; `left_at` filled exactly when `done`; `no_show_at`
+  filled exactly when `no_show`; a recorded no-show fee only on a no-show; the
+  deposit is either `none` with no amount, or `required`/`waived` with an
+  amount above 0 and an ISO currency. `seat_type` is not stored: it follows
+  from the active assignment. Note, tags, offer, marketing consent, the manage
+  token and the import and external ids arrive with the blocks that use them.
+  A visit given free before its planned end frees the table from `left_at`
+  plus turn time; the capacity check counts it until then.
 
 ### TableAssignment / TableOccupancy (block B12; ADR 0004)
 TableAssignment: `id`, `organisation_id`, `location_id`, `reservation_id`,
@@ -371,6 +387,14 @@ switch of CAP-004; default off), `hold_minutes` (1–60; default 10), `version`,
 `created_at`, `updated_at`. ArrivalWindow: `weekday` (1–7), `start_time`,
 `end_time` (both inclusive), `max_guests`, `position`; windows of one weekday
 do not overlap. A window wins over the fixed slot.
+
+### LocationReservationSettings (block B13; register DR-62)
+One row per location (absent = defaults): `online_max_party` (1–1000, default
+10), `group_requests_enabled` (default true: an online party above the maximum
+arrives as a request, RES-014), `no_show_fee_per_guest` and
+`no_show_fee_currency` (both null = no fee; RES-005), `version`, `created_at`,
+`updated_at`. Read by the reservation domain; block B22 adds the route and the
+screen. The application role cannot delete it.
 
 ### CapacityHold (T11; block B12)
 Fields: `id`, `organisation_id`, `location_id`, `business_date`, `service_id`,
