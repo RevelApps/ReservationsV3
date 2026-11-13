@@ -1,3 +1,4 @@
+export * from './auth/auth.ts';
 export * from './common/error.ts';
 export * from './common/idempotency.ts';
 export * from './common/job-scope.ts';

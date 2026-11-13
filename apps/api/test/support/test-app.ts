@@ -3,6 +3,11 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Request } from 'express';
 import { AppModule } from '../../src/app.module';
+import { Writable } from 'node:stream';
+import { createLogger } from '@guestit/observability/node';
+import { Clock } from '../../src/common/clock';
+import { LOGGER } from '../../src/observability/observability.module';
+import { MembershipLookup } from '../../src/modules/authorization/membership-lookup';
 import { configureApp } from '../../src/configure-app';
 import { DATABASE } from '../../src/database/database.module';
 import { createDatabase } from '../../src/database/database';
@@ -19,17 +24,58 @@ import { LocationRepository } from '../../src/modules/tenancy/location.repositor
 import type { CreateOrganisationCommand } from '../../src/modules/onboarding/create-organisation.command';
 
 /**
- * Test stand-ins for the identity and permission seams (register DR-35).
- * Blocks B05 and B06 replace the production implementations; these exist only
- * under test/ and are never bound by the application itself.
+ * Test stand-ins for the identity, permission and membership seams (registers
+ * DR-35, DR-39). They exist only under test/ and are never bound by the
+ * application itself. Block B05 tests keep the real cookie-session identity
+ * (identity: 'session') and bind only permissions, memberships and the clock.
  */
 export const TEST_USER_HEADER = 'x-test-user-id';
 
-/** Identity from a test header; no header = not signed in. */
+/** Identity from a test header; no header = not signed in. No cookie, so no CSRF to check. */
 export class HeaderIdentityResolver extends IdentityResolver {
   resolve(request: Request): Promise<Identity | null> {
     const userId = request.header(TEST_USER_HEADER);
-    return Promise.resolve(userId ? { userId } : null);
+    return Promise.resolve(userId ? { userId, csrfExempt: true } : null);
+  }
+}
+
+/** A clock the test moves (session expiry, locks, step-up, link lifetimes). */
+export class FakeClock extends Clock {
+  constructor(private current = new Date('2026-11-13T09:00:00.000Z')) {
+    super();
+  }
+
+  now(): Date {
+    return new Date(this.current);
+  }
+
+  advance(ms: number): void {
+    this.current = new Date(this.current.getTime() + ms);
+  }
+}
+
+export interface TestLocationMember {
+  userId: string;
+  organisationId: string;
+  /** Omitted = the whole organisation. */
+  locationId?: string;
+}
+
+export class TestMembershipLookup extends MembershipLookup {
+  constructor(private readonly members: TestLocationMember[]) {
+    super();
+  }
+
+  private covers(m: TestLocationMember, organisationId: string, locationId: string): boolean {
+    return m.organisationId === organisationId && (m.locationId === undefined || m.locationId === locationId);
+  }
+
+  hasLocationAccess(userId: string, organisationId: string, locationId: string): Promise<boolean> {
+    return Promise.resolve(this.members.some((m) => m.userId === userId && this.covers(m, organisationId, locationId)));
+  }
+
+  staffAtLocation(organisationId: string, locationId: string): Promise<string[]> {
+    return Promise.resolve(this.members.filter((m) => this.covers(m, organisationId, locationId)).map((m) => m.userId));
   }
 }
 
@@ -56,6 +102,13 @@ export interface TestAppOptions {
   url: string;
   /** Bind the test seams; false keeps the production (fail-closed) implementations. */
   memberships?: Record<string, TestMembership[]> | false;
+  /** 'session' keeps the real cookie-session identity of block B05; default: the test header. */
+  identity?: 'header' | 'session';
+  /** Location memberships for PIN switching (block B05); default: the production lookup (none). */
+  locationMembers?: TestLocationMember[];
+  clock?: Clock;
+  /** Collects every log line the app writes (secret scan, block B05 acceptance 8). */
+  logs?: string[];
 }
 
 export async function startTestApp(options: TestAppOptions): Promise<INestApplication> {
@@ -64,10 +117,25 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
     .useValue(createDatabase(options.url, { maxConnections: 4 }));
   if (options.memberships !== false) {
     builder = builder
-      .overrideProvider(IdentityResolver)
-      .useValue(new HeaderIdentityResolver())
       .overrideProvider(PermissionChecker)
       .useValue(new MembershipPermissionChecker(options.memberships ?? {}));
+    if (options.identity !== 'session') {
+      builder = builder.overrideProvider(IdentityResolver).useValue(new HeaderIdentityResolver());
+    }
+  }
+  if (options.locationMembers) {
+    builder = builder.overrideProvider(MembershipLookup).useValue(new TestMembershipLookup(options.locationMembers));
+  }
+  if (options.clock) builder = builder.overrideProvider(Clock).useValue(options.clock);
+  if (options.logs) {
+    const sink = options.logs;
+    const destination = new Writable({
+      write(chunk: Buffer, _encoding, done) {
+        sink.push(...chunk.toString().split('\n').filter(Boolean));
+        done();
+      },
+    });
+    builder = builder.overrideProvider(LOGGER).useValue(createLogger({ service: 'api', level: 'trace', destination }));
   }
   const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication());

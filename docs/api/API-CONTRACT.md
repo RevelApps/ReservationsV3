@@ -69,12 +69,27 @@ Conflicts: `CAPACITY_CHANGED`, `STALE_VERSION`, `CAPACITY_CONFLICT`,
 
 ## Endpoints
 
+**Auth routes (block B05).** The session is the `__Host-guestit_session`
+cookie (HttpOnly, Secure, SameSite=Lax, Path=/); every state-changing request
+of a signed-in client sends the session's CSRF token in `X-CSRF-Token` (from
+the body of the answer that opened or rotated the session, or the readable
+`__Host-guestit_csrf` cookie) — without it `403 CSRF_INVALID`. Sensitive
+actions answer `403 STEP_UP_REQUIRED` until `POST /auth/step-up` (10 minutes);
+`PUT /auth/pin` answers `403 PASSWORD_SESSION_REQUIRED` from a PIN session. A
+failed sign-in is always `401 INVALID_CREDENTIALS`; limits answer
+`429 RATE_LIMITED`; a used, expired or unknown link `400 TOKEN_INVALID`; a
+weak password `422 PASSWORD_POLICY`; PIN switching `401 PIN_INVALID`,
+`403 PIN_SWITCH_DISABLED` or `401 DEVICE_NOT_TRUSTED`. The `/auth/*` routes
+take no Idempotency-Key (register DR-42). `GET /me` returns the profile and
+the session; memberships and permissions follow in block B06. Contracts:
+`packages/contracts/src/auth/auth.ts`.
+
 | Method | Route | Auth | Permission / scope | Purpose |
 |---|---|---|---|---|
 | GET | `/me` | session | — | profile, memberships, effective permissions |
 | POST | `/auth/login` | none | rate limited | email + password → session |
 | POST | `/auth/logout` | session | — | revoke the session |
-| GET | `/auth/sessions` · DELETE `/auth/sessions/:id` | session | own | list and revoke sessions |
+| GET | `/auth/sessions` · DELETE `/auth/sessions/:id` · DELETE `/auth/sessions` | session | own | list sessions; revoke one, or all others (block B05) |
 | POST | `/auth/password/forgot` · `/auth/password/reset` · PUT `/auth/password` | none / token / session + step-up | rate limited | password reset and change |
 | POST | `/auth/email/verify` | token | — | confirm an email address |
 | PUT | `/auth/pin` | session (password) | own | set or change the personal PIN |

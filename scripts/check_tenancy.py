@@ -29,8 +29,19 @@ CREATION = [
     re.compile(r"""\binsert\s+into\s+(public\.)?"?organisation"?(\s|\(|$)""", re.I),
 ]
 
+_GLOBAL_IDENTITY = ("global identity data (block B05): a user may belong to several organisations and signs in "
+                    "before any tenant is chosen; no tenant policy, privileges restricted per table")
 UNSCOPED_TABLES = {
     "organisation": "the tenant root: its scope is its own id (row-level security on id)",
+    "user_": _GLOBAL_IDENTITY,
+    "password_credential": _GLOBAL_IDENTITY,
+    "staff_pin": _GLOBAL_IDENTITY,
+    "session": _GLOBAL_IDENTITY,
+    "one_time_token": _GLOBAL_IDENTITY,
+    "pin_failure": _GLOBAL_IDENTITY + " (cleared at a password sign-in, before any tenant context)",
+    "auth_attempt": _GLOBAL_IDENTITY + " (rate-limiter evidence; insert-only)",
+    "email_outbox": "emails to a user, queued before any tenant context (DR-40); insert-only for the application",
+    "platform_audit_event": "audit of events without an organisation (DR-32); insert-only for the application",
 }
 
 UP, DOWN = "-- migrate:up", "-- migrate:down"

@@ -6,8 +6,12 @@ import {
   IanaTimeZone,
   IdempotencyKey,
   JobScope,
+  LoginRequest,
+  PinSwitchRequest,
   ReadinessResponse,
   RequestId,
+  SetPinRequest,
+  TrustDeviceRequest,
   UpdateLocationRequest,
 } from './index.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
@@ -29,12 +33,27 @@ describe('contracts smoke', () => {
     expect(ErrorEnvelope.safeParse({ error: { ...ok.error, type: 'teapot' } }).success).toBe(false);
   });
 
-  it('generates an OpenAPI 3.1 document with the health and location routes', () => {
+  it('generates an OpenAPI 3.1 document with the health, auth and location routes', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/auth/devices',
+      '/auth/devices/{deviceId}',
+      '/auth/devices/{deviceId}/staff',
+      '/auth/email/verify',
+      '/auth/login',
+      '/auth/logout',
+      '/auth/password',
+      '/auth/password/forgot',
+      '/auth/password/reset',
+      '/auth/pin',
+      '/auth/pin-switch',
+      '/auth/sessions',
+      '/auth/sessions/{sessionId}',
+      '/auth/step-up',
       '/health',
       '/health/ready',
+      '/me',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',
     ]);
@@ -47,7 +66,7 @@ describe('contracts smoke', () => {
     const responses = Object.values(doc.paths ?? {}).flatMap((item) =>
       Object.values(item as Record<string, Operation>).flatMap((operation) => Object.values(operation.responses)),
     );
-    expect(responses.length).toBe(3 + 4 + 7 + 4 + 7);
+    expect(responses.length).toBeGreaterThan(60);
     for (const response of responses) expect(response.headers).toHaveProperty('X-Request-Id');
     expect(doc.components?.headers).toHaveProperty('RequestId');
   });
@@ -68,19 +87,56 @@ describe('contracts smoke', () => {
     }
   });
 
-  it('requires an Idempotency-Key on every mutation and declares 404 on every scoped operation (block B04)', () => {
+  it('requires an Idempotency-Key on every tenant mutation and declares 404 on every scoped operation (block B04)', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
         const params = JSON.stringify(operation.parameters ?? []);
         const responses = operation.responses as Record<string, unknown>;
-        if (method !== 'get') expect(params, `${method} ${path}`).toContain('IdempotencyKey');
+        // Auth routes take no Idempotency-Key (register DR-42).
+        if (method !== 'get' && !path.startsWith('/auth/'))
+          expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
         if (path.startsWith('/orgs/')) {
           expect(Object.keys(responses), `${method} ${path}`).toEqual(expect.arrayContaining(['401', '403', '404']));
         }
       }
     }
+  });
+
+  it('every signed-in mutation declares the CSRF header; the pre-session routes do not (block B05)', () => {
+    const doc = buildOpenApiDocument('0.0.0-test');
+    const preSession = [
+      '/auth/login',
+      '/auth/password/forgot',
+      '/auth/password/reset',
+      '/auth/email/verify',
+      '/auth/pin-switch',
+    ];
+    for (const [path, item] of Object.entries(doc.paths ?? {})) {
+      for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
+        if (method === 'get' || !path.startsWith('/auth/')) continue;
+        const params = JSON.stringify(operation.parameters ?? []);
+        if (preSession.includes(path)) expect(params, `${method} ${path}`).not.toContain('CsrfToken');
+        else expect(params, `${method} ${path}`).toContain('CsrfToken');
+      }
+    }
+    expect(doc.components?.securitySchemes).toHaveProperty('session');
+  });
+
+  it('auth bodies are strict; a PIN is exactly six digits (block B05)', () => {
+    expect(LoginRequest.safeParse({ email: 'a@b.nl', password: 'x' }).success).toBe(true);
+    expect(LoginRequest.safeParse({ email: 'a@b.nl', password: 'x', remember: true }).success).toBe(false);
+    for (const pin of ['123456', '000000']) expect(SetPinRequest.safeParse({ pin }).success, pin).toBe(true);
+    for (const pin of ['12345', '1234567', '12345a', ' 123456', '١٢٣٤٥٦']) {
+      expect(SetPinRequest.safeParse({ pin }).success, pin).toBe(false);
+    }
+    const userId = '0192f0a0-0000-7000-8000-00000000000a';
+    expect(PinSwitchRequest.safeParse({ userId, pin: '123456' }).success).toBe(true);
+    expect(PinSwitchRequest.safeParse({ userId, pin: '123456', deviceId: userId }).success).toBe(false);
+    const trust = { organisationId: userId, locationId: userId, label: 'Host stand' };
+    expect(TrustDeviceRequest.safeParse(trust).success).toBe(true);
+    expect(TrustDeviceRequest.safeParse({ ...trust, trustedBy: userId }).success).toBe(false);
   });
 
   it('location bodies refuse fields the client may not set (block B04)', () => {

@@ -12,9 +12,20 @@ import { ReportingExceptionFilter } from './observability/reporting-exception.fi
 export function configureApp(app: INestApplication): INestApplication {
   const logger = app.get<Logger>(LOGGER);
   const reporter = app.get<ErrorReporter>(ERROR_REPORTER);
-  (app.getHttpAdapter().getInstance() as Express).disable('x-powered-by');
+  const express = app.getHttpAdapter().getInstance() as Express;
+  express.disable('x-powered-by');
+  // Behind a load balancer the client IP (rate limits per IP, block B05) comes
+  // from X-Forwarded-For only when TRUST_PROXY names the trusted hops.
+  const trustProxy = trustProxySetting(process.env.TRUST_PROXY);
+  if (trustProxy !== undefined) express.set('trust proxy', trustProxy);
   app.useLogger(new NestJsonLogger(logger));
   app.use(correlationMiddleware(logger));
   app.useGlobalFilters(new ReportingExceptionFilter(reporter, app.getHttpAdapter()));
   return app;
+}
+
+/** TRUST_PROXY: unset = no proxy; a number = hops; otherwise Express's list form ("loopback", CIDRs). */
+export function trustProxySetting(value: string | undefined): number | string | undefined {
+  if (value === undefined || value.trim() === '') return undefined;
+  return /^\d+$/.test(value.trim()) ? Number(value.trim()) : value.trim();
 }

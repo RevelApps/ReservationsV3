@@ -73,7 +73,9 @@ beforeAll(async () => {
     .useValue(new MemoryLocations())
     .overrideProvider(IdentityResolver)
     .useValue({
-      resolve: (req: Request) => Promise.resolve(req.header('x-user') ? { userId: req.header('x-user') } : null),
+      // A cookie-less test identity (no CSRF to forge), as test/support's resolver.
+      resolve: (req: Request) =>
+        Promise.resolve(req.header('x-user') ? { userId: req.header('x-user'), csrfExempt: true } : null),
     })
     .overrideProvider(PermissionChecker)
     .useValue({

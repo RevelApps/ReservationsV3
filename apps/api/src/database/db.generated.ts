@@ -23,6 +23,43 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AuditEvent {
+  action: string;
+  actor_id: string | null;
+  actor_type: string;
+  after_json: Json | null;
+  before_json: Json | null;
+  correlation_id: string | null;
+  entity_id: string | null;
+  entity_type: string | null;
+  id: Generated<string>;
+  location_id: string | null;
+  occurred_at: Timestamp;
+  organisation_id: string;
+  reason: string | null;
+  request_id: string | null;
+}
+
+export interface AuthAttempt {
+  id: Generated<string>;
+  ip: string | null;
+  kind: string;
+  occurred_at: Timestamp;
+  succeeded: boolean;
+  trusted_device_id: string | null;
+  user_id: string | null;
+}
+
+export interface EmailOutbox {
+  correlation_id: string | null;
+  created_at: Timestamp;
+  id: Generated<string>;
+  locale: string;
+  sent_at: Timestamp | null;
+  template: string;
+  user_id: string;
+}
+
 export interface Location {
   address_line: string | null;
   archived_at: Timestamp | null;
@@ -49,6 +86,16 @@ export interface Location {
   version: Generated<number>;
 }
 
+export interface OneTimeToken {
+  consumed_at: Timestamp | null;
+  created_at: Timestamp;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  purpose: string;
+  token_hash: Buffer;
+  user_id: string;
+}
+
 export interface Organisation {
   archived_at: Timestamp | null;
   country: string;
@@ -61,7 +108,106 @@ export interface Organisation {
   version: Generated<number>;
 }
 
+export interface PasswordCredential {
+  changed_at: Generated<Timestamp>;
+  password_hash: string;
+  user_id: string;
+}
+
+export interface PinFailure {
+  disabled_until_password_at: Timestamp | null;
+  failures: Generated<number>;
+  trusted_device_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
+export interface PlatformAuditEvent {
+  action: string;
+  actor_id: string | null;
+  actor_type: string;
+  after_json: Json | null;
+  correlation_id: string | null;
+  entity_id: string | null;
+  entity_type: string | null;
+  id: Generated<string>;
+  ip: string | null;
+  occurred_at: Timestamp;
+  reason: string | null;
+  request_id: string | null;
+}
+
+export interface Session {
+  absolute_expires_at: Timestamp;
+  active_location_id: string | null;
+  active_organisation_id: string | null;
+  auth_method: string;
+  created_at: Timestamp;
+  csrf_token_hash: Buffer;
+  id: Generated<string>;
+  idle_expires_at: Timestamp;
+  ip: string | null;
+  last_seen_at: Timestamp;
+  revoked_at: Timestamp | null;
+  revoked_reason: string | null;
+  rotated_from: string | null;
+  step_up_at: Timestamp | null;
+  token_hash: Buffer;
+  trusted_device_id: string | null;
+  user_agent: string | null;
+  user_id: string;
+}
+
+export interface StaffPin {
+  pin_hash: string;
+  set_at: Generated<Timestamp>;
+  user_id: string;
+}
+
+export interface TrustedDevice {
+  device_token_hash: Buffer;
+  id: Generated<string>;
+  label: string;
+  last_seen_at: Timestamp | null;
+  location_id: string;
+  organisation_id: string;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  trusted_at: Timestamp;
+  trusted_by: string;
+}
+
+export interface User {
+  created_at: Generated<Timestamp>;
+  email: string;
+  email_verified_at: Timestamp | null;
+  failed_login_count: Generated<number>;
+  id: Generated<string>;
+  last_login_at: Timestamp | null;
+  locale: Generated<string>;
+  /**
+   * Temporary locks since the last successful sign-in; each lock lasts longer (AUTHENTICATION.md § Rules).
+   */
+  lock_count: Generated<number>;
+  locked_until: Timestamp | null;
+  name: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface DB {
+  audit_event: AuditEvent;
+  auth_attempt: AuthAttempt;
+  email_outbox: EmailOutbox;
   location: Location;
+  one_time_token: OneTimeToken;
   organisation: Organisation;
+  password_credential: PasswordCredential;
+  pin_failure: PinFailure;
+  platform_audit_event: PlatformAuditEvent;
+  session: Session;
+  staff_pin: StaffPin;
+  trusted_device: TrustedDevice;
+  user_: User;
 }

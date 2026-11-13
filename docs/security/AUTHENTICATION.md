@@ -95,7 +95,7 @@ service (decisions B1, B15).
 4. A PIN works only on trusted devices of locations where the person has a
    membership.
 
-**PIN defaults** (register DR-18, to be confirmed before block B05 closes):
+**PIN defaults** (register DR-18, confirmed 2026-11-12):
 6 digits; 5 wrong PINs disable PIN switching for that person on that device
 until they sign in with their password; PIN attempts rate-limited per device
 and per person.
@@ -154,8 +154,30 @@ passwords, PINs, tokens or codes.
 ## Endpoints
 
 `POST /auth/login` · `POST /auth/logout` · `GET /auth/sessions` ·
-`DELETE /auth/sessions/{id}` · `POST /auth/password/forgot` ·
+`DELETE /auth/sessions/{id}` · `DELETE /auth/sessions` (all others) · `POST /auth/password/forgot` ·
 `POST /auth/password/reset` · `PUT /auth/password` · `PUT /auth/pin` ·
 `POST /auth/devices` · `DELETE /auth/devices/{id}` · `GET /auth/devices/{id}/staff` ·
 `POST /auth/pin-switch` · `POST /auth/step-up` · `POST /auth/email/verify` ·
 `GET /me`. Contracts: `../api/API-CONTRACT.md`; build: block B05.
+
+## As built in block B05
+
+- Module `apps/api/src/modules/identity/`; contracts
+  `packages/contracts/src/auth/auth.ts`. Cookies `__Host-guestit_session`
+  (HttpOnly, SameSite=Lax), `__Host-guestit_csrf` (readable; double submit)
+  and `__Host-guestit_device` (HttpOnly, SameSite=Strict, 400 days).
+- Argon2id at 19 MiB, 2 iterations, 1 lane (`@node-rs/argon2`); session, CSRF,
+  device and link tokens are 256 random bits stored as SHA-256 hashes. An
+  unknown address costs the same hashing work as a wrong password.
+- The access guard checks, in order: the route's rule, the device or session
+  cookie (401), the CSRF token on changes (403), a password session where
+  required and a step-up within 10 minutes for sensitive actions (403).
+- Limits and the choices this document left open: register DR-43. Emails
+  (lock notice, reset link) are queued in `email_outbox` and delivered from
+  block B07 (DR-40). PIN switching and device trust fail closed until block
+  B06 provides memberships and permissions (DR-39). Users exist only through
+  the seed and tests until invitations (DR-41).
+- Audit events go to `platform_audit_event` (sign-in, sign-out, sessions,
+  step-up, PIN set, password change and reset, email verification) or, with
+  an organisation, to `audit_event` (device trusted or untrusted, PIN switch,
+  PIN failed or locked).
