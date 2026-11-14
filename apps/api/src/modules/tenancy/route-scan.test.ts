@@ -41,7 +41,7 @@ async function routes(): Promise<Route[]> {
   return found;
 }
 
-describe('route scan (blocks B04–B12, B16)', () => {
+describe('route scan (blocks B04–B14, B16)', () => {
   it('finds the application routes', async () => {
     const all = (await routes()).map((r) => r.route).sort();
     expect(all).toEqual([
@@ -64,6 +64,8 @@ describe('route scan (blocks B04–B12, B16)', () => {
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
       'GET /orgs/:orgId/locations/:locationId',
+      'GET /orgs/:orgId/locations/:locationId/availability',
+      'GET /orgs/:orgId/locations/:locationId/availability/month',
       'GET /orgs/:orgId/locations/:locationId/capacity-settings',
       'GET /orgs/:orgId/locations/:locationId/floor',
       'GET /orgs/:orgId/locations/:locationId/operational-day',

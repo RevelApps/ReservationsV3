@@ -405,6 +405,8 @@ describe('visit status (RES-006; acceptance 6)', () => {
 describe('large-party requests (RES-014; acceptance 7)', () => {
   it('an online party above the online maximum is stored as a request with a zone and no table, and counts', async () => {
     const date = tuesday();
+    // Test dates lie months ahead: open the online horizon (block B14) so only RES-014 is under test.
+    await settings({ horizon_days: 730 });
     // Kamer: 8 seats, tables of 4. Twelve guests fit no table: the request skips that rule, not zone capacity.
     const big = await r.reservations
       .create(
@@ -436,7 +438,7 @@ describe('large-party requests (RES-014; acceptance 7)', () => {
       );
       expect(off.details).toEqual([{ field: 'partySize', code: 'maxpax' }]);
     } finally {
-      await settings({ online_max_party: 10, group_requests_enabled: true });
+      await settings({ online_max_party: 10, group_requests_enabled: true, horizon_days: 90 });
     }
   });
 

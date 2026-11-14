@@ -20,10 +20,12 @@ import {
   type World,
 } from '../constraints/constraint-engine';
 import { type LoadedWorld, loadWorld } from '../constraints/constraints.service';
+import { type BookingWindow, bookingWindowReasons } from '../services/booking-window';
 import { resolveArrival } from '../services/local-arrival';
 import { type ChannelKey, serviceAt, servicesOfDay, stayFor, wallClock } from '../services/service-rules';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import { loadReservationSettings } from '../reservations/reservation-records';
 import { loadCapacitySettings, loadLiveBookings, toRuleSettings } from './capacity-records';
 
 /** What to check: a table or combination, or a zone without a table (CAP-008). */
@@ -51,6 +53,8 @@ export interface CheckExtras {
   reservationId?: string;
   /** An online large-party request without a table (RES-014). */
   groupRequest?: boolean;
+  /** A new online booking or hold: the lead time and horizon apply (block B14; register DR-65). */
+  bookingWindow?: BookingWindow;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -101,7 +105,8 @@ export class CapacityService extends ScopedRepository {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       const request: CapacityRequest = { ...body, channel: body.channel ?? 'counter' };
-      const checked = await this.lockAndCheck(trx, scope, request, {});
+      const bookingWindow = request.channel === 'online' ? await loadReservationSettings(trx, location) : undefined;
+      const checked = await this.lockAndCheck(trx, scope, request, { bookingWindow });
       const settings = await loadCapacitySettings(trx, location);
       const now = this.clock.now();
       const expiresAt = new Date(now.getTime() + settings.holdMinutes * MINUTE);
@@ -195,6 +200,17 @@ export class CapacityService extends ScopedRepository {
     const { services, exceptions } = loaded.world;
     // ADR 0016: a non-existent or ambiguous wall-clock time is refused before anything else.
     const arrival = resolveArrival(request, loaded.timeZone, services, exceptions);
+    if (extra.bookingWindow) {
+      const reasons = bookingWindowReasons(
+        extra.bookingWindow,
+        this.clock.now(),
+        { date: request.date, startsAt: arrival.at },
+        loaded.timeZone,
+      );
+      if (reasons.length > 0) {
+        throw ApiError.validation(reasons.map((code) => ({ field: code === 'lead' ? 'time' : 'date', code })));
+      }
+    }
     const candidate: Candidate = {
       date: request.date,
       time: request.time,

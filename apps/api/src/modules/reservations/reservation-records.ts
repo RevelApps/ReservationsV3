@@ -153,6 +153,10 @@ export interface ReservationSettings {
   groupRequestsEnabled: boolean;
   noShowFeePerGuest: string | null;
   noShowFeeCurrency: string | null;
+  /** Online only: minimum minutes of notice before an arrival (block B14; register DR-65). */
+  leadMinutes: number;
+  /** Online only: days after the location's today that online booking is open (block B14; register DR-65). */
+  horizonDays: number;
 }
 
 export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
@@ -160,6 +164,8 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   groupRequestsEnabled: true,
   noShowFeePerGuest: null,
   noShowFeeCurrency: null,
+  leadMinutes: 60,
+  horizonDays: 90,
 };
 
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
@@ -174,6 +180,8 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     groupRequestsEnabled: row.group_requests_enabled,
     noShowFeePerGuest: row.no_show_fee_per_guest === null ? null : String(row.no_show_fee_per_guest),
     noShowFeeCurrency: row.no_show_fee_currency,
+    leadMinutes: row.lead_minutes,
+    horizonDays: row.horizon_days,
   };
 }
 

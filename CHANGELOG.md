@@ -6,6 +6,16 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B14 — availability: the bookable times of a date and the day status of
+  a month (bookable, closed, full, outside) per party size and channel, from
+  the same constraint engine the write path uses, with requests and live holds
+  counted as taken; large online parties see request times; stays shortened to
+  fit within the stay rules. Indicative by contract, never a confirmation.
+  A cache answers only while nothing that shapes capacity changed. The online
+  lead time and horizon are new reservation settings (defaults 60 minutes and
+  90 days), enforced online in availability and when a guest books. Month query
+  with 1,000 reservations p95 51.5 ms (budget 300), day query 22.9 ms (budget
+  200) (registers DR-65, DR-66).
 - Block B13 — the reservation domain: booking status (confirmed, request,
   cancelled, no-show) and visit status (expected, arrived, seated, done) as
   two axes with a strict status machine; changes with optimistic locking that

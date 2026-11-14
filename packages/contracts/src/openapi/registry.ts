@@ -21,6 +21,12 @@ import {
   TrustedDevice,
   VerifyEmailRequest,
 } from '../auth/auth.ts';
+import {
+  AvailabilityMonthQuery,
+  AvailabilityQuery,
+  DayAvailability,
+  MonthAvailability,
+} from '../availability/availability.ts';
 import { CapacitySettings, CreateHoldRequest, Hold, UpdateCapacitySettingsRequest } from '../capacity/capacity.ts';
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
@@ -240,6 +246,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerServices(registry);
   registerFloor(registry);
   registerCapacity(registry);
+  registerAvailability(registry);
   return registry;
 }
 
@@ -1276,5 +1283,54 @@ function registerCapacity(registry: OpenAPIRegistry): void {
       ...write,
       409: err('HOLD_CONSUMED: the hold already became a reservation'),
     },
+  });
+}
+
+/**
+ * Availability (block B14; CAP-006; decision T11; register DR-65). Indicative:
+ * computed from a snapshot, possibly cached, never a confirmation — the write
+ * path decides under the capacity lock.
+ */
+function registerAvailability(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ DayAvailability, MonthAvailability })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation or location outside the caller’s scope, or unknown (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/availability`,
+    operationId: 'getAvailability',
+    tags: ['availability'],
+    summary:
+      'INDICATIVE bookable times of one calendar date for a party and channel (reservation.read): the day status, ' +
+      'how the party books (book, request, too-large) and each time with the stay offered. Requests and live ' +
+      'holds count as taken; online the lead time and horizon apply. Never a confirmation: booking runs the full ' +
+      'check under the capacity lock and may answer 409 CAPACITY_CHANGED. No guest data.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: AvailabilityQuery },
+    responses: { 200: withRequestId('The availability of the date', 'DayAvailability'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/availability/month`,
+    operationId: 'getAvailabilityMonth',
+    tags: ['availability'],
+    summary:
+      'INDICATIVE day status (bookable, closed, full, outside) of every date of a month for a party and channel ' +
+      '(reservation.read), with the location’s today and, online, the last date within the horizon. No guest data.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: AvailabilityMonthQuery },
+    responses: { 200: withRequestId('The day status of the month', 'MonthAvailability'), ...read },
   });
 }

@@ -854,6 +854,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** INDICATIVE bookable times of one calendar date for a party and channel (reservation.read): the day status, how the party books (book, request, too-large) and each time with the stay offered. Requests and live holds count as taken; online the lead time and horizon apply. Never a confirmation: booking runs the full check under the capacity lock and may answer 409 CAPACITY_CHANGED. No guest data. */
+        get: operations["getAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/availability/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** INDICATIVE day status (bookable, closed, full, outside) of every date of a month for a party and channel (reservation.read), with the location’s today and, online, the last date within the horizon. No guest data. */
+        get: operations["getAvailabilityMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2413,6 +2447,56 @@ export interface components {
             channel: "online" | "counter";
             /** Format: date-time */
             expiresAt: string;
+        };
+        DayAvailability: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: date */
+            date: string;
+            partySize: number;
+            /** @enum {string} */
+            channel: "online" | "counter";
+            /** @enum {string} */
+            status: "bookable" | "closed" | "full" | "outside";
+            /** @enum {string} */
+            partyRoute: "book" | "request" | "too-large";
+            slots: {
+                time: string;
+                occurrence: ("first" | "second") | null;
+                /** Format: date-time */
+                startAt: string;
+                durationMinutes: number;
+                shortened: boolean;
+                /** @enum {string} */
+                route: "book" | "request";
+            }[];
+            /** @constant */
+            indicative: true;
+            /** Format: date-time */
+            computedAt: string;
+        };
+        MonthAvailability: {
+            /** Format: uuid */
+            locationId: string;
+            month: string;
+            partySize: number;
+            /** @enum {string} */
+            channel: "online" | "counter";
+            /** @enum {string} */
+            partyRoute: "book" | "request" | "too-large";
+            days: {
+                /** Format: date */
+                date: string;
+                /** @enum {string} */
+                status: "bookable" | "closed" | "full" | "outside";
+            }[];
+            /** Format: date */
+            today: string;
+            horizonEnd: string | null;
+            /** @constant */
+            indicative: true;
+            /** Format: date-time */
+            computedAt: string;
         };
     };
     responses: never;
@@ -7118,6 +7202,142 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED, with details; nonexistent-local-time; ambiguous-local-time (with options) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getAvailability: {
+        parameters: {
+            query: {
+                date: string;
+                pax: number;
+                channel: "online" | "counter";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The availability of the date */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayAvailability"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getAvailabilityMonth: {
+        parameters: {
+            query: {
+                month: string;
+                pax: number;
+                channel: "online" | "counter";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day status of the month */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthAvailability"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

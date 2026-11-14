@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AvailabilityMonthQuery,
+  AvailabilityQuery,
   CreateLocationRequest,
+  DayAvailability,
   ErrorEnvelope,
   HealthResponse,
   IanaTimeZone,
@@ -66,6 +69,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/guests/{guestId}/merge',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',
+      '/orgs/{orgId}/locations/{locationId}/availability',
+      '/orgs/{orgId}/locations/{locationId}/availability/month',
       '/orgs/{orgId}/locations/{locationId}/capacity-settings',
       '/orgs/{orgId}/locations/{locationId}/floor',
       '/orgs/{orgId}/locations/{locationId}/holds',
@@ -200,5 +205,31 @@ describe('contracts smoke', () => {
     expect(JobScope.safeParse({ organisationId: '0192f0a0-0000-7000-8000-00000000000a', all: true }).success).toBe(
       false,
     );
+  });
+
+  it('availability is indicative by contract; its queries are strict (block B14, acceptance 5)', () => {
+    expect(AvailabilityQuery.parse({ date: '2026-09-22', pax: '4', channel: 'online' })).toEqual({
+      date: '2026-09-22',
+      pax: 4,
+      channel: 'online',
+    });
+    expect(AvailabilityQuery.safeParse({ date: '2026-09-22', pax: '0', channel: 'online' }).success).toBe(false);
+    expect(AvailabilityQuery.safeParse({ date: '2026-09-22', pax: '2', channel: 'online', guest: 'x' }).success).toBe(
+      false,
+    );
+    expect(AvailabilityMonthQuery.safeParse({ month: '2026-13', pax: '2', channel: 'online' }).success).toBe(false);
+    const day = {
+      locationId: '0192f0a0-0000-7000-8000-00000000000a',
+      date: '2026-09-22',
+      partySize: 2,
+      channel: 'online',
+      status: 'bookable',
+      partyRoute: 'book',
+      slots: [],
+      indicative: true,
+      computedAt: '2026-09-20T10:00:00.000Z',
+    };
+    expect(DayAvailability.safeParse(day).success).toBe(true);
+    expect(DayAvailability.safeParse({ ...day, indicative: false }).success).toBe(false);
   });
 });
