@@ -1,0 +1,210 @@
+import type { AvailabilitySlot, DayStatus, PartyRoute } from '@guestit/contracts';
+import { addDays, boundaryInstant, localDateAt, resolveLocal, timeOf } from '@guestit/backend';
+import { type Candidate, feasibleSet, validateZone, type World } from '../constraints/constraint-engine';
+import { type BookingWindow, bookingWindowReasons, horizonEnd } from '../services/booking-window';
+import {
+  type ChannelKey,
+  type DateException,
+  servicesOfDay,
+  type StaySettings,
+  stayRule,
+  type WeekService,
+} from '../services/service-rules';
+
+/**
+ * Availability (block B14; CAP-006; decision T11; register DR-65; prototype
+ * `gTimes`, `gDagStatus`, `aankomstMinuten`, `stayFit`). Pure functions over
+ * the same world the capacity check uses: no rule is repeated here. A time is
+ * bookable when the one constraint engine finds a seat for it with every live
+ * booking — reservations, requests, live holds — counted. INDICATIVE: the
+ * write path re-checks everything under the capacity lock.
+ */
+
+export interface AvailabilitySettings extends BookingWindow {
+  onlineMaxParty: number;
+  groupRequestsEnabled: boolean;
+}
+
+export interface AvailabilityInput {
+  /** The world with `capacity` and every live booking of the range read. */
+  world: World;
+  stay: StaySettings;
+  timeZone: string;
+  now: Date;
+  channel: ChannelKey;
+  partySize: number;
+  settings: AvailabilitySettings;
+  /** The step of the offered times: the location's arrival slot (register DR-65). */
+  slotMinutes: number;
+}
+
+/** How the party books: online above the maximum it is a request, or nothing when requests are off (RES-014). */
+export function partyRoute(input: Pick<AvailabilityInput, 'channel' | 'partySize' | 'settings'>): PartyRoute {
+  if (input.channel !== 'online' || input.partySize <= input.settings.onlineMaxParty) return 'book';
+  return input.settings.groupRequestsEnabled ? 'request' : 'too-large';
+}
+
+/**
+ * The arrival times a channel may book on one calendar date, ascending: each
+ * open channel window of the date's services and of the previous day's
+ * services past midnight, from its first arrival in steps (prototype
+ * `aankomstMinuten`).
+ */
+export function arrivalTimes(
+  date: string,
+  services: WeekService[],
+  exceptions: DateException[],
+  channel: ChannelKey,
+  step: number,
+): string[] {
+  const minutes = new Set<number>();
+  for (const [serviceDay, offset] of [
+    [addDays(date, -1), -1440],
+    [date, 0],
+  ] as const) {
+    for (const day of servicesOfDay(serviceDay, services, exceptions)) {
+      const window = day.windows[channel];
+      if (!window.open || window.from === null || window.to === null) continue;
+      for (let at = window.from; at <= window.to; at += step) {
+        const minute = at + offset;
+        if (minute >= 0 && minute < 1440) minutes.add(minute);
+      }
+    }
+  }
+  return [...minutes].sort((a, b) => a - b).map(timeOf);
+}
+
+/**
+ * Only the bookings, occupancies and blocks around one date: the same range
+ * the capacity check reads under its lock (two days before to three after).
+ */
+export function worldAround(world: World, date: string, timeZone: string): World {
+  const from = boundaryInstant(addDays(date, -2), '00:00', timeZone).getTime();
+  const to = boundaryInstant(addDays(date, 3), '00:00', timeZone).getTime();
+  const within = (start: Date) => start.getTime() >= from && start.getTime() < to;
+  return {
+    ...world,
+    occupancies: world.occupancies.filter((occupancy) => within(occupancy.startsAt)),
+    blocks: world.blocks.filter((block) => block.endsAt.getTime() > from && block.startsAt.getTime() < to),
+    capacity: world.capacity && {
+      settings: world.capacity.settings,
+      bookings: world.capacity.bookings.filter((booking) => within(booking.startsAt)),
+    },
+  };
+}
+
+/** Before the location's today, or (online) after the horizon. */
+export function isOutside(input: AvailabilityInput, date: string): boolean {
+  if (date < localDateAt(input.now, input.timeZone)) return true;
+  return input.channel === 'online' && date > horizonEnd(input.settings, input.now, input.timeZone);
+}
+
+/**
+ * The bookable times of one calendar date. `first` stops at the first one
+ * (the month view only needs to know there is one). The world must be the
+ * one around the date (`worldAround`).
+ */
+export function daySlots(
+  input: AvailabilityInput,
+  date: string,
+  options: { first?: boolean } = {},
+): AvailabilitySlot[] {
+  const route = partyRoute(input);
+  if (route === 'too-large' || isOutside(input, date)) return [];
+  const { world } = input;
+  const slots: AvailabilitySlot[] = [];
+  for (const time of arrivalTimes(date, world.services, world.exceptions, input.channel, input.slotMinutes)) {
+    for (const reading of readings(date, time, input.timeZone)) {
+      if (input.channel === 'online') {
+        const reasons = bookingWindowReasons(input.settings, input.now, { date, startsAt: reading.at }, input.timeZone);
+        if (reasons.length > 0) continue;
+      }
+      const slot =
+        route === 'request' ? requestSlot(input, date, time, reading) : tableSlot(input, date, time, reading);
+      if (!slot) continue;
+      slots.push(slot);
+      if (options.first) return slots;
+    }
+  }
+  return slots;
+}
+
+/** The day status (prototype `gDagStatus`): outside, closed, full or bookable. */
+export function dayStatus(input: AvailabilityInput, date: string): DayStatus {
+  if (isOutside(input, date)) return 'outside';
+  const { world } = input;
+  if (arrivalTimes(date, world.services, world.exceptions, input.channel, input.slotMinutes).length === 0) {
+    return 'closed';
+  }
+  return daySlots(input, date, { first: true }).length > 0 ? 'bookable' : 'full';
+}
+
+// ---- internals ----
+
+interface Reading {
+  at: Date;
+  occurrence: 'first' | 'second' | null;
+}
+
+/** The instants of a wall-clock time: none in the spring gap, two in the autumn repeat (ADR 0016). */
+function readings(date: string, time: string, timeZone: string): Reading[] {
+  const resolution = resolveLocal(date, time, timeZone);
+  if (resolution.kind === 'nonexistent') return [];
+  if (resolution.kind === 'ok') return [{ at: resolution.instant, occurrence: null }];
+  return resolution.options.map((option) => ({ at: option.instant, occurrence: option.occurrence }));
+}
+
+function candidateAt(input: AvailabilityInput, date: string, time: string, at: Date, minutes: number): Candidate {
+  return {
+    date,
+    time,
+    startsAt: at,
+    durationMinutes: minutes,
+    partySize: input.partySize,
+    channel: input.channel,
+    requiredAttributes: [],
+  };
+}
+
+/**
+ * A time with a table: the longest stay the rules allow, shortened down to
+ * their minimum when that is what fits (prototype `stayFit`), with at least
+ * one valid seat the system would propose (not an excluded table; DR-58).
+ */
+function tableSlot(input: AvailabilityInput, date: string, time: string, reading: Reading): AvailabilitySlot | null {
+  const rule = stayRule(input.stay, input.partySize, date, time);
+  for (let minutes = rule.maxMinutes; minutes >= rule.minMinutes; minutes -= input.slotMinutes) {
+    const set = feasibleSet(input.world, candidateAt(input, date, time, reading.at, minutes));
+    // The service limit and arrival pacing do not depend on the stay: no shorter stay helps.
+    if (set.candidateReasons.length > 0) return null;
+    if (set.feasible.some((seat) => !seat.warnings.includes('excluded'))) {
+      return slotOf(time, reading, minutes, minutes < rule.maxMinutes, 'book');
+    }
+  }
+  return null;
+}
+
+/** A large-party request (RES-014): no table, but a zone open for the channel with room for it. */
+function requestSlot(input: AvailabilityInput, date: string, time: string, reading: Reading): AvailabilitySlot | null {
+  const minutes = stayRule(input.stay, input.partySize, date, time).maxMinutes;
+  const candidate = { ...candidateAt(input, date, time, reading.at, minutes), groupRequest: true };
+  const fits = input.world.zones.some((zone) => validateZone(input.world, candidate, zone.id).ok);
+  return fits ? slotOf(time, reading, minutes, false, 'request') : null;
+}
+
+function slotOf(
+  time: string,
+  reading: Reading,
+  minutes: number,
+  shortened: boolean,
+  route: 'book' | 'request',
+): AvailabilitySlot {
+  return {
+    time,
+    occurrence: reading.occurrence,
+    startAt: reading.at.toISOString(),
+    durationMinutes: minutes,
+    shortened,
+    route,
+  };
+}

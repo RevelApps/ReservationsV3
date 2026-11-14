@@ -118,10 +118,25 @@ export function candidateOf(loaded: LoadedWorld, request: SeatingRequest): Candi
 }
 
 /** Reads the engine's input inside the caller's transaction (the capacity service reads it under its lock). */
-export async function loadWorld(
+export function loadWorld(
   trx: Transaction<DB>,
   scope: TenantContext,
   date: string,
+  occupancies: Occupancy[],
+): Promise<LoadedWorld> {
+  return loadWorldRange(trx, scope, date, date, occupancies);
+}
+
+/**
+ * The engine's input for the local dates first…last, the evening before and
+ * the night after included (block B14: the availability of a whole month is
+ * read once).
+ */
+export async function loadWorldRange(
+  trx: Transaction<DB>,
+  scope: TenantContext,
+  first: string,
+  last: string,
   occupancies: Occupancy[],
 ): Promise<LoadedWorld> {
   if (!scope.locationId) throw new Error('constraints need a location scope');
@@ -140,11 +155,11 @@ export async function loadWorld(
     loadTables(trx, locationId, { includeArchived: true }),
     loadCombinations(trx, locationId, { includeArchived: true }),
     loadBlocks(trx, locationId, timeZone, {
-      from: boundaryInstant(addDays(date, -1), '00:00', timeZone),
-      to: boundaryInstant(addDays(date, 2), '00:00', timeZone),
+      from: boundaryInstant(addDays(first, -1), '00:00', timeZone),
+      to: boundaryInstant(addDays(last, 2), '00:00', timeZone),
     }),
     loadServices(trx, locationId, { includeArchived: true }),
-    loadExceptions(trx, locationId, { from: addDays(date, -1), to: addDays(date, 1), includeArchived: false }),
+    loadExceptions(trx, locationId, { from: addDays(first, -1), to: addDays(last, 1), includeArchived: false }),
     loadSettings(trx, locationId),
   ]);
   return {

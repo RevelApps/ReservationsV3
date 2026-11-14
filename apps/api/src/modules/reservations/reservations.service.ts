@@ -160,6 +160,7 @@ export class ReservationsService extends ScopedRepository {
         holdId: input.holdId,
         overrides: input.override?.codes,
         groupRequest,
+        bookingWindow: input.channel === 'online' ? settings : undefined,
       });
     } catch (error) {
       // The same request committed while this one waited for the capacity lock: it is that reservation.

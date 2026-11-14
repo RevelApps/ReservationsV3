@@ -392,9 +392,13 @@ do not overlap. A window wins over the fixed slot.
 One row per location (absent = defaults): `online_max_party` (1–1000, default
 10), `group_requests_enabled` (default true: an online party above the maximum
 arrives as a request, RES-014), `no_show_fee_per_guest` and
-`no_show_fee_currency` (both null = no fee; RES-005), `version`, `created_at`,
-`updated_at`. Read by the reservation domain; block B22 adds the route and the
-screen. The application role cannot delete it.
+`no_show_fee_currency` (both null = no fee; RES-005), `lead_minutes` (0–10080,
+default 60) and `horizon_days` (0–730, default 90) — the online booking window,
+added in block B14 (register DR-65): online only, staff at the counter are not
+limited — `version`, `created_at`, `updated_at`. Read by the reservation domain
+and the availability service; block B22 adds the route and the screen. The
+application role cannot delete it. Block B14 also adds the read index
+`reservation (location_id, updated_at)`.
 
 ### CapacityHold (T11; block B12)
 Fields: `id`, `organisation_id`, `location_id`, `business_date`, `service_id`,

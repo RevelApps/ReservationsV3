@@ -9,6 +9,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { MembershipsModule } from './modules/authorization/memberships.module';
+import { AvailabilityModule } from './modules/availability/availability.module';
 import { CapacityModule } from './modules/capacity/capacity.module';
 import { ReservationsModule } from './modules/reservations/reservations.module';
 import { ConstraintsModule } from './modules/constraints/constraints.module';
@@ -34,6 +35,7 @@ import { ServicesModule } from './modules/services/services.module';
     ConstraintsModule,
     CapacityModule,
     ReservationsModule,
+    AvailabilityModule,
   ],
 })
 export class AppModule {}

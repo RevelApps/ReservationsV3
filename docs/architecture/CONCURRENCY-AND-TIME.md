@@ -84,6 +84,17 @@ business date and ADR 0016 for storage and DST (decision T10):
   explicit choice of occurrence.
 - Opening hours and booking windows are always local time.
 
+## Availability is indicative (T11; block B14)
+
+Availability reads the same world the capacity check reads and runs the same
+constraint engine, but without the capacity lock, and may answer from an
+in-process cache. A cached answer is used only while the location's
+fingerprint is unchanged: row counts and the sum of the row versions of every
+table that shapes capacity (a sum does not depend on the order transactions
+commit in, unlike a timestamp), the live holds at that moment, and the minute
+(the online lead time moves with the clock). Nothing is ever confirmed from
+availability: holds and reservations re-check under the lock.
+
 ## Holds (T11)
 
 The server is the only authority for bookable offers. When capacity must be

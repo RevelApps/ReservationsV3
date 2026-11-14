@@ -1,5 +1,6 @@
 export * from './audit/audit.ts';
 export * from './auth/auth.ts';
+export * from './availability/availability.ts';
 export * from './authorization/permissions.ts';
 export * from './authorization/authorization.ts';
 export * from './common/error.ts';

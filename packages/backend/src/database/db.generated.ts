@@ -3,10 +3,11 @@
  * Please do not edit it manually.
  */
 
-import type { ColumnType } from 'kysely';
+import type { ColumnType } from "kysely";
 
-export type Generated<T> =
-  T extends ColumnType<infer S, infer I, infer U> ? ColumnType<S, I | undefined, U> : ColumnType<T, T | undefined, T>;
+export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S, I | undefined, U>
+  : ColumnType<T, T | undefined, T>;
 
 export type Json = JsonValue;
 
@@ -246,6 +247,14 @@ export interface LocationCapacitySettings {
 export interface LocationReservationSettings {
   created_at: Generated<Timestamp>;
   group_requests_enabled: Generated<boolean>;
+  /**
+   * Online only: how many days after the location's today online booking is open (prototype rules.horizon; register DR-65).
+   */
+  horizon_days: Generated<number>;
+  /**
+   * Online only: the minimum minutes between now and the arrival (prototype rules.leadMin; register DR-65).
+   */
+  lead_minutes: Generated<number>;
   location_id: string;
   no_show_fee_currency: string | null;
   no_show_fee_per_guest: Numeric | null;
