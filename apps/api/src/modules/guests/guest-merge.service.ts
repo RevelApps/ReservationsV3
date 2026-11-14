@@ -156,6 +156,16 @@ export class GuestMergeService extends ScopedRepository {
         }
       }
 
+      // Register DR-64: the merged guest's reservations follow the survivor; only the link changes.
+      const moved = await trx
+        .updateTable('reservation')
+        .set((eb) => ({ guest_id: targetId, version: eb('version', '+', 1) }))
+        .where('organisation_id', '=', scope.organisationId)
+        .where('guest_id', '=', source.id)
+        .returning('id')
+        .execute();
+      const movedIds = moved.map((row) => row.id);
+
       const record = await trx
         .insertInto('guest_merge')
         .values({
@@ -165,6 +175,7 @@ export class GuestMergeService extends ScopedRepository {
           merged_by: ctx.userId,
           merged_at: now,
           target_version_after: survivor.version,
+          moved_reservation_ids: movedIds,
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -183,7 +194,7 @@ export class GuestMergeService extends ScopedRepository {
           entityType: 'guest_merge',
           entityId: record.id,
           before: before as unknown as Record<string, unknown>,
-          after: after as unknown as Record<string, unknown>,
+          after: { ...(after as unknown as Record<string, unknown>), movedReservations: movedIds.length },
           reason: body.reason,
         },
         now,
@@ -251,6 +262,19 @@ export class GuestMergeService extends ScopedRepository {
         }
       }
       const restoredSource = await this.restoreProfile(trx, scope.organisationId, before.source);
+      // Exactly the reservations this merge moved go back, when they still point at the survivor (DR-64).
+      let movedBack = 0;
+      if (merge.moved_reservation_ids.length > 0) {
+        const back = await trx
+          .updateTable('reservation')
+          .set((eb) => ({ guest_id: source.id, version: eb('version', '+', 1) }))
+          .where('organisation_id', '=', scope.organisationId)
+          .where('id', 'in', merge.moved_reservation_ids)
+          .where('guest_id', '=', target.id)
+          .returning('id')
+          .execute();
+        movedBack = back.length;
+      }
 
       const now = this.clock.now();
       await trx
@@ -268,7 +292,7 @@ export class GuestMergeService extends ScopedRepository {
           action: 'guest.merge_undone',
           entityType: 'guest_merge',
           entityId: mergeId,
-          after: { targetGuestId: target.id, sourceGuestId: source.id },
+          after: { targetGuestId: target.id, sourceGuestId: source.id, movedReservationsBack: movedBack },
           reason,
         },
         now,

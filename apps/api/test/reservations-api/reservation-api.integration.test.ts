@@ -1,0 +1,377 @@
+import type { INestApplication } from '@nestjs/common';
+import { IDEMPOTENT_REPLAYED_HEADER, Reservation, ReservationList, ReservationResult } from '@guestit/contracts';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createStaff, errorOf } from '../support/auth-client';
+import { grant, idempotency, signIn } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+
+// Block B15 against a real database with the production wiring: the staff
+// reservation routes — create (with guest matching), read, list, change,
+// cancel, visit — idempotency (acceptance 2), the stale version (acceptance
+// 3), capacity conflicts as 409, permissions and scope checked by the API
+// (acceptance 7), and a guest merge re-pointing reservations (register DR-64).
+//
+// The restaurant (capacity-setup.ts): dinner 17:00–22:00 every day; Kamer K1,
+// K2 (4 seats each); Serre S1, S2 (2 each) and S1+S2 (4); Europe/Amsterdam.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: Restaurant;
+const clock = new FakeClock(new Date('2026-09-20T10:00:00.000Z')); // Sunday 20 September
+const DATE = '2026-09-24'; // Thursday
+
+const table = (id: string) => ({ type: 'table', id });
+const body = (extra: Record<string, unknown> = {}) => ({
+  date: DATE,
+  time: '19:00',
+  partySize: 2,
+  channel: 'counter',
+  seat: table(r.s1.id),
+  ...extra,
+});
+
+async function create(extra: Record<string, unknown> = {}, headers = idempotency()) {
+  return r.admin.send('post', r.path('/reservations'), body(extra), { headers });
+}
+
+async function count(sql: string, params: unknown[]): Promise<number> {
+  const { rows } = await owner.query<{ n: string }>(sql, params);
+  return Number(rows[0]!.n);
+}
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  r = await restaurant(app, 'res-api-a');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+}, 180_000);
+
+afterAll(async () => {
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('create and guest matching', () => {
+  it('creates a reservation at a table; a new contact gets a guest profile', async () => {
+    const res = await create({ guest: { name: 'Anna Jansen', email: 'anna@example.nl', phone: '06 12345678' } });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const result = ReservationResult.parse(res.body);
+    expect(result.reservation).toMatchObject({
+      date: DATE,
+      time: '19:00',
+      businessDate: DATE,
+      seatId: r.s1.id,
+      zoneId: r.serre.id,
+      bookingStatus: 'confirmed',
+      visitStatus: 'expected',
+      channel: 'counter',
+      source: 'manual',
+      version: 1,
+      guest: { name: 'Anna Jansen', email: 'anna@example.nl', phone: '+31612345678' },
+    });
+    expect(result.guestLink).toBe('created');
+    expect(result.reservation.guestId).not.toBeNull();
+    await r.admin.send('post', r.path(`/reservations/${result.reservation.id}/cancel`), {}, { headers: idempotency() });
+  });
+
+  it('the same email or phone links to that guest; never the name', async () => {
+    const first = ReservationResult.parse(
+      (await create({ seat: table(r.s2.id), guest: { name: 'Bob', email: 'bob@example.nl' } })).body,
+    );
+    const again = await create({ seat: table(r.k1.id), guest: { name: 'Robert', email: 'BOB@Example.NL' } });
+    expect(again.status).toBe(201);
+    const second = ReservationResult.parse(again.body);
+    expect(second.guestLink).toBe('matched');
+    expect(second.reservation.guestId).toBe(first.reservation.guestId);
+    const namesake = ReservationResult.parse(
+      (await create({ seat: table(r.k2.id), guest: { name: 'Bob', email: 'other-bob@example.nl' } })).body,
+    );
+    expect(namesake.reservation.guestId).not.toBe(first.reservation.guestId);
+    for (const id of [first, second, namesake].map((x) => x.reservation.id)) {
+      await r.admin.send('post', r.path(`/reservations/${id}/cancel`), {}, { headers: idempotency() });
+    }
+  });
+
+  it('conflicting evidence (email of one guest, phone of another) is left unlinked with the contact kept', async () => {
+    const a = ReservationResult.parse(
+      (await create({ seat: table(r.s1.id), guest: { name: 'Cas', email: 'cas@example.nl' } })).body,
+    );
+    const b = ReservationResult.parse(
+      (await create({ seat: table(r.s2.id), guest: { name: 'Dirk', phone: '0687654321' } })).body,
+    );
+    const res = await create({
+      seat: table(r.k1.id),
+      guest: { name: 'Cas?', email: 'cas@example.nl', phone: '0687654321' },
+    });
+    expect(res.status).toBe(201);
+    const mixed = ReservationResult.parse(res.body);
+    expect(mixed.guestLink).toBe('unlinked');
+    expect(mixed.reservation.guestId).toBeNull();
+    expect(mixed.reservation.guest).toEqual({ name: 'Cas?', email: 'cas@example.nl', phone: '+31687654321' });
+    for (const id of [a, b, mixed].map((x) => x.reservation.id)) {
+      await r.admin.send('post', r.path(`/reservations/${id}/cancel`), {}, { headers: idempotency() });
+    }
+  });
+
+  it('a zone without a table, a note and tags; an invalid phone is refused', async () => {
+    const res = await create({ seat: { type: 'zone', id: r.kamer.id }, note: 'Window please', tags: ['vip', 'vip'] });
+    expect(res.status).toBe(201);
+    const made = ReservationResult.parse(res.body).reservation;
+    expect(made).toMatchObject({ seatId: null, zoneId: r.kamer.id, note: 'Window please', tags: ['vip'], guest: null });
+    const bad = await create({ guest: { name: 'X', phone: '12345678' } });
+    expect(bad.status).toBe(422);
+    expect(errorOf(bad).details).toEqual([{ field: 'guest.phone', code: 'invalid_phone' }]);
+    await r.admin.send('post', r.path(`/reservations/${made.id}/cancel`), {}, { headers: idempotency() });
+  });
+
+  it('refuses fields the client may not set (mass assignment) and offers before FEAT-007', async () => {
+    for (const extra of [
+      { id: r.k1.id },
+      { version: 2 },
+      { organisationId: r.scope.organisationId },
+      { visitStatus: 'seated' },
+      { offerId: r.k1.id },
+    ]) {
+      const res = await create(extra);
+      expect(res.status, JSON.stringify(extra)).toBe(422);
+    }
+  });
+
+  it('a capacity refusal that depends on other bookings is 409 CAPACITY_CHANGED; one on the request is 422', async () => {
+    const first = ReservationResult.parse((await create({ seat: table(r.k1.id), time: '20:00' })).body);
+    const taken = await create({ seat: table(r.k1.id), time: '20:30' });
+    expect(taken.status).toBe(409);
+    expect(errorOf(taken)).toMatchObject({ code: 'CAPACITY_CHANGED', details: [{ field: 'seatId', code: 'overlap' }] });
+    const tooMany = await create({ seat: table(r.s1.id), partySize: 4 });
+    expect(tooMany.status).toBe(422);
+    expect(errorOf(tooMany).details).toContainEqual({ field: 'seatId', code: 'too-small' });
+    await r.admin.send('post', r.path(`/reservations/${first.reservation.id}/cancel`), {}, { headers: idempotency() });
+  });
+});
+
+describe('idempotency (acceptance 2)', () => {
+  it('the same key returns the same answer without a second reservation; another body is IDEMPOTENCY_MISMATCH', async () => {
+    const headers = idempotency();
+    const before = await count('SELECT count(*) AS n FROM reservation WHERE location_id = $1', [r.scope.locationId]);
+    const first = await create({ seat: table(r.k2.id), time: '18:00' }, headers);
+    expect(first.status).toBe(201);
+    const again = await create({ seat: table(r.k2.id), time: '18:00' }, headers);
+    expect(again.status).toBe(201);
+    expect(again.body).toEqual(first.body);
+    expect(again.headers[IDEMPOTENT_REPLAYED_HEADER.toLowerCase()]).toBe('true');
+    expect(await count('SELECT count(*) AS n FROM reservation WHERE location_id = $1', [r.scope.locationId])).toBe(
+      before + 1,
+    );
+    const other = await create({ seat: table(r.k2.id), time: '18:15' }, headers);
+    expect(other.status).toBe(409);
+    expect(errorOf(other).code).toBe('IDEMPOTENCY_MISMATCH');
+    // A refusal is not stored: the same key may try again once the reason is gone.
+    const refusedKey = idempotency();
+    const refused = await create({ seat: table(r.k2.id), time: '18:30' }, refusedKey);
+    expect(refused.status).toBe(409);
+    await r.admin.send(
+      'post',
+      r.path(`/reservations/${ReservationResult.parse(first.body).reservation.id}/cancel`),
+      {},
+      {
+        headers: idempotency(),
+      },
+    );
+    const retried = await create({ seat: table(r.k2.id), time: '18:30' }, refusedKey);
+    expect(retried.status).toBe(201);
+    await r.admin.send(
+      'post',
+      r.path(`/reservations/${ReservationResult.parse(retried.body).reservation.id}/cancel`),
+      {},
+      {
+        headers: idempotency(),
+      },
+    );
+  });
+
+  it('a mutation without an Idempotency-Key is refused', async () => {
+    const res = await r.admin.send('post', r.path('/reservations'), body());
+    expect(res.status).toBe(400);
+    expect(errorOf(res).code).toBe('IDEMPOTENCY_KEY_REQUIRED');
+  });
+});
+
+describe('read, list and change', () => {
+  let made: Reservation;
+
+  beforeAll(async () => {
+    made = ReservationResult.parse(
+      (await create({ seat: table(r.k1.id), time: '17:30', guest: { name: 'Eva de Vries', email: 'eva@example.nl' } }))
+        .body,
+    ).reservation;
+  });
+
+  it('reads one reservation; an unknown or malformed id is 404', async () => {
+    const res = await r.admin.send('get', r.path(`/reservations/${made.id}`));
+    expect(res.status).toBe(200);
+    expect(Reservation.parse(res.body)).toEqual(made);
+    expect((await r.admin.send('get', r.path('/reservations/0192f0a0-0000-7000-8000-00000000ffff'))).status).toBe(404);
+    expect((await r.admin.send('get', r.path('/reservations/nope'))).status).toBe(404);
+  });
+
+  it('lists a business date with filters', async () => {
+    const zoneOnly = ReservationResult.parse(
+      (await create({ seat: { type: 'zone', id: r.serre.id }, time: '21:00' })).body,
+    ).reservation;
+    const list = async (query: string) =>
+      ReservationList.parse((await r.admin.send('get', r.path(`/reservations?businessDate=${DATE}${query}`))).body)
+        .items;
+    const ids = (items: Reservation[]) => items.map((item) => item.id);
+    expect(ids(await list(''))).toEqual(expect.arrayContaining([made.id, zoneOnly.id]));
+    expect(ids(await list('&q=eva'))).toEqual([made.id]);
+    expect(ids(await list('&q=EVA@exam'))).toEqual([made.id]);
+    expect(ids(await list('&unassigned=true'))).toEqual([zoneOnly.id]);
+    expect(ids(await list(`&zone=${r.serre.id}&status=confirmed`))).toEqual([zoneOnly.id]);
+    expect(ids(await list('&status=no_show'))).toEqual([]);
+    const missingDate = await r.admin.send('get', r.path('/reservations'));
+    expect(missingDate.status).toBe(422);
+    await r.admin.send('post', r.path(`/reservations/${zoneOnly.id}/cancel`), {}, { headers: idempotency() });
+  });
+
+  it('PATCH with a stale version is 409 STALE_VERSION and changes nothing (acceptance 3)', async () => {
+    const res = await r.admin.send(
+      'patch',
+      r.path(`/reservations/${made.id}`),
+      { version: made.version + 5, patch: { time: '18:00', note: 'changed' } },
+      { headers: idempotency() },
+    );
+    expect(res.status).toBe(409);
+    expect(errorOf(res).code).toBe('STALE_VERSION');
+    const now = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${made.id}`))).body);
+    expect(now).toEqual(made);
+  });
+
+  it('PATCH changes, raises the version, and a refused change leaves the reservation intact', async () => {
+    const res = await r.admin.send(
+      'patch',
+      r.path(`/reservations/${made.id}`),
+      { version: made.version, patch: { time: '17:45', note: 'Birthday', partySize: 3 } },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const changed = ReservationResult.parse(res.body).reservation;
+    expect(changed).toMatchObject({ time: '17:45', note: 'Birthday', partySize: 3, version: made.version + 1 });
+    const refused = await r.admin.send(
+      'patch',
+      r.path(`/reservations/${made.id}`),
+      { version: changed.version, patch: { partySize: 6 } },
+      { headers: idempotency() },
+    );
+    expect(refused.status).toBe(422);
+    expect(Reservation.parse((await r.admin.send('get', r.path(`/reservations/${made.id}`))).body)).toEqual(changed);
+    made = changed;
+  });
+
+  it('visit status: arrived, then seated', async () => {
+    for (const visitStatus of ['arrived', 'seated'] as const) {
+      const res = await r.admin.send(
+        'post',
+        r.path(`/reservations/${made.id}/visit`),
+        { visitStatus },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(Reservation.parse(res.body).visitStatus).toBe(visitStatus);
+    }
+    const back = await r.admin.send(
+      'post',
+      r.path(`/reservations/${made.id}/visit`),
+      { visitStatus: 'expected' },
+      { headers: idempotency() },
+    );
+    expect(back.status).toBe(200);
+    made = Reservation.parse(back.body);
+  });
+
+  it('cancelling twice is one cancellation with one audit record', async () => {
+    for (let i = 0; i < 2; i += 1) {
+      const res = await r.admin.send('post', r.path(`/reservations/${made.id}/cancel`), {}, { headers: idempotency() });
+      expect(res.status).toBe(200);
+      expect(Reservation.parse(res.body).bookingStatus).toBe('cancelled');
+    }
+    expect(
+      await count("SELECT count(*) AS n FROM audit_event WHERE entity_id = $1 AND action = 'reservation.cancel'", [
+        made.id,
+      ]),
+    ).toBe(1);
+  });
+});
+
+describe('permissions and scope are the API’s (acceptance 7)', () => {
+  it('floor staff may set the visit status, not create; out of scope is 404', async () => {
+    const made = ReservationResult.parse((await create({ seat: table(r.k2.id), time: '20:00' })).body).reservation;
+    const user = await createStaff(app);
+    await grant(app, user.id, r.scope, 'floor_staff');
+    const floor = await signIn(app, user.email);
+    const refused = await floor.send('post', r.path('/reservations'), body({ time: '21:00' }), {
+      headers: idempotency(),
+    });
+    expect(refused.status).toBe(403);
+    const visit = await floor.send(
+      'post',
+      r.path(`/reservations/${made.id}/visit`),
+      { visitStatus: 'arrived' },
+      { headers: idempotency() },
+    );
+    expect(visit.status).toBe(200);
+    const other = await restaurant(app, 'res-api-b');
+    const foreign = await other.admin.send('get', other.path(`/reservations/${made.id}`));
+    expect(foreign.status).toBe(404);
+    const elsewhere = await r.admin.send(
+      'get',
+      `/orgs/${other.scope.organisationId}/locations/${other.scope.locationId}/reservations/${made.id}`,
+    );
+    expect(elsewhere.status).toBe(404);
+  });
+});
+
+describe('guest merge re-points reservations (register DR-64)', () => {
+  it('the merged guest’s reservations follow the survivor; the undo moves exactly those back', async () => {
+    const a = ReservationResult.parse(
+      (await create({ seat: table(r.s1.id), time: '21:30', guest: { name: 'Fien', email: 'fien@example.nl' } })).body,
+    ).reservation;
+    const b = ReservationResult.parse(
+      (await create({ seat: table(r.s2.id), time: '21:30', guest: { name: 'Fien B', email: 'fien.b@example.nl' } }))
+        .body,
+    ).reservation;
+    const guest = async (id: string) =>
+      (await r.admin.send('get', `/orgs/${r.scope.organisationId}/guests/${id}`)).body as { version: number };
+    const merged = await r.admin.send(
+      'post',
+      `/orgs/${r.scope.organisationId}/guests/${a.guestId}/merge`,
+      {
+        sourceGuestId: b.guestId,
+        version: (await guest(a.guestId!)).version,
+        sourceVersion: (await guest(b.guestId!)).version,
+        reason: 'same person',
+      },
+      { headers: idempotency() },
+    );
+    expect(merged.status, JSON.stringify(merged.body)).toBe(200);
+    const moved = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${b.id}`))).body);
+    expect(moved.guestId).toBe(a.guestId);
+    expect(moved.version).toBe(b.version + 1);
+    const undo = await r.admin.send(
+      'post',
+      `/orgs/${r.scope.organisationId}/guest-merges/${(merged.body as { mergeId: string }).mergeId}/undo`,
+      { reason: 'not the same person' },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(200);
+    const back = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${b.id}`))).body);
+    expect(back.guestId).toBe(b.guestId);
+    const stayed = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${a.id}`))).body);
+    expect(stayed.guestId).toBe(a.guestId);
+  });
+});

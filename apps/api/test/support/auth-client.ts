@@ -18,7 +18,7 @@ export class Browser {
   constructor(private readonly app: INestApplication) {}
 
   async send(
-    method: 'get' | 'post' | 'put' | 'delete',
+    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
     path: string,
     body?: object,
     options: { csrf?: string | null; headers?: Record<string, string> } = {},

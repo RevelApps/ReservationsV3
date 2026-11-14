@@ -1,0 +1,211 @@
+import { z } from 'zod';
+import { TableAttribute } from '../floor/floor.ts';
+import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
+
+/**
+ * Reservations of one location (block B15; RES-001, RES-003..006, RES-010,
+ * RES-014; registers DR-61..67). Routes under /orgs/{orgId}/locations/{locationId}:
+ *   GET   /reservations?businessDate&status&zone&q&unassigned  reservation.read
+ *   POST  /reservations                                        reservation.create (+ table.assign with a table,
+ *                                                              + reservation.overbook with an override)
+ *   GET   /reservations/{reservationId}                        reservation.read
+ *   PATCH /reservations/{reservationId}                        reservation.modify (+ table.assign on a seat change)
+ *   POST  /reservations/{reservationId}/cancel                 reservation.cancel
+ *   POST  /reservations/{reservationId}/visit                  reservation.service
+ * Every rule is enforced by the server: the capacity check runs under the
+ * capacity lock for every create and every change that touches capacity.
+ */
+
+const Instant = z.iso.datetime({ offset: true });
+const Occurrence = z.enum(['first', 'second']);
+const Money = z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, 'amount: up to two decimals');
+
+export const BookingStatus = z.enum(['confirmed', 'request', 'cancelled', 'no_show']);
+export type BookingStatus = z.infer<typeof BookingStatus>;
+export const VisitStatus = z.enum(['expected', 'arrived', 'seated', 'done']);
+export type VisitStatus = z.infer<typeof VisitStatus>;
+export const ReservationSource = z.enum(['widget', 'google', 'thefork', 'phone', 'walkin', 'manual']);
+export const ReservationLanguage = z.enum(['nl', 'en']);
+
+/** A table or combination (with a table), or a zone without a table (CAP-008). */
+export const SeatChoice = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('table'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('combination'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('zone'), id: z.uuid() }),
+]);
+export type SeatChoice = z.infer<typeof SeatChoice>;
+
+/** The contact as the booker gives it; matched to a guest profile on email or phone, never on the name. */
+export const GuestContact = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  email: z.email().max(254).optional(),
+  phone: z.string().trim().min(6).max(32).optional(),
+  /** Recorded as a consent event of the guest profile it links to (GUEST-004). */
+  marketingConsent: z.boolean().optional(),
+});
+export type GuestContact = z.infer<typeof GuestContact>;
+
+export const OverrideRequest = z.strictObject({
+  codes: z
+    .array(z.enum(['outside-service', 'arrival-cap', 'service-cap']))
+    .min(1)
+    .max(3),
+  reason: z.string().trim().min(3).max(500),
+});
+
+export const DepositRequest = z.discriminatedUnion('status', [
+  z.strictObject({ status: z.literal('none') }),
+  z.strictObject({ status: z.enum(['required', 'waived']), amount: Money, currency: z.string().regex(/^[A-Z]{3}$/) }),
+]);
+
+const Tags = z.array(z.string().trim().min(1).max(40)).max(20);
+const Note = z.string().trim().min(1).max(1000);
+const Occasion = z.string().trim().min(1).max(200);
+const SourceDetail = z.string().regex(/^[a-z0-9_.-]{1,50}$/);
+
+/** POST /reservations (API-CONTRACT § POST /reservations). Strict: unknown fields are refused. */
+export const CreateReservationRequest = z.strictObject({
+  /** Optional client id of the booking; the same id returns the same reservation (PRODUCT-DECISIONS §8). */
+  requestId: z
+    .string()
+    .regex(/^[A-Za-z0-9._:-]{8,128}$/)
+    .optional(),
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  /** Only for a time that occurs twice on a clock-change night (ADR 0016). */
+  occurrence: Occurrence.nullable().optional(),
+  partySize: z.int().min(1).max(1000),
+  /** Default: the stay the location's rules assign. */
+  durationMinutes: z.int().min(1).max(1440).optional(),
+  seat: SeatChoice,
+  requiredAttributes: z.array(TableAttribute).max(3).optional(),
+  holdId: z.uuid().nullable().optional(),
+  channel: z.enum(['online', 'counter']),
+  source: ReservationSource.optional(),
+  sourceDetail: SourceDetail.optional(),
+  /** `request`: a booking request staff confirm later (RES-014). */
+  bookingStatus: z.enum(['confirmed', 'request']).optional(),
+  /** An existing guest profile; otherwise `guest` is matched or a profile is created. */
+  guestId: z.uuid().optional(),
+  guest: GuestContact.optional(),
+  language: ReservationLanguage.optional(),
+  occasion: Occasion.nullable().optional(),
+  note: Note.nullable().optional(),
+  tags: Tags.optional(),
+  /** Reservation types arrive in block B29: only null is accepted until then. */
+  reservationTypeId: z.null().optional(),
+  /** Offers arrive with FEAT-007: only null is accepted until then. */
+  offerId: z.null().optional(),
+  deposit: DepositRequest.optional(),
+  override: OverrideRequest.optional(),
+});
+export type CreateReservationRequest = z.infer<typeof CreateReservationRequest>;
+
+/** The changeable fields; anything left out stays as it is. */
+export const ReservationPatch = z
+  .strictObject({
+    date: LocalDateString,
+    time: LocalTimeOfDay,
+    occurrence: Occurrence,
+    partySize: z.int().min(1).max(1000),
+    durationMinutes: z.int().min(1).max(1440),
+    seat: SeatChoice,
+    requiredAttributes: z.array(TableAttribute).max(3),
+    guestId: z.uuid().nullable(),
+    guest: GuestContact.omit({ marketingConsent: true }).nullable(),
+    language: ReservationLanguage,
+    occasion: Occasion.nullable(),
+    note: Note.nullable(),
+    tags: Tags,
+    sourceDetail: SourceDetail.nullable(),
+    reservationTypeId: z.null(),
+    deposit: DepositRequest,
+    override: OverrideRequest,
+  })
+  .partial();
+
+/** PATCH /reservations/{id} (API-CONTRACT § PATCH): `version` is the one last read. */
+export const UpdateReservationRequest = z.strictObject({
+  requestId: z
+    .string()
+    .regex(/^[A-Za-z0-9._:-]{8,128}$/)
+    .optional(),
+  version: z.int().min(1),
+  patch: ReservationPatch,
+});
+export type UpdateReservationRequest = z.infer<typeof UpdateReservationRequest>;
+
+/** POST /reservations/{id}/cancel — cancelling twice is one cancellation (RES-004). */
+export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
+export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
+
+/** POST /reservations/{id}/visit — arrived, seated, done; back to an earlier state is allowed (RES-006). */
+export const VisitRequest = z.strictObject({ visitStatus: VisitStatus, version: z.int().min(1).optional() });
+export type VisitRequest = z.infer<typeof VisitRequest>;
+
+/** GET /reservations — the reservations of one business date. */
+export const ReservationQuery = z.strictObject({
+  businessDate: LocalDateString,
+  status: BookingStatus.optional(),
+  zone: z.uuid().optional(),
+  /** Name, email or phone of the contact (at least 2 characters). */
+  q: z.string().trim().min(2).max(100).optional(),
+  /** `true`: only active bookings without a table. */
+  unassigned: z.enum(['true', 'false']).optional(),
+});
+export type ReservationQuery = z.infer<typeof ReservationQuery>;
+
+export const Reservation = z.object({
+  id: z.uuid(),
+  locationId: z.uuid(),
+  /** The arrival on the location's wall clock, and its UTC instant (ADR 0016). */
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  startAt: Instant,
+  businessDate: LocalDateString,
+  timeZone: z.string(),
+  durationMinutes: z.int(),
+  partySize: z.int(),
+  zoneId: z.uuid(),
+  /** The table or combination of the active assignment; null without a table. */
+  seatId: z.uuid().nullable(),
+  bookingStatus: BookingStatus,
+  visitStatus: VisitStatus,
+  arrivedAt: Instant.nullable(),
+  seatedAt: Instant.nullable(),
+  leftAt: Instant.nullable(),
+  channel: z.enum(['online', 'counter']),
+  source: ReservationSource,
+  sourceDetail: z.string().nullable(),
+  guestId: z.uuid().nullable(),
+  guest: z.object({ name: z.string(), email: z.string().nullable(), phone: z.string().nullable() }).nullable(),
+  language: ReservationLanguage,
+  occasion: z.string().nullable(),
+  note: z.string().nullable(),
+  tags: z.array(z.string()),
+  reservationTypeId: z.uuid().nullable(),
+  deposit: z.object({
+    status: z.enum(['none', 'required', 'waived']),
+    amount: z.string().nullable(),
+    currency: z.string().nullable(),
+  }),
+  noShowAt: Instant.nullable(),
+  noShowFee: z.object({ amount: z.string(), currency: z.string() }).nullable(),
+  version: z.int(),
+  createdAt: Instant,
+  updatedAt: Instant,
+  cancelledAt: Instant.nullable(),
+});
+export type Reservation = z.infer<typeof Reservation>;
+
+/** The answer to a create or change: the reservation, and the limits an override waived. */
+export const ReservationResult = z.object({
+  reservation: Reservation,
+  overridden: z.array(z.enum(['outside-service', 'arrival-cap', 'service-cap'])),
+  /** How the contact was linked to a guest profile (GUEST-001): conflicts are left for a person. */
+  guestLink: z.enum(['given', 'matched', 'created', 'unlinked', 'none']).optional(),
+});
+export type ReservationResult = z.infer<typeof ReservationResult>;
+
+export const ReservationList = z.object({ items: z.array(Reservation) });
+export type ReservationList = z.infer<typeof ReservationList>;

@@ -3,11 +3,14 @@ import { z } from 'zod';
 /**
  * Every mutation requires an Idempotency-Key header (docs/api/API-CONTRACT.md
  * § Common). Since block B04 the API refuses a mutation without a valid key
- * (400 IDEMPOTENCY_KEY_REQUIRED); storing keys and replaying the first answer
- * for 24 hours arrives with the idempotency middleware in block B15
- * (register DR-35).
+ * (400 IDEMPOTENCY_KEY_REQUIRED). Since block B15 the first successful answer
+ * is stored for 24 hours per caller and key and replayed for a repeat with the
+ * same request (header Idempotent-Replayed: true); the same key with another
+ * request is 409 IDEMPOTENCY_MISMATCH, and a repeat while the first is still
+ * running is 409 IDEMPOTENCY_IN_PROGRESS. Auth routes take no key (DR-42).
  */
 export const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
+export const IDEMPOTENT_REPLAYED_HEADER = 'Idempotent-Replayed';
 
 export const IdempotencyKey = z
   .string()

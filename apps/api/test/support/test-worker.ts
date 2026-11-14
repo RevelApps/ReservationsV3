@@ -15,6 +15,7 @@ import {
   autoCheckout,
   releaseExpiredHolds,
   checkOutDueReservations,
+  purgeIdempotency,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -73,6 +74,7 @@ export async function startTestWorker(url: string, options: { now?: () => Date }
       guestRetention: () => guestRetention(db, DEFAULT_GUEST_RETENTION, now(), logger),
       autoCheckout: () => autoCheckout(db, now(), logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, now(), logger),
+      idempotencyPurge: () => purgeIdempotency(db, { delete: false }, now(), logger),
     },
     { logger, reporter, pollingIntervalSeconds: 0.5, schedules: false },
   );

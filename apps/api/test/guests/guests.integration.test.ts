@@ -536,6 +536,19 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
        VALUES ($1, $2, 'marketing', true, 'booking', '2021-10-01T00:00:00Z')`,
       [own.organisationId, old],
     );
+    // Block B15: a reservation carries the contact the guest gave and a note.
+    const zone = await owner.query<{ id: string }>(
+      `INSERT INTO zone (organisation_id, location_id, name) VALUES ($1, $2, 'Zaal') RETURNING id`,
+      [own.organisationId, own.locationId],
+    );
+    const booking = await owner.query<{ id: string }>(
+      `INSERT INTO reservation (organisation_id, location_id, guest_id, start_at, business_date, time_zone, duration_min,
+         party_size, zone_id, booking_status, channel, source, guest_name, guest_email, guest_phone, note)
+       VALUES ($1, $2, $3, '2021-10-01T17:00:00Z', '2021-10-01', 'Europe/Amsterdam', 90, 2, $4, 'confirmed',
+         'online', 'widget', 'Oud Gast', 'oud@example.test', '+31612345640', 'Allergie noten')
+       RETURNING id`,
+      [own.organisationId, own.locationId, old, zone.rows[0]!.id],
+    );
 
     // A controlled clock: 2026-11-13 → cutoff 2021-11-13 (60 months).
     const now = new Date('2026-11-13T02:45:00.000Z');
@@ -580,6 +593,13 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       );
       expect(data.rows).toEqual([{ notes: null, tags: [], visits: 12, no_shows: 1 }]);
       expect((await owner.query('SELECT 1 FROM consent_event WHERE guest_id = $1', [old])).rows).toHaveLength(1);
+      const kept = await owner.query(
+        'SELECT guest_name, guest_email, guest_phone, note, party_size, guest_id FROM reservation WHERE id = $1',
+        [booking.rows[0]!.id],
+      );
+      expect(kept.rows).toEqual([
+        { guest_name: null, guest_email: null, guest_phone: null, note: null, party_size: 2, guest_id: old },
+      ]);
       expect((await owner.query('SELECT name FROM guest WHERE id = $1', [recent])).rows[0]).toEqual({
         name: 'Recent Gast',
       });

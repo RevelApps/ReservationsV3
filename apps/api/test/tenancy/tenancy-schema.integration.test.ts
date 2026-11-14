@@ -60,7 +60,9 @@ async function scoped<T = Record<string, unknown>>(
  * Global identity tables (block B05; scripts/check_tenancy.py UNSCOPED_TABLES):
  * a user may belong to several organisations and signs in before any tenant is
  * chosen, so these carry no tenant scope. The list is exact — a new unscoped
- * table fails here until it is reviewed and added.
+ * table fails here until it is reviewed and added. public_request (block B15)
+ * is the public routes' rate-limiter evidence, recorded before a slug or token
+ * is known to name a tenant (IPs only, like auth_attempt).
  */
 const GLOBAL_TABLES = [
   'auth_attempt',
@@ -71,6 +73,7 @@ const GLOBAL_TABLES = [
   'pin_failure',
   'platform_audit_event',
   'platform_membership',
+  'public_request',
   'role',
   'role_permission',
   'session',

@@ -36,8 +36,13 @@ Validation never replaces authorization or business rules.
 - **Idempotency:** mutations require `Idempotency-Key` (or a `requestId`
   field). The same key within 24 hours returns the same answer, with no second
   effect. Since block B04 a mutation without a valid key (8–128 characters
-  from `A–Z a–z 0–9 . _ : -`) answers `400 IDEMPOTENCY_KEY_REQUIRED`; storing
-  and replaying answers arrives in block B15 (register DR-35).
+  from `A–Z a–z 0–9 . _ : -`) answers `400 IDEMPOTENCY_KEY_REQUIRED`. Since
+  block B15 every tenant and public mutation stores its 2xx answer per
+  organisation, caller and key for 24 hours; a replay returns it with
+  `Idempotent-Replayed: true`. The same key with another request answers
+  `409 IDEMPOTENCY_MISMATCH`, a repeat while the first still runs
+  `409 IDEMPOTENCY_IN_PROGRESS`; a failed request releases the key (register
+  DR-67).
 - **Status codes (block B04):** no signed-in user → `401 UNAUTHENTICATED`;
   in scope without the permission → `403 FORBIDDEN`; outside the scope, or an
   id that is not a UUID → `404 NOT_FOUND` (the same answer as an unknown id);
@@ -120,7 +125,7 @@ a new invitee sets a password, an existing account confirms its current one
 | GET/POST | `/…/:l/pos-connections` · DELETE `/…/pos-connections/:id` | session + step-up | `integration.manage` | connect a POS (T9) |
 | POST | `/integrations/pos/:connectionId/events` | connection credential or signature | — | inbound POS walk-in events (idempotent on event id) |
 | POST | `/integrations/messaging/:provider/webhook` | provider signature | — | email and SMS delivery events |
-| GET | `/public/book/:slug` · `/public/book/:slug/availability` · POST `/public/book/:slug/holds` · POST `/public/book/:slug/reservations` | none | rate limited, captcha when suspicious | public booking pages (decision B17, block B37) |
+| GET | `/public/book/:slug` · `/public/book/:slug/availability` · `/public/book/:slug/availability/month` · POST `/public/book/:slug/holds` · POST `/public/book/:slug/reservations` | none | rate limited, captcha when suspicious (block B15: `429 RATE_LIMITED`, `403 CAPTCHA_REQUIRED`, header `X-Captcha-Token`; the server chooses the table; a party above the online maximum books a request; `409 DUPLICATE_RESERVATION`; `409 HOLD_EXPIRED` with `offers`; answers `{reservation}` with a one-time `manageUrl`; register DR-67) | public booking pages (decision B17, block B37) |
 | GET | `/orgs/:o/locations` · `/orgs/:o/locations/:l` | session | `location.read` (org; matrix row pending, register DR-36) | locations the user may access (block B04) |
 | POST | `/orgs/:o/locations` · PUT `/orgs/:o/locations/:l` (with `version`) | session | `location.manage` (org) | create a location, replace its editable fields (block B04; `LOCATION_SLUG_TAKEN`, `PUBLIC_SLUG_TAKEN`, `STALE_VERSION`) |
 | GET/PUT | `/orgs/:o/settings` | session | `settings.modify` (org) | HQ defaults |
@@ -128,10 +133,10 @@ a new invitee sets a password, an existing account confirms its current one
 | GET | `/…/:l/availability?date&pax&channel` | session | `reservation.read` | **indicative** bookable times of a calendar date: day status, `partyRoute` (`book`, `request`, `too-large`), each time with the stay offered (block B14; register DR-65). Never a confirmation: booking re-checks under the capacity lock and may answer `CAPACITY_CHANGED`. The public route `/public/book/:slug/availability` calls the same service (block B37). No guest data |
 | GET | `/…/:l/availability/month?month&pax&channel` | session | `reservation.read` | **indicative** day status per date (`bookable`, `closed`, `full`, `outside`), the location's today and, online, the last date within the horizon (block B14) |
 | GET | `/…/:l/operational-day?businessDate` | session | `reservation.read` | services, totals, conflicts. Since block B09: the services of the business date (default: the location's current business date, `today`) in priority order (earliest start, shortest, id), each with its `serviceKey` (`businessDate|serviceId`), local times and UTC instants in the location's zone, capacity mode, and per channel the window after exceptions and week policy with its `source` (`exception|policy|service|inactive`) and `clamped`. Archived services are left out. Totals and conflicts are added in blocks B12 and B13 (register DR-55) |
-| GET | `/…/:l/reservations?businessDate&status&zone&q&unassigned` | session | `reservation.read` | list |
-| POST | `/…/:l/reservations` | public (widget) or session | `reservation.create` | **authoritative** capacity check |
-| GET | `/…/:l/reservations/:id` | session | `reservation.read` | detail + conflicts |
-| PATCH | `/…/:l/reservations/:id` | session | `reservation.modify` (+ `.overbook` on override, `table.assign` on table change) | recomputes everything |
+| GET | `/…/:l/reservations?businessDate&status&zone&q&unassigned` | session | `reservation.read` | list (block B15) |
+| POST | `/…/:l/reservations` | public (widget) or session | `reservation.create` | **authoritative** capacity check; block B15: answers `ReservationResult` (`reservation`, `overridden`, `guestLink`); contact, note and tags; links the guest profile only on a clean match (DR-67) |
+| GET | `/…/:l/reservations/:id` | session | `reservation.read` | detail (conflicts arrive in block B17; DR-67) |
+| PATCH | `/…/:l/reservations/:id` | session | `reservation.modify` (+ `.overbook` on override, `table.assign` on table change) | recomputes everything; body `{version, patch}`; stale version `409 VERSION_CONFLICT` (block B15) |
 | POST | `/…/:l/reservations/:id/cancel` | session | `reservation.cancel` | idempotent |
 | POST | `/…/:l/reservations/:id/visit` | session | `reservation.service` | visit status: arrived, seated, done (Floor Staff may) |
 | POST | `/…/:l/reservations/:id/redemptions` | session | `reservation.service` | record a reward as used (FEAT-007) |
@@ -167,7 +172,7 @@ a new invitee sets a password, an existing account confirms its current one
 | GET/PUT | `/…/:l/optimizer/config` | session | `optimizer.configure` | weights and cutoff; suggestions always need staff confirmation (decision B11) |
 | GET | `/…/:l/optimizer/decisions?from&to` | session | `audit.read` | decision log |
 | GET | `/…/:l/predictions?kind&date` | session | `prediction.read` | duration, demand, no-show (advisory) |
-| GET | `/manage/:token` · POST `/manage/:token/cancel` | token | — | guest self-service |
+| GET | `/manage/:token` · POST `/manage/:token/cancel` | token | rate limited | guest self-service (block B15): view and free cancellation up to and including `cancelHours` before arrival, else `409 CANCEL_WINDOW_CLOSED`; the link ends with the planned visit (`410 MANAGE_LINK_EXPIRED`); unknown token `404`; the token is never logged (DR-67) |
 | POST | `/orgs/:o/users/invite` · DELETE `/memberships/:id` | session + step-up | `user.manage`; only roles you hold, within your scope (DR-46) | team: invite `{email, name, roleKey, locationId?}`, revoke (block B06; DR-45, DR-47) |
 
 ## POST /reservations — in full

@@ -1,0 +1,332 @@
+import { HttpStatus, Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import type {
+  DayAvailability,
+  ManageView,
+  MonthAvailability,
+  PublicAvailabilityMonthQuery,
+  PublicAvailabilityQuery,
+  PublicHold,
+  PublicHoldRequest,
+  PublicLocation,
+  PublicReservationRequest,
+  PublicReservationResult,
+} from '@guestit/contracts';
+import { localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
+import { randomBytes } from 'node:crypto';
+import type { Transaction } from 'kysely';
+import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { DATABASE } from '../../database/database.module';
+import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
+import { GUEST_ACTOR } from '../audit/audit-writer';
+import { AvailabilityService } from '../availability/availability.service';
+import { CapacityService } from '../capacity/capacity.service';
+import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
+import { loadReservation, loadReservationSettings, type Reservation } from '../reservations/reservation-records';
+import { type CreateReservationInput, ReservationsService } from '../reservations/reservations.service';
+import { ScopedRepository } from '../tenancy/scoped-repository';
+import type { ManageScope, PublicScope } from './public-scope';
+
+const HOUR = 3_600_000;
+export const PUBLIC_RESERVATION_REPLAY = 'public.reservation';
+
+/**
+ * The public booking API and guest self-service (block B15; RES-002, RES-013,
+ * RES-014; decisions B10, B17; register DR-67). Guests act through the same
+ * reservation domain as staff — the same capacity check under the lock, the
+ * same guest matching — as actor `guest`. The online channel always applies:
+ * service windows for online, lead time, horizon and the online maximum.
+ *
+ * The manage link is a 128-bit token; only its SHA-256 hash is stored, with
+ * the planned end of the visit as expiry. It is answered once; a replay of
+ * the booking (same Idempotency-Key) mints a new token, which replaces the
+ * old one, so no token ever rests in the idempotency store (register DR-40).
+ */
+@Injectable()
+export class PublicBookingService extends ScopedRepository implements OnModuleInit, IdempotencyReplayer {
+  constructor(
+    @Inject(DATABASE) database: Database | null,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(AvailabilityService) private readonly availability: AvailabilityService,
+    @Inject(CapacityService) private readonly capacity: CapacityService,
+    @Inject(ReservationsService) private readonly reservations: ReservationsService,
+    @Inject(IdempotencyReplayers) private readonly replayers: IdempotencyReplayers,
+  ) {
+    super(database);
+  }
+
+  onModuleInit(): void {
+    this.replayers.register(PUBLIC_RESERVATION_REPLAY, this);
+  }
+
+  location(scope: PublicScope): Promise<PublicLocation> {
+    return this.inScope(scope, async (trx) => {
+      const location = await trx
+        .selectFrom('location')
+        .select(['name', 'town', 'phone', 'timezone'])
+        .where('organisation_id', '=', scope.organisationId)
+        .where('id', '=', scope.locationId)
+        .executeTakeFirstOrThrow();
+      const settings = await loadReservationSettings(trx, scope.locationId);
+      return {
+        name: location.name,
+        town: location.town,
+        phone: location.phone,
+        timeZone: location.timezone,
+        today: localDateAt(this.clock.now(), location.timezone),
+        onlineMaxParty: settings.onlineMaxParty,
+        groupRequestsEnabled: settings.groupRequestsEnabled,
+        leadMinutes: settings.leadMinutes,
+        horizonDays: settings.horizonDays,
+        cancelHours: settings.cancelHours,
+        languages: ['nl', 'en'],
+      };
+    });
+  }
+
+  day(scope: PublicScope, query: PublicAvailabilityQuery): Promise<DayAvailability> {
+    return this.availability.day(scope, { ...query, channel: 'online' });
+  }
+
+  month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {
+    return this.availability.month(scope, { ...query, channel: 'online' });
+  }
+
+  /** A hold for a party that books a table; large-party requests book without one (RES-014). */
+  async hold(scope: PublicScope, body: PublicHoldRequest): Promise<PublicHold> {
+    const settings = await this.inScope(scope, (trx) => loadReservationSettings(trx, scope.locationId));
+    if (body.partySize > settings.onlineMaxParty) {
+      throw ApiError.validation([
+        { field: 'partySize', code: settings.groupRequestsEnabled ? 'request-only' : 'maxpax' },
+      ]);
+    }
+    const hold = await this.capacity.createHold(
+      scope,
+      {
+        date: body.date,
+        time: body.time,
+        ...(body.occurrence ? { occurrence: body.occurrence } : {}),
+        partySize: body.partySize,
+        channel: 'online',
+      },
+      GUEST_ACTOR,
+      { autoSeat: true },
+    );
+    const timeZone = await this.inScope(scope, (trx) => this.capacity.zoneOf(trx, scope));
+    const local = toLocal(new Date(hold.startAt), timeZone);
+    return {
+      id: hold.id,
+      date: local.date,
+      time: local.time,
+      startAt: hold.startAt,
+      durationMinutes: hold.durationMinutes,
+      partySize: hold.partySize,
+      expiresAt: hold.expiresAt,
+    };
+  }
+
+  async reserve(scope: PublicScope, body: PublicReservationRequest): Promise<PublicReservationResult> {
+    const token = randomBytes(16).toString('base64url');
+    const input: CreateReservationInput = {
+      date: body.date,
+      time: body.time,
+      ...(body.occurrence ? { occurrence: body.occurrence } : {}),
+      partySize: body.partySize,
+      channel: 'online',
+      source: sourceOf(body.ref),
+      ...(body.ref ? { sourceDetail: body.ref } : {}),
+      contact: body.guest,
+      consentSource: 'booking',
+      language: body.language,
+      ...(body.occasion ? { occasion: body.occasion } : {}),
+      note: body.note ?? null,
+      manageTokenHash: sha256(token),
+    };
+    await this.inScope(scope, async (trx) => {
+      await this.refuseDuplicate(trx, scope, body);
+      if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
+      else input.autoSeat = true;
+    }).catch((error: unknown) => this.withOffers(error, scope, body));
+    let created: Reservation;
+    try {
+      created = await this.reservations.create(scope, input, GUEST_ACTOR);
+    } catch (error) {
+      return this.withOffers(error, scope, body);
+    }
+    return { reservation: toPublic(created, manageUrl(token)) };
+  }
+
+  // ---- replay of a booking (IdempotencyReplayer) ----
+
+  strip(body: unknown): unknown {
+    const result = body as PublicReservationResult;
+    return { reservation: { ...result.reservation, manageUrl: '' } };
+  }
+
+  /** The stored answer with a new manage link, which replaces the one answered before. */
+  async replay(body: unknown, caller: IdempotencyCaller): Promise<unknown> {
+    const result = body as PublicReservationResult;
+    const locationId = caller.caller.slice('public:'.length);
+    const token = randomBytes(16).toString('base64url');
+    await this.inScope({ organisationId: caller.organisationId, locationId }, async (trx) => {
+      await trx
+        .updateTable('reservation')
+        .set({ manage_token_hash: sha256(token) })
+        .where('organisation_id', '=', caller.organisationId)
+        .where('location_id', '=', locationId)
+        .where('id', '=', result.reservation.id)
+        .where('manage_token_hash', 'is not', null)
+        .execute();
+    });
+    return { reservation: { ...result.reservation, manageUrl: manageUrl(token) } };
+  }
+
+  // ---- guest self-service (RES-013) ----
+
+  manageView(scope: ManageScope): Promise<ManageView> {
+    return this.inScope(scope, (trx) => this.view(trx, scope));
+  }
+
+  /** Free cancellation up to and including exactly cancelHours before arrival; later 409 CANCEL_WINDOW_CLOSED. */
+  async manageCancel(scope: ManageScope): Promise<ManageView> {
+    const current = await this.manageView(scope);
+    if (current.reservation.bookingStatus === 'cancelled') return current;
+    if (this.clock.now().getTime() > new Date(current.cancelUntil).getTime()) {
+      throw ApiError.conflict(
+        'CANCEL_WINDOW_CLOSED',
+        'Free cancellation is no longer possible online; please contact the restaurant.',
+      );
+    }
+    await this.reservations.cancel(scope, scope.reservationId, GUEST_ACTOR);
+    return this.manageView(scope);
+  }
+
+  private async view(trx: Transaction<DB>, scope: ManageScope): Promise<ManageView> {
+    const reservation = await loadReservation(trx, scope.locationId, scope.reservationId);
+    if (!reservation) throw ApiError.notFound();
+    const location = await trx
+      .selectFrom('location')
+      .select(['name', 'town', 'phone'])
+      .where('organisation_id', '=', scope.organisationId)
+      .where('id', '=', scope.locationId)
+      .executeTakeFirstOrThrow();
+    const settings = await loadReservationSettings(trx, scope.locationId);
+    const cancelUntil = new Date(new Date(reservation.startAt).getTime() - settings.cancelHours * HOUR);
+    const open = reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request';
+    return {
+      reservation: {
+        date: reservation.date,
+        time: reservation.time,
+        startAt: reservation.startAt,
+        durationMinutes: reservation.durationMinutes,
+        partySize: reservation.partySize,
+        bookingStatus: reservation.bookingStatus,
+        visitStatus: reservation.visitStatus,
+        language: reservation.language,
+        guestName: reservation.guest?.name ?? null,
+      },
+      location: { name: location.name, town: location.town, phone: location.phone },
+      cancelUntil: cancelUntil.toISOString(),
+      canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),
+    };
+  }
+
+  // ---- helpers ----
+
+  /** Duplicate protection: the same email already holds a live booking at this exact arrival. */
+  private async refuseDuplicate(trx: Transaction<DB>, scope: PublicScope, body: PublicReservationRequest) {
+    const timeZone = await this.capacity.zoneOf(trx, scope);
+    const resolved = resolveLocal(body.date, body.time, timeZone);
+    const instant =
+      resolved.kind === 'ok'
+        ? resolved.instant
+        : resolved.kind === 'ambiguous' && body.occurrence
+          ? resolved.options.find((option) => option.occurrence === body.occurrence)?.instant
+          : undefined;
+    if (!instant) return;
+    const existing = await trx
+      .selectFrom('reservation')
+      .select('id')
+      .where('location_id', '=', scope.locationId)
+      .where('start_at', '=', instant)
+      .where('guest_email', '=', body.guest.email.trim())
+      .where('booking_status', 'in', ['confirmed', 'request'])
+      .executeTakeFirst();
+    if (existing) {
+      throw ApiError.conflict('DUPLICATE_RESERVATION', 'You already have a reservation at this time.');
+    }
+  }
+
+  /** The seat and stay of a live hold of the same arrival and party; an expired hold is HOLD_EXPIRED. */
+  private async fromHold(
+    trx: Transaction<DB>,
+    scope: PublicScope,
+    body: PublicReservationRequest,
+    holdId: string,
+  ): Promise<Partial<CreateReservationInput>> {
+    const hold = await trx
+      .selectFrom('capacity_hold')
+      .selectAll()
+      .where('location_id', '=', scope.locationId)
+      .where('id', '=', holdId)
+      .executeTakeFirst();
+    if (!hold) throw ApiError.validation([{ field: 'holdId', code: 'unknown_hold' }]);
+    if (hold.consumed_at !== null) throw ApiError.conflict('HOLD_CONSUMED', 'This hold already became a reservation.');
+    if (hold.released_at !== null || new Date(hold.expires_at).getTime() <= this.clock.now().getTime()) {
+      throw ApiError.conflict(
+        'HOLD_EXPIRED',
+        'The hold has expired; the time is no longer held. Look again for availability.',
+      );
+    }
+    const local = toLocal(new Date(hold.start_at), await this.capacity.zoneOf(trx, scope));
+    if (local.date !== body.date || local.time !== body.time || hold.party_size !== body.partySize) {
+      throw ApiError.validation([{ field: 'holdId', code: 'hold-mismatch' }]);
+    }
+    const seatId = hold.table_id ?? hold.combination_id;
+    return {
+      holdId,
+      durationMinutes: hold.duration_min,
+      ...(seatId ? { seatId } : { zoneId: hold.zone_id }),
+    };
+  }
+
+  /** 409 HOLD_EXPIRED carries fresh indicative times of the same date (acceptance 5). */
+  private async withOffers(error: unknown, scope: PublicScope, body: PublicReservationRequest): Promise<never> {
+    if (!(error instanceof ApiError) || error.code !== 'HOLD_EXPIRED' || error.status !== HttpStatus.CONFLICT) {
+      throw error;
+    }
+    const day = await this.availability.day(scope, { date: body.date, pax: body.partySize, channel: 'online' });
+    throw error.withOffers(
+      day.slots.map((slot) => ({
+        time: slot.time,
+        occurrence: slot.occurrence,
+        startAt: slot.startAt,
+        durationMinutes: slot.durationMinutes,
+      })),
+    );
+  }
+}
+
+function sourceOf(ref: string | undefined): CreateReservationInput['source'] {
+  return ref === 'google' || ref === 'thefork' ? ref : 'widget';
+}
+
+function manageUrl(token: string): string {
+  const base = (process.env.PUBLIC_BOOKING_BASE_URL ?? '').replace(/\/+$/, '');
+  return `${base}/manage/${token}`;
+}
+
+function toPublic(reservation: Reservation, url: string): PublicReservationResult['reservation'] {
+  return {
+    id: reservation.id,
+    date: reservation.date,
+    time: reservation.time,
+    startAt: reservation.startAt,
+    durationMinutes: reservation.durationMinutes,
+    partySize: reservation.partySize,
+    bookingStatus: reservation.bookingStatus,
+    language: reservation.language,
+    manageUrl: url,
+  };
+}

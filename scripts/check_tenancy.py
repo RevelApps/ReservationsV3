@@ -42,6 +42,9 @@ UNSCOPED_TABLES = {
     "auth_attempt": _GLOBAL_IDENTITY + " (rate-limiter evidence; insert-only)",
     "email_outbox": "emails to a user, queued before any tenant context (DR-40); insert-only for the application",
     "platform_audit_event": "audit of events without an organisation (DR-32); insert-only for the application",
+    "public_request": "rate-limiter evidence of the public routes (block B15), recorded before any tenant context "
+                      "exists (an unknown slug or token has no location); like auth_attempt: IPs only, no "
+                      "tenant data, no update",
     "permission": "capability catalogue (block B06): global migration data, read-only for the application",
     "role": ("standard roles are global, custom roles carry a nullable organisation_id (block B06; DR-44); "
              "row-level security shows global roles and the organisation's own; read-only for the application"),

@@ -352,6 +352,33 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   token and the import and external ids arrive with the blocks that use them.
   A visit given free before its planned end frees the table from `left_at`
   plus turn time; the capacity check counts it until then.
+- **Added in block B15 (register DR-64, DR-67):** `guest_name`, `guest_email`
+  (citext) and `guest_phone` (E.164) — the contact the booker gave, kept even
+  when no guest profile is linked; `note` (up to 1000 characters); `tags`
+  (text array, at most 20); `manage_token_hash` (SHA-256 of the guest's
+  128-bit manage token, unique where filled) and `manage_token_expires_at`
+  (the planned end of the visit; both null or both set). Guest anonymisation
+  clears the contact and note of the guest's reservations. `offer_id` and
+  `marketing_consent` are not columns: offers arrive with FEAT-007 and consent
+  is a guest consent event.
+
+### IdempotencyRecord (block B15; register DR-67)
+One stored answer per `(organisation_id, caller, key)`: `caller`
+(`user:<id>`, `public:<location>` or `manage:<reservation>`), `request_hash`
+(SHA-256 of method, path and canonical body), `status_code` (null while the
+first request runs), `response_body` (jsonb; a public booking's manage link is
+stripped before storing), `created_at`, `expires_at` (24 hours). Row-level
+security per organisation. Expired rows are removed by the `idempotency.purge`
+job only with `IDEMPOTENCY_PURGE=on` (function `app_purge_idempotency`).
+
+### PublicRequest (block B15; register DR-67)
+The abuse-protection counter of the public routes: `kind` (`availability`,
+`hold`, `reservation`, `manage_view`, `manage_cancel`), `ip`, `location_id`
+(null when not yet known), `occurred_at`. Not tenant-scoped (recorded before a
+slug or token names a tenant; IPs only, like `auth_attempt`); listed in
+`scripts/check_tenancy.py`. The application role cannot update it. The public
+scope is resolved by the `SECURITY DEFINER` functions
+`app_resolve_public_location(slug)` and `app_resolve_manage_token(hash)`.
 
 ### TableAssignment / TableOccupancy (block B12; ADR 0004)
 TableAssignment: `id`, `organisation_id`, `location_id`, `reservation_id`,
@@ -398,7 +425,9 @@ added in block B14 (register DR-65): online only, staff at the counter are not
 limited — `version`, `created_at`, `updated_at`. Read by the reservation domain
 and the availability service; block B22 adds the route and the screen. The
 application role cannot delete it. Block B14 also adds the read index
-`reservation (location_id, updated_at)`.
+`reservation (location_id, updated_at)`. Block B15 adds `cancel_hours`
+(0–720, default 24): guests cancel free of charge up to and including this
+many hours before arrival (register DR-67).
 
 ### CapacityHold (T11; block B12)
 Fields: `id`, `organisation_id`, `location_id`, `business_date`, `service_id`,
@@ -431,7 +460,7 @@ application may neither update nor delete them).
 `GuestMerge` (block B08): `id`, `organisation_id`, `target_guest_id`,
 `source_guest_id`, `merged_by`, `merged_at`, `target_version_after`,
 `undone_at`, `undone_by`; the before- and after-state of both profiles is the
-audit event `guest.merged`, from which the undo restores (register DR-53).
+audit event `guest.merged`, from which the undo restores (register DR-53). Block B15 adds `moved_reservation_ids` (uuid array): the merged guest's reservations re-pointed to the survivor in the same transaction; the undo moves exactly those back (register DR-64).
 Unique: `(organisation_id, email_key)` where filled, among live (not merged) profiles. The phone is
 not unique: it is used to find matching guests, and a number held by several
 guests (family, company switchboard) is flagged as shared, so staff choose the

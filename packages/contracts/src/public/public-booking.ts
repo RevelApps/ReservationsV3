@@ -1,0 +1,144 @@
+import { z } from 'zod';
+import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
+import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
+
+/**
+ * The public booking API and guest self-service (block B15; RES-002, RES-013,
+ * RES-014; decisions B10, B17). No session and no CSRF; the scope comes from
+ * the location's public slug or from the manage token, never from a body.
+ *   GET  /public/book/{slug}                          the location's booking facts
+ *   GET  /public/book/{slug}/availability?date&pax    INDICATIVE times (online)
+ *   GET  /public/book/{slug}/availability/month?month&pax
+ *   POST /public/book/{slug}/holds                    holds a table while the guest completes the booking
+ *   POST /public/book/{slug}/reservations             books (online channel)
+ *   GET  /manage/{token} · POST /manage/{token}/cancel   guest self-service
+ * Every route is rate limited per IP (writes also per location); a captcha
+ * (header X-Captcha-Token) is asked only when abuse signals fire, never for an
+ * ordinary booking. Mutations take an Idempotency-Key.
+ */
+
+export const CAPTCHA_HEADER = 'X-Captcha-Token';
+
+const Instant = z.iso.datetime({ offset: true });
+const PartySize = z.coerce.number().int().min(1).max(1000);
+
+export const PublicSlug = z
+  .string()
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+  .min(3)
+  .max(63);
+
+export const PublicLocation = z.object({
+  name: z.string(),
+  town: z.string(),
+  phone: z.string().nullable(),
+  timeZone: z.string(),
+  /** The location's calendar date now. */
+  today: LocalDateString,
+  /** Online parties above this become a request (RES-014), or cannot book online when requests are off. */
+  onlineMaxParty: z.int(),
+  groupRequestsEnabled: z.boolean(),
+  leadMinutes: z.int(),
+  horizonDays: z.int(),
+  /** Guests cancel free of charge up to and including exactly this many hours before arrival. */
+  cancelHours: z.int(),
+  languages: z.array(ReservationLanguage),
+});
+export type PublicLocation = z.infer<typeof PublicLocation>;
+
+export const PublicAvailabilityQuery = z.strictObject({ date: LocalDateString, pax: PartySize });
+export type PublicAvailabilityQuery = z.infer<typeof PublicAvailabilityQuery>;
+
+export const PublicAvailabilityMonthQuery = z.strictObject({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM'),
+  pax: PartySize,
+});
+export type PublicAvailabilityMonthQuery = z.infer<typeof PublicAvailabilityMonthQuery>;
+
+/** The server chooses the table; the guest chooses only the time and the party size. */
+export const PublicHoldRequest = z.strictObject({
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  occurrence: z.enum(['first', 'second']).nullable().optional(),
+  partySize: z.int().min(1).max(1000),
+});
+export type PublicHoldRequest = z.infer<typeof PublicHoldRequest>;
+
+export const PublicHold = z.object({
+  id: z.uuid(),
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  startAt: Instant,
+  durationMinutes: z.int(),
+  partySize: z.int(),
+  /** The hold stops counting at this instant; book before it. */
+  expiresAt: Instant,
+});
+export type PublicHold = z.infer<typeof PublicHold>;
+
+export const PublicReservationRequest = z.strictObject({
+  /** A live hold of the same date, time and party (recommended): booking consumes it atomically. */
+  holdId: z.uuid().nullable().optional(),
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  occurrence: z.enum(['first', 'second']).nullable().optional(),
+  partySize: z.int().min(1).max(1000),
+  language: ReservationLanguage,
+  guest: z.strictObject({
+    name: z.string().trim().min(1).max(200),
+    email: z.email().max(254),
+    phone: z.string().trim().min(6).max(32).optional(),
+    marketingConsent: z.boolean().optional(),
+  }),
+  occasion: z.string().trim().min(1).max(200).optional(),
+  note: z.string().trim().min(1).max(1000).optional(),
+  /** Marketing source from the booking link, for example `google` from ?ref=google. */
+  ref: z
+    .string()
+    .regex(/^[a-z0-9_.-]{1,50}$/)
+    .optional(),
+  /** Offers arrive with FEAT-007: only null is accepted until then. */
+  offerId: z.null().optional(),
+});
+export type PublicReservationRequest = z.infer<typeof PublicReservationRequest>;
+
+export const PublicReservation = z.object({
+  id: z.uuid(),
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  startAt: Instant,
+  durationMinutes: z.int(),
+  partySize: z.int(),
+  /** `request`: a large party; the restaurant confirms later (RES-014). */
+  bookingStatus: BookingStatus,
+  language: ReservationLanguage,
+  /** The guest's own link; it works until the planned end of the visit. Shown once. */
+  manageUrl: z.string(),
+});
+export type PublicReservation = z.infer<typeof PublicReservation>;
+
+export const PublicReservationResult = z.object({ reservation: PublicReservation });
+export type PublicReservationResult = z.infer<typeof PublicReservationResult>;
+
+/** What the guest sees on the manage page (RES-013). */
+export const ManageView = z.object({
+  reservation: z.object({
+    date: LocalDateString,
+    time: LocalTimeOfDay,
+    startAt: Instant,
+    durationMinutes: z.int(),
+    partySize: z.int(),
+    bookingStatus: BookingStatus,
+    visitStatus: VisitStatus,
+    language: ReservationLanguage,
+    guestName: z.string().nullable(),
+  }),
+  location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable() }),
+  /** The last instant a free cancellation is possible (inclusive). */
+  cancelUntil: Instant,
+  canCancel: z.boolean(),
+});
+export type ManageView = z.infer<typeof ManageView>;
+
+export const ManageCancelRequest = z.strictObject({});
+export type ManageCancelRequest = z.infer<typeof ManageCancelRequest>;

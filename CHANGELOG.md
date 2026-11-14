@@ -6,6 +6,20 @@ per release (`v1.0.0` is tagged in block B26).
 ## [Unreleased]
 
 ### Added
+- Block B15 — reservation API and public booking API: staff routes to list,
+  create, read, change (version-checked), cancel and set the visit of a
+  reservation; public routes per location slug for the booking facts,
+  availability, holds and bookings, where the server chooses the table and a
+  large party books a request; guest self-service through a hashed manage link
+  (view, free cancellation up to `cancelHours` before arrival, default 24).
+  Every mutation's answer is stored and replayed per Idempotency-Key for 24
+  hours. Public routes are rate limited per IP and per location and ask for a
+  captcha only on abuse signals (test double; provider before block B37). The
+  booker's contact, a note and tags live on the reservation; a guest profile is
+  linked only on a clean match. A guest merge now moves the guest's
+  reservations and its undo moves them back (DR-64). Expired idempotency
+  answers are purged only with `IDEMPOTENCY_PURGE=on`. Register DR-64 and
+  DR-66 resolved, DR-67 to confirm.
 - Block B14 — availability: the bookable times of a date and the day status of
   a month (bookable, closed, full, outside) per party size and channel, from
   the same constraint engine the write path uses, with requests and live holds

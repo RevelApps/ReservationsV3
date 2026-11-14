@@ -22,13 +22,18 @@ export interface TenantAuditEvent {
   reason?: string;
 }
 
-/** Who did it: a signed-in staff member, or the system (seed, onboarding by a channel, jobs). */
+/**
+ * Who did it: a signed-in staff member, the system (seed, onboarding by a
+ * channel, jobs), or a guest on the public booking or manage routes (block
+ * B15; no id: the guest is not a user).
+ */
 export interface AuditActor {
-  actorType: 'staff' | 'system';
+  actorType: 'staff' | 'system' | 'guest';
   actorId: string | null;
 }
 
 export const SYSTEM_ACTOR: AuditActor = { actorType: 'system', actorId: null };
+export const GUEST_ACTOR: AuditActor = { actorType: 'guest', actorId: null };
 
 /** An event without an organisation: sign-in, password reset (DR-32). */
 export interface PlatformAuditEvent {

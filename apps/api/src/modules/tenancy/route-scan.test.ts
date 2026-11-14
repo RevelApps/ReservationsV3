@@ -41,7 +41,7 @@ async function routes(): Promise<Route[]> {
   return found;
 }
 
-describe('route scan (blocks B04–B14, B16)', () => {
+describe('route scan (blocks B04–B16)', () => {
   it('finds the application routes', async () => {
     const all = (await routes()).map((r) => r.route).sort();
     expect(all).toEqual([
@@ -58,6 +58,7 @@ describe('route scan (blocks B04–B14, B16)', () => {
       'GET /auth/sessions',
       'GET /health',
       'GET /health/ready',
+      'GET /manage/:token',
       'GET /me',
       'GET /orgs/:orgId/audit',
       'GET /orgs/:orgId/guests',
@@ -69,6 +70,8 @@ describe('route scan (blocks B04–B14, B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/capacity-settings',
       'GET /orgs/:orgId/locations/:locationId/floor',
       'GET /orgs/:orgId/locations/:locationId/operational-day',
+      'GET /orgs/:orgId/locations/:locationId/reservations',
+      'GET /orgs/:orgId/locations/:locationId/reservations/:reservationId',
       'GET /orgs/:orgId/locations/:locationId/service-exceptions',
       'GET /orgs/:orgId/locations/:locationId/service-settings',
       'GET /orgs/:orgId/locations/:locationId/services',
@@ -76,6 +79,10 @@ describe('route scan (blocks B04–B14, B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/table-combinations',
       'GET /orgs/:orgId/locations/:locationId/tables',
       'GET /orgs/:orgId/locations/:locationId/zones',
+      'GET /public/book/:slug',
+      'GET /public/book/:slug/availability',
+      'GET /public/book/:slug/availability/month',
+      'PATCH /orgs/:orgId/locations/:locationId/reservations/:reservationId',
       'POST /auth/devices',
       'POST /auth/email/verify',
       'POST /auth/invitations/accept',
@@ -85,6 +92,7 @@ describe('route scan (blocks B04–B14, B16)', () => {
       'POST /auth/password/reset',
       'POST /auth/pin-switch',
       'POST /auth/step-up',
+      'POST /manage/:token/cancel',
       'POST /orgs/:orgId/guest-merges/:mergeId/undo',
       'POST /orgs/:orgId/guests',
       'POST /orgs/:orgId/guests/:guestId/consent-events',
@@ -92,6 +100,9 @@ describe('route scan (blocks B04–B14, B16)', () => {
       'POST /orgs/:orgId/guests/:guestId/merge',
       'POST /orgs/:orgId/locations',
       'POST /orgs/:orgId/locations/:locationId/holds',
+      'POST /orgs/:orgId/locations/:locationId/reservations',
+      'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/cancel',
+      'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/visit',
       'POST /orgs/:orgId/locations/:locationId/service-exceptions',
       'POST /orgs/:orgId/locations/:locationId/services',
       'POST /orgs/:orgId/locations/:locationId/table-blocks',
@@ -99,6 +110,8 @@ describe('route scan (blocks B04–B14, B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/tables',
       'POST /orgs/:orgId/locations/:locationId/zones',
       'POST /orgs/:orgId/users/invite',
+      'POST /public/book/:slug/holds',
+      'POST /public/book/:slug/reservations',
       'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
@@ -121,16 +134,23 @@ describe('route scan (blocks B04–B14, B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks and the sign-in routes that precede a session are public', async () => {
+  it('only health checks, the sign-in routes that precede a session and the public booking and manage routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /health',
       'GET /health/ready',
+      'GET /manage/:token',
+      'GET /public/book/:slug',
+      'GET /public/book/:slug/availability',
+      'GET /public/book/:slug/availability/month',
       'POST /auth/email/verify',
       'POST /auth/invitations/accept',
       'POST /auth/login',
       'POST /auth/password/forgot',
       'POST /auth/password/reset',
+      'POST /manage/:token/cancel',
+      'POST /public/book/:slug/holds',
+      'POST /public/book/:slug/reservations',
     ]);
   });
 

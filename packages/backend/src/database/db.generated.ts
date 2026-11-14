@@ -197,12 +197,27 @@ export interface GuestMerge {
   id: Generated<string>;
   merged_at: Timestamp;
   merged_by: string;
+  /**
+   * Reservations re-pointed to the target by this merge; the undo moves exactly these back (register DR-64).
+   */
+  moved_reservation_ids: Generated<string[]>;
   organisation_id: string;
   source_guest_id: string;
   target_guest_id: string;
   target_version_after: number;
   undone_at: Timestamp | null;
   undone_by: string | null;
+}
+
+export interface IdempotencyRecord {
+  caller: string;
+  created_at: Timestamp;
+  expires_at: Timestamp;
+  key: string;
+  organisation_id: string;
+  request_hash: Buffer;
+  response_body: Json | null;
+  status_code: number | null;
 }
 
 export interface Location {
@@ -245,6 +260,10 @@ export interface LocationCapacitySettings {
 }
 
 export interface LocationReservationSettings {
+  /**
+   * Guests cancel free of charge up to and including exactly this many hours before arrival (RES-013; prototype cancelHrs).
+   */
+  cancel_hours: Generated<number>;
   created_at: Generated<Timestamp>;
   group_requests_enabled: Generated<boolean>;
   /**
@@ -360,6 +379,14 @@ export interface PlatformMembership {
   user_id: string;
 }
 
+export interface PublicRequest {
+  id: Generated<string>;
+  ip: string | null;
+  kind: string;
+  location_id: string | null;
+  occurred_at: Timestamp;
+}
+
 export interface Reservation {
   arrived_at: Timestamp | null;
   booking_status: Generated<string>;
@@ -375,7 +402,19 @@ export interface Reservation {
    */
   deposit_status: Generated<string>;
   duration_min: number;
+  /**
+   * Contact as the booker gave it (block B15); personal data.
+   */
+  guest_email: string | null;
   guest_id: string | null;
+  /**
+   * Contact as the booker gave it (block B15); personal data, anonymised with the guest.
+   */
+  guest_name: string | null;
+  /**
+   * E.164 (block B15); personal data.
+   */
+  guest_phone: string | null;
   id: Generated<string>;
   language: Generated<string>;
   /**
@@ -383,12 +422,21 @@ export interface Reservation {
    */
   left_at: Timestamp | null;
   location_id: string;
+  /**
+   * The manage link works until the planned end of the visit (block B15).
+   */
+  manage_token_expires_at: Timestamp | null;
+  /**
+   * SHA-256 of the 128-bit manage-link token (RES-013); the token itself is never stored.
+   */
+  manage_token_hash: Buffer | null;
   no_show_at: Timestamp | null;
   /**
    * The fee recorded when marked a no-show: the location's fee per guest times the party size (RES-005). Recorded, never charged.
    */
   no_show_fee: Numeric | null;
   no_show_fee_currency: string | null;
+  note: string | null;
   occasion: string | null;
   organisation_id: string;
   party_size: number;
@@ -401,6 +449,7 @@ export interface Reservation {
   source: string;
   source_detail: string | null;
   start_at: Timestamp;
+  tags: Generated<string[]>;
   time_zone: string;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
@@ -654,6 +703,7 @@ export interface DB {
   guest: Guest;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
+  idempotency_record: IdempotencyRecord;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
   location_reservation_settings: LocationReservationSettings;
@@ -666,6 +716,7 @@ export interface DB {
   pin_failure: PinFailure;
   platform_audit_event: PlatformAuditEvent;
   platform_membership: PlatformMembership;
+  public_request: PublicRequest;
   reservation: Reservation;
   role: Role;
   role_permission: RolePermission;

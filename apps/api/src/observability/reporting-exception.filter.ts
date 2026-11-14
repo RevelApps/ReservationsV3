@@ -4,6 +4,7 @@ import type { ErrorEnvelope } from '@guestit/contracts';
 import type { Request, Response } from 'express';
 import type { ErrorReporter } from '@guestit/observability/node';
 import { ApiError, type ErrorType } from '../common/api-error';
+import { loggablePath } from './correlation.middleware';
 
 /**
  * The uniform error mapper (docs/api/API-CONTRACT.md § Common; block B04,
@@ -40,6 +41,7 @@ export class ReportingExceptionFilter extends BaseExceptionFilter {
         message: exception.message,
         ...(exception.details ? { details: exception.details } : {}),
         ...(exception.options ? { options: exception.options } : {}),
+        ...(exception.offers ? { offers: exception.offers } : {}),
       });
       return;
     }
@@ -50,7 +52,7 @@ export class ReportingExceptionFilter extends BaseExceptionFilter {
     }
     this.reporter.captureException(exception, {
       correlationId,
-      operation: `http ${req.method} ${req.path}`,
+      operation: `http ${req.method} ${loggablePath(req.path)}`,
     });
     send(HttpStatus.INTERNAL_SERVER_ERROR, { type: 'server', code: 'INTERNAL', message: 'Internal server error.' });
   }

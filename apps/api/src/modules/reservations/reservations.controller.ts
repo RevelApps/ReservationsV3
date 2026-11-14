@@ -1,0 +1,189 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  CancelReservationRequest,
+  CreateReservationRequest,
+  type Reservation as ReservationDto,
+  type ReservationList,
+  ReservationQuery,
+  type ReservationResult,
+  type SeatChoice,
+  UpdateReservationRequest,
+  VisitRequest,
+} from '@guestit/contracts';
+import { z } from 'zod';
+import { ApiError } from '../../common/api-error';
+import { ZodBody } from '../../common/zod-body';
+import type { AuditActor } from '../audit/audit-writer';
+import { RequirePermission } from '../tenancy/access';
+import { Ctx, type RequestContext } from '../tenancy/request-context';
+import type { Reservation } from './reservation-records';
+import {
+  type CreatedReservation,
+  type CreateReservationInput,
+  ReservationsService,
+  type UpdateReservationInput,
+} from './reservations.service';
+
+const Uuid = z.uuid();
+const idOf = (value: string) => {
+  if (!Uuid.safeParse(value).success) throw ApiError.notFound();
+  return value;
+};
+const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorId: ctx.userId });
+
+/**
+ * The reservation API of one location (block B15; packages/contracts/src/reservations).
+ * The route asks the base permission; the domain service checks every
+ * permission of the action again (table.assign, reservation.overbook) and runs
+ * the capacity check under the lock — no rule lives only in a route or a client.
+ */
+@Controller('orgs/:orgId/locations/:locationId/reservations')
+export class ReservationsController {
+  constructor(@Inject(ReservationsService) private readonly reservations: ReservationsService) {}
+
+  @Get()
+  @RequirePermission('reservation.read')
+  async list(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(ReservationQuery)) query: ReservationQuery,
+  ): Promise<ReservationList> {
+    const items = await this.reservations.list(ctx.scope, {
+      businessDate: query.businessDate,
+      status: query.status,
+      zone: query.zone,
+      q: query.q,
+      unassigned: query.unassigned === 'true',
+    });
+    return { items: items.map(toDto) };
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission('reservation.create')
+  async create(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(CreateReservationRequest)) body: CreateReservationRequest,
+  ): Promise<ReservationResult> {
+    const input: CreateReservationInput = {
+      date: body.date,
+      time: body.time,
+      ...(body.occurrence ? { occurrence: body.occurrence } : {}),
+      partySize: body.partySize,
+      channel: body.channel,
+      ...seatOf(body.seat),
+      ...(body.durationMinutes !== undefined ? { durationMinutes: body.durationMinutes } : {}),
+      ...(body.requiredAttributes ? { requiredAttributes: body.requiredAttributes } : {}),
+      ...(body.holdId ? { holdId: body.holdId } : {}),
+      source: body.source ?? (body.channel === 'online' ? 'widget' : 'manual'),
+      ...(body.sourceDetail ? { sourceDetail: body.sourceDetail } : {}),
+      ...(body.bookingStatus ? { bookingStatus: body.bookingStatus } : {}),
+      ...(body.requestId ? { requestId: body.requestId } : {}),
+      ...(body.guestId ? { guestId: body.guestId } : {}),
+      ...(body.guest ? { contact: body.guest } : {}),
+      ...(body.language ? { language: body.language } : {}),
+      ...(body.occasion ? { occasion: body.occasion } : {}),
+      note: body.note ?? null,
+      ...(body.tags ? { tags: body.tags } : {}),
+      ...(body.deposit ? { deposit: body.deposit } : {}),
+      ...(body.override ? { override: body.override } : {}),
+    };
+    return toResult(await this.reservations.create(ctx.scope, input, staff(ctx)));
+  }
+
+  @Get(':reservationId')
+  @RequirePermission('reservation.read')
+  async get(@Ctx() ctx: RequestContext, @Param('reservationId') id: string): Promise<ReservationDto> {
+    return toDto(await this.reservations.get(ctx.scope, idOf(id)));
+  }
+
+  @Patch(':reservationId')
+  @RequirePermission('reservation.modify')
+  async update(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(UpdateReservationRequest)) body: UpdateReservationRequest,
+  ): Promise<ReservationResult> {
+    const { seat, guest, ...rest } = body.patch;
+    const patch: UpdateReservationInput = {
+      version: body.version,
+      ...rest,
+      ...(seat ? (seat.type === 'zone' ? { seatId: null, zoneId: seat.id } : { seatId: seat.id }) : {}),
+      ...(guest !== undefined ? { contact: guest } : {}),
+    };
+    return toResult(await this.reservations.update(ctx.scope, idOf(id), patch, staff(ctx)));
+  }
+
+  @Post(':reservationId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.cancel')
+  async cancel(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(CancelReservationRequest)) body: CancelReservationRequest,
+  ): Promise<ReservationDto> {
+    return toDto(await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  @Post(':reservationId/visit')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.service')
+  async visit(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(VisitRequest)) body: VisitRequest,
+  ): Promise<ReservationDto> {
+    return toDto(
+      await this.reservations.setVisit(ctx.scope, idOf(id), body.visitStatus, staff(ctx), { version: body.version }),
+    );
+  }
+}
+
+function seatOf(seat: SeatChoice): { seatId: string } | { zoneId: string } {
+  return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
+}
+
+function toResult(created: CreatedReservation): ReservationResult {
+  return {
+    reservation: toDto(created),
+    overridden: created.overridden,
+    ...(created.guestLink ? { guestLink: created.guestLink } : {}),
+  };
+}
+
+export function toDto(r: Reservation): ReservationDto {
+  return {
+    id: r.id,
+    locationId: r.locationId,
+    date: r.date,
+    time: r.time,
+    startAt: r.startAt,
+    businessDate: r.businessDate,
+    timeZone: r.timeZone,
+    durationMinutes: r.durationMinutes,
+    partySize: r.partySize,
+    zoneId: r.zoneId,
+    seatId: r.seatId,
+    bookingStatus: r.bookingStatus,
+    visitStatus: r.visitStatus,
+    arrivedAt: r.arrivedAt,
+    seatedAt: r.seatedAt,
+    leftAt: r.leftAt,
+    channel: r.channel,
+    source: r.source,
+    sourceDetail: r.sourceDetail,
+    guestId: r.guestId,
+    guest: r.guest,
+    language: r.language,
+    occasion: r.occasion,
+    note: r.note,
+    tags: r.tags,
+    reservationTypeId: r.reservationTypeId,
+    deposit: r.deposit,
+    noShowAt: r.noShowAt,
+    noShowFee: r.noShowFee,
+    version: r.version,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    cancelledAt: r.cancelledAt,
+  };
+}

@@ -9,6 +9,7 @@ import { Clock } from '../../src/common/clock';
 import { LOGGER } from '../../src/observability/observability.module';
 import { MembershipLookup } from '../../src/modules/authorization/membership-lookup';
 import { configureApp } from '../../src/configure-app';
+import { CaptchaVerifier } from '../../src/modules/public-booking/public-abuse';
 import { DATABASE } from '../../src/database/database.module';
 import { JOBS_CONNECTION } from '../../src/modules/jobs/jobs.module';
 import { createDatabase } from '../../src/database/database';
@@ -114,6 +115,18 @@ export interface TestAppOptions {
   controllers?: Type[];
   /** The app's pool size; default 4. The concurrency suite (block B12) uses more, so writers really run in parallel. */
   maxConnections?: number;
+  /** The captcha check of the public routes (block B15); default: the production one, which verifies nothing. */
+  captcha?: CaptchaVerifier;
+}
+
+/** The agreed captcha test double (block B15; register DR-67): exactly this answer verifies. */
+export const CAPTCHA_PASS = 'captcha-test-pass';
+export class TestCaptcha extends CaptchaVerifier {
+  readonly seen: string[] = [];
+  verify(token: string): Promise<boolean> {
+    this.seen.push(token);
+    return Promise.resolve(token === CAPTCHA_PASS);
+  }
 }
 
 export async function startTestApp(options: TestAppOptions): Promise<INestApplication> {
@@ -134,6 +147,7 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
     builder = builder.overrideProvider(MembershipLookup).useValue(new TestMembershipLookup(options.locationMembers));
   }
   if (options.clock) builder = builder.overrideProvider(Clock).useValue(options.clock);
+  if (options.captcha) builder = builder.overrideProvider(CaptchaVerifier).useValue(options.captcha);
   if (options.logs) {
     const sink = options.logs;
     const destination = new Writable({

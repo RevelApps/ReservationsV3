@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PermissionKey, TableAttribute } from '@guestit/contracts';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -11,6 +11,7 @@ import { AssignmentService } from '../assignments/assignment.service';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { type CapacityRequest, CapacityService, type Checked, type Override } from '../capacity/capacity.service';
 import type { CandidateReason } from '../constraints/constraint-engine';
+import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import {
@@ -45,10 +46,29 @@ export interface CreateReservationInput extends CapacityRequest {
   holdId?: string;
   override?: Override;
   guestId?: string;
+  /** The booker's contact: matched to a guest profile, or a profile is created (block B15; GUEST-001). */
+  contact?: BookingContact;
+  /** Where marketing consent given with the booking comes from (default: staff). */
+  consentSource?: 'staff' | 'booking';
   language?: Language;
   occasion?: string;
+  note?: string | null;
+  tags?: string[];
   reservationTypeId?: string | null;
   deposit?: DepositInput;
+  /** The SHA-256 of a new manage-link token (public booking, block B15): valid until the planned end. */
+  manageTokenHash?: Buffer;
+  /** The server chooses the seat or zone under the capacity lock (public booking, block B15). */
+  autoSeat?: boolean;
+}
+
+/** The reservations of one business date (block B15). */
+export interface ReservationListQuery {
+  businessDate: string;
+  status?: Reservation['bookingStatus'];
+  zone?: string;
+  q?: string;
+  unassigned?: boolean;
 }
 
 /** A change (RES-003). `version` is the one last read; anything left out stays. */
@@ -66,8 +86,12 @@ export interface UpdateReservationInput {
   requiredAttributes?: TableAttribute[];
   override?: Override;
   guestId?: string | null;
+  /** The contact on the reservation; null removes it (block B15). */
+  contact?: Omit<BookingContact, 'marketingConsent'> | null;
   language?: Language;
   occasion?: string | null;
+  note?: string | null;
+  tags?: string[];
   reservationTypeId?: string | null;
   sourceDetail?: string | null;
   deposit?: DepositInput;
@@ -84,7 +108,11 @@ export interface ConfirmRequestInput extends StatusOptions {
   override?: Override;
 }
 
-export type CreatedReservation = Reservation & { overridden: CandidateReason[] };
+export type CreatedReservation = Reservation & {
+  overridden: CandidateReason[];
+  /** How the contact was linked (block B15): `given` when the caller named the guest. */
+  guestLink?: LinkOutcome | 'given';
+};
 
 const MINUTE = 60_000;
 const REQUEST_ID_KEY = 'reservation_location_request_id_key';
@@ -107,8 +135,52 @@ export class ReservationsService extends ScopedRepository {
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
+    @Inject(GuestLinker) private readonly guests: GuestLinker,
   ) {
     super(database);
+  }
+
+  /** The reservations of one business date, by arrival (block B15). */
+  list(scope: TenantContext, query: ReservationListQuery): Promise<Reservation[]> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      let select = trx
+        .selectFrom('reservation as r')
+        .select('r.id')
+        .where('r.location_id', '=', location)
+        .where('r.business_date', '=', query.businessDate as never);
+      if (query.status) select = select.where('r.booking_status', '=', query.status);
+      if (query.zone) select = select.where('r.zone_id', '=', query.zone);
+      if (query.unassigned) {
+        select = select
+          .where('r.booking_status', 'in', ['confirmed', 'request'])
+          .where(({ not, exists, selectFrom }) =>
+            not(
+              exists(
+                selectFrom('table_assignment as a')
+                  .select('a.id')
+                  .whereRef('a.reservation_id', '=', 'r.id')
+                  .where('a.active', '=', true),
+              ),
+            ),
+          );
+      }
+      if (query.q) {
+        const text = likeEscape(query.q.trim().toLowerCase());
+        const digits = /^[+\d\s().-]+$/.test(query.q) ? query.q.replace(/\D/g, '') : '';
+        select = select.where((eb) =>
+          eb.or([
+            eb(sql<string>`lower(r.guest_name)`, 'like', `%${text}%`),
+            eb(sql<string>`lower(r.guest_email::text)`, 'like', `${text}%`),
+            ...(digits.length >= 3 ? [eb('r.guest_phone', 'like', `%${digits}%`)] : []),
+          ]),
+        );
+      }
+      const rows = await select.orderBy('r.start_at').orderBy('r.id').limit(1000).execute();
+      const found: Reservation[] = [];
+      for (const row of rows) found.push((await loadReservation(trx, location, row.id))!);
+      return found;
+    });
   }
 
   get(scope: TenantContext, id: string): Promise<Reservation> {
@@ -152,6 +224,7 @@ export class ReservationsService extends ScopedRepository {
       if (existing) return { ...existing, overridden: [] };
     }
     if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
+    const contact = input.contact ? await this.guests.normalise(trx, scope.organisationId, input.contact) : null;
     const settings = await loadReservationSettings(trx, location);
     const { bookingStatus, groupRequest } = this.statusFor(input, settings);
     let checked: Checked;
@@ -161,6 +234,7 @@ export class ReservationsService extends ScopedRepository {
         overrides: input.override?.codes,
         groupRequest,
         bookingWindow: input.channel === 'online' ? settings : undefined,
+        autoSeat: input.autoSeat,
       });
     } catch (error) {
       // The same request committed while this one waited for the capacity lock: it is that reservation.
@@ -169,6 +243,20 @@ export class ReservationsService extends ScopedRepository {
       throw error;
     }
     if (input.holdId) await this.capacity.claimHold(trx, scope, input.holdId);
+    const now = this.clock.now();
+    let guestId = input.guestId ?? null;
+    let guestLink: CreatedReservation['guestLink'] = input.guestId ? 'given' : 'none';
+    if (!input.guestId && input.contact) {
+      const linked = await this.guests.link(trx, scope.organisationId, input.contact, {
+        language: input.language ?? 'nl',
+        actor,
+        now,
+        consentSource: input.consentSource ?? 'staff',
+      });
+      guestId = linked.guestId;
+      guestLink = linked.outcome;
+    }
+    const plannedEnd = new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE);
     const row = await trx
       .insertInto('reservation')
       .values({
@@ -185,9 +273,16 @@ export class ReservationsService extends ScopedRepository {
         source: input.source,
         source_detail: input.sourceDetail ?? null,
         request_id: input.requestId ?? null,
-        guest_id: input.guestId ?? null,
+        guest_id: guestId,
+        guest_name: contact?.name ?? null,
+        guest_email: contact?.email ?? null,
+        guest_phone: contact?.phone ?? null,
         language: input.language ?? 'nl',
         occasion: input.occasion?.trim() ?? null,
+        note: input.note?.trim() || null,
+        tags: [...new Set(input.tags ?? [])],
+        manage_token_hash: input.manageTokenHash ?? null,
+        manage_token_expires_at: input.manageTokenHash ? plannedEnd : null,
         ...depositColumns(input.deposit ?? { status: 'none' }),
       })
       .returning('id')
@@ -197,7 +292,7 @@ export class ReservationsService extends ScopedRepository {
     const created = (await loadReservation(trx, location, row.id))!;
     await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
     await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
-    return { ...created, overridden: checked.overridden };
+    return { ...created, overridden: checked.overridden, guestLink };
   }
 
   /** RES-014: an online party above the online maximum arrives as a request without a table. */
@@ -228,6 +323,10 @@ export class ReservationsService extends ScopedRepository {
     checkDetails(patch);
     const location = locationOf(scope);
     const current = await this.get(scope, id);
+    // A stale version is refused before anything is checked (block B15, acceptance 3).
+    if (current.version !== patch.version) {
+      throw ApiError.conflict('STALE_VERSION', 'The reservation was changed by someone else; reload and try again.');
+    }
     const seatChanges = this.seatChange(current, patch);
     if (seatChanges) await this.authorise(scope, actor, 'table.assign');
     if (patch.override) await this.capacity.authoriseOverride(scope, patch.override, actor);
@@ -255,6 +354,10 @@ export class ReservationsService extends ScopedRepository {
         throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->changed`);
       }
       if (patch.guestId) await this.checkGuest(trx, scope, patch.guestId);
+      const contact =
+        patch.contact === undefined || patch.contact === null
+          ? patch.contact
+          : await this.guests.normalise(trx, scope.organisationId, patch.contact);
       const now = this.clock.now();
       await trx
         .updateTable('reservation')
@@ -267,9 +370,22 @@ export class ReservationsService extends ScopedRepository {
                 duration_min: checked.candidate.durationMinutes,
                 party_size: checked.candidate.partySize,
                 zone_id: checked.zoneId,
+                // The manage link follows the planned end of the visit.
+                manage_token_expires_at: sql<Date | null>`CASE WHEN manage_token_hash IS NULL THEN NULL ELSE ${new Date(
+                  checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE,
+                )}::timestamptz END`,
               }
             : {}),
           ...(patch.guestId !== undefined ? { guest_id: patch.guestId } : {}),
+          ...(contact !== undefined
+            ? {
+                guest_name: contact?.name ?? null,
+                guest_email: contact?.email ?? null,
+                guest_phone: contact?.phone ?? null,
+              }
+            : {}),
+          ...(patch.note !== undefined ? { note: patch.note?.trim() || null } : {}),
+          ...(patch.tags !== undefined ? { tags: [...new Set(patch.tags)] } : {}),
           ...(patch.language !== undefined ? { language: patch.language } : {}),
           ...(patch.occasion !== undefined ? { occasion: patch.occasion?.trim() ?? null } : {}),
           ...(patch.sourceDetail !== undefined ? { source_detail: patch.sourceDetail } : {}),
@@ -571,6 +687,13 @@ export class ReservationsService extends ScopedRepository {
    */
   private async authorise(scope: TenantContext, actor: AuditActor, permission: PermissionKey): Promise<void> {
     if (actor.actorType === 'system') return;
+    // A guest books online and cancels their own reservation; the public routes
+    // decide whom (slug scope, manage token, cancellation window). Nothing else.
+    if (actor.actorType === 'guest') {
+      if (permission === 'reservation.create' || permission === 'reservation.cancel' || permission === 'table.assign')
+        return;
+      throw ApiError.forbidden();
+    }
     if (!actor.actorId) throw ApiError.forbidden();
     const decision = await this.permissions.decide(actor.actorId, permission, {
       organisationId: scope.organisationId,
@@ -605,7 +728,8 @@ export class ReservationsService extends ScopedRepository {
         startsAt: checked.candidate.startsAt,
         endsAt: new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE),
         turnMinutes: checked.loaded.world.turnMinutes,
-        origin: 'staff',
+        // The server chose the table of a guest's booking (block B15); staff chose theirs.
+        origin: actor.actorType === 'guest' ? 'engine' : 'staff',
         createdBy: actor.actorId,
       }),
     );
@@ -699,6 +823,11 @@ function capacityFieldsChange(current: Reservation, patch: UpdateReservationInpu
   );
 }
 
+/** Escapes LIKE wildcards in user input. */
+function likeEscape(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
 function isUniqueViolation(error: unknown, constraint: string): boolean {
   const e = error as { code?: string; constraint?: string };
   return e.code === '23505' && e.constraint === constraint;
@@ -721,8 +850,11 @@ function snapshot(reservation: Reservation): Record<string, unknown> {
     source: reservation.source,
     sourceDetail: reservation.sourceDetail,
     guestId: reservation.guestId,
+    hasContact: reservation.guest !== null,
     language: reservation.language,
     hasOccasion: reservation.occasion !== null,
+    hasNote: reservation.note !== null,
+    tags: reservation.tags,
     deposit: reservation.deposit,
   };
 }

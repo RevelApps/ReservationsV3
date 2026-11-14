@@ -7,8 +7,14 @@ import { acceptCorrelationId, runWithCorrelationId, type Logger } from '@guestit
  * X-Request-Id or generated, set on the response before any handler runs (so
  * 404s and errors carry it too), and bound to every log line of the request.
  * One access line per request: method, path without the query string (it may
- * hold personal data), status, outcome and duration.
+ * hold personal data), status, outcome and duration. A path that carries a
+ * secret — the guest's manage token (block B15) — is logged with the secret
+ * replaced (`loggablePath`).
  */
+export function loggablePath(path: string): string {
+  return path.replace(/^\/manage\/[^/]*/, '/manage/:token');
+}
+
 export function correlationMiddleware(logger: Logger) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const correlationId = acceptCorrelationId(req.headers[REQUEST_ID_HEADER.toLowerCase()]);
@@ -22,7 +28,7 @@ export function correlationMiddleware(logger: Logger) {
         correlationId,
         operation: 'http.request',
         method: req.method,
-        path: req.path,
+        path: loggablePath(req.path),
         statusCode: status,
         outcome: status >= 500 ? 'server_error' : status >= 400 ? 'client_error' : 'ok',
         durationMs: Number((process.hrtime.bigint() - started) / 1_000_000n),

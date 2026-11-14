@@ -41,6 +41,11 @@ export function requestContextOf(request: Request): RequestContext {
   return context;
 }
 
+/** The request context when the guard built one (permission routes), otherwise undefined. */
+export function optionalRequestContext(request: Request): RequestContext | undefined {
+  return (request as WithContext)[KEY];
+}
+
 /** Controller parameter: the request context of a permission-protected route. */
 export const Ctx = createParamDecorator((_data: unknown, ctx: ExecutionContext): RequestContext => {
   return requestContextOf(ctx.switchToHttp().getRequest<Request>());

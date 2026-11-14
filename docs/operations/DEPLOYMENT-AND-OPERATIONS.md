@@ -101,7 +101,7 @@ in the database, not as environment variables.
 | `DATABASE_MIGRATION_URL` | migration step | migration role connection; always the same login, which owns every object (`../engineering/MIGRATION-STANDARD.md`) |
 | `TEST_DATABASE_ADMIN_URL` | tests only | optional: a disposable server where integration tests create one database per test file instead of starting Testcontainers; never set in staging or production |
 | `APP_BASE_URL` | api, worker | staff app address, for links in emails; the worker needs it to run jobs (block B07) |
-| `PUBLIC_BOOKING_BASE_URL` | api, web | public pages, proposed `https://reserve.guestit.com` (decision B17; domain control: DR-05) |
+| `PUBLIC_BOOKING_BASE_URL` | api, web | public pages, proposed `https://reserve.guestit.com` (decision B17; domain control: DR-05). Since block B15 the api builds the guest's manage link from it (`<base>/manage/<token>`) |
 | `SESSION_COOKIE_NAME` | api | optional; session cookie name, default `__Host-guestit_session`; must keep the `__Host-` prefix or the API refuses it (block B05) |
 | `CSRF_SECRET` | api | reserved, not used since block B05: CSRF tokens are random per session and stored hashed (register DR-43) |
 | `TRUST_PROXY` | api | behind a load balancer: the trusted proxy hops (a number) or addresses (Express `trust proxy` list), so per-IP sign-in limits see the client address; unset = no proxy (block B05) |
@@ -122,6 +122,7 @@ in the database, not as environment variables.
 | `COMMIT_SHA` | api | commit of the running build, reported by `GET /health`; set at image build (block B02); outside production the API falls back to the local git checkout |
 | `SMTP_URL` | worker | SMTP server for `EMAIL_PROVIDER=smtp`; locally the mail catcher of `docker-compose.yml` (`smtp://localhost:1025`); not used in production before block B22 |
 | `RETENTION_GUEST_MONTHS`, `RETENTION_GUEST_START`, `RETENTION_GUEST_ANONYMISE` | worker | guest retention (block B08, decision B9): period in whole months (1–240, default 60), start point `last_activity` (default) or `created`, and the anonymisation switch — **off** unless exactly `on`; while off the daily job only reports per organisation how many guests are due. Switch it on only after the legal review and with the product owner's written approval (DR-09, DR-52) |
+| `IDEMPOTENCY_PURGE` | worker | removal of expired idempotency answers (block B15, job `idempotency.purge`, hourly at :20) — **off** unless exactly `on`; while off the job only reports how many are expired. A data-deleting job: switch it on only with the product owner's written approval (register DR-67) |
 | `GUEST_SHARED_PHONE_THRESHOLD` | api | a phone on more than this many live guests counts as shared and is no matching signal (default 3, 1–100; DR-26) |
 | `RETENTION_AUDIT_MONTHS`, `RETENTION_PLATFORM_AUDIT_MONTHS` | worker | retention periods of the audit tables in whole months (1–240, default 60, decision B9); the daily report only counts what is due, nothing is deleted before the legal review (DR-09, DR-48) |
 | `POSTGRES_PORT`, `MAIL_SMTP_PORT`, `MAIL_UI_PORT`, `STORAGE_PORT`, `SCANNER_PORT` | docker compose | local development only: host ports of the compose services |
