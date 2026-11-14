@@ -15,6 +15,8 @@ import { ReservationsModule } from './modules/reservations/reservations.module';
 import { ConstraintsModule } from './modules/constraints/constraints.module';
 import { FloorModule } from './modules/floor/floor.module';
 import { GuestsModule } from './modules/guests/guests.module';
+import { IdempotencyModule } from './modules/idempotency/idempotency.module';
+import { PublicBookingModule } from './modules/public-booking/public-booking.module';
 import { ServicesModule } from './modules/services/services.module';
 
 @Module({
@@ -27,6 +29,7 @@ import { ServicesModule } from './modules/services/services.module';
     NotificationsModule,
     HealthModule,
     TenancyModule,
+    IdempotencyModule,
     MembershipsModule,
     OnboardingModule,
     GuestsModule,
@@ -36,6 +39,7 @@ import { ServicesModule } from './modules/services/services.module';
     CapacityModule,
     ReservationsModule,
     AvailabilityModule,
+    PublicBookingModule,
   ],
 })
 export class AppModule {}

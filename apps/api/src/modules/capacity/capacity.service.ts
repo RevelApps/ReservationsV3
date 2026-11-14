@@ -13,6 +13,7 @@ import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules
 import {
   type Candidate,
   type CandidateReason,
+  feasibleSet,
   type Seat,
   seatsOf,
   validateSeat,
@@ -55,6 +56,11 @@ export interface CheckExtras {
   groupRequest?: boolean;
   /** A new online booking or hold: the lead time and horizon apply (block B14; register DR-65). */
   bookingWindow?: BookingWindow;
+  /**
+   * The server chooses the seat under the lock (public booking, block B15;
+   * register DR-67): the request names neither a seat nor a zone.
+   */
+  autoSeat?: boolean;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -101,12 +107,17 @@ export class CapacityService extends ScopedRepository {
   }
 
   /** Holds capacity while a booking is completed (T11; DR-04). */
-  createHold(scope: TenantContext, body: CreateHoldRequest, actor: AuditActor): Promise<Hold> {
+  createHold(
+    scope: TenantContext,
+    body: CreateHoldRequest | Omit<CreateHoldRequest, 'seatId' | 'zoneId'>,
+    actor: AuditActor,
+    options: { autoSeat?: boolean } = {},
+  ): Promise<Hold> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       const request: CapacityRequest = { ...body, channel: body.channel ?? 'counter' };
       const bookingWindow = request.channel === 'online' ? await loadReservationSettings(trx, location) : undefined;
-      const checked = await this.lockAndCheck(trx, scope, request, { bookingWindow });
+      const checked = await this.lockAndCheck(trx, scope, request, { bookingWindow, autoSeat: options.autoSeat });
       const settings = await loadCapacitySettings(trx, location);
       const now = this.clock.now();
       const expiresAt = new Date(now.getTime() + settings.holdMinutes * MINUTE);
@@ -192,7 +203,8 @@ export class CapacityService extends ScopedRepository {
     request: CapacityRequest,
     extra: CheckExtras = {},
   ): Promise<Checked> {
-    if ((request.seatId === undefined) === (request.zoneId === undefined)) {
+    const named = (request.seatId === undefined ? 0 : 1) + (request.zoneId === undefined ? 0 : 1);
+    if (extra.autoSeat ? named !== 0 : named !== 1) {
       throw ApiError.validation([{ field: 'seatId', code: 'seat_or_zone' }]);
     }
     const location = locationOf(scope);
@@ -252,6 +264,14 @@ export class CapacityService extends ScopedRepository {
       businessDate: arrival.businessDate,
       serviceId: classification?.day.service.id ?? null,
     };
+    if (extra.autoSeat) {
+      if (extra.groupRequest) {
+        const zoneId = chooseZone(world, candidate);
+        return { ...base, seat: null, zoneId, overridden: [] };
+      }
+      const seat = chooseSeat(world, candidate);
+      return { ...base, seat, zoneId: seat.zoneId, overridden: [] };
+    }
     if (request.seatId !== undefined) {
       const seat = seatsOf(world).find((candidateSeat) => candidateSeat.seatId === request.seatId) ?? null;
       const verdict = validateSeat(world, candidate, request.seatId);
@@ -464,6 +484,50 @@ const API_CODE: Record<string, string> = {
   'zone-archived': 'no-zone',
   'unknown-zone': 'no-zone',
 };
+
+/**
+ * The seat the server chooses for a guest (block B15; register DR-67), as the
+ * prototype's suggestSeats: among the feasible seats, never one marked "not
+ * proposed automatically", the smallest that fits, a single table before a
+ * combination, a seat without a minimum-party warning first, then the stable
+ * seat order. Nothing feasible: the reasons decide between 409 (taken by
+ * other bookings) and 422 (nothing fits this party).
+ */
+export function chooseSeat(world: World, candidate: Candidate): Seat {
+  const set = feasibleSet(world, candidate);
+  if (set.candidateReasons.length > 0) refuse(set.candidateReasons, [], 'seatId');
+  const offered = set.feasible.filter((seat) => !seat.warnings.includes('excluded'));
+  const ranked = offered
+    .map((seat, order) => ({ seat, order }))
+    .sort(
+      (a, b) =>
+        a.seat.seats - candidate.partySize - (b.seat.seats - candidate.partySize) ||
+        (a.seat.kind === b.seat.kind ? 0 : a.seat.kind === 'table' ? -1 : 1) ||
+        Number(a.seat.warnings.includes('below-minimum')) - Number(b.seat.warnings.includes('below-minimum')) ||
+        a.order - b.order,
+    );
+  const best = ranked[0]?.seat;
+  if (best) {
+    const { warnings: _warnings, ...seat } = best;
+    return seat;
+  }
+  const taken = set.discarded.filter((seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)));
+  if (taken.length > 0) refuse([], [...new Set(taken.flatMap((seat) => seat.reasons))], 'seatId');
+  throw ApiError.validation([{ field: 'seatId', code: 'no-table' }]);
+}
+
+/** The zone of a large-party request without a table (RES-014): the first zone, in zone order, with room. */
+export function chooseZone(world: World, candidate: Candidate): string {
+  const zones = [...world.zones].sort((a, b) => a.sortOrder - b.sortOrder || (a.id < b.id ? -1 : 1));
+  const verdicts = zones.map((zone) => ({ zone, verdict: validateZone(world, candidate, zone.id) }));
+  const fit = verdicts.find((entry) => entry.verdict.ok);
+  if (fit) return fit.zone.id;
+  const first = verdicts[0]?.verdict;
+  if (first && first.candidateReasons.length > 0) refuse(first.candidateReasons, [], 'zoneId');
+  const taken = verdicts.filter((entry) => entry.verdict.reasons.every((r) => CHANGED.has(r)));
+  if (taken.length > 0) refuse([], [...new Set(taken.flatMap((entry) => entry.verdict.reasons))], 'zoneId');
+  throw ApiError.validation([{ field: 'zoneId', code: 'no-zone' }]);
+}
 
 function refuse(candidateReasons: readonly string[], reasons: readonly string[], field: 'seatId' | 'zoneId'): never {
   const details: ErrorDetail[] = [

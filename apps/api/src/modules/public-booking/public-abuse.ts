@@ -1,0 +1,123 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { sql } from 'kysely';
+import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { DATABASE } from '../../database/database.module';
+import type { Database } from '../../database/database';
+
+/**
+ * Abuse protection of the public routes (block B15; decision B10; register
+ * DR-67). Evidence lives in PostgreSQL (public_request), so every API instance
+ * sees the same counts behind a load balancer, like the sign-in limits.
+ *
+ * Every request is recorded first, then judged over a sliding window:
+ * 1. hard limits per IP (per kind) and per location (writes) → 429 RATE_LIMITED;
+ * 2. abuse signals on writes — more than `captchaAfter` holds and bookings
+ *    from one IP, or a burst of bookings at one location — ask for a captcha
+ *    (header X-Captcha-Token) → 403 CAPTCHA_REQUIRED until one verifies.
+ * An ordinary guest (a hold and a booking) never meets either.
+ */
+
+export type PublicKind = 'availability' | 'hold' | 'reservation' | 'manage_view' | 'manage_cancel';
+
+export const PUBLIC_LIMITS = {
+  windowMs: 10 * 60_000,
+  perIp: { availability: 300, hold: 30, reservation: 20, manage_view: 60, manage_cancel: 10 } as Record<
+    PublicKind,
+    number
+  >,
+  perLocation: { hold: 600, reservation: 300 } as Partial<Record<PublicKind, number>>,
+  /** Holds and bookings from one IP in the window before a captcha is asked. */
+  captchaAfter: 5,
+  /** Bookings at one location in the window before every booker there is asked. */
+  locationCaptchaAfter: 150,
+} as const;
+
+const WRITES: readonly PublicKind[] = ['hold', 'reservation'];
+
+/**
+ * Verifies a captcha answer. The provider is not chosen yet (register DR-67):
+ * production binds UnconfiguredCaptcha, which verifies nothing, so when abuse
+ * signals fire the booking is refused until the provider is configured; tests
+ * bind a test double.
+ */
+export abstract class CaptchaVerifier {
+  abstract verify(token: string, ip: string | null): Promise<boolean>;
+}
+
+export class UnconfiguredCaptcha extends CaptchaVerifier {
+  verify(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+}
+
+@Injectable()
+export class PublicAbuseGuard {
+  constructor(
+    @Inject(DATABASE) private readonly database: Database | null,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(CaptchaVerifier) private readonly captcha: CaptchaVerifier,
+  ) {}
+
+  private get db(): Database {
+    if (!this.database) throw new Error('DATABASE_URL is not configured');
+    return this.database;
+  }
+
+  /** Records the request and refuses it when a limit is reached or a captcha is due and missing. */
+  async admit(kind: PublicKind, ip: string | null, locationId: string | null, captchaToken?: string): Promise<void> {
+    const now = this.clock.now();
+    await this.db
+      .insertInto('public_request')
+      .values({ kind, ip, location_id: locationId, occurred_at: now })
+      .execute();
+    const since = new Date(now.getTime() - PUBLIC_LIMITS.windowMs);
+    if ((await this.count([kind], since, { ip })) > PUBLIC_LIMITS.perIp[kind]) throw rateLimited();
+    const locationLimit = PUBLIC_LIMITS.perLocation[kind];
+    if (
+      locationId &&
+      locationLimit !== undefined &&
+      (await this.count([kind], since, { locationId })) > locationLimit
+    ) {
+      throw rateLimited();
+    }
+    if (!WRITES.includes(kind)) return;
+    const fromIp = await this.count(WRITES, since, { ip });
+    const atLocation = locationId ? await this.count(['reservation'], since, { locationId }) : 0;
+    const suspicious = fromIp > PUBLIC_LIMITS.captchaAfter || atLocation > PUBLIC_LIMITS.locationCaptchaAfter;
+    if (!suspicious) return;
+    if (!captchaToken || captchaToken.length > 4096 || !(await this.captcha.verify(captchaToken, ip))) {
+      throw new ApiError(
+        HttpStatus.FORBIDDEN,
+        'auth',
+        'CAPTCHA_REQUIRED',
+        'Please confirm you are not a robot, then try again.',
+      );
+    }
+  }
+
+  private async count(
+    kinds: readonly PublicKind[],
+    since: Date,
+    key: { ip?: string | null; locationId?: string },
+  ): Promise<number> {
+    let query = this.db
+      .selectFrom('public_request')
+      .select(sql<string>`count(*)`.as('n'))
+      .where('kind', 'in', [...kinds])
+      .where('occurred_at', '>', since);
+    if (key.ip !== undefined) query = key.ip === null ? query.where('ip', 'is', null) : query.where('ip', '=', key.ip);
+    if (key.locationId) query = query.where('location_id', '=', key.locationId);
+    const row = await query.executeTakeFirstOrThrow();
+    return Number(row.n);
+  }
+}
+
+function rateLimited(): ApiError {
+  return new ApiError(
+    HttpStatus.TOO_MANY_REQUESTS,
+    'rate_limit',
+    'RATE_LIMITED',
+    'Too many requests. Try again later.',
+  );
+}

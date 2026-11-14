@@ -24,6 +24,18 @@ export const LocalTimeOption = z.object({
 });
 export type LocalTimeOption = z.infer<typeof LocalTimeOption>;
 
+/**
+ * Fresh bookable times sent with `409 HOLD_EXPIRED` on the public booking
+ * route (block B15, acceptance 5): indicative, like every availability answer.
+ */
+export const ErrorOffer = z.object({
+  time: z.string(),
+  occurrence: z.enum(['first', 'second']).nullable(),
+  startAt: z.iso.datetime({ offset: true }),
+  durationMinutes: z.int(),
+});
+export type ErrorOffer = z.infer<typeof ErrorOffer>;
+
 export const ErrorEnvelope = z.object({
   error: z.object({
     type: ErrorType,
@@ -32,6 +44,8 @@ export const ErrorEnvelope = z.object({
     details: z.array(ErrorDetail).optional(),
     /** Only with `ambiguous-local-time`. */
     options: z.array(LocalTimeOption).optional(),
+    /** Only with `HOLD_EXPIRED` on the public booking route. */
+    offers: z.array(ErrorOffer).optional(),
     correlationId: z.string().optional(),
   }),
 });

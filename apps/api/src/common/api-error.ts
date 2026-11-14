@@ -5,6 +5,7 @@ type ErrorBody = ErrorEnvelope['error'];
 export type ErrorType = ErrorBody['type'];
 export type ErrorDetail = NonNullable<ErrorBody['details']>[number];
 export type ErrorOption = NonNullable<ErrorBody['options']>[number];
+export type ErrorOffer = NonNullable<ErrorBody['offers']>[number];
 
 /**
  * A failure with a stable code (docs/api/API-CONTRACT.md § Common, uniform
@@ -19,6 +20,7 @@ export class ApiError extends Error {
     message: string,
     readonly details?: ErrorDetail[],
     readonly options?: ErrorOption[],
+    readonly offers?: ErrorOffer[],
   ) {
     super(message);
     this.name = 'ApiError';
@@ -72,6 +74,11 @@ export class ApiError extends Error {
 
   static conflict(code: string, message: string): ApiError {
     return new ApiError(HttpStatus.CONFLICT, 'conflict', code, message);
+  }
+
+  /** The same error with fresh bookable times attached (409 HOLD_EXPIRED on the public route; block B15). */
+  withOffers(offers: ErrorOffer[]): ApiError {
+    return new ApiError(this.status, this.type, this.code, this.message, this.details, this.options, offers);
   }
 
   /** A status change the reservation's current status does not allow (block B13); details name it. */

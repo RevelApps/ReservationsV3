@@ -11,6 +11,8 @@ export * from './common/request-id.ts';
 export * from './floor/floor.ts';
 export * from './capacity/capacity.ts';
 export * from './guests/guest.ts';
+export * from './public/public-booking.ts';
+export * from './reservations/reservation.ts';
 export * from './health/health.ts';
 export * from './services/service.ts';
 export * from './tenancy/location.ts';

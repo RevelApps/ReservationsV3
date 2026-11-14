@@ -3,6 +3,7 @@ import {
   AvailabilityMonthQuery,
   AvailabilityQuery,
   CreateLocationRequest,
+  CreateReservationRequest,
   DayAvailability,
   ErrorEnvelope,
   HealthResponse,
@@ -11,11 +12,13 @@ import {
   JobScope,
   LoginRequest,
   PinSwitchRequest,
+  PublicReservationRequest,
   ReadinessResponse,
   RequestId,
   SetPinRequest,
   TrustDeviceRequest,
   UpdateLocationRequest,
+  UpdateReservationRequest,
 } from './index.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
 
@@ -58,6 +61,8 @@ describe('contracts smoke', () => {
       '/auth/step-up',
       '/health',
       '/health/ready',
+      '/manage/{token}',
+      '/manage/{token}/cancel',
       '/me',
       '/memberships/{membershipId}',
       '/orgs/{orgId}/audit',
@@ -76,6 +81,10 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/holds',
       '/orgs/{orgId}/locations/{locationId}/holds/{holdId}',
       '/orgs/{orgId}/locations/{locationId}/operational-day',
+      '/orgs/{orgId}/locations/{locationId}/reservations',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/cancel',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/visit',
       '/orgs/{orgId}/locations/{locationId}/service-exceptions',
       '/orgs/{orgId}/locations/{locationId}/service-exceptions/{exceptionId}',
       '/orgs/{orgId}/locations/{locationId}/service-settings',
@@ -91,6 +100,11 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking',
       '/orgs/{orgId}/users/invite',
+      '/public/book/{slug}',
+      '/public/book/{slug}/availability',
+      '/public/book/{slug}/availability/month',
+      '/public/book/{slug}/holds',
+      '/public/book/{slug}/reservations',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
   });
@@ -139,9 +153,13 @@ describe('contracts smoke', () => {
     }
   });
 
-  it('every signed-in mutation declares the CSRF header; the pre-session routes do not (blocks B05, B06)', () => {
+  it('every signed-in mutation declares the CSRF header; the pre-session and public routes do not (blocks B05, B06, B15)', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
+    // No session at all: the public booking and manage routes (block B15).
     const preSession = [
+      '/public/book/{slug}/holds',
+      '/public/book/{slug}/reservations',
+      '/manage/{token}/cancel',
       '/auth/login',
       '/auth/password/forgot',
       '/auth/password/reset',
@@ -231,5 +249,36 @@ describe('contracts smoke', () => {
     };
     expect(DayAvailability.safeParse(day).success).toBe(true);
     expect(DayAvailability.safeParse({ ...day, indicative: false }).success).toBe(false);
+  });
+
+  it('reservation bodies are strict: no mass assignment of server-owned fields (block B15)', () => {
+    const seat = { type: 'table', id: '0192f0a0-0000-7000-8000-00000000000a' };
+    const body = { date: '2026-12-01', time: '19:00', partySize: 2, seat, channel: 'counter' };
+    expect(CreateReservationRequest.safeParse(body).success).toBe(true);
+    for (const extra of [
+      { id: seat.id },
+      { organisationId: seat.id },
+      { locationId: seat.id },
+      { version: 3 },
+      { visitStatus: 'seated' },
+      { manageTokenHash: 'x' },
+      { offerId: seat.id },
+      { reservationTypeId: seat.id },
+    ]) {
+      expect(CreateReservationRequest.safeParse({ ...body, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+    expect(CreateReservationRequest.safeParse({ ...body, seat: { type: 'sofa', id: seat.id } }).success).toBe(false);
+    expect(UpdateReservationRequest.safeParse({ patch: { partySize: 3 } }).success).toBe(false);
+    expect(UpdateReservationRequest.safeParse({ version: 1, patch: { partySize: 3 } }).success).toBe(true);
+    expect(UpdateReservationRequest.safeParse({ version: 1, patch: { bookingStatus: 'confirmed' } }).success).toBe(
+      false,
+    );
+    const guest = { name: 'An', email: 'an@example.nl' };
+    const booking = { date: '2026-12-01', time: '19:00', partySize: 2, language: 'nl', guest };
+    expect(PublicReservationRequest.safeParse(booking).success).toBe(true);
+    for (const extra of [{ channel: 'counter' }, { seatId: seat.id }, { source: 'phone' }, { override: {} }]) {
+      expect(PublicReservationRequest.safeParse({ ...booking, ...extra }).success, JSON.stringify(extra)).toBe(false);
+    }
+    expect(PublicReservationRequest.safeParse({ ...booking, guest: { name: 'An' } }).success).toBe(false);
   });
 });

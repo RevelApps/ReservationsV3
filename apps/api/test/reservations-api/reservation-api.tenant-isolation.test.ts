@@ -1,0 +1,90 @@
+import type { INestApplication } from '@nestjs/common';
+import { ReservationResult } from '@guestit/contracts';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { idempotency } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+
+// Block B15 tenant isolation (three locks): a reservation of one organisation
+// is unreachable through another's routes — read, change, cancel, visit all
+// answer 404, the same as an unknown id — and a public page lists and books
+// only its own location.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let a: Restaurant;
+let b: Restaurant;
+const clock = new FakeClock(new Date('2026-09-20T10:00:00.000Z'));
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  a = await restaurant(app, 'res-iso-a');
+  b = await restaurant(app, 'res-iso-b');
+}, 180_000);
+
+afterAll(async () => {
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('reservations across tenants', () => {
+  it("another organisation's reservation is 404 on every route, and nothing changes", async () => {
+    const created = await a.admin.send(
+      'post',
+      a.path('/reservations'),
+      { date: '2026-09-24', time: '19:00', partySize: 2, channel: 'counter', seat: { type: 'table', id: a.s1.id } },
+      { headers: idempotency() },
+    );
+    const made = ReservationResult.parse(created.body).reservation;
+    const id = made.id;
+    expect((await b.admin.send('get', b.path(`/reservations/${id}`))).status).toBe(404);
+    expect(
+      (
+        await b.admin.send(
+          'patch',
+          b.path(`/reservations/${id}`),
+          { version: 1, patch: { note: 'x' } },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (await b.admin.send('post', b.path(`/reservations/${id}/cancel`), {}, { headers: idempotency() })).status,
+    ).toBe(404);
+    expect(
+      (
+        await b.admin.send(
+          'post',
+          b.path(`/reservations/${id}/visit`),
+          { visitStatus: 'arrived' },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(404);
+    // B's admin naming A's organisation in the path: out of scope.
+    expect((await b.admin.send('get', a.path(`/reservations/${id}`))).status).toBe(404);
+    const list = await b.admin.send('get', b.path('/reservations?businessDate=2026-09-24'));
+    expect(list.body.items).toEqual([]);
+    const still = await a.admin.send('get', a.path(`/reservations/${id}`));
+    expect(still.body).toMatchObject({ version: made.version, bookingStatus: 'confirmed', note: null });
+  });
+
+  it('a public booking at B lands in B only', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/public/book/pub-res-iso-b/reservations')
+      .set(idempotency())
+      .send({
+        date: '2026-09-25',
+        time: '19:00',
+        partySize: 2,
+        language: 'nl',
+        guest: { name: 'B', email: 'b@example.nl' },
+      });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect((await a.admin.send('get', a.path('/reservations?businessDate=2026-09-25'))).body.items).toEqual([]);
+    expect((await b.admin.send('get', b.path('/reservations?businessDate=2026-09-25'))).body.items).toHaveLength(1);
+  });
+});

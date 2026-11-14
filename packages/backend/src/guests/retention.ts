@@ -8,8 +8,10 @@ import { withTenantContext } from '../database/tenant-context.ts';
  * Guest retention (block B08; decision B9; register DR-09 pending legal
  * review, DR-52). After the configured period identifying fields of a guest
  * are anonymised — name, email, phone, notes, tags, external id, and the
- * notes and tags of its location data — while visit counts, consent events
- * (no personal data) and the profile row stay for statistics.
+ * notes and tags of its location data, and the contact and note its
+ * reservations carry (block B15) — while visit counts, consent events (no
+ * personal data), the reservations themselves and the profile row stay for
+ * statistics.
  *
  * Anonymisation is OFF unless RETENTION_GUEST_ANONYMISE=on: the job then only
  * reports, per organisation, how many guests are due (product owner
@@ -116,6 +118,19 @@ async function anonymise(
       await trx
         .updateTable('guest_location_data')
         .set((eb) => ({ notes: null, tags: [], version: eb('version', '+', 1) }))
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', 'in', ids)
+        .execute();
+      // The contact a booking carried is the guest's personal data too (block B15).
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({
+          guest_name: null,
+          guest_email: null,
+          guest_phone: null,
+          note: null,
+          version: eb('version', '+', 1),
+        }))
         .where('organisation_id', '=', organisationId)
         .where('guest_id', 'in', ids)
         .execute();

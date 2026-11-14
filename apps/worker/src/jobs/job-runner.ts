@@ -10,6 +10,8 @@ import {
   checkOutDueReservations,
   guestRetention,
   guestRetentionFromEnv,
+  idempotencyPurgeFromEnv,
+  purgeIdempotency,
   type JobHandlers,
   JobRuntime,
   retentionFromEnv,
@@ -29,7 +31,8 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * in block B22 — until then email jobs fail, retry and raise an alert),
  * RETENTION_AUDIT_MONTHS, RETENTION_PLATFORM_AUDIT_MONTHS, and for guests
  * (block B08) RETENTION_GUEST_MONTHS, RETENTION_GUEST_START and
- * RETENTION_GUEST_ANONYMISE (off unless `on`; DR-09, DR-52).
+ * RETENTION_GUEST_ANONYMISE (off unless `on`; DR-09, DR-52), and
+ * IDEMPOTENCY_PURGE (block B15; off unless `on`: only reports).
  */
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -46,6 +49,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     if (!env.APP_BASE_URL) throw new Error('APP_BASE_URL is required for the links in emails');
     const retention = retentionFromEnv(env);
     const guestRetentionConfig = guestRetentionFromEnv(env);
+    const idempotencyPurgeConfig = idempotencyPurgeFromEnv(env);
     const transport =
       env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
         ? smtpTransport(env.SMTP_URL, env.EMAIL_FROM_ADDRESS || 'no-reply@localhost')
@@ -60,6 +64,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       guestRetention: () => guestRetention(db, guestRetentionConfig, new Date(), this.logger),
       autoCheckout: () => autoCheckout(db, new Date(), this.logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, new Date(), this.logger),
+      idempotencyPurge: () => purgeIdempotency(db, idempotencyPurgeConfig, new Date(), this.logger),
     };
     this.runtime = new JobRuntime(createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' }), handlers, {
       logger: this.logger,

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module';
 import { configureApp } from '../../configure-app';
 import type { TenantContext } from '../../database/tenant-context';
+import { type Claim, IdempotencyStore } from '../idempotency/idempotency';
 import { type AccessDecision, IdentityResolver, PermissionChecker } from './access';
 import { LocationRepository, type UpdateOutcome } from './location.repository';
 
@@ -69,6 +70,13 @@ const doc = JSON.parse(readFileSync(require.resolve('@guestit/contracts/openapi.
 
 beforeAll(async () => {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    // No database here: idempotency is stored and replayed in the integration suites (block B15).
+    .overrideProvider(IdempotencyStore)
+    .useValue({
+      claim: (): Promise<Claim> => Promise.resolve({ kind: 'claimed' }),
+      complete: () => Promise.resolve(),
+      release: () => Promise.resolve(),
+    })
     .overrideProvider(LocationRepository)
     .useValue(new MemoryLocations())
     .overrideProvider(IdentityResolver)

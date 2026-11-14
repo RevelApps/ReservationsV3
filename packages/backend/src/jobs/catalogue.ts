@@ -105,6 +105,19 @@ export const JOBS = {
     policy: 'stately',
     schedule: '* * * * *',
   }),
+  /**
+   * Stored idempotent answers past their 24 hours (block B15): counts them, and
+   * deletes them only with IDEMPOTENCY_PURGE=on (a data-deleting job: the
+   * product owner's approval switches it on, CLAUDE.md §5).
+   */
+  idempotencyPurge: define({
+    name: 'idempotency.purge',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: DEFAULT_RETRY,
+    policy: 'stately',
+    schedule: '20 * * * *',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

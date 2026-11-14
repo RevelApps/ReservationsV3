@@ -28,6 +28,28 @@ import {
   MonthAvailability,
 } from '../availability/availability.ts';
 import { CapacitySettings, CreateHoldRequest, Hold, UpdateCapacitySettingsRequest } from '../capacity/capacity.ts';
+import {
+  CAPTCHA_HEADER,
+  ManageCancelRequest,
+  ManageView,
+  PublicAvailabilityMonthQuery,
+  PublicAvailabilityQuery,
+  PublicHold,
+  PublicHoldRequest,
+  PublicLocation,
+  PublicReservationRequest,
+  PublicReservationResult,
+} from '../public/public-booking.ts';
+import {
+  CancelReservationRequest,
+  CreateReservationRequest,
+  Reservation,
+  ReservationList,
+  ReservationQuery,
+  ReservationResult,
+  UpdateReservationRequest,
+  VisitRequest,
+} from '../reservations/reservation.ts';
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
@@ -128,8 +150,9 @@ export function buildRegistry(): OpenAPIRegistry {
     in: 'header',
     required: true,
     description:
-      'Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Replay of the first answer within ' +
-      '24 hours arrives in block B15.',
+      'Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful ' +
+      'answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same ' +
+      'key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS.',
     schema: component(IdempotencyKey),
   });
   registry.registerComponent('parameters', 'OrgId', {
@@ -247,6 +270,8 @@ export function buildRegistry(): OpenAPIRegistry {
   registerFloor(registry);
   registerCapacity(registry);
   registerAvailability(registry);
+  registerReservations(registry);
+  registerPublicBooking(registry);
   return registry;
 }
 
@@ -1332,5 +1357,306 @@ function registerAvailability(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: AvailabilityMonthQuery },
     responses: { 200: withRequestId('The day status of the month', 'MonthAvailability'), ...read },
+  });
+}
+
+/**
+ * Reservations (block B15; RES-001, RES-003..006, RES-014; registers DR-61..67).
+ * The authoritative write path: every create and every change that touches
+ * capacity runs the full check under the capacity lock.
+ */
+function registerReservations(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    Reservation,
+    ReservationList,
+    ReservationResult,
+    CreateReservationRequest,
+    UpdateReservationRequest,
+    CancelReservationRequest,
+    VisitRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'ReservationId', {
+    name: 'reservationId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/reservations';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or reservation outside the caller’s scope, or unknown (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without the permission, also table.assign or reservation.overbook) or CSRF_INVALID'),
+    422: err(
+      'VALIDATION_FAILED with details (validation codes such as too-small, outside-service, no-table, lead, ' +
+        'horizon, maxpax); nonexistent-local-time; ambiguous-local-time (with options)',
+    ),
+  };
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listReservations',
+    tags: ['reservations'],
+    summary:
+      'The reservations of one business date (reservation.read), by arrival; filter on booking status, zone, ' +
+      'contact (name, email or phone) and unassigned (active bookings without a table).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ReservationQuery },
+    responses: { 200: withRequestId('The reservations', 'ReservationList'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: base,
+    operationId: 'createReservation',
+    tags: ['reservations'],
+    summary:
+      'Create a reservation (reservation.create; table.assign with a table; reservation.overbook with an override ' +
+      'of outside-service, arrival-cap or service-cap and a reason). AUTHORITATIVE: the full capacity check runs ' +
+      'under the capacity lock. The contact is linked to a guest profile on email or phone, never on the name; ' +
+      'conflicting evidence leaves it unlinked for a person (guestLink).',
+    security,
+    parameters: change(),
+    request: { body: body('CreateReservationRequest') },
+    responses: {
+      201: withRequestId('Created', 'ReservationResult'),
+      ...write,
+      409: err(
+        'CAPACITY_CHANGED (details name the rule), HOLD_EXPIRED, HOLD_CONSUMED, IDEMPOTENCY_MISMATCH, ' +
+          'IDEMPOTENCY_IN_PROGRESS',
+      ),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{reservationId}`,
+    operationId: 'getReservation',
+    tags: ['reservations'],
+    summary: 'One reservation (reservation.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The reservation', 'Reservation'), ...read },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: `${base}/{reservationId}`,
+    operationId: 'updateReservation',
+    tags: ['reservations'],
+    summary:
+      'Change a reservation (reservation.modify; table.assign on a seat change; version required). A change of ' +
+      'date, time, duration, party size, table or zone runs the full check; a refused change leaves the ' +
+      'reservation exactly as it was.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('UpdateReservationRequest') },
+    responses: {
+      200: withRequestId('Changed', 'ReservationResult'),
+      ...write,
+      409: err('STALE_VERSION, CAPACITY_CHANGED, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/cancel`,
+    operationId: 'cancelReservation',
+    tags: ['reservations'],
+    summary:
+      'Cancel (reservation.cancel): frees service, zone and table capacity at once; cancelling twice is one ' +
+      'cancellation.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('CancelReservationRequest') },
+    responses: {
+      200: withRequestId('Cancelled', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION (for example visit-in-progress), IDEMPOTENCY_MISMATCH'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/visit`,
+    operationId: 'setVisitStatus',
+    tags: ['reservations'],
+    summary:
+      'Visit status: arrived, seated, done, or back (reservation.service; Floor Staff may). Done frees the table ' +
+      'from now plus turn time.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('VisitRequest') },
+    responses: {
+      200: withRequestId('Changed', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED (reopening a done visit), IDEMPOTENCY_MISMATCH'),
+    },
+  });
+}
+
+/**
+ * The public booking API and guest self-service (block B15; RES-002, RES-013;
+ * decisions B10, B17). No session, no CSRF; scope from the slug or the token.
+ */
+function registerPublicBooking(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    PublicLocation,
+    PublicHoldRequest,
+    PublicHold,
+    PublicReservationRequest,
+    PublicReservationResult,
+    ManageView,
+    ManageCancelRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'PublicSlug', {
+    name: 'slug',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', pattern: '^[a-z0-9]+(-[a-z0-9]+)*$' },
+  });
+  registry.registerComponent('parameters', 'ManageToken', {
+    name: 'token',
+    in: 'path',
+    required: true,
+    description: 'The 128-bit token of the guest’s manage link (base64url, 22 characters).',
+    schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' },
+  });
+  registry.registerComponent('parameters', 'CaptchaToken', {
+    name: CAPTCHA_HEADER,
+    in: 'header',
+    required: false,
+    description: 'Only when the API answered 403 CAPTCHA_REQUIRED (abuse signals); never for an ordinary booking.',
+    schema: { type: 'string', maxLength: 4096 },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const limited = { 429: err('RATE_LIMITED (per IP or per location); Retry-After says when to try again') };
+  const unknown = { 404: err('Unknown or archived public address (NOT_FOUND)') };
+  const write = {
+    ...limited,
+    ...unknown,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('CAPTCHA_REQUIRED: abuse signals fired; repeat with a valid X-Captcha-Token'),
+    422: err('VALIDATION_FAILED with details (lead, horizon, maxpax, outside-service, no-table …); time errors'),
+  };
+  const base = '/public/book/{slug}';
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'getPublicLocation',
+    tags: ['public'],
+    summary: 'The booking facts of a location by its public address: name, today, online rules. No session.',
+    parameters: params('PublicSlug'),
+    responses: { 200: withRequestId('The location', 'PublicLocation'), ...limited, ...unknown },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/availability`,
+    operationId: 'getPublicAvailability',
+    tags: ['public'],
+    summary: 'INDICATIVE online bookable times of one date for a party (as the staff availability, channel online).',
+    parameters: params('PublicSlug'),
+    request: { query: PublicAvailabilityQuery },
+    responses: {
+      200: withRequestId('The availability', 'DayAvailability'),
+      ...limited,
+      ...unknown,
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/availability/month`,
+    operationId: 'getPublicAvailabilityMonth',
+    tags: ['public'],
+    summary: 'INDICATIVE online day status of every date of a month for a party.',
+    parameters: params('PublicSlug'),
+    request: { query: PublicAvailabilityMonthQuery },
+    responses: {
+      200: withRequestId('The day status of the month', 'MonthAvailability'),
+      ...limited,
+      ...unknown,
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/holds`,
+    operationId: 'createPublicHold',
+    tags: ['public'],
+    summary:
+      'Hold a table for the party while the guest completes the booking. The server chooses the table under the ' +
+      'capacity lock (the smallest that fits, a single table before a combination); lead time and horizon apply.',
+    parameters: params('PublicSlug', 'IdempotencyKey', 'CaptchaToken'),
+    request: { body: body('PublicHoldRequest') },
+    responses: {
+      201: withRequestId('Held', 'PublicHold'),
+      ...write,
+      409: err('CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/reservations`,
+    operationId: 'createPublicReservation',
+    tags: ['public'],
+    summary:
+      'Book online (RES-002): consumes the hold when given, otherwise chooses a table under the capacity lock; a ' +
+      'party above the online maximum becomes a request without a table (RES-014). Answers the guest’s manage link ' +
+      'once.',
+    parameters: params('PublicSlug', 'IdempotencyKey', 'CaptchaToken'),
+    request: { body: body('PublicReservationRequest') },
+    responses: {
+      201: withRequestId('Booked', 'PublicReservationResult'),
+      ...write,
+      409: err(
+        'HOLD_EXPIRED (with fresh offers), HOLD_CONSUMED, CAPACITY_CHANGED, DUPLICATE_RESERVATION, ' +
+          'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+      ),
+    },
+  });
+  const token = {
+    ...limited,
+    404: err('Unknown token (NOT_FOUND)'),
+    410: err('MANAGE_LINK_EXPIRED: the visit is over'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/manage/{token}',
+    operationId: 'getManagedReservation',
+    tags: ['public'],
+    summary: 'The guest’s own reservation (RES-013), until the planned end of the visit.',
+    parameters: params('ManageToken'),
+    responses: { 200: withRequestId('The reservation', 'ManageView'), ...token },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/manage/{token}/cancel',
+    operationId: 'cancelManagedReservation',
+    tags: ['public'],
+    summary:
+      'The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer ' +
+      'is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation.',
+    parameters: params('ManageToken', 'IdempotencyKey'),
+    request: { body: body('ManageCancelRequest') },
+    responses: {
+      200: withRequestId('Cancelled', 'ManageView'),
+      ...token,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err('CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH'),
+      422: err('VALIDATION_FAILED'),
+    },
   });
 }

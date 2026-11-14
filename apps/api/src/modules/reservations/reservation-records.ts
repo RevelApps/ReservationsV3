@@ -46,8 +46,12 @@ export interface Reservation {
   source: Source;
   sourceDetail: string | null;
   guestId: string | null;
+  /** The contact as the booker gave it (block B15). */
+  guest: { name: string; email: string | null; phone: string | null } | null;
   language: Language;
   occasion: string | null;
+  note: string | null;
+  tags: string[];
   reservationTypeId: string | null;
   deposit: Deposit;
   noShowAt: string | null;
@@ -106,8 +110,11 @@ export async function loadReservation(
     source: row.source as Source,
     sourceDetail: row.source_detail,
     guestId: row.guest_id,
+    guest: row.guest_name === null ? null : { name: row.guest_name, email: row.guest_email, phone: row.guest_phone },
     language: row.language as Language,
     occasion: row.occasion,
+    note: row.note,
+    tags: row.tags,
     reservationTypeId: row.reservation_type_id,
     deposit: {
       status: row.deposit_status as Deposit['status'],
@@ -157,6 +164,8 @@ export interface ReservationSettings {
   leadMinutes: number;
   /** Online only: days after the location's today that online booking is open (block B14; register DR-65). */
   horizonDays: number;
+  /** Guests cancel free of charge up to and including exactly this many hours before arrival (RES-013; block B15). */
+  cancelHours: number;
 }
 
 export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
@@ -166,6 +175,7 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   noShowFeeCurrency: null,
   leadMinutes: 60,
   horizonDays: 90,
+  cancelHours: 24,
 };
 
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
@@ -182,6 +192,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     noShowFeeCurrency: row.no_show_fee_currency,
     leadMinutes: row.lead_minutes,
     horizonDays: row.horizon_days,
+    cancelHours: row.cancel_hours,
   };
 }
 
