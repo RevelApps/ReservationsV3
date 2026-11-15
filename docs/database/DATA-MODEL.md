@@ -480,7 +480,7 @@ Unique: `(organisation_id, email_key)` where filled, among live (not merged) pro
 not unique: it is used to find matching guests, and a number held by several
 guests (family, company switchboard) is flagged as shared, so staff choose the
 right guest (register DR-26, product owner 2026-11-13).
-`GuestLocationData`: `(guest_id, organisation_id, location_id, notes, tags, visits, no_shows, version)`; shown only for the locations the caller reaches. Block B08 creates and merges it; staff edit it from the guest panels of block B17, and reservations count visits from block B13.
+`GuestLocationData`: `(guest_id, organisation_id, location_id, notes, tags, visits, no_shows, version)`; shown only for the locations the caller reaches. Block B08 creates and merges it; staff will edit it from the guest screens of their own later block (register DR-69), and reservations count visits from block B13.
 
 ### ImportJob / ImportRecord
 ImportJob: `id`, `organisation_id`, `location_id`, `created_by`, `source_type`
