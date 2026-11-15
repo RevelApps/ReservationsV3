@@ -125,8 +125,10 @@ export function ReservationsPage() {
   // ---- actions ----
 
   const onError = (error: unknown) => toast.show(describeProblem(error, t).messages.join(' '));
+  // A quick action announces its result, as the editor does; a refusal says why.
   const command = useMutation({
-    mutationFn: (run: () => Promise<unknown>) => run(),
+    mutationFn: ({ run }: { run: () => Promise<unknown>; done: string }) => run(),
+    onSuccess: (_result, { done }) => toast.show(t(done)),
     onSettled: refresh,
     onError,
   });
@@ -135,9 +137,18 @@ export function ReservationsPage() {
   const rowActions: RowActions = useMemo(
     () => ({
       open,
-      visit: (r, to) => command.mutate(() => api.setVisit(scope, r.id, { visitStatus: to, version: r.version })),
-      noShow: (r) => command.mutate(() => api.noShow(scope, r.id, { version: r.version })),
-      cancel: (r) => command.mutate(() => api.cancelReservation(scope, r.id, { version: r.version })),
+      visit: (r, to) =>
+        command.mutate({
+          run: () => api.setVisit(scope, r.id, { visitStatus: to, version: r.version }),
+          done: `res.visit.${to}`,
+        }),
+      noShow: (r) =>
+        command.mutate({ run: () => api.noShow(scope, r.id, { version: r.version }), done: 'res.done.noShow' }),
+      cancel: (r) =>
+        command.mutate({
+          run: () => api.cancelReservation(scope, r.id, { version: r.version }),
+          done: 'res.done.cancelled',
+        }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [open, scope],
@@ -157,22 +168,25 @@ export function ReservationsPage() {
     },
     move: (r: Reservation, at, tableId) => {
       const clock = wallClock(at, location.timezone);
-      command.mutate(() =>
-        api.updateReservation(scope, r.id, {
-          version: r.version,
-          patch: {
-            date: clock.date,
-            time: clock.time,
-            ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
-            ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
-          },
-        }),
-      );
+      command.mutate({
+        run: () =>
+          api.updateReservation(scope, r.id, {
+            version: r.version,
+            patch: {
+              date: clock.date,
+              time: clock.time,
+              ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
+              ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
+            },
+          }),
+        done: 'res.editor.saved',
+      });
     },
     resize: (r, minutes) =>
-      command.mutate(() =>
-        api.updateReservation(scope, r.id, { version: r.version, patch: { durationMinutes: minutes } }),
-      ),
+      command.mutate({
+        run: () => api.updateReservation(scope, r.id, { version: r.version, patch: { durationMinutes: minutes } }),
+        done: 'res.editor.saved',
+      }),
   };
 
   const closePanel = () => update({ r: null });

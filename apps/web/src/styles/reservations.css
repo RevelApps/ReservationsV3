@@ -1713,6 +1713,48 @@ body:has(.toast) .planbody .mx-wrap {
   gap: 10px;
 }
 
+/* the list/matrix toggle icons and the quick actions of a row on one line */
+.iconseg button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.iconseg button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tbl .col-qa {
+  white-space: nowrap;
+}
+.qa {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* narrow laptop and tablet: the toolbar may take two lines (prototype) */
+@media (max-width: 1000px) {
+  .planhead {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .ph-mid {
+    flex-wrap: wrap;
+    overflow: visible;
+    row-gap: 8px;
+    flex: 1 1 100%;
+  }
+  .ph-right {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+}
+
 /* tablet and phone: the panel replaces the list while it is open, with its
    own scroll area, so the last field and the footer stay reachable
    (acceptance 10; DEF-003 must not return) */
@@ -1747,7 +1789,50 @@ body:has(.toast) .planbody .mx-wrap {
   .fgrid3 {
     grid-template-columns: 1fr;
   }
-  .ph-mid .zoneseg {
+  /* on a phone nothing sticks out: the toolbar wraps, the matrix toggle makes
+     way (the list is the phone view, as in the prototype) and the search fills its line */
+  .ph-right .iconseg {
     display: none;
+  }
+  .ph-right .srch.klein {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .ph-right .srch.klein input {
+    min-width: 0;
+    width: 100%;
+  }
+  .planhead .ph-left {
+    flex: 1 1 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
+  }
+  .planhead .ph-tel {
+    white-space: normal;
+  }
+  .ph-right .btn-primary {
+    flex: none;
+  }
+  /* the editor footer wraps: save first, the last-changed note on its own line */
+  .pfoot {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 10px 14px;
+  }
+  .pfoot .mtd {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+  .datenav .datebox {
+    display: block;
+    text-align: left;
+    min-width: 0;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
