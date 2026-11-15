@@ -3,7 +3,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useNavigate } from 'react-router';
+import { periodRange } from '../features/assignments/model';
+import { useWorkList } from '../features/assignments/queries';
 import { api } from '../lib/api/endpoints';
+import { businessDate } from '../lib/i18n';
 import { ME_KEY } from '../lib/session/session';
 import { Icon } from '../ui/Icon';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
@@ -36,6 +39,10 @@ export function StaffLayout() {
   const saveLocale = useSaveLocale();
   const [collapsed, setCollapsed] = useState(false);
   const base = `/l/${location.id}`;
+  // Today's bookings without a table (the prototype's badge on "Nog toe te wijzen").
+  const today = businessDate(new Date(), location.timezone);
+  const workList = useWorkList(periodRange('today', today));
+  const toAssign = workList.data?.items.length ?? 0;
 
   useEffect(() => {
     document.title = `${location.name} · ${t('app.documentTitle')}`;
@@ -78,6 +85,23 @@ export function StaffLayout() {
               <NavLink className="gnav-item" to={`${base}/reservations`}>
                 <Icon name="calendar" />
                 <span className="lbl">{t('shell.nav.reservations')}</span>
+              </NavLink>
+            </li>
+            <li>
+              <NavLink className="gnav-item" to={`${base}/assign`}>
+                <Icon name="seat" />
+                <span className="lbl">{t('shell.nav.assign')}</span>
+                {toAssign ? (
+                  <span className="cnt" aria-label={t('shell.nav.assignCount', { count: toAssign })}>
+                    {toAssign}
+                  </span>
+                ) : null}
+              </NavLink>
+            </li>
+            <li>
+              <NavLink className="gnav-item" to={`${base}/floor`}>
+                <Icon name="grid" />
+                <span className="lbl">{t('shell.nav.floor')}</span>
               </NavLink>
             </li>
             <li>

@@ -571,7 +571,7 @@ organisation on normalised email and phone, uniqueness as DR-26 decides.
 /orgs/:o/guests/:id/merge` (`guest.merge`, reason required). Export needs
 `guest.export` and a reason.
 
-**Frontend screens.** None (guest panels come in block B17).
+**Frontend screens.** None (the guest screens get their own later block, register DR-69).
 
 **Business logic.** Linking (a reservation to a guest) is different from
 merging (two profiles into one). Matching uses normalised email and E.164

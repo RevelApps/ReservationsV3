@@ -1,8 +1,8 @@
 import type { BookingStatus, Locale, Reservation, SeatChoice, VisitStatus } from '@guestit/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
@@ -15,6 +15,7 @@ import {
   activeFilterCount,
   type Filters,
   filterReservations,
+  isLive,
   matrixWindow,
   seatIndex,
   serviceIndexOf,
@@ -25,18 +26,10 @@ import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
 import { ReservationList, type RowActions } from './ReservationList';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
+import { useNow } from './useNow';
 
 const STATUSES: BookingStatus[] = ['confirmed', 'request', 'cancelled', 'no_show'];
 const VISITS: VisitStatus[] = ['expected', 'arrived', 'seated', 'done'];
-
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
-}
 
 /**
  * The reservations screen (A-01; the prototype's SCR.res): the business date
@@ -69,7 +62,11 @@ export function ReservationsPage() {
   const [visit, setVisit] = useState<VisitStatus | null>(null);
   const [unassigned, setUnassigned] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [defaults, setDefaults] = useState<EditorDefaults>({ date });
+  // A new reservation at a table (block B18: a free table on the floor overview links here with ?table=).
+  const [defaults, setDefaults] = useState<EditorDefaults>(() => {
+    const table = params.get('table');
+    return selected === 'new' && table ? { date, seat: { type: 'table', id: table } } : { date };
+  });
 
   const update = useCallback(
     (patch: Record<string, string | null>) =>
@@ -120,6 +117,8 @@ export function ReservationsPage() {
     [rows, service, day.data],
   );
   const count = totals(scoped);
+  // Block B18: the live bookings of this service still without a table (prototype "Toewijzen · N").
+  const toAssign = scoped.filter((r) => isLive(r) && !r.seatId).length;
   const selectedReservation = selected && selected !== 'new' ? (rows.find((r) => r.id === selected) ?? null) : null;
 
   // ---- actions ----
@@ -443,6 +442,14 @@ export function ReservationsPage() {
           ) : null}
           {service !== null && service >= 0 && services[service]?.crossesMidnight ? (
             <span className="t-sm ink3">{t('res.service.crosses', { time: services[service]!.endTime })}</span>
+          ) : null}
+          {service !== null && service >= 0 && services[service] && toAssign > 0 ? (
+            <Link
+              className="chip cau"
+              to={`/l/${location.id}/assign?date=${date}&service=${services[service]!.serviceId}`}
+            >
+              {t('res.service.toAssign', { count: toAssign })}
+            </Link>
           ) : null}
         </div>
       ) : null}

@@ -19,10 +19,10 @@ import type { Database } from '../../database/database';
 import type { DB, WaitlistEntry as WaitlistRow } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
-import { loadCapacitySettings } from '../capacity/capacity-records';
+import { arrivalNow } from '../capacity/capacity-records';
 import { CapacityService, type Override } from '../capacity/capacity.service';
 import { normalisePhone } from '../guests/identity-keys';
-import { loadReservationSettings, occurrenceOf, type Reservation } from '../reservations/reservation-records';
+import { loadReservationSettings, type Reservation } from '../reservations/reservation-records';
 import { type CreatedReservation, ReservationsService } from '../reservations/reservations.service';
 import { currentBusinessDate } from '../services/service-records';
 import { wallClock } from '../services/service-rules';
@@ -350,14 +350,8 @@ export class WaitlistService extends ScopedRepository {
     trx: Transaction<DB>,
     location: string,
   ): Promise<{ date: string; time: string; occurrence?: 'first' | 'second' }> {
-    const zone = await timeZoneOf(trx, location);
-    const instant = this.clock.now();
-    const local = toLocal(instant, zone);
-    const step = (await loadCapacitySettings(trx, location)).arrivalSlotMinutes;
-    const minutes = minutesOf(local.time);
-    const time = wallClock(local.date, minutes - (minutes % step)).time;
-    const occurrence = occurrenceOf(instant, zone);
-    return { date: local.date, time, ...(occurrence ? { occurrence } : {}) };
+    const { timeZone: _zone, ...arrival } = await arrivalNow(trx, location, this.clock.now());
+    return arrival;
   }
 
   private async withdraw(trx: Transaction<DB>, current: WaitlistEntry): Promise<WaitlistEntry> {

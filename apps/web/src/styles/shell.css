@@ -94,8 +94,21 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.gnav-item .cnt {
+  margin-left: auto;
+  font-size: var(--fs-cap);
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 99px;
+  padding: 1px 7px;
+  flex: none;
+}
+.gnav-item[aria-current='page'] .cnt {
+  background: rgba(255, 255, 255, 0.25);
+}
 .gnav.collapsed .lbl,
-.gnav.collapsed .gnav-wm {
+.gnav.collapsed .gnav-wm,
+.gnav.collapsed .cnt {
   display: none;
 }
 .gnav.collapsed .gnav-item {

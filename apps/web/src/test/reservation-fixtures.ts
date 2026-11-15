@@ -146,6 +146,14 @@ export function reservation(n: number, overrides: Partial<Reservation> = {}): Re
   const [h, m] = time.split(':').map(Number) as [number, number];
   const start = new Date(`${date}T00:00:00.000Z`);
   start.setUTCHours(h - 2, m);
+  // A table means an active assignment (block B18): final and chosen by staff unless the test says otherwise.
+  const seatId = overrides.seatId === undefined ? K1 : overrides.seatId;
+  const assignment =
+    overrides.assignment !== undefined
+      ? overrides.assignment
+      : seatId
+        ? { id: id(5000 + n), state: 'final' as const, locked: false, origin: 'staff' as const }
+        : null;
   return {
     id: id(n),
     locationId: LOC_A,
@@ -157,7 +165,6 @@ export function reservation(n: number, overrides: Partial<Reservation> = {}): Re
     durationMinutes: 105,
     partySize: 2,
     zoneId: ZONE_KAMER,
-    seatId: K1,
     bookingStatus: 'confirmed',
     visitStatus: 'expected',
     arrivedAt: null,
@@ -181,6 +188,7 @@ export function reservation(n: number, overrides: Partial<Reservation> = {}): Re
     updatedAt: NOW,
     cancelledAt: null,
     ...overrides,
+    ...{ seatId, assignment },
   };
 }
 
@@ -215,6 +223,7 @@ export const ALL_PERMISSIONS = [
   'reservation.service',
   'reservation.overbook',
   'table.assign',
+  'table.lock',
   'audit.read',
 ];
 export const FLOOR_STAFF = ['location.read', 'reservation.read', 'reservation.service', 'guest.read'];

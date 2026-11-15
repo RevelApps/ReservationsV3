@@ -120,7 +120,11 @@
       "account": "Mijn account",
       "collapse": "Menu inklappen",
       "expand": "Menu uitklappen",
-      "waitlist": "Wachtlijst"
+      "waitlist": "Wachtlijst",
+      "assign": "Nog toe te wijzen",
+      "assignCount_one": "{{count}} reservering zonder tafel vandaag",
+      "assignCount_other": "{{count}} reserveringen zonder tafel vandaag",
+      "floor": "Tafeloverzicht"
     },
     "location": {
       "label": "Locatie",
@@ -289,7 +293,9 @@
       "outside_one": "Buiten de diensten · {{count}}",
       "outside_other": "Buiten de diensten · {{count}}",
       "outsideTitle": "Deze reserveringen vallen buiten elke dienst, bijvoorbeeld na gewijzigde openingstijden",
-      "crosses": "Loopt door tot {{time}} op de volgende dag; tijden daarna zijn gemarkeerd met +1."
+      "crosses": "Loopt door tot {{time}} op de volgende dag; tijden daarna zijn gemarkeerd met +1.",
+      "toAssign_one": "Toewijzen · {{count}}",
+      "toAssign_other": "Toewijzen · {{count}}"
     },
     "empty": {
       "none": "Er zijn voor {{date}} nog geen reserveringen.",
@@ -427,7 +433,8 @@
         "off": "De wachtlijst staat uit voor deze locatie.",
         "no-offer": "Er staat geen aanbod open voor deze gast.",
         "seat_or_zone": "Kies een tafel of een zone.",
-        "unknown_guest": "Dit gastprofiel bestaat niet (meer)."
+        "unknown_guest": "Dit gastprofiel bestaat niet (meer).",
+        "walkins/off": "Walk-ins staan uit voor deze locatie."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -435,7 +442,8 @@
         "CAPACITY_CHANGED": "De plek is intussen niet meer vrij. Kies een andere tijd of tafel.",
         "VALIDATION_FAILED": "Controleer de gegevens.",
         "FORBIDDEN": "Je hebt geen toestemming voor deze actie.",
-        "NOT_FOUND": "Deze reservering bestaat niet (meer)."
+        "NOT_FOUND": "Deze reservering bestaat niet (meer).",
+        "ASSIGNMENT_LOCKED": "Deze tafel is vastgezet. Ontgrendel hem eerst om tafel, tijd, duur of gezelschap te wijzigen."
       }
     },
     "history": {
@@ -458,7 +466,9 @@
         "reservation_restore": "Teruggezet",
         "reservation_confirm": "Aanvraag bevestigd",
         "reservation_visit": "Bezoek bijgewerkt",
-        "capacity_override": "Toch geboekt boven een limiet"
+        "capacity_override": "Toch geboekt boven een limiet",
+        "reservation_lock": "Tafel vastgezet",
+        "reservation_unlock": "Tafel ontgrendeld"
       },
       "field": {
         "startAt": "tijd",
@@ -552,5 +562,116 @@
       "expired": "Aanbod verlopen; de gast blijft op de lijst.",
       "booked": "Reservering om {{time}} aangemaakt."
     }
+  },
+  "assignment": {
+    "provisional": "Voorlopig",
+    "provisionalHint": "Deze tafel koos Guestit bij de online boeking. Hij wordt definitief zodra je hem kiest, vastzet of de gast er is.",
+    "locked": "Vastgezet",
+    "lockedHint": "Deze tafel is vastgezet. Ontgrendel hem om tafel, tijd, duur of gezelschap te wijzigen.",
+    "lock": "Tafel vastzetten",
+    "unlock": "Tafel ontgrendelen",
+    "lockedDone": "Tafel vastgezet.",
+    "unlocked": "Tafel ontgrendeld."
+  },
+  "assign": {
+    "title": "Nog toe te wijzen",
+    "sub": "Reserveringen zonder tafel. Ze houden plaats vrij in hun zone tot je ze een tafel geeft.",
+    "periodLabel": "Periode",
+    "period": {
+      "today": "Vandaag",
+      "tomorrow": "Morgen",
+      "week": "Komende 7 dagen"
+    },
+    "thisService": "Deze dienst: {{service}} {{date}}",
+    "zoneLabel": "Zone",
+    "allZones": "Alle zones",
+    "sortLabel": "Sorteren op",
+    "sortBy": "Sorteren:",
+    "sort": {
+      "arrival": "Aankomst",
+      "zone": "Zone",
+      "party": "Groepsgrootte"
+    },
+    "capped": "De eerste {{shown}} van {{total}} reserveringen worden getoond. Verfijn met periode, zone of sortering.",
+    "col": {
+      "arrival": "Aankomst",
+      "guest": "Gast",
+      "party": "Pers.",
+      "zone": "Zone",
+      "suggestion": "Voorstel"
+    },
+    "emptyTitle": "Alles heeft een tafel",
+    "emptyBody": "Niets toe te wijzen in deze periode.",
+    "emptyBodyZone": "Niets toe te wijzen in deze periode en zone.",
+    "quick": "Beste tafel",
+    "quickLabel": "{{name}} op de best passende vrije tafel zetten",
+    "done": "{{name}} zit op {{table}}.",
+    "undo": "Ongedaan maken",
+    "undone": "Toewijzing teruggedraaid.",
+    "nothingFree": "Niets vrij op dit tijdstip.",
+    "zoneMoved": "Zonder tafel in {{zone}}.",
+    "today": "Vandaag",
+    "tomorrow": "Morgen",
+    "panel": {
+      "without": "Zonder tafel · {{zone}}",
+      "seatTitle": "1. Tafel of combinatie kiezen",
+      "seatSub": "Alleen wat op dit moment vrij is en groot genoeg, over alle zones; de beste staat voorop.",
+      "nothing": "Niets vrij op dit tijdstip.",
+      "best": "Beste match",
+      "excluded": "niet automatisch",
+      "combination": "combinatie",
+      "zoneTitle": "2. Zone",
+      "zoneSub": "Zonder tafel telt de reservering mee in de capaciteit van deze zone.",
+      "open": "Reservering openen",
+      "foot": "Wijzigingen lopen door dezelfde controle als de tijdmatrix",
+      "emptyTitle": "Geen reservering gekozen",
+      "emptyBody": "Kies een reservering om zelf een tafel, combinatie of zone te kiezen, of geef haar met één klik de beste tafel."
+    }
+  },
+  "floor": {
+    "title": "Tafeloverzicht",
+    "occupied": "{{count}} van {{total}} tafels bezet",
+    "zoneLabel": "Zone",
+    "totals_one": "{{count}} reservering · {{guests}} gasten",
+    "totals_other": "{{count}} reserveringen · {{guests}} gasten",
+    "free": "Vrij",
+    "atTable": "Gasten aan tafel",
+    "hint": "Klik op een lege tafel voor een reservering, op een bezette om hem te openen.",
+    "emptyTitle": "Geen tafels in deze zone",
+    "emptyBody": "Voeg tafels toe in de instellingen.",
+    "tablesLabel": "Tafels van {{zone}}",
+    "next_one": "Volgende {{time}} · {{name}} · {{count}} gast",
+    "next_other": "Volgende {{time}} · {{name}} · {{count}} gasten",
+    "tileSeated_one": "{{table}}, bezet: {{name}}, {{count}} gast",
+    "tileSeated_other": "{{table}}, bezet: {{name}}, {{count}} gasten",
+    "tileFree": "{{table}}, vrij",
+    "since": "Sinds {{time}}",
+    "nextAt": "Volgende {{time}}",
+    "restFree": "Rest van de dag vrij",
+    "inMinutes_one": "over {{count}} min",
+    "inMinutes_other": "over {{count}} min"
+  },
+  "walkin": {
+    "button": "Walk-in",
+    "name": "Walk-in",
+    "at": "Walk-in · {{time}}",
+    "title": "Walk-in plaatsen",
+    "meta": "Naam en telefoon kun je later aanvullen.",
+    "partyTitle": "1. Hoeveel gasten",
+    "partySub": "Kies het gezelschap; Guestit zoekt de best passende vrije tafel.",
+    "seatsTitle": "2. Vrije tafels nu",
+    "off": "Walk-ins staan uit voor deze locatie.",
+    "stay_one": "Zittijd {{count}} minuut, tot {{until}}.",
+    "stay_other": "Zittijd {{count}} minuten, tot {{until}}.",
+    "best": "Beste match",
+    "spare_one": "{{count}} over",
+    "spare_other": "{{count}} over",
+    "place": "Plaatsen",
+    "placeLabel": "Walk-in plaatsen aan {{table}}",
+    "nothing": "Geen enkele tafel is nu vrij voor dit gezelschap. Zet de gast op de wachtlijst.",
+    "toWaitlist": "Naar wachtlijst",
+    "foot": "Telt direct mee in de bezetting",
+    "done_one": "Walk-in van {{count}} op {{table}}.",
+    "done_other": "Walk-in van {{count}} op {{table}}."
   }
 }

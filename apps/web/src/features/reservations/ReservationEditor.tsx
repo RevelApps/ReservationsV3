@@ -19,7 +19,18 @@ import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { BOOKING_PILL, describeProblem, type Problem } from './labels';
-import { isLive, isNextDay, nextVisit, optionKey, seatChoices, seatIndex, timeOptions, type TimeOption } from './model';
+import { useFeasible } from '../assignments/queries';
+import {
+  isLive,
+  isNextDay,
+  nextVisit,
+  optionKey,
+  type SeatInfo,
+  seatChoices,
+  seatIndex,
+  timeOptions,
+  type TimeOption,
+} from './model';
 import {
   useHistory,
   useOperationalDay,
@@ -192,7 +203,35 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   }
 
   const seats = useMemo(() => seatIndex(floor), [floor]);
-  const choices = useMemo(() => seatChoices(floor, form.partySize), [floor, form.partySize]);
+  // Block B18: for a saved reservation the server's engine lists the valid seats (acceptance 4) — while
+  // time, party and stay are as saved; a changed form falls back to the size list and the server checks on save.
+  const asSaved =
+    form.slot === baseline.slot &&
+    form.partySize === baseline.partySize &&
+    form.durationMinutes === baseline.durationMinutes &&
+    !form.occurrence;
+  const feasible = useFeasible(
+    reservation,
+    !isNew && editable && can('table.assign') && reservation?.visitStatus !== 'done',
+  );
+  const local = useMemo(() => seatChoices(floor, form.partySize), [floor, form.partySize]);
+  const choices = useMemo<(SeatInfo & { best?: boolean; excluded?: boolean })[]>(
+    () =>
+      asSaved && feasible.data
+        ? feasible.data.items.map((item) => ({
+            id: item.id,
+            kind: item.type,
+            label: item.label,
+            seats: item.seats,
+            zoneId: item.zoneId,
+            tableIds: seats.get(item.id)?.tableIds ?? [item.id],
+            best: item.best,
+            excluded: item.excluded,
+          }))
+        : local,
+    [asSaved, feasible.data, local, seats],
+  );
+  const locked = reservation?.assignment?.locked === true;
   const zones = useMemo(
     () => [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder),
     [floor],
@@ -341,6 +380,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const noShow = useReservationCommand((s, r) => api.noShow(s, r.id, { version: r.version }));
   const restore = useReservationCommand((s, r) => api.restoreReservation(s, r.id, { version: r.version }));
   const confirm = useReservationCommand((s, r) => api.confirmRequest(s, r.id, { version: r.version }));
+  const lock = useReservationCommand((s, r) => api.lockAssignment(s, r.assignment!.id, r.version));
+  const unlock = useReservationCommand((s, r) => api.unlockAssignment(s, r.assignment!.id, r.version));
   const command = (
     mutation: {
       mutate: (r: Reservation, options: { onError: (error: unknown) => void; onSuccess: () => void }) => void;
@@ -383,6 +424,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           : null,
         !live && can('reservation.cancel')
           ? { key: 'restore', label: t('res.action.restore'), run: () => command(restore, 'res.done.restored') }
+          : null,
+        live && r.assignment && r.visitStatus !== 'done' && can('table.lock')
+          ? r.assignment.locked
+            ? { key: 'unlock', label: t('assignment.unlock'), run: () => command(unlock, 'assignment.unlocked') }
+            : { key: 'lock', label: t('assignment.lock'), run: () => command(lock, 'assignment.lockedDone') }
           : null,
       ].filter((item): item is NonNullable<typeof item> => item !== null)
     : [];
@@ -427,6 +473,15 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
               {live && r.visitStatus !== 'expected' ? (
                 <span className="pill sig">{t(`res.visit.${r.visitStatus}`)}</span>
+              ) : null}
+              {r.assignment?.locked ? (
+                <span className="pill neu" title={t('assignment.lockedHint')}>
+                  <Icon name="lock" /> {t('assignment.locked')}
+                </span>
+              ) : r.assignment?.state === 'provisional' ? (
+                <span className="pill neu" title={t('assignment.provisionalHint')}>
+                  {t('assignment.provisional')}
+                </span>
               ) : null}
               {r.occasion ? <span className="pill neu">{r.occasion}</span> : null}
               {r.guest?.phone ? <span className="pill neu">{r.guest.phone}</span> : null}
@@ -650,7 +705,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                     id={`${id}-seat`}
                     value={form.seat}
                     onChange={(e) => set('seat', e.target.value)}
-                    disabled={!can('table.assign') && !form.seat.startsWith('zone:')}
+                    disabled={locked || (!can('table.assign') && !form.seat.startsWith('zone:'))}
                   >
                     <optgroup label={t('res.field.noTableYet')}>
                       {zones.map((z) => (
@@ -669,12 +724,14 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                         {choices.map((c) => (
                           <option key={c.id} value={`${c.kind}:${c.id}`}>
                             {c.label} · {t('res.field.seatSize', { count: c.seats })} · {zoneName(c.zoneId)}
+                            {c.best ? ` · ${t('assign.panel.best')}` : ''}
+                            {c.excluded ? ` · ${t('assign.panel.excluded')}` : ''}
                           </option>
                         ))}
                       </optgroup>
                     ) : null}
                   </select>
-                  <span className="hint">{t('res.field.seatHint')}</span>
+                  <span className="hint">{locked ? t('assignment.lockedHint') : t('res.field.seatHint')}</span>
                 </div>
                 <div className="field">
                   <label htmlFor={`${id}-duration`}>{t('res.field.duration')}</label>

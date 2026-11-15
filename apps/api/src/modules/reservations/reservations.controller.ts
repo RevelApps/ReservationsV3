@@ -51,7 +51,8 @@ export class ReservationsController {
     @Query(new ZodBody(ReservationQuery)) query: ReservationQuery,
   ): Promise<ReservationList> {
     const items = await this.reservations.list(ctx.scope, {
-      businessDate: query.businessDate,
+      ...(query.businessDate !== undefined ? { businessDate: query.businessDate } : { from: query.from, to: query.to }),
+      ...(query.serviceId !== undefined ? { serviceId: query.serviceId } : {}),
       status: query.status,
       zone: query.zone,
       q: query.q,
@@ -185,7 +186,7 @@ function seatOf(seat: SeatChoice): { seatId: string } | { zoneId: string } {
   return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
 }
 
-function toResult(created: CreatedReservation): ReservationResult {
+export function toResult(created: CreatedReservation): ReservationResult {
   return {
     reservation: toDto(created),
     overridden: created.overridden,
@@ -206,6 +207,7 @@ export function toDto(r: Reservation): ReservationDto {
     partySize: r.partySize,
     zoneId: r.zoneId,
     seatId: r.seatId,
+    assignment: r.assignment,
     bookingStatus: r.bookingStatus,
     visitStatus: r.visitStatus,
     arrivedAt: r.arrivedAt,

@@ -239,6 +239,23 @@ button[disabled] {
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
   max-width: min(560px, calc(100vw - 32px));
 }
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.toast-act {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 2px 0;
+}
 
 .card {
   background: var(--surface-1);

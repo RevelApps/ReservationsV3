@@ -400,6 +400,12 @@ TableAssignment: `id`, `organisation_id`, `location_id`, `reservation_id`,
 `deactivated_at` (CHECK: filled exactly when inactive). At most one active
 assignment per reservation (unique partial index). Never deleted by the
 application; a change deactivates the old row.
+Block B18 (register DR-71) adds `locked_by` (staff user) and `locked_at`, with
+CHECK `locked = (locked_at IS NOT NULL)` and CHECK `NOT locked OR state =
+'final'`. `state` follows `origin`: `engine` is provisional, every other
+origin final; setting the visit to arrived or seated turns a provisional
+assignment final in place. A locked assignment is not re-seated until staff
+unlock it (`409 ASSIGNMENT_LOCKED`).
 
 TableOccupancy: `(assignment_id, table_id)` with `organisation_id`,
 `location_id` and `occupied` (`tstzrange [start, end + turn time)`). One row
@@ -443,6 +449,8 @@ many hours before arrival (register DR-67).
 Block B17 adds the waitlist settings (register DR-68): `waitlist_enabled`
 (default true), `waitlist_quoted_minutes` (1–240, null = not mentioned) and
 `waitlist_answer_minutes` (1–120, default 15).
+Block B18 adds `walkins_enabled` (default true; register DR-71 d): off, the
+walk-in routes answer `422` with `walkins/off`. The screen comes in block B22.
 
 ### CapacityHold (T11; block B12)
 Fields: `id`, `organisation_id`, `location_id`, `business_date`, `service_id`,
@@ -480,7 +488,7 @@ Unique: `(organisation_id, email_key)` where filled, among live (not merged) pro
 not unique: it is used to find matching guests, and a number held by several
 guests (family, company switchboard) is flagged as shared, so staff choose the
 right guest (register DR-26, product owner 2026-11-13).
-`GuestLocationData`: `(guest_id, organisation_id, location_id, notes, tags, visits, no_shows, version)`; shown only for the locations the caller reaches. Block B08 creates and merges it; staff edit it from the guest panels of block B17, and reservations count visits from block B13.
+`GuestLocationData`: `(guest_id, organisation_id, location_id, notes, tags, visits, no_shows, version)`; shown only for the locations the caller reaches. Block B08 creates and merges it; staff will edit it from the guest screens of their own later block (register DR-69), and reservations count visits from block B13.
 
 ### ImportJob / ImportRecord
 ImportJob: `id`, `organisation_id`, `location_id`, `created_by`, `source_type`

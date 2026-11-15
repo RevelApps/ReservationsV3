@@ -1,5 +1,7 @@
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
+import { AssignPage } from '../features/assignments/AssignPage';
+import { FloorPage } from '../features/assignments/FloorPage';
 import { AcceptInvitationPage } from '../features/auth/AcceptInvitationPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { PinSwitchPage } from '../features/auth/PinSwitchPage';
@@ -15,7 +17,8 @@ import { RootRedirect } from './RootRedirect';
 import { StaffLayout } from './StaffLayout';
 
 /**
- * The staff app's routes (block B16; the reservations and waitlist screens of block B17). Public: sign-in, forgot and reset
+ * The staff app's routes (block B16; the reservations and waitlist screens of block B17; the work list and
+ * floor overview of block B18). Public: sign-in, forgot and reset
  * password, accept invitation, PIN switch. Everything else needs a session
  * (acceptance 1) and, under /l/:locationId, a membership at that location
  * (acceptance 4).
@@ -45,6 +48,8 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to="reservations" replace /> },
           { path: 'reservations', element: <ReservationsPage /> },
+          { path: 'assign', element: <AssignPage /> },
+          { path: 'floor', element: <FloorPage /> },
           { path: 'waitlist', element: <WaitlistPage /> },
           { path: 'account', element: <AccountPage /> },
           { path: '*', element: <NotFoundPage /> },

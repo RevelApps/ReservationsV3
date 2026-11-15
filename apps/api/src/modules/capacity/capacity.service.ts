@@ -13,6 +13,8 @@ import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules
 import {
   type Candidate,
   type CandidateReason,
+  type FeasibleSeat,
+  type FeasibleSet,
   feasibleSet,
   type Seat,
   seatsOf,
@@ -207,6 +209,53 @@ export class CapacityService extends ScopedRepository {
     if (extra.autoSeat ? named !== 0 : named !== 1) {
       throw ApiError.validation([{ field: 'seatId', code: 'seat_or_zone' }]);
     }
+    const { world, candidate, base } = await this.evaluate(trx, scope, request, extra, true);
+    if (extra.autoSeat) {
+      if (extra.groupRequest) {
+        const zoneId = chooseZone(world, candidate);
+        return { ...base, seat: null, zoneId, overridden: [] };
+      }
+      const seat = chooseSeat(world, candidate);
+      return { ...base, seat, zoneId: seat.zoneId, overridden: [] };
+    }
+    if (request.seatId !== undefined) {
+      const seat = seatsOf(world).find((candidateSeat) => candidateSeat.seatId === request.seatId) ?? null;
+      const verdict = validateSeat(world, candidate, request.seatId);
+      if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'seatId');
+      return { ...base, seat, zoneId: seat!.zoneId, overridden: verdict.overridden };
+    }
+    const verdict = validateZone(world, candidate, request.zoneId!);
+    if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'zoneId');
+    return { ...base, seat: null, zoneId: request.zoneId!, overridden: verdict.overridden };
+  }
+
+  /**
+   * Every valid seat for one booking, read without the capacity lock (block
+   * B18): the staff picker, the work list's suggestion and the walk-in
+   * options show it. It runs the same engine on the same world as
+   * `lockAndCheck`, which every write still goes through, so a seat shown
+   * here is one the write accepts unless the floor changed in between.
+   */
+  feasible(
+    scope: TenantContext,
+    request: Omit<CapacityRequest, 'seatId' | 'zoneId'>,
+    extra: Pick<CheckExtras, 'reservationId'> = {},
+  ): Promise<{ set: FeasibleSet; candidate: Candidate; ranked: RankedSeat[] }> {
+    return this.inScope(scope, async (trx) => {
+      const { world, candidate } = await this.evaluate(trx, scope, request, extra, false);
+      const set = feasibleSet(world, candidate);
+      return { set, candidate, ranked: rankSeats(set.feasible, candidate.partySize) };
+    });
+  }
+
+  /** The world and the candidate of one booking: under the lock for a write, without it for a read. */
+  private async evaluate(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    request: CapacityRequest,
+    extra: CheckExtras,
+    lock: boolean,
+  ): Promise<{ world: World; candidate: Candidate; base: Omit<Checked, 'seat' | 'zoneId' | 'overridden'> }> {
     const location = locationOf(scope);
     const loaded = await loadWorld(trx, scope, request.date, []);
     const { services, exceptions } = loaded.world;
@@ -236,7 +285,9 @@ export class CapacityService extends ScopedRepository {
       reservationId: extra.reservationId,
       groupRequest: extra.groupRequest,
     };
-    await this.lock(trx, scope, lockKeys(loaded, request.date, request.time, arrival.at, candidate.durationMinutes));
+    if (lock) {
+      await this.lock(trx, scope, lockKeys(loaded, request.date, request.time, arrival.at, candidate.durationMinutes));
+    }
     const [settings, live] = await Promise.all([
       loadCapacitySettings(trx, location),
       loadLiveBookings(
@@ -264,23 +315,7 @@ export class CapacityService extends ScopedRepository {
       businessDate: arrival.businessDate,
       serviceId: classification?.day.service.id ?? null,
     };
-    if (extra.autoSeat) {
-      if (extra.groupRequest) {
-        const zoneId = chooseZone(world, candidate);
-        return { ...base, seat: null, zoneId, overridden: [] };
-      }
-      const seat = chooseSeat(world, candidate);
-      return { ...base, seat, zoneId: seat.zoneId, overridden: [] };
-    }
-    if (request.seatId !== undefined) {
-      const seat = seatsOf(world).find((candidateSeat) => candidateSeat.seatId === request.seatId) ?? null;
-      const verdict = validateSeat(world, candidate, request.seatId);
-      if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'seatId');
-      return { ...base, seat, zoneId: seat!.zoneId, overridden: verdict.overridden };
-    }
-    const verdict = validateZone(world, candidate, request.zoneId!);
-    if (!verdict.ok) refuse(verdict.candidateReasons, verdict.reasons, 'zoneId');
-    return { ...base, seat: null, zoneId: request.zoneId!, overridden: verdict.overridden };
+    return { world, candidate, base };
   }
 
   /** Locks the capacity domain one key at a time in the fixed order (ADR 0003), so two writers never deadlock. */
@@ -496,24 +531,36 @@ const API_CODE: Record<string, string> = {
 export function chooseSeat(world: World, candidate: Candidate): Seat {
   const set = feasibleSet(world, candidate);
   if (set.candidateReasons.length > 0) refuse(set.candidateReasons, [], 'seatId');
-  const offered = set.feasible.filter((seat) => !seat.warnings.includes('excluded'));
-  const ranked = offered
-    .map((seat, order) => ({ seat, order }))
-    .sort(
-      (a, b) =>
-        a.seat.seats - candidate.partySize - (b.seat.seats - candidate.partySize) ||
-        (a.seat.kind === b.seat.kind ? 0 : a.seat.kind === 'table' ? -1 : 1) ||
-        Number(a.seat.warnings.includes('below-minimum')) - Number(b.seat.warnings.includes('below-minimum')) ||
-        a.order - b.order,
-    );
-  const best = ranked[0]?.seat;
+  const best = rankSeats(set.feasible, candidate.partySize).find((seat) => seat.proposable);
   if (best) {
-    const { warnings: _warnings, ...seat } = best;
+    const { warnings: _warnings, proposable: _proposable, ...seat } = best;
     return seat;
   }
   const taken = set.discarded.filter((seat) => seat.reasons.length > 0 && seat.reasons.every((r) => CHANGED.has(r)));
   if (taken.length > 0) refuse([], [...new Set(taken.flatMap((seat) => seat.reasons))], 'seatId');
   throw ApiError.validation([{ field: 'seatId', code: 'no-table' }]);
+}
+
+export type RankedSeat = FeasibleSeat & { /** Not marked "not proposed automatically" (DR-58). */ proposable: boolean };
+
+/**
+ * The placement rule as one ordering (block B18 shares it with block B15's
+ * `chooseSeat`): seats that may be proposed automatically first, then the
+ * fewest spare seats, a single table before a combination, a seat without a
+ * minimum-party warning first, then the stable seat order.
+ */
+export function rankSeats(feasible: readonly FeasibleSeat[], partySize: number): RankedSeat[] {
+  return feasible
+    .map((seat, order) => ({ seat: { ...seat, proposable: !seat.warnings.includes('excluded') }, order }))
+    .sort(
+      (a, b) =>
+        Number(b.seat.proposable) - Number(a.seat.proposable) ||
+        a.seat.seats - partySize - (b.seat.seats - partySize) ||
+        (a.seat.kind === b.seat.kind ? 0 : a.seat.kind === 'table' ? -1 : 1) ||
+        Number(a.seat.warnings.includes('below-minimum')) - Number(b.seat.warnings.includes('below-minimum')) ||
+        a.order - b.order,
+    )
+    .map((entry) => entry.seat);
 }
 
 /** The zone of a large-party request without a table (RES-014): the first zone, in zone order, with room. */

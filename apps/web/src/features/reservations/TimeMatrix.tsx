@@ -2,6 +2,7 @@ import type { Floor, Locale, OperationalDay, Reservation } from '@guestit/contra
 import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../lib/i18n';
+import { Icon } from '../../ui/Icon';
 import { blockClass } from './labels';
 import { isLive, type MatrixWindow, packLanes, SLOT_MINUTES, snap, type SeatInfo } from './model';
 
@@ -222,18 +223,19 @@ export function TimeMatrix(props: Props) {
     ]
       .filter(Boolean)
       .join('\n');
-    const movable = canMove && isLive(r);
+    // A locked table is not moved until staff unlock it (block B18; DR-71 b).
+    const movable = canMove && isLive(r) && !r.assignment?.locked;
     return (
       <button
         key={`${r.id}-${laneKey}`}
         type="button"
-        className={`mx-blk ${blockClass(r)}${r.id === selectedId ? ' sel' : ''}${seat?.kind === 'combination' ? ' combo' : ''}${dragging && drag?.mode === 'move' ? ' dragging' : ''}${dragging && drag?.mode === 'resize' ? ' resizing' : ''}${movable ? '' : ' still'}`}
+        className={`mx-blk ${blockClass(r)}${r.id === selectedId ? ' sel' : ''}${seat?.kind === 'combination' ? ' combo' : ''}${dragging && drag?.mode === 'move' ? ' dragging' : ''}${dragging && drag?.mode === 'resize' ? ' resizing' : ''}${movable ? '' : ' still'}${r.assignment?.state === 'provisional' ? ' prov' : ''}${r.assignment?.locked ? ' locked' : ''}`}
         style={{
           left,
           width: Math.max(26, (dragging && drag?.mode === 'resize' ? (drag.minutes / SLOT_MINUTES) * COL : w) - 2),
         }}
         title={title}
-        aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}`}
+        aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
         onClick={() => {
           if (swallowClick.current) {
             swallowClick.current = false;
@@ -251,6 +253,7 @@ export function TimeMatrix(props: Props) {
       >
         <span className="pax">{r.partySize}</span>
         <span className="nm">{first ? name : `↔ ${name}`}</span>
+        {r.assignment?.locked ? <Icon name="lock" /> : null}
         {movable ? <span className="mx-grip" data-grip="1" aria-hidden="true" /> : null}
       </button>
     );

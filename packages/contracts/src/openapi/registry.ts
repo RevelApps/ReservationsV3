@@ -53,6 +53,15 @@ import {
   WaitlistResult,
 } from '../waitlist/waitlist.ts';
 import {
+  AssignmentLockRequest,
+  FeasibleList,
+  FeasibleRequest,
+  FeasibleSeat,
+  WalkInOptions,
+  WalkInOptionsQuery,
+  WalkInRequest,
+} from '../assignments/assignment.ts';
+import {
   CancelReservationRequest,
   ConfirmRequestRequest,
   CreateReservationRequest,
@@ -288,6 +297,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerReservations(registry);
   registerPublicBooking(registry);
   registerWaitlist(registry);
+  registerAssignments(registry);
   return registry;
 }
 
@@ -1869,5 +1879,117 @@ function registerWaitlist(registry: OpenAPIRegistry): void {
     parameters: change('WaitlistEntryId'),
     request: { body: body('WaitlistRemoveRequest') },
     responses: { 200: withRequestId('Removed', 'WaitlistEntry'), ...write },
+  });
+}
+
+/**
+ * Table assignment and walk-ins (block B18; TABLE-004..007, RES-008; ADR 0004;
+ * register DR-71). Assigning or moving a table stays the reservation PATCH
+ * with a seat; these routes list the valid seats, lock and unlock, and seat a
+ * walk-in. Every change goes through the one assignment service.
+ */
+function registerAssignments(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    FeasibleSeat,
+    FeasibleRequest,
+    FeasibleList,
+    AssignmentLockRequest,
+    WalkInOptions,
+    WalkInRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'AssignmentId', {
+    name: 'assignmentId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location, reservation or assignment outside the caller’s scope, or unknown (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+    409: err('STALE_VERSION, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+  };
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/feasible`,
+    operationId: 'listFeasibleSeats',
+    tags: ['assignments'],
+    summary:
+      'The seats the constraint engine accepts for one reservation at its own time, party and stay (table.assign; ' +
+      'read only; as every POST it carries an Idempotency-Key). Ordered by the placement rule; tables never ' +
+      'proposed automatically are included and marked. Assign with PATCH /reservations/{id} and a seat.',
+    security,
+    parameters: change(),
+    request: { body: body('FeasibleRequest') },
+    responses: { 200: withRequestId('The valid seats', 'FeasibleList'), ...read, 400: write[400] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/{assignmentId}/lock`,
+    operationId: 'lockAssignment',
+    tags: ['assignments'],
+    summary:
+      'Lock the active assignment (table.lock; audited): it becomes final and is not moved until unlocked. ' +
+      '`version` is the reservation’s.',
+    security,
+    parameters: change('AssignmentId'),
+    request: { body: body('AssignmentLockRequest') },
+    responses: { 200: withRequestId('Locked', 'Reservation'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/{assignmentId}/unlock`,
+    operationId: 'unlockAssignment',
+    tags: ['assignments'],
+    summary: 'Unlock the assignment (table.lock; audited). It stays final.',
+    security,
+    parameters: change('AssignmentId'),
+    request: { body: body('AssignmentLockRequest') },
+    responses: { 200: withRequestId('Unlocked', 'Reservation'), ...write },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/walk-ins/options`,
+    operationId: 'walkInOptions',
+    tags: ['assignments'],
+    summary:
+      'The free seats now for a walk-in party (reservation.read): the arrival rounded down to the arrival slot, ' +
+      'the stay for the party size, at most six seats best first.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: WalkInOptionsQuery },
+    responses: { 200: withRequestId('The free seats', 'WalkInOptions'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/walk-ins`,
+    operationId: 'createWalkIn',
+    tags: ['assignments'],
+    summary:
+      'A walk-in, seated now (reservation.create and table.assign): source walkin, a final assignment through the ' +
+      'one write path; the server chooses the best free seat unless one is named. A name is not needed. Refused ' +
+      'when walk-ins are off (walkins/off) or nothing is free (no-table; the waitlist is the way on).',
+    security,
+    parameters: change(),
+    request: { body: body('WalkInRequest') },
+    responses: {
+      201: withRequestId('Seated', 'ReservationResult'),
+      ...write,
+      409: err('CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
   });
 }
