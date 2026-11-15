@@ -1,11 +1,14 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   CancelReservationRequest,
+  ConfirmRequestRequest,
   CreateReservationRequest,
+  NoShowRequest,
   type Reservation as ReservationDto,
   type ReservationList,
   ReservationQuery,
   type ReservationResult,
+  RestoreReservationRequest,
   type SeatChoice,
   UpdateReservationRequest,
   VisitRequest,
@@ -122,6 +125,46 @@ export class ReservationsController {
     @Body(new ZodBody(CancelReservationRequest)) body: CancelReservationRequest,
   ): Promise<ReservationDto> {
     return toDto(await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  /** Block B17 (human review #2, finding 1): the domain has had these since block B13. */
+  @Post(':reservationId/no-show')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.cancel')
+  async noShow(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(NoShowRequest)) body: NoShowRequest,
+  ): Promise<ReservationDto> {
+    return toDto(await this.reservations.markNoShow(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  @Post(':reservationId/restore')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.cancel')
+  async restore(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(RestoreReservationRequest)) body: RestoreReservationRequest,
+  ): Promise<ReservationResult> {
+    return toResult(await this.reservations.restore(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  @Post(':reservationId/confirm')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async confirm(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(ConfirmRequestRequest)) body: ConfirmRequestRequest,
+  ): Promise<ReservationResult> {
+    return toResult(
+      await this.reservations.confirmRequest(ctx.scope, idOf(id), staff(ctx), {
+        ...(body.version !== undefined ? { version: body.version } : {}),
+        ...(body.seat ? seatOf(body.seat) : {}),
+        ...(body.override ? { override: body.override } : {}),
+      }),
+    );
   }
 
   @Post(':reservationId/visit')

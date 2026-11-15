@@ -42,7 +42,10 @@ import {
 } from '../public/public-booking.ts';
 import {
   CancelReservationRequest,
+  ConfirmRequestRequest,
   CreateReservationRequest,
+  NoShowRequest,
+  RestoreReservationRequest,
   Reservation,
   ReservationList,
   ReservationQuery,
@@ -1373,6 +1376,9 @@ function registerReservations(registry: OpenAPIRegistry): void {
     CreateReservationRequest,
     UpdateReservationRequest,
     CancelReservationRequest,
+    NoShowRequest,
+    RestoreReservationRequest,
+    ConfirmRequestRequest,
     VisitRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
@@ -1482,6 +1488,59 @@ function registerReservations(registry: OpenAPIRegistry): void {
       200: withRequestId('Cancelled', 'Reservation'),
       ...write,
       409: err('STALE_VERSION, INVALID_TRANSITION (for example visit-in-progress), IDEMPOTENCY_MISMATCH'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/no-show`,
+    operationId: 'markNoShow',
+    tags: ['reservations'],
+    summary:
+      'No-show (reservation.cancel; block B17): a confirmed reservation whose visit has not started; frees the ' +
+      'table and records the no-show fee per guest × party size when the location has one — nothing is charged. ' +
+      'Marking twice is one no-show.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('NoShowRequest') },
+    responses: {
+      200: withRequestId('Marked as no-show', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/restore`,
+    operationId: 'restoreReservation',
+    tags: ['reservations'],
+    summary:
+      'Restore a cancelled or no-show reservation to confirmed (reservation.cancel; block B17). The full capacity ' +
+      'check runs first; when the table or capacity was taken in the meantime the answer is 409 CAPACITY_CHANGED ' +
+      'and the reservation stays as it was.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('RestoreReservationRequest') },
+    responses: {
+      200: withRequestId('Restored', 'ReservationResult'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/confirm`,
+    operationId: 'confirmRequest',
+    tags: ['reservations'],
+    summary:
+      'Confirm a booking request (reservation.modify; table.assign when naming a table; reservation.overbook for ' +
+      'an override; RES-014, block B17). The full check runs without the large-party exemption.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('ConfirmRequestRequest') },
+    responses: {
+      200: withRequestId('Confirmed', 'ReservationResult'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     },
   });
   registry.registerPath({

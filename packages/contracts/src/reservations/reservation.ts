@@ -139,6 +139,26 @@ export type UpdateReservationRequest = z.infer<typeof UpdateReservationRequest>;
 export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
 export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
 
+/** POST /reservations/{id}/no-show — frees the table and records the fee, if any; nothing is charged (RES-005). */
+export const NoShowRequest = z.strictObject({ version: z.int().min(1).optional() });
+export type NoShowRequest = z.infer<typeof NoShowRequest>;
+
+/** POST /reservations/{id}/restore — a cancellation or no-show back to confirmed, after the full capacity check. */
+export const RestoreReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
+export type RestoreReservationRequest = z.infer<typeof RestoreReservationRequest>;
+
+/**
+ * POST /reservations/{id}/confirm — staff confirm a request (RES-014): the full
+ * check runs without the large-party exemption; staff may name the table or
+ * zone and, with reservation.overbook, override soft limits.
+ */
+export const ConfirmRequestRequest = z.strictObject({
+  version: z.int().min(1).optional(),
+  seat: SeatChoice.optional(),
+  override: OverrideRequest.optional(),
+});
+export type ConfirmRequestRequest = z.infer<typeof ConfirmRequestRequest>;
+
 /** POST /reservations/{id}/visit — arrived, seated, done; back to an earlier state is allowed (RES-006). */
 export const VisitRequest = z.strictObject({ visitStatus: VisitStatus, version: z.int().min(1).optional() });
 export type VisitRequest = z.infer<typeof VisitRequest>;
