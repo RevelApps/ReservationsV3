@@ -1861,6 +1861,17 @@ body:has(.toast) .planbody .mx-wrap {
 .seatchips .chip {
   gap: 6px;
 }
+/* a pill inside a link row keeps its own size (the row's sub-line span is a block) */
+.linkrow .tx .pill {
+  display: inline-flex;
+  font-size: var(--fs-cap);
+  margin: 0 0 0 6px;
+  padding: 1px 8px;
+  vertical-align: 1px;
+}
+.linkrow .tx .pill.sig {
+  color: #5e5c40;
+}
 .seatchips .chip.best {
   border-color: var(--color-brand-primary);
 }
