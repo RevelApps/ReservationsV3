@@ -17,9 +17,25 @@ export interface NewAssignment {
   endsAt: Date;
   turnMinutes: number;
   origin: 'staff' | 'engine' | 'optimizer' | 'import' | 'pos';
-  state?: 'provisional' | 'final';
   createdBy: string | null;
 }
+
+/** The active assignment of a reservation, as the screens see it (block B18). */
+export interface ActiveAssignment {
+  id: string;
+  reservationId: string;
+  state: 'provisional' | 'final';
+  locked: boolean;
+  origin: NewAssignment['origin'];
+}
+
+/**
+ * Block B18 (register DR-71 a): a table the server chose for an online
+ * booking is provisional; every other origin is final. Only `engine` is
+ * provisional today; the optimizer (blocks B19–B20) decides its own.
+ */
+export const stateFor = (origin: NewAssignment['origin']): 'provisional' | 'final' =>
+  origin === 'engine' ? 'provisional' : 'final';
 
 /**
  * The assignment service (block B12; ADR 0004): the only code that writes
@@ -28,10 +44,76 @@ export interface NewAssignment {
  * exclusion constraint on `table_occupancy` is the last word on double
  * occupancy (CAP-003): a race loses with SQLSTATE 23P01, which the capacity
  * service turns into 409 CAPACITY_CHANGED. Nothing here moves a confirmed
- * assignment by itself (decision B11).
+ * assignment by itself (decision B11). Block B18 adds the state and the lock
+ * (register DR-71): provisional or final, finalised when the guest arrives,
+ * locked and unlocked by staff — written here and nowhere else.
  */
 @Injectable()
 export class AssignmentService {
+  /** The active assignment by its id; with `forUpdate` its row is locked until the transaction ends. */
+  async active(
+    trx: Transaction<DB>,
+    scope: TenantContext & { locationId: string },
+    assignmentId: string,
+  ): Promise<ActiveAssignment | null> {
+    const row = await trx
+      .selectFrom('table_assignment')
+      .select(['id', 'reservation_id', 'state', 'locked', 'origin'])
+      .where('location_id', '=', scope.locationId)
+      .where('id', '=', assignmentId)
+      .where('active', '=', true)
+      .forUpdate()
+      .executeTakeFirst();
+    return row
+      ? {
+          id: row.id,
+          reservationId: row.reservation_id,
+          state: row.state as ActiveAssignment['state'],
+          locked: row.locked,
+          origin: row.origin as ActiveAssignment['origin'],
+        }
+      : null;
+  }
+
+  /**
+   * The guest arrived (DR-71 interpretation 2): a provisional assignment
+   * becomes final in place — the same row, no new history row.
+   */
+  async finalise(
+    trx: Transaction<DB>,
+    scope: TenantContext & { locationId: string },
+    reservationId: string,
+  ): Promise<void> {
+    await trx
+      .updateTable('table_assignment')
+      .set({ state: 'final' })
+      .where('location_id', '=', scope.locationId)
+      .where('reservation_id', '=', reservationId)
+      .where('active', '=', true)
+      .where('state', '=', 'provisional')
+      .execute();
+  }
+
+  /** Locks (final, locked) or unlocks (stays final) one active assignment (DR-71 b). */
+  async setLock(
+    trx: Transaction<DB>,
+    scope: TenantContext & { locationId: string },
+    assignmentId: string,
+    lock: { by: string | null; at: Date } | null,
+  ): Promise<void> {
+    await trx
+      .updateTable('table_assignment')
+      .set(
+        lock
+          ? { locked: true, state: 'final', locked_by: lock.by, locked_at: lock.at }
+          : { locked: false, locked_by: null, locked_at: null },
+      )
+      .where('location_id', '=', scope.locationId)
+      .where('id', '=', assignmentId)
+      .where('active', '=', true)
+      .execute();
+  }
+
   async assign(
     trx: Transaction<DB>,
     scope: TenantContext & { locationId: string },
@@ -45,7 +127,7 @@ export class AssignmentService {
         reservation_id: input.reservationId,
         table_id: input.seat.kind === 'table' ? input.seat.id : null,
         combination_id: input.seat.kind === 'combination' ? input.seat.id : null,
-        state: input.state ?? 'final',
+        state: stateFor(input.origin),
         origin: input.origin,
         starts_at: input.startsAt,
         ends_at: input.endsAt,

@@ -293,6 +293,10 @@ export interface LocationReservationSettings {
    * Wait time quoted to a new waitlist guest; null = not mentioned (prototype gen.quotedWait).
    */
   waitlist_quoted_minutes: number | null;
+  /**
+   * Walk-ins can be registered (prototype rules.walkins; block B18).
+   */
+  walkins_enabled: Generated<boolean>;
 }
 
 export interface LocationServiceSettings {
@@ -607,6 +611,14 @@ export interface TableAssignment {
   id: Generated<string>;
   location_id: string;
   locked: Generated<boolean>;
+  /**
+   * When the assignment was locked (block B18); filled exactly when locked.
+   */
+  locked_at: Timestamp | null;
+  /**
+   * Staff member who locked the assignment (block B18); null when unlocked.
+   */
+  locked_by: string | null;
   organisation_id: string;
   origin: string;
   reservation_id: string;

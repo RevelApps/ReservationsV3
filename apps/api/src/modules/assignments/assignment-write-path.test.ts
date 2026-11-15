@@ -33,6 +33,13 @@ describe('one write path for table assignments (ADR 0004)', () => {
     expect(writers).toEqual([]);
   });
 
+  it('lock, unlock and finalising are called only by the reservation domain (block B18, acceptance 5)', () => {
+    const callers = files(SRC)
+      .filter((path) => /assignments\.(setLock|finalise)\(/.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(SRC, path));
+    expect(callers).toEqual(['modules/reservations/reservations.service.ts']);
+  });
+
   it('recognises both write styles', () => {
     expect(WRITE.test(`trx.updateTable('table_occupancy')`)).toBe(true);
     expect(WRITE.test('UPDATE table_occupancy o SET occupied = x')).toBe(true);

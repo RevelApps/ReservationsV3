@@ -6,6 +6,7 @@ import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
  * Reservations of one location (block B15; RES-001, RES-003..006, RES-010,
  * RES-014; registers DR-61..67). Routes under /orgs/{orgId}/locations/{locationId}:
  *   GET   /reservations?businessDate&status&zone&q&unassigned  reservation.read
+ *         /reservations?from&to&unassigned=true                (block B18: the "to be assigned" work list)
  *   POST  /reservations                                        reservation.create (+ table.assign with a table,
  *                                                              + reservation.overbook with an override)
  *   GET   /reservations/{reservationId}                        reservation.read
@@ -163,17 +164,59 @@ export type ConfirmRequestRequest = z.infer<typeof ConfirmRequestRequest>;
 export const VisitRequest = z.strictObject({ visitStatus: VisitStatus, version: z.int().min(1).optional() });
 export type VisitRequest = z.infer<typeof VisitRequest>;
 
-/** GET /reservations — the reservations of one business date. */
-export const ReservationQuery = z.strictObject({
-  businessDate: LocalDateString,
-  status: BookingStatus.optional(),
-  zone: z.uuid().optional(),
-  /** Name, email or phone of the contact (at least 2 characters). */
-  q: z.string().trim().min(2).max(100).optional(),
-  /** `true`: only active bookings without a table. */
-  unassigned: z.enum(['true', 'false']).optional(),
-});
+const MAX_RANGE_DAYS = 14;
+const daysBetween = (from: string, to: string) =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+
+/**
+ * GET /reservations — the reservations of one business date, or (block B18,
+ * the "to be assigned" work list) of a range of business dates `from`–`to`
+ * (at most 14 days). `serviceId` narrows one business date to one service:
+ * arrivals after midnight of a service that runs past it are included.
+ */
+export const ReservationQuery = z
+  .strictObject({
+    businessDate: LocalDateString.optional(),
+    from: LocalDateString.optional(),
+    to: LocalDateString.optional(),
+    serviceId: z.uuid().optional(),
+    status: BookingStatus.optional(),
+    zone: z.uuid().optional(),
+    /** Name, email or phone of the contact (at least 2 characters). */
+    q: z.string().trim().min(2).max(100).optional(),
+    /** `true`: only active bookings without a table. */
+    unassigned: z.enum(['true', 'false']).optional(),
+  })
+  .refine(
+    (q) =>
+      q.businessDate !== undefined
+        ? q.from === undefined && q.to === undefined
+        : q.from !== undefined && q.to !== undefined && daysBetween(q.from, q.to) >= 0,
+    { message: 'businessDate, or from and to (from ≤ to)', path: ['businessDate'] },
+  )
+  .refine((q) => q.from === undefined || q.to === undefined || daysBetween(q.from, q.to) < MAX_RANGE_DAYS, {
+    message: `at most ${MAX_RANGE_DAYS} days`,
+    path: ['to'],
+  })
+  .refine((q) => q.serviceId === undefined || q.businessDate !== undefined, {
+    message: 'serviceId needs businessDate',
+    path: ['serviceId'],
+  });
 export type ReservationQuery = z.infer<typeof ReservationQuery>;
+
+/**
+ * The active table assignment (block B18; ADR 0004; register DR-71): final
+ * for tables chosen by staff and once the guest arrived, provisional for a
+ * table the server chose for an online booking; a locked one is final and
+ * is unlocked before it is moved.
+ */
+export const ReservationAssignment = z.object({
+  id: z.uuid(),
+  state: z.enum(['provisional', 'final']),
+  locked: z.boolean(),
+  origin: z.enum(['staff', 'engine', 'optimizer', 'import', 'pos']),
+});
+export type ReservationAssignment = z.infer<typeof ReservationAssignment>;
 
 export const Reservation = z.object({
   id: z.uuid(),
@@ -189,6 +232,8 @@ export const Reservation = z.object({
   zoneId: z.uuid(),
   /** The table or combination of the active assignment; null without a table. */
   seatId: z.uuid().nullable(),
+  /** The assignment behind `seatId` (block B18); null without a table. */
+  assignment: ReservationAssignment.nullable(),
   bookingStatus: BookingStatus,
   visitStatus: VisitStatus,
   arrivedAt: Instant.nullable(),

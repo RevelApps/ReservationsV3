@@ -9,9 +9,18 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AssignmentService } from '../assignments/assignment.service';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
-import { type CapacityRequest, CapacityService, type Checked, type Override } from '../capacity/capacity.service';
+import {
+  type CapacityRequest,
+  CapacityService,
+  type Checked,
+  type Override,
+  type RankedSeat,
+} from '../capacity/capacity.service';
 import type { CandidateReason } from '../constraints/constraint-engine';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
+import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
+import { addDays } from '@guestit/backend';
+import { serviceAt } from '../services/service-rules';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import {
@@ -21,6 +30,7 @@ import {
   type Language,
   lastSeat,
   loadReservation,
+  loadReservations,
   loadReservationSettings,
   noShowFeeFor,
   occurrenceOf,
@@ -68,9 +78,16 @@ export interface CreateReservationInput extends CapacityRequest {
   seatedNow?: boolean;
 }
 
-/** The reservations of one business date (block B15). */
+/**
+ * The reservations of one business date (block B15), or of the business
+ * dates `from`–`to` (block B18, the work list); `serviceId` narrows one
+ * business date to one service.
+ */
 export interface ReservationListQuery {
-  businessDate: string;
+  businessDate?: string;
+  from?: string;
+  to?: string;
+  serviceId?: string;
   status?: Reservation['bookingStatus'];
   zone?: string;
   q?: string;
@@ -146,15 +163,17 @@ export class ReservationsService extends ScopedRepository {
     super(database);
   }
 
-  /** The reservations of one business date, by arrival (block B15). */
+  /** The reservations of one business date or a range of them, by arrival (blocks B15, B18). At most 1,000. */
   list(scope: TenantContext, query: ReservationListQuery): Promise<Reservation[]> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
-      let select = trx
-        .selectFrom('reservation as r')
-        .select('r.id')
-        .where('r.location_id', '=', location)
-        .where('r.business_date', '=', query.businessDate as never);
+      let select = trx.selectFrom('reservation as r').select('r.id').where('r.location_id', '=', location);
+      select =
+        query.businessDate !== undefined
+          ? select.where('r.business_date', '=', query.businessDate as never)
+          : select
+              .where('r.business_date', '>=', query.from as never)
+              .where('r.business_date', '<=', query.to as never);
       if (query.status) select = select.where('r.booking_status', '=', query.status);
       if (query.zone) select = select.where('r.zone_id', '=', query.zone);
       if (query.unassigned) {
@@ -183,9 +202,96 @@ export class ReservationsService extends ScopedRepository {
         );
       }
       const rows = await select.orderBy('r.start_at').orderBy('r.id').limit(1000).execute();
-      const found: Reservation[] = [];
-      for (const row of rows) found.push((await loadReservation(trx, location, row.id))!);
-      return found;
+      const found = await loadReservations(
+        trx,
+        location,
+        rows.map((row) => row.id),
+      );
+      if (query.serviceId === undefined || query.businessDate === undefined) return found;
+      // One service (block B18): the arrivals it holds, after midnight included (prototype `dienstOp`).
+      const [services, exceptions] = await Promise.all([
+        loadServices(trx, location, { includeArchived: true }),
+        loadExceptions(trx, location, {
+          from: query.businessDate,
+          to: addDays(query.businessDate, 1),
+          includeArchived: false,
+        }),
+      ]);
+      const week = services.map(toWeekService);
+      const dated = exceptions.map(toDateException);
+      return found.filter((r) => serviceAt(r.date, r.time, week, dated)?.day.service.id === query.serviceId);
+    });
+  }
+
+  // ---- table assignment (block B18; TABLE-004..007; register DR-71) ----
+
+  /**
+   * The seats the engine accepts for one reservation at its own time, party,
+   * stay and channel — the same request a seat change sends, so every seat
+   * listed is one the change accepts (acceptance 4). Read only.
+   */
+  async feasible(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+  ): Promise<{ ranked: RankedSeat[]; reasons: CandidateReason[]; partySize: number }> {
+    await this.authorise(scope, actor, 'table.assign');
+    const current = await this.get(scope, id);
+    if (current.bookingStatus === 'cancelled' || current.bookingStatus === 'no_show') {
+      throw ApiError.invalidTransition('bookingStatus', `${current.bookingStatus}->assigned`);
+    }
+    if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
+    const { seatId: _seat, zoneId: _zone, ...request } = this.requestFor(current, { version: current.version });
+    const { set, ranked } = await this.capacity.feasible(scope, request, { reservationId: id });
+    return { ranked, reasons: set.candidateReasons, partySize: current.partySize };
+  }
+
+  /**
+   * Locks or unlocks the active assignment (DR-71 b; `table.lock`, audited).
+   * Locked is final; a locked table is not moved until it is unlocked.
+   * `version` is the reservation's: the lock is part of what staff see.
+   */
+  async setAssignmentLock(
+    scope: TenantContext,
+    assignmentId: string,
+    lock: boolean,
+    actor: AuditActor,
+    options: { version: number },
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'table.lock');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const assignment = await this.assignments.active(trx, withLocation(scope), assignmentId);
+      if (!assignment) throw ApiError.notFound();
+      const before = await this.locked(trx, scope, assignment.reservationId, options.version);
+      if (before.bookingStatus === 'cancelled' || before.bookingStatus === 'no_show') {
+        throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->${lock ? 'locked' : 'unlocked'}`);
+      }
+      if (assignment.locked === lock) return before;
+      const now = this.clock.now();
+      await this.assignments.setLock(
+        trx,
+        withLocation(scope),
+        assignmentId,
+        lock ? { by: actor.actorId, at: now } : null,
+      );
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({ version: eb('version', '+', 1) }))
+        .where('location_id', '=', location)
+        .where('id', '=', assignment.reservationId)
+        .execute();
+      const after = (await loadReservation(trx, location, assignment.reservationId))!;
+      await this.record(
+        trx,
+        scope,
+        actor,
+        lock ? 'reservation.lock' : 'reservation.unlock',
+        assignment.reservationId,
+        { assignmentId, seatId: before.seatId, state: assignment.state, locked: assignment.locked },
+        { assignmentId, seatId: after.seatId, state: after.assignment!.state, locked: after.assignment!.locked },
+      );
+      return after;
     });
   }
 
@@ -369,6 +475,8 @@ export class ReservationsService extends ScopedRepository {
     const seatChanges = this.seatChange(current, patch);
     if (seatChanges) await this.authorise(scope, actor, 'table.assign');
     if (patch.override) await this.capacity.authoriseOverride(scope, patch.override, actor);
+    // A locked table fixes the stay: unlock before moving it (block B18; DR-71 b, interpretation 3).
+    if ((capacityFieldsChange(current, patch) || seatChanges) && current.assignment?.locked) throw assignmentLocked();
     return this.inScope(scope, async (trx) => {
       const touchesCapacity = capacityFieldsChange(current, patch) || seatChanges;
       let checked: Checked | null = null;
@@ -392,6 +500,7 @@ export class ReservationsService extends ScopedRepository {
       if (before.bookingStatus === 'cancelled' || before.bookingStatus === 'no_show') {
         throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->changed`);
       }
+      if (touchesCapacity && before.assignment?.locked) throw assignmentLocked();
       if (patch.guestId) await this.checkGuest(trx, scope, patch.guestId);
       const contact =
         patch.contact === undefined || patch.contact === null
@@ -592,6 +701,13 @@ export class ReservationsService extends ScopedRepository {
       const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
       if (first.kind === 'noop') return { ...current, overridden: [] };
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
+      // A locked table stays (block B18): confirming keeps it, naming another seat is refused.
+      if (
+        current.assignment?.locked &&
+        ((choice.seatId !== undefined && choice.seatId !== current.seatId) || choice.zoneId !== undefined)
+      ) {
+        throw assignmentLocked();
+      }
       const previousSeat = command === 'restore' ? await lastSeat(trx, location, id) : current.seatId;
       const seat =
         choice.seatId !== undefined
@@ -634,8 +750,10 @@ export class ReservationsService extends ScopedRepository {
         .where('location_id', '=', location)
         .where('id', '=', id)
         .execute();
-      await this.assignments.release(trx, withLocation(scope), id, now);
-      if (checked.seat) await this.seat(trx, scope, id, checked, actor);
+      if (!before.assignment?.locked) {
+        await this.assignments.release(trx, withLocation(scope), id, now);
+        if (checked.seat) await this.seat(trx, scope, id, checked, actor);
+      }
       const after = (await loadReservation(trx, location, id))!;
       await this.record(
         trx,
@@ -704,6 +822,8 @@ export class ReservationsService extends ScopedRepository {
         await this.capacity.occupy(() => this.assignments.restoreStay(trx, withLocation(scope), id));
       }
       if (to === 'done') await this.assignments.endStay(trx, withLocation(scope), id, now);
+      // The guest is here: a provisional table becomes final (block B18; DR-71 a, interpretation 2).
+      if (to !== 'expected') await this.assignments.finalise(trx, withLocation(scope), id);
       const after = (await loadReservation(trx, location, id))!;
       await this.record(
         trx,
@@ -904,4 +1024,12 @@ function diff(before: Record<string, unknown>, after: Record<string, unknown>) {
     before: Object.fromEntries(changed.map((key) => [key, before[key]])),
     after: Object.fromEntries(changed.map((key) => [key, after[key]])),
   };
+}
+
+/** 409 ASSIGNMENT_LOCKED (block B18; API-CONTRACT): staff unlock the table first. */
+function assignmentLocked(): ApiError {
+  return ApiError.conflict(
+    'ASSIGNMENT_LOCKED',
+    'The table is locked; unlock it before changing the table or the stay.',
+  );
 }

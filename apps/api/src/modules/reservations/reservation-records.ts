@@ -37,6 +37,13 @@ export interface Reservation {
   zoneId: string;
   /** The table or combination of the active assignment, or null without a table. */
   seatId: string | null;
+  /** The active assignment behind `seatId` (block B18; register DR-71); null without a table. */
+  assignment: {
+    id: string;
+    state: 'provisional' | 'final';
+    locked: boolean;
+    origin: 'staff' | 'engine' | 'optimizer' | 'import' | 'pos';
+  } | null;
   bookingStatus: BookingStatus;
   visitStatus: VisitStatus;
   arrivedAt: string | null;
@@ -71,22 +78,56 @@ export async function loadReservation(
   id: string,
   options: { forUpdate?: boolean } = {},
 ): Promise<Reservation | null> {
-  let query = trx
-    .selectFrom('reservation as r')
-    .selectAll('r')
-    .select(sql<string>`to_char(r.business_date, 'YYYY-MM-DD')`.as('business_day'))
-    .where('r.location_id', '=', locationId)
-    .where('r.id', '=', id);
+  let query = reservationRows(trx, locationId).where('r.id', '=', id);
   if (options.forUpdate) query = query.forUpdate();
   const row = await query.executeTakeFirst();
   if (!row) return null;
-  const seat = await trx
+  const seat = await activeAssignments(trx, locationId).where('reservation_id', '=', id).executeTakeFirst();
+  return toReservation(row, locationId, seat);
+}
+
+/**
+ * Many reservations in two queries, in the order of `ids` (block B18: the
+ * work list and the day list read up to 1,000 at once).
+ */
+export async function loadReservations(
+  trx: Transaction<DB>,
+  locationId: string,
+  ids: string[],
+): Promise<Reservation[]> {
+  if (ids.length === 0) return [];
+  const [rows, seats] = await Promise.all([
+    reservationRows(trx, locationId).where('r.id', 'in', ids).execute(),
+    activeAssignments(trx, locationId).where('reservation_id', 'in', ids).execute(),
+  ]);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const seatOf = new Map(seats.map((seat) => [seat.reservation_id, seat]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [toReservation(row, locationId, seatOf.get(id))] : [];
+  });
+}
+
+function reservationRows(trx: Transaction<DB>, locationId: string) {
+  return trx
+    .selectFrom('reservation as r')
+    .selectAll('r')
+    .select(sql<string>`to_char(r.business_date, 'YYYY-MM-DD')`.as('business_day'))
+    .where('r.location_id', '=', locationId);
+}
+
+function activeAssignments(trx: Transaction<DB>, locationId: string) {
+  return trx
     .selectFrom('table_assignment')
-    .select(['table_id', 'combination_id'])
+    .select(['id', 'reservation_id', 'table_id', 'combination_id', 'state', 'locked', 'origin'])
     .where('location_id', '=', locationId)
-    .where('reservation_id', '=', id)
-    .where('active', '=', true)
-    .executeTakeFirst();
+    .where('active', '=', true);
+}
+
+type ReservationRow = Awaited<ReturnType<ReturnType<typeof reservationRows>['executeTakeFirstOrThrow']>>;
+type AssignmentRow = Awaited<ReturnType<ReturnType<typeof activeAssignments>['executeTakeFirstOrThrow']>>;
+
+function toReservation(row: ReservationRow, locationId: string, seat: AssignmentRow | undefined): Reservation {
   const start = new Date(row.start_at);
   const local = toLocal(start, row.time_zone);
   return {
@@ -101,6 +142,14 @@ export async function loadReservation(
     partySize: row.party_size,
     zoneId: row.zone_id,
     seatId: seat?.table_id ?? seat?.combination_id ?? null,
+    assignment: seat
+      ? {
+          id: seat.id,
+          state: seat.state as 'provisional' | 'final',
+          locked: seat.locked,
+          origin: seat.origin as NonNullable<Reservation['assignment']>['origin'],
+        }
+      : null,
     bookingStatus: row.booking_status as BookingStatus,
     visitStatus: row.visit_status as VisitStatus,
     arrivedAt: iso(row.arrived_at),
@@ -170,6 +219,8 @@ export interface ReservationSettings {
   waitlistEnabled: boolean;
   waitlistQuotedMinutes: number | null;
   waitlistAnswerMinutes: number;
+  /** Walk-ins can be registered (block B18; DR-71 d). */
+  walkinsEnabled: boolean;
 }
 
 export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
@@ -183,6 +234,7 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   waitlistEnabled: true,
   waitlistQuotedMinutes: null,
   waitlistAnswerMinutes: 15,
+  walkinsEnabled: true,
 };
 
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
@@ -203,6 +255,7 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     waitlistEnabled: row.waitlist_enabled,
     waitlistQuotedMinutes: row.waitlist_quoted_minutes,
     waitlistAnswerMinutes: row.waitlist_answer_minutes,
+    walkinsEnabled: row.walkins_enabled,
   };
 }
 

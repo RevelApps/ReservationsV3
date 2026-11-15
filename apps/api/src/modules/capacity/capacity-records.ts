@@ -5,7 +5,8 @@ import { ApiError, type ErrorDetail } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
 import type { CapacityBooking, CapacitySettings as RuleSettings } from '../constraints/capacity-rules';
 import type { Occupancy } from '../constraints/constraint-engine';
-import { type DateException, serviceAt, serviceKey, type WeekService } from '../services/service-rules';
+import { occurrenceOf } from '../reservations/reservation-records';
+import { type DateException, serviceAt, serviceKey, wallClock, type WeekService } from '../services/service-rules';
 
 /**
  * Reading capacity settings and live bookings (block B12). Times are HH:MM;
@@ -204,4 +205,26 @@ export async function loadLiveBookings(
     );
   }
   return { bookings, occupancies };
+}
+
+/**
+ * The arrival of a guest at the door now (block B17 waitlist, shared since
+ * block B18 with walk-ins): the instant read on the location's own clock
+ * (never the server's), rounded down to the arrival slot, with the
+ * occurrence when the hour repeats (ADR 0016).
+ */
+export async function arrivalNow(
+  trx: Transaction<DB>,
+  locationId: string,
+  instant: Date,
+): Promise<{ date: string; time: string; occurrence?: 'first' | 'second'; timeZone: string }> {
+  const zone = (
+    await trx.selectFrom('location').select('timezone').where('id', '=', locationId).executeTakeFirstOrThrow()
+  ).timezone;
+  const local = toLocal(instant, zone);
+  const step = (await loadCapacitySettings(trx, locationId)).arrivalSlotMinutes;
+  const minutes = minutesOf(local.time);
+  const time = wallClock(local.date, minutes - (minutes % step)).time;
+  const occurrence = occurrenceOf(instant, zone);
+  return { date: local.date, time, ...(occurrence ? { occurrence } : {}), timeZone: zone };
 }
