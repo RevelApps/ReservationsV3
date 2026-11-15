@@ -8,7 +8,8 @@ import type {
 } from '@guestit/contracts';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import type { DB, Service as ServiceRow } from '../../database/db.generated';
-import type { DateException, StaySettings, WeekService } from './service-rules';
+import { toLocal } from '@guestit/backend';
+import { businessDateOf, type DateException, type StaySettings, wallClock, type WeekService } from './service-rules';
 
 /**
  * Reading services, exceptions and settings into the contract and rule shapes
@@ -235,3 +236,24 @@ export const toStaySettings = (settings: ServiceSettings): StaySettings => ({
   partySizeRules: settings.partySizeRules,
   customRules: settings.customRules,
 });
+
+/**
+ * The location's current business date: the instant `now`, read in the
+ * location's own zone (never the server's), and classified — after midnight
+ * inside the tail of yesterday's service it is still yesterday. The one
+ * implementation (block B09; shared since block B17).
+ */
+export async function currentBusinessDate(
+  trx: Transaction<DB>,
+  locationId: string,
+  zone: string,
+  now: Date,
+): Promise<string> {
+  const local = toLocal(now, zone);
+  const yesterday = wallClock(local.date, -1440).date;
+  const [services, exceptions] = await Promise.all([
+    loadServices(trx, locationId, { includeArchived: true }),
+    loadExceptions(trx, locationId, { from: yesterday, to: local.date, includeArchived: false }),
+  ]);
+  return businessDateOf(local.date, local.time, services.map(toWeekService), exceptions.map(toDateException));
+}

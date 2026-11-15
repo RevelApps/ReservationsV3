@@ -16,5 +16,6 @@ export * from './reservations/reservation.ts';
 export * from './health/health.ts';
 export * from './services/service.ts';
 export * from './tenancy/location.ts';
+export * from './waitlist/waitlist.ts';
 // The OpenAPI registry lives in ./openapi/registry.ts and is used only by the
 // generator and the contract tests, never by application bundles.

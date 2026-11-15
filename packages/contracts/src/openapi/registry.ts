@@ -41,6 +41,18 @@ import {
   PublicReservationResult,
 } from '../public/public-booking.ts';
 import {
+  CreateWaitlistEntryRequest,
+  UpdateWaitlistEntryRequest,
+  WaitlistAnswerRequest,
+  WaitlistConvertRequest,
+  WaitlistEntry,
+  WaitlistList,
+  WaitlistOfferRequest,
+  WaitlistQuery,
+  WaitlistRemoveRequest,
+  WaitlistResult,
+} from '../waitlist/waitlist.ts';
+import {
   CancelReservationRequest,
   ConfirmRequestRequest,
   CreateReservationRequest,
@@ -275,6 +287,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerAvailability(registry);
   registerReservations(registry);
   registerPublicBooking(registry);
+  registerWaitlist(registry);
   return registry;
 }
 
@@ -1717,5 +1730,144 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       409: err('CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH'),
       422: err('VALIDATION_FAILED'),
     },
+  });
+}
+
+/**
+ * The waitlist (block B17; RES-009; register DR-68). Every mutation needs
+ * reservation.create; an offer is recorded only — no message is sent until
+ * notifications arrive (block B22).
+ */
+function registerWaitlist(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    WaitlistEntry,
+    WaitlistList,
+    WaitlistResult,
+    CreateWaitlistEntryRequest,
+    UpdateWaitlistEntryRequest,
+    WaitlistOfferRequest,
+    WaitlistAnswerRequest,
+    WaitlistConvertRequest,
+    WaitlistRemoveRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'WaitlistEntryId', {
+    name: 'entryId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/waitlist';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or entry outside the caller’s scope, or unknown (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (also table.assign when naming a table, reservation.overbook for an override) or CSRF_INVALID'),
+    422: err(
+      'VALIDATION_FAILED with details: waitlist off (waitlist/off), phone needed to offer (phone/required), ' +
+        'invalid_phone, capacity codes such as too-small, outside-service, no-table',
+    ),
+    409: err('STALE_VERSION, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+  };
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  const entry = `${base}/{entryId}`;
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listWaitlist',
+    tags: ['waitlist'],
+    summary:
+      'The open entries (waiting or offered) of one business date (reservation.read): priority first, then ' +
+      'who waits longest.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: WaitlistQuery },
+    responses: { 200: withRequestId('The open entries', 'WaitlistList'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: base,
+    operationId: 'addToWaitlist',
+    tags: ['waitlist'],
+    summary:
+      'Put a guest on the waitlist (reservation.create). The quoted wait is the location’s setting; the wanted ' +
+      'time defaults to now plus that wait (or 30 minutes).',
+    security,
+    parameters: change(),
+    request: { body: body('CreateWaitlistEntryRequest') },
+    responses: { 201: withRequestId('Added', 'WaitlistEntry'), ...write },
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: entry,
+    operationId: 'updateWaitlistEntry',
+    tags: ['waitlist'],
+    summary: 'Change an open entry (reservation.create; version required).',
+    security,
+    parameters: change('WaitlistEntryId'),
+    request: { body: body('UpdateWaitlistEntryRequest') },
+    responses: { 200: withRequestId('Changed', 'WaitlistEntry'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${entry}/offer`,
+    operationId: 'offerWaitlistTable',
+    tags: ['waitlist'],
+    summary:
+      'Offer a table now (reservation.create): the server chooses the best free table for the party under the ' +
+      'capacity lock, or checks the one staff name. The offer is recorded with its answer deadline; nothing is ' +
+      'sent to the guest yet (block B22). Needs a phone number.',
+    security,
+    parameters: change('WaitlistEntryId'),
+    request: { body: body('WaitlistOfferRequest') },
+    responses: { 200: withRequestId('Offered', 'WaitlistEntry'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${entry}/answer`,
+    operationId: 'answerWaitlistOffer',
+    tags: ['waitlist'],
+    summary:
+      'Record the guest’s answer (reservation.create). accepted: a confirmed reservation now, the guest seated, ' +
+      'after the full check — on another table when the offered one was taken, or the offer lapses and the guest ' +
+      'stays on the list. declined or expired: the offer is withdrawn.',
+    security,
+    parameters: change('WaitlistEntryId'),
+    request: { body: body('WaitlistAnswerRequest') },
+    responses: { 200: withRequestId('Answered', 'WaitlistResult'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${entry}/convert`,
+    operationId: 'convertWaitlistEntry',
+    tags: ['waitlist'],
+    summary:
+      'Book a reservation at the wanted (or given) time instead (reservation.create), with the full check; the ' +
+      'server chooses the table unless one is named.',
+    security,
+    parameters: change('WaitlistEntryId'),
+    request: { body: body('WaitlistConvertRequest') },
+    responses: { 200: withRequestId('Booked', 'WaitlistResult'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${entry}/remove`,
+    operationId: 'removeWaitlistEntry',
+    tags: ['waitlist'],
+    summary: 'Take the guest off the list (reservation.create). The entry is kept, marked removed.',
+    security,
+    parameters: change('WaitlistEntryId'),
+    request: { body: body('WaitlistRemoveRequest') },
+    responses: { 200: withRequestId('Removed', 'WaitlistEntry'), ...write },
   });
 }

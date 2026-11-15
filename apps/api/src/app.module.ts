@@ -17,6 +17,7 @@ import { FloorModule } from './modules/floor/floor.module';
 import { GuestsModule } from './modules/guests/guests.module';
 import { IdempotencyModule } from './modules/idempotency/idempotency.module';
 import { PublicBookingModule } from './modules/public-booking/public-booking.module';
+import { WaitlistModule } from './modules/waitlist/waitlist.module';
 import { ServicesModule } from './modules/services/services.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { ServicesModule } from './modules/services/services.module';
     ReservationsModule,
     AvailabilityModule,
     PublicBookingModule,
+    WaitlistModule,
   ],
 })
 export class AppModule {}

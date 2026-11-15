@@ -166,6 +166,10 @@ export interface ReservationSettings {
   horizonDays: number;
   /** Guests cancel free of charge up to and including exactly this many hours before arrival (RES-013; block B15). */
   cancelHours: number;
+  /** The waitlist (block B17; DR-68): on or off, the quoted wait (null = not mentioned), minutes to answer an offer. */
+  waitlistEnabled: boolean;
+  waitlistQuotedMinutes: number | null;
+  waitlistAnswerMinutes: number;
 }
 
 export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
@@ -176,6 +180,9 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   leadMinutes: 60,
   horizonDays: 90,
   cancelHours: 24,
+  waitlistEnabled: true,
+  waitlistQuotedMinutes: null,
+  waitlistAnswerMinutes: 15,
 };
 
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
@@ -193,6 +200,9 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
     leadMinutes: row.lead_minutes,
     horizonDays: row.horizon_days,
     cancelHours: row.cancel_hours,
+    waitlistEnabled: row.waitlist_enabled,
+    waitlistQuotedMinutes: row.waitlist_quoted_minutes,
+    waitlistAnswerMinutes: row.waitlist_answer_minutes,
   };
 }
 
