@@ -200,6 +200,37 @@ test's own polling does not count) from the arrival of the day's data to all
 under 1 s. `E2E_SCREENSHOTS=1` writes the screenshots of block B17
 (`e2e/screens-b17.e2e.ts`) to `docs/implementation/screenshots/b17/`.
 
+### Table assignment workflow (block B18)
+
+API (`apps/api/test/assignments/`): integration tests for the provisional and
+final state, lock and unlock with their audit, `409 ASSIGNMENT_LOCKED` on a
+change that would re-seat a locked reservation, arrival making a table final,
+the valid seats of one reservation, the work list over a range or one service,
+and walk-ins (best seat, a named seat, nothing free, setting off, outside a
+service). Concurrency: two staff members assigning the same table, ten rounds
+of it, six walk-ins racing for four tables and a lock racing a move — never a
+double occupancy, never a partial write. Security: Floor Staff and read-only
+users get `403`, a host may assign, and a missing `Idempotency-Key`, CSRF token
+or session is refused. Tenant isolation: another location's assignment or
+reservation answers `404`. Performance: the work list (p95 under 800 ms) and
+one assignment (p95 under 300 ms). A unit test keeps lock, unlock and
+finalising inside the one assignment write path.
+
+Web: unit tests for the work-list periods and sorting, the one-click
+suggestion and the floor status per table (`features/assignments/model.test.ts`);
+component tests for the work list (sorting, zones, the 100-row cap, one click
+with undo, the seat panel, permissions, English), the floor overview, the
+walk-in panel (one request with one `Idempotency-Key` on a double click,
+nothing free, setting off, Escape) and the provisional and locked marks and
+lock in the editor (`assignments.test.tsx`). End-to-end
+(`e2e/assignments.e2e.ts`, translated from the prototype's `e2e_toewijzen`):
+from the service view to the work list, sorting and filters, one click with
+undo, choosing a seat, lock with the API refusing a move and the history,
+Floor Staff, a walk-in seated on the floor overview at Amersfoort (open all
+day), a free table starting a reservation, and English at 390 and 1024 px.
+`E2E_SCREENSHOTS=1` writes the screenshots of block B18
+(`e2e/screens-b18.e2e.ts`) to `docs/implementation/screenshots/b18/`.
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).
