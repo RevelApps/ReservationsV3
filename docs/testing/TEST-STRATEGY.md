@@ -171,6 +171,35 @@ browser, and trusting a device with inline step-up followed by a PIN switch.
 `E2E_SCREENSHOTS=1` also writes the Dutch and English screenshots of every block
 B16 screen for the product owner's review (DR-28).
 
+### Reservation workflow screens (block B17)
+
+Unit tests cover the pure part of the screens
+(`apps/web/src/features/reservations/model.test.ts`): which service an
+arrival belongs to and the "+1" after midnight, the time list, search and
+filters, seat choices, visit steps, the time-matrix window, the wall clock of
+an instant on the autumn night, and permissions per location. Component tests
+(`reservations.test.tsx`, `waitlist.test.tsx`, fixtures in
+`src/test/reservation-fixtures.ts`) cover a double click on save (one request,
+one `Idempotency-Key`, also the `requestId`), a refused change, a stale
+version, the inline choice of the autumn occurrence, overriding a soft limit
+with a reason, Floor Staff's read-only view, status actions, history, the time
+matrix and English.
+
+End-to-end (`apps/web/e2e/reservations.e2e.ts`): the environment adds a Floor
+Staff person, a floor and services for both demo locations (Utrecht with a
+late service past midnight, Amersfoort with an all-day service because the
+waitlist offers and seats "now") and 1,000 reservations on one Utrecht day.
+The flows: create with a double click, change and history; a refused change;
+cancel, restore, no-show, visit and confirming a request; the service view
+with an arrival after midnight; the time matrix; the autumn time stored with
+the chosen occurrence; Floor Staff, including the API refusing create, change
+and cancel; the waitlist; English; the editor at 390, 1024 and 1180 px. The
+day-view performance check measures in the browser (frame by frame, so the
+test's own polling does not count) from the arrival of the day's data to all
+1,000 rows on screen, and from a click to the open editor; each must stay
+under 1 s. `E2E_SCREENSHOTS=1` writes the screenshots of block B17
+(`e2e/screens-b17.e2e.ts`) to `docs/implementation/screenshots/b17/`.
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).
