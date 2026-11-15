@@ -119,7 +119,8 @@
       "reservations": "Reservations",
       "account": "My account",
       "collapse": "Collapse menu",
-      "expand": "Expand menu"
+      "expand": "Expand menu",
+      "waitlist": "Waitlist"
     },
     "location": {
       "label": "Location",
@@ -153,7 +154,6 @@
     "today": "Today",
     "dateLabel": "Date",
     "emptyTitle": "No reservations",
-    "emptyBody": "There are no reservations for {{date}} yet. Making reservations comes in a later version.",
     "reservations_one": "{{count}} reservation",
     "reservations_other": "{{count}} reservations"
   },
@@ -207,5 +207,350 @@
     "title": "Page not found",
     "body": "This page does not exist or you do not have access to it.",
     "home": "Go to start"
+  },
+  "res": {
+    "new": "Reservation",
+    "noName": "No name",
+    "noTable": "no table",
+    "toPlace": "to be seated",
+    "nextDayTitle": "next calendar day",
+    "until": "until {{time}}",
+    "guests_one": "{{count}} guest",
+    "guests_other": "{{count}} guests",
+    "withoutTable_one": "{{count}} without a table",
+    "withoutTable_other": "{{count}} without a table",
+    "booking": {
+      "confirmed": "Confirmed",
+      "request": "Requested",
+      "cancelled": "Cancelled",
+      "no_show": "No-show"
+    },
+    "visit": {
+      "expected": "Expected",
+      "arrived": "Arrived",
+      "seated": "Seated",
+      "done": "Left"
+    },
+    "visitAction": {
+      "arrived": "Arrived",
+      "seated": "Seated",
+      "done": "Table free",
+      "back": "Step back"
+    },
+    "source": {
+      "widget": "Website",
+      "google": "Google",
+      "thefork": "TheFork",
+      "phone": "Phone",
+      "walkin": "Walk-in",
+      "manual": "Manual"
+    },
+    "action": {
+      "cancel": "Cancel",
+      "noShow": "No-show",
+      "restore": "Restore to confirmed",
+      "confirm": "Confirm request"
+    },
+    "done": {
+      "cancelled": "Reservation cancelled.",
+      "noShow": "Marked as no-show.",
+      "restored": "Reservation restored.",
+      "confirmed": "Request confirmed."
+    },
+    "mode": {
+      "label": "View",
+      "day": "Day",
+      "service": "Service"
+    },
+    "view": {
+      "label": "List or time matrix",
+      "list": "List",
+      "matrix": "Time matrix",
+      "matrixDayOnly": "The time matrix shows one day; choose Day"
+    },
+    "zone": {
+      "label": "Zone",
+      "all": "All"
+    },
+    "search": {
+      "label": "Search a guest or table",
+      "placeholder": "Search guest or table"
+    },
+    "filter": {
+      "label": "Filters",
+      "status": "Status",
+      "visit": "Visit",
+      "unassigned": "Without a table",
+      "clear": "Clear filters"
+    },
+    "service": {
+      "label": "Choose a service",
+      "none": "No service on this day.",
+      "outside_one": "Outside the services · {{count}}",
+      "outside_other": "Outside the services · {{count}}",
+      "outsideTitle": "These reservations fall outside every service, for example after the opening hours changed",
+      "crosses": "Runs until {{time}} the next day; times after midnight are marked +1."
+    },
+    "empty": {
+      "none": "There are no reservations for {{date}} yet.",
+      "closed": "There are no services on {{date}}.",
+      "filteredTitle": "No reservations found",
+      "filteredBody": "Change your filter or search."
+    },
+    "panel": {
+      "emptyTitle": "No reservation open",
+      "emptyBody": "Choose a reservation to see its details.",
+      "goneTitle": "Reservation not found",
+      "goneBody": "This reservation is not (or no longer) on this day."
+    },
+    "list": {
+      "label": "Reservations",
+      "time": "Time",
+      "guest": "Guest",
+      "party": "Guests",
+      "table": "Table",
+      "source": "Source",
+      "status": "Status",
+      "quick": "Quick"
+    },
+    "matrix": {
+      "label": "Time matrix",
+      "table": "Table",
+      "seats": "p",
+      "zoneInfo": "{{tables}} tables · {{seats}} seats",
+      "lane": "Table {{table}}, {{seats}} seats",
+      "unassigned": "Without a table",
+      "hint": "Drag a block to move it · drag its edge to change the length."
+    },
+    "editor": {
+      "new": "New reservation",
+      "close": "Close",
+      "more": "More actions",
+      "tabs": "Sections",
+      "tab": {
+        "general": "General",
+        "history": "History"
+      },
+      "saving": "Saving…",
+      "readOnly": "View only",
+      "unsaved": "Not saved yet",
+      "allSaved": "All changes saved",
+      "required": "Required",
+      "create": "Save as reservation",
+      "save": "Save changes",
+      "discard": "Discard changes",
+      "created": "Reservation saved.",
+      "saved": "Changes saved.",
+      "nameRequired": "Enter the guest's name.",
+      "updated": "Last changed {{at}}",
+      "draftHint": "Draft — counts only once saved",
+      "noShowFee": "No-show fee {{amount}} (not charged)",
+      "readOnlyHint": "You can view this reservation; changing it is not part of your role.",
+      "section": {
+        "booking": "1. Reservation",
+        "bookingSub": "When, how many and where the guest sits.",
+        "guest": "2. Guest",
+        "guestSub": "Guestit sends the confirmation and reminder here.",
+        "details": "3. Details",
+        "detailsSub": "Occasion, tags and a note for the team."
+      }
+    },
+    "field": {
+      "date": "Date",
+      "time": "Time",
+      "noTimes": "No times: there is no service",
+      "party": "Guests",
+      "partyLess": "One guest fewer",
+      "partyMore": "One guest more",
+      "seat": "Table",
+      "noTableYet": "Not assigned yet",
+      "zoneOnly": "Zone {{zone}} — no table yet",
+      "tables": "Tables",
+      "seatSize_one": "{{count}} seat",
+      "seatSize_other": "{{count}} seats",
+      "seatHint": "The server checks whether the table is free at that time.",
+      "duration": "Length of stay",
+      "durationDefault": "Default for this party",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "bookingStatus": "Booking status",
+      "source": "Source",
+      "name": "Name",
+      "phone": "Phone",
+      "email": "Email",
+      "language": "Guest's language",
+      "occasion": "Occasion",
+      "tags": "Tags",
+      "tagsHint": "Separated by commas, for example: Allergy, Window table",
+      "note": "Note for the team"
+    },
+    "occurrence": {
+      "legend": "Which time do you mean?",
+      "first": "{{time}} the first time (summer time, {{offset}})",
+      "second": "{{time}} the second time (winter time, {{offset}})",
+      "chosen": {
+        "first": "The first time (summer time)",
+        "second": "The second time (winter time)"
+      }
+    },
+    "override": {
+      "reason": "Reason to book anyway",
+      "submit": "Book anyway"
+    },
+    "problem": {
+      "ambiguous": "This time happens twice that night: the clocks go back an hour. Choose which one you mean.",
+      "codes": {
+        "outside-service": "This time is outside the services of that day.",
+        "arrival-cap": "Too many guests already arrive at this time.",
+        "service-cap": "This service is full.",
+        "zone-cap": "This zone is full at this time.",
+        "overlap": "This table is already taken at this time.",
+        "occupied": "This table is already taken at this time.",
+        "too-small": "This table is too small for this party.",
+        "no-fitting-seat": "No table fits this party.",
+        "no-table": "No suitable table is free at this time.",
+        "no-zone": "No zone has room at this time.",
+        "blocked": "This table is blocked at this time.",
+        "attribute-missing": "This table does not have the requested features.",
+        "table-offline": "This table cannot be booked online.",
+        "zone-offline": "This zone cannot be booked online.",
+        "maxpax": "This party is larger than the maximum.",
+        "group-request-without-table": "A group without a table can only be a request.",
+        "nonexistent-local-time": "This time does not exist on that date: the clocks go forward an hour. Choose another time.",
+        "invalid_phone": "This phone number is not valid.",
+        "required": "Fill in the required fields.",
+        "length": "One of the fields is too long or empty.",
+        "format": "One of the fields has an invalid format.",
+        "needs-confirmed-table": "This needs a confirmed reservation at a table.",
+        "visit-in-progress": "Not possible any more: the guest has already arrived.",
+        "lead": "This time is too soon.",
+        "off": "The waitlist is turned off for this location.",
+        "no-offer": "There is no open offer for this guest.",
+        "seat_or_zone": "Choose a table or a zone.",
+        "unknown_guest": "This guest profile does not exist (any more)."
+      },
+      "errors": {
+        "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
+        "INVALID_TRANSITION": "This status change is not possible from the current status.",
+        "CAPACITY_CHANGED": "The place is no longer free. Choose another time or table.",
+        "VALIDATION_FAILED": "Check the details.",
+        "FORBIDDEN": "You do not have permission for this action.",
+        "NOT_FOUND": "This reservation does not exist (any more)."
+      }
+    },
+    "history": {
+      "title": "What happened to this reservation",
+      "sub": "Every change is recorded, with who and when.",
+      "empty": "No changes recorded yet.",
+      "failed": "The history could not be loaded.",
+      "you": "you",
+      "actor": {
+        "staff": "a staff member",
+        "guest": "the guest",
+        "system": "the system",
+        "import": "an import"
+      },
+      "action": {
+        "reservation_create": "Created",
+        "reservation_update": "Changed",
+        "reservation_cancel": "Cancelled",
+        "reservation_no_show": "No-show",
+        "reservation_restore": "Restored",
+        "reservation_confirm": "Request confirmed",
+        "reservation_visit": "Visit updated",
+        "capacity_override": "Booked above a limit"
+      },
+      "field": {
+        "startAt": "time",
+        "businessDate": "date",
+        "durationMinutes": "length of stay",
+        "partySize": "party",
+        "zoneId": "zone",
+        "seatId": "table",
+        "bookingStatus": "booking status",
+        "visitStatus": "visit",
+        "source": "source",
+        "sourceDetail": "origin",
+        "guestId": "guest profile",
+        "hasContact": "contact details",
+        "language": "language",
+        "hasOccasion": "occasion",
+        "hasNote": "note",
+        "tags": "tags",
+        "deposit": "deposit",
+        "noShowFee": "no-show fee",
+        "leftAt": "left",
+        "channel": "channel"
+      }
+    }
+  },
+  "wait": {
+    "title": "Waitlist",
+    "sub": "Guests waiting for a table.",
+    "add": "Add guest",
+    "new": "New guest on the waitlist",
+    "guide": "Offer a table as soon as one comes free: the server chooses the best free table. Then call the guest yourself — no message is sent yet. If the guest says yes, they are seated at once.",
+    "emptyTitle": "The waitlist is empty",
+    "emptyBody": "Good news — everyone has a table.",
+    "col": {
+      "guest": "Guest",
+      "party": "Guests",
+      "wanted": "Wanted time",
+      "since": "Waiting since",
+      "phone": "Phone"
+    },
+    "priority": {
+      "normal": "Normal",
+      "high": "Priority"
+    },
+    "offered": "Offered",
+    "offerExpired": "Offer expired",
+    "meta": "Position {{position}} · {{party}} · waiting since {{since}}",
+    "panel": {
+      "emptyTitle": "No guest open",
+      "emptyBody": "Choose someone on the waitlist to offer a place or change their details."
+    },
+    "section": {
+      "guest": "1. The guest",
+      "guestSub": "Without a phone number we cannot offer a place.",
+      "priority": "2. Priority",
+      "prioritySub": "Priority puts this guest at the top of the list.",
+      "place": "3. Offer a place",
+      "placeSub": "Offer the best free table and call the guest, or book a reservation at the wanted time."
+    },
+    "field": {
+      "wanted": "Wanted time",
+      "wantedHint": "Empty: now plus the quoted wait."
+    },
+    "action": {
+      "offer": "Offer a table",
+      "convert": "Book now",
+      "remove": "Remove from the list"
+    },
+    "offer": {
+      "title": "Offer",
+      "summary": "Table {{table}} offered; the guest can answer until {{until}}.",
+      "call": "Call the guest:"
+    },
+    "answer": {
+      "accepted": "Guest is coming",
+      "declined": "Guest declines",
+      "expired": "No answer"
+    },
+    "saveFirst": "Save your changes first.",
+    "done": {
+      "added": "Guest added to the waitlist.",
+      "saved": "Changes saved.",
+      "removed": "Guest removed from the waitlist.",
+      "offered": "Table {{table}} offered. Call the guest."
+    },
+    "outcome": {
+      "seated": "The guest is seated at table {{table}}.",
+      "moved": "The offered table was taken; the guest is seated at table {{table}}.",
+      "lapsed": "Nothing is free now; the offer lapses and the guest stays on the list.",
+      "declined": "Offer withdrawn; the guest stays on the list.",
+      "expired": "Offer expired; the guest stays on the list.",
+      "booked": "Reservation created at {{time}}."
+    }
   }
 }

@@ -5,16 +5,17 @@ import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { PinSwitchPage } from '../features/auth/PinSwitchPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignInPage } from '../features/auth/SignInPage';
-import { DayViewPage } from '../features/day/DayViewPage';
 import { LocationSelectPage } from '../features/locations/LocationSelectPage';
+import { ReservationsPage } from '../features/reservations/ReservationsPage';
 import { AreaPlaceholder, NotFoundPage } from '../features/system/NotFoundPage';
+import { WaitlistPage } from '../features/waitlist/WaitlistPage';
 import { RequireSession } from '../lib/session/RequireSession';
 import { LocationGate } from './LocationContext';
 import { RootRedirect } from './RootRedirect';
 import { StaffLayout } from './StaffLayout';
 
 /**
- * The staff app's routes (block B16). Public: sign-in, forgot and reset
+ * The staff app's routes (block B16; the reservations and waitlist screens of block B17). Public: sign-in, forgot and reset
  * password, accept invitation, PIN switch. Everything else needs a session
  * (acceptance 1) and, under /l/:locationId, a membership at that location
  * (acceptance 4).
@@ -43,7 +44,8 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { index: true, element: <Navigate to="reservations" replace /> },
-          { path: 'reservations', element: <DayViewPage /> },
+          { path: 'reservations', element: <ReservationsPage /> },
+          { path: 'waitlist', element: <WaitlistPage /> },
           { path: 'account', element: <AccountPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

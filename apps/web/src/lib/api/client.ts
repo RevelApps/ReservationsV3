@@ -16,13 +16,15 @@ import type { z } from 'zod';
  */
 export const API_BASE = '/api';
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     readonly details: { field: string; code: string }[] = [],
+    /** The two readings of an ambiguous local time (422 ambiguous-local-time; ADR 0016). */
+    readonly options: { occurrence: 'first' | 'second'; at: string; offsetMinutes: number }[] = [],
   ) {
     super(`${status} ${code}`);
     this.name = 'ApiError';
@@ -76,6 +78,11 @@ export interface RequestOptions<T> {
    * PIN switch): a 401 is an answer to show, not an ended session.
    */
   anonymous?: boolean;
+  /**
+   * The Idempotency-Key of one submit (block B17): a form keeps its key until
+   * it gets a definite answer, so a double click or a retry is one change.
+   */
+  idempotencyKey?: string;
 }
 
 export async function apiRequest<T = void>(method: Method, path: string, options: RequestOptions<T> = {}): Promise<T> {
@@ -84,7 +91,7 @@ export async function apiRequest<T = void>(method: Method, path: string, options
   if (method !== 'GET') {
     const csrf = readCookie(CSRF_COOKIE);
     if (csrf) headers[CSRF_HEADER] = csrf;
-    if (!path.startsWith('/auth/')) headers[IDEMPOTENCY_KEY_HEADER] = newIdempotencyKey();
+    if (!path.startsWith('/auth/')) headers[IDEMPOTENCY_KEY_HEADER] = options.idempotencyKey ?? newIdempotencyKey();
   }
 
   let response: Response;
@@ -115,7 +122,12 @@ async function toApiError(response: Response): Promise<ApiError> {
   try {
     const parsed = ErrorEnvelope.safeParse(await response.json());
     if (parsed.success) {
-      return new ApiError(response.status, parsed.data.error.code, parsed.data.error.details ?? []);
+      return new ApiError(
+        response.status,
+        parsed.data.error.code,
+        parsed.data.error.details ?? [],
+        parsed.data.error.options ?? [],
+      );
     }
   } catch {
     // Not JSON (a proxy page, for example): fall through to a generic code.

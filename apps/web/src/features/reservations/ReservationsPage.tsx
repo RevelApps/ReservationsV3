@@ -1,0 +1,528 @@
+import type { BookingStatus, Locale, Reservation, SeatChoice, VisitStatus } from '@guestit/contracts';
+import { useMutation } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import { useCurrent } from '../../app/LocationContext';
+import { api } from '../../lib/api/endpoints';
+import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
+import { useCan } from '../../lib/session/permissions';
+import { Icon } from '../../ui/Icon';
+import { ErrorState, LoadingState } from '../../ui/States';
+import { useToast } from '../../ui/Toast';
+import { describeProblem } from './labels';
+import {
+  activeFilterCount,
+  type Filters,
+  filterReservations,
+  matrixWindow,
+  seatIndex,
+  serviceIndexOf,
+  totals,
+  wallClock,
+} from './model';
+import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
+import { ReservationList, type RowActions } from './ReservationList';
+import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
+import { type MatrixActions, TimeMatrix } from './TimeMatrix';
+
+const STATUSES: BookingStatus[] = ['confirmed', 'request', 'cancelled', 'no_show'];
+const VISITS: VisitStatus[] = ['expected', 'arrived', 'seated', 'done'];
+
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+/**
+ * The reservations screen (A-01; the prototype's SCR.res): the business date
+ * in the location's own zone, as a day or per service, as a list or a time
+ * matrix, with search and filters and the editor as an inline panel. State
+ * that is worth sharing or reloading (date, view, service, zone, open
+ * reservation) lives in the address; search and filters are per visit.
+ */
+export function ReservationsPage() {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const { location } = useCurrent();
+  const can = useCan();
+  const toast = useToast();
+  const scope = useScope();
+  const refresh = useRefreshReservations();
+  const now = useNow();
+  const [params, setParams] = useSearchParams();
+
+  const today = businessDate(new Date(now), location.timezone);
+  const requested = params.get('date');
+  const date = isBusinessDate(requested) ? requested : today;
+  const mode = params.get('mode') === 'service' ? 'service' : 'day';
+  const view = mode === 'day' && params.get('view') === 'matrix' ? 'matrix' : 'list';
+  const zone = params.get('zone');
+  const selected = params.get('r');
+
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<BookingStatus | null>(null);
+  const [visit, setVisit] = useState<VisitStatus | null>(null);
+  const [unassigned, setUnassigned] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [defaults, setDefaults] = useState<EditorDefaults>({ date });
+
+  const update = useCallback(
+    (patch: Record<string, string | null>) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          for (const [key, value] of Object.entries(patch)) {
+            if (value === null) next.delete(key);
+            else next.set(key, value);
+          }
+          return next;
+        },
+        { replace: false },
+      ),
+    [setParams],
+  );
+
+  const reservations = useReservations(date);
+  const day = useOperationalDay(date);
+  const floor = useFloor(date);
+  const seats = useMemo(() => seatIndex(floor.data), [floor.data]);
+  const zoneNames = useMemo(() => new Map((floor.data?.zones ?? []).map((z) => [z.id, z.name])), [floor.data]);
+  const rows = useMemo(() => reservations.data?.items ?? [], [reservations.data]);
+  const services = useMemo(() => day.data?.services ?? [], [day.data]);
+
+  // The service view: the chosen service, or the one running now (today), or the first.
+  const outside = useMemo(() => rows.filter((r) => serviceIndexOf(r, day.data) === -1), [rows, day.data]);
+  const svcParam = params.get('svc');
+  const service = useMemo(() => {
+    if (mode !== 'service') return null;
+    if (svcParam === 'out') return -1;
+    const index = Number(svcParam);
+    if (svcParam !== null && Number.isInteger(index) && index >= 0 && index < services.length) return index;
+    const running = services.findIndex((s) => Date.parse(s.startsAt) <= now && now <= Date.parse(s.endsAt));
+    if (running >= 0) return running;
+    const upcoming = services.findIndex((s) => Date.parse(s.startsAt) > now);
+    return date === today && upcoming >= 0 ? upcoming : services.length ? 0 : -1;
+  }, [mode, svcParam, services, now, date, today]);
+
+  const filters: Filters = { q, zone, status, visit, unassigned, service };
+  const visible = useMemo(
+    () => filterReservations(rows, filters, seats, day.data),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, q, zone, status, visit, unassigned, service, seats, day.data],
+  );
+  const scoped = useMemo(
+    () => (service === null ? rows : rows.filter((r) => serviceIndexOf(r, day.data) === service)),
+    [rows, service, day.data],
+  );
+  const count = totals(scoped);
+  const selectedReservation = selected && selected !== 'new' ? (rows.find((r) => r.id === selected) ?? null) : null;
+
+  // ---- actions ----
+
+  const onError = (error: unknown) => toast.show(describeProblem(error, t).messages.join(' '));
+  const command = useMutation({
+    mutationFn: (run: () => Promise<unknown>) => run(),
+    onSettled: refresh,
+    onError,
+  });
+
+  const open = useCallback((id: string) => update({ r: id }), [update]);
+  const rowActions: RowActions = useMemo(
+    () => ({
+      open,
+      visit: (r, to) => command.mutate(() => api.setVisit(scope, r.id, { visitStatus: to, version: r.version })),
+      noShow: (r) => command.mutate(() => api.noShow(scope, r.id, { version: r.version })),
+      cancel: (r) => command.mutate(() => api.cancelReservation(scope, r.id, { version: r.version })),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [open, scope],
+  );
+
+  const startNew = (next: Partial<EditorDefaults> = {}) => {
+    setDefaults({ date, ...next });
+    update({ r: 'new' });
+  };
+
+  const matrixActions: MatrixActions = {
+    open,
+    create: (at, tableId, zoneId) => {
+      const clock = wallClock(at, location.timezone);
+      const seat: SeatChoice = tableId ? { type: 'table', id: tableId } : { type: 'zone', id: zoneId };
+      startNew({ slot: { date: clock.date, time: clock.time, nextDay: clock.date > date }, seat });
+    },
+    move: (r: Reservation, at, tableId) => {
+      const clock = wallClock(at, location.timezone);
+      command.mutate(() =>
+        api.updateReservation(scope, r.id, {
+          version: r.version,
+          patch: {
+            date: clock.date,
+            time: clock.time,
+            ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
+            ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
+          },
+        }),
+      );
+    },
+    resize: (r, minutes) =>
+      command.mutate(() =>
+        api.updateReservation(scope, r.id, { version: r.version, patch: { durationMinutes: minutes } }),
+      ),
+  };
+
+  const closePanel = () => update({ r: null });
+
+  // ---- rendering ----
+
+  const loading = reservations.isPending || day.isPending || floor.isPending;
+  const failed = reservations.error ?? day.error ?? floor.error;
+  const label = formatBusinessDate(date, locale);
+  const closed = !loading && services.length === 0;
+  const fallback = useMemo(() => {
+    const noon = Date.parse(`${date}T12:00:00Z`);
+    return { start: noon - 2 * 3600_000, end: noon + 10 * 3600_000 };
+  }, [date]);
+  const window = useMemo(() => matrixWindow(day.data, rows, fallback), [day.data, rows, fallback]);
+  const filterCount = activeFilterCount(filters);
+
+  let body: React.ReactNode;
+  if (loading) body = <LoadingState />;
+  else if (failed)
+    body = (
+      <ErrorState
+        error={failed}
+        onRetry={() => {
+          void reservations.refetch();
+          void day.refetch();
+          void floor.refetch();
+        }}
+      />
+    );
+  else if (rows.length === 0 && !q && (view === 'list' || closed))
+    body = (
+      <div className="card state">
+        <Icon name="inbox" className="state-icon" />
+        <h2>{t('day.emptyTitle')}</h2>
+        <p>{closed ? t('res.empty.closed', { date: label }) : t('res.empty.none', { date: label })}</p>
+      </div>
+    );
+  else if (view === 'matrix' && floor.data)
+    body = (
+      <TimeMatrix
+        rows={visible}
+        floor={floor.data}
+        day={day.data}
+        window={window}
+        zoneFilter={zone}
+        seats={seats}
+        selectedId={selected}
+        now={now}
+        canCreate={can('reservation.create')}
+        canMove={can('reservation.modify')}
+        canAssign={can('table.assign')}
+        actions={matrixActions}
+      />
+    );
+  else
+    body = (
+      <ReservationList
+        rows={visible}
+        selectedId={selected}
+        seats={seats}
+        zones={zoneNames}
+        showEnd={mode === 'service'}
+        can={can}
+        actions={rowActions}
+        empty={{ title: t('res.empty.filteredTitle'), body: t('res.empty.filteredBody') }}
+      />
+    );
+
+  return (
+    <div className="resscreen">
+      <div className="planhead">
+        <div className="ph-left">
+          <h1 id="day-title">{t('day.title')}</h1>
+          <span className="iconseg dagdienst" role="group" aria-label={t('res.mode.label')}>
+            {(['day', 'service'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={mode === m ? 'on' : undefined}
+                aria-pressed={mode === m}
+                style={{ width: 'auto', padding: '0 11px' }}
+                onClick={() => update({ mode: m === 'day' ? null : 'service', svc: null })}
+              >
+                {t(`res.mode.${m}`)}
+              </button>
+            ))}
+          </span>
+          <span className="ph-tel" aria-live="polite">
+            {t('day.reservations', { count: count.reservations })} · {t('res.guests', { count: count.guests })}
+          </span>
+          {count.unassigned ? (
+            <button
+              type="button"
+              className="pill cau"
+              aria-pressed={unassigned}
+              onClick={() => {
+                setUnassigned((u) => !u);
+                update({ view: null });
+              }}
+            >
+              {t('res.withoutTable', { count: count.unassigned })}
+            </button>
+          ) : null}
+        </div>
+        <div className="ph-mid">
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={date === today}
+            onClick={() => update({ date: null, svc: null })}
+          >
+            {t('day.today')}
+          </button>
+          <div className="datenav" role="group" aria-label={t('day.dateLabel')}>
+            <button
+              type="button"
+              className="iconbtn"
+              aria-label={t('day.previous')}
+              onClick={() => update({ date: addDays(date, -1), svc: null, r: null })}
+            >
+              <Icon name="left" />
+            </button>
+            <span className="datebox" aria-live="polite">
+              <time dateTime={date}>{label}</time>
+            </span>
+            <button
+              type="button"
+              className="iconbtn"
+              aria-label={t('day.next')}
+              onClick={() => update({ date: addDays(date, 1), svc: null, r: null })}
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          {(floor.data?.zones.length ?? 0) > 1 ? (
+            <span className="zonewrap">
+              <span className="zoneseg" role="group" aria-label={t('res.zone.label')}>
+                <button
+                  type="button"
+                  className={!zone ? 'on' : undefined}
+                  aria-pressed={!zone}
+                  onClick={() => update({ zone: null })}
+                >
+                  {t('res.zone.all')}
+                </button>
+                {floor
+                  .data!.zones.filter((z) => !z.archived)
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
+                  .map((z) => (
+                    <button
+                      key={z.id}
+                      type="button"
+                      className={zone === z.id ? 'on' : undefined}
+                      aria-pressed={zone === z.id}
+                      onClick={() => update({ zone: z.id })}
+                    >
+                      {z.name}
+                    </button>
+                  ))}
+              </span>
+            </span>
+          ) : null}
+          <span className="filterwrap">
+            <button
+              type="button"
+              className="icbtn"
+              aria-label={t('res.filter.label')}
+              title={t('res.filter.label')}
+              aria-expanded={filtersOpen}
+              aria-controls="res-filters"
+              onClick={() => setFiltersOpen((o) => !o)}
+            >
+              <Icon name="sliders" />
+            </button>
+            {filterCount ? <i className="dotmark" aria-hidden="true" /> : null}
+          </span>
+        </div>
+        <div className="ph-right">
+          <div className="srch klein">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label={t('res.search.label')}
+              placeholder={t('res.search.placeholder')}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+          <span className="iconseg" role="group" aria-label={t('res.view.label')}>
+            <button
+              type="button"
+              className={view === 'matrix' ? 'on' : undefined}
+              aria-pressed={view === 'matrix'}
+              aria-label={t('res.view.matrix')}
+              title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
+              disabled={mode === 'service'}
+              onClick={() => update({ view: 'matrix' })}
+            >
+              <Icon name="matrix" />
+            </button>
+            <button
+              type="button"
+              className={view === 'list' ? 'on' : undefined}
+              aria-pressed={view === 'list'}
+              aria-label={t('res.view.list')}
+              title={t('res.view.list')}
+              onClick={() => update({ view: null })}
+            >
+              <Icon name="list" />
+            </button>
+          </span>
+          {can('reservation.create') ? (
+            <button type="button" className="btn-primary" onClick={() => startNew()}>
+              {t('res.new')} <Icon name="plus" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {mode === 'service' ? (
+        <div
+          className="calbar dienstbar"
+          role="group"
+          aria-label={t('res.service.label')}
+          style={{ gap: 6, margin: '0 0 10px' }}
+        >
+          {services.length ? (
+            services.map((s, index) => (
+              <button
+                key={s.serviceKey}
+                type="button"
+                className={`chip${service === index ? ' on' : ''}`}
+                aria-pressed={service === index}
+                onClick={() => update({ svc: String(index) })}
+              >
+                {s.name} · {s.startTime}–{s.endTime}
+                {s.crossesMidnight ? ' +1' : ''}
+              </button>
+            ))
+          ) : (
+            <span className="t-sm ink3">{t('res.service.none')}</span>
+          )}
+          {outside.length ? (
+            <button
+              type="button"
+              className={`chip cau${service === -1 ? ' on' : ''}`}
+              aria-pressed={service === -1}
+              title={t('res.service.outsideTitle')}
+              onClick={() => update({ svc: 'out' })}
+            >
+              {t('res.service.outside', { count: outside.length })}
+            </button>
+          ) : null}
+          {service !== null && service >= 0 && services[service]?.crossesMidnight ? (
+            <span className="t-sm ink3">{t('res.service.crosses', { time: services[service]!.endTime })}</span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {filtersOpen ? (
+        <div className="filterbar" id="res-filters" role="group" aria-label={t('res.filter.label')}>
+          <span className="lbl">{t('res.filter.status')}</span>
+          {STATUSES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`chip${status === s ? ' on' : ''}`}
+              aria-pressed={status === s}
+              onClick={() => setStatus(status === s ? null : s)}
+            >
+              {t(`res.booking.${s}`)}
+            </button>
+          ))}
+          <span className="lbl">{t('res.filter.visit')}</span>
+          {VISITS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              className={`chip${visit === v ? ' on' : ''}`}
+              aria-pressed={visit === v}
+              onClick={() => setVisit(visit === v ? null : v)}
+            >
+              {t(`res.visit.${v}`)}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`chip${unassigned ? ' on' : ''}`}
+            aria-pressed={unassigned}
+            onClick={() => setUnassigned((u) => !u)}
+          >
+            {t('res.filter.unassigned')}
+          </button>
+          {filterCount ? (
+            <button
+              type="button"
+              className="btn-text"
+              onClick={() => {
+                setStatus(null);
+                setVisit(null);
+                setUnassigned(false);
+              }}
+            >
+              {t('res.filter.clear')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={`modegrid${selected ? ' open' : ''}`}>
+        <div className="planbody desk">{body}</div>
+        <div className="edwrap">
+          {selected === 'new' && can('reservation.create') ? (
+            <ReservationEditor
+              reservation={null}
+              defaults={defaults}
+              floor={floor.data}
+              onClose={closePanel}
+              onCreated={(r) => update({ r: r.id, date: r.businessDate === today ? null : r.businessDate })}
+            />
+          ) : selectedReservation ? (
+            <ReservationEditor
+              reservation={selectedReservation}
+              defaults={{ date }}
+              floor={floor.data}
+              onClose={closePanel}
+              onCreated={() => undefined}
+            />
+          ) : selected && !loading ? (
+            <div className="panelstate">
+              <h2>{t('res.panel.goneTitle')}</h2>
+              <p>{t('res.panel.goneBody')}</p>
+              <button type="button" className="btn-secondary" onClick={closePanel}>
+                {t('res.editor.close')}
+              </button>
+            </div>
+          ) : (
+            <div className="panelstate">
+              <h2>{t('res.panel.emptyTitle')}</h2>
+              <p>{t('res.panel.emptyBody')}</p>
+              {can('reservation.create') ? (
+                <button type="button" className="btn-primary" onClick={() => startNew()}>
+                  {t('res.new')} <Icon name="plus" />
+                </button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
