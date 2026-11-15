@@ -6,6 +6,7 @@ import {
   type CreateReservationRequest,
   type CreateWaitlistEntryRequest,
   DeviceStaffList,
+  FeasibleList,
   Floor,
   OperationalDay,
   Reservation,
@@ -14,6 +15,8 @@ import {
   type UpdateReservationRequest,
   type UpdateWaitlistEntryRequest,
   type VisitRequest,
+  WalkInOptions,
+  type WalkInRequest,
   type WaitlistAnswerRequest,
   type WaitlistConvertRequest,
   WaitlistEntry,
@@ -109,6 +112,31 @@ export const api = {
     }),
   setVisit: (scope: Scope, id: string, body: VisitRequest) =>
     apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/visit`), { body, schema: Reservation }),
+  // ---- block B18: table assignment and walk-ins (register DR-71) ----
+  /** The "to be assigned" work list: live bookings without a table, over business dates or one service. */
+  unassigned: (scope: Scope, range: { from: string; to: string } | { businessDate: string; serviceId: string }) =>
+    apiRequest('GET', at(scope, `/reservations${query({ ...range, unassigned: 'true' })}`), {
+      schema: ReservationList,
+    }),
+  /** The seats the engine accepts for one reservation, best first (read only). */
+  feasible: (scope: Scope, reservationId: string) =>
+    apiRequest('POST', at(scope, '/assignments/feasible'), { body: { reservationId }, schema: FeasibleList }),
+  lockAssignment: (scope: Scope, assignmentId: string, version: number) =>
+    apiRequest('POST', at(scope, `/assignments/${encodeURIComponent(assignmentId)}/lock`), {
+      body: { version },
+      schema: Reservation,
+    }),
+  unlockAssignment: (scope: Scope, assignmentId: string, version: number) =>
+    apiRequest('POST', at(scope, `/assignments/${encodeURIComponent(assignmentId)}/unlock`), {
+      body: { version },
+      schema: Reservation,
+    }),
+  walkInOptions: (scope: Scope, partySize: number) =>
+    apiRequest('GET', at(scope, `/walk-ins/options${query({ partySize: String(partySize) })}`), {
+      schema: WalkInOptions,
+    }),
+  createWalkIn: (scope: Scope, body: WalkInRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/walk-ins'), { body, schema: ReservationResult, ...keyed }),
   /** The history of one reservation (AUDIT-003; audit.read): its events since it was created. */
   reservationHistory: (scope: Scope, id: string, from: string) =>
     apiRequest(

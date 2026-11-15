@@ -141,7 +141,10 @@ const Row = memo(function Row({ r, selected, seat, zone, showEnd, can, actions }
       <td className="mono">{r.partySize}</td>
       <td className="mono">
         {seat ? (
-          seat.label
+          <>
+            {seat.label}
+            <AssignmentMark r={r} />
+          </>
         ) : live ? (
           <>
             <span className="pill cau">{t('res.toPlace')}</span> <span className="t-sm ink3">{zone}</span>
@@ -200,3 +203,29 @@ const Row = memo(function Row({ r, selected, seat, zone, showEnd, can, actions }
     </tr>
   );
 });
+
+/**
+ * Block B18 (TABLE-007; register DR-71): the team sees which tables are
+ * provisional (chosen by the server for an online booking) and which are
+ * locked; final unlocked tables carry no mark.
+ */
+export function AssignmentMark({ r }: { r: Pick<Reservation, 'assignment'> }) {
+  const { t } = useTranslation();
+  if (!r.assignment) return null;
+  if (r.assignment.locked) {
+    return (
+      <span className="amark locked" title={t('assignment.locked')}>
+        <Icon name="lock" />
+        <span className="sr-only">{t('assignment.locked')}</span>
+      </span>
+    );
+  }
+  if (r.assignment.state === 'provisional') {
+    return (
+      <span className="pill neu amark prov" title={t('assignment.provisionalHint')}>
+        {t('assignment.provisional')}
+      </span>
+    );
+  }
+  return null;
+}

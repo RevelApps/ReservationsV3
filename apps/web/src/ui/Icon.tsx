@@ -22,6 +22,10 @@ const PATHS = {
   dots: 'M5 12h.01M12 12h.01M19 12h.01',
   undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',
   waitlist: 'M8 6h12M8 12h12M8 18h7M4 6h.01M4 12h.01M4 18h.01',
+  lock: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3',
+  unlock: 'M5 11h14v10H5zM8 11V8a4 4 0 0 1 7.6-1.8',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  walkin: 'M14 4h5v16h-5M10 8l4 4-4 4M14 12H3',
 } as const;
 
 export type IconName = keyof typeof PATHS;

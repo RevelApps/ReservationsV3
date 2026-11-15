@@ -120,7 +120,11 @@
       "account": "My account",
       "collapse": "Collapse menu",
       "expand": "Expand menu",
-      "waitlist": "Waitlist"
+      "waitlist": "Waitlist",
+      "assign": "To be assigned",
+      "assignCount_one": "{{count}} booking without a table today",
+      "assignCount_other": "{{count}} bookings without a table today",
+      "floor": "Floor overview"
     },
     "location": {
       "label": "Location",
@@ -289,7 +293,9 @@
       "outside_one": "Outside the services · {{count}}",
       "outside_other": "Outside the services · {{count}}",
       "outsideTitle": "These reservations fall outside every service, for example after the opening hours changed",
-      "crosses": "Runs until {{time}} the next day; times after midnight are marked +1."
+      "crosses": "Runs until {{time}} the next day; times after midnight are marked +1.",
+      "toAssign_one": "To assign · {{count}}",
+      "toAssign_other": "To assign · {{count}}"
     },
     "empty": {
       "none": "There are no reservations for {{date}} yet.",
@@ -427,7 +433,8 @@
         "off": "The waitlist is turned off for this location.",
         "no-offer": "There is no open offer for this guest.",
         "seat_or_zone": "Choose a table or a zone.",
-        "unknown_guest": "This guest profile does not exist (any more)."
+        "unknown_guest": "This guest profile does not exist (any more).",
+        "walkins/off": "Walk-ins are turned off for this location."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -435,7 +442,8 @@
         "CAPACITY_CHANGED": "The place is no longer free. Choose another time or table.",
         "VALIDATION_FAILED": "Check the details.",
         "FORBIDDEN": "You do not have permission for this action.",
-        "NOT_FOUND": "This reservation does not exist (any more)."
+        "NOT_FOUND": "This reservation does not exist (any more).",
+        "ASSIGNMENT_LOCKED": "This table is locked. Unlock it first to change the table, time, length or party size."
       }
     },
     "history": {
@@ -458,7 +466,9 @@
         "reservation_restore": "Restored",
         "reservation_confirm": "Request confirmed",
         "reservation_visit": "Visit updated",
-        "capacity_override": "Booked above a limit"
+        "capacity_override": "Booked above a limit",
+        "reservation_lock": "Table locked",
+        "reservation_unlock": "Table unlocked"
       },
       "field": {
         "startAt": "time",
@@ -552,5 +562,116 @@
       "expired": "Offer expired; the guest stays on the list.",
       "booked": "Reservation created at {{time}}."
     }
+  },
+  "assignment": {
+    "provisional": "Provisional",
+    "provisionalHint": "Guestit chose this table for the online booking. It becomes final once you choose it, lock it or the guest arrives.",
+    "locked": "Locked",
+    "lockedHint": "This table is locked. Unlock it to change the table, time, length or party size.",
+    "lock": "Lock table",
+    "unlock": "Unlock table",
+    "lockedDone": "Table locked.",
+    "unlocked": "Table unlocked."
+  },
+  "assign": {
+    "title": "To be assigned",
+    "sub": "Bookings without a table. They hold room in their zone until you give them a table.",
+    "periodLabel": "Period",
+    "period": {
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "week": "Next 7 days"
+    },
+    "thisService": "This service: {{service}} {{date}}",
+    "zoneLabel": "Zone",
+    "allZones": "All zones",
+    "sortLabel": "Sort by",
+    "sortBy": "Sort:",
+    "sort": {
+      "arrival": "Arrival",
+      "zone": "Zone",
+      "party": "Party size"
+    },
+    "capped": "Showing the first {{shown}} of {{total}} bookings. Narrow down by period, zone or sorting.",
+    "col": {
+      "arrival": "Arrival",
+      "guest": "Guest",
+      "party": "Party",
+      "zone": "Zone",
+      "suggestion": "Suggestion"
+    },
+    "emptyTitle": "Everyone has a table",
+    "emptyBody": "Nothing to assign in this period.",
+    "emptyBodyZone": "Nothing to assign in this period and zone.",
+    "quick": "Best table",
+    "quickLabel": "Give {{name}} the best free table",
+    "done": "{{name}} is on {{table}}.",
+    "undo": "Undo",
+    "undone": "Assignment undone.",
+    "nothingFree": "Nothing free at that time.",
+    "zoneMoved": "Without a table in {{zone}}.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "panel": {
+      "without": "Without a table · {{zone}}",
+      "seatTitle": "1. Choose a table or combination",
+      "seatSub": "Only what is free at that time and big enough, across all zones; the best comes first.",
+      "nothing": "Nothing free at that time.",
+      "best": "Best match",
+      "excluded": "not suggested",
+      "combination": "combination",
+      "zoneTitle": "2. Zone",
+      "zoneSub": "Without a table the booking counts in the capacity of this zone.",
+      "open": "Open booking",
+      "foot": "Changes go through the same check as the time matrix",
+      "emptyTitle": "No booking chosen",
+      "emptyBody": "Choose a booking to pick a table, combination or zone yourself, or give it the best table in one click."
+    }
+  },
+  "floor": {
+    "title": "Floor overview",
+    "occupied": "{{count}} of {{total}} tables occupied",
+    "zoneLabel": "Zone",
+    "totals_one": "{{count}} booking · {{guests}} guests",
+    "totals_other": "{{count}} bookings · {{guests}} guests",
+    "free": "Free",
+    "atTable": "Guests at the table",
+    "hint": "Click a free table for a booking, an occupied one to open it.",
+    "emptyTitle": "No tables in this zone",
+    "emptyBody": "Add tables in the settings.",
+    "tablesLabel": "Tables of {{zone}}",
+    "next_one": "Next {{time}} · {{name}} · {{count}} guest",
+    "next_other": "Next {{time}} · {{name}} · {{count}} guests",
+    "tileSeated_one": "{{table}}, occupied: {{name}}, {{count}} guest",
+    "tileSeated_other": "{{table}}, occupied: {{name}}, {{count}} guests",
+    "tileFree": "{{table}}, free",
+    "since": "Since {{time}}",
+    "nextAt": "Next {{time}}",
+    "restFree": "Free for the rest of the day",
+    "inMinutes_one": "in {{count}} min",
+    "inMinutes_other": "in {{count}} min"
+  },
+  "walkin": {
+    "button": "Walk-in",
+    "name": "Walk-in",
+    "at": "Walk-in · {{time}}",
+    "title": "Seat a walk-in",
+    "meta": "You can add a name and phone number later.",
+    "partyTitle": "1. How many guests",
+    "partySub": "Choose the party; Guestit finds the best free table.",
+    "seatsTitle": "2. Free tables now",
+    "off": "Walk-ins are turned off for this location.",
+    "stay_one": "Stay {{count}} minute, until {{until}}.",
+    "stay_other": "Stay {{count}} minutes, until {{until}}.",
+    "best": "Best match",
+    "spare_one": "{{count}} spare",
+    "spare_other": "{{count}} spare",
+    "place": "Seat",
+    "placeLabel": "Seat the walk-in at {{table}}",
+    "nothing": "No table is free now for this party. Put the guest on the waitlist.",
+    "toWaitlist": "Go to the waitlist",
+    "foot": "Counts in the occupancy straight away",
+    "done_one": "Walk-in of {{count}} at {{table}}.",
+    "done_other": "Walk-in of {{count}} at {{table}}."
   }
 }

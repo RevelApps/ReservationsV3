@@ -45,7 +45,14 @@ export function describeProblem(error: unknown, t: TFunction): Problem {
   if (error.code === 'ambiguous-local-time') {
     return { ...none, messages: [t('res.problem.ambiguous')], ambiguous: error.options };
   }
-  const codes = [...new Set(error.details.map((d) => d.code))];
+  // A field-specific text wins (block B18: "walkins/off" next to the waitlist's "off").
+  const codes = [
+    ...new Set(
+      error.details.map((d) =>
+        t(`res.problem.codes.${d.field}/${d.code}`, { defaultValue: '' }) !== '' ? `${d.field}/${d.code}` : d.code,
+      ),
+    ),
+  ];
   const known = codes.filter((code) => t(`res.problem.codes.${code}`, { defaultValue: '' }) !== '');
   const messages = known.map((code) => t(`res.problem.codes.${code}`));
   const general = t(`res.problem.errors.${error.code}`, { defaultValue: '' });

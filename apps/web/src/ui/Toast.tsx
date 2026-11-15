@@ -1,7 +1,13 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+/** An action offered with a message, such as undoing what was just done (prototype toast(message, undo)). */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 interface ToastApi {
-  show: (message: string) => void;
+  show: (message: string, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastApi>({ show: () => undefined });
@@ -9,6 +15,7 @@ const ToastContext = createContext<ToastApi>({ show: () => undefined });
 interface Item {
   id: number;
   message: string;
+  action?: ToastAction;
 }
 
 /**
@@ -20,9 +27,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Item[]>([]);
   const nextId = useRef(0);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
-  const show = useCallback((message: string) => {
+  const show = useCallback((message: string, action?: ToastAction) => {
     const id = (nextId.current += 1);
-    setItems((current) => [...current.filter((i) => i.message !== message), { id, message }].slice(-3));
+    setItems((current) => [...current.filter((i) => i.message !== message), { id, message, action }].slice(-3));
     const timer = setTimeout(() => {
       timers.current.delete(timer);
       setItems((current) => current.filter((i) => i.id !== id));
@@ -41,6 +48,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((item) => (
           <div key={item.id} className="toast">
             {item.message}
+            {item.action ? (
+              <button
+                type="button"
+                className="toast-act"
+                onClick={() => {
+                  setItems((current) => current.filter((i) => i.id !== item.id));
+                  item.action!.run();
+                }}
+              >
+                {item.action.label}
+              </button>
+            ) : null}
           </div>
         ))}
       </div>
