@@ -14,18 +14,19 @@ block B08 (guests, PR #13), block B09 (services and time, PR #14), block B10
 (capacity, concurrency and holds, PR #17) and block B13 (reservation domain,
 PR #18), block B14 (availability, PR #19) and block B15 (reservation API and
 public booking API, PR #20) are merged into `main`: phase 2 is complete.
-Human review #2 is pending (package `reviews/REVIEW-2-PACKAGE.md`); no
-phase 3 block starts before it is approved. The prototype is reference
+Human review #2 was approved by the product owner on 2026-11-15
+(`reviews/REVIEW-2.md`); phase 3 may start with block B17, which first adds
+the missing no-show, restore and confirm-request routes. The prototype is reference
 material only.
 
 ## Now
 
 | | |
 |---|---|
-| Phase | 2 — Reservation engine |
-| Current block | none — phase 2 complete; human review #2 pending (package `reviews/REVIEW-2-PACKAGE.md`, branch `docs/review-2-package`) |
-| Next action | Product owner pushes `docs/review-2-package` and merges it; the named reviewer works through `reviews/REVIEW-2-PACKAGE.md` and records the outcome in `reviews/REVIEW-2.md`; decide how block B17 gets the missing no-show, restore and confirm-request routes (DR-67); then block B17 |
-| Waiting for | human review #2 (reviewer, outcome); the B17 route gap (DR-67); DR-67 (confirm, from B15); written approval before `IDEMPOTENCY_PURGE=on`; captcha provider (DR-67, before B37); DR-59 (confirm, from B11); DR-57 (confirm, from B10); DR-55 (confirm, from B09); DR-53 (confirm, from B08); GitHub Actions billing (DR-38; CI paused until `CI_ENABLED` is set); DR-51 (confirm, from B16); screenshot sign-off (DR-28); DR-49 (confirm, from B07); DR-45 and DR-47 (confirm, from B06); DR-09 (legal review before any retention deletion); DR-42 and DR-43 (confirm, from B05); DR-17 (second factor, open); DR-37 (before B27); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
+| Phase | 3 — Guest flow (starts with block B17) |
+| Current block | none — review #2 approved; branch `docs/review-2-package` (package, record, autumn test) awaits push and merge |
+| Next action | Product owner pushes `docs/review-2-package` and merges it; then block B17 (reservation workflow, staff UI), starting with the no-show, restore and confirm-request routes (review #2 finding 1); its Definition of Ready asks that the prototype behaviour is walked through and the screens agreed |
+| Waiting for | merge of `docs/review-2-package`; agreement on the B17 screens; DR-67 (confirm, from B15); written approval before `IDEMPOTENCY_PURGE=on`; captcha provider (DR-67, before B37); DR-59 (confirm, from B11); DR-57 (confirm, from B10); DR-55 (confirm, from B09); DR-53 (confirm, from B08); GitHub Actions billing (DR-38; CI paused until `CI_ENABLED` is set); DR-51 (confirm, from B16); screenshot sign-off (DR-28); DR-49 (confirm, from B07); DR-45 and DR-47 (confirm, from B06); DR-09 (legal review before any retention deletion); DR-42 and DR-43 (confirm, from B05); DR-17 (second factor, open); DR-37 (before B27); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
 
 ## Open inputs that block the start
 
@@ -41,11 +42,11 @@ block in the register and in `FINAL-HANDOVER.md` § 11.
 
 ## Phases
 
-| Phase | Blocks (in order) | Ends with | Status |
+| Phase | 3 — Guest flow (starts with block B17) |
 |---|---|---|---|
 | 0 | — | Phase 0 plan approved | Approved 2026-11-12 |
 | 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | Complete; review #1 approved 2026-11-13 |
-| 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | Complete (B08–B15 merged); review #2 pending |
+| 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | Complete; review #2 APPROVED 2026-11-15 |
 | 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | Not started |
 | 4 | B19, B20, B21, B30, B31, B32, B33 | — | Not started |
 | 5 | B34, B35, B36, B23, B24, B25 | Human review #4 | Not started |
@@ -101,7 +102,7 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 | Review | After | Reviewer | Date | Outcome |
 |---|---|---|---|---|
 | #1 Foundation | B16 | product owner | 2026-11-13 | APPROVED (`reviews/REVIEW-1.md`) |
-| #2 Reservation engine | B15 | | | package ready (`reviews/REVIEW-2-PACKAGE.md`); outcome pending |
+| #2 Reservation engine | B15 | product owner | 2026-11-15 | APPROVED (`reviews/REVIEW-2.md`); finding 1 (missing routes) carried into block B17, finding 2 (autumn test) closed |
 | #3 Guest flow | B28 | | | |
 | #4 Integrations | B25 | | | |
 | #5 Prelaunch | B26 | | | |
@@ -113,6 +114,7 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-15 | Claude Code | Human review #2 APPROVED by the product owner ("approved, add the autumn test and the routes in B17"); recorded in `reviews/REVIEW-2.md`. Finding 2 closed: an API test books both 02:30 readings of 2026-10-25 (`422 ambiguous-local-time` without a choice; second at 01:30Z, first at 00:30Z; their stays collide on one table). The test's first draft expected an `occurrence` field in the response; the contract has none — `startAt` names the reading — so the test asserts instants. Finding 1 (no-show, restore, confirm-request routes) goes into block B17 | `reservation-api.integration.test.ts` 18 passed | push and merge `docs/review-2-package`; then block B17 |
 | 2026-11-15 | Claude Code | B15 merged by the product owner (PR #20, `df3772a`); phase 2 complete. Human review #2 package `reviews/REVIEW-2-PACKAGE.md`: the review #2 additions with test pointers (parallel double booking, hold expiry, DST, Floor Staff limits), the checklist, measured performance against the budgets, open register items and debt. Clean clone of `main` at `df3772a`: `npm ci`, `npm run verify`, `npm run build`, `npm run test:all` all green. Two points for the reviewer: no end-to-end test books the second autumn occurrence through the API; block B17 assumes B15 routes for no-show, restore and confirm request that do not exist yet (DR-67) | clean checkout green (9 passed, 0 failed, 0 not applicable) | product owner pushes `docs/review-2-package`; reviewer records `reviews/REVIEW-2.md`; decide the B17 route gap |
 | 2026-11-14 | Claude Code | B14 merged by the product owner (PR #19, `ab4564a`); DR-66 confirmed. Block B15: product owner decisions (captcha test double now; DR-64 re-point and undo; manage link until the visit ends with `cancelHours` default 24; contact on the reservation; note and tags now). Migration `reservation_api`: contact, note, tags and manage-token columns on the reservation, `cancel_hours`, `guest_merge.moved_reservation_ids`, `idempotency_record` (RLS) and `public_request`, the public-scope functions and the purge function. New: the reservation controller (list, create, read, patch, cancel, visit); a global idempotency interceptor with stored answers; the public booking module (slug and manage-token scope, rate limits, captcha hook, server table choice, request route for large parties, duplicate protection, manage view and cancel); guest linking on booking; the guest merge moves reservations. Found and fixed before commit: the access log and error reporter wrote the request path, which would have put the manage token in the logs — paths are now redacted to `/manage/:token`; guest anonymisation now also clears the contact on the guest's reservations | `npm run verify` and `npm run test:all` green (9 passed, 0 failed, 0 not applicable); DR-67 recorded | product owner pushes B15 and merges; confirms DR-67; then human review #2 |
 | 2026-11-14 | Claude Code | B13 merged by the product owner (PR #18, `2aff6aa`); DR-63 confirmed. Block B14: product owner decisions DR-65 (day status as the prototype; lead time and horizon added now, online only; offered times every arrival slot; staff routes now, public in B15/B37). Migration `availability`: `lead_minutes` and `horizon_days` on the reservation settings, a read index. New module `availability`: pure rules over the one constraint engine (offered times, day status, stays shortened to fit, request route), a range loader, the routes `GET /availability` and `/availability/month` (`reservation.read`), a cache checked against a per-location fingerprint of row counts and version sums. The online booking window is one rule (`services/booking-window.ts`) used by availability and by new online reservations and holds. Tests caught three wrong assumptions in the new tests (stay length, staff requests needing a fitting table, the late service's own limit after midnight); no production code changed for them | `npm run verify` and `npm run test:all` green (9 passed, 0 failed, 0 not applicable); DR-66 interpretations recorded | product owner pushes B14 and merges; confirms DR-66; decides DR-64; then B15 |

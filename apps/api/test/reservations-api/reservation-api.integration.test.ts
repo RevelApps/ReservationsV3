@@ -375,3 +375,68 @@ describe('guest merge re-points reservations (register DR-64)', () => {
     expect(stayed.guestId).toBe(a.guestId);
   });
 });
+
+describe('the autumn clock change through the API (ADR 0016; human review #2)', () => {
+  // Sunday 25 October 2026: at 03:00 CEST the clocks go back to 02:00 CET, so
+  // 02:30 happens twice — first at 00:30Z (UTC+2), then at 01:30Z (UTC+1).
+  const NIGHT = '2026-10-25';
+
+  beforeAll(async () => {
+    const night = await r.admin.send(
+      'post',
+      r.path('/services'),
+      { weekday: 7, name: 'Nacht', startTime: '01:00', endTime: '04:00' },
+      { headers: idempotency() },
+    );
+    expect(night.status, JSON.stringify(night.body)).toBe(201);
+  });
+
+  it('02:30 without an occurrence is refused with both readings; nothing is written', async () => {
+    const res = await create({ date: NIGHT, time: '02:30', seat: table(r.k2.id) });
+    expect(res.status).toBe(422);
+    const error = errorOf(res);
+    expect(error.code).toBe('ambiguous-local-time');
+    expect(res.body.error.options).toEqual([
+      { occurrence: 'first', at: '2026-10-25T00:30:00.000Z', offsetMinutes: 120 },
+      { occurrence: 'second', at: '2026-10-25T01:30:00.000Z', offsetMinutes: 60 },
+    ]);
+    expect(
+      await count('SELECT count(*) AS n FROM reservation WHERE location_id = $1 AND business_date = $2', [
+        r.scope.locationId,
+        NIGHT,
+      ]),
+    ).toBe(0);
+  });
+
+  it('the second 02:30 is booked at 01:30Z, read back with that instant, and occupies the real hours', async () => {
+    const second = await create({ date: NIGHT, time: '02:30', occurrence: 'second', seat: table(r.k2.id) });
+    expect(second.status, JSON.stringify(second.body)).toBe(201);
+    const booked = ReservationResult.parse(second.body).reservation;
+    expect(booked).toMatchObject({
+      date: NIGHT,
+      time: '02:30',
+      startAt: '2026-10-25T01:30:00.000Z',
+      businessDate: NIGHT,
+    });
+    const { rows } = await owner.query<{ start_at: Date }>('SELECT start_at FROM reservation WHERE id = $1', [
+      booked.id,
+    ]);
+    expect(rows[0]!.start_at.toISOString()).toBe('2026-10-25T01:30:00.000Z');
+    const read = Reservation.parse((await r.admin.send('get', r.path(`/reservations/${booked.id}`))).body);
+    // The response names the occurrence by its instant: startAt is the second reading.
+    expect(read).toMatchObject({ time: '02:30', startAt: '2026-10-25T01:30:00.000Z' });
+
+    // The first 02:30 is a real hour earlier: its 90-minute stay (00:30–02:00Z)
+    // overlaps 01:30Z on the same table, so it is refused there.
+    const first = await create({ date: NIGHT, time: '02:30', occurrence: 'first', seat: table(r.k2.id) });
+    expect(first.status).toBe(409);
+    expect(errorOf(first).details).toContainEqual(expect.objectContaining({ code: 'overlap' }));
+    // On another table the first occurrence books at 00:30Z.
+    const elsewhere = await create({ date: NIGHT, time: '02:30', occurrence: 'first', seat: table(r.k1.id) });
+    expect(elsewhere.status, JSON.stringify(elsewhere.body)).toBe(201);
+    expect(ReservationResult.parse(elsewhere.body).reservation).toMatchObject({
+      time: '02:30',
+      startAt: '2026-10-25T00:30:00.000Z',
+    });
+  });
+});
