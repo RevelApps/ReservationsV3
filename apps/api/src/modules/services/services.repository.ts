@@ -23,16 +23,15 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { ScopedRepository } from '../tenancy/scoped-repository';
-import { loadExceptions, loadServices, loadSettings, toDateException, toWeekService } from './service-records';
 import {
-  businessDateOf,
-  clampWindow,
-  interval,
-  serviceKey,
-  servicesOfDay,
-  wallClock,
-  type Window,
-} from './service-rules';
+  currentBusinessDate,
+  loadExceptions,
+  loadServices,
+  loadSettings,
+  toDateException,
+  toWeekService,
+} from './service-records';
+import { clampWindow, interval, serviceKey, servicesOfDay, wallClock, type Window } from './service-rules';
 
 /**
  * Services, channel policy, date exceptions, service settings and the
@@ -318,7 +317,7 @@ export class ServicesRepository extends ScopedRepository {
       const location = await this.location(trx, scope);
       const zone = location.timezone;
       const locationId = locationOf(scope);
-      const today = await this.currentBusinessDate(trx, locationId, zone);
+      const today = await currentBusinessDate(trx, locationId, zone, this.clock.now());
       const date = businessDate ?? today;
       const weekday = weekdayOf(date);
       const [services, exceptions] = await Promise.all([
@@ -361,21 +360,6 @@ export class ServicesRepository extends ScopedRepository {
         })),
       };
     });
-  }
-
-  /**
-   * The location's current business date: the instant now, read in the
-   * location's own zone (never the server's), and classified — after midnight
-   * inside the tail of yesterday's service it is still yesterday.
-   */
-  private async currentBusinessDate(trx: Transaction<DB>, locationId: string, zone: string): Promise<string> {
-    const now = toLocal(this.clock.now(), zone);
-    const yesterday = wallClock(now.date, -1440).date;
-    const [services, exceptions] = await Promise.all([
-      loadServices(trx, locationId, { includeArchived: true }),
-      loadExceptions(trx, locationId, { from: yesterday, to: now.date, includeArchived: false }),
-    ]);
-    return businessDateOf(now.date, now.time, services.map(toWeekService), exceptions.map(toDateException));
   }
 
   /** The location of the path, in scope; an archived location still answers (its settings stay readable). */

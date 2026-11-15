@@ -1,0 +1,421 @@
+import type { Floor, Locale, OperationalDay, Reservation } from '@guestit/contracts';
+import { Fragment, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { formatTime } from '../../lib/i18n';
+import { blockClass } from './labels';
+import { isLive, type MatrixWindow, packLanes, SLOT_MINUTES, snap, type SeatInfo } from './model';
+
+/** Pixels per 15 minutes and the width of the table column, as in the prototype (MXW, .mx-tab). */
+const COL = 64;
+const TAB = 132;
+const MINUTE = 60_000;
+const DRAG_THRESHOLD = 6;
+
+export interface MatrixActions {
+  open: (id: string) => void;
+  /** An empty spot on a table lane was clicked: start a new reservation there. */
+  create: (at: number, tableId: string | null, zoneId: string) => void;
+  /** A block was dropped on another time and/or table. */
+  move: (r: Reservation, at: number, tableId: string | null) => void;
+  /** A block's right edge was dragged to a new length. */
+  resize: (r: Reservation, minutes: number) => void;
+}
+
+interface Props {
+  rows: Reservation[];
+  floor: Floor;
+  day: OperationalDay | undefined;
+  window: MatrixWindow;
+  zoneFilter: string | null;
+  seats: Map<string, SeatInfo>;
+  selectedId: string | null;
+  now: number;
+  canCreate: boolean;
+  canMove: boolean;
+  canAssign: boolean;
+  actions: MatrixActions;
+}
+
+interface Drag {
+  id: string;
+  mode: 'move' | 'resize';
+  startX: number;
+  startY: number;
+  active: boolean;
+  /** Preview: where the block would go. */
+  at: number;
+  minutes: number;
+  tableId: string | null;
+  laneKey: string;
+}
+
+const leftOf = (window: MatrixWindow, at: number) => ((at - window.start) / (SLOT_MINUTES * MINUTE)) * COL;
+
+/**
+ * The time matrix (the prototype's matrix()): one lane per table, grouped by
+ * zone, with a "without table" lane per zone; columns of 15 minutes. Blocks
+ * are positioned by their UTC instant, so a clock change shows correctly.
+ * Moving and resizing use one Pointer Events model (mouse, touch, pen): the
+ * block changes only after the server accepted the change — a refused change
+ * leaves it where it was (acceptance 2).
+ */
+export function TimeMatrix(props: Props) {
+  const { rows, floor, day, window, zoneFilter, seats, selectedId, now, canCreate, canMove, canAssign, actions } =
+    props;
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const timeZone = floor.timeZone;
+  const width = window.columns.length * COL;
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const swallowClick = useRef(false);
+
+  const zones = useMemo(
+    () =>
+      floor.zones
+        .filter((z) => !z.archived && (!zoneFilter || z.id === zoneFilter))
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [floor.zones, zoneFilter],
+  );
+
+  const byTable = useMemo(() => {
+    const map = new Map<string, Reservation[]>();
+    for (const r of rows) {
+      const seat = r.seatId ? seats.get(r.seatId) : undefined;
+      for (const tableId of seat?.tableIds ?? []) map.set(tableId, [...(map.get(tableId) ?? []), r]);
+    }
+    return map;
+  }, [rows, seats]);
+
+  const unassigned = useMemo(() => {
+    const map = new Map<string, Reservation[][]>();
+    for (const zone of zones) {
+      const items = rows.filter((r) => r.seatId === null && r.zoneId === zone.id && isLive(r));
+      if (items.length) map.set(zone.id, packLanes(items));
+    }
+    return map;
+  }, [rows, zones]);
+
+  const services = day?.services ?? [];
+  const inService = (at: number) =>
+    services.some((s) => Date.parse(s.startsAt) <= at && at <= Date.parse(s.endsAt) && !s.closed);
+
+  const closedSpans = useMemo(() => {
+    const spans: [number, number][] = [];
+    let from: number | null = null;
+    window.columns.forEach((at, index) => {
+      const closed = !inService(at);
+      if (closed && from === null) from = index;
+      if (!closed && from !== null) {
+        spans.push([from, index]);
+        from = null;
+      }
+    });
+    if (from !== null) spans.push([from, window.columns.length]);
+    return spans;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [window, services]);
+
+  const background = (
+    <>
+      {now > window.start ? (
+        <span className="mx-weg" style={{ width: Math.min(width, leftOf(window, now)) }} aria-hidden="true" />
+      ) : null}
+      {closedSpans.map(([a, b]) => (
+        <span key={a} className="mx-dicht" style={{ left: a * COL, width: (b - a) * COL }} aria-hidden="true" />
+      ))}
+    </>
+  );
+
+  // ---- pointer model ----
+
+  const laneAt = (x: number, y: number) => {
+    const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-lane]');
+    return element ? { key: element.dataset.lane!, tableId: element.dataset.table ?? null } : null;
+  };
+
+  const onPointerDown = (event: React.PointerEvent, r: Reservation, laneKey: string, tableId: string | null) => {
+    if (event.button !== 0 || !canMove || !isLive(r)) return;
+    const grip = (event.target as HTMLElement).closest('[data-grip]') !== null;
+    const next: Drag = {
+      id: r.id,
+      mode: grip ? 'resize' : 'move',
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+      at: Date.parse(r.startAt),
+      minutes: r.durationMinutes,
+      tableId,
+      laneKey,
+    };
+    dragRef.current = next;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  };
+
+  const onPointerMove = (event: React.PointerEvent, r: Reservation) => {
+    const current = dragRef.current;
+    if (!current || current.id !== r.id) return;
+    const dx = event.clientX - current.startX;
+    const dy = event.clientY - current.startY;
+    if (!current.active && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    const steps = Math.round(dx / COL);
+    let next: Drag;
+    if (current.mode === 'resize') {
+      next = { ...current, active: true, minutes: Math.max(SLOT_MINUTES, r.durationMinutes + steps * SLOT_MINUTES) };
+    } else {
+      const lane = canAssign ? laneAt(event.clientX, event.clientY) : null;
+      next = {
+        ...current,
+        active: true,
+        at: snap(window, Date.parse(r.startAt) + steps * SLOT_MINUTES * MINUTE),
+        laneKey: lane?.key ?? current.laneKey,
+        tableId: lane ? lane.tableId : current.tableId,
+      };
+    }
+    dragRef.current = next;
+    setDrag(next);
+  };
+
+  const onPointerUp = (r: Reservation) => {
+    const current = dragRef.current;
+    dragRef.current = null;
+    setDrag(null);
+    if (!current || !current.active) return;
+    swallowClick.current = true;
+    if (current.mode === 'resize') {
+      if (current.minutes !== r.durationMinutes) actions.resize(r, current.minutes);
+      return;
+    }
+    const seat = r.seatId ? seats.get(r.seatId) : undefined;
+    const sameTable =
+      current.tableId === null ? r.seatId === null : (seat?.tableIds.includes(current.tableId) ?? false);
+    if (current.at !== Date.parse(r.startAt) || !sameTable)
+      actions.move(r, current.at, sameTable ? null : current.tableId);
+  };
+
+  const onLaneClick = (event: React.MouseEvent<HTMLDivElement>, tableId: string | null, zoneId: string) => {
+    if (swallowClick.current) {
+      swallowClick.current = false;
+      return;
+    }
+    if (!canCreate || (event.target as HTMLElement).closest('.mx-blk')) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const at = snap(window, window.start + Math.floor((event.clientX - box.left) / COL) * SLOT_MINUTES * MINUTE);
+    actions.create(at, tableId, zoneId);
+  };
+
+  // ---- rendering ----
+
+  const block = (r: Reservation, laneKey: string, tableId: string | null, first: boolean) => {
+    const left = leftOf(window, Date.parse(r.startAt));
+    const w = (r.durationMinutes / SLOT_MINUTES) * COL;
+    const seat = r.seatId ? seats.get(r.seatId) : undefined;
+    const name = r.guest?.name ?? t('res.noName');
+    const dragging = drag?.id === r.id && drag.active;
+    const title = [
+      `${name} · ${t('res.guests', { count: r.partySize })}`,
+      `${r.time} (${r.durationMinutes} min) · ${seat?.label ?? t('res.noTable')}`,
+      r.occasion,
+      r.note,
+      r.tags.join(', ') || null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const movable = canMove && isLive(r);
+    return (
+      <button
+        key={`${r.id}-${laneKey}`}
+        type="button"
+        className={`mx-blk ${blockClass(r)}${r.id === selectedId ? ' sel' : ''}${seat?.kind === 'combination' ? ' combo' : ''}${dragging && drag?.mode === 'move' ? ' dragging' : ''}${dragging && drag?.mode === 'resize' ? ' resizing' : ''}${movable ? '' : ' still'}`}
+        style={{
+          left,
+          width: Math.max(26, (dragging && drag?.mode === 'resize' ? (drag.minutes / SLOT_MINUTES) * COL : w) - 2),
+        }}
+        title={title}
+        aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}`}
+        onClick={() => {
+          if (swallowClick.current) {
+            swallowClick.current = false;
+            return;
+          }
+          actions.open(r.id);
+        }}
+        onPointerDown={(event) => onPointerDown(event, r, laneKey, tableId)}
+        onPointerMove={(event) => onPointerMove(event, r)}
+        onPointerUp={() => onPointerUp(r)}
+        onPointerCancel={() => {
+          dragRef.current = null;
+          setDrag(null);
+        }}
+      >
+        <span className="pax">{r.partySize}</span>
+        <span className="nm">{first ? name : `↔ ${name}`}</span>
+        {movable ? <span className="mx-grip" data-grip="1" aria-hidden="true" /> : null}
+      </button>
+    );
+  };
+
+  const ghost = (laneKey: string) => {
+    if (!drag?.active || drag.mode !== 'move' || drag.laneKey !== laneKey) return null;
+    const r = rows.find((x) => x.id === drag.id);
+    if (!r) return null;
+    return (
+      <span
+        className="mx-ghost"
+        style={{ left: leftOf(window, drag.at), width: (r.durationMinutes / SLOT_MINUTES) * COL - 2 }}
+        aria-hidden="true"
+      >
+        {formatTime(new Date(drag.at), locale, timeZone)}
+      </span>
+    );
+  };
+
+  const head = window.columns.map((at) => {
+    const label = formatTime(new Date(at), locale, timeZone);
+    const minute = label.slice(3);
+    const hour = minute === '00';
+    return (
+      <div
+        key={at}
+        className={`mx-th${hour ? ' uur' : ''}${inService(at) ? '' : ' dicht'}${at + SLOT_MINUTES * MINUTE <= now ? ' weg' : ''}`}
+      >
+        <b>{hour ? label : minute === '30' ? minute : ''}</b>
+      </div>
+    );
+  });
+
+  const nowLeft = TAB + leftOf(window, now);
+  const showNow = now >= window.start && now <= window.end;
+
+  return (
+    <>
+      <div className="mx-wrap" ref={wrap} aria-label={t('res.matrix.label')} role="region" tabIndex={0}>
+        <div className="mx" style={{ width: TAB + width }}>
+          <div className="mx-head">
+            <div className="mx-corner">
+              <b>{t('res.matrix.table')}</b>
+              <small>{t('res.matrix.seats')}</small>
+            </div>
+            <div className="mx-headlane" style={{ width }}>
+              {head}
+            </div>
+          </div>
+          <div className="mx-svcrow" style={{ overflow: 'visible' }}>
+            <div className="mx-corner sub" />
+            <div className="mx-svclane" style={{ width }}>
+              {services.map((s) => {
+                const a = Math.max(window.start, Date.parse(s.startsAt));
+                const b = Math.min(window.end, Date.parse(s.endsAt));
+                return (
+                  <div
+                    key={s.serviceKey}
+                    className="mx-svc"
+                    style={{ left: leftOf(window, a), width: Math.max(0, leftOf(window, b) - leftOf(window, a)) }}
+                  >
+                    {s.name} · {s.startTime}–{s.endTime}
+                    {s.crossesMidnight ? ' (+1)' : ''}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="mx-body">
+            {zones.map((zone) => {
+              const tables = floor.tables
+                .filter((tb) => tb.zoneId === zone.id && !tb.archived)
+                .sort(
+                  (a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, undefined, { numeric: true }),
+                );
+              const lanes = unassigned.get(zone.id) ?? [];
+              return (
+                <Fragment key={zone.id}>
+                  <div className="mx-zone" style={{ width: TAB + width }}>
+                    <span className="mx-zone-in">
+                      <b>{zone.name}</b>
+                      <span className="ink3">
+                        {t('res.matrix.zoneInfo', {
+                          tables: tables.length,
+                          seats: tables.reduce((sum, tb) => sum + tb.seats, 0),
+                        })}
+                      </span>
+                    </span>
+                  </div>
+                  {tables.map((table) => {
+                    const laneKey = `t:${table.id}`;
+                    const items = byTable.get(table.id) ?? [];
+                    return (
+                      <div key={table.id} className="mx-row">
+                        <div className="mx-tab">
+                          <b>{table.label}</b>
+                          <span className="cap">{table.seats}</span>
+                        </div>
+                        <div
+                          className={`mx-lane${canCreate ? ' free' : ''}`}
+                          style={{ width }}
+                          data-lane={laneKey}
+                          data-table={table.id}
+                          aria-label={t('res.matrix.lane', { table: table.label, seats: table.seats })}
+                          onClick={(event) => onLaneClick(event, table.id, zone.id)}
+                        >
+                          {background}
+                          {items.map((r) => {
+                            const seat = seats.get(r.seatId!);
+                            const first = !seat || seat.tableIds[0] === table.id;
+                            return block(r, laneKey, table.id, first);
+                          })}
+                          {ghost(laneKey)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {lanes.map((items, index) => {
+                    const laneKey = `z:${zone.id}:${index}`;
+                    return (
+                      <div key={laneKey} className="mx-row">
+                        <div className="mx-tab unassigned">
+                          <b>{index === 0 ? t('res.matrix.unassigned') : ''}</b>
+                        </div>
+                        <div className="mx-lane" style={{ width }} data-lane={laneKey}>
+                          {background}
+                          {items.map((r) => block(r, laneKey, null, true))}
+                          {ghost(laneKey)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </Fragment>
+              );
+            })}
+            {showNow ? (
+              <div className="mx-now" style={{ left: nowLeft }}>
+                <b>{formatTime(new Date(now), locale, timeZone)}</b>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <div className="mx-legend">
+        <span>
+          <i className="lg bev" /> {t('res.booking.confirmed')}
+        </span>
+        <span>
+          <i className="lg arr" /> {t('res.visit.seated')}
+        </span>
+        <span>
+          <i className="lg aanv" /> {t('res.booking.request')}
+        </span>
+        <span>
+          <i className="lg walk" /> {t('res.source.walkin')}
+        </span>
+        <span>
+          <i className="lg no" /> {t('res.booking.no_show')}
+        </span>
+        <span>
+          <i className="lg gean" /> {t('res.booking.cancelled')}
+        </span>
+        {canMove ? <span className="ink3">{t('res.matrix.hint')}</span> : null}
+      </div>
+    </>
+  );
+}

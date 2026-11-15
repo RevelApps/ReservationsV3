@@ -29,8 +29,10 @@ export interface Environment {
   adminUrl: string | null;
   containerId: string | null;
   appRole: string;
-  people: { admin: Person; manager: Person; host: Person & { pin: string } };
+  people: { admin: Person; manager: Person; host: Person & { pin: string }; floorStaff: Person };
   locations: { utrecht: string; amersfoort: string };
+  /** Business dates (Europe/Amsterdam) of block B17: the flows, and the day with 1,000 reservations. */
+  dates: { flow: string; busy: string };
 }
 
 export function readEnvironment(): Environment {
@@ -112,6 +114,69 @@ async function addPerson(
   );
 }
 
+/** The local date in Amsterdam, `days` from now. */
+function amsterdamDate(days: number) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(Date.now() + days * 86_400_000);
+}
+
+/**
+ * The floor and services of block B17 (the seed has none). Utrecht: zones
+ * Kamer (K1, K2: 4 seats) and Serre (S1, S2: 2 seats), every day dinner
+ * 17:00–21:45 and a late service 22:00–01:00 that runs past midnight.
+ * Amersfoort: one zone with four tables and a service all day (00:00–23:59), so
+ * the waitlist — which offers and seats "now" — works whenever the suite runs.
+ * Utrecht also gets 1,000 reservations on one day for the day-view
+ * performance check (acceptance 8).
+ */
+async function addFloor(url: string, organisationId: string, utrecht: string, amersfoort: string, busy: string) {
+  const zone = async (location: string, name: string, order: number) =>
+    (
+      await sql<{ id: string }>(
+        url,
+        'INSERT INTO zone (organisation_id, location_id, name, sort_order) VALUES ($1, $2, $3, $4) RETURNING id',
+        [organisationId, location, name, order],
+      )
+    )[0]!.id;
+  const table = (location: string, zoneId: string, label: string, seats: number, order: number) =>
+    sql(
+      url,
+      `INSERT INTO floor_table (organisation_id, location_id, zone_id, label, seats, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [organisationId, location, zoneId, label, seats, order],
+    );
+  const service = (location: string, name: string, from: string, to: string) =>
+    sql(
+      url,
+      `INSERT INTO service (organisation_id, location_id, weekday, name, start_time, end_time)
+       SELECT $1, $2, d, $3, $4, $5 FROM generate_series(1, 7) AS d`,
+      [organisationId, location, name, from, to],
+    );
+  const kamer = await zone(utrecht, 'Kamer', 0);
+  const serre = await zone(utrecht, 'Serre', 1);
+  await table(utrecht, kamer, 'K1', 4, 0);
+  await table(utrecht, kamer, 'K2', 4, 1);
+  await table(utrecht, serre, 'S1', 2, 0);
+  await table(utrecht, serre, 'S2', 2, 1);
+  await service(utrecht, 'Diner', '17:00', '21:45');
+  await service(utrecht, 'Laat', '22:00', '01:00');
+  const zaal = await zone(amersfoort, 'Zaal', 0);
+  await table(amersfoort, zaal, 'A1', 4, 0);
+  await table(amersfoort, zaal, 'A2', 4, 1);
+  await table(amersfoort, zaal, 'A3', 4, 2);
+  await table(amersfoort, zaal, 'A4', 4, 3);
+  await service(amersfoort, 'Hele dag', '00:00', '23:59');
+  await sql(
+    url,
+    `INSERT INTO reservation (organisation_id, location_id, start_at, business_date, time_zone, duration_min,
+                              party_size, zone_id, booking_status, channel, source, guest_name)
+     SELECT $1, $2, (($3::date + time '17:00') AT TIME ZONE 'Europe/Amsterdam') + ((i % 20) * interval '15 minutes'),
+            $3::date, 'Europe/Amsterdam', 90, 1 + (i % 6), CASE WHEN i % 2 = 0 THEN $4::uuid ELSE $5::uuid END,
+            'confirmed', 'counter', 'phone', 'Drukte ' || lpad(i::text, 4, '0')
+     FROM generate_series(1, 1000) AS i`,
+    [organisationId, utrecht, busy, kamer, serre],
+  );
+}
+
 export async function startEnvironment(): Promise<void> {
   mkdirSync(resolve(STATE, '..'), { recursive: true });
   const id = randomBytes(5).toString('hex');
@@ -158,6 +223,7 @@ export async function startEnvironment(): Promise<void> {
     admin: { email: `admin-${id}@e2e.invalid`, name: 'Anouk Beheer', password: secret() },
     manager: { email: `manager-${id}@e2e.invalid`, name: 'Mila Manager', password: secret() },
     host: { email: `host-${id}@e2e.invalid`, name: 'Hanna Host', password: secret(), pin: '135790' },
+    floorStaff: { email: `floor-${id}@e2e.invalid`, name: 'Fenna Vloer', password: secret() },
   };
   await addPerson(ownerUrl, people.admin, { organisationId: group!.id, locationId: null, role: 'organisation_admin' });
   await addPerson(ownerUrl, people.manager, {
@@ -171,6 +237,13 @@ export async function startEnvironment(): Promise<void> {
     { organisationId: group!.id, locationId: utrecht, role: 'host' },
     people.host.pin,
   );
+  await addPerson(ownerUrl, people.floorStaff, {
+    organisationId: group!.id,
+    locationId: utrecht,
+    role: 'floor_staff',
+  });
+  const dates = { flow: amsterdamDate(7), busy: amsterdamDate(14) };
+  await addFloor(ownerUrl, group!.id, utrecht, amersfoort, dates.busy);
 
   const api = spawn('node', ['apps/api/dist/main.js'], {
     cwd: ROOT,
@@ -196,6 +269,7 @@ export async function startEnvironment(): Promise<void> {
     appRole,
     people,
     locations: { utrecht, amersfoort },
+    dates,
   };
   writeFileSync(STATE, JSON.stringify(environment, null, 2), { mode: 0o600 });
 }

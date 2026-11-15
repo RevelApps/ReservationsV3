@@ -23,6 +23,23 @@ const DYNAMIC = [
   'placeholder.adminBody',
   'account.sessions.password',
   'account.sessions.pin',
+  // block B17: statuses, sources, modes, tabs and outcomes chosen at runtime
+  ...['confirmed', 'request', 'cancelled', 'no_show'].map((k) => `res.booking.${k}`),
+  ...['expected', 'arrived', 'seated', 'done'].map((k) => `res.visit.${k}`),
+  ...['arrived', 'seated', 'done'].map((k) => `res.visitAction.${k}`),
+  ...['widget', 'google', 'thefork', 'phone', 'walkin', 'manual'].map((k) => `res.source.${k}`),
+  'res.mode.day',
+  'res.mode.service',
+  'res.editor.tab.general',
+  'res.editor.tab.history',
+  'res.occurrence.first',
+  'res.occurrence.second',
+  'res.occurrence.chosen.first',
+  'res.occurrence.chosen.second',
+  ...['staff', 'guest', 'system', 'import'].map((k) => `res.history.actor.${k}`),
+  'wait.priority.normal',
+  'wait.priority.high',
+  ...['seated', 'moved', 'lapsed', 'declined', 'expired', 'booked'].map((k) => `wait.outcome.${k}`),
 ];
 
 function sources(dir: string): string[] {

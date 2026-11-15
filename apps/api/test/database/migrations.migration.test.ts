@@ -70,5 +70,7 @@ describe('migrations up and all the way down (block B03)', () => {
     const again = await inspect(db.migrationUrl);
     expect(again.applied).toHaveLength(MIGRATIONS.length);
     expect(again.schemas).toEqual(['pgboss']);
-  });
+    // One dbmate process per migration: the time grows with every migration (block B17 passed
+    // vitest's default 5 s), so the limit is explicit, as in beforeAll. The assertions are unchanged.
+  }, 120_000);
 });

@@ -371,6 +371,18 @@ stripped before storing), `created_at`, `expires_at` (24 hours). Row-level
 security per organisation. Expired rows are removed by the `idempotency.purge`
 job only with `IDEMPOTENCY_PURGE=on` (function `app_purge_idempotency`).
 
+### WaitlistEntry (block B17; RES-009; register DR-68)
+A guest waiting for a table on one business date: `business_date`, `name`,
+`phone` (E.164; needed to offer a place), `party_size`, `wanted_time`,
+`quoted_minutes` (the location's setting when added), `priority`
+(`normal|high`), `note`, `status` (`waiting|offered|seated|booked|removed`),
+the open offer (`offer_table_id` or `offer_combination_id`, `offered_at`,
+`offer_expires_at` — all set exactly while `offered`), `reservation_id` (set
+exactly when `seated` or `booked`), `closed_at` (set exactly when closed),
+`version`, `created_at`, `updated_at`. Row-level security per organisation and
+location; the application role cannot delete entries. Personal data (name,
+phone): retention arrives with block B28.
+
 ### PublicRequest (block B15; register DR-67)
 The abuse-protection counter of the public routes: `kind` (`availability`,
 `hold`, `reservation`, `manage_view`, `manage_cancel`), `ip`, `location_id`
@@ -428,6 +440,9 @@ application role cannot delete it. Block B14 also adds the read index
 `reservation (location_id, updated_at)`. Block B15 adds `cancel_hours`
 (0–720, default 24): guests cancel free of charge up to and including this
 many hours before arrival (register DR-67).
+Block B17 adds the waitlist settings (register DR-68): `waitlist_enabled`
+(default true), `waitlist_quoted_minutes` (1–240, null = not mentioned) and
+`waitlist_answer_minutes` (1–120, default 15).
 
 ### CapacityHold (T11; block B12)
 Fields: `id`, `organisation_id`, `location_id`, `business_date`, `service_id`,

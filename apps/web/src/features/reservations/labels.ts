@@ -1,0 +1,58 @@
+import type { BookingStatus, Reservation } from '@guestit/contracts';
+import type { TFunction } from 'i18next';
+import { ApiError, NetworkError } from '../../lib/api/client';
+import { errorKey } from '../../lib/api/messages';
+
+/** Pill colours as in the prototype (ST): confirmed positive, request caution, cancelled neutral, no-show negative. */
+export const BOOKING_PILL: Record<BookingStatus, string> = {
+  confirmed: 'pos',
+  request: 'cau',
+  cancelled: 'neu',
+  no_show: 'neg',
+};
+
+/** The block colour in the time matrix (the prototype's blokKlasse). */
+export function blockClass(r: Reservation): string {
+  if (r.bookingStatus === 'cancelled') return 'gean';
+  if (r.bookingStatus === 'no_show') return 'no';
+  if (r.visitStatus === 'seated' || r.visitStatus === 'arrived') return 'arr';
+  if (r.bookingStatus === 'request') return 'aanv';
+  if (r.source === 'walkin') return 'walk';
+  return 'bev';
+}
+
+/** The codes staff may waive with reservation.overbook and a reason (CAP-007). */
+export const OVERRIDABLE = ['outside-service', 'arrival-cap', 'service-cap'] as const;
+export type OverridableCode = (typeof OVERRIDABLE)[number];
+
+export interface Problem {
+  /** Translated messages, one per refusal reason. */
+  messages: string[];
+  /** 422 ambiguous-local-time: the two readings to choose from (ADR 0016). */
+  ambiguous: ApiError['options'];
+  /** Every reason can be waived by staff with reservation.overbook. */
+  overridable: OverridableCode[];
+}
+
+/**
+ * What a refused change says, in the user's language: the stable error code
+ * and the detail codes of the error envelope, never the server's English
+ * message. Unknown codes fall back to the general message of the status.
+ */
+export function describeProblem(error: unknown, t: TFunction): Problem {
+  const none: Problem = { messages: [], ambiguous: [], overridable: [] };
+  if (error instanceof NetworkError || !(error instanceof ApiError)) return { ...none, messages: [t(errorKey(error))] };
+  if (error.code === 'ambiguous-local-time') {
+    return { ...none, messages: [t('res.problem.ambiguous')], ambiguous: error.options };
+  }
+  const codes = [...new Set(error.details.map((d) => d.code))];
+  const known = codes.filter((code) => t(`res.problem.codes.${code}`, { defaultValue: '' }) !== '');
+  const messages = known.map((code) => t(`res.problem.codes.${code}`));
+  const general = t(`res.problem.errors.${error.code}`, { defaultValue: '' });
+  if (messages.length === 0 || error.code === 'STALE_VERSION') messages.unshift(general || t(errorKey(error)));
+  const overridable =
+    codes.length > 0 && codes.every((code) => (OVERRIDABLE as readonly string[]).includes(code))
+      ? (codes as OverridableCode[])
+      : [];
+  return { messages, ambiguous: [], overridable };
+}

@@ -65,6 +65,7 @@
   --pad-card: 16px;
   --pad-main-y: 16px;
   --pad-main-x: 24px;
+  --row-y2: 9px;
   --nav-bg: #23231f;
   --nav-2: #2c2c27;
   --nav-line: rgba(255, 255, 255, 0.09);
@@ -81,6 +82,7 @@
     --pad-card: 14px;
     --btn-h: 36px;
     --ctl-h2: 40px;
+    --row-y2: 8px;
     --gnav-w: 230px;
     --fs-base: 15px;
     --fs-input: 15px;
@@ -93,6 +95,7 @@
     --pad-card: 12px;
     --btn-h: 34px;
     --ctl-h2: 38px;
+    --row-y2: 7px;
     --gnav-w: 238px;
     --fs-base: 14px;
   }

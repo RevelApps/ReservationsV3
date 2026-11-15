@@ -281,6 +281,18 @@ export interface LocationReservationSettings {
   organisation_id: string;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+  /**
+   * Minutes a waitlist guest has to answer an offer (prototype gen.waitResponse).
+   */
+  waitlist_answer_minutes: Generated<number>;
+  /**
+   * The waitlist is in use (prototype rules.waitlist; block B17).
+   */
+  waitlist_enabled: Generated<boolean>;
+  /**
+   * Wait time quoted to a new waitlist guest; null = not mentioned (prototype gen.quotedWait).
+   */
+  waitlist_quoted_minutes: number | null;
 }
 
 export interface LocationServiceSettings {
@@ -675,6 +687,30 @@ export interface User {
   version: Generated<number>;
 }
 
+export interface WaitlistEntry {
+  business_date: Timestamp;
+  closed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  note: string | null;
+  offer_combination_id: string | null;
+  offer_expires_at: Timestamp | null;
+  offer_table_id: string | null;
+  offered_at: Timestamp | null;
+  organisation_id: string;
+  party_size: number;
+  phone: string | null;
+  priority: Generated<string>;
+  quoted_minutes: number | null;
+  reservation_id: string | null;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+  wanted_time: string | null;
+}
+
 export interface Zone {
   archived_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -734,5 +770,6 @@ export interface DB {
   table_occupancy: TableOccupancy;
   trusted_device: TrustedDevice;
   user_: User;
+  waitlist_entry: WaitlistEntry;
   zone: Zone;
 }

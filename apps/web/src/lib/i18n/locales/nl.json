@@ -119,7 +119,8 @@
       "reservations": "Reserveringen",
       "account": "Mijn account",
       "collapse": "Menu inklappen",
-      "expand": "Menu uitklappen"
+      "expand": "Menu uitklappen",
+      "waitlist": "Wachtlijst"
     },
     "location": {
       "label": "Locatie",
@@ -153,7 +154,6 @@
     "today": "Vandaag",
     "dateLabel": "Datum",
     "emptyTitle": "Geen reserveringen",
-    "emptyBody": "Er zijn voor {{date}} nog geen reserveringen. Het reserveren zelf komt in een volgende versie.",
     "reservations_one": "{{count}} reservering",
     "reservations_other": "{{count}} reserveringen"
   },
@@ -207,5 +207,350 @@
     "title": "Pagina niet gevonden",
     "body": "Deze pagina bestaat niet of je hebt er geen toegang toe.",
     "home": "Naar de start"
+  },
+  "res": {
+    "new": "Reservering",
+    "noName": "Zonder naam",
+    "noTable": "geen tafel",
+    "toPlace": "nog plaatsen",
+    "nextDayTitle": "volgende kalenderdag",
+    "until": "tot {{time}}",
+    "guests_one": "{{count}} gast",
+    "guests_other": "{{count}} gasten",
+    "withoutTable_one": "{{count}} zonder tafel",
+    "withoutTable_other": "{{count}} zonder tafel",
+    "booking": {
+      "confirmed": "Bevestigd",
+      "request": "Aangevraagd",
+      "cancelled": "Geannuleerd",
+      "no_show": "No-show"
+    },
+    "visit": {
+      "expected": "Verwacht",
+      "arrived": "Aangekomen",
+      "seated": "Aan tafel",
+      "done": "Vertrokken"
+    },
+    "visitAction": {
+      "arrived": "Aangekomen",
+      "seated": "Gezeten",
+      "done": "Tafel vrij",
+      "back": "Terugzetten"
+    },
+    "source": {
+      "widget": "Website",
+      "google": "Google",
+      "thefork": "TheFork",
+      "phone": "Telefoon",
+      "walkin": "Walk-in",
+      "manual": "Handmatig"
+    },
+    "action": {
+      "cancel": "Annuleren",
+      "noShow": "No-show",
+      "restore": "Terugzetten naar bevestigd",
+      "confirm": "Aanvraag bevestigen"
+    },
+    "done": {
+      "cancelled": "Reservering geannuleerd.",
+      "noShow": "Gemarkeerd als no-show.",
+      "restored": "Reservering teruggezet.",
+      "confirmed": "Aanvraag bevestigd."
+    },
+    "mode": {
+      "label": "Weergave",
+      "day": "Dag",
+      "service": "Dienst"
+    },
+    "view": {
+      "label": "Lijst of tijdmatrix",
+      "list": "Lijst",
+      "matrix": "Tijdmatrix",
+      "matrixDayOnly": "De tijdmatrix toont één dag; kies Dag"
+    },
+    "zone": {
+      "label": "Zone",
+      "all": "Alles"
+    },
+    "search": {
+      "label": "Zoek een gast of tafel",
+      "placeholder": "Zoek gast of tafel"
+    },
+    "filter": {
+      "label": "Filters",
+      "status": "Status",
+      "visit": "Bezoek",
+      "unassigned": "Zonder tafel",
+      "clear": "Filters wissen"
+    },
+    "service": {
+      "label": "Dienst kiezen",
+      "none": "Geen dienst op deze dag.",
+      "outside_one": "Buiten de diensten · {{count}}",
+      "outside_other": "Buiten de diensten · {{count}}",
+      "outsideTitle": "Deze reserveringen vallen buiten elke dienst, bijvoorbeeld na gewijzigde openingstijden",
+      "crosses": "Loopt door tot {{time}} op de volgende dag; tijden daarna zijn gemarkeerd met +1."
+    },
+    "empty": {
+      "none": "Er zijn voor {{date}} nog geen reserveringen.",
+      "closed": "Er zijn op {{date}} geen diensten.",
+      "filteredTitle": "Geen reserveringen gevonden",
+      "filteredBody": "Pas je filter of zoekopdracht aan."
+    },
+    "panel": {
+      "emptyTitle": "Geen reservering geopend",
+      "emptyBody": "Kies een reservering om de details te zien.",
+      "goneTitle": "Reservering niet gevonden",
+      "goneBody": "Deze reservering staat niet (meer) op deze dag."
+    },
+    "list": {
+      "label": "Reserveringen",
+      "time": "Tijd",
+      "guest": "Gast",
+      "party": "Gasten",
+      "table": "Tafel",
+      "source": "Bron",
+      "status": "Status",
+      "quick": "Snel"
+    },
+    "matrix": {
+      "label": "Tijdmatrix",
+      "table": "Tafel",
+      "seats": "p",
+      "zoneInfo": "{{tables}} tafels · {{seats}} plaatsen",
+      "lane": "Tafel {{table}}, {{seats}} plaatsen",
+      "unassigned": "Zonder tafel",
+      "hint": "Sleep een blok om te verzetten · sleep de rand om de duur te wijzigen."
+    },
+    "editor": {
+      "new": "Nieuwe reservering",
+      "close": "Sluiten",
+      "more": "Meer acties",
+      "tabs": "Onderdelen",
+      "tab": {
+        "general": "Algemeen",
+        "history": "Historie"
+      },
+      "saving": "Bezig met opslaan…",
+      "readOnly": "Alleen bekijken",
+      "unsaved": "Nog niet opgeslagen",
+      "allSaved": "Alle wijzigingen opgeslagen",
+      "required": "Verplicht",
+      "create": "Opslaan als reservering",
+      "save": "Wijzigingen opslaan",
+      "discard": "Wijzigingen ongedaan maken",
+      "created": "Reservering opgeslagen.",
+      "saved": "Wijzigingen opgeslagen.",
+      "nameRequired": "Vul de naam van de gast in.",
+      "updated": "Laatst gewijzigd {{at}}",
+      "draftHint": "Concept — telt pas mee na opslaan",
+      "noShowFee": "No-showkosten {{amount}} (niet afgeschreven)",
+      "readOnlyHint": "Je kunt deze reservering bekijken; wijzigen hoort niet bij je rol.",
+      "section": {
+        "booking": "1. Reservering",
+        "bookingSub": "Wanneer, met hoeveel en waar de gast zit.",
+        "guest": "2. Gast",
+        "guestSub": "Hierop stuurt Guestit de bevestiging en de herinnering.",
+        "details": "3. Details",
+        "detailsSub": "Gelegenheid, kenmerken en een notitie voor het team."
+      }
+    },
+    "field": {
+      "date": "Datum",
+      "time": "Tijd",
+      "noTimes": "Geen tijden: er is geen dienst",
+      "party": "Personen",
+      "partyLess": "Eén persoon minder",
+      "partyMore": "Eén persoon meer",
+      "seat": "Tafel",
+      "noTableYet": "Nog niet toewijzen",
+      "zoneOnly": "Zone {{zone}} — nog geen tafel",
+      "tables": "Tafels",
+      "seatSize_one": "{{count}} plaats",
+      "seatSize_other": "{{count}} plaatsen",
+      "seatHint": "De server controleert of de tafel op dat moment vrij is.",
+      "duration": "Verblijfsduur",
+      "durationDefault": "Standaard voor dit gezelschap",
+      "minutes_one": "{{count}} minuut",
+      "minutes_other": "{{count}} minuten",
+      "bookingStatus": "Boekingsstatus",
+      "source": "Bron",
+      "name": "Naam",
+      "phone": "Telefoon",
+      "email": "E-mail",
+      "language": "Taal van de gast",
+      "occasion": "Gelegenheid",
+      "tags": "Kenmerken",
+      "tagsHint": "Gescheiden door komma's, bijvoorbeeld: Allergie, Raamtafel",
+      "note": "Notitie voor het team"
+    },
+    "occurrence": {
+      "legend": "Welke keer bedoel je?",
+      "first": "{{time}} de eerste keer (zomertijd, {{offset}})",
+      "second": "{{time}} de tweede keer (wintertijd, {{offset}})",
+      "chosen": {
+        "first": "De eerste keer (zomertijd)",
+        "second": "De tweede keer (wintertijd)"
+      }
+    },
+    "override": {
+      "reason": "Reden om toch te boeken",
+      "submit": "Toch boeken"
+    },
+    "problem": {
+      "ambiguous": "Deze tijd komt die nacht twee keer voor: de klok gaat een uur terug. Kies welke keer je bedoelt.",
+      "codes": {
+        "outside-service": "Deze tijd valt buiten de diensten van die dag.",
+        "arrival-cap": "Er komen op dit tijdstip al te veel gasten aan.",
+        "service-cap": "Deze dienst zit vol.",
+        "zone-cap": "Deze zone zit vol op dit tijdstip.",
+        "overlap": "Deze tafel is op dit tijdstip al bezet.",
+        "occupied": "Deze tafel is op dit tijdstip al bezet.",
+        "too-small": "Deze tafel is te klein voor dit gezelschap.",
+        "no-fitting-seat": "Er is geen tafel die bij dit gezelschap past.",
+        "no-table": "Er is op dit tijdstip geen passende tafel vrij.",
+        "no-zone": "Er is op dit tijdstip geen zone met ruimte.",
+        "blocked": "Deze tafel is op dit tijdstip geblokkeerd.",
+        "attribute-missing": "Deze tafel heeft niet de gevraagde kenmerken.",
+        "table-offline": "Deze tafel is niet online te boeken.",
+        "zone-offline": "Deze zone is niet online te boeken.",
+        "maxpax": "Dit gezelschap is groter dan het maximum.",
+        "group-request-without-table": "Een groepsaanvraag zonder tafel kan alleen als aanvraag.",
+        "nonexistent-local-time": "Deze tijd bestaat niet op die datum: de klok gaat dan een uur vooruit. Kies een andere tijd.",
+        "invalid_phone": "Dit telefoonnummer klopt niet.",
+        "required": "Vul de verplichte velden in.",
+        "length": "Een van de velden is te lang of leeg.",
+        "format": "Een van de velden heeft een ongeldig formaat.",
+        "needs-confirmed-table": "Daarvoor is een bevestigde reservering aan een tafel nodig.",
+        "visit-in-progress": "Dat kan niet meer: de gast is al aangekomen.",
+        "lead": "Deze tijd ligt te dichtbij.",
+        "off": "De wachtlijst staat uit voor deze locatie.",
+        "no-offer": "Er staat geen aanbod open voor deze gast.",
+        "seat_or_zone": "Kies een tafel of een zone.",
+        "unknown_guest": "Dit gastprofiel bestaat niet (meer)."
+      },
+      "errors": {
+        "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
+        "INVALID_TRANSITION": "Deze statuswijziging kan niet vanuit de huidige status.",
+        "CAPACITY_CHANGED": "De plek is intussen niet meer vrij. Kies een andere tijd of tafel.",
+        "VALIDATION_FAILED": "Controleer de gegevens.",
+        "FORBIDDEN": "Je hebt geen toestemming voor deze actie.",
+        "NOT_FOUND": "Deze reservering bestaat niet (meer)."
+      }
+    },
+    "history": {
+      "title": "Wat er met deze reservering gebeurde",
+      "sub": "Elke wijziging wordt vastgelegd, met wie en wanneer.",
+      "empty": "Nog geen wijzigingen vastgelegd.",
+      "failed": "De historie kon niet worden geladen.",
+      "you": "jij",
+      "actor": {
+        "staff": "een medewerker",
+        "guest": "de gast",
+        "system": "het systeem",
+        "import": "een import"
+      },
+      "action": {
+        "reservation_create": "Aangemaakt",
+        "reservation_update": "Gewijzigd",
+        "reservation_cancel": "Geannuleerd",
+        "reservation_no_show": "No-show",
+        "reservation_restore": "Teruggezet",
+        "reservation_confirm": "Aanvraag bevestigd",
+        "reservation_visit": "Bezoek bijgewerkt",
+        "capacity_override": "Toch geboekt boven een limiet"
+      },
+      "field": {
+        "startAt": "tijd",
+        "businessDate": "datum",
+        "durationMinutes": "verblijfsduur",
+        "partySize": "personen",
+        "zoneId": "zone",
+        "seatId": "tafel",
+        "bookingStatus": "boekingsstatus",
+        "visitStatus": "bezoek",
+        "source": "bron",
+        "sourceDetail": "herkomst",
+        "guestId": "gastprofiel",
+        "hasContact": "contactgegevens",
+        "language": "taal",
+        "hasOccasion": "gelegenheid",
+        "hasNote": "notitie",
+        "tags": "kenmerken",
+        "deposit": "aanbetaling",
+        "noShowFee": "no-showkosten",
+        "leftAt": "vertrokken",
+        "channel": "kanaal"
+      }
+    }
+  },
+  "wait": {
+    "title": "Wachtlijst",
+    "sub": "Gasten die wachten op een tafel.",
+    "add": "Gast toevoegen",
+    "new": "Nieuwe gast op de wachtlijst",
+    "guide": "Bied een tafel aan zodra er een vrijkomt: de server kiest de best passende vrije tafel. Bel de gast daarna zelf — er gaat nog geen bericht uit. Zegt de gast ja, dan zit hij meteen aan tafel.",
+    "emptyTitle": "De wachtlijst is leeg",
+    "emptyBody": "Dat is goed nieuws — iedereen zit.",
+    "col": {
+      "guest": "Gast",
+      "party": "Gasten",
+      "wanted": "Wenstijd",
+      "since": "Wacht sinds",
+      "phone": "Telefoon"
+    },
+    "priority": {
+      "normal": "Normaal",
+      "high": "Voorrang"
+    },
+    "offered": "Aangeboden",
+    "offerExpired": "Aanbod verlopen",
+    "meta": "Plaats {{position}} · {{party}} · wacht sinds {{since}}",
+    "panel": {
+      "emptyTitle": "Geen gast geopend",
+      "emptyBody": "Kies iemand van de wachtlijst om een plek aan te bieden of de gegevens te wijzigen."
+    },
+    "section": {
+      "guest": "1. De gast",
+      "guestSub": "Zonder telefoonnummer kunnen we geen plek aanbieden.",
+      "priority": "2. Prioriteit",
+      "prioritySub": "Voorrang zet deze gast bovenaan de lijst.",
+      "place": "3. Plek aanbieden",
+      "placeSub": "Bied de best passende vrije tafel aan en bel de gast, of boek direct een reservering op de wenstijd."
+    },
+    "field": {
+      "wanted": "Wenstijd",
+      "wantedHint": "Leeg: nu plus de opgegeven wachttijd."
+    },
+    "action": {
+      "offer": "Tafel aanbieden",
+      "convert": "Direct inboeken",
+      "remove": "Van de lijst halen"
+    },
+    "offer": {
+      "title": "Aanbod",
+      "summary": "Tafel {{table}} aangeboden; de gast kan antwoorden tot {{until}}.",
+      "call": "Bel de gast:"
+    },
+    "answer": {
+      "accepted": "Gast komt",
+      "declined": "Gast wil niet",
+      "expired": "Geen antwoord"
+    },
+    "saveFirst": "Sla je wijzigingen eerst op.",
+    "done": {
+      "added": "Gast op de wachtlijst gezet.",
+      "saved": "Wijzigingen opgeslagen.",
+      "removed": "Gast van de wachtlijst gehaald.",
+      "offered": "Tafel {{table}} aangeboden. Bel de gast."
+    },
+    "outcome": {
+      "seated": "De gast zit aan tafel {{table}}.",
+      "moved": "De aangeboden tafel was bezet; de gast zit aan tafel {{table}}.",
+      "lapsed": "Er is nu niets vrij; het aanbod vervalt en de gast blijft op de lijst.",
+      "declined": "Aanbod ingetrokken; de gast blijft op de lijst.",
+      "expired": "Aanbod verlopen; de gast blijft op de lijst.",
+      "booked": "Reservering om {{time}} aangemaakt."
+    }
   }
 }

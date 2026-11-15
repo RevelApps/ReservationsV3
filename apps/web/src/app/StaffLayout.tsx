@@ -81,6 +81,12 @@ export function StaffLayout() {
               </NavLink>
             </li>
             <li>
+              <NavLink className="gnav-item" to={`${base}/waitlist`}>
+                <Icon name="waitlist" />
+                <span className="lbl">{t('shell.nav.waitlist')}</span>
+              </NavLink>
+            </li>
+            <li>
               <NavLink className="gnav-item" to={`${base}/account`}>
                 <Icon name="user" />
                 <span className="lbl">{t('shell.nav.account')}</span>

@@ -223,3 +223,80 @@ describe('public endpoints match the contract', () => {
     check(await pub().post(`/manage/${token}/cancel`, { reason: 'x' }), 'post', '/manage/{token}/cancel', ManageView);
   });
 });
+
+describe('status routes match the contract (block B17)', () => {
+  it('POST /no-show, /restore and /confirm: 200, 409, 422', async () => {
+    const make = async (extra: Record<string, unknown>) =>
+      ReservationResult.parse(
+        (
+          await r.admin.send(
+            'post',
+            r.path('/reservations'),
+            { date: '2026-10-01', time: '19:00', partySize: 2, channel: 'counter', ...extra },
+            { headers: idempotency() },
+          )
+        ).body,
+      ).reservation;
+    const made = await make({ seat: { type: 'table', id: r.k1.id } });
+    const noShow = `${base}/{reservationId}/no-show`;
+    check(
+      await r.admin.send('post', r.path(`/reservations/${made.id}/no-show`), {}, { headers: idempotency() }),
+      'post',
+      noShow,
+      Reservation,
+    );
+    check(
+      await r.admin.send(
+        'post',
+        r.path(`/reservations/${made.id}/no-show`),
+        { version: 99 },
+        { headers: idempotency() },
+      ),
+      'post',
+      noShow,
+      Reservation,
+    );
+    const restore = `${base}/{reservationId}/restore`;
+    check(
+      await r.admin.send('post', r.path(`/reservations/${made.id}/restore`), {}, { headers: idempotency() }),
+      'post',
+      restore,
+      ReservationResult,
+    );
+    check(
+      await r.admin.send('post', r.path(`/reservations/${made.id}/restore`), { x: 1 }, { headers: idempotency() }),
+      'post',
+      restore,
+      ReservationResult,
+    );
+    const request = await make({
+      seat: { type: 'zone', id: r.kamer.id },
+      partySize: 4,
+      bookingStatus: 'request',
+      time: '20:00',
+    });
+    const confirm = `${base}/{reservationId}/confirm`;
+    check(
+      await r.admin.send(
+        'post',
+        r.path(`/reservations/${request.id}/confirm`),
+        { seat: { type: 'table', id: r.s1.id } },
+        { headers: idempotency() },
+      ),
+      'post',
+      confirm,
+      ReservationResult,
+    );
+    check(
+      await r.admin.send(
+        'post',
+        r.path(`/reservations/${request.id}/confirm`),
+        { seat: { type: 'table', id: r.k2.id } },
+        { headers: idempotency() },
+      ),
+      'post',
+      confirm,
+      ReservationResult,
+    );
+  });
+});

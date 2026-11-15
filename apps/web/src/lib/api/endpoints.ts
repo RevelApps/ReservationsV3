@@ -1,6 +1,25 @@
 import {
   type AcceptInvitationRequest,
+  AuditPage,
+  type CancelReservationRequest,
+  type ConfirmRequestRequest,
+  type CreateReservationRequest,
+  type CreateWaitlistEntryRequest,
   DeviceStaffList,
+  Floor,
+  OperationalDay,
+  Reservation,
+  ReservationList,
+  ReservationResult,
+  type UpdateReservationRequest,
+  type UpdateWaitlistEntryRequest,
+  type VisitRequest,
+  type WaitlistAnswerRequest,
+  type WaitlistConvertRequest,
+  WaitlistEntry,
+  WaitlistList,
+  type WaitlistOfferRequest,
+  WaitlistResult,
   type Locale,
   LocationList,
   Me,
@@ -10,6 +29,23 @@ import {
   type TrustDeviceRequest,
 } from '@guestit/contracts';
 import { apiRequest } from './client';
+
+/** One location of one organisation: every reservation route lives under it. */
+export interface Scope {
+  organisationId: string;
+  locationId: string;
+}
+
+const at = (scope: Scope, suffix: string) =>
+  `/orgs/${encodeURIComponent(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}${suffix}`;
+const query = (params: Record<string, string | undefined>) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined) search.set(key, value);
+  const text = search.toString();
+  return text ? `?${text}` : '';
+};
+/** A change with the Idempotency-Key of its submit (see useSubmitKey). */
+type Keyed = { idempotencyKey?: string };
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
 export const api = {
@@ -42,4 +78,62 @@ export const api = {
     apiRequest('POST', '/auth/pin-switch', { body: { userId, pin }, schema: SessionResponse, anonymous: true }),
   locations: (organisationId: string) =>
     apiRequest('GET', `/orgs/${encodeURIComponent(organisationId)}/locations`, { schema: LocationList }),
+
+  // ---- block B17: the reservation workflow (contracts of blocks B11, B13, B15, B17) ----
+  operationalDay: (scope: Scope, businessDate: string) =>
+    apiRequest('GET', at(scope, `/operational-day${query({ businessDate })}`), { schema: OperationalDay }),
+  floor: (scope: Scope, date: string) => apiRequest('GET', at(scope, `/floor${query({ date })}`), { schema: Floor }),
+  reservations: (scope: Scope, businessDate: string) =>
+    apiRequest('GET', at(scope, `/reservations${query({ businessDate })}`), { schema: ReservationList }),
+  createReservation: (scope: Scope, body: CreateReservationRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/reservations'), { body, schema: ReservationResult, ...keyed }),
+  updateReservation: (scope: Scope, id: string, body: UpdateReservationRequest, keyed: Keyed = {}) =>
+    apiRequest('PATCH', at(scope, `/reservations/${encodeURIComponent(id)}`), {
+      body,
+      schema: ReservationResult,
+      ...keyed,
+    }),
+  cancelReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/cancel`), { body, schema: Reservation }),
+  noShow: (scope: Scope, id: string, body: CancelReservationRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/no-show`), { body, schema: Reservation }),
+  restoreReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/restore`), {
+      body,
+      schema: ReservationResult,
+    }),
+  confirmRequest: (scope: Scope, id: string, body: ConfirmRequestRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/confirm`), {
+      body,
+      schema: ReservationResult,
+    }),
+  setVisit: (scope: Scope, id: string, body: VisitRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/visit`), { body, schema: Reservation }),
+  /** The history of one reservation (AUDIT-003; audit.read): its events since it was created. */
+  reservationHistory: (scope: Scope, id: string, from: string) =>
+    apiRequest(
+      'GET',
+      `/orgs/${encodeURIComponent(scope.organisationId)}/audit${query({
+        entity: id,
+        locationId: scope.locationId,
+        from,
+        limit: '200',
+      })}`,
+      { schema: AuditPage },
+    ),
+
+  waitlist: (scope: Scope, businessDate: string) =>
+    apiRequest('GET', at(scope, `/waitlist${query({ businessDate })}`), { schema: WaitlistList }),
+  addToWaitlist: (scope: Scope, body: CreateWaitlistEntryRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, '/waitlist'), { body, schema: WaitlistEntry, ...keyed }),
+  updateWaitlistEntry: (scope: Scope, id: string, body: UpdateWaitlistEntryRequest, keyed: Keyed = {}) =>
+    apiRequest('PATCH', at(scope, `/waitlist/${encodeURIComponent(id)}`), { body, schema: WaitlistEntry, ...keyed }),
+  offerWaitlist: (scope: Scope, id: string, body: WaitlistOfferRequest) =>
+    apiRequest('POST', at(scope, `/waitlist/${encodeURIComponent(id)}/offer`), { body, schema: WaitlistEntry }),
+  answerWaitlist: (scope: Scope, id: string, body: WaitlistAnswerRequest) =>
+    apiRequest('POST', at(scope, `/waitlist/${encodeURIComponent(id)}/answer`), { body, schema: WaitlistResult }),
+  convertWaitlist: (scope: Scope, id: string, body: WaitlistConvertRequest) =>
+    apiRequest('POST', at(scope, `/waitlist/${encodeURIComponent(id)}/convert`), { body, schema: WaitlistResult }),
+  removeFromWaitlist: (scope: Scope, id: string) =>
+    apiRequest('POST', at(scope, `/waitlist/${encodeURIComponent(id)}/remove`), { body: {}, schema: WaitlistEntry }),
 };

@@ -17,7 +17,7 @@ export function fakeApi(handlers: Record<string, Handler>) {
     const key = `${init.method ?? 'GET'} ${url.pathname.replace(/^\/api/, '')}`;
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ key, body, headers: (init.headers ?? {}) as Record<string, string> });
-    const handler = handlers[key];
+    const handler = handlers[key] ?? quietDefault(key);
     const answer = handler ? await handler(body) : error(404, 'NOT_FOUND');
     return new Response(answer.body === undefined ? null : JSON.stringify(answer.body), {
       status: answer.status,
@@ -26,6 +26,38 @@ export function fakeApi(handlers: Record<string, Handler>) {
   });
   vi.stubGlobal('fetch', fetchMock);
   return { calls, count: (key: string) => calls.filter((c) => c.key === key).length };
+}
+
+/**
+ * The reads of the reservation screens (block B17) answer an empty day when a
+ * test does not care about them: no services, no zones, no reservations.
+ */
+function quietDefault(key: string): Handler | undefined {
+  const match = /^GET \/orgs\/[^/]+\/locations\/([^/]+)\/(reservations|operational-day|floor|waitlist)$/.exec(key);
+  if (!match) return undefined;
+  const locationId = match[1]!;
+  const empty = {
+    reservations: { items: [] },
+    waitlist: { items: [] },
+    'operational-day': {
+      locationId,
+      timeZone: 'Europe/Amsterdam',
+      businessDate: '2026-11-13',
+      weekday: 5,
+      today: '2026-11-13',
+      services: [],
+    },
+    floor: {
+      locationId,
+      timeZone: 'Europe/Amsterdam',
+      date: '2026-11-13',
+      zones: [],
+      tables: [],
+      combinations: [],
+      blocks: [],
+    },
+  }[match[2] as 'reservations'];
+  return () => ok(empty);
 }
 
 const TYPE: Record<number, string> = { 401: 'auth', 403: 'auth', 404: 'not_found', 409: 'conflict', 429: 'rate_limit' };

@@ -60,6 +60,12 @@ export interface CreateReservationInput extends CapacityRequest {
   manageTokenHash?: Buffer;
   /** The server chooses the seat or zone under the capacity lock (public booking, block B15). */
   autoSeat?: boolean;
+  /**
+   * The guest is at the table already (block B17: an accepted waitlist offer):
+   * the visit starts as seated, arrived and seated now. Needs a confirmed
+   * booking at a table.
+   */
+  seatedNow?: boolean;
 }
 
 /** The reservations of one business date (block B15). */
@@ -194,10 +200,7 @@ export class ReservationsService extends ScopedRepository {
   // ---- create (RES-001, RES-014) ----
 
   async create(scope: TenantContext, input: CreateReservationInput, actor: AuditActor): Promise<CreatedReservation> {
-    await this.authorise(scope, actor, 'reservation.create');
-    if (input.seatId !== undefined) await this.authorise(scope, actor, 'table.assign');
-    if (input.override) await this.capacity.authoriseOverride(scope, input.override, actor);
-    checkDetails(input);
+    await this.authoriseCreate(scope, input, actor);
     try {
       return await this.inScope(scope, (trx) => this.createIn(trx, scope, input, actor));
     } catch (error) {
@@ -209,6 +212,31 @@ export class ReservationsService extends ScopedRepository {
         });
       }
       throw error;
+    }
+  }
+
+  /**
+   * Creates inside the caller's transaction (block B17: the waitlist books and
+   * closes its entry atomically). The same checks as `create`; the caller runs
+   * the transaction in this tenant's scope.
+   */
+  async createWithin(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    input: CreateReservationInput,
+    actor: AuditActor,
+  ): Promise<CreatedReservation> {
+    await this.authoriseCreate(scope, input, actor);
+    return this.createIn(trx, scope, input, actor);
+  }
+
+  private async authoriseCreate(scope: TenantContext, input: CreateReservationInput, actor: AuditActor): Promise<void> {
+    await this.authorise(scope, actor, 'reservation.create');
+    if (input.seatId !== undefined || input.autoSeat) await this.authorise(scope, actor, 'table.assign');
+    if (input.override) await this.capacity.authoriseOverride(scope, input.override, actor);
+    checkDetails(input);
+    if (input.seatedNow && (input.bookingStatus === 'request' || input.zoneId !== undefined)) {
+      throw ApiError.validation([{ field: 'seatedNow', code: 'needs-confirmed-table' }]);
     }
   }
 
@@ -288,6 +316,17 @@ export class ReservationsService extends ScopedRepository {
       .returning('id')
       .executeTakeFirstOrThrow();
     if (checked.seat) await this.seat(trx, scope, row.id, checked, actor);
+    if (input.seatedNow) {
+      if (!checked.seat || bookingStatus !== 'confirmed') {
+        throw ApiError.validation([{ field: 'seatedNow', code: 'needs-confirmed-table' }]);
+      }
+      await trx
+        .updateTable('reservation')
+        .set({ visit_status: 'seated', arrived_at: now, seated_at: now })
+        .where('location_id', '=', location)
+        .where('id', '=', row.id)
+        .execute();
+    }
     if (input.holdId) await this.capacity.consumeHold(trx, scope, input.holdId, row.id);
     const created = (await loadReservation(trx, location, row.id))!;
     await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
