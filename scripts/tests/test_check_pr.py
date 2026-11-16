@@ -40,6 +40,25 @@ class ValidPullRequest(unittest.TestCase):
             self.assertEqual(failed(r), [], block)
         self.assertEqual(failed(run(branch="feature/B01-platform-setup--ci-fix")), [])
 
+    def test_the_parts_of_block_b22(self):
+        # Register DR-72: block B22 is built as B22a, B22b and B22c.
+        for block in ("B22a", "B22b", "B22c"):
+            r = run(title=f"[{block}] Some part", branch=f"feature/{block}-some-part",
+                    messages=(f"{block}: change something real",))
+            self.assertEqual(failed(r), [], block)
+        for block in ("B22d", "B21a", "B22A", "B22ab"):
+            r = run(title=f"[{block}] Some part", branch=f"feature/{block}-some-part",
+                    messages=(f"{block}: change something real",))
+            self.assertIn(TitleChecks.TITLE, failed(r), block)
+        # A part's pull request holds only that part's commits, not B22 or another part.
+        for other in ("B22: change something real", "B22a: change something real"):
+            r = run(title="[B22b] Notifications", branch="feature/B22b-notifications",
+                    messages=("B22b: change something real", other))
+            self.assertEqual(failed(r), ["all commits belong to this build block"], other)
+        r = run(title="[B22b] Notifications", branch="feature/B22a-settings",
+                messages=("B22b: change something real",))
+        self.assertIn("PR title and branch name the same build block", failed(r))
+
 
 class TitleChecks(unittest.TestCase):
     TITLE = "PR title has the form [BXX] <name> with a block from B01 to B37"
