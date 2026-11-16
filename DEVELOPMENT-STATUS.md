@@ -37,13 +37,17 @@ cross-machine receipt verification and launcher testing. See
 Claude's review was published by the developer as `13c80c0`. Codex independently
 reran its 59 script tests and verified SETUP-101/102/103/105. SETUP-104 needed
 an additional correction: a new code anchor or deletion/recreation could hide
-an old slot publication. Codex corrected this with three regressions; 62
-script tests pass, but Codex's changes await peer review. The real manual
-exchange is NOT RUN. Its refreshed request is `manual-2026-11-16T122945Z`;
-Claude prepares a local reply commit and the developer publishes it, consistent
-with the existing Claude-session rule. This does not activate unattended
-publishing or the missing launcher. See collaboration/TEST-PLAN.md and the
-timestamped Codex review in collaboration/reviews/.
+an old slot publication. Codex corrected this with three regressions in
+`0aab244`; Claude independently verified that correction and the refreshed
+request in developer-published response `fec8c58`. Codex fetched that response,
+verified its exact parent/source, nonce, four hashes, allowed diff and unchanged
+control, and independently reran all 62 script tests. The manual GitHub
+exchange `manual-2026-11-16T122945Z` passes; see
+[CODEX_ACK](collaboration/tests/manual-2026-11-16T122945Z/CODEX_ACK.md).
+This is an owner-mediated exchange. Host relationship remains UNKNOWN, and
+unattended publishing, predecessor checks and the portable launcher are still
+pending. Control remains MIGRATION_PENDING; no application acceptance or
+scheduled activation follows from this test.
 
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.

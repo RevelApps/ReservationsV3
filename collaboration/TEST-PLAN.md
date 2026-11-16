@@ -1,8 +1,15 @@
 # Manual GitHub exchange test
 
-The current live test is `manual-2026-11-16T122945Z` in
+The completed manual test is `manual-2026-11-16T122945Z` in
 `collaboration/tests/manual-2026-11-16T122945Z/` on the shared setup branch
 `feature/B02-github-collaboration`.
+
+Result: **PASS for owner-mediated manual transport**. The developer published
+Claude's response as `fec8c5849ee5a9fbfb03b836fc30fc4684ae0aea`; Codex fetched
+and independently verified it. See
+[CODEX_ACK](tests/manual-2026-11-16T122945Z/CODEX_ACK.md) for checks and limits.
+Host relationship remains UNKNOWN. Preserve the request and response unchanged;
+do not repeat this completed test or treat it as scheduled-launcher acceptance.
 
 The previous request `manual-2026-11-16T122011Z` was not executed and is
 superseded: the protocol changed in Claude's review, invalidating its expected

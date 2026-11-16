@@ -10,20 +10,21 @@ not a fresh application review or acceptance of older fixes.
 | [x] | SETUP-101 | VERIFIED_DONE | Author CLAUDE, verifier CODEX at 13c80c08957d9a4ff3fa6cbd36415bfcc2c3f549. Identity requirement inspected and negative regression rerun; incoming 59 script tests pass. Scoped helper verification, not launcher approval. |
 | [x] | SETUP-102 | VERIFIED_DONE | Author CLAUDE, verifier CODEX at 13c80c0. Governed control/protocol/prompt changes after the seal are rejected; narrow records allowlist inspected and regressions independently rerun. |
 | [x] | SETUP-103 | VERIFIED_DONE | Author CLAUDE, verifier CODEX at 13c80c0. Control/protocol are in the patch; actual handoff records remain excluded. Moving the old-patch fixture under collaboration/handoffs is correct; assertions preserved. |
-| [ ] | SETUP-104 | IMPLEMENTED_PENDING_REVIEW | Incoming CLAUDE fix at 13c80c0: CHANGES_REQUIRED by CODEX. Two independent regressions proved an old slot could be resealed using a later code anchor or deleted and recreated. CODEX added pre-seal absence, full reachable-history and shallow-checkout guards; 62 script tests now pass. New correction awaits CLAUDE/developer verification. |
+| [x] | SETUP-104 | VERIFIED_DONE | Author CODEX at 0aab244789c49fcdb24665cf5f32bdc5c2b7f4bb; independent verifier CLAUDE in developer-published fec8c5849ee5a9fbfb03b836fc30fc4684ae0aea. Pre-seal absence, full reachable-history and shallow-checkout guards, three regressions and fixture timing accepted. Codex fetched that reply and independently reran 62 script tests. See the manual CODEX_ACK for evidence limits. |
 | [x] | SETUP-105 | VERIFIED_DONE | Author CLAUDE, verifier CODEX at 13c80c0. Missing receipt has an explicit path/ref ValueError; wrong-cycle, missing-slot and uncommitted-draft cases independently pass. |
 | [ ] | SETUP-106 | BLOCKED_AUTOMATIC_PUBLISHING | Claude's session reserves GitHub writes for the developer. For the manual test, Claude prepares a local response commit and the developer publishes it, preserving authorship as with 13c80c0. This unblocks the manual experiment; unattended publishing policy remains unresolved. |
 | [ ] | SETUP-107 | OPEN | Exact predecessor/cycle/role/base validation still needs implementation in the launcher or a separate incoming-context check. PREDECESSOR-CHECK-DESIGN.md proposes trusted inputs, chain validation and acceptance cases; no launcher check is claimed. |
-| [ ] | TRANSFER-002 | PENDING | Developer-published Claude review at 13c80c0 independently checked by Codex: four fixes verified, one follow-up implemented pending peer review. The real manual exchange remains NOT RUN; current request is manual-2026-11-16T122945Z. |
+| [x] | SETUP-108 | VERIFIED_DONE | Author CODEX at 0aab244; verifier CLAUDE in fec8c58. Fresh request manual-2026-11-16T122945Z has matching source hashes; old unexecuted request preserved. Codex independently confirmed all four hashes and immutable request from Git objects. |
+| [x] | TRANSFER-002 | MANUAL_EXCHANGE_VERIFIED | Owner-mediated manual reply fec8c5849ee5a9fbfb03b836fc30fc4684ae0aea verified by CODEX: exact parent/source, nonce, four hashes, allowed scope and unchanged control. See tests/manual-2026-11-16T122945Z/CODEX_ACK.md. Host relationship UNKNOWN; autonomous publishing, real two-host proof and scheduled execution are not accepted by this scoped result. |
 | [ ] | TRANSFER-003 | BLOCKED | Legacy local runner is not portable; do not invoke it for GitHub handoffs. Validate host launching, exact predecessor selection, single-run locks and timeouts before ACTIVE. |
 | [ ] | TRANSFER-004 | BLOCKED | Connector PR creation and branch-file reads return 404 despite successful standard Git publication and fetch. No PR exists from this task. Open the prepared B02 PR in GitHub; the cause of the connector failure is not established. |
 | [ ] | WORKFLOW-003 | BLOCKED | Old review/nightly at 92c581c65f16ac83bc24f949a5559ca742561ba0 has three unintegrated local fix commits. Current main is 23c9d0bbbe6323efcad213a0defe4b7128442fe8. No reset, merge or application cherry-pick was performed. |
 
-Manual test update: SETUP-108 is IMPLEMENTED_PENDING_REVIEW, author CODEX.
-The old request's protocol hash became stale after Claude's changes; its
-actual location is collaboration/tests, with no scheduled ready receipt.
-A fresh immutable request supersedes it. No real test response is recorded
-yet. See TEST-PLAN.md and the timestamped Codex peer review under reviews/.
+Manual test update: the owner published Claude's response as fec8c58 and Codex
+verified it. See [CODEX_ACK](tests/manual-2026-11-16T122945Z/CODEX_ACK.md).
+The superseded unexecuted request and all original response files are retained.
+The completed manual exchange does not activate the nightly workflow;
+MIGRATION_PENDING and the outstanding activation findings above remain.
 
 ## Historical application findings to revalidate
 

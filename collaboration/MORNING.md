@@ -1,10 +1,16 @@
 # Developer morning checklist
 
-2026-11-16 — migration preparation; no new application implementation.
+2026-11-16 — manual GitHub exchange verified; no new application implementation.
 
 - Prepared: portable Codex/Claude instructions, shared control/status,
   timestamped handoff contract and exact Git change receipts.
-- Independently accepted: none in this migration. Claude has not reviewed it.
+- Independently accepted: CODEX verified Claude's SETUP-101/102/103/105 fixes
+  at 13c80c0. CLAUDE verified Codex's SETUP-104 follow-up and SETUP-108 request
+  at 0aab244; its response was published by the developer as fec8c58.
+- Manual test: PASS. Codex fetched fec8c58, checked the exact source, nonce,
+  four hashes and allowed files, and independently reran all 62 script tests.
+  See [CODEX_ACK](tests/manual-2026-11-16T122945Z/CODEX_ACK.md). This proves
+  owner-mediated feedback transport; host relationship remains UNKNOWN.
 - Published: feature/B02-github-collaboration; a real push and subsequent Git
   fetch confirmed the exact commit and Claude prompt. PR creation through the
   connector returns 404, so no PR was created. See MIGRATION for the compare link.
@@ -12,8 +18,10 @@
   not continue as though the remote Claude session could read it.
 - Existing application fixes: preserved on the old review/nightly branch,
   not applied to current main; see WORKFLOW-003 in [STATUS.md](STATUS.md).
-- Next: open the prepared PR, let Claude fetch and inspect the branch, validate
-  the portable launcher, then activate one explicitly scoped block branch.
+- Next: resolve unattended publishing, implement/test exact predecessor
+  validation and the portable launcher, establish designated hosts and obtain
+  actual two-host scheduled evidence. Open the prepared setup PR for human
+  review; activate only after the remaining gates pass, for one scoped block.
 - Main merges, phase approvals and high-risk sign-offs remain developer work.
 
 For future cycles, replace this summary with links to that cycle's exact
