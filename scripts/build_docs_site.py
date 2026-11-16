@@ -33,7 +33,7 @@ VERSION = "v2.0 · 2026-11-11"
 
 # ------------------------------------------------------------------ pages
 
-SKIP_DIRS = {".git", "node_modules", "build", "apps", "packages", "db"}
+SKIP_DIRS = {".git", "node_modules", "build", "apps", "packages", "db", ".collaboration-local"}
 
 
 def page_list():

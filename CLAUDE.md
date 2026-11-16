@@ -2,6 +2,15 @@
 
 Binding for every session in this repository. Version 2.0 (2026-11-11).
 
+**Opted-in mutual review workflow (2026-11-16, DR-76):** read
+`collaboration/START-HERE.md` and `collaboration/PROTOCOL.md` for the owner's
+Codex/Claude exchange. Both agents may fix confirmed defects in the designated
+already-merged block and publish its designated working branch for peer review.
+This scoped transport exception overrides §4.9's owner-only push rule for that
+exchange only. Ordinary block work, human merge/phase gates and all high-risk
+approvals remain unchanged. New code never self-approves. MIGRATION_PENDING
+does not authorize scheduled implementation.
+
 ## 1. Start every session like this
 
 1. Read `DEVELOPMENT-STATUS.md`: the current phase and block, the last result,

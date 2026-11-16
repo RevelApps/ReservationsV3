@@ -21,6 +21,22 @@ material only.
 
 ## Now
 
+### Collaboration transport follow-up (B02, 2026-11-16)
+
+The owner requested that Codex and Claude share instructions, feedback and
+code through GitHub across machines. The isolated setup branch
+`feature/B02-github-collaboration` starts from main `23c9d0b` (PR #28).
+Its `collaboration/` package and DR-76 describe mutual review and scoped direct
+corrections. The initial GitHub write-access failure is resolved: connector
+push=true and Git dry-run push succeeds. No application changes, production approval or new
+block work are included. The old `review/nightly` fixes remain separate and
+unintegrated. Activation remains MIGRATION_PENDING until publication,
+cross-machine receipt verification and launcher testing. See
+`collaboration/MIGRATION.md` for exact evidence and remaining steps.
+
+The older phase/block summary below is preserved; this transport task does
+not infer any missing screenshot, product or phase sign-off from a merge.
+
 | | |
 |---|---|
 | Phase | 3 — Guest flow (starts with block B17) |

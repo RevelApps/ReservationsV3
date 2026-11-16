@@ -152,6 +152,12 @@ the decisions on 2026-11-11.
 
 ---
 
+## 2a. Owner-requested collaboration workflow
+
+| ID | Status | Decision and scope | Next action | Owner | Blocks |
+|---|---|---|---|---|---|
+| DR-76 | RESOLVED | **Owner's workflow instructions, 2026-11-16:** Codex and Claude both review usability and code quality, correct confirmed defects, then submit their actual changes for the other agent's independent review; shared instructions and handoffs belong in GitHub so a session on another machine can read them. Scoped implementation: `collaboration/PROTOCOL.md`, already-merged designated block only, repository-relative paths and exact Git code/report receipts. Agents may commit and push the designated working branch for this exchange, a narrow transport exception to DR-33; ordinary daytime publishing remains with the owner. Existing BXX branch/commit/PR naming is retained, with the transport setup under B02. The implementation author updates canonical docs, DEVELOPMENT-STATUS and the site; the peer owns independent verification. Own edits remain pending peer review; no automatic main push, merge, deployment, new features or phase decisions. Human phase gates and explicit written approval before high-risk merges (migrations, tenant isolation, capacity or money) remain. This records the requested workflow, not acceptance of its implementation or a production approval. | Publish and independently validate the setup and portable launcher before activation; preserve historical local work. | product owner; implementer and peer | B02; designated merged block |
+
 ## 3. Changes to the approved v1.0 requirements
 
 Every change below comes from a decision of 2026-11-11. The v1.0 text is kept

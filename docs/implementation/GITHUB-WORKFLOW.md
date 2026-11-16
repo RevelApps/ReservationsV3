@@ -10,6 +10,15 @@ opens and merges pull requests and configures GitHub (branch protection,
 settings, CODEOWNERS). The rules below describe the repository; the GitHub
 steps in them are carried out by the product owner.
 
+**Scoped exception, DR-76 (owner's mutual workflow request, 2026-11-16):**
+Codex and Claude may commit and push the designated `feature/BXX-*` working
+branch to exchange exact code and sanitized handoffs through GitHub. See
+`collaboration/PROTOCOL.md`. This does not authorize direct main pushes,
+automatic merges, settings changes, new blocks or bypassing human gates.
+Ordinary daytime block publishing remains with the owner. The owner opens
+and approves each application-fix PR under its actual block; no new NIGHTLY
+category or weekly merge policy is introduced.
+
 ## Branches
 
 | Branch | Role |

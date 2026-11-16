@@ -1,0 +1,15 @@
+{
+  "protocolVersion": 3,
+  "status": "MIGRATION_PENDING",
+  "reason": "GitHub publication, cross-machine receipt verification and portable launcher activation are not complete.",
+  "repository": "RevelApps/ReservationsV3",
+  "setupBranch": "feature/B02-github-collaboration",
+  "activeBranch": null,
+  "authorizedBlock": null,
+  "timezone": "Europe/Skopje",
+  "slots": {"22": "CODEX", "00": "CLAUDE", "02": "CODEX", "04": "CLAUDE", "06": "CODEX", "07": "CLAUDE"},
+  "developerActive": false,
+  "designatedHosts": {"CODEX": null, "CLAUDE": null},
+  "completionApprovedBy": null,
+  "completionEvidence": null
+}

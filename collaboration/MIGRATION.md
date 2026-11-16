@@ -1,0 +1,71 @@
+# Migration and activation record
+
+## Verified facts on 2026-11-16
+
+- Repository RevelApps/ReservationsV3 is public. Its code was fetched safely.
+- Setup branch `feature/B02-github-collaboration` starts at current main
+  `23c9d0bbbe6323efcad213a0defe4b7128442fe8` (merge of PR #28).
+- Initially the connector reported `push: false`. Standard Git returned
+  `Permission to RevelApps/ReservationsV3.git denied to GuestitAdmin` (403)
+  during a dry-run push permission check. This is an account authorization
+  blocker, not evidence that GitHub storage is unavailable. After the owner
+  updated access, a fresh check reports `push: true` and the normal Git
+  dry-run push succeeds. No token or permission bypass was used.
+- The old nightly checkout and its three local commits are preserved. Their
+  HEAD is `92c581c65f16ac83bc24f949a5559ca742561ba0`; common starting base is
+  `df3772af21f0f8ba91d8b6e215425eabde85aea8`. Those fixes are not on current
+  main and were not silently combined with newer blocks.
+
+## What belongs in GitHub
+
+This directory replaces the live instructions, prompts, status and morning
+inbox. New reports, sanitized test summaries, exact code commits, patches and
+receipts are versioned here. The helper in `scripts/collaboration_handoff.py`
+is portable Python; it does not need a Mac path or an installed Node binary.
+
+Do not upload authentication files, credential caches, raw agent transcripts,
+machine-specific permission configuration, runtime binaries, node_modules,
+local locks or private customer data. The repository is public. Machine
+configuration belongs in ignored `.collaboration-local/` or the host's secret
+store. GitHub access must be configured independently on each execution host.
+
+The old reviews and raw evidence remain a preserved archive while sanitized
+references are migrated. They are not deleted. Historical findings are
+carried into STATUS with explicit revision and verification limitations.
+Do not call this a complete historical evidence transfer. The three old fix
+commits require separately scoped integration and testing; publishing this
+documentation branch does not deliver those application fixes to the peer.
+
+## Release the prepared package
+
+1. Write access has now been confirmed for the publishing connection. Each
+   other host still needs its own authorized GitHub connection. Do not share
+   tokens in chat.
+2. Inspect and commit this B02 follow-up, run the documented checks, then push
+   `feature/B02-github-collaboration` normally. Open a draft PR titled
+   `[B02] Share Codex and Claude handoffs through GitHub`. The PR author owns
+   DEVELOPMENT-STATUS, the register and the generated documentation site.
+3. On Claude's machine fetch that branch and read START-HERE and CLAUDE_PROMPT.
+   Confirm the exact remote branch and commit. Ask Claude to independently
+   inspect the transport helper and scoped governance changes.
+4. Exercise a synthetic two-checkout handoff: publish a CODEX report and
+   patch, fetch/check it in Claude's checkout, produce a CLAUDE reply and
+   fetch/check it back. Verify wrong cycle, missing/partial receipt, changed
+   code, duplicate slot and concurrent writer handling. Never use a real
+   migration or guest database as a transport test.
+5. Adapt and test the existing host launcher for this protocol. It must
+   acquire its process lock, check GitHub control and actual slot, validate
+   the exact predecessor, invoke the separately authenticated Claude CLI
+   with the repository prompt, enforce 90 minutes at 00/04 and 45 at 07,
+   and publish only a complete inspected result. Do not reuse legacy local
+   receipt or fingerprint rules as if they were Git commit receipts. Keep
+   auth/permissions local, use normal tool escalation, no blanket bypass.
+6. Designate one host per role, an actual merged block and a fresh
+   feature/BXX branch. Reconcile any selected old fixes separately with the
+   developer. Set control to ACTIVE only after the remote round trip and
+   launcher checks succeed. The current null values and MIGRATION_PENDING
+   deliberately prevent an unintended implementation run.
+
+Uploading files does not by itself move scheduled computation to GitHub or
+authenticate Claude on a different machine. Remaining activation work must
+be reported as pending, not hidden behind a successful file upload.

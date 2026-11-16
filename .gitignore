@@ -19,3 +19,6 @@ build/
 test-results/
 playwright-report/
 .vite/
+
+# Host-only collaboration state; never publish credentials, locks or raw logs.
+.collaboration-local/

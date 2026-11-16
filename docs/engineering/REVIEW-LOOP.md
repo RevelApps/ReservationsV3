@@ -53,6 +53,21 @@ Severities: **BLOCKER** (data leak, data loss, cross-tenant access, AI writing
 to the database) · **CRITICAL** (functionally wrong, architecture violated) ·
 **MAJOR** (missing test, weak validation) · **MINOR** · **INFORMATIONAL**.
 
+## Owner-enabled Codex/Claude mutual improvement
+
+On 2026-11-16 the owner requested direct corrections by both agents and shared
+files through GitHub (DR-76). The scoped protocol is
+`collaboration/PROTOCOL.md`, with prompts, exact code SHA/patch receipts and
+peer verdicts under `collaboration/`. For this mode, both agents may implement
+confirmed defects in the designated already-merged block. Both may commit and
+push that designated working branch for the next peer; the developer opens
+and approves the eventual ordinary block PR. Main is never pushed or merged
+by the loop. `BXX:` commits and `[BXX]` PRs remain unchanged; no `[NIGHTLY]`
+validator exception is required. The implementation author updates affected
+canonical docs, DEVELOPMENT-STATUS and the site; the peer records independent
+verification in the handoff and shared STATUS. Three unsuccessful rounds on
+one finding still escalate to a person. All high-risk and phase gates remain.
+
 ## When work stops for a person
 
 Immediately, whatever stage the block is in:

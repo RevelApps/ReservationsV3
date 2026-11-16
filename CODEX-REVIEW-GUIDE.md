@@ -1,5 +1,13 @@
 # CODEX-REVIEW-GUIDE.md — optional automated review
 
+**Owner-enabled mutual improvement mode (2026-11-16, DR-76):** the separate
+`collaboration/PROTOCOL.md` permits Codex and Claude to fix confirmed defects
+within the designated merged block and independently review each other's code.
+For those opted-in turns, use `collaboration/CODEX_PROMPT.md`; the reviewer-only
+role below does not prevent authorized corrections. Each author's edits need
+the other agent's or a human's verification. This does not make automated
+review mandatory for every ordinary PR or replace human approval before merge.
+
 How an automated reviewer (Codex or a similar tool) reviews one build block.
 You work entirely from GitHub: repository, pull request, commits, diff, tests
 and CI.
