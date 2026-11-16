@@ -7,12 +7,14 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import textwrap
 import time
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
@@ -31,7 +33,7 @@ def skopje(day, hour, minute=5):
 
 def control(**changes):
     data = {
-        "status": "MIGRATION_PENDING", "activeBranch": BRANCH, "developerActive": False,
+        "status": "MIGRATION_PENDING", "activeBranch": BRANCH, "authorizedBlock": "B02", "developerActive": False,
         "designatedHosts": {"CODEX": "alex-imac", "CLAUDE": "slobodan-laptop"},
         "trial": {"cycle": CYCLE, "endsAt": "2026-11-17T08:00:00+01:00", "readiness": "READY"},
     }
@@ -388,6 +390,173 @@ class PublicationTest(Repos):
         result = self.turn(skopje(17, 0), command_for=capture)
         self.assertEqual(result["outcome"], "INVALID_INPUT")  # a governed edit after the 22 seal is refused
         self.assertNotIn("text", seen)
+
+
+class CodexRegressionTest(Repos):
+    """Independent reproductions against the launcher published in cea06ae."""
+
+    def test_ready_trial_cannot_override_shared_stop_states(self):
+        for status in ("PAUSED", "COMPLETE", "BLOCKED", "UNKNOWN", None):
+            with self.subTest(status=status), self.assertRaises(launcher.Refused):
+                launcher.authorize(control(status=status), CONFIG, CYCLE, "00", skopje(17, 0), False)
+
+    def test_local_block_cannot_override_shared_scope(self):
+        for block in (None, "B03"):
+            with self.subTest(block=block), self.assertRaises(launcher.Refused):
+                launcher.authorize(control(authorizedBlock=block), CONFIG, CYCLE, "00", skopje(17, 0), False)
+
+    def test_active_cannot_override_trial_expiry_or_cycle(self):
+        for trial in (
+            {**control()["trial"], "endsAt": "2026-11-17T00:00:00+01:00"},
+            {**control()["trial"], "cycle": "2026-11-15"},
+        ):
+            with self.subTest(trial=trial), self.assertRaises(launcher.Refused):
+                launcher.authorize(control(status="ACTIVE", trial=trial), CONFIG, CYCLE, "00", skopje(17, 0), False)
+
+    def test_04_cannot_accept_a_chain_with_no_22_baseline(self):
+        code00 = self.publish("00", self.baseline)
+        self.publish("02", code00)
+        self.assertEqual(self.turn(skopje(17, 4))["outcome"], "SKIPPED_NO_INPUT")
+
+    def test_04_rejects_a_wrong_base_further_back_in_the_chain(self):
+        self.publish("22", self.baseline)
+        code00 = self.publish("00", self.baseline)  # skips the actual 22 code
+        self.publish("02", code00)
+        self.assertEqual(self.turn(skopje(17, 4))["outcome"], "WRONG_BASE")
+
+    def test_04_rejects_rewriting_an_older_report(self):
+        code22 = self.publish("22", self.baseline)
+        folder = self.writer / handoff.directory(CYCLE, "22")
+        report = next(folder.glob("CODEX_*.md"))
+        report.write_text(report.read_text() + "changed after publication\n")
+        code00 = self.publish("00", code22)
+        self.publish("02", code00)
+        self.assertEqual(self.turn(skopje(17, 4))["outcome"], "INVALID_CHAIN")
+
+    def sibling_publication(self):
+        code22 = self.publish("22", self.baseline)
+        published22 = self.head(self.writer)
+        self.git(self.writer, "checkout", "-qb", "sibling", code22)
+        self.publish("00", code22, push=False)
+        # Simulate an external history rewrite in the disposable bare remote.
+        # No production branch or remote is touched by this fixture.
+        self.git(self.writer, "push", "-q", "origin", "HEAD:refs/heads/sibling")
+        self.git(self.remote, "update-ref", f"refs/heads/{BRANCH}", self.head(self.writer))
+        return code22, published22
+
+    def test_incoming_code_must_descend_from_predecessor_publication(self):
+        self.sibling_publication()
+        tip = launcher.sync(self.box, "origin", BRANCH)
+        with self.assertRaises(launcher.Refused) as caught:
+            launcher.incoming(self.box, tip, CYCLE, "02")
+        self.assertEqual(caught.exception.outcome, "MISSING_INPUT")
+
+    def test_outgoing_code_must_descend_from_accepted_input(self):
+        code22, published22 = self.sibling_publication()
+        context = {"cycle": CYCLE, "slot": "00", "baseCommitForThisTurn": code22, "pinnedTip": published22}
+        outcome, _ = launcher.verify_publication(self.box, "origin", BRANCH, context)
+        self.assertEqual(outcome, "PUBLISHED_WRONG_ANCESTRY")
+
+    def test_review_only_prompt_produces_a_preparable_handoff(self):
+        code22 = self.publish("22", self.baseline)
+        tip = launcher.sync(self.box, "origin", BRANCH)
+        context = launcher.incoming(self.box, tip, CYCLE, "00")
+        text = launcher.prompt(self.box, context, self.config)
+        match = re.search(r"for a review-only turn the code commit may equal\s+([0-9a-f]{40})", text)
+        self.assertIsNotNone(match, "Prompt must identify the review-only code commit")
+        folder = handoff.directory(CYCLE, "00")
+        (self.box / folder).mkdir(parents=True)
+        report = folder + "/CLAUDE_2026-11-17_00-12-00_+0100.md"
+        (self.box / report).write_text("\n".join(handoff.HEADINGS) + "\n")
+        handoff.prepare(self.box, CYCLE, "00", code22, match.group(1), report)
+        self.assertEqual((self.box / folder / "changes.patch").read_bytes(), b"")
+        self.git(self.box, "add", "--all")
+        self.git(self.box, "commit", "-qm", "B02: review-only handoff")
+        self.git(self.box, "push", "-q", "origin", f"HEAD:{BRANCH}")
+        self.assertEqual(launcher.verify_publication(self.box, "origin", BRANCH, context)[0],
+                         "PUBLISHED_VERIFIED")
+
+    def test_pause_is_rechecked_immediately_before_agent_start(self):
+        self.publish("22", self.baseline)
+
+        def pause_during_preparation(config, text):
+            (self.box / ".collaboration-local" / "PAUSE").touch()
+            return [sys.executable, "-c", "pass"]
+
+        with mock.patch.object(launcher, "run_child", return_value=("EXITED", 0)) as child:
+            result = self.turn(skopje(17, 0), command_for=pause_during_preparation)
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "PAUSED")
+
+    def test_remote_change_during_preparation_stops_agent_start(self):
+        self.publish("22", self.baseline)
+
+        def move_remote(config, text):
+            self.write_control(control(developerActive=True))
+            self.git(self.writer, "commit", "-qam", "B02: developer resumes")
+            self.git(self.writer, "push", "-q", "origin", f"HEAD:{BRANCH}")
+            return [sys.executable, "-c", "pass"]
+
+        with mock.patch.object(launcher, "run_child", return_value=("EXITED", 0)) as child:
+            result = self.turn(skopje(17, 0), command_for=move_remote)
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "SOURCE_CHANGED")
+
+    def test_preparation_cannot_cross_the_start_window(self):
+        self.publish("22", self.baseline)
+        with mock.patch.object(launcher, "run_child") as child:
+            result = launcher.run_turn(self.box, self.config, skopje(17, 0, 29),
+                                       command_for=lambda config, text: ["unused"],
+                                       clock=lambda: skopje(17, 0, 30))
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "OUTSIDE_WINDOW")
+
+    def test_local_expiry_is_rechecked_after_preparation(self):
+        self.publish("22", self.baseline)
+        self.config["notAfter"] = "2026-11-17T00:10:00+01:00"
+        with mock.patch.object(launcher, "run_child") as child:
+            result = launcher.run_turn(self.box, self.config, skopje(17, 0, 9),
+                                       command_for=lambda config, text: ["unused"],
+                                       clock=lambda: skopje(17, 0, 10))
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "HOST_EXPIRED")
+
+    def test_dirty_checkout_during_preparation_is_preserved_and_stops_start(self):
+        self.publish("22", self.baseline)
+        work = self.box / "developer-work.txt"
+
+        def edit(config, text):
+            work.write_text("preserve this work\n")
+            return ["unused"]
+
+        with mock.patch.object(launcher, "run_child") as child:
+            result = self.turn(skopje(17, 0), command_for=edit)
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "DIRTY_CHECKOUT")
+        self.assertEqual(work.read_text(), "preserve this work\n")
+
+    def test_checkout_move_during_preparation_stops_start(self):
+        self.publish("22", self.baseline)
+
+        def move(config, text):
+            self.git(self.box, "checkout", "-qb", "developer-work")
+            return ["unused"]
+
+        with mock.patch.object(launcher, "run_child") as child:
+            result = self.turn(skopje(17, 0), command_for=move)
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "SOURCE_CHANGED")
+        self.assertEqual(self.git(self.box, "branch", "--show-current"), "developer-work")
+
+    def test_valid_chain_reaches_07_including_review_only_turn(self):
+        base = self.baseline
+        for slot in ("22", "00", "02", "04", "06"):
+            base = self.publish(slot, base, change=slot != "04")
+        result = self.turn(skopje(17, 7))
+        self.assertEqual(result["agent"], "AGENT_OK")
+        self.assertEqual(result["outcome"], "NOT_PUBLISHED")  # fake agent does not publish
+        self.assertEqual([link["slot"] for link in result["context"]["verifiedChain"]],
+                         ["22", "00", "02", "04", "06"])
 
 
 if __name__ == "__main__":

@@ -58,8 +58,18 @@ launcher and exact predecessor check are now implemented by Claude
 (`scripts/collaboration_launcher.py`, 32 tests; IMPLEMENTED_PENDING_REVIEW),
 with laptop evidence in
 [CLAUDE_PREFLIGHT](collaboration/readiness/2026-11-16/CLAUDE_PREFLIGHT.md).
-Control stays MIGRATION_PENDING and trial readiness PENDING until Codex
-independently verifies both.
+Codex independently reviewed published cea06ae: all 94 incoming Python tests
+pass, but additional regressions expose shared authorization bypasses,
+incomplete historical-chain validation, an unusable review-only code anchor,
+and missing immediate pre-launch rechecks. Its corrections (SETUP-109–112)
+pass all 110 Python script tests, including 48 launcher tests. They remain
+IMPLEMENTED_PENDING_REVIEW by Claude. The helper is unchanged. npm verify,
+database/browser checks and actual laptop execution were NOT RUN by Codex;
+this checkout has no node_modules. Documentation checks are recorded with
+the ensuing review. Control remains MIGRATION_PENDING with trial readiness
+PENDING_LAUNCHER_AND_LAPTOP. Claude must independently review the corrections,
+then install/re-pin the accepted launcher and publish refreshed laptop
+evidence. The owner says the laptop has not yet been connected to power.
 
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.

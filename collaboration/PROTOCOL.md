@@ -63,6 +63,16 @@ scheduler implicitly. The Mac-specific runner cannot execute this protocol
 unchanged. Activation requires a tested launcher using these repository paths
 and receipt checks, plus the separately authenticated Claude CLI.
 
+For the owner's bounded 16–17 November trial, `MIGRATION_PENDING` permits a
+scheduled turn only when the matching trial is independently ready and has
+`readiness: READY`, the actual cycle matches, and `endsAt` has not elapsed.
+The shared `authorizedBlock` must match the host configuration. Any other
+non-ACTIVE status stops execution, even if an old trial still says READY.
+An existing trial's limits also apply while status is ACTIVE. Local expiry,
+pause and developer activity remain additional stop conditions. Re-fetch the
+source and recheck time, pause and checkout immediately before agent start;
+this is not a continuous remote interrupt mechanism during a running turn.
+
 ## Inspect, fix, verify
 
 Inspect the incoming diff and actual code at its exact code SHA before editing.
@@ -98,7 +108,10 @@ The latter records the code SHA without trying to hash itself.
 2. In a clean, dedicated checkout inspect that exact incoming code and report.
    Record its verdict, make authorized corrections and run checks. Commit code,
    tests and affected canonical docs using the actual block prefix. For a
-   review-only turn, the code SHA may equal the incoming code SHA.
+   review-only turn, use the current committed HEAD at the validated incoming
+   handoff, not its earlier code SHA. Keep the earlier code SHA as `--base`.
+   Do not rewind past the predecessor's published report; an empty code patch
+   is valid and the current HEAD must remain descended from that publication.
 3. Write a report using `templates/HANDOFF.md`, in
    `collaboration/handoffs/<cycle>/<slot>-<ACTOR>/<ACTOR>_<date>_<time>_<offset>.md`.
    Use actual timestamps and no secrets. Update STATUS, MORNING and the
@@ -111,6 +124,9 @@ The latter records the code SHA without trying to hash itself.
    Rebuild the documentation site. Commit only collaboration metadata and the
    generated index as the handoff commit. Recheck the receipt at HEAD, push
    the designated branch normally, fetch and recheck it at `origin/<branch>`.
+   Immediately before the push, fetch and confirm the remote still equals
+   the pinned input tip. If it moved, preserve work and stop; do not merge,
+   rebase or overwrite the other writer's work.
    Only this successful remote check counts as publication. No success claim
    on a local file, failed push or draft receipt.
 6. The peer fetches that branch and checks the committed receipt before work.

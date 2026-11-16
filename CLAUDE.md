@@ -9,7 +9,8 @@ already-merged block and publish its designated working branch for peer review.
 This scoped transport exception overrides §4.9's owner-only push rule for that
 exchange only. Ordinary block work, human merge/phase gates and all high-risk
 approvals remain unchanged. New code never self-approves. MIGRATION_PENDING
-does not authorize scheduled implementation.
+alone does not authorize scheduled implementation; the owner's bounded trial
+also requires all readiness, cycle, expiry and host checks in the protocol.
 
 ## 1. Start every session like this
 
