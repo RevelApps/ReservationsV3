@@ -82,9 +82,26 @@ export function covering(grants: readonly Grant[], target: ScopeTarget): Grant[]
 }
 
 /**
+ * Writes to a location's reservations (block B22c; decision B8; register
+ * DR-75 a and interpretation 1): an organisation-wide membership makes them
+ * only with `reservation.group_manage` as well; without it HQ only reads.
+ */
+export const RESERVATION_WRITES: ReadonlySet<Permission> = new Set<Permission>([
+  'reservation.create',
+  'reservation.modify',
+  'reservation.cancel',
+  'reservation.overbook',
+  'reservation.service',
+  'table.assign',
+  'table.lock',
+]);
+
+/**
  * - nothing in the organisation (and no platform grant) → out_of_scope (404);
  * - a location outside the user's locations → out_of_scope (it is not theirs to see);
  * - an organisation-level target reached only through location grants → forbidden;
+ * - a reservation write at a location reached only through organisation-wide
+ *   grants without `reservation.group_manage` → forbidden (DR-75 a);
  * - otherwise granted when a covering grant holds the permission, else forbidden.
  */
 export function decideFrom(grants: readonly Grant[], permission: Permission, target: ScopeTarget): AccessDecision {
@@ -92,7 +109,15 @@ export function decideFrom(grants: readonly Grant[], permission: Permission, tar
   if (relevant.length === 0) return 'out_of_scope';
   const applicable = covering(relevant, target);
   if (applicable.length === 0) return target.locationId !== undefined ? 'out_of_scope' : 'forbidden';
-  return applicable.some((grant) => grant.permissions.has(permission)) ? 'granted' : 'forbidden';
+  const holding = applicable.filter((grant) => grant.permissions.has(permission));
+  if (holding.length === 0) return 'forbidden';
+  if (target.locationId === undefined || !RESERVATION_WRITES.has(permission)) return 'granted';
+  // At the location itself, or as Guestit: the permission alone decides.
+  if (holding.some((grant) => isPlatform(grant) || grant.locationId === target.locationId)) return 'granted';
+  // Only through HQ: the organisation-wide grants must also carry group_manage.
+  return applicable.some((grant) => grant.locationId === null && grant.permissions.has('reservation.group_manage'))
+    ? 'granted'
+    : 'forbidden';
 }
 
 /** Which locations of an organisation the user reaches with a permission (perLocation routes). */

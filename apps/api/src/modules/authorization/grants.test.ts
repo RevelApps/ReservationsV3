@@ -50,11 +50,66 @@ describe('decideFrom (401/403/404 semantics, acceptance 1)', () => {
   });
 
   it('an organisation-wide grant covers every location of its organisation and none of another (acceptance 6)', () => {
-    const admin = [grant(ORG, null, ['reservation.create'])];
+    // Block B22c: a reservation write through HQ also needs reservation.group_manage (tested below).
+    const admin = [grant(ORG, null, ['reservation.read', 'reservation.create', 'reservation.group_manage'])];
     for (const locationId of [L1, L2]) {
+      expect(decideFrom(admin, 'reservation.read', { organisationId: ORG, locationId })).toBe('granted');
       expect(decideFrom(admin, 'reservation.create', { organisationId: ORG, locationId })).toBe('granted');
     }
     expect(decideFrom(admin, 'reservation.create', { organisationId: OTHER, locationId: L1 })).toBe('out_of_scope');
+  });
+
+  describe('HQ reservation writes need reservation.group_manage (block B22c; DR-75 a)', () => {
+    const writes = [
+      'reservation.create',
+      'reservation.modify',
+      'reservation.cancel',
+      'reservation.overbook',
+      'reservation.service',
+      'table.assign',
+      'table.lock',
+    ] as const;
+
+    it('an organisation-wide grant without it reads but writes nothing at a location', () => {
+      const hq = [grant(ORG, null, ['reservation.read', 'guest.read', 'settings.modify', ...writes])];
+      const at = { organisationId: ORG, locationId: L1 };
+      expect(decideFrom(hq, 'reservation.read', at)).toBe('granted');
+      expect(decideFrom(hq, 'guest.read', at)).toBe('granted');
+      expect(decideFrom(hq, 'settings.modify', at)).toBe('granted');
+      for (const permission of writes) expect(decideFrom(hq, permission, at), permission).toBe('forbidden');
+    });
+
+    it('with it, every write at every location of the organisation; never another organisation', () => {
+      const hq = [grant(ORG, null, [...writes, 'reservation.group_manage'])];
+      for (const locationId of [L1, L2]) {
+        for (const permission of writes) {
+          expect(decideFrom(hq, permission, { organisationId: ORG, locationId }), permission).toBe('granted');
+        }
+      }
+      expect(decideFrom(hq, 'reservation.create', { organisationId: OTHER, locationId: L1 })).toBe('out_of_scope');
+    });
+
+    it('group_manage alone grants no write; the write permission is still needed', () => {
+      const hq = [grant(ORG, null, ['reservation.group_manage'])];
+      expect(decideFrom(hq, 'reservation.create', { organisationId: ORG, locationId: L1 })).toBe('forbidden');
+    });
+
+    it('a membership at the location, or a platform grant, needs no group_manage', () => {
+      const both = [grant(ORG, L1, ['reservation.create']), grant(ORG, null, ['reservation.read'])];
+      expect(decideFrom(both, 'reservation.create', { organisationId: ORG, locationId: L1 })).toBe('granted');
+      // The location membership covers L1 only; at L2 the HQ grant alone has no write.
+      const hqWithLocal = [grant(ORG, L1, ['reservation.create']), grant(ORG, null, ['reservation.create'])];
+      expect(decideFrom(hqWithLocal, 'reservation.create', { organisationId: ORG, locationId: L2 })).toBe('forbidden');
+      const platform = [grant(null, null, ['reservation.create'])];
+      expect(decideFrom(platform, 'reservation.create', { organisationId: ORG, locationId: L1 })).toBe('granted');
+    });
+
+    it('the standard organisation_admin holds both, so nothing changes for it', () => {
+      const admin = documentedMatrix().get('organisation_admin')!;
+      for (const permission of ['reservation.group_manage', ...writes] as const) {
+        expect(['allowed', 'with_reason'], permission).toContain(admin.get(permission));
+      }
+    });
   });
 
   it('a platform grant covers every organisation; without the permission it is forbidden, not hidden', () => {

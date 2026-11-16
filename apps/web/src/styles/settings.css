@@ -420,3 +420,55 @@ button.phic {
     grid-template-columns: 1fr;
   }
 }
+
+/* Block B22c: the HQ area (register DR-75 c, e, f). */
+.resscreen > .hqscroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hqweek,
+.hqcard {
+  height: auto;
+}
+.hqweek {
+  margin-bottom: 16px;
+  overflow-x: auto;
+}
+.hqweek th[aria-current='date'],
+.hqweek td[aria-current='date'] {
+  background: var(--surface-0);
+}
+.hqweek-day {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-transform: capitalize;
+}
+.hqtotals {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+}
+.hqgrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+}
+@media (max-width: 720px) {
+  .hqgrid {
+    grid-template-columns: 1fr;
+  }
+}
+.hqcard .edtitle.spread {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.hqlist {
+  width: 100%;
+}

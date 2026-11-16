@@ -2,6 +2,9 @@ import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
 import { AssignPage } from '../features/assignments/AssignPage';
 import { FloorPage } from '../features/assignments/FloorPage';
+import { HqLocationsPage } from '../features/hq/HqLocationsPage';
+import { HqOverviewPage } from '../features/hq/HqOverviewPage';
+import { HqSiblingsPage } from '../features/hq/HqSiblingsPage';
 import { AcceptInvitationPage } from '../features/auth/AcceptInvitationPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { PinSwitchPage } from '../features/auth/PinSwitchPage';
@@ -55,6 +58,10 @@ export const routes: RouteObject[] = [
           { path: 'settings', element: <SettingsPage /> },
           { path: 'settings/:section', element: <SettingsPage /> },
           { path: 'account', element: <AccountPage /> },
+          // Block B22c: the HQ area (register DR-75 f); the server decides every read and write.
+          { path: 'hq', element: <HqOverviewPage /> },
+          { path: 'hq/locations', element: <HqLocationsPage /> },
+          { path: 'hq/siblings', element: <HqSiblingsPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

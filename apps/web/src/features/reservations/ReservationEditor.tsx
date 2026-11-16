@@ -1086,6 +1086,7 @@ function History({
                     ? `${fields.map((key) => t(`res.history.field.${key}`, { defaultValue: key })).join(', ')} · `
                     : ''}
                   {who}
+                  {event.actorScope === 'organisation' ? ` · ${t('res.history.viaHq')}` : ''}
                 </span>
               </span>
             </div>

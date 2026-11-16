@@ -118,6 +118,8 @@ const DYNAMIC = [
   ...['queued', 'sent', 'delivered', 'failed', 'skipped'].map((k) => `notify.status.${k}`),
   ...['no_address', 'turned_off', 'sms_unavailable', 'replaced', 'cancelled', 'stale'].map((k) => `notify.skip.${k}`),
   ...['provider_rejected', 'provider_unavailable', 'provider_not_configured'].map((k) => `notify.error.${k}`),
+  // block B22c: the HQ area (register DR-75)
+  ...['LOCATION_SLUG_TAKEN', 'PUBLIC_SLUG_TAKEN', 'STALE_VERSION'].map((k) => `hq.locations.errors.${k}`),
 ];
 
 function sources(dir: string): string[] {

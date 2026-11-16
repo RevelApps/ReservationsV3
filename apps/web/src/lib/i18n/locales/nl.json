@@ -124,7 +124,11 @@
       "assign": "Nog toe te wijzen",
       "assignCount_one": "{{count}} reservering zonder tafel vandaag",
       "assignCount_other": "{{count}} reserveringen zonder tafel vandaag",
-      "floor": "Tafeloverzicht"
+      "floor": "Tafeloverzicht",
+      "hq": "Hoofdkantoor",
+      "hqOverview": "Overzicht",
+      "hqLocations": "Locaties",
+      "hqSiblings": "Andere locaties tonen"
     },
     "location": {
       "label": "Locatie",
@@ -493,7 +497,8 @@
         "noShowFee": "no-showkosten",
         "leftAt": "vertrokken",
         "channel": "kanaal"
-      }
+      },
+      "viaHq": "via het hoofdkantoor"
     },
     "offer": {
       "none": "Geen aanbieding",
@@ -1301,5 +1306,52 @@
     "empty": "Nog geen berichten.",
     "more": "Meer laden",
     "failed": "De berichten konden niet worden geladen."
+  },
+  "hq": {
+    "overview": {
+      "title": "Alle locaties",
+      "sub": "De reserveringen van elke locatie op één dag. Open een reservering om haar in die locatie te behandelen.",
+      "week": "Gasten per locatie deze week",
+      "location": "Locatie",
+      "coversShort_one": "{{count}} gast",
+      "coversShort_other": "{{count}} gasten",
+      "requests_one": "{{count}} aanvraag",
+      "requests_other": "{{count}} aanvragen",
+      "unassigned_one": "{{count}} zonder tafel",
+      "unassigned_other": "{{count}} zonder tafel",
+      "open": "Open locatie",
+      "empty": "Geen reserveringen op deze dag.",
+      "noName": "Zonder naam",
+      "noTable": "Geen tafel",
+      "reservations_one": "{{count}} reservering",
+      "reservations_other": "{{count}} reserveringen",
+      "locations_one": "{{count}} locatie",
+      "locations_other": "{{count}} locaties"
+    },
+    "locations": {
+      "title": "Locaties",
+      "sub": "De restaurants van je organisatie. Een nieuwe locatie begint zonder diensten en tafels; richt die in bij Instellingen.",
+      "new": "Nieuwe locatie",
+      "newMeta": "Tijdzone en publiek adres liggen vast zodra de locatie bestaat.",
+      "editMeta": "Tijdzone en publiek adres liggen vast; reserveringen en publieke links hangen ervan af.",
+      "created": "Locatie {{name}} aangemaakt.",
+      "slug": "Interne naam (slug)",
+      "country": "Land (ISO-code)",
+      "errors": {
+        "LOCATION_SLUG_TAKEN": "Deze interne naam is al in gebruik.",
+        "PUBLIC_SLUG_TAKEN": "Dit publieke adres is al in gebruik.",
+        "STALE_VERSION": "Iemand anders heeft deze locatie intussen gewijzigd. De nieuwste gegevens zijn geladen."
+      }
+    },
+    "siblings": {
+      "title": "Andere locaties tonen",
+      "sub": "Laat gasten op de boekingspagina van een locatie ook je andere locaties zien.",
+      "enabled": "Andere locaties voorstellen",
+      "enabledHint": "Staat standaard aan. Uit: geen enkele boekingspagina toont andere locaties.",
+      "locations": "Welke locaties voorgesteld worden",
+      "shown": "{{name}} voorstellen",
+      "single": "Je organisatie heeft maar één locatie.",
+      "publicNote": "De publieke boekingspagina toont de voorstellen vanaf de nieuwe boekingspagina (blok B37)."
+    }
   }
 }

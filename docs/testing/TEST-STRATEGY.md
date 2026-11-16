@@ -328,6 +328,38 @@ environment runs no worker, so sending is covered by the API tests.
 `E2E_SCREENSHOTS=1` writes the screenshots of block B22b
 (`e2e/screens-b22b.e2e.ts`) to `docs/implementation/screenshots/b22b/`.
 
+**Block B22c — HQ (register DR-75).** API (`apps/api/test/hq/`):
+integration with two locations of one organisation — the organisation
+administrator books at the second location and the audit row carries that
+location and `actor_scope = organisation`, a location manager's action
+`location`, system rows none; a custom HQ role with the reservation
+permissions but without `reservation.group_manage` reads every location but
+gets `403` on create, change and cancel; the day list groups both locations
+by name, shows a cancelled booking without counting it, and its totals add
+up; the week strip counts covers per date; the sibling settings are on by
+default, a hidden location disappears from the other page's suggestions,
+switched off none is shown, a stale version is `409`, an id outside the
+organisation `422`, both changes are audited and the B22a HQ defaults PUT
+keeps the switch. Security: every location role gets `403` on the HQ
+routes; Idempotency-Key and CSRF on the PUT; `401` signed out; strict body
+and the 500-id limit; the list shows a name but never an address or phone
+number. Tenant isolation: another organisation's routes are `404`, its
+locations never appear in the list, settings or public suggestions, and it
+cannot be hidden. Contract: every answer parses and is declared. Migration:
+expand only; existing organisations and locations are switched on, earlier
+audit rows have no scope; down removes the columns and functions and keeps
+the rows. Unit: `decideFrom` (five cases, including the matrix's
+organisation administrator). Web (Vitest): the HQ menu and overview, no
+menu for a location membership, one submit creates a location, the
+sibling PUT body, the permission mirror and "via het hoofdkantoor" in the
+history. E2E (`e2e/hq.e2e.ts`): HQ sees both locations, books at Amersfoort
+from the overview and finds the HQ marker in the history; the new-location
+form gets the real server's `PUBLIC_SLUG_TAKEN` (a successful create would
+change the shared e2e data, and is covered above); sibling links saved and
+restored; a location manager has no HQ menu. `E2E_SCREENSHOTS=1` writes the
+screenshots of block B22c (`e2e/screens-b22c.e2e.ts`) to
+`docs/implementation/screenshots/b22c/`.
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

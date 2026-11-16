@@ -1,5 +1,10 @@
 import {
   type AcceptInvitationRequest,
+  type CreateLocationRequest,
+  HqDay,
+  HqWeek,
+  SiblingLinks,
+  type UpdateSiblingLinksRequest,
   CapacitySettings,
   type CreateOfferRequest,
   type CreatePhaseRequest,
@@ -276,6 +281,17 @@ export const api = {
     apiRequest('GET', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
       schema: Location,
     }),
+  // ---- block B22c: HQ (register DR-75) ----
+  createLocation: (organisationId: string, body: CreateLocationRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', `${org(organisationId)}/locations`, { body, schema: Location, ...keyed }),
+  hqDay: (organisationId: string, businessDate: string) =>
+    apiRequest('GET', `${org(organisationId)}/reservations${query({ businessDate })}`, { schema: HqDay }),
+  hqWeek: (organisationId: string, from: string) =>
+    apiRequest('GET', `${org(organisationId)}/reservations/week${query({ from })}`, { schema: HqWeek }),
+  siblingLinks: (organisationId: string) =>
+    apiRequest('GET', `${org(organisationId)}/sibling-links`, { schema: SiblingLinks }),
+  saveSiblingLinks: (organisationId: string, body: UpdateSiblingLinksRequest) =>
+    apiRequest('PUT', `${org(organisationId)}/sibling-links`, { body, schema: SiblingLinks }),
   updateLocation: (scope: Scope, body: UpdateLocationRequest) =>
     apiRequest('PUT', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
       body,

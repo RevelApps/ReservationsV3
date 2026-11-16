@@ -47,6 +47,14 @@ export function formatBusinessDate(date: string, locale: Locale): string {
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
+/** A business date in a compact header: "ma 28" / "Mon 28" (block B22c week strip). */
+export function formatDayShort(date: string, locale: Locale): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat(TAG[locale], { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+    new Date(Date.UTC(y, m - 1, d)),
+  );
+}
+
 /** A time of day of an instant in the location's zone ("20:30"). */
 export function formatTime(instant: Date | string, locale: Locale, timeZone: string): string {
   return new Intl.DateTimeFormat(TAG[locale], { hour: '2-digit', minute: '2-digit', timeZone }).format(
