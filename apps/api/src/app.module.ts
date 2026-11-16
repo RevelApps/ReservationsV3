@@ -19,6 +19,7 @@ import { IdempotencyModule } from './modules/idempotency/idempotency.module';
 import { PublicBookingModule } from './modules/public-booking/public-booking.module';
 import { WaitlistModule } from './modules/waitlist/waitlist.module';
 import { AssignmentWorkflowModule } from './modules/assignment-workflow/assignment-workflow.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { ServicesModule } from './modules/services/services.module';
 
 @Module({
@@ -44,6 +45,7 @@ import { ServicesModule } from './modules/services/services.module';
     PublicBookingModule,
     WaitlistModule,
     AssignmentWorkflowModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

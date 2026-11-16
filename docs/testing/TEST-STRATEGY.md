@@ -231,6 +231,53 @@ day), a free table starting a reservation, and English at 390 and 1024 px.
 `E2E_SCREENSHOTS=1` writes the screenshots of block B18
 (`e2e/screens-b18.e2e.ts`) to `docs/implementation/screenshots/b18/`.
 
+**Block B22a — settings and configuration inheritance (register DR-72,
+DR-73).** API (`apps/api/test/settings/`): integration — an inherited value
+answers its source and HQ's value, a location override wins, reverting
+returns to HQ, a changed HQ default reaches every location without an
+override (acceptance 1), a location manager cannot change another location
+(acceptance 2), a stale version is refused and every change is audited
+with before and after. Behaviour (acceptance 3): the inherited lead time
+decides online bookings while staff bookings ignore it; the public page shows
+the inherited values, the widget, the deposit and the online offers; the
+widget's required phone; a settings change never moves an existing
+reservation; offers checked on staff and online bookings (days, window,
+party sizes, online only, moving a booking out of its window), an HQ offer
+switched off for one location only, a booked offer archived rather than
+deleted; phases set on a reservation without touching the visit status,
+table or capacity; reservation-attribute renames rewriting the stored names
+and in-use deletes refused. Security: the permission matrix per route (Floor
+Staff and Read Only read phases, attributes and offers; Floor Staff set a
+phase, Read Only cannot; a location manager cannot change HQ's defaults), Idempotency-Key and
+CSRF on every change, and no personal data in the audit. Tenant isolation:
+another organisation's settings, offers, phases and attributes answer `404`,
+cannot be booked or set, and row-level security hides their rows. Migration: settings is the latest migration and
+up turns values equal to the former defaults into "from HQ" and gives every
+location the default phases; down gives a location that follows HQ HQ's
+current value as its own and keeps overrides. Contract: the OpenAPI document lists
+the new routes and schemas. Performance: six settings reads, p95 under
+300 ms. Unit: the offer rules (`offer-rules.test.ts`). The block B15 public
+tests send a phone (the widget asks for one by default; their assertions are
+unchanged).
+
+Web: component tests (`features/settings/settings.test.tsx`) — the gear
+opens the grouped settings menu and leads back; Floor Staff see only what
+they may read, read only; a screen the user may not open answers not found;
+bookability shows HQ's value, an own value is saved as the full set with the
+version and one `Idempotency-Key`, and a stale version reloads with a
+message; a phase in use is not deleted; an HQ offer is switched off for the
+location only; an offer is created as the form says; HQ's defaults are saved
+for the organisation; the reservation editor sets a phase with the version it
+shows. The locale test also checks the runtime keys of the settings screens
+and skips permission names. End-to-end (`e2e/settings.e2e.ts`): HQ changes a
+default, the Utrecht manager sees it from HQ, takes an own value and goes
+back; a manager creates a phase and switches it off; Floor Staff read the
+phases only and do not open the manager's screens. `E2E_SCREENSHOTS=1`
+writes the screenshots of block B22a (`e2e/screens-b22a.e2e.ts`) — every
+settings screen in Dutch and English and the top bar at 390 px with the
+short language codes (register DR-70) — to
+`docs/implementation/screenshots/b22a/`.
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

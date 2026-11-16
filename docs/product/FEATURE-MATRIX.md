@@ -28,29 +28,29 @@ build block. A gap in a column is visible work. Feature descriptions:
 | CAP-001 | Arrival settings, editor | server-side check | Capacity | Service, Reservation | `capacity.modify` (to configure) | `t_dienstid`, `t_ronde13` §4 | B12 |
 | CAP-002 | Zone settings, editor | server-side check | Capacity | Zone, Reservation | `capacity.modify` | `t_capaciteit`, `e2e_capaciteit` | B12 |
 | CAP-003 | Table picker, matrix | server-side check | Capacity, Tables | Table, Reservation | — | `t_capaciteit`, `tregr` | B12 |
-| CAP-004 | Floor & time matrix | `PATCH /locations/:id/zones/:id` | Capacity | Zone | `capacity.modify` | `e2e_overboeken` | B10, B12 |
+| CAP-004 | Floor & time matrix | `PUT /orgs/:o/locations/:l/capacity-settings` | Capacity | Zone | `capacity.modify` | `e2e_overboeken` | B10, B12 |
 | CAP-005 | Arrival settings | `PATCH /services/...` | Capacity | ArrivalWindow | `capacity.modify` | `t_inst` | B12 |
 | CAP-006 | Widget, host stand | `GET /availability[/month]` | Availability | — (derived) | public/`reservation.read` | `e2e_kalender`, `t_widget8` | B12, B14 |
 | CAP-007 | Override prompt | `POST /reservations` (`override`) | Capacity, Audit | AuditEvent | `reservation.overbook` | `t_inst`, `e2e_ronde13` | B12 |
-| SVC-001 | Opening hours | `PUT /services/:id` | Services | Service | `settings.modify` | `e2e_middernacht` | B09, B22 |
+| SVC-001 | Opening hours | `PUT /orgs/:o/locations/:l/services/:id` | Services | Service | `settings.modify` | `e2e_middernacht` | B09, B22 |
 | SVC-002 | Service editor → channels | `PUT /services/:id` | Services | ServiceChannelPolicy | `settings.modify` | `t_ronde13` §1, `e2e_ronde13` | B09, B22 |
 | SVC-003 | Service editor → limit | `PUT /services/:id` | Services, Capacity | Service | `capacity.modify` | `t_ronde13` §4 | B09, B22 |
 | SVC-004 | Availability → exception | `POST /service-exceptions` | Services | ServiceException | `settings.modify` | `t_ronde13` §2 | B09, B22 |
 | SVC-005 | everywhere (derived) | `GET /operational-day` | Services | — (derived) | — | `t_middernacht`, `t_ronde13` §3 | B09, B22 |
 | SVC-006 | Service editor → archive | `PUT /services/:id` | Services | Service | `settings.modify` | `t_ronde13` §7 | B09, B22 |
-| SVC-007 | Stay duration | `PUT /settings/stay` | Services | StayRule | `settings.modify` | `t_inst` | B09, B22 |
-| TABLE-001 | Tables & zones | `CRUD /zones` | Tables | Zone | `settings.modify` | `e2e_capaciteit` | B10, B22 |
-| TABLE-002 | Tables & zones | `CRUD /tables` | Tables | Table | `settings.modify` | `t_ids`, `e2e_capaciteit` | B10, B22 |
+| SVC-007 | Stay duration | `PUT /orgs/:o/locations/:l/service-settings` | Services | LocationServiceSettings | `settings.modify` | `t_inst` | B09, B22 |
+| TABLE-001 | Tables & zones | `CRUD /orgs/:o/locations/:l/zones` | Tables | Zone | `settings.modify` | `e2e_capaciteit` | B10, B22 |
+| TABLE-002 | Tables & zones | `CRUD /orgs/:o/locations/:l/tables` | Tables | Table | `settings.modify` | `t_ids`, `e2e_capaciteit` | B10, B22 |
 | TABLE-003 | Combinations | `CRUD /table-combinations` | Tables | TableCombination | `settings.modify` | `e2e_combinaties` | B10, B22 |
 | TABLE-004 | Editor, assignment panel | `PATCH /reservations/:id` | Tables, Capacity | Reservation | `table.assign` | `e2e_toewijzen` | B18 |
 | TABLE-005 | To be assigned | `GET /reservations?unassigned` | Reservations | Reservation | `table.assign` | `e2e_toewijzen`, `e2e_dienstid` | B18 |
 | TABLE-006 | Floor overview | `GET /floor` | Tables | Zone, Table | `reservation.read` | `acc` | B10, B18 |
 | GUEST-001..004 | Guests | `CRUD /guests` | Guests | Guest, GuestTag | `guest.*` | `t_ids`, `acc` | B08 |
-| SET-001..007 | Settings | `CRUD /settings/*` | Settings | Setting, Offer, Template | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B13, B22, B37 |
+| SET-001..007 | Settings | `GET/PUT /orgs/:o/locations/:l/settings`, `CRUD …/offers`, `…/phases`, `…/tags` | Settings | LocationReservationSettings, LocationWidgetSettings, Offer, ReservationPhase, TagDefinition, Template (B22b) | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B13, B22, B37 |
 | REP-001..003 | Reporting | `GET /reports/*` | Reporting | — (queries) | `report.read` | `t_rap` | B21 |
 | REP-004 | HQ reporting | `GET /reports/*?scope=org` | Reporting | — | `report.read` (org) | new | B21 |
 | AUTH-001..010 | Sign-in with password, PIN switch, step-up, user management | `/auth/*`, `/users/*` | Identity | User, PasswordCredential, StaffPin, TrustedDevice, Membership, Session, OneTimeToken | `user.manage`, `device.trust` | new | B05, B06, B16 |
-| HQ-001..005 | HQ environment | `/organisations/*`, `/locations/*` | Tenancy | Organisation, Location, ConfigOverride | `location.manage` | new | B04, B08, B22 |
+| HQ-001..005 | HQ environment | `/orgs/:o/settings`, `/orgs/:o/offers`, `/orgs/:o/locations/*` | Tenancy | Organisation, Location, OrganisationSettings, OfferLocationOff | `location.manage` | new | B04, B08, B22 |
 | IMPORT-001..010 | Settings → Data Import (IMPORT-010 deferred, decision B15) | `/imports/*` | Imports | ImportJob, ImportRecord | `import.execute` | new | B23, B24, B25 |
 | AUDIT-001..003 | History in editor, audit search | `GET /audit` | Audit | AuditEvent | `audit.read` | `t_audit` | B07, B17 |
 | AIMIG-001..004 | Settings → Data Import | `POST /imports`, `/imports/:id/analyze\|map` | Imports + AI Interpretation | ImportJob, ImportSource, ImportMapping | `import.execute` | new (B23) | B23 |

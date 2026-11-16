@@ -11,6 +11,7 @@ import {
   RestoreReservationRequest,
   type SeatChoice,
   UpdateReservationRequest,
+  PhaseRequest,
   VisitRequest,
 } from '@guestit/contracts';
 import { z } from 'zod';
@@ -89,6 +90,7 @@ export class ReservationsController {
       note: body.note ?? null,
       ...(body.tags ? { tags: body.tags } : {}),
       ...(body.deposit ? { deposit: body.deposit } : {}),
+      ...(body.offerId ? { offerId: body.offerId } : {}),
       ...(body.override ? { override: body.override } : {}),
     };
     return toResult(await this.reservations.create(ctx.scope, input, staff(ctx)));
@@ -180,6 +182,20 @@ export class ReservationsController {
       await this.reservations.setVisit(ctx.scope, idOf(id), body.visitStatus, staff(ctx), { version: body.version }),
     );
   }
+
+  /** The phase label (block B22a; SET-006): never changes the visit status. */
+  @Post(':reservationId/phase')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.service')
+  async phase(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(PhaseRequest)) body: PhaseRequest,
+  ): Promise<ReservationDto> {
+    return toDto(
+      await this.reservations.setPhase(ctx.scope, idOf(id), body.phaseId, staff(ctx), { version: body.version }),
+    );
+  }
 }
 
 function seatOf(seat: SeatChoice): { seatId: string } | { zoneId: string } {
@@ -223,6 +239,8 @@ export function toDto(r: Reservation): ReservationDto {
     note: r.note,
     tags: r.tags,
     reservationTypeId: r.reservationTypeId,
+    offerId: r.offerId,
+    phaseId: r.phaseId,
     deposit: r.deposit,
     noShowAt: r.noShowAt,
     noShowFee: r.noShowFee,

@@ -358,9 +358,13 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   (text array, at most 20); `manage_token_hash` (SHA-256 of the guest's
   128-bit manage token, unique where filled) and `manage_token_expires_at`
   (the planned end of the visit; both null or both set). Guest anonymisation
-  clears the contact and note of the guest's reservations. `offer_id` and
-  `marketing_consent` are not columns: offers arrive with FEAT-007 and consent
-  is a guest consent event.
+  clears the contact and note of the guest's reservations. `marketing_consent`
+  is not a column: consent is a guest consent event.
+- **Added in block B22a (register DR-73):** `offer_id` (the booked offer,
+  checked by the server on every booking that names one; offers are SET-004,
+  not FEAT-007's Booking Experiences) and `phase_id` (a label from the
+  location's phase catalogue; it never changes the visit status). Both
+  nullable, with composite tenant foreign keys.
 
 ### IdempotencyRecord (block B15; register DR-67)
 One stored answer per `(organisation_id, caller, key)`: `caller`
@@ -451,6 +455,57 @@ Block B17 adds the waitlist settings (register DR-68): `waitlist_enabled`
 `waitlist_answer_minutes` (1–120, default 15).
 Block B18 adds `walkins_enabled` (default true; register DR-71 d): off, the
 walk-in routes answer `422` with `walkins/off`. The screen comes in block B22.
+Block B22a (register DR-72 b, DR-73) makes `lead_minutes`, `horizon_days`,
+`online_max_party` and `cancel_hours` nullable: null = from HQ
+(`organisation_settings`), a value = the location's override. It adds the
+deposit settings `deposit_from_party`, `deposit_per_guest` and
+`deposit_currency` (all null or all set; shown to the guest, never charged,
+decision B19).
+
+### OrganisationSettings (block B22a; HQ-003; register DR-72 b)
+One row per organisation, created on HQ's first change (absent = the built-in
+defaults): `lead_minutes` (60), `horizon_days` (90), `online_max_party` (10),
+`cancel_hours` (24), `widget_style` (`classic`, `warm`, `modern`, `fresh`),
+`widget_accent` (hex colour), `widget_headings` (`serif`, `sans`),
+`widget_corners` (8, 12 or 16), `version`, `created_at`, `updated_at`. The
+values every location follows until it sets its own. The application role
+cannot delete it.
+
+### LocationWidgetSettings (block B22a; SET-003)
+One row per location (absent = defaults): the styling `style`, `accent`,
+`headings`, `corners` (each null = from HQ) and the requested fields
+`ask_phone` (default true; a required phone is enforced by the public booking
+API), `ask_occasion`, `ask_note`, `fuller_times_hint`, `show_offers` (default
+true) and `ask_marketing` (default false); `version`, `created_at`,
+`updated_at`.
+
+### Offer / OfferLocationOff (block B22a; SET-004; register DR-73 c)
+`offer`: `id`, `organisation_id`, `location_id` (null = an HQ offer for every
+location), `name`, `description`, `weekdays` (ISO 1–7, empty = every day),
+`from_time`/`to_time` (both null or both set; a window may pass midnight and
+then counts toward the previous day), `min_party`, `max_party`,
+`valid_from`/`valid_to`, `active`, `online` (false = counter only),
+`archived`, `version`, timestamps. An offer that was ever booked is archived,
+not deleted (`409 OFFER_IN_USE`). `offer_location_off` (`organisation_id`,
+`location_id`, `offer_id`, `created_at`): an HQ offer switched off for one
+location; deleting the row switches it back on.
+
+### ReservationPhase (block B22a; SET-006; register DR-73 b)
+`id`, `organisation_id`, `location_id`, `stage` (`before`, `seated`), `icon`
+(one of 14), `name` (unique per location, case-insensitive), `description`,
+`active`, `position`, `version`, timestamps. Labels only. Every location gets
+the prototype's 14 defaults (a trigger on new locations; the migration for
+existing ones). A phase on a reservation cannot be deleted
+(`409 PHASE_IN_USE`); it is switched off.
+
+### TagDefinition (block B22a; SET-006; register DR-73 interpretation 1)
+`id`, `organisation_id`, `location_id`, `kind` (`reservation`, `guest`),
+`name` (unique per location and kind, case-insensitive), `colour`,
+`description`, `active`, `version`, timestamps. The catalogue of reservation
+attributes and guest characteristics; the values stay the names in
+`reservation.tags` and `guest_location_data.tags`. A rename rewrites them in
+the same transaction (reservation version + 1); a name in use cannot be
+deleted (`409 TAG_IN_USE`).
 
 ### CapacityHold (T11; block B12)
 Fields: `id`, `organisation_id`, `location_id`, `business_date`, `service_id`,

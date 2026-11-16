@@ -62,6 +62,27 @@ import {
   WalkInRequest,
 } from '../assignments/assignment.ts';
 import {
+  CreateOfferRequest,
+  CreatePhaseRequest,
+  CreateTagRequest,
+  LocationSettings,
+  Offer,
+  OfferList,
+  OfferStateRequest,
+  OrganisationSettings,
+  Phase,
+  PhaseList,
+  ReorderPhasesRequest,
+  TagDefinition,
+  TagList,
+  TagQuery,
+  UpdateLocationSettingsRequest,
+  UpdateOfferRequest,
+  UpdateOrganisationSettingsRequest,
+  UpdatePhaseRequest,
+  UpdateTagRequest,
+} from '../settings/settings.ts';
+import {
   CancelReservationRequest,
   ConfirmRequestRequest,
   CreateReservationRequest,
@@ -73,6 +94,7 @@ import {
   ReservationResult,
   UpdateReservationRequest,
   VisitRequest,
+  PhaseRequest,
 } from '../reservations/reservation.ts';
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
@@ -298,6 +320,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerPublicBooking(registry);
   registerWaitlist(registry);
   registerAssignments(registry);
+  registerSettings(registry);
   return registry;
 }
 
@@ -1992,4 +2015,304 @@ function registerAssignments(registry: OpenAPIRegistry): void {
       409: err('CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     },
   });
+}
+
+/** Block B22a: settings with inheritance, offers, phases and attribute catalogues (DR-72, DR-73). */
+function registerSettings(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    OrganisationSettings,
+    UpdateOrganisationSettingsRequest,
+    LocationSettings,
+    UpdateLocationSettingsRequest,
+    Offer,
+    OfferList,
+    CreateOfferRequest,
+    UpdateOfferRequest,
+    OfferStateRequest,
+    Phase,
+    PhaseList,
+    CreatePhaseRequest,
+    UpdatePhaseRequest,
+    ReorderPhasesRequest,
+    TagDefinition,
+    TagList,
+    CreateTagRequest,
+    UpdateTagRequest,
+    PhaseRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  for (const name of ['OfferId', 'PhaseId', 'TagId']) {
+    registry.registerComponent('parameters', name, {
+      name: name.charAt(0).toLowerCase() + name.slice(1),
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  const noContent = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const org = '/orgs/{orgId}';
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or item outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+    409: err('STALE_VERSION, OFFER_IN_USE, PHASE_IN_USE, TAG_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const orgChange = (...names: string[]) => params('OrgId', ...names, 'IdempotencyKey', 'CsrfToken');
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  const path = (
+    method: 'get' | 'post' | 'put' | 'delete',
+    url: string,
+    operationId: string,
+    summary: string,
+    parameters: never,
+    request: { name?: string; query?: z.ZodType },
+    responses: Record<number, unknown>,
+  ) =>
+    registry.registerPath({
+      method,
+      path: url,
+      operationId,
+      tags: ['settings'],
+      summary,
+      security,
+      parameters,
+      request: {
+        ...(request.name ? { body: body(request.name) } : {}),
+        ...(request.query ? { query: request.query as never } : {}),
+      },
+      responses: responses as never,
+    });
+
+  path(
+    'get',
+    `${org}/settings`,
+    'getOrganisationSettings',
+    'The organisation’s defaults (HQ) of the inheritable settings (settings.modify in the organisation scope); ' +
+      'version 0 while the built-in defaults apply.',
+    params('OrgId'),
+    {},
+    { 200: withRequestId('The defaults', 'OrganisationSettings'), ...read },
+  );
+  path(
+    'put',
+    `${org}/settings`,
+    'updateOrganisationSettings',
+    'Replace the HQ defaults (settings.modify in the organisation scope; audited settings.update). Locations ' +
+      'without an override follow at once.',
+    orgChange(),
+    { name: 'UpdateOrganisationSettingsRequest' },
+    { 200: withRequestId('Saved', 'OrganisationSettings'), ...write },
+  );
+  path(
+    'get',
+    `${base}/settings`,
+    'getLocationSettings',
+    'The location’s settings (settings.modify): each inheritable value with its source (organisation or ' +
+      'location) and HQ’s value, and the location’s own values.',
+    params('OrgId', 'LocationId'),
+    {},
+    { 200: withRequestId('The settings', 'LocationSettings'), ...read },
+  );
+  path(
+    'put',
+    `${base}/settings`,
+    'updateLocationSettings',
+    'Replace the location’s settings (settings.modify; audited settings.update). An override is a value; null ' +
+      'follows HQ and removes the override.',
+    change(),
+    { name: 'UpdateLocationSettingsRequest' },
+    { 200: withRequestId('Saved', 'LocationSettings'), ...write },
+  );
+
+  path(
+    'get',
+    `${org}/offers`,
+    'listOrganisationOffers',
+    'HQ offers (settings.modify in the organisation scope).',
+    params('OrgId'),
+    {},
+    { 200: withRequestId('The offers', 'OfferList'), ...read },
+  );
+  path(
+    'post',
+    `${org}/offers`,
+    'createOrganisationOffer',
+    'An offer for every location of the organisation (settings.modify in the organisation scope).',
+    orgChange(),
+    { name: 'CreateOfferRequest' },
+    { 201: withRequestId('Created', 'Offer'), ...write },
+  );
+  path(
+    'put',
+    `${org}/offers/{offerId}`,
+    'updateOrganisationOffer',
+    'Change or archive an HQ offer.',
+    orgChange('OfferId'),
+    { name: 'UpdateOfferRequest' },
+    { 200: withRequestId('Saved', 'Offer'), ...write },
+  );
+  path(
+    'delete',
+    `${org}/offers/{offerId}`,
+    'deleteOrganisationOffer',
+    'Delete an HQ offer that no reservation ever used (409 OFFER_IN_USE otherwise: archive it).',
+    orgChange('OfferId'),
+    {},
+    { 204: noContent('Deleted'), ...write },
+  );
+  path(
+    'get',
+    `${base}/offers`,
+    'listLocationOffers',
+    'The offers at the location (reservation.read: the reservation editor offers them): its own and HQ’s, each with enabledHere and usage.',
+    params('OrgId', 'LocationId'),
+    {},
+    { 200: withRequestId('The offers', 'OfferList'), ...read },
+  );
+  path(
+    'post',
+    `${base}/offers`,
+    'createLocationOffer',
+    'An offer of this location only (settings.modify).',
+    change(),
+    { name: 'CreateOfferRequest' },
+    { 201: withRequestId('Created', 'Offer'), ...write },
+  );
+  path(
+    'put',
+    `${base}/offers/{offerId}`,
+    'updateLocationOffer',
+    'Change or archive one of the location’s own offers (an HQ offer is read only here: 404).',
+    change('OfferId'),
+    { name: 'UpdateOfferRequest' },
+    { 200: withRequestId('Saved', 'Offer'), ...write },
+  );
+  path(
+    'delete',
+    `${base}/offers/{offerId}`,
+    'deleteLocationOffer',
+    'Delete one of the location’s own offers that no reservation ever used (409 OFFER_IN_USE otherwise).',
+    change('OfferId'),
+    {},
+    { 204: noContent('Deleted'), ...write },
+  );
+  path(
+    'put',
+    `${base}/offers/{offerId}/state`,
+    'setOfferStateHere',
+    'Switch an HQ offer off for this location, or back on (an explicit override; settings.modify).',
+    change('OfferId'),
+    { name: 'OfferStateRequest' },
+    { 200: withRequestId('Saved', 'Offer'), ...write },
+  );
+
+  path(
+    'get',
+    `${base}/phases`,
+    'listPhases',
+    'The phase catalogue (reservation.read: the screens show phases).',
+    params('OrgId', 'LocationId'),
+    {},
+    { 200: withRequestId('The phases', 'PhaseList'), ...read },
+  );
+  path(
+    'post',
+    `${base}/phases`,
+    'createPhase',
+    'Add a phase (settings.modify).',
+    change(),
+    { name: 'CreatePhaseRequest' },
+    { 201: withRequestId('Created', 'Phase'), ...write },
+  );
+  path(
+    'put',
+    `${base}/phases/order`,
+    'reorderPhases',
+    'Put every phase in a new order (settings.modify).',
+    change(),
+    { name: 'ReorderPhasesRequest' },
+    { 200: withRequestId('The phases', 'PhaseList'), ...write },
+  );
+  path(
+    'put',
+    `${base}/phases/{phaseId}`,
+    'updatePhase',
+    'Change a phase (settings.modify).',
+    change('PhaseId'),
+    { name: 'UpdatePhaseRequest' },
+    { 200: withRequestId('Saved', 'Phase'), ...write },
+  );
+  path(
+    'delete',
+    `${base}/phases/{phaseId}`,
+    'deletePhase',
+    'Delete a phase no reservation carries (409 PHASE_IN_USE otherwise: switch it off).',
+    change('PhaseId'),
+    {},
+    { 204: noContent('Deleted'), ...write },
+  );
+
+  path(
+    'get',
+    `${base}/tags`,
+    'listTags',
+    'One attribute catalogue (reservation attributes or guest characteristics; reservation.read).',
+    params('OrgId', 'LocationId'),
+    { query: TagQuery },
+    { 200: withRequestId('The catalogue', 'TagList'), ...read },
+  );
+  path(
+    'post',
+    `${base}/tags`,
+    'createTag',
+    'Add an attribute (settings.modify).',
+    change(),
+    { name: 'CreateTagRequest' },
+    { 201: withRequestId('Created', 'TagDefinition'), ...write },
+  );
+  path(
+    'put',
+    `${base}/tags/{tagId}`,
+    'updateTag',
+    'Change an attribute (settings.modify); a rename rewrites the name on every reservation or guest of the ' +
+      'location that carries it, in one transaction.',
+    change('TagId'),
+    { name: 'UpdateTagRequest' },
+    { 200: withRequestId('Saved', 'TagDefinition'), ...write },
+  );
+  path(
+    'delete',
+    `${base}/tags/{tagId}`,
+    'deleteTag',
+    'Delete an attribute nothing carries (409 TAG_IN_USE otherwise: switch it off).',
+    change('TagId'),
+    {},
+    { 204: noContent('Deleted'), ...write },
+  );
+
+  path(
+    'post',
+    `${base}/reservations/{reservationId}/phase`,
+    'setReservationPhase',
+    'Set or clear the phase of a live reservation (reservation.service; audited). A label: the visit status ' +
+      'does not change (DR-73 b).',
+    change('ReservationId'),
+    { name: 'PhaseRequest' },
+    { 200: withRequestId('Saved', 'Reservation'), ...write },
+  );
 }

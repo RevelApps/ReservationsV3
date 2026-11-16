@@ -1,0 +1,266 @@
+import { z } from 'zod';
+import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
+
+/**
+ * Settings and configuration inheritance (block B22a; HQ-003, SET-001,
+ * SET-003, SET-004, SET-006, SET-007; registers DR-72, DR-73).
+ *
+ *   GET/PUT /orgs/{orgId}/settings                         HQ defaults (settings.modify, organisation scope)
+ *   GET/PUT /orgs/{orgId}/locations/{locationId}/settings  effective values with their source (settings.modify)
+ *   GET/POST /orgs/{orgId}/offers · PUT/DELETE /orgs/{orgId}/offers/{id}           organisation offers
+ *   GET/POST /…/locations/{locationId}/offers · PUT/DELETE /…/offers/{id}          a location's offers
+ *   PUT /…/locations/{locationId}/offers/{id}/state                                an HQ offer on or off here
+ *   GET/POST /…/phases · PUT/DELETE /…/phases/{id} · PUT /…/phases/order           phase catalogue
+ *   GET/POST /…/tags · PUT/DELETE /…/tags/{id}                                     attribute catalogues
+ *
+ * Inheritance: an inheritable value has an organisation default and an
+ * optional explicit local override; null in an update means "from HQ" and
+ * removes the override (acceptance 1). Never copied values.
+ */
+
+const Money = z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, 'amount: up to two decimals');
+const Currency = z.string().regex(/^[A-Z]{3}$/);
+const Version = z.int().min(0);
+
+export const WidgetStyle = z.enum(['classic', 'warm', 'modern', 'fresh']);
+export const WidgetHeadings = z.enum(['serif', 'sans']);
+export const WidgetCorners = z.union([z.literal(8), z.literal(12), z.literal(16)]);
+export type WidgetStyle = z.infer<typeof WidgetStyle>;
+export type WidgetHeadings = z.infer<typeof WidgetHeadings>;
+export type WidgetCorners = z.infer<typeof WidgetCorners>;
+export const HexColour = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'colour: #RRGGBB');
+
+const LeadMinutes = z.int().min(0).max(10_080);
+const HorizonDays = z.int().min(0).max(730);
+const OnlineMaxParty = z.int().min(1).max(1000);
+const CancelHours = z.int().min(0).max(720);
+
+/** The inheritable values (DR-72 b), as HQ sets them. */
+const InheritableFields = {
+  leadMinutes: LeadMinutes,
+  horizonDays: HorizonDays,
+  onlineMaxParty: OnlineMaxParty,
+  cancelHours: CancelHours,
+  widgetStyle: WidgetStyle,
+  widgetAccent: HexColour,
+  widgetHeadings: WidgetHeadings,
+  widgetCorners: WidgetCorners,
+};
+
+/** The organisation's defaults (HQ); version 0 while the built-in defaults apply. */
+export const OrganisationSettings = z.object({ organisationId: z.uuid(), ...InheritableFields, version: Version });
+export type OrganisationSettings = z.infer<typeof OrganisationSettings>;
+export const UpdateOrganisationSettingsRequest = z.strictObject({ ...InheritableFields, version: Version });
+export type UpdateOrganisationSettingsRequest = z.infer<typeof UpdateOrganisationSettingsRequest>;
+
+/** One inheritable value at a location: the effective value, where it comes from, and HQ's value. */
+const inherited = <T extends z.ZodType>(value: T) =>
+  z.object({ value, source: z.enum(['organisation', 'location']), organisation: value });
+
+export const NoShowFeeSetting = z.strictObject({ perGuest: Money, currency: Currency });
+export const DepositSetting = z.strictObject({
+  fromParty: z.int().min(1).max(1000),
+  perGuest: Money,
+  currency: Currency,
+});
+
+/** The values that are always the location's own (DR-72 b). */
+const LocalFields = {
+  groupRequestsEnabled: z.boolean(),
+  /** Recorded at a no-show, never charged (RES-005); null = off. */
+  noShowFee: NoShowFeeSetting.nullable(),
+  /** Shown to the guest, never charged in V1 (decision B19); null = no deposit. */
+  deposit: DepositSetting.nullable(),
+  waitlistEnabled: z.boolean(),
+  /** Null = not mentioned to the guest. */
+  waitlistQuotedMinutes: z.int().min(1).max(240).nullable(),
+  waitlistAnswerMinutes: z.int().min(1).max(120),
+  walkinsEnabled: z.boolean(),
+  /** The booking widget's requested fields (SET-003). */
+  widgetAskPhone: z.boolean(),
+  widgetAskOccasion: z.boolean(),
+  widgetAskNote: z.boolean(),
+  widgetAskMarketing: z.boolean(),
+  widgetFullerTimesHint: z.boolean(),
+  widgetShowOffers: z.boolean(),
+};
+
+export const LocationSettings = z.object({
+  locationId: z.uuid(),
+  inherited: z.object({
+    leadMinutes: inherited(LeadMinutes),
+    horizonDays: inherited(HorizonDays),
+    onlineMaxParty: inherited(OnlineMaxParty),
+    cancelHours: inherited(CancelHours),
+    widgetStyle: inherited(WidgetStyle),
+    widgetAccent: inherited(HexColour),
+    widgetHeadings: inherited(WidgetHeadings),
+    widgetCorners: inherited(WidgetCorners),
+  }),
+  ...LocalFields,
+  version: Version,
+});
+export type LocationSettings = z.infer<typeof LocationSettings>;
+
+/** The full set: an override is a value, null = from HQ (removes the override). */
+export const UpdateLocationSettingsRequest = z.strictObject({
+  overrides: z.strictObject({
+    leadMinutes: LeadMinutes.nullable(),
+    horizonDays: HorizonDays.nullable(),
+    onlineMaxParty: OnlineMaxParty.nullable(),
+    cancelHours: CancelHours.nullable(),
+    widgetStyle: WidgetStyle.nullable(),
+    widgetAccent: HexColour.nullable(),
+    widgetHeadings: WidgetHeadings.nullable(),
+    widgetCorners: WidgetCorners.nullable(),
+  }),
+  ...LocalFields,
+  version: Version,
+});
+export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;
+
+/* ---------------------------------------------------------------- offers */
+
+const Weekdays = z
+  .array(z.int().min(1).max(7))
+  .max(7)
+  .refine((days) => new Set(days).size === days.length, 'weekdays: each once');
+
+const OfferFields = {
+  name: z.string().trim().min(1).max(100),
+  description: z.string().trim().min(1).max(500),
+  /** ISO weekdays; empty = every day. */
+  weekdays: Weekdays,
+  /** The arrival window, both ends inclusive; may pass midnight (to before from); null = all day. */
+  fromTime: LocalTimeOfDay.nullable(),
+  toTime: LocalTimeOfDay.nullable(),
+  minParty: z.int().min(1).max(1000),
+  /** Null = no maximum. */
+  maxParty: z.int().min(1).max(1000).nullable(),
+  validFrom: LocalDateString.nullable(),
+  validTo: LocalDateString.nullable(),
+  active: z.boolean(),
+  /** Bookable online; staff may always choose an active offer. */
+  online: z.boolean(),
+};
+const offerRules = <
+  T extends z.ZodType<{
+    fromTime: unknown;
+    toTime: unknown;
+    minParty: number;
+    maxParty: number | null;
+    validFrom: string | null;
+    validTo: string | null;
+  }>,
+>(
+  schema: T,
+) =>
+  schema
+    .refine((o) => (o.fromTime === null) === (o.toTime === null), {
+      message: 'give both ends of the arrival window or none',
+      path: ['toTime'],
+    })
+    .refine((o) => o.maxParty === null || o.maxParty >= o.minParty, {
+      message: 'maxParty: at least minParty',
+      path: ['maxParty'],
+    })
+    .refine((o) => o.validFrom === null || o.validTo === null || o.validFrom <= o.validTo, {
+      message: 'validTo: not before validFrom',
+      path: ['validTo'],
+    });
+
+export const CreateOfferRequest = offerRules(z.strictObject(OfferFields));
+export type CreateOfferRequest = z.infer<typeof CreateOfferRequest>;
+export const UpdateOfferRequest = offerRules(
+  z.strictObject({ ...OfferFields, archived: z.boolean(), version: z.int().min(1) }),
+);
+export type UpdateOfferRequest = z.infer<typeof UpdateOfferRequest>;
+
+export const Offer = z.object({
+  id: z.uuid(),
+  /** organisation: set by HQ for every location (read only at a location); location: the location's own. */
+  scope: z.enum(['organisation', 'location']),
+  locationId: z.uuid().nullable(),
+  ...OfferFields,
+  archived: z.boolean(),
+  /** At a location: whether an HQ offer applies here (always true for the location's own). */
+  enabledHere: z.boolean(),
+  /** Live reservations linked to it: from today on, and in total. */
+  usage: z.object({ upcoming: z.int(), total: z.int() }),
+  version: z.int().min(1),
+});
+export type Offer = z.infer<typeof Offer>;
+export const OfferList = z.object({ items: z.array(Offer) });
+export const OfferStateRequest = z.strictObject({ enabled: z.boolean() });
+export type OfferStateRequest = z.infer<typeof OfferStateRequest>;
+
+/* ---------------------------------------------------------------- phases */
+
+export const PhaseStage = z.enum(['before', 'seated']);
+export type PhaseStage = z.infer<typeof PhaseStage>;
+export const PhaseIcon = z.enum([
+  'check',
+  'help',
+  'phoneoff',
+  'keypad',
+  'halfclock',
+  'star',
+  'hourglass',
+  'seatedic',
+  'bowl',
+  'cloche',
+  'icecream',
+  'receipt',
+  'money',
+  'droplet',
+]);
+export type PhaseIcon = z.infer<typeof PhaseIcon>;
+const PhaseFields = {
+  stage: PhaseStage,
+  icon: PhaseIcon,
+  name: z.string().trim().min(1).max(60),
+  description: z.string().trim().min(1).max(300).nullable(),
+  active: z.boolean(),
+};
+export const CreatePhaseRequest = z.strictObject(PhaseFields);
+export type CreatePhaseRequest = z.infer<typeof CreatePhaseRequest>;
+export const UpdatePhaseRequest = z.strictObject({ ...PhaseFields, version: z.int().min(1) });
+export type UpdatePhaseRequest = z.infer<typeof UpdatePhaseRequest>;
+/** Every phase of the location, in the new order (within and across stages). */
+export const ReorderPhasesRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).max(100) });
+export type ReorderPhasesRequest = z.infer<typeof ReorderPhasesRequest>;
+export const Phase = z.object({
+  id: z.uuid(),
+  ...PhaseFields,
+  position: z.int(),
+  usage: z.int(),
+  version: z.int().min(1),
+});
+export type Phase = z.infer<typeof Phase>;
+export const PhaseList = z.object({ items: z.array(Phase) });
+
+/* ------------------------------------------------------------------ tags */
+
+export const TagKind = z.enum(['reservation', 'guest']);
+export type TagKind = z.infer<typeof TagKind>;
+const TagFields = {
+  name: z.string().trim().min(1).max(40),
+  colour: HexColour,
+  description: z.string().trim().min(1).max(200).nullable(),
+  active: z.boolean(),
+};
+export const CreateTagRequest = z.strictObject({ kind: TagKind, ...TagFields });
+export type CreateTagRequest = z.infer<typeof CreateTagRequest>;
+/** A rename rewrites the name on every reservation or guest of the location that carries it. */
+export const UpdateTagRequest = z.strictObject({ ...TagFields, version: z.int().min(1) });
+export type UpdateTagRequest = z.infer<typeof UpdateTagRequest>;
+export const TagQuery = z.strictObject({ kind: TagKind });
+export const TagDefinition = z.object({
+  id: z.uuid(),
+  kind: TagKind,
+  ...TagFields,
+  usage: z.int(),
+  version: z.int().min(1),
+});
+export type TagDefinition = z.infer<typeof TagDefinition>;
+export const TagList = z.object({ items: z.array(TagDefinition) });

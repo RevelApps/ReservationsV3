@@ -25,6 +25,8 @@ import { CapacityService } from '../capacity/capacity.service';
 import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
 import { loadReservation, loadReservationSettings, type Reservation } from '../reservations/reservation-records';
 import { type CreateReservationInput, ReservationsService } from '../reservations/reservations.service';
+import { currentOnlineOffers } from '../settings/offer-records';
+import { loadWidgetSettings } from '../settings/settings-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { ManageScope, PublicScope } from './public-scope';
 
@@ -69,18 +71,37 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         .where('id', '=', scope.locationId)
         .executeTakeFirstOrThrow();
       const settings = await loadReservationSettings(trx, scope.locationId);
+      const today = localDateAt(this.clock.now(), location.timezone);
+      const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
+      const offers = widget.showOffers
+        ? await currentOnlineOffers(trx, scope.organisationId, scope.locationId, today)
+        : [];
       return {
         name: location.name,
         town: location.town,
         phone: location.phone,
         timeZone: location.timezone,
-        today: localDateAt(this.clock.now(), location.timezone),
+        today,
         onlineMaxParty: settings.onlineMaxParty,
         groupRequestsEnabled: settings.groupRequestsEnabled,
         leadMinutes: settings.leadMinutes,
         horizonDays: settings.horizonDays,
         cancelHours: settings.cancelHours,
         languages: ['nl', 'en'],
+        widget,
+        deposit: settings.deposit ? { ...settings.deposit, perGuest: String(Number(settings.deposit.perGuest)) } : null,
+        offers: offers.map((o) => ({
+          id: o.id,
+          name: o.name,
+          description: o.description,
+          weekdays: o.weekdays,
+          fromTime: o.fromTime,
+          toTime: o.toTime,
+          minParty: o.minParty,
+          maxParty: o.maxParty,
+          validFrom: o.validFrom,
+          validTo: o.validTo,
+        })),
       };
     });
   }
@@ -141,9 +162,14 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       language: body.language,
       ...(body.occasion ? { occasion: body.occasion } : {}),
       note: body.note ?? null,
+      ...(body.offerId ? { offerId: body.offerId } : {}),
       manageTokenHash: sha256(token),
     };
     await this.inScope(scope, async (trx) => {
+      // The widget's requested fields (block B22a; SET-003): a required phone, offers only when shown.
+      const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
+      if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
+      if (body.offerId && !widget.showOffers) throw ApiError.validation([{ field: 'offerId', code: 'unknown' }]);
       await this.refuseDuplicate(trx, scope, body);
       if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
       else input.autoSeat = true;

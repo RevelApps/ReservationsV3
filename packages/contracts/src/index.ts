@@ -16,6 +16,7 @@ export * from './reservations/reservation.ts';
 export * from './assignments/assignment.ts';
 export * from './health/health.ts';
 export * from './services/service.ts';
+export * from './settings/settings.ts';
 export * from './tenancy/location.ts';
 export * from './waitlist/waitlist.ts';
 // The OpenAPI registry lives in ./openapi/registry.ts and is used only by the

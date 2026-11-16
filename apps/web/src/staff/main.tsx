@@ -11,6 +11,7 @@ import '../styles/base.css';
 import '../styles/auth.css';
 import '../styles/shell.css';
 import '../styles/reservations.css';
+import '../styles/settings.css';
 
 // Staff entry point (decision DR-30): workspace, HQ and Guestit Admin.
 installGlobalErrorHandlers(new ConsoleErrorReporter('staff'));

@@ -21,6 +21,7 @@ import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/gu
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
 import { addDays } from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
+import { checkOffer } from '../settings/offer-records';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import {
@@ -65,6 +66,8 @@ export interface CreateReservationInput extends CapacityRequest {
   note?: string | null;
   tags?: string[];
   reservationTypeId?: string | null;
+  /** An offer that applies to the booking (block B22a; SET-004): checked in offer-records.ts. */
+  offerId?: string | null;
   deposit?: DepositInput;
   /** The SHA-256 of a new manage-link token (public booking, block B15): valid until the planned end. */
   manageTokenHash?: Buffer;
@@ -116,6 +119,8 @@ export interface UpdateReservationInput {
   note?: string | null;
   tags?: string[];
   reservationTypeId?: string | null;
+  /** An offer, or null to remove it (block B22a). */
+  offerId?: string | null;
   sourceDetail?: string | null;
   deposit?: DepositInput;
 }
@@ -360,6 +365,14 @@ export class ReservationsService extends ScopedRepository {
     if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
     const contact = input.contact ? await this.guests.normalise(trx, scope.organisationId, input.contact) : null;
     const settings = await loadReservationSettings(trx, location);
+    if (input.offerId) {
+      await checkOffer(trx, scope.organisationId, location, input.offerId, {
+        date: input.date,
+        time: input.time,
+        partySize: input.partySize,
+        channel: input.channel === 'online' ? 'online' : 'counter',
+      });
+    }
     const { bookingStatus, groupRequest } = this.statusFor(input, settings);
     let checked: Checked;
     try {
@@ -415,6 +428,7 @@ export class ReservationsService extends ScopedRepository {
         occasion: input.occasion?.trim() ?? null,
         note: input.note?.trim() || null,
         tags: [...new Set(input.tags ?? [])],
+        offer_id: input.offerId ?? null,
         manage_token_hash: input.manageTokenHash ?? null,
         manage_token_expires_at: input.manageTokenHash ? plannedEnd : null,
         ...depositColumns(input.deposit ?? { status: 'none' }),
@@ -501,6 +515,17 @@ export class ReservationsService extends ScopedRepository {
         throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->changed`);
       }
       if (touchesCapacity && before.assignment?.locked) throw assignmentLocked();
+      // The offer is checked when the change gives one, or moves a booking that keeps one (block B22a).
+      const offerId = patch.offerId !== undefined ? patch.offerId : before.offerId;
+      if (offerId && (patch.offerId !== undefined || touchesCapacity)) {
+        const request = this.requestFor(before, patch);
+        await checkOffer(trx, scope.organisationId, location, offerId, {
+          date: request.date,
+          time: request.time,
+          partySize: request.partySize,
+          channel: before.channel === 'online' ? 'online' : 'counter',
+        });
+      }
       if (patch.guestId) await this.checkGuest(trx, scope, patch.guestId);
       const contact =
         patch.contact === undefined || patch.contact === null
@@ -537,6 +562,7 @@ export class ReservationsService extends ScopedRepository {
           ...(patch.language !== undefined ? { language: patch.language } : {}),
           ...(patch.occasion !== undefined ? { occasion: patch.occasion?.trim() ?? null } : {}),
           ...(patch.sourceDetail !== undefined ? { source_detail: patch.sourceDetail } : {}),
+          ...(patch.offerId !== undefined ? { offer_id: patch.offerId } : {}),
           ...(patch.deposit !== undefined ? depositColumns(patch.deposit) : {}),
         }))
         .where('location_id', '=', location)
@@ -838,6 +864,56 @@ export class ReservationsService extends ScopedRepository {
     });
   }
 
+  /**
+   * Sets the reservation's phase, or clears it (block B22a; SET-006; DR-73 b):
+   * a label of the location's active phases. The visit status, the table and
+   * the capacity stay as they are. Version-checked and audited.
+   */
+  async setPhase(
+    scope: TenantContext,
+    id: string,
+    phaseId: string | null,
+    actor: AuditActor,
+    options: { version: number },
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.service');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const before = await this.locked(trx, scope, id, options.version);
+      if (before.bookingStatus === 'cancelled' || before.bookingStatus === 'no_show') {
+        throw ApiError.invalidTransition('phaseId', `${before.bookingStatus}->phase`);
+      }
+      if (phaseId === before.phaseId) return before;
+      if (phaseId !== null) {
+        const phase = await trx
+          .selectFrom('reservation_phase')
+          .select('active')
+          .where('location_id', '=', location)
+          .where('id', '=', phaseId)
+          .executeTakeFirst();
+        if (!phase) throw ApiError.validation([{ field: 'phaseId', code: 'unknown' }]);
+        if (!phase.active) throw ApiError.validation([{ field: 'phaseId', code: 'inactive' }]);
+      }
+      await trx
+        .updateTable('reservation')
+        .set((eb) => ({ phase_id: phaseId, version: eb('version', '+', 1) }))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .execute();
+      const after = (await loadReservation(trx, location, id))!;
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.phase',
+        id,
+        { phaseId: before.phaseId },
+        { phaseId: after.phaseId },
+      );
+      return after;
+    });
+  }
+
   // ---- helpers ----
 
   /**
@@ -1014,6 +1090,8 @@ function snapshot(reservation: Reservation): Record<string, unknown> {
     hasOccasion: reservation.occasion !== null,
     hasNote: reservation.note !== null,
     tags: reservation.tags,
+    offerId: reservation.offerId,
+    phaseId: reservation.phaseId,
     deposit: reservation.deposit,
   };
 }

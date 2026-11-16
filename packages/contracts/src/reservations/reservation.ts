@@ -13,6 +13,7 @@ import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
  *   PATCH /reservations/{reservationId}                        reservation.modify (+ table.assign on a seat change)
  *   POST  /reservations/{reservationId}/cancel                 reservation.cancel
  *   POST  /reservations/{reservationId}/visit                  reservation.service
+ *   POST  /reservations/{reservationId}/phase                  reservation.service (block B22a)
  * Every rule is enforced by the server: the capacity check runs under the
  * capacity lock for every create and every change that touches capacity.
  */
@@ -95,8 +96,8 @@ export const CreateReservationRequest = z.strictObject({
   tags: Tags.optional(),
   /** Reservation types arrive in block B29: only null is accepted until then. */
   reservationTypeId: z.null().optional(),
-  /** Offers arrive with FEAT-007: only null is accepted until then. */
-  offerId: z.null().optional(),
+  /** An offer valid for this booking (block B22a; SET-004): checked by the server; null = none. */
+  offerId: z.uuid().nullable().optional(),
   deposit: DepositRequest.optional(),
   override: OverrideRequest.optional(),
 });
@@ -120,6 +121,8 @@ export const ReservationPatch = z
     tags: Tags,
     sourceDetail: SourceDetail.nullable(),
     reservationTypeId: z.null(),
+    /** Block B22a: an offer valid for the (changed) booking; null removes it. */
+    offerId: z.uuid().nullable(),
     deposit: DepositRequest,
     override: OverrideRequest,
   })
@@ -163,6 +166,10 @@ export type ConfirmRequestRequest = z.infer<typeof ConfirmRequestRequest>;
 /** POST /reservations/{id}/visit — arrived, seated, done; back to an earlier state is allowed (RES-006). */
 export const VisitRequest = z.strictObject({ visitStatus: VisitStatus, version: z.int().min(1).optional() });
 export type VisitRequest = z.infer<typeof VisitRequest>;
+
+/** POST /reservations/{id}/phase (block B22a; reservation.service): a label; never changes the visit status (DR-73 b). */
+export const PhaseRequest = z.strictObject({ phaseId: z.uuid().nullable(), version: z.int().min(1) });
+export type PhaseRequest = z.infer<typeof PhaseRequest>;
 
 const MAX_RANGE_DAYS = 14;
 const daysBetween = (from: string, to: string) =>
@@ -249,6 +256,9 @@ export const Reservation = z.object({
   note: z.string().nullable(),
   tags: z.array(z.string()),
   reservationTypeId: z.uuid().nullable(),
+  /** Block B22a: the offer booked (SET-004) and the phase staff set (SET-006; a label, DR-73 b). */
+  offerId: z.uuid().nullable(),
+  phaseId: z.uuid().nullable(),
   deposit: z.object({
     status: z.enum(['none', 'required', 'waived']),
     amount: z.string().nullable(),

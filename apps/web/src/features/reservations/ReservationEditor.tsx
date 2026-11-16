@@ -20,6 +20,7 @@ import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { BOOKING_PILL, describeProblem, type Problem } from './labels';
 import { useFeasible } from '../assignments/queries';
+import { useOffers, usePhases } from '../settings/queries';
 import {
   isLive,
   isNextDay,
@@ -82,6 +83,8 @@ interface Form {
   occasion: string;
   note: string;
   tags: string;
+  /** Block B22a: the offer booked ('' = none). */
+  offerId: string;
 }
 
 const seatKey = (choice: SeatChoice) => `${choice.type}:${choice.id}`;
@@ -115,6 +118,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
       occasion: r.occasion ?? '',
       note: r.note ?? '',
       tags: r.tags.join(', '),
+      offerId: r.offerId ?? '',
     };
   }
   const zone = [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder)[0];
@@ -134,6 +138,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
     occasion: '',
     note: '',
     tags: '',
+    offerId: '',
   };
 }
 
@@ -289,6 +294,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       occasion: form.occasion.trim() || null,
       note: form.note.trim() || null,
       tags: tagList(form.tags),
+      ...(form.offerId ? { offerId: form.offerId } : {}),
       ...extra,
     };
   };
@@ -311,6 +317,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (form.occasion !== baseline.occasion) patch.occasion = form.occasion.trim() || null;
     if (form.note !== baseline.note) patch.note = form.note.trim() || null;
     if (form.tags !== baseline.tags) patch.tags = tagList(form.tags);
+    if (form.offerId !== baseline.offerId) patch.offerId = form.offerId || null;
     return { version: r.version, patch: { ...patch, ...extra } };
   };
 
@@ -393,6 +400,20 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   };
 
   const history = useHistory(reservation, tab === 'history' && can('audit.read'));
+  // Block B22a: the offers the counter may book (the server checks day, time and party) and the phases.
+  const offerQuery = useOffers(editable);
+  const offers = (offerQuery.data?.items ?? []).filter(
+    (o) => (o.enabledHere && o.active && !o.archived) || o.id === form.offerId,
+  );
+  const phaseQuery = usePhases();
+  const phases = phaseQuery.data?.items ?? [];
+  const phase = useMutation({
+    mutationFn: ({ r, phaseId }: { r: Reservation; phaseId: string | null }) =>
+      api.setPhase(scope, r.id, { phaseId, version: r.version }),
+    onSettled: refresh,
+    onError: onCommandError,
+    onSuccess: () => toast.show(t('res.phase.done')),
+  });
 
   // ---- rendering ----
 
@@ -483,6 +504,15 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                   {t('assignment.provisional')}
                 </span>
               ) : null}
+              {r.phaseId ? (
+                <span className="pill vio">{phases.find((p) => p.id === r.phaseId)?.name ?? ''}</span>
+              ) : null}
+              {r.offerId ? (
+                <span className="pill neu">
+                  <Icon name="gift" />{' '}
+                  {offerQuery.data?.items.find((o) => o.id === r.offerId)?.name ?? t('res.offer.booked')}
+                </span>
+              ) : null}
               {r.occasion ? <span className="pill neu">{r.occasion}</span> : null}
               {r.guest?.phone ? <span className="pill neu">{r.guest.phone}</span> : null}
               {r.noShowFee ? (
@@ -514,6 +544,24 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               >
                 <Icon name="undo" /> {t('res.visitAction.back')}
               </button>
+            ) : null}
+            {live && can('reservation.service') && phases.some((p) => p.active) ? (
+              <select
+                className="selin phasesel"
+                aria-label={t('res.phase.label')}
+                value={r.phaseId ?? ''}
+                disabled={phase.isPending}
+                onChange={(e) => phase.mutate({ r, phaseId: e.target.value || null })}
+              >
+                <option value="">{t('res.phase.none')}</option>
+                {phases
+                  .filter((p) => p.active || p.id === r.phaseId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {t(`settings.phases.stages.${p.stage}`)} · {p.name}
+                    </option>
+                  ))}
+              </select>
             ) : null}
             {menuItems.length ? (
               <Menu label={t('res.editor.more')} triggerClassName="icbtn" trigger={<Icon name="dots" />}>
@@ -861,6 +909,20 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             <div className="edsec">
               <h3>{t('res.editor.section.details')}</h3>
               <p className="sub">{t('res.editor.section.detailsSub')}</p>
+              {offers.length ? (
+                <div className="field">
+                  <label htmlFor={`${id}-offer`}>{t('res.field.offer')}</label>
+                  <select id={`${id}-offer`} value={form.offerId} onChange={(e) => set('offerId', e.target.value)}>
+                    <option value="">{t('res.offer.none')}</option>
+                    {offers.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="hint">{t('res.offer.hint')}</span>
+                </div>
+              ) : null}
               <div className="field">
                 <label htmlFor={`${id}-occasion`}>{t('res.field.occasion')}</label>
                 <input

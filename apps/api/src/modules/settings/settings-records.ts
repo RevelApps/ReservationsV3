@@ -1,0 +1,129 @@
+import type { Transaction } from 'kysely';
+import type { DB } from '../../database/db.generated';
+
+/**
+ * Configuration inheritance (block B22a; HQ-003; registers DR-72 b, DR-73
+ * interpretation 2): organisation default → location override → effective
+ * value. The one place that resolves an inheritable value; every reader (the
+ * reservation domain, availability, the public booking page, the settings
+ * routes) goes through it. A location override is an explicit value in its
+ * own row; null there means "from HQ". Never copied values.
+ */
+
+export interface OrganisationDefaults {
+  leadMinutes: number;
+  horizonDays: number;
+  onlineMaxParty: number;
+  cancelHours: number;
+  widgetStyle: 'classic' | 'warm' | 'modern' | 'fresh';
+  widgetAccent: string;
+  widgetHeadings: 'serif' | 'sans';
+  widgetCorners: 8 | 12 | 16;
+  /** 0 while no row exists (the built-in defaults apply). */
+  version: number;
+}
+
+/** The built-in defaults: the prototype's values (rules, widget), as the migration's column defaults. */
+export const BUILT_IN_DEFAULTS: OrganisationDefaults = {
+  leadMinutes: 60,
+  horizonDays: 90,
+  onlineMaxParty: 10,
+  cancelHours: 24,
+  widgetStyle: 'classic',
+  widgetAccent: '#7D7B57',
+  widgetHeadings: 'serif',
+  widgetCorners: 12,
+  version: 0,
+};
+
+export async function loadOrganisationDefaults(
+  trx: Transaction<DB>,
+  organisationId: string,
+): Promise<OrganisationDefaults> {
+  const row = await trx
+    .selectFrom('organisation_settings')
+    .selectAll()
+    .where('organisation_id', '=', organisationId)
+    .executeTakeFirst();
+  if (!row) return BUILT_IN_DEFAULTS;
+  return {
+    leadMinutes: row.lead_minutes,
+    horizonDays: row.horizon_days,
+    onlineMaxParty: row.online_max_party,
+    cancelHours: row.cancel_hours,
+    widgetStyle: row.widget_style as OrganisationDefaults['widgetStyle'],
+    widgetAccent: row.widget_accent,
+    widgetHeadings: row.widget_headings as OrganisationDefaults['widgetHeadings'],
+    widgetCorners: row.widget_corners as OrganisationDefaults['widgetCorners'],
+    version: row.version,
+  };
+}
+
+/** One inheritable value: the local override wins; otherwise HQ's. */
+export function resolve<T>(
+  local: T | null | undefined,
+  organisation: T,
+): { value: T; source: 'organisation' | 'location'; organisation: T } {
+  return local === null || local === undefined
+    ? { value: organisation, source: 'organisation', organisation }
+    : { value: local, source: 'location', organisation };
+}
+
+export interface WidgetSettings {
+  style: OrganisationDefaults['widgetStyle'];
+  accent: string;
+  headings: OrganisationDefaults['widgetHeadings'];
+  corners: OrganisationDefaults['widgetCorners'];
+  askPhone: boolean;
+  askOccasion: boolean;
+  askNote: boolean;
+  askMarketing: boolean;
+  fullerTimesHint: boolean;
+  showOffers: boolean;
+}
+
+/** The location's own widget row (null styling = from HQ); the defaults when it has none yet. */
+export async function loadWidgetRow(trx: Transaction<DB>, locationId: string) {
+  const row = await trx
+    .selectFrom('location_widget_settings')
+    .selectAll()
+    .where('location_id', '=', locationId)
+    .executeTakeFirst();
+  return {
+    style: (row?.style ?? null) as OrganisationDefaults['widgetStyle'] | null,
+    accent: row?.accent ?? null,
+    headings: (row?.headings ?? null) as OrganisationDefaults['widgetHeadings'] | null,
+    corners: (row?.corners ?? null) as OrganisationDefaults['widgetCorners'] | null,
+    askPhone: row?.ask_phone ?? true,
+    askOccasion: row?.ask_occasion ?? true,
+    askNote: row?.ask_note ?? true,
+    askMarketing: row?.ask_marketing ?? false,
+    fullerTimesHint: row?.fuller_times_hint ?? true,
+    showOffers: row?.show_offers ?? true,
+    version: row?.version ?? 0,
+  };
+}
+
+/** The effective widget of a location (the public booking page; block B37). */
+export async function loadWidgetSettings(
+  trx: Transaction<DB>,
+  organisationId: string,
+  locationId: string,
+): Promise<WidgetSettings> {
+  const [defaults, row] = await Promise.all([
+    loadOrganisationDefaults(trx, organisationId),
+    loadWidgetRow(trx, locationId),
+  ]);
+  return {
+    style: resolve(row.style, defaults.widgetStyle).value,
+    accent: resolve(row.accent, defaults.widgetAccent).value,
+    headings: resolve(row.headings, defaults.widgetHeadings).value,
+    corners: resolve(row.corners, defaults.widgetCorners).value,
+    askPhone: row.askPhone,
+    askOccasion: row.askOccasion,
+    askNote: row.askNote,
+    askMarketing: row.askMarketing,
+    fullerTimesHint: row.fullerTimesHint,
+    showOffers: row.showOffers,
+  };
+}

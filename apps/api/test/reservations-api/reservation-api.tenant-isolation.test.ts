@@ -81,7 +81,7 @@ describe('reservations across tenants', () => {
         time: '19:00',
         partySize: 2,
         language: 'nl',
-        guest: { name: 'B', email: 'b@example.nl' },
+        guest: { name: 'B', email: 'b@example.nl', phone: '+31 6 1234 5678' },
       });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect((await a.admin.send('get', a.path('/reservations?businessDate=2026-09-25'))).body.items).toEqual([]);

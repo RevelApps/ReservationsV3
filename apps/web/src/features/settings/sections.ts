@@ -1,0 +1,72 @@
+import type { PermissionKey } from '@guestit/contracts';
+import type { IconName } from '../../ui/Icon';
+
+/**
+ * The settings menu (block B22a; the prototype's SETNAV, register DR-73 a):
+ * only the screens of documented settings, grouped as in the prototype. Each
+ * screen names the permission that opens it; a screen the user may read but
+ * not change shows read only (DR-73 d 3). Reservation types, Booking
+ * Experiences, menus, e-mails, reviews, staff and integrations arrive in
+ * later blocks (B29, B32, B22b, B27, B34) and are not listed.
+ */
+export type SectionKey =
+  | 'general'
+  | 'hours'
+  | 'avail'
+  | 'zones'
+  | 'stay'
+  | 'arrival'
+  | 'rules'
+  | 'gtags'
+  | 'rtags'
+  | 'phases'
+  | 'offers'
+  | 'widget'
+  | 'hq';
+
+export interface Section {
+  key: SectionKey;
+  icon: IconName;
+  /** Opens the screen (read). */
+  read: PermissionKey;
+  /** Changes on the screen; without it the screen is read only. */
+  write: PermissionKey;
+}
+
+export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
+  {
+    group: 'restaurant',
+    sections: [
+      { key: 'general', icon: 'gear', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'hours', icon: 'clock', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'avail', icon: 'cal', read: 'settings.modify', write: 'settings.modify' },
+    ],
+  },
+  {
+    group: 'capacity',
+    sections: [
+      { key: 'zones', icon: 'seat', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'stay', icon: 'hourglass', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'arrival', icon: 'hourglass', read: 'capacity.modify', write: 'capacity.modify' },
+      { key: 'rules', icon: 'sliders', read: 'capacity.modify', write: 'capacity.modify' },
+    ],
+  },
+  {
+    group: 'guest',
+    sections: [
+      { key: 'gtags', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
+      { key: 'rtags', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
+      { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
+      { key: 'offers', icon: 'pct', read: 'settings.modify', write: 'settings.modify' },
+    ],
+  },
+  {
+    group: 'communication',
+    sections: [{ key: 'widget', icon: 'monitor', read: 'settings.modify', write: 'settings.modify' }],
+  },
+];
+
+/** HQ's defaults: only for an organisation (or platform) membership with settings.modify. */
+export const HQ_SECTION: Section = { key: 'hq', icon: 'users', read: 'settings.modify', write: 'settings.modify' };
+
+export const ALL_SECTIONS: Section[] = [...SETTINGS_GROUPS.flatMap((g) => g.sections), HQ_SECTION];
