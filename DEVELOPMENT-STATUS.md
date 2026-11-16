@@ -71,9 +71,12 @@ this checkout has no node_modules. Documentation validation: 73 PASS,
 [Codex review](collaboration/reviews/CODEX_2026-11-16_15-31-15_+0100.md) and
 [English next prompt](collaboration/reviews/CLAUDE_NEXT_2026-11-16.txt).
 Control remains MIGRATION_PENDING with trial readiness
-PENDING_LAUNCHER_AND_LAPTOP. Claude must independently review the corrections,
-then install/re-pin the accepted launcher and publish refreshed laptop
-evidence. The owner says the laptop has not yet been connected to power.
+PENDING_LAUNCHER_AND_LAPTOP. Claude accepted SETUP-109–112, installed the
+corrected launcher on the laptop and re-pinned its hash; at 18:05 the laptop
+was on AC power with the lid open
+([Claude review](collaboration/reviews/CLAUDE_2026-11-16_18-05-57_+0100.md),
+[preflight update](collaboration/readiness/2026-11-16/CLAUDE_PREFLIGHT_UPDATE.md)).
+Codex's final readiness assessment is pending.
 
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.

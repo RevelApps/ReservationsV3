@@ -6,8 +6,10 @@ Tonight's trial is being prepared for 16–17 November: Codex on Alex's iMac,
 Claude on Slobodan's laptop. See [trial plan](TRIAL-2026-11-16.md). This is
 a plan, not an executed night. Codex reviewed cea06ae, reproduced launcher
 defects and corrected SETUP-109–112. All 110 Python tests pass, including
-48 launcher tests. The corrections await Claude's independent verdict and
-laptop installation/re-pin. Laptop power is not yet confirmed. Control
+48 launcher tests. Claude accepted all four corrections, installed them on the
+laptop and re-pinned the launcher hash. At 18:05 the laptop was on AC power
+with the lid open ([update](readiness/2026-11-16/CLAUDE_PREFLIGHT_UPDATE.md)).
+Codex's final readiness assessment is pending. Control
 remains MIGRATION_PENDING; no scheduled receipt or trial success is claimed.
 See [the Codex review](reviews/CODEX_2026-11-16_15-31-15_+0100.md) and
 [Claude's next instructions](reviews/CLAUDE_NEXT_2026-11-16.txt). The correction
@@ -30,10 +32,8 @@ not independently accepted by Codex.
   not continue as though the remote Claude session could read it.
 - Existing application fixes: preserved on the old review/nightly branch,
   not applied to current main; see WORKFLOW-003 in [STATUS.md](STATUS.md).
-- Next: Claude reviews Codex's launcher corrections, then installs and pins
-  the accepted version, refreshes unattended execution/publication evidence
-  and confirms laptop readiness. Codex checks those results before the 22
-  baseline. Obtain actual two-host scheduled evidence; tests alone do not
+- Next: Codex makes the final readiness assessment of the Claude review and
+  preflight update before the 22 baseline, and sets READY only if it accepts. Obtain actual two-host scheduled evidence; tests alone do not
   prove the night ran. Open the prepared setup PR for human
   review; activate only after the remaining gates pass, for one scoped block.
 - Main merges, phase approvals and high-risk sign-offs remain developer work.
