@@ -9,7 +9,7 @@ trial readiness READY. The whole night has not yet run.
 | Slot | Actual evidence / current state |
 |---|---|
 | 22 CODEX | Actual start 22:01:51; incoming 0a35ade reviewed. Code cdfb8f15de96161f0d0d9ea2018dacbd277b2717 sealed; report and receipt accompany this handoff commit. Remote check is required before use. |
-| 00 CLAUDE | Not yet due; existing laptop job is scheduled at 00:02. No execution claim. |
+| 00 CLAUDE | Started by the laptop launcher; first session command at 00:02:16. Validated the 22 receipt, accepted SETUP-113/114 (VERIFIED_DONE), reran 113 tests OK and docs 73/0/1. Code 3b6771a (DEVELOPMENT-STATUS only, SETUP-115 pending Codex). Red-before rerun of the old validator NOT RUN (permission refused). Published only if the remote 00 receipt check passes — see [00 report](handoffs/2026-11-16/00-CLAUDE/CLAUDE_2026-11-17_00-04-11_+0100.md). |
 | 02 CODEX | Not yet due; requires the same-cycle completed 00 handoff. |
 | 04 CLAUDE | Not yet due; requires the same-cycle completed 02 handoff. |
 | 06 CODEX | Not yet due; requires the same-cycle completed 04 handoff. |
