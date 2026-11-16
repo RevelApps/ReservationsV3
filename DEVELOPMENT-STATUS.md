@@ -56,7 +56,8 @@ host roles are recorded in control; MIGRATION_PENDING remains. See
 [laptop instructions](collaboration/CLAUDE_TRIAL_SETUP.md). The portable
 launcher and exact predecessor check are now implemented by Claude
 (`scripts/collaboration_launcher.py`, 32 tests; IMPLEMENTED_PENDING_REVIEW),
-with laptop evidence to follow in a separate readiness commit.
+with laptop evidence in
+[CLAUDE_PREFLIGHT](collaboration/readiness/2026-11-16/CLAUDE_PREFLIGHT.md).
 Control stays MIGRATION_PENDING and trial readiness PENDING until Codex
 independently verifies both.
 
