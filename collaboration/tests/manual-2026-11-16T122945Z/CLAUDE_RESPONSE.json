@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "testId": "manual-2026-11-16T122945Z",
+  "actor": "CLAUDE",
+  "respondedAt": "2026-11-16T12:41:06Z",
+  "sourceBranch": "feature/B02-github-collaboration",
+  "sourceCommit": "0aab244789c49fcdb24665cf5f32bdc5c2b7f4bb",
+  "nonceReadFromRequest": "B2FDBAB8-5518-4715-A6DB-B7AC4C9FA4ED",
+  "observedSha256": {
+    "collaboration/CLAUDE_PROMPT.md": "cff10dfce5a02c76e2434cbfeb82d4b7d7c069ab921d4b42739451750a4cf5cf",
+    "collaboration/PROTOCOL.md": "6d7cdcc83d10fc70f2507f19f56dec01ca65eeb742d8c15b929f64ba3308f1ac",
+    "scripts/collaboration_handoff.py": "be5cba74c6eb37dc7161f6d3bde60d9183e225f4c05f702808c68c7c919263d6",
+    "scripts/tests/test_collaboration_handoff.py": "fb4333b6d0c58c9f7b4c8629376cd2084b8a040299965c7b0c842c5aff6d7d1e"
+  },
+  "hashMethod": "SHA-256 of the Git blob content at sourceCommit (git show <commit>:<path>); the clean working tree gave identical values. All four equal expectedSha256.",
+  "verification": {
+    "command": "python3 -m unittest discover -s scripts/tests -p test_collaboration_handoff.py -v",
+    "exitCode": 0,
+    "ran": 23,
+    "passed": 23,
+    "failed": 0,
+    "skipped": 0,
+    "additional": "python3 -m unittest discover -s scripts/tests: 62 ran, OK; python3 scripts/validate_docs.py after this response: see report",
+    "environment": "Python 3.13.5, git 2.49.0, macOS",
+    "limitation": "Script tests use temporary local Git repositories; no application, PostgreSQL, browser or launcher checks were in scope or run."
+  },
+  "peerVerdicts": [
+    {
+      "id": "SETUP-104 follow-up",
+      "changeAuthor": "CODEX",
+      "reviewedCommit": "0aab244789c49fcdb24665cf5f32bdc5c2b7f4bb",
+      "verifier": "CLAUDE",
+      "verdict": "VERIFIED",
+      "evidence": "Code-anchor guard (slot must not exist at codeCommit), full reachable path history (--full-history from the handoff revision) and the shallow-repository refusal inspected; the three new regressions pass. Extra probes (scratch scripts, not committed): a records-only merge after publication stays VALID; the next slot on the same branch and an older slot checked at its own handoff commit stay VALID; the same slot published on two diverged branches and then merged is rejected ('rewritten or published more than once')."
+    },
+    {
+      "id": "SETUP-104 fixture timing",
+      "changeAuthor": "CODEX",
+      "reviewedCommit": "0aab244789c49fcdb24665cf5f32bdc5c2b7f4bb",
+      "verifier": "CLAUDE",
+      "verdict": "VERIFIED",
+      "evidence": "The two positive tests committed the draft report inside the code commit; under the new code-anchor guard that is correctly a pre-existing slot. Writing the report after the code commit matches the two-commit protocol; the patch assertions are unchanged."
+    },
+    {
+      "id": "SETUP-108",
+      "changeAuthor": "CODEX",
+      "reviewedCommit": "0aab244789c49fcdb24665cf5f32bdc5c2b7f4bb",
+      "verifier": "CLAUDE",
+      "verdict": "VERIFIED",
+      "evidence": "The refreshed request's four expected hashes equal the independently calculated values at sourceCommit; the superseded request is preserved; the test lives under collaboration/tests/ with no scheduled ready.json, and the scheduled receipt checker was not run against it."
+    }
+  ],
+  "controlStatusObserved": "MIGRATION_PENDING",
+  "applicationFilesChanged": [],
+  "hostRelationshipToCodex": "UNKNOWN",
+  "hostEvidence": "Claude ran on the developer's own machine, from a separate worktree of the developer's clone. The legacy Codex runner's documented home directory does not exist on this machine, so this is not the old Codex runner host. Where Codex produced 0aab244 is not known to Claude, so DIFFERENT_MACHINE is not claimed.",
+  "publicationMode": "DEVELOPER_PUSHES_CLAUDE_COMMIT",
+  "author": "CLAUDE",
+  "publisher": "DEVELOPER",
+  "outcome": "RESPONSE_PREPARED"
+}
