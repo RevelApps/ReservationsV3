@@ -39,6 +39,10 @@ export interface ArrivalWindow {
 export interface AuditEvent {
   action: string;
   actor_id: string | null;
+  /**
+   * How a staff actor reached the change: location, organisation (HQ) or platform; null for other actors (DR-75 b).
+   */
+  actor_scope: string | null;
   actor_type: string;
   after_json: Json | null;
   before_json: Json | null;
@@ -236,6 +240,7 @@ export interface Location {
    */
   public_slug: string;
   settings_json: Generated<Json>;
+  sibling_shown: Generated<boolean>;
   slug: string;
   /**
    * SMS to guests (decision B18; block B22b): off for every location until switched on; sending arrives in block B36.
@@ -465,6 +470,7 @@ export interface OrganisationSettings {
   lead_minutes: Generated<number>;
   online_max_party: Generated<number>;
   organisation_id: string;
+  sibling_links_enabled: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   widget_accent: Generated<string>;

@@ -124,7 +124,11 @@
       "assign": "To be assigned",
       "assignCount_one": "{{count}} booking without a table today",
       "assignCount_other": "{{count}} bookings without a table today",
-      "floor": "Floor overview"
+      "floor": "Floor overview",
+      "hq": "Head office",
+      "hqOverview": "Overview",
+      "hqLocations": "Locations",
+      "hqSiblings": "Show other locations"
     },
     "location": {
       "label": "Location",
@@ -493,7 +497,8 @@
         "noShowFee": "no-show fee",
         "leftAt": "left",
         "channel": "channel"
-      }
+      },
+      "viaHq": "via head office"
     },
     "offer": {
       "none": "No offer",
@@ -1301,5 +1306,52 @@
     "empty": "No messages yet.",
     "more": "Load more",
     "failed": "The messages could not be loaded."
+  },
+  "hq": {
+    "overview": {
+      "title": "All locations",
+      "sub": "Every location’s bookings on one day. Open a booking to handle it in its location.",
+      "week": "Guests per location this week",
+      "location": "Location",
+      "coversShort_one": "{{count}} guest",
+      "coversShort_other": "{{count}} guests",
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests",
+      "unassigned_one": "{{count}} without a table",
+      "unassigned_other": "{{count}} without a table",
+      "open": "Open location",
+      "empty": "No bookings on this day.",
+      "noName": "No name",
+      "noTable": "No table",
+      "reservations_one": "{{count}} booking",
+      "reservations_other": "{{count}} bookings",
+      "locations_one": "{{count}} location",
+      "locations_other": "{{count}} locations"
+    },
+    "locations": {
+      "title": "Locations",
+      "sub": "Your organisation’s restaurants. A new location starts without services and tables; set them up in Settings.",
+      "new": "New location",
+      "newMeta": "The time zone and public address are fixed once the location exists.",
+      "editMeta": "The time zone and public address are fixed; bookings and public links depend on them.",
+      "created": "Location {{name}} created.",
+      "slug": "Internal name (slug)",
+      "country": "Country (ISO code)",
+      "errors": {
+        "LOCATION_SLUG_TAKEN": "This internal name is already in use.",
+        "PUBLIC_SLUG_TAKEN": "This public address is already in use.",
+        "STALE_VERSION": "Someone else changed this location in the meantime. The latest details are loaded."
+      }
+    },
+    "siblings": {
+      "title": "Show other locations",
+      "sub": "Let guests on one location’s booking page see your other locations too.",
+      "enabled": "Suggest other locations",
+      "enabledHint": "On by default. Off: no booking page shows other locations.",
+      "locations": "Which locations are suggested",
+      "shown": "Suggest {{name}}",
+      "single": "Your organisation has only one location.",
+      "publicNote": "The public booking page shows the suggestions from the new booking page (block B37)."
+    }
   }
 }

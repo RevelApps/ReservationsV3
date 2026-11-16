@@ -110,6 +110,7 @@ function toContract(row: Selectable<AuditEventRow>): AuditEvent {
     action: row.action,
     actorType: row.actor_type as AuditEvent['actorType'],
     actorId: row.actor_id,
+    actorScope: (row.actor_scope ?? null) as AuditEvent['actorScope'],
     locationId: row.location_id,
     entityType: row.entity_type,
     entityId: row.entity_id,

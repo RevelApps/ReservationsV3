@@ -127,6 +127,13 @@ zone is checked against PostgreSQL's zone list by a trigger
 `organisation_id`, narrowed to one location when the context names one. The
 application role cannot delete rows.
 
+*Block B22c (register DR-75 d):* `sibling_shown` (boolean, default true) —
+"suggest me on the other locations' booking pages". The public page reads the
+suggestions through `app_public_siblings(location_id)` (SECURITY DEFINER;
+name, public slug and town of the other non-archived, opted-in locations of
+the same organisation, only while the organisation's switch is on), because
+public routes have no tenant context.
+
 ### User
 Purpose: a person (staff, HQ, Guestit Admin). Global, not tenant-bound.
 Fields: `id`, `email` (citext, unique), `email_verified_at`, `name`, `locale`
@@ -473,6 +480,11 @@ defaults): `lead_minutes` (60), `horizon_days` (90), `online_max_party` (10),
 values every location follows until it sets its own. The application role
 cannot delete it.
 
+*Block B22c (register DR-75 d):* `sibling_links_enabled` (boolean, default
+true) — whether the public booking pages suggest the organisation's other
+locations. It shares the row's `version` with the HQ defaults; each PUT
+writes only its own columns.
+
 ### LocationWidgetSettings (block B22a; SET-003)
 One row per location (absent = defaults): the styling `style`, `accent`,
 `headings`, `corners` (each null = from HQ) and the requested fields
@@ -642,6 +654,16 @@ counts rows older than a cutoff for the retention report; nothing is deleted
 until the legal review (DR-09, DR-48).
 Retention: 60 months, like the guest data it describes (decision B9); guest data in
 `before/after` is pseudonymised after a deletion request or anonymisation.
+
+**Actor scope since block B22c** (`db/migrations/20261123090000_hq.sql`;
+register DR-75 b): `actor_scope` (nullable; `location`, `organisation` or
+`platform`) records how a staff actor reached the change, so a change HQ
+makes at a location is visible as such. The audit writer sets it through
+`app_actor_scope(user, organisation, location, at)` (SECURITY DEFINER over
+`app_user_grants`): a grant at the event's location → `location`; else an
+organisation-wide grant → `organisation`; else a platform grant →
+`platform`; else any grant in the organisation → `location`. It is null for
+guests, the system and imports, and for rows written before block B22c.
 
 ### Notification, delivery events and SMS usage (decisions B18, T15)
 Notification (built in block B22b; register DR-74): `id`, `organisation_id`,

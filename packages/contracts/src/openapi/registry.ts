@@ -164,6 +164,7 @@ import {
   UndoMergeResult,
   UpdateGuestRequest,
 } from '../guests/guest.ts';
+import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -330,6 +331,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerAssignments(registry);
   registerSettings(registry);
   registerNotifications(registry);
+  registerHq(registry);
   return registry;
 }
 
@@ -2423,6 +2425,77 @@ function registerNotifications(registry: OpenAPIRegistry): void {
       200: withRequestId('The log', 'NotificationLog'),
       ...read,
       422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+}
+
+/** Block B22c: HQ's combined day list and week strip, and the sibling-link settings (DR-75). */
+function registerHq(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ HqDay, HqWeek, SiblingLinks, UpdateSiblingLinksRequest })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission at organisation scope (FORBIDDEN)'),
+    404: err('Organisation outside the caller’s scope (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/reservations',
+    operationId: 'listOrganisationReservations',
+    tags: ['hq'],
+    summary:
+      'HQ’s combined day list (reservation.read at organisation scope; DR-75 c): every location of the ' +
+      'organisation for one business date, with counts per location; a reservation opens at its location.',
+    security,
+    parameters: params('OrgId'),
+    request: { query: HqDayQuery as never },
+    responses: { 200: withRequestId('The day', 'HqDay'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/reservations/week',
+    operationId: 'getOrganisationWeek',
+    tags: ['hq'],
+    summary:
+      'Covers and reservations per location for seven business dates from `from` (reservation.read, organisation).',
+    security,
+    parameters: params('OrgId'),
+    request: { query: HqWeekQuery as never },
+    responses: { 200: withRequestId('The week', 'HqWeek'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/sibling-links',
+    operationId: 'getSiblingLinks',
+    tags: ['hq'],
+    summary:
+      'Whether the public booking page suggests the group’s other locations, and which (settings.modify, organisation).',
+    security,
+    parameters: params('OrgId'),
+    responses: { 200: withRequestId('The settings', 'SiblingLinks'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/sibling-links',
+    operationId: 'saveSiblingLinks',
+    tags: ['hq'],
+    summary:
+      'Save the switch and the hidden locations with the organisation settings’ version (settings.modify, ' +
+      'organisation; audited settings.siblings). A location of another organisation answers 422.',
+    security,
+    parameters: params('OrgId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('UpdateSiblingLinksRequest') } } as never,
+    responses: {
+      200: withRequestId('Saved', 'SiblingLinks'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     } as never,
   });
 }

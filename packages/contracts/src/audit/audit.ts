@@ -32,12 +32,17 @@ export type AuditQuery = z.infer<typeof AuditQuery>;
 
 export const AuditActorType = z.enum(['staff', 'guest', 'system', 'import']);
 
+/** How a staff actor reached the change (block B22c; DR-75 b); null for other actors and older rows. */
+export const AuditActorScope = z.enum(['location', 'organisation', 'platform']);
+
 export const AuditEvent = z.object({
   id: z.uuid(),
   occurredAt: Instant,
   action: z.string(),
   actorType: AuditActorType,
   actorId: z.uuid().nullable(),
+  /** `organisation`: through an organisation-wide membership (HQ). */
+  actorScope: AuditActorScope.nullable(),
   locationId: z.uuid().nullable(),
   entityType: z.string().nullable(),
   entityId: z.uuid().nullable(),

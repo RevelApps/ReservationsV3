@@ -171,7 +171,23 @@ describe('permissions at a location', () => {
       'reservation.service',
     ]);
     expect(permissionsAt(atA, { id: K1, organisationId: ORG }).size).toBe(0);
-    const orgWide = Me.parse(me({ permissions: ['reservation.create'] }));
+    // Block B22c (register DR-75 a): a reservation write through HQ also needs reservation.group_manage.
+    const orgWide = Me.parse(me({ permissions: ['reservation.create', 'reservation.group_manage'] }));
     expect(permissionsAt(orgWide, { id: ZONE_KAMER, organisationId: ORG }).has('reservation.create')).toBe(true);
+  });
+
+  it('an organisation membership without reservation.group_manage reads everywhere but writes nowhere (DR-75 a)', () => {
+    const viewer = Me.parse(me({ permissions: ['reservation.read', 'reservation.create', 'table.assign'] }));
+    const at = permissionsAt(viewer, { id: LOC_A, organisationId: ORG });
+    expect([...at]).toEqual(['reservation.read']);
+    // A location membership keeps its own writes.
+    const both = Me.parse({
+      ...me({ permissions: ['reservation.read'] }),
+      memberships: [
+        ...me({ permissions: ['reservation.read'] }).memberships,
+        ...me({ locationId: LOC_A, permissions: ['reservation.create'] }).memberships,
+      ],
+    });
+    expect(permissionsAt(both, { id: LOC_A, organisationId: ORG }).has('reservation.create')).toBe(true);
   });
 });

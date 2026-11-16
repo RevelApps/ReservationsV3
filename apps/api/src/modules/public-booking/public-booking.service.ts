@@ -13,7 +13,7 @@ import type {
 } from '@guestit/contracts';
 import { localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
 import { randomBytes } from 'node:crypto';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -102,6 +102,11 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
           validFrom: o.validFrom,
           validTo: o.validTo,
         })),
+        // Block B22c (HQ-007; DR-75 d): the group's other suggested locations.
+        siblings: (
+          await sql<{ name: string; public_slug: string; town: string }>`
+            SELECT name, public_slug, town FROM app_public_siblings(${scope.locationId}::uuid)`.execute(trx)
+        ).rows.map((row) => ({ name: row.name, publicSlug: row.public_slug, town: row.town })),
       };
     });
   }

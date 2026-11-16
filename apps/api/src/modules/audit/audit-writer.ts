@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { currentCorrelationId } from '@guestit/observability/node';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 
 /**
@@ -49,15 +49,28 @@ export interface PlatformAuditEvent {
 
 @Injectable()
 export class AuditWriter {
-  /** The transaction must already carry the event's tenant context (row-level security). */
+  /**
+   * The transaction must already carry the event's tenant context (row-level
+   * security). A staff actor's scope — at the location, through HQ or as
+   * Guestit — is derived from their grants at the event's time (block B22c;
+   * DR-75 b), so an HQ action is marked whichever service writes it.
+   */
   async tenant(trx: Transaction<DB>, event: TenantAuditEvent, at: Date): Promise<void> {
+    const locationId = event.locationId ?? null;
+    const actorId = event.actorId ?? null;
     await trx
       .insertInto('audit_event')
       .values({
         organisation_id: event.organisationId,
-        location_id: event.locationId ?? null,
+        location_id: locationId,
         actor_type: event.actorType,
-        actor_id: event.actorId ?? null,
+        actor_id: actorId,
+        actor_scope:
+          event.actorType === 'staff' && actorId
+            ? sql<
+                string | null
+              >`app_actor_scope(${actorId}::uuid, ${event.organisationId}::uuid, ${locationId}::uuid, ${at})`
+            : null,
         occurred_at: at,
         action: event.action,
         entity_type: event.entityType ?? null,

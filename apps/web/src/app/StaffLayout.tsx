@@ -7,7 +7,7 @@ import { periodRange } from '../features/assignments/model';
 import { useWorkList } from '../features/assignments/queries';
 import { useCanChangeHq, useFirstSection } from '../features/settings/queries';
 import { HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
-import { useCan } from '../lib/session/permissions';
+import { useCan, useHqCan } from '../lib/session/permissions';
 import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
 import { ME_KEY } from '../lib/session/session';
@@ -43,6 +43,7 @@ export function StaffLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const base = `/l/${location.id}`;
   const can = useCan();
+  const hqCan = useHqCan();
   const hq = useCanChangeHq();
   const firstSection = useFirstSection();
   // In settings the navigation shows the settings menu (the prototype's second level, block B22a).
@@ -170,6 +171,39 @@ export function StaffLayout() {
               </li>
             </ul>
           )}
+          {!inSettings && (hqCan('reservation.read') || hqCan('location.read')) ? (
+            <div role="group" aria-label={t('shell.nav.hq')}>
+              <div className="gnav-grp" aria-hidden="true">
+                {collapsed ? '···' : t('shell.nav.hq')}
+              </div>
+              <ul>
+                {hqCan('reservation.read') ? (
+                  <li>
+                    <NavLink className="gnav-item" end to={`${base}/hq`}>
+                      <Icon name="matrix" />
+                      <span className="lbl">{t('shell.nav.hqOverview')}</span>
+                    </NavLink>
+                  </li>
+                ) : null}
+                {hqCan('location.read') ? (
+                  <li>
+                    <NavLink className="gnav-item" to={`${base}/hq/locations`}>
+                      <Icon name="location" />
+                      <span className="lbl">{t('shell.nav.hqLocations')}</span>
+                    </NavLink>
+                  </li>
+                ) : null}
+                {hqCan('settings.modify') ? (
+                  <li>
+                    <NavLink className="gnav-item" to={`${base}/hq/siblings`}>
+                      <Icon name="users" />
+                      <span className="lbl">{t('shell.nav.hqSiblings')}</span>
+                    </NavLink>
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          ) : null}
         </div>
         <div className="gnav-foot">
           {firstSection ? (

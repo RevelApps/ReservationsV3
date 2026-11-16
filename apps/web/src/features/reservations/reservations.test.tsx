@@ -331,6 +331,23 @@ describe('status actions in the editor', () => {
                 after: { partySize: 4, hasNote: true },
                 reason: null,
                 correlationId: null,
+                actorScope: 'location',
+              },
+              {
+                id: '0192f0a0-0000-7000-8000-000000000a02',
+                occurredAt: '2026-09-21T09:00:00.000Z',
+                action: 'reservation.create',
+                actorType: 'staff',
+                actorId: '0192f0a0-0000-7000-8000-0000000000d2',
+                locationId: LOC_A,
+                entityType: 'reservation',
+                entityId: r.id,
+                before: null,
+                after: { partySize: 2 },
+                reason: null,
+                correlationId: null,
+                // Block B22c (register DR-75 b): made by HQ.
+                actorScope: 'organisation',
               },
             ],
             nextCursor: null,
@@ -341,6 +358,7 @@ describe('status actions in the editor', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Historie' }));
     expect(await screen.findByText('Gewijzigd')).toBeInTheDocument();
     expect(screen.getByText('personen, notitie · jij')).toBeInTheDocument();
+    expect(screen.getByText('een medewerker · via het hoofdkantoor')).toBeInTheDocument();
   });
 });
 

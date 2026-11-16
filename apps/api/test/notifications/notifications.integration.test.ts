@@ -86,7 +86,13 @@ interface Row {
 async function rowsOf(reservationId: string): Promise<Row[]> {
   const { rows } = await owner.query<Row>(
     `SELECT id, channel, template, language, status, skip_reason, to_masked, due_at, enqueued_at, attempts, error_code
-       FROM notification WHERE reservation_id = $1 ORDER BY id`,
+       FROM notification WHERE reservation_id = $1
+      -- Rows of one transaction share created_at (the fake clock) and UUID v7 ids made in the same
+      -- millisecond have no order; within a moment the planner writes the message, then its reminder.
+      ORDER BY created_at,
+               array_position(ARRAY['confirmation', 'request_received', 'request_confirmed', 'cancellation',
+                                    'waitlist_offer', 'reminder'], template),
+               channel, id`,
     [reservationId],
   );
   return rows;
@@ -262,19 +268,23 @@ describe('SMS (acceptance 6; decision B18)', () => {
 
   it('switched on, an SMS is logged as skipped until sending arrives (block B36); none is ever sent', async () => {
     await putSettings({ smsEnabled: true });
-    const booked = await book({
-      date: '2026-10-05',
-      guest: { name: 'Sms Aan', email: address(), phone: '+31612345678' },
-    });
-    expect(
-      (await rowsOf(booked.id))
-        .filter((n) => n.channel === 'sms')
-        .map((n) => [n.template, n.status, n.skip_reason, n.to_masked]),
-    ).toEqual([
-      ['confirmation', 'skipped', 'sms_unavailable', '+31******678'],
-      ['reminder', 'skipped', 'sms_unavailable', '+31******678'],
-    ]);
-    await putSettings({ smsEnabled: false });
+    try {
+      const booked = await book({
+        date: '2026-10-05',
+        guest: { name: 'Sms Aan', email: address(), phone: '+31612345678' },
+      });
+      expect(
+        (await rowsOf(booked.id))
+          .filter((n) => n.channel === 'sms')
+          .map((n) => [n.template, n.status, n.skip_reason, n.to_masked]),
+      ).toEqual([
+        ['confirmation', 'skipped', 'sms_unavailable', '+31******678'],
+        ['reminder', 'skipped', 'sms_unavailable', '+31******678'],
+      ]);
+    } finally {
+      // Later tests expect SMS off, also when this one fails.
+      await putSettings({ smsEnabled: false });
+    }
   });
 });
 
@@ -357,7 +367,9 @@ describe('the reminder (DR-74 e)', () => {
     });
     expect(mails[1]!.subject).toBe('Je reservering bij Restaurant notify-a is geannuleerd');
     expect(mails[1]!.text).not.toContain('/manage/');
-  });
+    // Two deliveries through the real worker, each awaited up to 15 s by `eventually`; the
+    // 5 s default cut this off under the full ci:local load (block B22c run).
+  }, 40_000);
 });
 
 describe('requests, cancellation and the waitlist (DR-74 a, i)', () => {

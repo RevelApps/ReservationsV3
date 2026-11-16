@@ -175,12 +175,23 @@ organisation default  →  location override  →  effective value
     the group (above).
   Whether V1 also gets a **unified search across locations** is open (register
   DR-01); it is not built until decided.
+- *As built in block B22c (register DR-75):* HQ's area in the staff app
+  (Hoofdkantoor: Overview, Locations, Sibling links) for organisation-wide
+  memberships. The overview is a read-only day list over every location with
+  a week strip of covers (`GET /orgs/:o/reservations`, `…/week`); a booking
+  opens in its location's workspace, where HQ acts through the normal routes
+  and only with `reservation.group_manage`. Sibling links are on by default
+  per organisation, each location can opt out, and the public page receives
+  them from `GET /public/book/:slug` (shown from block B37). Archiving a
+  location is not built yet (DR-75, open item).
 
 ## Auditing and tenancy
 
 Every audit event carries `organisationId` and (where applicable)
 `locationId`. HQ sees all events of its organisation; a location manager only
-those of their location.
+those of their location. Since block B22c each staff event also carries
+`actorScope` — `organisation` marks a change HQ made at a location (register
+DR-75 b); the reservation history shows it as "via het hoofdkantoor".
 
 ## Models, weights and decision logs (AI and optimizer)
 

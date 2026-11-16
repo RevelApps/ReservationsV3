@@ -95,7 +95,10 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/zones',
       'GET /orgs/:orgId/notification-templates',
       'GET /orgs/:orgId/offers',
+      'GET /orgs/:orgId/reservations',
+      'GET /orgs/:orgId/reservations/week',
       'GET /orgs/:orgId/settings',
+      'GET /orgs/:orgId/sibling-links',
       'GET /public/book/:slug',
       'GET /public/book/:slug/availability',
       'GET /public/book/:slug/availability/month',
@@ -171,6 +174,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/notification-templates/:key/:locale',
       'PUT /orgs/:orgId/offers/:offerId',
       'PUT /orgs/:orgId/settings',
+      'PUT /orgs/:orgId/sibling-links',
     ]);
   });
 

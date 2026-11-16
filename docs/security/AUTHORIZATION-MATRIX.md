@@ -78,6 +78,12 @@ date, time, party, table or status, and cancelling, need `reservation.modify` or
 reservation (`reservation.create`). `reservation.group_manage` lets HQ users
 create, edit and cancel reservations at every location of their organisation;
 each such action is audited with the HQ actor and the target location (decision B8).
+*Enforced since block B22c (register DR-75 a, b):* a reservation write held
+only through an organisation-wide grant needs `reservation.group_manage` as
+well — the writes are `reservation.create`, `.modify`, `.cancel`, `.overbook`,
+`.service`, `table.assign` and `table.lock`; reading is not affected. A grant
+at the location, or a Guestit grant, is enough on its own. The audit event
+records the target location and `actor_scope = organisation`.
 `location.read` lists and reads locations; each user sees only the locations
 in their scope (register DR-36, confirmed 2026-11-13).
 `device.trust` marks a shared device for PIN switching (`AUTHENTICATION.md`).

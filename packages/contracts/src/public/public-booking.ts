@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
 import { WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
+import { PublicSibling } from '../hq/hq.ts';
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -74,6 +75,12 @@ export const PublicLocation = z.object({
       validTo: LocalDateString.nullable(),
     }),
   ),
+  /**
+   * Block B22c (HQ-007; DR-75 d): the group's other active locations that are
+   * suggested, empty when the organisation suggests none. The page shows
+   * them when a date is full (block B37).
+   */
+  siblings: z.array(PublicSibling),
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
 

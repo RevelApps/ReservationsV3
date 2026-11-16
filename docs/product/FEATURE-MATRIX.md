@@ -50,7 +50,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | REP-001..003 | Reporting | `GET /reports/*` | Reporting | — (queries) | `report.read` | `t_rap` | B21 |
 | REP-004 | HQ reporting | `GET /reports/*?scope=org` | Reporting | — | `report.read` (org) | new | B21 |
 | AUTH-001..010 | Sign-in with password, PIN switch, step-up, user management | `/auth/*`, `/users/*` | Identity | User, PasswordCredential, StaffPin, TrustedDevice, Membership, Session, OneTimeToken | `user.manage`, `device.trust` | new | B05, B06, B16 |
-| HQ-001..005 | HQ environment | `/orgs/:o/settings`, `/orgs/:o/offers`, `/orgs/:o/locations/*` | Tenancy | Organisation, Location, OrganisationSettings, OfferLocationOff | `location.manage` | new | B04, B08, B22 |
+| HQ-001..005 | HQ environment | `/orgs/:o/settings`, `/orgs/:o/offers`, `/orgs/:o/locations/*` | Tenancy | Organisation, Location, OrganisationSettings, OfferLocationOff | `location.manage` | new | B04, B08, B22 (block B22c: HQ → Locations screen, list, create, edit) |
 | IMPORT-001..010 | Settings → Data Import (IMPORT-010 deferred, decision B15) | `/imports/*` | Imports | ImportJob, ImportRecord | `import.execute` | new | B23, B24, B25 |
 | AUDIT-001..003 | History in editor, audit search | `GET /audit` | Audit | AuditEvent | `audit.read` | `t_audit` | B07, B17 |
 | AIMIG-001..004 | Settings → Data Import | `POST /imports`, `/imports/:id/analyze\|map` | Imports + AI Interpretation | ImportJob, ImportSource, ImportMapping | `import.execute` | new (B23) | B23 |
@@ -78,7 +78,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | RES-017 | Attachments section | per FEAT-005 | Files | ReservationAttachment | per FEAT-005 P8 | `e2e_klantwensen` (prototype) | B30 |
 | RES-018 | Invoice details section | per FEAT-006 | Reservations, Guests | ReservationInvoiceDetails | per FEAT-006 P6 | `e2e_klantwensen` (prototype) | B31 |
 | CAP-009 | — | `POST /holds`, `POST /public/book/:slug/holds` | Capacity | CapacityHold | `reservation.create` / public | new | B12, B37 |
-| HQ-006..007 | HQ reservations, sibling links | `/orgs/:o/reservations`, `/public/book/:slug` | Reservations, Tenancy | Reservation | `reservation.group_manage` / public | new | B22, B37 |
+| HQ-006..007 | HQ reservations, sibling links | `/orgs/:o/reservations`, `/orgs/:o/reservations/week`, `/orgs/:o/sibling-links`, `/public/book/:slug` | Reservations, Tenancy | Reservation | `reservation.group_manage` / public | new | B22 (built in block B22c: day list, week strip, group_manage rule, sibling-link settings), B37 (public display) |
 | EXP-001 | Experience editor, widget offer card, reports | per FEAT-007 | Experiences, Availability | BookingExperience, ExperienceAgreement, Redemption | per FEAT-007 P10 | `e2e_experiences`, `t_experiences` (prototype) | B32 |
 | POS-001 | POS connections (settings) | `/integrations/pos/:id/events`, `/…/pos-connections` | Integrations | PosConnection, PosEvent | `integration.manage` | new | B35 |
 | GGL-001 | Google page in settings, origin in lists and reports | per FEAT-009 phase 1 | Integrations, Reporting | Reservation.source_detail | `settings.modify`, `report.read` | `e2e_google`, `t_google` (prototype) | B33 |
