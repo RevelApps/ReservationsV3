@@ -5,13 +5,14 @@
 - Prepared: portable Codex/Claude instructions, shared control/status,
   timestamped handoff contract and exact Git change receipts.
 - Independently accepted: none in this migration. Claude has not reviewed it.
-- Publication access: initial 403 resolved; connector push=true and Git dry-run
-  check succeeds. See the setup branch/PR for actual published contents.
+- Published: feature/B02-github-collaboration; a real push and subsequent Git
+  fetch confirmed the exact commit and Claude prompt. PR creation through the
+  connector returns 404, so no PR was created. See MIGRATION for the compare link.
 - Nightly execution: migration guard active; the old local-only exchange must
   not continue as though the remote Claude session could read it.
 - Existing application fixes: preserved on the old review/nightly branch,
   not applied to current main; see WORKFLOW-003 in [STATUS.md](STATUS.md).
-- Next: publish the setup branch, let Claude fetch and inspect it, validate
+- Next: open the prepared PR, let Claude fetch and inspect the branch, validate
   the portable launcher, then activate one explicitly scoped block branch.
 - Main merges, phase approvals and high-risk sign-offs remain developer work.
 

@@ -6,10 +6,12 @@ Paths are relative to the repository; neither agent needs another person's
 home directory. GitHub stores the handoffs; an authenticated execution host
 still runs each agent and its tests.
 
-**Migration status: prepared for publication and peer review.** This package was prepared on
+**Migration status: published on the setup branch; peer review pending.** This package was prepared on
 2026-11-16 from `main` at `23c9d0bbbe6323efcad213a0defe4b7128442fe8`.
 The initial write-access failure was resolved during setup: the connector now
-reports push=true and the Git dry-run permission check succeeds. Full
+reports push=true, a real push succeeded, and a subsequent Git fetch returned
+the exact published commit and Claude prompt blob. The connector's PR-create
+and branch-file API calls still return 404; no PR was created. Full
 cross-machine execution and launcher activation remain pending. See
 [MIGRATION.md](MIGRATION.md).
 

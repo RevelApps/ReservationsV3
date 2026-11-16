@@ -12,6 +12,8 @@ were not changed in this setup branch.
 | `git diff --check` | PASS | No whitespace errors |
 | GitHub connector permission recheck | PASS | push=true after owner changed access |
 | Standard Git dry-run push | PASS | Previously failed with 403; now accepts the intended new branch ref |
+| Actual Git push followed by fetch | PASS | Published 89285cfe0cce4e2273d00590e8c06c3ee4e56b9a; fetched Claude prompt blob d2bb3a44205dfb69262d842315927eaeb3344352 matches local |
+| PR creation / branch-file reads through connector | FAIL — HTTP 404 | No PR created; standard Git publication and fetch are independently successful |
 | Existing nightly checkout | Preserved | Clean at 92c581c65f16ac83bc24f949a5559ca742561ba0; no application edits, reset or merge |
 
 The handoff tests cover committed report and binary patch transfer between
@@ -31,5 +33,5 @@ truth verification or peer authentication. Those launcher activation checks
 remain explicit in MIGRATION.md and control remains MIGRATION_PENDING.
 
 The local clone test is not evidence that Claude's own machine has fetched
-these files. Git publication will be checked separately by the publishing
-agent; the draft PR records its actual branch and head SHA.
+these files. Git publication was checked separately as recorded above; PR
+creation remains blocked by the connector response.

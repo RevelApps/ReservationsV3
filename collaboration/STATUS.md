@@ -7,8 +7,9 @@ not a fresh application review or acceptance of older fixes.
 | Done | ID | State | Evidence and next action |
 |---|---|---|---|
 | [x] | TRANSFER-001 | ACCESS_CONFIRMED | The owner updated access: connector now reports push=true and the normal Git dry-run push succeeds. This confirms this host's access, not a completed cross-machine handoff or peer acceptance. |
-| [ ] | TRANSFER-002 | PENDING | Portable English instructions, Git receipt helper and governance updates prepared; independent Claude review and cross-machine fetch/read remain outstanding. |
+| [ ] | TRANSFER-002 | PENDING | Portable English instructions, Git receipt helper and governance updates published on feature/B02-github-collaboration. Git fetch confirmed commit 89285cfe0cce4e2273d00590e8c06c3ee4e56b9a and the Claude prompt blob. Independent Claude review and authenticated cross-machine exchange remain outstanding. |
 | [ ] | TRANSFER-003 | BLOCKED | Legacy local runner is not portable; do not invoke it for GitHub handoffs. Validate host launching, exact predecessor selection, single-run locks and timeouts before ACTIVE. |
+| [ ] | TRANSFER-004 | BLOCKED | Connector PR creation and branch-file reads return 404 despite successful standard Git publication and fetch. No PR exists from this task. Open the prepared B02 PR in GitHub; the cause of the connector failure is not established. |
 | [ ] | WORKFLOW-003 | BLOCKED | Old review/nightly at 92c581c65f16ac83bc24f949a5559ca742561ba0 has three unintegrated local fix commits. Current main is 23c9d0bbbe6323efcad213a0defe4b7128442fe8. No reset, merge or application cherry-pick was performed. |
 
 ## Historical application findings to revalidate

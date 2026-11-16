@@ -1,7 +1,7 @@
 {
   "protocolVersion": 3,
   "status": "MIGRATION_PENDING",
-  "reason": "GitHub publication, cross-machine receipt verification and portable launcher activation are not complete.",
+  "reason": "Setup branch published via Git; independent Claude review, authenticated cross-machine receipt verification and portable launcher activation remain pending.",
   "repository": "RevelApps/ReservationsV3",
   "setupBranch": "feature/B02-github-collaboration",
   "activeBranch": null,

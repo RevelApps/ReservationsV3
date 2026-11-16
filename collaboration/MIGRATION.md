@@ -18,6 +18,23 @@
 
 ## What belongs in GitHub
 
+### Publication confirmed
+
+Standard Git pushed `feature/B02-github-collaboration` successfully. A subsequent
+fetch returned commit `89285cfe0cce4e2273d00590e8c06c3ee4e56b9a`; its
+`collaboration/CLAUDE_PROMPT.md` blob is
+`d2bb3a44205dfb69262d842315927eaeb3344352`, identical to the inspected local file.
+Later documentation commits on this branch record the publication result.
+
+The connector's attempt to create a draft PR returned HTTP 404. Its branch-file
+read calls also returned 404; standard Git fetch still succeeds. The cause is
+not established, and no PR was created. The prepared title is
+`[B02] Share Codex and Claude handoffs through GitHub`.
+Use [the GitHub comparison page](https://github.com/RevelApps/ReservationsV3/compare/main...feature/B02-github-collaboration?expand=1)
+and [PR-DESCRIPTION.md](PR-DESCRIPTION.md) to open the draft through GitHub.
+
+### Shared files and private host state
+
 This directory replaces the live instructions, prompts, status and morning
 inbox. New reports, sanitized test summaries, exact code commits, patches and
 receipts are versioned here. The helper in `scripts/collaboration_handoff.py`
