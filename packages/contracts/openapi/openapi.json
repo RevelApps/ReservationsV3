@@ -15141,8 +15141,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               },
               {
                 "type": "null"
@@ -29745,7 +29745,7 @@
         "tags": [
           "notifications"
         ],
-        "summary": "Save this level’s own text (settings.modify; audited notification_template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it.",
+        "summary": "Save this level’s own text (settings.modify; audited template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it.",
         "security": [
           {
             "session": []
@@ -29891,7 +29891,7 @@
         "tags": [
           "notifications"
         ],
-        "summary": "Remove this level’s own text, so the level above applies again (settings.modify; audited notification_template.revert). Answers the text that now applies.",
+        "summary": "Remove this level’s own text, so the level above applies again (settings.modify; audited template.revert). Answers the text that now applies.",
         "security": [
           {
             "session": []
@@ -30113,7 +30113,7 @@
         "tags": [
           "notifications"
         ],
-        "summary": "Save this level’s own text (settings.modify; audited notification_template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it.",
+        "summary": "Save this level’s own text (settings.modify; audited template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it.",
         "security": [
           {
             "session": []
@@ -30262,7 +30262,7 @@
         "tags": [
           "notifications"
         ],
-        "summary": "Remove this level’s own text, so the level above applies again (settings.modify; audited notification_template.revert). Answers the text that now applies.",
+        "summary": "Remove this level’s own text, so the level above applies again (settings.modify; audited template.revert). Answers the text that now applies.",
         "security": [
           {
             "session": []
@@ -30443,7 +30443,7 @@
           {
             "schema": {
               "type": "string",
-              "format": "date-time"
+              "format": "uuid"
             },
             "required": false,
             "name": "before",

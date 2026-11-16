@@ -1572,10 +1572,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save this level’s own text (settings.modify; audited notification_template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it. */
+        /** Save this level’s own text (settings.modify; audited template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it. */
         put: operations["saveOrganisationNotificationTemplate"];
         post?: never;
-        /** Remove this level’s own text, so the level above applies again (settings.modify; audited notification_template.revert). Answers the text that now applies. */
+        /** Remove this level’s own text, so the level above applies again (settings.modify; audited template.revert). Answers the text that now applies. */
         delete: operations["revertOrganisationNotificationTemplate"];
         options?: never;
         head?: never;
@@ -1607,10 +1607,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save this level’s own text (settings.modify; audited notification_template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it. */
+        /** Save this level’s own text (settings.modify; audited template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it. */
         put: operations["saveLocationNotificationTemplate"];
         post?: never;
-        /** Remove this level’s own text, so the level above applies again (settings.modify; audited notification_template.revert). Answers the text that now applies. */
+        /** Remove this level’s own text, so the level above applies again (settings.modify; audited template.revert). Answers the text that now applies. */
         delete: operations["revertLocationNotificationTemplate"];
         options?: never;
         head?: never;
