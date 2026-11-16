@@ -8,7 +8,9 @@ the PR metadata is supplied through the same environment variables:
     BASE_REF=main BASE_SHA=$(git rev-parse main) HEAD_SHA=$(git rev-parse HEAD) \\
     python3 scripts/check_pr.py
 
-Block ids run from B01 to B37 (docs/implementation/BUILD-PLAN.md); naming rules
+Block ids run from B01 to B37 (docs/implementation/BUILD-PLAN.md); block B22 is
+built in three parts B22a, B22b and B22c (register DR-72), each its own block id
+here, so a part's pull request holds only that part's commits. Naming rules
 come from docs/implementation/GITHUB-WORKFLOW.md. Every check is evaluated on
 its own input, so one wrong value never makes an unrelated check fail.
 Regression tests: scripts/tests/test_check_pr.py.
@@ -18,7 +20,7 @@ import re
 import subprocess
 import sys
 
-BLOCK = r"B(?:0[1-9]|[12]\d|3[0-7])"
+BLOCK = r"B(?:22[abc]|0[1-9]|[12]\d|3[0-7])"
 TITLE_RE = re.compile(rf"^\[({BLOCK})\] \S.*$")
 BRANCH_RE = re.compile(rf"^feature/({BLOCK})-[a-z0-9-]+$")
 COMMIT_RE = re.compile(rf"^({BLOCK}): .{{8,}}$")
