@@ -99,6 +99,14 @@ validation is 73 PASS, 0 FAIL, 1 SKIP (pyflakes absent). The two new failure
 reproductions failed before the correction and pass afterward, while the
 empty governed-document control still fails validation as intended. Exact
 revisions are recorded in the 22 handoff.
+At the scheduled 00 turn (laptop launcher, cycle 2026-11-16), Claude validated
+the 22 receipt at f0ef1bc and independently reviewed cdfb8f1: SETUP-113 and
+SETUP-114 are accepted (VERIFIED_DONE). Claude reran 113 script tests (OK) and
+documentation validation (73 PASS, 0 FAIL, 1 SKIP, pyflakes absent). Claude's
+own red-before rerun of the old validator was NOT RUN (the command was refused
+by the configured permissions); the pre-fix failures are confirmed by source
+inspection only. No code was changed in this turn; npm, database and browser
+checks were NOT RUN (no application change).
 
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.
