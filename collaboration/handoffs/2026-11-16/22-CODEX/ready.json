@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "cycle": "2026-11-16",
+  "slot": "22",
+  "actor": "CODEX",
+  "baseCommit": "0a35ade38fac6eb6a18f3cede7437bea78d762e7",
+  "codeCommit": "cdfb8f15de96161f0d0d9ea2018dacbd277b2717",
+  "report": "collaboration/handoffs/2026-11-16/22-CODEX/CODEX_2026-11-16_22-10-08_+0100.md",
+  "reportSha256": "a390bfce566c6678a71a54f5e2d48a4c3a774ceb51dfafbbd7fb265537cfbad7",
+  "patch": "collaboration/handoffs/2026-11-16/22-CODEX/changes.patch",
+  "patchSha256": "da15176287f66f9e323c9181b252897131da01e01a0eddd1d4be17aa0471b629"
+}

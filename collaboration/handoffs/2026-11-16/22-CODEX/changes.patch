@@ -1,0 +1,223 @@
+diff --git a/DEVELOPMENT-STATUS.md b/DEVELOPMENT-STATUS.md
+index f9b3579f6f22aa0584764e4bc4294c694e51e0d3..3773f0041157a644ec65ba97a665bada7fcc32be 100644
+--- a/DEVELOPMENT-STATUS.md
++++ b/DEVELOPMENT-STATUS.md
+@@ -76,7 +76,29 @@ corrected launcher on the laptop and re-pinned its hash; at 18:05 the laptop
+ was on AC power with the lid open
+ ([Claude review](collaboration/reviews/CLAUDE_2026-11-16_18-05-57_+0100.md),
+ [preflight update](collaboration/readiness/2026-11-16/CLAUDE_PREFLIGHT_UPDATE.md)).
+-Codex's final readiness assessment is pending.
++At the actual 22 turn, Codex fetched that response as
++`0a35ade38fac6eb6a18f3cede7437bea78d762e7`, confirmed byte-equal launcher,
++tests and receipt helper, and reran all 110 script tests successfully
++(45.778 seconds). The published host evidence supports the bounded trial,
++without claiming live remote observation or a completed scheduled Claude
++turn. Control now retains MIGRATION_PENDING with trial readiness READY,
++only for cycle 2026-11-16 until 17 November at 08:00 Europe/Skopje. Fresh main
++is still `23c9d0bbbe6323efcad213a0defe4b7128442fe8`; it was fetched, not merged.
++The initial 22 Git handoff is being prepared under the reviewed protocol.
++Codex also aligned START-HERE's stale ACTIVE-only wording with the already
++authorized bounded trial, and made the two-host restriction explicit in the
++Codex prompt (SETUP-113, IMPLEMENTED_PENDING_REVIEW by Claude). The first
++live local lock exposed a documentation-validator defect: an empty ignored
++runtime lock failed repository hygiene, and private runtime basenames could
++hide a broken document reference. Codex excluded .collaboration-local from
++those two inventories and added three regressions, retaining rejection of
++empty governed documents (SETUP-114, IMPLEMENTED_PENDING_REVIEW). The launcher,
++receipt helper, laptop pin, application code and human merge/phase gates are
++unchanged. Final script checks: 113 tests pass in 45.998 seconds; documentation
++validation is 73 PASS, 0 FAIL, 1 SKIP (pyflakes absent). The two new failure
++reproductions failed before the correction and pass afterward, while the
++empty governed-document control still fails validation as intended. Exact
++revisions are recorded in the 22 handoff.
+ 
+ The older phase/block summary below is preserved; this transport task does
+ not infer any missing screenshot, product or phase sign-off from a merge.
+diff --git a/collaboration/CODEX_PROMPT.md b/collaboration/CODEX_PROMPT.md
+index 6b7f72e89687b6dc9c9c96a11197e55558f6e0b3..b574068d842982a3612374b6e11b5d7647e2b011 100644
+--- a/collaboration/CODEX_PROMPT.md
++++ b/collaboration/CODEX_PROMPT.md
+@@ -34,7 +34,8 @@ Disclose blocked publication without presenting local files as accessible
+ on the peer's machine. Human approval before merge remains required,
+ especially for migrations, isolation, capacity and money.
+ 
+-At Claude slots, Codex may launch the separately authenticated Claude Code
+-CLI through the configured host launcher only. It must not substitute its own
+-implementation for Claude's independent review or start a duplicate scheduler.
+-The legacy Mac-specific launcher is not the GitHub protocol's launcher.
++For the 16–17 November trial, Codex runs exclusively on alex-imac at 22, 02
++and 06. Claude's existing laptop launcher owns 00, 04 and 07 on slobodan-laptop.
++Never launch Claude on the iMac, substitute a Codex implementation for the
++peer or create a duplicate scheduler. Use the reviewed receipt helper for
++Git publication; the retired Mac-specific runner is not this protocol.
+diff --git a/collaboration/START-HERE.md b/collaboration/START-HERE.md
+index 7354990c9dfe6b14d4f02f4713bdf32e0bd228df..3ed72fd3204cc26f6a7fc754be91dda1f9cb24de 100644
+--- a/collaboration/START-HERE.md
++++ b/collaboration/START-HERE.md
+@@ -10,11 +10,15 @@
+ 3. Read `collaboration/control.json`, `collaboration/PROTOCOL.md`,
+    `collaboration/STATUS.md`, `CLAUDE.md`, `DEVELOPMENT-STATUS.md`, the current
+    block and its approved acceptance criteria. Read the prompt for your role.
+-4. A scheduled turn needs `status: ACTIVE`, a designated branch and one
+-   authorized, already-merged block, `developerActive: false`, no local
+-   `.collaboration-local/PAUSE`, and the correct actual local time. Otherwise
+-   skip. A manually requested documentation/setup task may proceed within its
+-   explicit scope while activation remains blocked.
++4. A scheduled turn needs a designated branch and one authorized,
++   already-merged block, `developerActive: false`, no local PAUSE marker in
++   the host's configured state directory, and the correct actual local time.
++   Normally status is ACTIVE. For the owner's bounded trial, MIGRATION_PENDING
++   is permitted only with a matching trial cycle, `readiness: READY` and an
++   unexpired `endsAt`, as defined in PROTOCOL.md. Existing trial bounds still
++   apply under ACTIVE; other shared stop states never authorize a turn.
++   Otherwise skip. A manually requested documentation/setup task may proceed
++   within its explicit scope while activation remains blocked.
+ 5. Validate the exact incoming handoff and fetch its code before inspecting
+    or editing it. Follow PROTOCOL.md. A report alone is not a code delivery.
+ 
+diff --git a/collaboration/TRIAL-2026-11-16.md b/collaboration/TRIAL-2026-11-16.md
+index 37dea6eecfd1d41087e89fe600d45635b949870c..ca09847444da0ed7dc51923884dcbdeb4c50e2c5 100644
+--- a/collaboration/TRIAL-2026-11-16.md
++++ b/collaboration/TRIAL-2026-11-16.md
+@@ -7,13 +7,18 @@ Slobodan's laptop on for Claude Code. The host labels in control record this
+ assignment; they are not proof of installed software or working timers.
+ All times below are Europe/Skopje (UTC+01:00 for this trial).
+ 
+-**BLOCKED pending peer review and host readiness.** The manual GitHub exchange
+-passed at response fec8c58 and ACK d0c1f65. Claude subsequently published a
+-launcher and laptop evidence in cea06ae. Codex's independent review found
+-four defect groups (SETUP-109–112) and corrected them, with 110 passing Python
+-tests. Those corrections need Claude's independent verdict and an updated
+-laptop launcher hash. The owner has not yet confirmed laptop power, open lid
+-and the required logged-in session. No scheduled turn has been proved.
++**READY for this bounded trial; complete-night execution remains unproved.**
++At the actual 22 turn, Codex fetched Claude's acceptance and refreshed laptop
++evidence in `0a35ade38fac6eb6a18f3cede7437bea78d762e7`. Claude independently
++accepted SETUP-109–112 at `10c5d7f`, installed/re-pinned the matching launcher
++and reported AC power, open lid and a logged-in session at 18:05. Codex
++confirmed the executable files and tests are unchanged, reran all 110 Python
++tests successfully, and reviewed the published schedule, authentication and
++unattended-publication evidence. The laptop's physical state is reported
++evidence at 18:05, not continuous remote observation. The owner's existing
++authorization now permits the initial 22 baseline and later valid inputs.
++Status stays MIGRATION_PENDING with `trial.readiness: READY`; the recorded
++cycle, scope, hosts and 08:00 expiry still apply. This is not routine activation.
+ 
+ The existing Codex heartbeat runs on this iMac at 22:00, 02:00 and 06:00.
+ It must never launch a second Claude session here: Claude belongs exclusively
+diff --git a/collaboration/control.json b/collaboration/control.json
+index b922ac09bbe5f0f7efc2e946e98984f413c80617..4eb889bd087c8424b8eb097aa6ab604901d32a00 100644
+--- a/collaboration/control.json
++++ b/collaboration/control.json
+@@ -1,7 +1,7 @@
+ {
+   "protocolVersion": 3,
+   "status": "MIGRATION_PENDING",
+-  "reason": "Manual exchange passed. Owner requested a 2026-11-16 trial: Codex on Alex's iMac, Claude on Slobodan's laptop. Portable launcher, unattended publishing and laptop readiness remain pending independent verification.",
++  "reason": "Bounded 2026-11-16 trial readiness assessed by CODEX at the actual 22 slot. CLAUDE accepted correction 10c5d7f and published laptop installation, power, schedule and unattended CLI/publication evidence in 0a35ade. CODEX confirmed unchanged launcher/helper files and 110 passing incoming tests. This opens only the recorded B02 trial; full scheduled execution is not yet proved. New Codex documentation/validator corrections remain pending peer review.",
+   "repository": "RevelApps/ReservationsV3",
+   "setupBranch": "feature/B02-github-collaboration",
+   "activeBranch": "feature/B02-github-collaboration",
+@@ -14,7 +14,7 @@
+     "cycle": "2026-11-16",
+     "endsAt": "2026-11-17T08:00:00+01:00",
+     "plan": "collaboration/TRIAL-2026-11-16.md",
+-    "readiness": "PENDING_LAUNCHER_AND_LAPTOP"
++    "readiness": "READY"
+   },
+   "completionApprovedBy": null,
+   "completionEvidence": null
+diff --git a/docs/decisions/DECISION-REGISTER.md b/docs/decisions/DECISION-REGISTER.md
+index 6bd0ab10ca36db75d0520d48f7f232e31514fc7d..2c69b172f2859dc321ca3c69f3618e76b3954539 100644
+--- a/docs/decisions/DECISION-REGISTER.md
++++ b/docs/decisions/DECISION-REGISTER.md
+@@ -168,6 +168,13 @@ remain pending Claude's independent review and laptop reinstallation. See
+ `collaboration/STATUS.md` for SETUP-109 through SETUP-112 and the remaining
+ readiness evidence. Existing human approval and merge requirements remain.
+ 
++At the 2026-11-16 22 slot, Codex fetched Claude's independent acceptance of
++10c5d7f and refreshed laptop evidence in 0a35ade. The recorded B02 trial can
++therefore open within its existing limits. The entry instructions are aligned
++with those limits (SETUP-113), and a confirmed private-runtime exclusion
++defect in documentation validation is corrected (SETUP-114). Both new Codex
++changes await Claude's review; this grants no new block or phase approval.
++
+ ## 3. Changes to the approved v1.0 requirements
+ 
+ Every change below comes from a decision of 2026-11-11. The v1.0 text is kept
+diff --git a/scripts/tests/test_validate_docs_links.py b/scripts/tests/test_validate_docs_links.py
+index 4fc4dd2ff871abe013081d66bfdce74d15ff2264..54d5fe3ba0a2b2278735d065dca7f19695ca0178 100644
+--- a/scripts/tests/test_validate_docs_links.py
++++ b/scripts/tests/test_validate_docs_links.py
+@@ -13,7 +13,8 @@ import tempfile
+ import unittest
+ 
+ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+-SKIP = shutil.ignore_patterns("node_modules", ".git", "dist", "test-results", "playwright-report", "build")
++SKIP = shutil.ignore_patterns("node_modules", ".git", "dist", "test-results", "playwright-report", "build",
++                             ".collaboration-local")
+ CHECK = "no broken document references"
+ 
+ 
+@@ -62,6 +63,38 @@ class BrokenLinkFailsValidation(unittest.TestCase):
+         self.assertEqual(status_of(stdout, CHECK), "FAIL", stdout[-2000:])
+         self.assertIn("MISSING-PAGE.md", stdout)
+ 
++    def test_empty_private_runtime_lock_is_not_a_project_defect(self):
++        private = os.path.join(self.copy, ".collaboration-local")
++        os.makedirs(private)
++        self.addCleanup(shutil.rmtree, private)
++        with open(os.path.join(private, "launcher.lock"), "w"):
++            pass
++        _, stdout = run_validator(self.copy)
++        self.assertEqual(status_of(stdout, "no empty files"), "PASS", stdout[-2000:])
++
++    def test_empty_governed_document_still_fails(self):
++        path = os.path.join(self.copy, "docs", "testing", "EMPTY-FILE.md")
++        self.addCleanup(os.remove, path)
++        with open(path, "w"):
++            pass
++        code, stdout = run_validator(self.copy)
++        self.assertEqual(code, 1, stdout[-2000:])
++        self.assertEqual(status_of(stdout, "no empty files"), "FAIL", stdout[-2000:])
++        self.assertIn("docs/testing/EMPTY-FILE.md", stdout)
++
++    def test_private_runtime_file_cannot_satisfy_a_document_reference(self):
++        private = os.path.join(self.copy, ".collaboration-local")
++        os.makedirs(private)
++        self.addCleanup(shutil.rmtree, private)
++        with open(os.path.join(private, "PRIVATE-ONLY-PAGE.md"), "w") as handle:
++            handle.write("Private runtime note.\n")
++        with open(self.doc, "a", encoding="utf-8") as handle:
++            handle.write("\nSee `PRIVATE-ONLY-PAGE.md`.\n")
++        code, stdout = run_validator(self.copy)
++        self.assertEqual(code, 1, stdout[-2000:])
++        self.assertEqual(status_of(stdout, CHECK), "FAIL", stdout[-2000:])
++        self.assertIn("PRIVATE-ONLY-PAGE.md", stdout)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/scripts/validate_docs.py b/scripts/validate_docs.py
+index 8c37ed791b9ac50e76afd6f6622b961c926303e5..e4b2d28a7533e18994c5afb1b35ea179e65a141f 100755
+--- a/scripts/validate_docs.py
++++ b/scripts/validate_docs.py
+@@ -342,7 +342,7 @@ def is_future(ref):
+ broken = []
+ ACTIVE_NAMES = set()
+ for directory, subdirs, names in os.walk(ROOT):
+-    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", "build", "archive"}]
++    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", "build", "archive", ".collaboration-local"}]
+     ACTIVE_NAMES |= set(names)
+ for path in markdown_files():
+     text = read(path)
+@@ -426,7 +426,8 @@ todo = [(p, m) for p in markdown_files() for m in re.findall(r"\b(TODO|TBD|FIXME
+ check("no stray TODO, TBD or FIXME markers", not todo, todo[:5])
+ empty = []
+ for directory, subdirs, names in os.walk(ROOT):
+-    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules"}]
++    # Runtime locks and private attempt records are not repository documents.
++    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", ".collaboration-local"}]
+     empty += [os.path.relpath(os.path.join(directory, n), ROOT) for n in names
+               if os.path.getsize(os.path.join(directory, n)) == 0]
+ check("no empty files", not empty, empty[:5])

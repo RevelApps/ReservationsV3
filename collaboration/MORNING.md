@@ -1,5 +1,43 @@
 # Developer morning checklist
 
+## Current cycle: 2026-11-16 — initial 22 turn
+
+Readiness is accepted for this bounded B02 trial only, ending 17 November
+at 08:00 Europe/Skopje. The recorded state remains MIGRATION_PENDING with
+trial readiness READY. The whole night has not yet run.
+
+| Slot | Actual evidence / current state |
+|---|---|
+| 22 CODEX | Actual start 22:01:51; incoming 0a35ade reviewed. Code cdfb8f15de96161f0d0d9ea2018dacbd277b2717 sealed; report and receipt accompany this handoff commit. Remote check is required before use. |
+| 00 CLAUDE | Not yet due; existing laptop job is scheduled at 00:02. No execution claim. |
+| 02 CODEX | Not yet due; requires the same-cycle completed 00 handoff. |
+| 04 CLAUDE | Not yet due; requires the same-cycle completed 02 handoff. |
+| 06 CODEX | Not yet due; requires the same-cycle completed 04 handoff. |
+| 07 CLAUDE | Not yet due; one readiness check for 06, with no retry if missing. |
+
+- Independently accepted: SETUP-109–112 by CLAUDE in 0a35ade, exact code
+  10c5d7f. Codex confirmed source equality and reran 110 incoming tests.
+  SETUP-107's code-level chain verification is closed on that reciprocal evidence.
+- New work awaiting peer review: SETUP-113 aligns entry/host instructions;
+  SETUP-114 corrects docs checks affected by private runtime files. Both are
+  CODEX changes at cdfb8f1 and must be reviewed by CLAUDE.
+- Final checks: 113 Python tests pass (45.998 seconds); docs validation
+  73 PASS, 0 FAIL, 1 SKIP (pyflakes absent). npm, DB and browser checks NOT RUN.
+- Host evidence: CLAUDE reported AC power, open lid, login, installed pin and
+  same launchd schedule at 18:05. Codex accepts this published evidence for
+  the trial without claiming live remote observation. Actual scheduled
+  laptop publication remains pending; inspect the real 00 handoff next.
+- Developer: review the actual diff and pending findings before any merge.
+  No application features, old nightly fixes, deployments or phase approvals
+  were included. Distinguish an incomplete older chain from an absent
+  immediate predecessor when interpreting SKIPPED_NO_INPUT (Claude O-1).
+
+[22 review and next prompt](handoffs/2026-11-16/22-CODEX/CODEX_2026-11-16_22-10-08_+0100.md) ·
+[22 receipt](handoffs/2026-11-16/22-CODEX/ready.json) ·
+[exact code patch](handoffs/2026-11-16/22-CODEX/changes.patch).
+
+## Historical preparation snapshot — before the 22 assessment
+
 2026-11-16 — manual GitHub exchange verified; no new application implementation.
 
 Tonight's trial is being prepared for 16–17 November: Codex on Alex's iMac,
