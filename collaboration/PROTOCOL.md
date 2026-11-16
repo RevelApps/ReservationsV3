@@ -114,13 +114,19 @@ The latter records the code SHA without trying to hash itself.
    Only this successful remote check counts as publication. No success claim
    on a local file, failed push or draft receipt.
 6. The peer fetches that branch and checks the committed receipt before work.
-   Code after the sealed code SHA is rejected unless the additional changes
-   are collaboration metadata or the generated documentation index. Confirm
-   the handoff commit's metadata and site changes separately during review.
+   After the sealed code SHA only handoff records may change:
+   `collaboration/handoffs/`, `collaboration/STATUS.md`,
+   `collaboration/MORNING.md` and the generated `index.html`. A change to
+   `control.json`, this protocol, the prompts or the templates belongs in the
+   code commit, where it appears in the reviewed patch. A published slot is
+   immutable: one commit adds exactly its report, patch and receipt, and a
+   later rewrite or a second report for the slot is rejected. Confirm the
+   handoff commit's records and site changes separately during review.
 
 The generated `changes.patch` includes additions, deletions and binary Git
-diffs between the two code commits, excluding `collaboration/` and generated
-`index.html` to avoid recursively embedding older handoff patches. Inspect
+diffs between the two code commits, excluding the handoff records above
+(`collaboration/handoffs/`, STATUS, MORNING) and generated `index.html` to
+avoid recursively embedding older handoff patches. Inspect
 those metadata/site changes separately using the full Git commits.
 The receipt pins its hash, report hash,
 base/code commits, cycle, slot and actor. Git commit URLs are the authoritative

@@ -10,7 +10,7 @@ import subprocess
 
 
 ACTORS = {"22": "CODEX", "00": "CLAUDE", "02": "CODEX", "04": "CLAUDE", "06": "CODEX", "07": "CLAUDE"}
-HEADINGS = ("## Findings", "## Usability", "## Changes made", "## Peer review", "## Verification", "## Next peer prompt")
+HEADINGS = ("## Identity", "## Findings", "## Usability", "## Changes made", "## Peer review", "## Verification", "## Next peer prompt")
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -40,15 +40,33 @@ def ancestor(root, older, newer):
     git(root, "merge-base", "--is-ancestor", older, newer)
 
 
+# Handoff records that may follow the sealed code commit. Everything else,
+# including collaboration/control.json, the protocol, prompts and templates,
+# is governed content: it belongs in the code commit and in the reviewed patch.
+RECORDS = ("collaboration/handoffs/", "collaboration/STATUS.md", "collaboration/MORNING.md", "index.html")
+SLOT_FILES = {"ready.json", "changes.patch"}
+
+
 def metadata(path):
-    return path.startswith("collaboration/") or path == "index.html"
+    return path.startswith(RECORDS[0]) or path in RECORDS[1:]
 
 
 def changes(root, base, code):
     # Avoid recursively embedding previous handoff patches and generated sites.
     # The exact code SHA still identifies the complete tree for peer inspection.
     return git(root, "diff", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", base, code,
-               "--", ".", ":(exclude)collaboration", ":(exclude)index.html")
+               "--", ".", *(f":(exclude){p.rstrip('/')}" for p in RECORDS))
+
+
+def sealed_slot(root, folder, code, revision, report):
+    # A published slot is immutable: exactly one commit after the code adds it,
+    # it holds only its own report, patch and receipt, and nothing rewrites it.
+    touched = git(root, "log", "--format=%H", f"{code}..{revision}", "--", folder).split()
+    if len(touched) != 1:
+        raise ValueError("Slot artifacts were rewritten or published more than once")
+    names = set(git(root, "ls-tree", "--name-only", f"{revision}:{folder}").decode().split("\n")) - {""}
+    if names != SLOT_FILES | {PurePosixPath(report).name}:
+        raise ValueError("Slot folder must contain exactly one report, its patch and its receipt")
 
 
 def report_path(value, folder, actor):
@@ -107,7 +125,10 @@ def check(root, ref, cycle, slot):
     if ref.startswith("-"):
         raise ValueError("Invalid Git ref")
     revision = git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
-    receipt = json.loads(git(root, "show", f"{revision}:{folder}/ready.json"))
+    try:
+        receipt = json.loads(git(root, "show", f"{revision}:{folder}/ready.json"))
+    except subprocess.CalledProcessError:
+        raise ValueError(f"No committed receipt {folder}/ready.json at {ref} ({revision})") from None
     for key, expected in (("schemaVersion", 1), ("cycle", cycle), ("slot", slot), ("actor", ACTORS[slot])):
         if receipt.get(key) != expected:
             raise ValueError(f"Receipt {key} does not match the requested handoff")
@@ -128,6 +149,7 @@ def check(root, ref, cycle, slot):
             report_check(data)
         elif data != changes(root, base, code):
             raise ValueError("Patch does not match the actual Git code diff")
+    sealed_slot(root, folder, code, revision, report)
     return {"status": "VALID_COMMITTED_HANDOFF", "handoffCommit": revision, "receipt": f"{folder}/ready.json", **receipt}
 
 

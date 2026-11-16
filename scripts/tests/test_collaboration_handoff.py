@@ -61,7 +61,7 @@ class HandoffTest(unittest.TestCase):
 
     def test_uncommitted_draft_is_not_a_handoff(self):
         self.prepare()
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaisesRegex(ValueError, "No committed receipt"):
             self.check()
 
     def test_dirty_application_is_rejected(self):
@@ -97,7 +97,7 @@ class HandoffTest(unittest.TestCase):
     def test_wrong_cycle_and_missing_slot_are_rejected(self):
         self.publish_local()
         for cycle, slot in (("2026-11-15", "22"), ("2026-11-16", "00")):
-            with self.subTest(cycle=cycle, slot=slot), self.assertRaises(subprocess.CalledProcessError):
+            with self.subTest(cycle=cycle, slot=slot), self.assertRaisesRegex(ValueError, "No committed receipt"):
                 self.check(cycle=cycle, slot=slot)
 
     def test_forged_patch_with_matching_hash_is_rejected(self):
@@ -146,7 +146,10 @@ class HandoffTest(unittest.TestCase):
         self.assertEqual(self.check()["status"], "VALID_COMMITTED_HANDOFF")
 
     def test_patch_does_not_recursively_embed_older_handoffs(self):
-        (self.root / "collaboration" / "old.patch").write_text("PRIVATE_PATCH_SENTINEL")
+        # Published handoff patches live under collaboration/handoffs/ (PROTOCOL.md).
+        old = self.root / "collaboration" / "handoffs" / "2026-11-15" / "22-CODEX"
+        old.mkdir(parents=True)
+        (old / "changes.patch").write_text("PRIVATE_PATCH_SENTINEL")
         (self.root / "index.html").write_text("GENERATED_SITE_SENTINEL")
         self.code = self.commit()
         self.prepare()
@@ -154,6 +157,50 @@ class HandoffTest(unittest.TestCase):
         self.assertNotIn(b"PRIVATE_PATCH_SENTINEL", patch)
         self.assertNotIn(b"GENERATED_SITE_SENTINEL", patch)
         self.assertIn(b"app.txt", patch)
+
+    # Claude review of the setup branch, 2026-11-16 (findings SETUP-101..104).
+
+    def test_report_without_identity_is_rejected(self):
+        (self.root / self.report).write_text("\n".join(h for h in handoff.HEADINGS if h != "## Identity") + "\n")
+        with self.assertRaisesRegex(ValueError, "sections"):
+            self.prepare()
+
+    def test_control_or_protocol_change_after_seal_is_rejected(self):
+        for name in ("control.json", "PROTOCOL.md", "CLAUDE_PROMPT.md"):
+            with self.subTest(name=name):
+                self.setUp()
+                self.publish_local()
+                (self.root / "collaboration" / name).write_text('{"status": "ACTIVE"}')
+                self.commit()
+                with self.assertRaisesRegex(ValueError, "after the sealed"):
+                    self.check()
+
+    def test_control_change_in_code_commit_is_in_the_patch(self):
+        (self.root / "collaboration" / "control.json").write_text('{"status": "ACTIVE"}')
+        self.code = self.commit()
+        self.publish_local()
+        patch = (self.root / self.folder / "changes.patch").read_bytes()
+        self.assertIn(b"collaboration/control.json", patch)
+        self.assertEqual(self.check()["status"], "VALID_COMMITTED_HANDOFF")
+
+    def test_published_receipt_cannot_be_replaced_by_a_later_commit(self):
+        self.publish_local()
+        second = f"{self.folder}/CODEX_2026-11-16_22-40-00_+0100.md"
+        (self.root / second).write_text("\n".join(handoff.HEADINGS) + "\nsecond run\n")
+        path = self.root / self.folder / "ready.json"
+        receipt = json.loads(path.read_text())
+        receipt["report"], receipt["reportSha256"] = second, handoff.digest((self.root / second).read_bytes())
+        path.write_text(json.dumps(receipt))
+        self.commit()
+        with self.assertRaisesRegex(ValueError, "rewritten or published more than once"):
+            self.check()
+
+    def test_second_report_in_the_same_slot_is_rejected(self):
+        self.prepare()
+        (self.root / f"{self.folder}/CODEX_2026-11-16_22-40-00_+0100.md").write_text("duplicate run")
+        self.commit()
+        with self.assertRaisesRegex(ValueError, "exactly one report"):
+            self.check()
 
 
 if __name__ == "__main__":

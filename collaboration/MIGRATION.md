@@ -83,6 +83,22 @@ documentation branch does not deliver those application fixes to the peer.
    launcher checks succeed. The current null values and MIGRATION_PENDING
    deliberately prevent an unintended implementation run.
 
+## Remaining activation blockers after the Claude review (2026-11-16)
+
+1. SETUP-101..105: helper corrections committed locally by Claude on
+   `feature/B02-github-collaboration`; they need Codex or developer review.
+2. SETUP-106: the developer confirms DR-76 for Claude's own session and who
+   pushes; until then Claude does not publish handoffs.
+3. TRANSFER-003: no launcher exists in the repository. Process lock, actual
+   slot/time window, exact predecessor selection (SETUP-107), duplicate-run
+   prevention, the 90/45-minute timeouts and the authenticated Claude CLI
+   invocation are all untested.
+4. TRANSFER-004: no setup PR exists yet; the developer opens it.
+5. A real cross-machine round trip (two hosts, two GitHub identities) has not
+   run; the simulated round trip used one machine.
+6. `control.json` still has no active branch, authorized block or designated
+   hosts; WORKFLOW-003 (old `review/nightly` fixes) is unresolved.
+
 Uploading files does not by itself move scheduled computation to GitHub or
 authenticate Claude on a different machine. Remaining activation work must
 be reported as pending, not hidden behind a successful file upload.

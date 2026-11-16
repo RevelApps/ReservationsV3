@@ -35,3 +35,20 @@ remain explicit in MIGRATION.md and control remains MIGRATION_PENDING.
 The local clone test is not evidence that Claude's own machine has fetched
 these files. Git publication was checked separately as recorded above; PR
 creation remains blocked by the connector response.
+
+## Independent Claude review — 2026-11-16
+
+Reviewer CLAUDE (manual session requested by the developer, not a scheduled
+slot). Reviewed commit `2802611` on `origin/feature/B02-github-collaboration`
+(base main `23c9d0b`), in a separate worktree; the developer's main checkout
+was not changed.
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| `python3 -m unittest discover -s scripts/tests` at `2802611` | PASS — 54 tests | Before any change |
+| `python3 scripts/validate_docs.py` at `2802611` | PASS — 73, 1 SKIP | pyflakes not installed |
+| Reproduction script against the published helper | 4 defects reproduced | SETUP-101..104 in STATUS: missing Identity accepted; control/protocol edits after the seal accepted; control edits hidden from the patch; published receipt replaceable |
+| `python3 -m unittest discover -s scripts/tests` after the fixes | PASS — 59 tests | 5 new regression tests; two existing tests now expect the specific "No committed receipt" message instead of a raw Git error (stricter); one fixture moved to the real `collaboration/handoffs/` location |
+| Simulated round trip: bare repository as remote, two clones (`codex`, `claude other`) | PASS | Valid 22 handoff read by the other clone; wrong cycle and missing slot rejected; concurrent push rejected (non-fast-forward); duplicate prepare rejected; after a rebase the sealed handoff is invalid. Same machine and file system, so NOT evidence of a cross-machine or authenticated exchange. Run before the final message change (SETUP-105) |
+| GitHub push and remote receipt check | NOT RUN | The developer's standing rule for this Claude session is local commits only; publication is left to the developer (STATUS SETUP-106) |
+| Launcher (lock, slot time, predecessor, timeouts, CLI invocation) | NOT RUN | No launcher exists in the repository to test (TRANSFER-003) |

@@ -34,6 +34,12 @@ unintegrated. Activation remains MIGRATION_PENDING until publication,
 cross-machine receipt verification and launcher testing. See
 `collaboration/MIGRATION.md` for exact evidence and remaining steps.
 
+Claude review of the setup branch (2026-11-16, local commit, not pushed):
+four handoff-helper defects fixed with regression tests (SETUP-101..105,
+pending Codex review); activation blockers listed in
+`collaboration/MIGRATION.md`; DR-76 needs the developer's confirmation for
+Claude's publishing (SETUP-106).
+
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.
 
