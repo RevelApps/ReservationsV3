@@ -1547,6 +1547,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/notification-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every guest message in Dutch and English as it applies here: HQ’s text for every location without an own text (settings.modify). */
+        get: operations["listOrganisationNotificationTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/notification-templates/{key}/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save this level’s own text (settings.modify; audited template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it. */
+        put: operations["saveOrganisationNotificationTemplate"];
+        post?: never;
+        /** Remove this level’s own text, so the level above applies again (settings.modify; audited template.revert). Answers the text that now applies. */
+        delete: operations["revertOrganisationNotificationTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/notification-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every guest message in Dutch and English as it applies here: the location’s own text (source location), else HQ’s (organisation), else the built-in default (settings.modify). */
+        get: operations["listLocationNotificationTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/notification-templates/{key}/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save this level’s own text (settings.modify; audited template.update). Plain text with placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it. */
+        put: operations["saveLocationNotificationTemplate"];
+        post?: never;
+        /** Remove this level’s own text, so the level above applies again (settings.modify; audited template.revert). Answers the text that now applies. */
+        delete: operations["revertLocationNotificationTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The notification log, newest first (reservation.read; DR-74 f): status, attempts, the error class and the recipient masked, never the address. `next` pages with `before`. */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3683,6 +3770,9 @@ export interface components {
             businessDate: string;
             name: string;
             phone: string | null;
+            email: string | null;
+            /** @enum {string} */
+            language: "nl" | "en";
             partySize: number;
             wantedTime: string | null;
             quotedMinutes: number | null;
@@ -3716,6 +3806,9 @@ export interface components {
                 businessDate: string;
                 name: string;
                 phone: string | null;
+                email: string | null;
+                /** @enum {string} */
+                language: "nl" | "en";
                 partySize: number;
                 wantedTime: string | null;
                 quotedMinutes: number | null;
@@ -3750,6 +3843,9 @@ export interface components {
                 businessDate: string;
                 name: string;
                 phone: string | null;
+                email: string | null;
+                /** @enum {string} */
+                language: "nl" | "en";
                 partySize: number;
                 wantedTime: string | null;
                 quotedMinutes: number | null;
@@ -3852,6 +3948,10 @@ export interface components {
             businessDate?: string;
             name: string;
             phone?: string;
+            /** Format: email */
+            email?: string;
+            /** @enum {string} */
+            language?: "nl" | "en";
             partySize: number;
             wantedTime?: string;
             /** @enum {string} */
@@ -3863,6 +3963,9 @@ export interface components {
             patch: {
                 name?: string;
                 phone?: string | null;
+                email?: string | null;
+                /** @enum {string} */
+                language?: "nl" | "en";
                 partySize?: number;
                 wantedTime?: string | null;
                 /** @enum {string} */
@@ -4118,6 +4221,11 @@ export interface components {
             widgetAskMarketing: boolean;
             widgetFullerTimesHint: boolean;
             widgetShowOffers: boolean;
+            smsEnabled: boolean;
+            reminderEnabled: boolean;
+            reminderMinDays: 1 | 2 | 3 | 7;
+            cancellationEmailEnabled: boolean;
+            waitlistOfferEmailEnabled: boolean;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -4151,6 +4259,11 @@ export interface components {
             widgetAskMarketing: boolean;
             widgetFullerTimesHint: boolean;
             widgetShowOffers: boolean;
+            smsEnabled: boolean;
+            reminderEnabled: boolean;
+            reminderMinDays: 1 | 2 | 3 | 7;
+            cancellationEmailEnabled: boolean;
+            waitlistOfferEmailEnabled: boolean;
             version: number;
         };
         Offer: {
@@ -4333,6 +4446,96 @@ export interface components {
             phaseId: string | null;
             version: number;
         };
+        NotificationTemplate: {
+            /** @enum {string} */
+            key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+            /** @enum {string} */
+            locale: "nl" | "en";
+            subject: string;
+            body: string;
+            /** @enum {string} */
+            source: "default" | "organisation" | "location";
+            inherited: {
+                subject: string;
+                body: string;
+            };
+            placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes")[];
+            version: number;
+        };
+        NotificationTemplateList: {
+            items: {
+                /** @enum {string} */
+                key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+                /** @enum {string} */
+                locale: "nl" | "en";
+                subject: string;
+                body: string;
+                /** @enum {string} */
+                source: "default" | "organisation" | "location";
+                inherited: {
+                    subject: string;
+                    body: string;
+                };
+                placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes")[];
+                version: number;
+            }[];
+        };
+        UpdateNotificationTemplateRequest: {
+            subject: string;
+            body: string;
+            version: number;
+        };
+        NotificationLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            dueAt: string;
+            /** @enum {string} */
+            channel: "email" | "sms";
+            /** @enum {string} */
+            template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+            /** @enum {string} */
+            language: "nl" | "en";
+            toMasked: string | null;
+            /** @enum {string} */
+            status: "queued" | "sent" | "delivered" | "failed" | "skipped";
+            skipReason: ("no_address" | "turned_off" | "sms_unavailable" | "replaced" | "cancelled" | "stale") | null;
+            attempts: number;
+            errorCode: string | null;
+            sentAt: string | null;
+            reservationId: string | null;
+            waitlistEntryId: string | null;
+            guestName: string | null;
+        };
+        NotificationLog: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                dueAt: string;
+                /** @enum {string} */
+                channel: "email" | "sms";
+                /** @enum {string} */
+                template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+                /** @enum {string} */
+                language: "nl" | "en";
+                toMasked: string | null;
+                /** @enum {string} */
+                status: "queued" | "sent" | "delivered" | "failed" | "skipped";
+                skipReason: ("no_address" | "turned_off" | "sms_unavailable" | "replaced" | "cancelled" | "stale") | null;
+                attempts: number;
+                errorCode: string | null;
+                sentAt: string | null;
+                reservationId: string | null;
+                waitlistEntryId: string | null;
+                guestName: string | null;
+            }[];
+            next: string | null;
+        };
     };
     responses: never;
     parameters: {
@@ -4363,6 +4566,8 @@ export interface components {
         OfferId: string;
         PhaseId: string;
         TagId: string;
+        TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+        TemplateLocale: "nl" | "en";
     };
     requestBodies: never;
     headers: {
@@ -13400,6 +13605,552 @@ export interface operations {
             };
             /** @description STALE_VERSION, OFFER_IN_USE, PHASE_IN_USE, TAG_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listOrganisationNotificationTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The texts */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveOrganisationNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                key: components["parameters"]["TemplateKey"];
+                locale: components["parameters"]["TemplateLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplate"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    revertOrganisationNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                key: components["parameters"]["TemplateKey"];
+                locale: components["parameters"]["TemplateLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reverted */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplate"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listLocationNotificationTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The texts */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplateList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveLocationNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                key: components["parameters"]["TemplateKey"];
+                locale: components["parameters"]["TemplateLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplate"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    revertLocationNotificationTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                key: components["parameters"]["TemplateKey"];
+                locale: components["parameters"]["TemplateLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reverted */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplate"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                reservationId?: string;
+                status?: "queued" | "sent" | "delivered" | "failed" | "skipped";
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationLog"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

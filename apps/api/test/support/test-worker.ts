@@ -16,6 +16,9 @@ import {
   releaseExpiredHolds,
   checkOutDueReservations,
   purgeIdempotency,
+  dispatchDueNotifications,
+  JobQueue,
+  NotificationSender,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -37,6 +40,7 @@ export class FakeMailTransport implements MailTransport {
 }
 
 export const APP_BASE_URL = 'https://staff.guestit.test';
+export const PUBLIC_BASE_URL = 'https://book.guestit.test';
 
 /** The token in an email's link fragment (`#token=…`). */
 export function linkToken(message: MailMessage): string {
@@ -65,6 +69,8 @@ export async function startTestWorker(url: string, options: { now?: () => Date }
   const now = options.now ?? (() => new Date());
   const delivery = new EmailDelivery(db, transport, { appBaseUrl: APP_BASE_URL, now });
   const boss = createBoss({ connectionString: url, role: 'consumer', max: 4 });
+  const notifications = new NotificationSender(db, transport, { publicBaseUrl: PUBLIC_BASE_URL, now });
+  const queue = new JobQueue(boss);
   const runtime = new JobRuntime(
     boss,
     {
@@ -75,6 +81,9 @@ export async function startTestWorker(url: string, options: { now?: () => Date }
       autoCheckout: () => autoCheckout(db, now(), logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, now(), logger),
       idempotencyPurge: () => purgeIdempotency(db, { delete: false }, now(), logger),
+      notificationSend: (payload, context) =>
+        notifications.deliver(context.scope!, payload.notificationId, context.attempt),
+      notificationDispatch: () => dispatchDueNotifications(db, queue, now(), logger),
     },
     { logger, reporter, pollingIntervalSeconds: 0.5, schedules: false },
   );
@@ -84,6 +93,8 @@ export async function startTestWorker(url: string, options: { now?: () => Date }
     runtime,
     db,
     delivery,
+    notifications,
+    queue,
     transport,
     logs,
     reporter,

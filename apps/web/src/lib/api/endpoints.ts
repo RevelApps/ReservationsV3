@@ -68,6 +68,11 @@ import {
   SessionResponse,
   TrustedDevice,
   type TrustDeviceRequest,
+  NotificationLog,
+  type NotificationLogQuery,
+  NotificationTemplate,
+  NotificationTemplateList,
+  type UpdateNotificationTemplateRequest,
 } from '@guestit/contracts';
 import { apiRequest } from './client';
 
@@ -212,6 +217,43 @@ export const api = {
     apiRequest('PUT', `${org(organisationId)}/offers/${encodeURIComponent(id)}`, { body, schema: Offer }),
   deleteHqOffer: (organisationId: string, id: string) =>
     apiRequest('DELETE', `${org(organisationId)}/offers/${encodeURIComponent(id)}`),
+  // ---- block B22b: e-mail texts with HQ inheritance and the notification log (register DR-74) ----
+  notificationTemplates: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/notification-templates'), { schema: NotificationTemplateList }),
+  saveNotificationTemplate: (scope: Scope, key: string, locale: string, body: UpdateNotificationTemplateRequest) =>
+    apiRequest('PUT', at(scope, `/notification-templates/${encodeURIComponent(key)}/${encodeURIComponent(locale)}`), {
+      body,
+      schema: NotificationTemplate,
+    }),
+  revertNotificationTemplate: (scope: Scope, key: string, locale: string) =>
+    apiRequest(
+      'DELETE',
+      at(scope, `/notification-templates/${encodeURIComponent(key)}/${encodeURIComponent(locale)}`),
+      {
+        schema: NotificationTemplate,
+      },
+    ),
+  hqNotificationTemplates: (organisationId: string) =>
+    apiRequest('GET', `${org(organisationId)}/notification-templates`, { schema: NotificationTemplateList }),
+  saveHqNotificationTemplate: (
+    organisationId: string,
+    key: string,
+    locale: string,
+    body: UpdateNotificationTemplateRequest,
+  ) =>
+    apiRequest(
+      'PUT',
+      `${org(organisationId)}/notification-templates/${encodeURIComponent(key)}/${encodeURIComponent(locale)}`,
+      { body, schema: NotificationTemplate },
+    ),
+  revertHqNotificationTemplate: (organisationId: string, key: string, locale: string) =>
+    apiRequest(
+      'DELETE',
+      `${org(organisationId)}/notification-templates/${encodeURIComponent(key)}/${encodeURIComponent(locale)}`,
+      { schema: NotificationTemplate },
+    ),
+  notifications: (scope: Scope, params: Partial<Pick<NotificationLogQuery, 'reservationId' | 'before'>> = {}) =>
+    apiRequest('GET', at(scope, `/notifications${query({ limit: '50', ...params })}`), { schema: NotificationLog }),
   phases: (scope: Scope) => apiRequest('GET', at(scope, '/phases'), { schema: PhaseList }),
   createPhase: (scope: Scope, body: CreatePhaseRequest) =>
     apiRequest('POST', at(scope, '/phases'), { body, schema: Phase }),

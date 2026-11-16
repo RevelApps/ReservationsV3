@@ -13,6 +13,11 @@ import { dbmate, startTestDatabase, withServerLock, type TestDatabase } from '..
 
 const SETTINGS = '20261121090000_settings.sql';
 const MIGRATIONS = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter((f) => f.endsWith('.sql'));
+/** Migrations after this one (block B22b onwards): stepped back first and re-applied with it. */
+const LATER = MIGRATIONS.filter((f) => f > SETTINGS).length;
+const back = (url: string, steps: number) => {
+  for (let step = 0; step < steps; step++) dbmate(url, 'rollback');
+};
 
 let db: TestDatabase;
 let client: Client;
@@ -39,13 +44,13 @@ const row = async (location: string) =>
   ).rows[0]!;
 
 describe('the settings migration (block B22a)', () => {
-  it('is the latest migration (this test steps it alone)', () => {
-    expect(MIGRATIONS.sort().at(-1)).toBe(SETTINGS);
+  it('exists; the migrations after it are stepped back first, so this test steps it alone', () => {
+    expect(MIGRATIONS).toContain(SETTINGS);
   });
 
   it('up: former defaults become "from HQ", other values stay; every location gets the default phases', async () => {
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'rollback');
+      back(db.migrationUrl, LATER + 1);
       organisation = (
         await client.query<{ id: string }>(
           `INSERT INTO organisation (name, slug, country, onboarding_channel) VALUES ('Mig', 'org-mig', 'NL', 'admin') RETURNING id`,
@@ -82,7 +87,7 @@ describe('the settings migration (block B22a)', () => {
       [organisation],
     );
     await withServerLock(async () => {
-      dbmate(db.migrationUrl, 'rollback');
+      back(db.migrationUrl, LATER + 1);
     });
     expect(await row(locations.plain)).toEqual({ lead_minutes: 120, horizon_days: 60, cancel_hours: 24 });
     expect(await row(locations.custom)).toEqual({ lead_minutes: 45, horizon_days: 30, cancel_hours: 24 });

@@ -238,6 +238,10 @@ export interface Location {
   settings_json: Generated<Json>;
   slug: string;
   /**
+   * SMS to guests (decision B18; block B22b): off for every location until switched on; sending arrives in block B36.
+   */
+  sms_enabled: Generated<boolean>;
+  /**
    * IANA time zone, mandatory (ADR 0016).
    */
   timezone: string;
@@ -264,6 +268,7 @@ export interface LocationReservationSettings {
    * Free cancellation up to this many hours before arrival; null = from HQ (block B22a).
    */
   cancel_hours: number | null;
+  cancellation_email_enabled: Generated<boolean>;
   created_at: Generated<Timestamp>;
   deposit_currency: string | null;
   /**
@@ -288,6 +293,11 @@ export interface LocationReservationSettings {
    */
   online_max_party: number | null;
   organisation_id: string;
+  reminder_enabled: Generated<boolean>;
+  /**
+   * A reminder goes 24 hours before arrival only for a booking made at least this many days ahead (DR-74 e).
+   */
+  reminder_min_days: Generated<number>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   /**
@@ -298,6 +308,7 @@ export interface LocationReservationSettings {
    * The waitlist is in use (prototype rules.waitlist; block B17).
    */
   waitlist_enabled: Generated<boolean>;
+  waitlist_offer_email_enabled: Generated<boolean>;
   /**
    * Wait time quoted to a new waitlist guest; null = not mentioned (prototype gen.quotedWait).
    */
@@ -350,6 +361,49 @@ export interface Membership {
   status: string;
   updated_at: Generated<Timestamp>;
   user_id: string;
+  version: Generated<number>;
+}
+
+export interface Notification {
+  attempts: Generated<number>;
+  channel: string;
+  created_at: Generated<Timestamp>;
+  /**
+   * When it is to be sent: the commit for a confirmation, 24 hours before arrival for a reminder (DR-74 e).
+   */
+  due_at: Timestamp;
+  /**
+   * When its send job was enqueued: in the transaction of the change for a message due at once, by the dispatch sweep for a later one (a reminder).
+   */
+  enqueued_at: Timestamp | null;
+  error_code: string | null;
+  id: Generated<string>;
+  language: string;
+  last_attempt_at: Timestamp | null;
+  location_id: string;
+  organisation_id: string;
+  provider: string | null;
+  provider_message_id: string | null;
+  reservation_id: string | null;
+  sent_at: Timestamp | null;
+  skip_reason: string | null;
+  status: Generated<string>;
+  template: string;
+  to_masked: string | null;
+  updated_at: Generated<Timestamp>;
+  waitlist_entry_id: string | null;
+}
+
+export interface NotificationTemplate {
+  body: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  key: string;
+  locale: string;
+  location_id: string | null;
+  organisation_id: string;
+  subject: string;
+  updated_at: Generated<Timestamp>;
   version: Generated<number>;
 }
 
@@ -552,6 +606,15 @@ export interface Reservation {
    */
   visit_status: Generated<string>;
   zone_id: string;
+}
+
+export interface ReservationManageToken {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  location_id: string;
+  organisation_id: string;
+  reservation_id: string;
+  token_hash: Buffer;
 }
 
 export interface ReservationPhase {
@@ -810,7 +873,12 @@ export interface WaitlistEntry {
   business_date: Timestamp;
   closed_at: Timestamp | null;
   created_at: Generated<Timestamp>;
+  /**
+   * For the "table free" e-mail (DR-74 i); personal data.
+   */
+  email: string | null;
   id: Generated<string>;
+  language: Generated<string>;
   location_id: string;
   name: string;
   note: string | null;
@@ -865,6 +933,8 @@ export interface DB {
   location_service_settings: LocationServiceSettings;
   location_widget_settings: LocationWidgetSettings;
   membership: Membership;
+  notification: Notification;
+  notification_template: NotificationTemplate;
   offer: Offer;
   offer_location_off: OfferLocationOff;
   one_time_token: OneTimeToken;
@@ -877,6 +947,7 @@ export interface DB {
   platform_membership: PlatformMembership;
   public_request: PublicRequest;
   reservation: Reservation;
+  reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
   role: Role;
   role_permission: RolePermission;

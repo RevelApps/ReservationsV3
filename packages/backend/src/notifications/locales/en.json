@@ -1,0 +1,32 @@
+{
+  "templates": {
+    "confirmation": {
+      "subject": "Your reservation at {restaurant} on {date}",
+      "body": "Dear {name},\n\nWe have noted your reservation for {party} guests on {date} at {time}.\n\nWant to change or cancel it? Use this link:\n{link}\n\nSee you then!\n{restaurant}"
+    },
+    "request_received": {
+      "subject": "Your request at {restaurant} has been received",
+      "body": "Dear {name},\n\nWe have received your request for {party} guests on {date} at {time}. We will let you know as soon as possible whether it works out.\n\nView or withdraw your request with this link:\n{link}\n\n{restaurant}"
+    },
+    "request_confirmed": {
+      "subject": "Your reservation at {restaurant} is confirmed",
+      "body": "Dear {name},\n\nGood news: your request for {party} guests on {date} at {time} is confirmed.\n\nWant to change or cancel it? Use this link:\n{link}\n\nSee you then!\n{restaurant}"
+    },
+    "reminder": {
+      "subject": "Reminder: your reservation on {date} at {time}",
+      "body": "Dear {name},\n\nTomorrow at {time} your table at {restaurant} is ready for {party} guests.\n\nCan't make it? Let us know with this link:\n{link}\n\nSee you tomorrow!\n{restaurant}"
+    },
+    "cancellation": {
+      "subject": "Your reservation at {restaurant} has been cancelled",
+      "body": "Dear {name},\n\nYour reservation for {party} guests on {date} at {time} has been cancelled.\n\nWe hope to see you another time.\n{restaurant}"
+    },
+    "waitlist_offer": {
+      "subject": "A table is free at {restaurant}",
+      "body": "Good news, {name}: a table is free for {party} guests at {time}.\n\nWould you like it? Reply within {minutes} minutes by calling the restaurant or answering this e-mail.\n\n{restaurant}"
+    }
+  },
+  "layout": {
+    "from": "{restaurant} via Guestit",
+    "footer": "You receive this message because you were in contact with {restaurant}. Sent via Guestit."
+  }
+}

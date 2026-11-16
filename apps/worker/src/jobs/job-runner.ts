@@ -17,6 +17,9 @@ import {
   retentionFromEnv,
   retentionReport,
   smtpTransport,
+  dispatchDueNotifications,
+  JobQueue,
+  NotificationSender,
 } from '@guestit/backend';
 import { createErrorReporter, createLogger, type Logger } from '@guestit/observability/node';
 
@@ -26,9 +29,11 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * worker starts idle, as in the smoke test and the image check.
  *
  * Configuration (docs/operations/DEPLOYMENT-AND-OPERATIONS.md):
- * APP_BASE_URL (links in emails), EMAIL_PROVIDER=smtp with SMTP_URL and
- * EMAIL_FROM_ADDRESS (locally the mail catcher; the production provider comes
- * in block B22 — until then email jobs fail, retry and raise an alert),
+ * APP_BASE_URL (links in staff emails), PUBLIC_BOOKING_BASE_URL (the guest's
+ * manage link in guest messages, block B22b), EMAIL_PROVIDER=smtp with
+ * SMTP_URL and EMAIL_FROM_ADDRESS (locally the mail catcher; the production
+ * provider follows DR-06 — until then email jobs fail, retry, show in the
+ * notification log and raise an alert),
  * RETENTION_AUDIT_MONTHS, RETENTION_PLATFORM_AUDIT_MONTHS, and for guests
  * (block B08) RETENTION_GUEST_MONTHS, RETENTION_GUEST_START and
  * RETENTION_GUEST_ANONYMISE (off unless `on`; DR-09, DR-52), and
@@ -57,6 +62,12 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const db = createDatabase(env.DATABASE_URL, { maxConnections: 5 });
     this.db = db;
     const delivery = new EmailDelivery(db, transport, { appBaseUrl: env.APP_BASE_URL, now: () => new Date() });
+    const notifications = new NotificationSender(db, transport, {
+      publicBaseUrl: env.PUBLIC_BOOKING_BASE_URL ?? '',
+      now: () => new Date(),
+    });
+    const boss = createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' });
+    const queue = new JobQueue(boss);
     const handlers: JobHandlers = {
       emailDeliver: (payload) => delivery.deliver(payload.outboxId),
       auditPartitions: () => ensureAuditPartitions(db, this.logger),
@@ -65,8 +76,11 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       autoCheckout: () => autoCheckout(db, new Date(), this.logger, checkOutDueReservations),
       holdExpiry: () => releaseExpiredHolds(db, new Date(), this.logger),
       idempotencyPurge: () => purgeIdempotency(db, idempotencyPurgeConfig, new Date(), this.logger),
+      notificationSend: (payload, context) =>
+        notifications.deliver(context.scope!, payload.notificationId, context.attempt),
+      notificationDispatch: () => dispatchDueNotifications(db, queue, new Date(), this.logger),
     };
-    this.runtime = new JobRuntime(createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' }), handlers, {
+    this.runtime = new JobRuntime(boss, handlers, {
       logger: this.logger,
       reporter: createErrorReporter({ dsn: env.ERROR_MONITORING_DSN, logger: this.logger }),
     });

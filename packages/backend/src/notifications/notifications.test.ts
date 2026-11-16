@@ -1,0 +1,153 @@
+import { NotificationLocale, NotificationTemplateKey, unknownPlaceholders } from '@guestit/contracts';
+import { describe, expect, it } from 'vitest';
+import { reminderDue } from './intents.ts';
+import { defaultTemplate, maskEmail, maskPhone, NOTIFICATION_LOCALES, renderMessage } from './render.ts';
+import { longDate, sendErrorCode } from './sender.ts';
+import { EmailDeliveryOffError } from '../email/transport.ts';
+
+// Block B22b (DR-74): the built-in texts, the renderer, masking and the
+// reminder rule. The texts' use in real sends is tested end to end in
+// apps/api/test/notifications.
+
+const placeholders = (text: string) => [...text.matchAll(/\{([a-z]+)\}/g)].map((m) => m[1]).sort();
+
+describe('built-in texts (acceptance 7)', () => {
+  it('every default message exists in Dutch and English, non-empty', () => {
+    for (const key of NotificationTemplateKey.options) {
+      for (const locale of NotificationLocale.options) {
+        const text = defaultTemplate(locale, key);
+        expect(text.subject.trim(), `${locale}.${key}.subject`).not.toBe('');
+        expect(text.body.trim(), `${locale}.${key}.body`).not.toBe('');
+      }
+    }
+    expect(Object.keys(NOTIFICATION_LOCALES.nl.templates).sort()).toEqual([...NotificationTemplateKey.options].sort());
+    expect(Object.keys(NOTIFICATION_LOCALES.en.templates).sort()).toEqual([...NotificationTemplateKey.options].sort());
+  });
+
+  it('Dutch and English use the same placeholders, and only the ones the message offers', () => {
+    for (const key of NotificationTemplateKey.options) {
+      const nl = defaultTemplate('nl', key);
+      const en = defaultTemplate('en', key);
+      expect(placeholders(nl.subject + nl.body), key).toEqual(placeholders(en.subject + en.body));
+      for (const locale of NotificationLocale.options) {
+        const text = defaultTemplate(locale, key);
+        expect(unknownPlaceholders(key, text.subject, 'subject'), `${locale}.${key}.subject`).toEqual([]);
+        expect(unknownPlaceholders(key, text.body, 'body'), `${locale}.${key}.body`).toEqual([]);
+      }
+    }
+  });
+
+  it('the messages with a manage link carry it; the cancellation and the waitlist offer do not', () => {
+    for (const key of ['confirmation', 'request_received', 'request_confirmed', 'reminder'] as const) {
+      expect(defaultTemplate('nl', key).body).toContain('{link}');
+    }
+    expect(defaultTemplate('nl', 'cancellation').body).not.toContain('{link}');
+    expect(defaultTemplate('nl', 'waitlist_offer').body).toContain('{minutes}');
+  });
+
+  it('the layout strings exist in both languages', () => {
+    for (const locale of NotificationLocale.options) {
+      expect(NOTIFICATION_LOCALES[locale].layout.footer).toContain('{restaurant}');
+      expect(NOTIFICATION_LOCALES[locale].layout.from).toContain('{restaurant}');
+    }
+  });
+});
+
+describe('placeholders a message does not offer', () => {
+  it('are reported, including {link} in a subject and a misspelt Dutch name', () => {
+    expect(unknownPlaceholders('confirmation', 'Hallo {naam}', 'body')).toEqual(['naam']);
+    expect(unknownPlaceholders('confirmation', 'Link {link}', 'subject')).toEqual(['link']);
+    expect(unknownPlaceholders('confirmation', 'Link {link}', 'body')).toEqual([]);
+    expect(unknownPlaceholders('cancellation', '{link}', 'body')).toEqual(['link']);
+    expect(unknownPlaceholders('waitlist_offer', '{minutes} {date}', 'body')).toEqual(['date']);
+    expect(unknownPlaceholders('reminder', '{} {name}', 'body')).toEqual(['']);
+  });
+});
+
+describe('rendering (DR-74 c)', () => {
+  const values = {
+    name: '<script>alert(1)</script> & "Jan"',
+    party: '4',
+    date: 'dinsdag 29 september',
+    time: '19:00',
+    restaurant: 'Tatsu <Haarlem>',
+    link: 'https://reserve.test/manage/abc_DEF-123',
+  };
+
+  it('escapes every literal and every value in the HTML part; only the manage link becomes an anchor', () => {
+    const out = renderMessage('nl', { subject: 'Hoi {name}', body: '<b>Vet</b> {name}\n\n{link}' }, values);
+    expect(out.html).not.toContain('<script>');
+    expect(out.html).not.toContain('<b>');
+    expect(out.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Jan&quot;');
+    expect(out.html).toContain('&lt;b&gt;Vet&lt;/b&gt;');
+    expect(out.html).toContain('Tatsu &lt;Haarlem&gt;');
+    expect(out.html).toContain(
+      '<a href="https://reserve.test/manage/abc_DEF-123" style="color:#1f5f4a">https://reserve.test/manage/abc_DEF-123</a>',
+    );
+    expect(out.html.match(/<a /g)).toHaveLength(1);
+  });
+
+  it('a link value that is not http(s) stays text', () => {
+    const out = renderMessage('en', { subject: 's', body: '{link}' }, { ...values, link: 'javascript:alert(1)' });
+    expect(out.html).not.toContain('<a ');
+    expect(out.html).toContain('javascript:alert(1)');
+  });
+
+  it('keeps paragraphs and line breaks; the text part is the plain text with the footer', () => {
+    const out = renderMessage('en', { subject: '{restaurant}', body: 'One\ntwo\n\nThree' }, values);
+    expect(out.html).toContain('<p style="margin:0 0 16px">One<br>two</p><p style="margin:0 0 16px">Three</p>');
+    expect(out.text).toBe(
+      'One\ntwo\n\nThree\n\n-- \nYou receive this message because you were in contact with Tatsu <Haarlem>. Sent via Guestit.\n',
+    );
+    expect(out.subject).toBe('Tatsu <Haarlem>');
+    expect(out.fromName).toBe('Tatsu Haarlem via Guestit');
+  });
+
+  it('a subject never carries a line break (no header injection)', () => {
+    const out = renderMessage('nl', { subject: 'Hoi {name}', body: 'x' }, { ...values, name: 'Jan\r\nBcc: x@y.z' });
+    expect(out.subject).toBe('Hoi Jan Bcc: x@y.z');
+  });
+
+  it('an unknown placeholder stays as written', () => {
+    const out = renderMessage('nl', { subject: 's', body: 'Hallo {naam}' }, values);
+    expect(out.text.startsWith('Hallo {naam}')).toBe(true);
+  });
+
+  it('the long date follows the location’s calendar and the language', () => {
+    // 22:30Z on 28 September is already 29 September in Amsterdam.
+    const instant = new Date('2026-09-28T22:30:00.000Z');
+    expect(longDate(instant, 'Europe/Amsterdam', 'nl')).toBe('dinsdag 29 september');
+    expect(longDate(instant, 'Europe/Amsterdam', 'en')).toBe('Tuesday 29 September');
+  });
+});
+
+describe('masking (DR-74 f)', () => {
+  it('shows enough to recognise, never the address', () => {
+    expect(maskEmail('jan.jansen@example.nl')).toBe('j***@e***.nl');
+    expect(maskEmail('a@b')).toBe('a***@b***');
+    expect(maskEmail('broken')).toBe('***');
+    expect(maskPhone('+31612345678')).toBe('+31******678');
+    expect(maskPhone('12345')).toBe('***');
+  });
+});
+
+describe('the reminder rule (DR-74 e)', () => {
+  const start = new Date('2026-09-29T17:00:00.000Z');
+  it('24 hours before arrival for a booking made at least N days ahead', () => {
+    expect(reminderDue(start, new Date('2026-09-24T10:00:00.000Z'), 2)).toEqual(new Date('2026-09-28T17:00:00.000Z'));
+    expect(reminderDue(start, new Date('2026-09-27T17:00:00.000Z'), 2)).toEqual(new Date('2026-09-28T17:00:00.000Z'));
+  });
+  it('none for a booking made later than that, or when the moment has passed', () => {
+    expect(reminderDue(start, new Date('2026-09-27T17:00:01.000Z'), 2)).toBeNull();
+    expect(reminderDue(start, new Date('2026-09-24T10:00:00.000Z'), 7)).toBeNull();
+    expect(reminderDue(start, new Date('2026-09-28T18:00:00.000Z'), 1)).toBeNull();
+  });
+});
+
+describe('send errors in the log', () => {
+  it('are a short class, never the provider’s text', () => {
+    expect(sendErrorCode(new Error('550 mailbox unavailable for jan@example.nl'))).toBe('provider_rejected');
+    expect(sendErrorCode(new Error('connect ECONNREFUSED'))).toBe('provider_unavailable');
+    expect(sendErrorCode(new EmailDeliveryOffError())).toBe('provider_not_configured');
+  });
+});

@@ -5,6 +5,7 @@ import { useCan } from '../../lib/session/permissions';
 import { NotFoundPage } from '../system/NotFoundPage';
 import { AvailabilityPanel } from './AvailabilityPanel';
 import { ArrivalPanel, RulesPanel, StayPanel } from './CapacityPanels';
+import { EmailsPanel, MessagesPanel } from './EmailsPanel';
 import { GeneralPanel } from './GeneralPanel';
 import { HoursPanel } from './HoursPanel';
 import { HqPanel } from './HqPanel';
@@ -82,6 +83,10 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <OffersPanel readOnly={readOnly} />;
     case 'widget':
       return <WidgetPanel readOnly={readOnly} />;
+    case 'emails':
+      return <EmailsPanel readOnly={readOnly} />;
+    case 'messages':
+      return <MessagesPanel />;
     case 'hq':
       return <HqPanel />;
   }

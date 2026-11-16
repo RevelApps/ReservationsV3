@@ -10,7 +10,7 @@ import type {
   WaitlistPriority,
   WaitlistStatus,
 } from '@guestit/contracts';
-import { toLocal } from '@guestit/backend';
+import { NotificationPlanner, toLocal } from '@guestit/backend';
 import type { Selectable, Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -36,6 +36,8 @@ export interface WaitlistEntry {
   businessDate: string;
   name: string;
   phone: string | null;
+  email: string | null;
+  language: 'nl' | 'en';
   partySize: number;
   wantedTime: string | null;
   quotedMinutes: number | null;
@@ -83,6 +85,7 @@ export class WaitlistService extends ScopedRepository {
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(Clock) private readonly clock: Clock,
     @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
+    @Inject(NotificationPlanner) private readonly notifications: NotificationPlanner,
   ) {
     super(database);
   }
@@ -131,6 +134,8 @@ export class WaitlistService extends ScopedRepository {
           business_date: businessDate as never,
           name: input.name.trim(),
           phone,
+          email: input.email?.trim() || null,
+          language: input.language ?? 'nl',
           party_size: input.partySize,
           wanted_time: wantedTime,
           quoted_minutes: quoted,
@@ -166,6 +171,8 @@ export class WaitlistService extends ScopedRepository {
         .set((eb) => ({
           ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
           ...(phone !== undefined ? { phone } : {}),
+          ...(patch.email !== undefined ? { email: patch.email?.trim() || null } : {}),
+          ...(patch.language !== undefined ? { language: patch.language } : {}),
           ...(patch.partySize !== undefined ? { party_size: patch.partySize } : {}),
           ...(patch.wantedTime !== undefined ? { wanted_time: patch.wantedTime } : {}),
           ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
@@ -226,6 +233,15 @@ export class WaitlistService extends ScopedRepository {
         .executeTakeFirstOrThrow();
       const entry = toEntry(row, now);
       await this.record(trx, scope, actor, 'waitlist.offer', id, snapshot(current), snapshot(entry));
+      await this.notifications.plan(
+        trx,
+        { organisationId: scope.organisationId, locationId: location },
+        {
+          kind: 'waitlist_offered',
+          waitlistEntryId: id,
+        },
+        now,
+      );
       return entry;
     });
   }
@@ -254,7 +270,8 @@ export class WaitlistService extends ScopedRepository {
         channel: 'counter' as const,
         source: 'walkin' as const,
         sourceDetail: 'waitlist',
-        contact: { name: current.name, phone: current.phone },
+        contact: { name: current.name, phone: current.phone, email: current.email },
+        language: current.language,
         seatedNow: true,
         ...(body.override ? { override: body.override as Override } : {}),
       };
@@ -313,7 +330,8 @@ export class WaitlistService extends ScopedRepository {
           channel: 'counter',
           source: 'manual',
           sourceDetail: 'waitlist',
-          contact: { name: current.name, phone: current.phone },
+          contact: { name: current.name, phone: current.phone, email: current.email },
+          language: current.language,
           ...seatOf(body.seat),
           ...(body.override ? { override: body.override as Override } : {}),
         },
@@ -483,6 +501,8 @@ function toEntry(row: Row, now: Date): WaitlistEntry {
     businessDate: row.business_date_text,
     name: row.name,
     phone: row.phone,
+    email: row.email,
+    language: row.language as 'nl' | 'en',
     partySize: row.party_size,
     wantedTime: row.wanted_time ? row.wanted_time.slice(0, 5) : null,
     quotedMinutes: row.quoted_minutes,
@@ -514,6 +534,8 @@ function snapshot(entry: WaitlistEntry): Record<string, unknown> {
     priority: entry.priority,
     status: entry.status,
     hasPhone: entry.phone !== null,
+    hasEmail: entry.email !== null,
+    language: entry.language,
     hasNote: entry.note !== null,
     offerSeatId: entry.offer?.seatId ?? null,
     offerExpiresAt: entry.offer?.expiresAt.toISOString() ?? null,

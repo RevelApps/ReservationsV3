@@ -72,6 +72,8 @@ describe('the waitlist', () => {
     expect(posts[0]!.body).toEqual({
       businessDate: DATE,
       name: 'Jansen',
+      // Block B22b (DR-74 i): the guest's language always travels with the entry.
+      language: 'nl',
       partySize: 2,
       priority: 'high',
       phone: '06 12345678',

@@ -18,8 +18,9 @@ import { useFloor, useRefreshReservations, useScope, useSubmitKey } from '../res
 /**
  * The waitlist (RES-009; the prototype's SCR.wait; register DR-68): guests
  * waiting for a table on one business date, priority first, then who waits
- * longest. An offer is recorded only — the screen shows the phone number and
- * staff call the guest; no message is sent until block B22.
+ * longest. An offer is recorded and, when the guest gave an e-mail address,
+ * e-mailed with the answer time (block B22b; DR-74 i); otherwise the screen
+ * shows the phone number and staff call the guest (SMS: block B36).
  */
 export function WaitlistPage() {
   const { t, i18n } = useTranslation();
@@ -210,6 +211,9 @@ interface EditorProps {
 interface Form {
   name: string;
   phone: string;
+  /** Block B22b (DR-74 i): the "table free" e-mail goes here, in this language. */
+  email: string;
+  language: 'nl' | 'en';
   partySize: number;
   wantedTime: string;
   priority: 'normal' | 'high';
@@ -219,6 +223,8 @@ interface Form {
 const formOf = (e: WaitlistEntry | null): Form => ({
   name: e?.name ?? '',
   phone: e?.phone ?? '',
+  email: e?.email ?? '',
+  language: e?.language ?? 'nl',
   partySize: e?.partySize ?? 2,
   wantedTime: e?.wantedTime ?? '',
   priority: e?.priority ?? 'normal',
@@ -274,6 +280,8 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
             partySize: form.partySize,
             priority: form.priority,
             ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+            ...(form.email.trim() ? { email: form.email.trim() } : {}),
+            language: form.language,
             ...(form.wantedTime ? { wantedTime: form.wantedTime } : {}),
             ...(form.note.trim() ? { note: form.note.trim() } : {}),
           },
@@ -283,6 +291,8 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
       const patch: Record<string, unknown> = {};
       if (form.name !== baseline.name) patch.name = form.name.trim();
       if (form.phone !== baseline.phone) patch.phone = form.phone.trim() || null;
+      if (form.email !== baseline.email) patch.email = form.email.trim() || null;
+      if (form.language !== baseline.language) patch.language = form.language;
       if (form.partySize !== baseline.partySize) patch.partySize = form.partySize;
       if (form.wantedTime !== baseline.wantedTime) patch.wantedTime = form.wantedTime || null;
       if (form.priority !== baseline.priority) patch.priority = form.priority;
@@ -454,6 +464,36 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
                 />
               </div>
               <div className="field">
+                <label htmlFor={`${id}-email`}>{t('res.field.email')}</label>
+                <input
+                  id={`${id}-email`}
+                  type="email"
+                  value={form.email}
+                  maxLength={254}
+                  autoComplete="off"
+                  onChange={(ev) => set('email', ev.target.value)}
+                />
+                <span className="hint">{t('wait.field.emailHint')}</span>
+              </div>
+              <div className="field">
+                <span id={`${id}-language`} style={{ fontWeight: 600, fontSize: 'var(--fs-ui)' }}>
+                  {t('res.field.language')}
+                </span>
+                <div className="statusrow" role="group" aria-labelledby={`${id}-language`}>
+                  {(['nl', 'en'] as const).map((l) => (
+                    <button
+                      key={l}
+                      type="button"
+                      className={`chip${form.language === l ? ' on' : ''}`}
+                      aria-pressed={form.language === l}
+                      onClick={() => set('language', l)}
+                    >
+                      {t(`language.${l}`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
                 <label htmlFor={`${id}-party`}>{t('res.field.party')}</label>
                 <input
                   id={`${id}-party`}
@@ -482,6 +522,8 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
               <dd>{e.name}</dd>
               <dt>{t('res.field.phone')}</dt>
               <dd>{e.phone ?? '—'}</dd>
+              <dt>{t('res.field.email')}</dt>
+              <dd>{e.email ?? '—'}</dd>
               <dt>{t('res.field.party')}</dt>
               <dd>{e.partySize}</dd>
               <dt>{t('wait.field.wanted')}</dt>

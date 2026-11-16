@@ -38,7 +38,10 @@ export interface JobDefinition<P extends z.ZodType = z.ZodType> {
 
 const DEFAULT_RETRY: RetryPolicy = { retryLimit: 5, retryDelay: 30, retryDelayMax: 3600, expireInSeconds: 900 };
 
-function define<P extends z.ZodType>(definition: JobDefinition<P>): JobDefinition<P> {
+/** Keeps the literal scope, so enqueueing a tenant job requires a scope (queue.ts). */
+function define<P extends z.ZodType, S extends JobDefinition['scope']>(
+  definition: JobDefinition<P> & { scope: S },
+): JobDefinition<P> & { scope: S } {
   return definition;
 }
 
@@ -50,6 +53,32 @@ export const JOBS = {
     payload: z.strictObject({ outboxId: z.uuid() }),
     retry: { retryLimit: 8, retryDelay: 30, retryDelayMax: 3600, expireInSeconds: 120 },
     policy: 'stately',
+  }),
+  /**
+   * Sends one guest message (block B22b; DR-74). Enqueued in the transaction
+   * of the change for a message due at once, by the dispatch sweep for a
+   * later one. A failed send never touches the reservation; it retries with
+   * backoff and is shown in the notification log.
+   */
+  notificationSend: define({
+    name: 'notification.send',
+    scope: 'tenant',
+    payload: z.strictObject({ notificationId: z.uuid() }),
+    retry: { retryLimit: 8, retryDelay: 30, retryDelayMax: 3600, expireInSeconds: 120 },
+    policy: 'stately',
+  }),
+  /**
+   * Enqueues the guest messages that have come due (reminders; DR-74 e). A
+   * reminder can be months ahead, longer than a waiting pg-boss job is kept,
+   * so it waits as a row and this sweep enqueues it when due.
+   */
+  notificationDispatch: define({
+    name: 'notification.dispatch',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 2, retryDelay: 10, retryDelayMax: 30, expireInSeconds: 50 },
+    policy: 'stately',
+    schedule: '* * * * *',
   }),
   /** Keeps audit partitions three months ahead. */
   auditPartitions: define({

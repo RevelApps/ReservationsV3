@@ -51,9 +51,13 @@ function useRecordDraft<R extends { locationId: string; version: number }, B>(
 
 /**
  * Stay (block B22a screen for SVC-007 of block B10): the default stay, the
- * turn time and a stay per party size. Automatic checkout waits for block
- * B22b (register DR-72); its stored value is kept unchanged.
+ * turn time and a stay per party size; and automatic checkout (block B22b;
+ * RES-007; the job of block B09 checks a seated visit out this many minutes
+ * after its planned end; off = 0). The prototype offers off, 15, 30 and 60
+ * minutes; another stored value stays selectable.
  */
+const AUTO_CHECKOUT = [0, 15, 30, 60];
+
 export function StayPanel({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
   const scope = useScope();
@@ -101,6 +105,24 @@ export function StayPanel({ readOnly }: { readOnly: boolean }) {
               invalid={bad.has('turnMinutes')}
               onChange={(v) => d.set({ turnMinutes: v ?? 0 })}
             />
+          </SettingRow>
+          <SettingRow title={t('settings.stay.autoCheckout')} hint={t('settings.stay.autoCheckoutHint')}>
+            <span className="seg" role="group" aria-label={t('settings.stay.autoCheckout')}>
+              {(AUTO_CHECKOUT.includes(draft.autoCheckoutMinutes)
+                ? AUTO_CHECKOUT
+                : [...AUTO_CHECKOUT, draft.autoCheckoutMinutes].sort((a, b) => a - b)
+              ).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={draft.autoCheckoutMinutes === m}
+                  disabled={readOnly}
+                  onClick={() => d.set({ autoCheckoutMinutes: m })}
+                >
+                  {m === 0 ? t('settings.stay.autoCheckoutOff') : `${m} ${min}`}
+                </button>
+              ))}
+            </span>
           </SettingRow>
         </div>
         <div className="edsec">

@@ -19,7 +19,7 @@ import {
 import type { CandidateReason } from '../constraints/constraint-engine';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
-import { addDays } from '@guestit/backend';
+import { addDays, type NotificationIntent, NotificationPlanner } from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
 import { checkOffer } from '../settings/offer-records';
 import { PermissionChecker } from '../tenancy/access';
@@ -164,8 +164,14 @@ export class ReservationsService extends ScopedRepository {
     @Inject(Clock) private readonly clock: Clock,
     @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
     @Inject(GuestLinker) private readonly guests: GuestLinker,
+    @Inject(NotificationPlanner) private readonly notifications: NotificationPlanner,
   ) {
     super(database);
+  }
+
+  /** The guest messages a change causes, in its transaction (block B22b; DR-74). */
+  private notify(trx: Transaction<DB>, scope: TenantContext, intent: NotificationIntent): Promise<void> {
+    return this.notifications.plan(trx, withLocation(scope), intent, this.clock.now());
   }
 
   /** The reservations of one business date or a range of them, by arrival (blocks B15, B18). At most 1,000. */
@@ -451,6 +457,7 @@ export class ReservationsService extends ScopedRepository {
     const created = (await loadReservation(trx, location, row.id))!;
     await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
     await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
+    await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
     return { ...created, overridden: checked.overridden, guestLink };
   }
 
@@ -577,6 +584,7 @@ export class ReservationsService extends ScopedRepository {
       const changes = diff(snapshot(before), snapshot(after));
       await this.record(trx, scope, actor, 'reservation.update', id, changes.before, changes.after);
       if (checked) await this.recordOverride(trx, scope, actor, id, checked, patch.override);
+      if (after.startAt !== before.startAt) await this.notify(trx, scope, { kind: 'moved', reservationId: id });
       return { ...after, overridden: checked?.overridden ?? [] };
     });
   }
@@ -680,6 +688,7 @@ export class ReservationsService extends ScopedRepository {
           ...(fee ? { noShowFee: { amount: fee.amount, currency: fee.currency }, basis: fee.basis } : {}),
         },
       );
+      await this.notify(trx, scope, { kind: command === 'cancel' ? 'cancelled' : 'no_show', reservationId: id });
       return after;
     });
   }
@@ -791,6 +800,8 @@ export class ReservationsService extends ScopedRepository {
         { bookingStatus: after.bookingStatus, seatId: after.seatId, zoneId: after.zoneId },
       );
       await this.recordOverride(trx, scope, actor, id, checked, choice.override);
+      // A confirmed request is told so; a restored reservation gets its reminder planned again.
+      await this.notify(trx, scope, { kind: command === 'confirm' ? 'request_confirmed' : 'moved', reservationId: id });
       return { ...after, overridden: checked.overridden };
     });
   }

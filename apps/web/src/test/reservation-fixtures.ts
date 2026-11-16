@@ -201,6 +201,8 @@ export function waitlistEntry(n: number, overrides: Partial<WaitlistEntry> = {})
     businessDate: DATE,
     name: `Wachter ${n}`,
     phone: '+31612345678',
+    email: null,
+    language: 'nl',
     partySize: 2,
     wantedTime: '19:30',
     quotedMinutes: null,

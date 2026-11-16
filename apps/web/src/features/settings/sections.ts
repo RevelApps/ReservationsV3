@@ -5,9 +5,10 @@ import type { IconName } from '../../ui/Icon';
  * The settings menu (block B22a; the prototype's SETNAV, register DR-73 a):
  * only the screens of documented settings, grouped as in the prototype. Each
  * screen names the permission that opens it; a screen the user may read but
- * not change shows read only (DR-73 d 3). Reservation types, Booking
- * Experiences, menus, e-mails, reviews, staff and integrations arrive in
- * later blocks (B29, B32, B22b, B27, B34) and are not listed.
+ * not change shows read only (DR-73 d 3). E-mails and the message log arrive
+ * with block B22b (DR-74). Reservation types, Booking Experiences, menus,
+ * reviews, staff and integrations arrive in later blocks (B29, B32, B27,
+ * B34) and are not listed.
  */
 export type SectionKey =
   | 'general'
@@ -22,6 +23,8 @@ export type SectionKey =
   | 'phases'
   | 'offers'
   | 'widget'
+  | 'emails'
+  | 'messages'
   | 'hq';
 
 export interface Section {
@@ -62,7 +65,11 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
   },
   {
     group: 'communication',
-    sections: [{ key: 'widget', icon: 'monitor', read: 'settings.modify', write: 'settings.modify' }],
+    sections: [
+      { key: 'widget', icon: 'monitor', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'emails', icon: 'inbox', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'messages', icon: 'list', read: 'reservation.read', write: 'reservation.read' },
+    ],
   },
 ];
 

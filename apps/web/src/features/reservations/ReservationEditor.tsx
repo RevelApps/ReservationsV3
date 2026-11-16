@@ -20,6 +20,7 @@ import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { BOOKING_PILL, describeProblem, type Problem } from './labels';
 import { useFeasible } from '../assignments/queries';
+import { NotificationList } from '../notifications/NotificationList';
 import { useOffers, usePhases } from '../settings/queries';
 import {
   isLive,
@@ -164,7 +165,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const isNew = reservation === null;
   const live = reservation ? isLive(reservation) : true;
   const editable = isNew ? can('reservation.create') : can('reservation.modify') && live;
-  const [tab, setTab] = useState<'general' | 'history'>('general');
+  const [tab, setTab] = useState<'general' | 'messages' | 'history'>('general');
   const [form, setForm] = useState<Form>(() => formOf(reservation, defaults, floor, locale));
   const [baseline, setBaseline] = useState<Form>(form);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -582,10 +583,17 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         ) : null}
       </div>
 
-      {r && can('audit.read') ? (
+      {r && (can('audit.read') || can('reservation.read')) ? (
         <div className="edtabs">
           <div className="pivot" role="tablist" aria-label={t('res.editor.tabs')}>
-            {(['general', 'history'] as const).map((key) => (
+            {(
+              [
+                'general',
+                // Block B22b: the guest's messages (reservation.read; DR-74 f).
+                ...(can('reservation.read') ? (['messages'] as const) : []),
+                ...(can('audit.read') ? (['history'] as const) : []),
+              ] as const
+            ).map((key) => (
               <button
                 key={key}
                 type="button"
@@ -602,7 +610,13 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       ) : null}
 
       <div className="pbody" ref={body}>
-        {tab === 'history' && r ? (
+        {tab === 'messages' && r ? (
+          <div className="edsec">
+            <h3>{t('notify.reservation.title')}</h3>
+            <p className="sub">{t('notify.reservation.sub')}</p>
+            <NotificationList reservationId={r.id} />
+          </div>
+        ) : tab === 'history' && r ? (
           <History
             reservationId={r.id}
             query={history}

@@ -137,6 +137,10 @@ export class SettingsService extends ScopedRepository {
         waitlist_quoted_minutes: body.waitlistQuotedMinutes,
         waitlist_answer_minutes: body.waitlistAnswerMinutes,
         walkins_enabled: body.walkinsEnabled,
+        reminder_enabled: body.reminderEnabled,
+        reminder_min_days: body.reminderMinDays,
+        cancellation_email_enabled: body.cancellationEmailEnabled,
+        waitlist_offer_email_enabled: body.waitlistOfferEmailEnabled,
       };
       if (current) {
         await trx
@@ -150,6 +154,13 @@ export class SettingsService extends ScopedRepository {
           .values({ organisation_id: scope.organisationId, location_id: location, ...reservation })
           .execute();
       }
+      // The SMS switch lives on the location (decision B18; DR-74 d).
+      await trx
+        .updateTable('location')
+        .set({ sms_enabled: body.smsEnabled })
+        .where('organisation_id', '=', scope.organisationId)
+        .where('id', '=', location)
+        .execute();
       const widget = {
         style: o.widgetStyle,
         accent: o.widgetAccent === null ? null : o.widgetAccent.toUpperCase(),
@@ -254,6 +265,11 @@ export async function loadLocationSettings(
     widgetAskMarketing: widget.askMarketing,
     widgetFullerTimesHint: widget.fullerTimesHint,
     widgetShowOffers: widget.showOffers,
+    smsEnabled: effective.smsEnabled,
+    reminderEnabled: effective.reminderEnabled,
+    reminderMinDays: effective.reminderMinDays,
+    cancellationEmailEnabled: effective.cancellationEmailEnabled,
+    waitlistOfferEmailEnabled: effective.waitlistOfferEmailEnabled,
     version: local?.version ?? 0,
   };
 }

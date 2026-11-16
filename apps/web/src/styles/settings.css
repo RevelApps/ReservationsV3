@@ -319,3 +319,104 @@ button.phic {
 .btn-link.rowname {
   color: var(--ink);
 }
+
+/* Block B22b: e-mail texts (list, editor, preview) and the message log. */
+.tplgrid {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.tpllist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tplitem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-input);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tplitem:hover {
+  background: var(--hover);
+}
+.tplitem[aria-current='true'] {
+  border-color: var(--divider);
+  background: var(--selected);
+}
+.tplitem .pill {
+  margin-top: 4px;
+}
+.tpledit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.tpledit textarea {
+  width: 100%;
+  min-height: 180px;
+  padding: 10px 12px;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-input);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+  background: var(--input-bg, var(--surface-1));
+  color: var(--ink);
+}
+.tpledit textarea.bad {
+  border-color: var(--critical);
+}
+.tplchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tplprev h3 {
+  margin: 4px 0 8px;
+  font-size: var(--fs-ui);
+}
+.tplmail {
+  padding: 16px 18px;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-input);
+  background: var(--surface-0);
+}
+.tplmail-subj {
+  display: block;
+  margin-bottom: 10px;
+}
+.tplmail-body {
+  white-space: pre-wrap;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.tplfoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.msglog td {
+  vertical-align: top;
+}
+.msglog-why {
+  display: block;
+  margin-top: 3px;
+}
+@media (max-width: 860px) {
+  .tplgrid {
+    grid-template-columns: 1fr;
+  }
+}

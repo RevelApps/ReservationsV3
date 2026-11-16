@@ -335,7 +335,8 @@
       "tabs": "Onderdelen",
       "tab": {
         "general": "Algemeen",
-        "history": "Historie"
+        "history": "Historie",
+        "messages": "Berichten"
       },
       "saving": "Bezig met opslaan…",
       "readOnly": "Alleen bekijken",
@@ -510,7 +511,7 @@
     "sub": "Gasten die wachten op een tafel.",
     "add": "Gast toevoegen",
     "new": "Nieuwe gast op de wachtlijst",
-    "guide": "Bied een tafel aan zodra er een vrijkomt: de server kiest de best passende vrije tafel. Bel de gast daarna zelf — er gaat nog geen bericht uit. Zegt de gast ja, dan zit hij meteen aan tafel.",
+    "guide": "Bied een tafel aan zodra er een vrijkomt: de server kiest de best passende vrije tafel. Heeft de gast een e-mailadres, dan krijgt hij een e-mail met de reactietijd; bel anders zelf. Zegt de gast ja, dan zit hij meteen aan tafel.",
     "emptyTitle": "De wachtlijst is leeg",
     "emptyBody": "Dat is goed nieuws — iedereen zit.",
     "col": {
@@ -541,7 +542,8 @@
     },
     "field": {
       "wanted": "Wenstijd",
-      "wantedHint": "Leeg: nu plus de opgegeven wachttijd."
+      "wantedHint": "Leeg: nu plus de opgegeven wachttijd.",
+      "emailHint": "Voor de e-mail als er een tafel vrijkomt."
     },
     "action": {
       "offer": "Tafel aanbieden",
@@ -732,7 +734,9 @@
       "phases": "Reserveringsfases",
       "offers": "Aanbiedingen",
       "widget": "Boekingswidget",
-      "hq": "Hoofdkantoor"
+      "hq": "Hoofdkantoor",
+      "emails": "E-mails",
+      "messages": "Berichtenlog"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -741,7 +745,9 @@
       "arrival": "Hoeveel gasten tegelijk mogen aankomen.",
       "rules": "Grenzen per dienst, overboeken en vasthouden.",
       "widget": "Wat gasten zien en invullen op de boekingspagina.",
-      "hq": "Waarden die elke vestiging volgt tot ze een eigen waarde kiest."
+      "hq": "Waarden die elke vestiging volgt tot ze een eigen waarde kiest.",
+      "emails": "Wat Guestit zelf naar gasten stuurt, en de teksten.",
+      "messages": "Welke berichten naar gasten zijn gegaan, en wat er misging."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -1094,7 +1100,10 @@
       "minutes": "Verblijf",
       "removeRule_one": "Regel voor {{count}} gast verwijderen",
       "removeRule_other": "Regel voor {{count}} gasten verwijderen",
-      "addRule": "Regel toevoegen"
+      "addRule": "Regel toevoegen",
+      "autoCheckout": "Automatisch uitchecken",
+      "autoCheckoutHint": "Hoe lang na de eindtijd een tafel automatisch vrijkomt.",
+      "autoCheckoutOff": "Uit"
     },
     "arrival": {
       "title": "Aankomstbeheer",
@@ -1153,6 +1162,144 @@
         "wheelchair": "Rolstoel",
         "quiet": "Rustig"
       }
+    },
+    "emails": {
+      "title": "Berichten aan gasten",
+      "meta": "Wat Guestit zelf verstuurt, namens je restaurant.",
+      "confirm": "1. Bevestiging",
+      "confirmSub": "Een e-mail gaat altijd: bij elke reservering, en bij een aanvraag één bij ontvangst en één bij bevestiging.",
+      "reminder": "2. Herinnering",
+      "reminderSub": "24 uur voor aankomst, alleen voor wie ver genoeg vooruit boekt.",
+      "reminderEnabled": {
+        "title": "Herinneringsmail",
+        "hint": "Verandert de aankomst, dan schuift de herinnering mee; bij annuleren vervalt hij."
+      },
+      "reminderDays": {
+        "title": "Vanaf hoeveel dagen vooruit geboekt",
+        "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet."
+      },
+      "days_one": "{{count}} dag",
+      "days_other": "{{count}} dagen",
+      "other": "3. Annulering en wachtlijst",
+      "otherSub": "Ook als jij annuleert, krijgt de gast bericht.",
+      "cancellationEmailEnabled": {
+        "title": "Annuleringsmail",
+        "hint": "Na annuleren door de gast of door jou."
+      },
+      "waitlistOfferEmailEnabled": {
+        "title": "E-mail bij een vrije tafel",
+        "hint": "Aan een wachtlijstgast met een e-mailadres, met de reactietijd."
+      },
+      "sms": "4. Sms",
+      "smsSub": "Sms verzenden komt in een latere versie. Tot dan wordt er nooit een sms verstuurd, ook niet als dit aan staat.",
+      "smsEnabled": {
+        "title": "Sms aan gasten",
+        "hint": "Staat voor elke nieuwe vestiging uit."
+      },
+      "foot": "E-mails gaan uit als \"<restaurant> via Guestit\". Antwoorden komen binnen op het e-mailadres van de vestiging."
+    },
+    "templates": {
+      "title": "E-mailteksten",
+      "meta": "Je eigen tekst gaat voor; zonder eigen tekst geldt die van het hoofdkantoor, anders de standaardtekst.",
+      "metaHq": "Geldt voor elke vestiging zonder eigen tekst.",
+      "message": "Berichten",
+      "key": {
+        "confirmation": "Bevestiging",
+        "request_received": "Aanvraag ontvangen",
+        "request_confirmed": "Aanvraag bevestigd",
+        "reminder": "Herinnering",
+        "cancellation": "Annulering",
+        "waitlist_offer": "Wachtlijst — tafel vrij"
+      },
+      "when": {
+        "confirmation": "Direct na de boeking",
+        "request_received": "Direct na een aanvraag",
+        "request_confirmed": "Als je een aanvraag bevestigt",
+        "reminder": "24 uur van tevoren",
+        "cancellation": "Na annuleren",
+        "waitlist_offer": "Als je een tafel aanbiedt"
+      },
+      "source": {
+        "default": "Standaardtekst",
+        "organisation": "Van het hoofdkantoor",
+        "location": "Eigen tekst"
+      },
+      "language": "Taal",
+      "lang": {
+        "nl": "Nederlands",
+        "en": "Engels"
+      },
+      "subject": "Onderwerp",
+      "body": "Tekst",
+      "bodyHint": "Gewone tekst. Een lege regel begint een nieuwe alinea; de opmaak doet Guestit.",
+      "insert": "Veld invoegen",
+      "ph": {
+        "name": "Naam",
+        "party": "Aantal personen",
+        "date": "Datum",
+        "time": "Tijd",
+        "restaurant": "Restaurant",
+        "link": "Link om te wijzigen of annuleren",
+        "minutes": "Reactietijd"
+      },
+      "unknown": "Dit veld bestaat niet in dit bericht: {{fields}}",
+      "preview": "Voorbeeld",
+      "sample": {
+        "name": "Jan Jansen",
+        "date": "vrijdag 20 november"
+      },
+      "revertOwn": "Eigen tekst verwijderen",
+      "revertDefault": "Terug naar de standaardtekst",
+      "saved": "Tekst opgeslagen",
+      "reverted": "Tekst teruggezet"
     }
+  },
+  "notify": {
+    "log": {
+      "title": "Berichtenlog",
+      "meta": "Nieuwste eerst. Adressen zijn afgeschermd."
+    },
+    "reservation": {
+      "title": "Berichten aan de gast",
+      "sub": "Wat Guestit heeft verstuurd of nog gaat versturen."
+    },
+    "col": {
+      "time": "Tijd",
+      "guest": "Gast",
+      "message": "Bericht",
+      "to": "Aan",
+      "status": "Status"
+    },
+    "channel": {
+      "email": "e-mail",
+      "sms": "sms"
+    },
+    "status": {
+      "queued": "In de wachtrij",
+      "sent": "Verstuurd",
+      "delivered": "Afgeleverd",
+      "failed": "Mislukt",
+      "skipped": "Niet verstuurd"
+    },
+    "skip": {
+      "no_address": "Geen adres bekend",
+      "turned_off": "Staat uit",
+      "sms_unavailable": "Sms nog niet beschikbaar",
+      "replaced": "Vervangen door een nieuwere",
+      "cancelled": "Reservering geannuleerd",
+      "stale": "Niet meer van toepassing"
+    },
+    "error": {
+      "provider_rejected": "Geweigerd door de mailserver",
+      "provider_unavailable": "Mailserver niet bereikbaar",
+      "provider_not_configured": "Verzending niet ingesteld"
+    },
+    "attempts_one": "{{count}} poging",
+    "attempts_other": "{{count}} pogingen",
+    "retrying": "probeert opnieuw",
+    "due": "Gepland voor {{at}}",
+    "empty": "Nog geen berichten.",
+    "more": "Meer laden",
+    "failed": "De berichten konden niet worden geladen."
   }
 }

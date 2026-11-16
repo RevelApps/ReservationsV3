@@ -31,6 +31,10 @@ export const WaitlistEntry = z.object({
   name: z.string(),
   /** E.164; needed to offer a place. */
   phone: z.string().nullable(),
+  /** For the "table free" e-mail (block B22b; DR-74 i). */
+  email: z.string().nullable(),
+  /** The language of the guest's messages. */
+  language: z.enum(['nl', 'en']),
   partySize: z.int(),
   wantedTime: LocalTimeOfDay.nullable(),
   /** The wait time quoted when the guest was added (the location's setting then); null = not mentioned. */
@@ -63,6 +67,8 @@ export type WaitlistQuery = z.infer<typeof WaitlistQuery>;
 
 const Name = z.string().trim().min(1).max(200);
 const Phone = z.string().trim().min(6).max(32);
+const WaitlistEmail = z.email().max(254);
+const WaitlistLanguage = z.enum(['nl', 'en']);
 const Note = z.string().trim().min(1).max(1000);
 
 export const CreateWaitlistEntryRequest = z.strictObject({
@@ -70,6 +76,9 @@ export const CreateWaitlistEntryRequest = z.strictObject({
   businessDate: LocalDateString.optional(),
   name: Name,
   phone: Phone.optional(),
+  email: WaitlistEmail.optional(),
+  /** Default: Dutch. */
+  language: WaitlistLanguage.optional(),
   partySize: z.int().min(1).max(1000),
   /** Default: now plus the quoted wait (or 30 minutes), as the prototype. */
   wantedTime: LocalTimeOfDay.optional(),
@@ -84,6 +93,8 @@ export const UpdateWaitlistEntryRequest = z.strictObject({
     .strictObject({
       name: Name,
       phone: Phone.nullable(),
+      email: WaitlistEmail.nullable(),
+      language: WaitlistLanguage,
       partySize: z.int().min(1).max(1000),
       wantedTime: LocalTimeOfDay.nullable(),
       priority: WaitlistPriority,

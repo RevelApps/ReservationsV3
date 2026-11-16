@@ -83,6 +83,13 @@ const LocalFields = {
   widgetAskMarketing: z.boolean(),
   widgetFullerTimesHint: z.boolean(),
   widgetShowOffers: z.boolean(),
+  /** Messages to guests (block B22b; DR-74 d, e). SMS is off for every new location (decision B18). */
+  smsEnabled: z.boolean(),
+  /** The reminder: 24 hours before arrival, only for a booking made at least `reminderMinDays` ahead. */
+  reminderEnabled: z.boolean(),
+  reminderMinDays: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(7)]),
+  cancellationEmailEnabled: z.boolean(),
+  waitlistOfferEmailEnabled: z.boolean(),
 };
 
 export const LocationSettings = z.object({

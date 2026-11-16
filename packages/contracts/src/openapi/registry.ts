@@ -96,6 +96,14 @@ import {
   VisitRequest,
   PhaseRequest,
 } from '../reservations/reservation.ts';
+import {
+  NotificationLog,
+  NotificationLogEntry,
+  NotificationLogQuery,
+  NotificationTemplate,
+  NotificationTemplateList,
+  UpdateNotificationTemplateRequest,
+} from '../notifications/notifications.ts';
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
@@ -321,6 +329,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerWaitlist(registry);
   registerAssignments(registry);
   registerSettings(registry);
+  registerNotifications(registry);
   return registry;
 }
 
@@ -2315,4 +2324,105 @@ function registerSettings(registry: OpenAPIRegistry): void {
     { name: 'PhaseRequest' },
     { 200: withRequestId('Saved', 'Reservation'), ...write },
   );
+}
+
+/** Block B22b: e-mail texts with HQ inheritance and the notification log (DR-74). */
+function registerNotifications(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    NotificationTemplate,
+    NotificationTemplateList,
+    UpdateNotificationTemplateRequest,
+    NotificationLogEntry,
+    NotificationLog,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'TemplateKey', {
+    name: 'key',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', enum: [...NotificationTemplate.shape.key.options] },
+  });
+  registry.registerComponent('parameters', 'TemplateLocale', {
+    name: 'locale',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', enum: ['nl', 'en'] },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location, message or language outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED (unknown_placeholder: a placeholder the message does not offer)'),
+  };
+  for (const [prefix, level, idPart] of [
+    ['/orgs/{orgId}', ['OrgId'], 'Organisation'],
+    ['/orgs/{orgId}/locations/{locationId}', ['OrgId', 'LocationId'], 'Location'],
+  ] as const) {
+    const who =
+      idPart === 'Organisation'
+        ? 'HQ’s text for every location without an own text'
+        : 'the location’s own text (source location), else HQ’s (organisation), else the built-in default';
+    registry.registerPath({
+      method: 'get',
+      path: `${prefix}/notification-templates`,
+      operationId: `list${idPart}NotificationTemplates`,
+      tags: ['notifications'],
+      summary: `Every guest message in Dutch and English as it applies here: ${who} (settings.modify).`,
+      security,
+      parameters: params(...level),
+      responses: { 200: withRequestId('The texts', 'NotificationTemplateList'), ...read } as never,
+    });
+    registry.registerPath({
+      method: 'put',
+      path: `${prefix}/notification-templates/{key}/{locale}`,
+      operationId: `save${idPart}NotificationTemplate`,
+      tags: ['notifications'],
+      summary:
+        'Save this level’s own text (settings.modify; audited template.update). Plain text with ' +
+        'placeholders; the server renders it into a fixed layout, never HTML (DR-74 c). Version 0 creates it.',
+      security,
+      parameters: params(...level, 'TemplateKey', 'TemplateLocale', 'IdempotencyKey', 'CsrfToken'),
+      request: { body: { required: true, content: json('UpdateNotificationTemplateRequest') } } as never,
+      responses: { 200: withRequestId('Saved', 'NotificationTemplate'), ...write } as never,
+    });
+    registry.registerPath({
+      method: 'delete',
+      path: `${prefix}/notification-templates/{key}/{locale}`,
+      operationId: `revert${idPart}NotificationTemplate`,
+      tags: ['notifications'],
+      summary:
+        'Remove this level’s own text, so the level above applies again (settings.modify; audited ' +
+        'template.revert). Answers the text that now applies.',
+      security,
+      parameters: params(...level, 'TemplateKey', 'TemplateLocale', 'IdempotencyKey', 'CsrfToken'),
+      responses: { 200: withRequestId('Reverted', 'NotificationTemplate'), ...write } as never,
+    });
+  }
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/notifications',
+    operationId: 'listNotifications',
+    tags: ['notifications'],
+    summary:
+      'The notification log, newest first (reservation.read; DR-74 f): status, attempts, the error class and ' +
+      'the recipient masked, never the address. `next` pages with `before`.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: NotificationLogQuery as never },
+    responses: {
+      200: withRequestId('The log', 'NotificationLog'),
+      ...read,
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
 }
