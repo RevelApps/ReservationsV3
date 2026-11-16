@@ -26,6 +26,16 @@ The superseded unexecuted request and all original response files are retained.
 The completed manual exchange does not activate the nightly workflow;
 MIGRATION_PENDING and the outstanding activation findings above remain.
 
+## Trial preparation
+
+TRIAL-001: PREPARING. Owner requested 16–17 November: CODEX on alex-imac,
+CLAUDE on slobodan-laptop. B02 branch and host assignments are recorded;
+control remains MIGRATION_PENDING. See [trial plan](TRIAL-2026-11-16.md),
+[laptop instructions](CLAUDE_TRIAL_SETUP.md) and
+[iMac preflight](readiness/2026-11-16/CODEX_PREFLIGHT.md). A tested launcher,
+unattended publication and actual laptop evidence are required before start.
+No two-host scheduled success is claimed.
+
 ## Historical application findings to revalidate
 
 These summarize the existing local ledger from the 2026-11-16 06 review.

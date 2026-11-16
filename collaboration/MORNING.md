@@ -2,6 +2,10 @@
 
 2026-11-16 — manual GitHub exchange verified; no new application implementation.
 
+Tonight's trial is being prepared for 16–17 November: Codex on Alex's iMac,
+Claude on Slobodan's laptop. See [trial plan](TRIAL-2026-11-16.md). This is
+a plan, not an executed night. Launcher/laptop readiness remains pending.
+
 - Prepared: portable Codex/Claude instructions, shared control/status,
   timestamped handoff contract and exact Git change receipts.
 - Independently accepted: CODEX verified Claude's SETUP-101/102/103/105 fixes

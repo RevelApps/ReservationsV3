@@ -1,15 +1,21 @@
 {
   "protocolVersion": 3,
   "status": "MIGRATION_PENDING",
-  "reason": "Setup branch published via Git; independent Claude review, authenticated cross-machine receipt verification and portable launcher activation remain pending.",
+  "reason": "Manual exchange passed. Owner requested a 2026-11-16 trial: Codex on Alex's iMac, Claude on Slobodan's laptop. Portable launcher, unattended publishing and laptop readiness remain pending independent verification.",
   "repository": "RevelApps/ReservationsV3",
   "setupBranch": "feature/B02-github-collaboration",
-  "activeBranch": null,
-  "authorizedBlock": null,
+  "activeBranch": "feature/B02-github-collaboration",
+  "authorizedBlock": "B02",
   "timezone": "Europe/Skopje",
   "slots": {"22": "CODEX", "00": "CLAUDE", "02": "CODEX", "04": "CLAUDE", "06": "CODEX", "07": "CLAUDE"},
   "developerActive": false,
-  "designatedHosts": {"CODEX": null, "CLAUDE": null},
+  "designatedHosts": {"CODEX": "alex-imac", "CLAUDE": "slobodan-laptop"},
+  "trial": {
+    "cycle": "2026-11-16",
+    "endsAt": "2026-11-17T08:00:00+01:00",
+    "plan": "collaboration/TRIAL-2026-11-16.md",
+    "readiness": "PENDING_LAUNCHER_AND_LAPTOP"
+  },
   "completionApprovedBy": null,
   "completionEvidence": null
 }

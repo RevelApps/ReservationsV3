@@ -83,12 +83,12 @@ documentation branch does not deliver those application fixes to the peer.
    launcher checks succeed. The current null values and MIGRATION_PENDING
    deliberately prevent an unintended implementation run.
 
-## Remaining activation blockers after the Claude review (2026-11-16)
+## Current activation state after the manual exchange (2026-11-16)
 
 1. Developer published Claude's fixes as 13c80c0. Codex independently verified
-   SETUP-101/102/103/105; SETUP-104 needed another correction, implemented by
-   Codex and now pending Claude/developer verification. See the timestamped
-   Codex review under collaboration/reviews/.
+   SETUP-101/102/103/105; Claude independently verified Codex's SETUP-104
+   follow-up and SETUP-108 in fec8c58. Codex ACK d0c1f65 completes the manual
+   exchange. See STATUS and the manual CODEX_ACK.
 2. SETUP-106: autonomous Claude publishing remains a policy issue in its own
    session. It does not prevent the manual test: Claude prepares the response
    locally and the developer publishes that actual commit, preserving authorship.
@@ -97,12 +97,13 @@ documentation branch does not deliver those application fixes to the peer.
    prevention, the 90/45-minute timeouts and the authenticated Claude CLI
    invocation are all untested.
 4. TRANSFER-004: no setup PR exists yet; the developer opens it.
-5. A real round trip from Claude's environment has not run; earlier simulated
-   clones used one machine. The refreshed manual-2026-11-16T122945Z request
-   uses owner-mediated publication and records the actual host relationship.
-   It cannot prove autonomous Claude publishing or the scheduled launcher.
-6. `control.json` still has no active branch, authorized block or designated
-   hosts; WORKFLOW-003 (old `review/nightly` fixes) is unresolved.
+5. The manual round trip passed with developer publication and host
+   relationship UNKNOWN. It does not prove unattended publishing or
+   scheduled execution on two machines.
+6. The owner assigned alex-imac to Codex and slobodan-laptop to Claude for
+   the 16–17 November trial. B02 and the setup branch are designated;
+   MIGRATION_PENDING remains until launcher/laptop evidence is independently
+   verified. See TRIAL-2026-11-16.md. WORKFLOW-003 remains unresolved.
 
 Uploading files does not by itself move scheduled computation to GitHub or
 authenticate Claude on a different machine. Remaining activation work must

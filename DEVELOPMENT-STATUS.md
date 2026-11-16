@@ -49,6 +49,14 @@ unattended publishing, predecessor checks and the portable launcher are still
 pending. Control remains MIGRATION_PENDING; no application acceptance or
 scheduled activation follows from this test.
 
+The owner subsequently requested a trial for 16–17 November, with Codex on
+Alex's iMac and Claude on Slobodan's laptop. B02, the setup branch and those
+host roles are recorded in control; MIGRATION_PENDING remains. See
+[trial plan](collaboration/TRIAL-2026-11-16.md) and
+[laptop instructions](collaboration/CLAUDE_TRIAL_SETUP.md). The portable
+launcher and actual laptop scheduling/publication evidence still require
+implementation and independent verification before a live start.
+
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.
 
