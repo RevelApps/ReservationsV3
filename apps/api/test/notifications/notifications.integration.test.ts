@@ -367,7 +367,9 @@ describe('the reminder (DR-74 e)', () => {
     });
     expect(mails[1]!.subject).toBe('Je reservering bij Restaurant notify-a is geannuleerd');
     expect(mails[1]!.text).not.toContain('/manage/');
-  });
+    // Two deliveries through the real worker, each awaited up to 15 s by `eventually`; the
+    // 5 s default cut this off under the full ci:local load (block B22c run).
+  }, 40_000);
 });
 
 describe('requests, cancellation and the waitlist (DR-74 a, i)', () => {
