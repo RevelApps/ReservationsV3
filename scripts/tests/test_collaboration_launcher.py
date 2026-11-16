@@ -103,6 +103,7 @@ class AuthorizeTest(unittest.TestCase):
         command = launcher.agent_command({**CONFIG, "disallowedTools": ["WebFetch"]}, "text")
         self.assertEqual(command[:3], ["claude", "-p", "text"])
         self.assertIn("--allowedTools", command)
+        self.assertEqual(command[command.index("--permission-mode") + 1], "dontAsk")
         self.assertIn("--disallowedTools", command)
         self.assertFalse(any("dangerously" in part or "bypass" in part for part in command))
 

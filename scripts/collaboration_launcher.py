@@ -281,8 +281,11 @@ Only commands on the allowlist work; a refused command must be reported, not wor
 
 
 def agent_command(config, text):
+    # dontAsk refuses every tool call outside the allowlist. Without it the CLI
+    # inherits the user's interactive default mode (found on the laptop: auto
+    # mode approved a command that was not on the allowlist).
     command = [config["claudeCommand"], "-p", text, "--output-format", "json",
-               "--allowedTools", *config["allowedTools"]]
+               "--permission-mode", "dontAsk", "--allowedTools", *config["allowedTools"]]
     if config.get("disallowedTools"):
         command += ["--disallowedTools", *config["disallowedTools"]]
     return command
