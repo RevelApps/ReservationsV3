@@ -85,17 +85,22 @@ documentation branch does not deliver those application fixes to the peer.
 
 ## Remaining activation blockers after the Claude review (2026-11-16)
 
-1. SETUP-101..105: helper corrections committed locally by Claude on
-   `feature/B02-github-collaboration`; they need Codex or developer review.
-2. SETUP-106: the developer confirms DR-76 for Claude's own session and who
-   pushes; until then Claude does not publish handoffs.
+1. Developer published Claude's fixes as 13c80c0. Codex independently verified
+   SETUP-101/102/103/105; SETUP-104 needed another correction, implemented by
+   Codex and now pending Claude/developer verification. See the timestamped
+   Codex review under collaboration/reviews/.
+2. SETUP-106: autonomous Claude publishing remains a policy issue in its own
+   session. It does not prevent the manual test: Claude prepares the response
+   locally and the developer publishes that actual commit, preserving authorship.
 3. TRANSFER-003: no launcher exists in the repository. Process lock, actual
    slot/time window, exact predecessor selection (SETUP-107), duplicate-run
    prevention, the 90/45-minute timeouts and the authenticated Claude CLI
    invocation are all untested.
 4. TRANSFER-004: no setup PR exists yet; the developer opens it.
-5. A real cross-machine round trip (two hosts, two GitHub identities) has not
-   run; the simulated round trip used one machine.
+5. A real round trip from Claude's environment has not run; earlier simulated
+   clones used one machine. The refreshed manual-2026-11-16T122945Z request
+   uses owner-mediated publication and records the actual host relationship.
+   It cannot prove autonomous Claude publishing or the scheduled launcher.
 6. `control.json` still has no active branch, authorized block or designated
    hosts; WORKFLOW-003 (old `review/nightly` fixes) is unresolved.
 

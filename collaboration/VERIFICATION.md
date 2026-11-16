@@ -1,5 +1,18 @@
 # Setup verification — 2026-11-16
 
+## Latest Codex peer verification
+
+Incoming Claude commit 13c80c0: 59 script tests independently PASS; docs
+73 PASS, 0 FAIL, 1 SKIP (pyflakes absent). SETUP-101/102/103/105 verified;
+SETUP-104 had two independently reproduced resealing/deletion gaps. Codex
+corrected these and added a shallow-history guard: 62 script tests PASS,
+including 23 handoff tests. Codex's new edits require Claude/developer review.
+Full evidence and scope are in the timestamped CODEX review under
+collaboration/reviews/. The real exchange is NOT RUN; TEST-PLAN points to a
+fresh request whose hashes reflect these changes.
+
+## Earlier setup verification
+
 Scope: GitHub collaboration instructions, governance cross-references and the
 portable handoff helper. Application reservation code and database migrations
 were not changed in this setup branch.

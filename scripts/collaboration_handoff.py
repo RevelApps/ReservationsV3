@@ -61,7 +61,11 @@ def changes(root, base, code):
 def sealed_slot(root, folder, code, revision, report):
     # A published slot is immutable: exactly one commit after the code adds it,
     # it holds only its own report, patch and receipt, and nothing rewrites it.
-    touched = git(root, "log", "--format=%H", f"{code}..{revision}", "--", folder).split()
+    if git(root, "ls-tree", "--name-only", "-z", code, "--", folder):
+        raise ValueError("Slot artifacts already existed before the code seal")
+    # Inspect the complete reachable path history: moving codeCommit forward,
+    # or deleting the slot before resealing, must not erase a prior publication.
+    touched = git(root, "log", "--full-history", "--format=%H", revision, "--", folder).split()
     if len(touched) != 1:
         raise ValueError("Slot artifacts were rewritten or published more than once")
     names = set(git(root, "ls-tree", "--name-only", f"{revision}:{folder}").decode().split("\n")) - {""}
@@ -125,6 +129,8 @@ def check(root, ref, cycle, slot):
     if ref.startswith("-"):
         raise ValueError("Invalid Git ref")
     revision = git(root, "rev-parse", "--verify", f"{ref}^{{commit}}").decode().strip()
+    if git(root, "rev-parse", "--is-shallow-repository").strip() == b"true":
+        raise ValueError("Full Git history is required to verify slot immutability")
     try:
         receipt = json.loads(git(root, "show", f"{revision}:{folder}/ready.json"))
     except subprocess.CalledProcessError:

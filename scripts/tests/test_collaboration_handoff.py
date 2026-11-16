@@ -151,7 +151,10 @@ class HandoffTest(unittest.TestCase):
         old.mkdir(parents=True)
         (old / "changes.patch").write_text("PRIVATE_PATCH_SENTINEL")
         (self.root / "index.html").write_text("GENERATED_SITE_SENTINEL")
+        draft = (self.root / self.report).read_bytes()
+        (self.root / self.report).unlink()
         self.code = self.commit()
+        (self.root / self.report).write_bytes(draft)
         self.prepare()
         patch = (self.root / self.folder / "changes.patch").read_bytes()
         self.assertNotIn(b"PRIVATE_PATCH_SENTINEL", patch)
@@ -177,7 +180,10 @@ class HandoffTest(unittest.TestCase):
 
     def test_control_change_in_code_commit_is_in_the_patch(self):
         (self.root / "collaboration" / "control.json").write_text('{"status": "ACTIVE"}')
+        draft = (self.root / self.report).read_bytes()
+        (self.root / self.report).unlink()
         self.code = self.commit()
+        (self.root / self.report).write_bytes(draft)
         self.publish_local()
         patch = (self.root / self.folder / "changes.patch").read_bytes()
         self.assertIn(b"collaboration/control.json", patch)
@@ -201,6 +207,39 @@ class HandoffTest(unittest.TestCase):
         self.commit()
         with self.assertRaisesRegex(ValueError, "exactly one report"):
             self.check()
+
+    def test_old_slot_cannot_be_resealed_against_a_new_code_commit(self):
+        self.publish_local()
+        (self.root / "app.txt").write_text("new implementation\n")
+        new_code = self.commit()
+        path = self.root / self.folder / "ready.json"
+        receipt = json.loads(path.read_text())
+        patch = handoff.changes(self.root, self.base, new_code)
+        receipt["codeCommit"] = new_code
+        receipt["patchSha256"] = handoff.digest(patch)
+        (self.root / receipt["patch"]).write_bytes(patch)
+        path.write_text(json.dumps(receipt))
+        self.commit()
+        with self.assertRaisesRegex(ValueError, "before the code seal"):
+            self.check()
+
+    def test_deleted_published_slot_cannot_be_created_again(self):
+        self.publish_local()
+        for name in ("ready.json", "changes.patch", Path(self.report).name):
+            (self.root / self.folder / name).unlink()
+        self.code = self.commit()
+        (self.root / self.report).write_text("\n".join(handoff.HEADINGS) + "\n")
+        self.publish_local()
+        with self.assertRaisesRegex(ValueError, "rewritten or published more than once"):
+            self.check()
+
+    def test_shallow_history_cannot_prove_slot_immutability(self):
+        self.publish_local()
+        peer = Path(self.tmp.name) / "shallow peer"
+        subprocess.run(["git", "clone", "-q", "--depth=1", self.root.as_uri(), str(peer)],
+                       check=True, capture_output=True)
+        with self.assertRaisesRegex(ValueError, "Full Git history"):
+            self.check(peer)
 
 
 if __name__ == "__main__":

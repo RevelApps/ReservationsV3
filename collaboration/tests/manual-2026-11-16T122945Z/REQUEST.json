@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "testId": "manual-2026-11-16T122945Z",
+  "kind": "MANUAL_TRANSPORT_TEST",
+  "createdAt": "2026-11-16T12:29:45Z",
+  "repository": "RevelApps/ReservationsV3",
+  "branch": "feature/B02-github-collaboration",
+  "reviewedIncomingCommit": "13c80c08957d9a4ff3fa6cbd36415bfcc2c3f549",
+  "supersedes": "manual-2026-11-16T122011Z",
+  "nonce": "B2FDBAB8-5518-4715-A6DB-B7AC4C9FA4ED",
+  "expectedSha256": {
+    "collaboration/CLAUDE_PROMPT.md": "cff10dfce5a02c76e2434cbfeb82d4b7d7c069ab921d4b42739451750a4cf5cf",
+    "collaboration/PROTOCOL.md": "6d7cdcc83d10fc70f2507f19f56dec01ca65eeb742d8c15b929f64ba3308f1ac",
+    "scripts/collaboration_handoff.py": "be5cba74c6eb37dc7161f6d3bde60d9183e225f4c05f702808c68c7c919263d6",
+    "scripts/tests/test_collaboration_handoff.py": "fb4333b6d0c58c9f7b4c8629376cd2084b8a040299965c7b0c842c5aff6d7d1e"
+  },
+  "applicationEditsAllowed": false,
+  "activationAllowed": false,
+  "publicationMode": "DEVELOPER_PUSHES_CLAUDE_COMMIT",
+  "responseDirectory": "collaboration/tests/manual-2026-11-16T122945Z",
+  "responseJson": "CLAUDE_RESPONSE.json",
+  "completionRequires": "Codex fetches the developer-published Claude response and independently verifies it. No real round trip is claimed yet."
+}

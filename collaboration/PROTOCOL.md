@@ -122,6 +122,10 @@ The latter records the code SHA without trying to hash itself.
    immutable: one commit adds exactly its report, patch and receipt, and a
    later rewrite or a second report for the slot is rejected. Confirm the
    handoff commit's records and site changes separately during review.
+   Slot artifacts must not already exist in the sealed code commit. The
+   checker examines the complete reachable slot history, so moving the code
+   anchor forward or deleting and recreating a slot cannot hide publication.
+   A shallow checkout is rejected until full history is available.
 
 The generated `changes.patch` includes additions, deletions and binary Git
 diffs between the two code commits, excluding the handoff records above

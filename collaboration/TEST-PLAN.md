@@ -1,8 +1,13 @@
 # Manual GitHub exchange test
 
-The first live test is `manual-2026-11-16T122011Z` in
-`collaboration/tests/manual-2026-11-16T122011Z/` on the shared setup branch
+The current live test is `manual-2026-11-16T122945Z` in
+`collaboration/tests/manual-2026-11-16T122945Z/` on the shared setup branch
 `feature/B02-github-collaboration`.
+
+The previous request `manual-2026-11-16T122011Z` was not executed and is
+superseded: the protocol changed in Claude's review, invalidating its expected
+hash. Preserve it as history. Manual tests live under `collaboration/tests/`,
+not the scheduled `collaboration/handoffs/` receipt directories.
 
 ## Three stages
 
@@ -10,8 +15,11 @@ The first live test is `manual-2026-11-16T122011Z` in
    The request contains a unique non-secret challenge and expected hashes of
    the standing prompts/protocol. Local helper tests must pass first.
 2. **GitHub → Claude → GitHub:** Claude reads those files from its own clean
-   checkout, calculates the hashes, runs the handoff tests, and commits and
-   publishes CLAUDE_RESPONSE.json and an English report to the same branch.
+   checkout, calculates the hashes, runs the handoff tests, and commits
+   CLAUDE_RESPONSE.json and an English report. For this test, the developer
+   publishes Claude's local commit to the same branch, consistent with the
+   standing rule in Claude's session. Record author CLAUDE and publisher
+   DEVELOPER; this is an owner-mediated exchange, not autonomous agent pushing.
    The report must distinguish a genuinely different host from another
    checkout on the same host. No application or control changes are allowed.
 3. **GitHub → Codex:** Codex fetches Claude's exact response commit and
@@ -24,6 +32,8 @@ access and feedback transport. The launcher still needs its own tests for
 actual time, predecessor selection, locking, duplicate prevention, timeouts
 and the single 07:00 readiness check before automatic implementation resumes.
 
-If Claude cannot publish from its environment, report that exact blocker.
-Do not copy a locally prepared response into the repository and describe it
-as an independently published remote reply.
+Claude can prepare and commit the reply without push permission. The developer
+then pushes that actual commit, preserving authorship; Codex verifies it from
+GitHub. If neither can publish it, report the blocker. Do not relabel an
+owner-published reply as autonomous Claude publication. SETUP-106 remains an
+activation issue for unattended publishing, not a reason to skip this test.
