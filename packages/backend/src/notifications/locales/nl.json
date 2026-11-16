@@ -1,0 +1,32 @@
+{
+  "templates": {
+    "confirmation": {
+      "subject": "Je reservering bij {restaurant} op {date}",
+      "body": "Beste {name},\n\nWe hebben je reservering voor {party} personen op {date} om {time} genoteerd.\n\nWil je iets wijzigen of annuleren? Dat kan via deze link:\n{link}\n\nTot dan!\n{restaurant}"
+    },
+    "request_received": {
+      "subject": "Je aanvraag bij {restaurant} is ontvangen",
+      "body": "Beste {name},\n\nWe hebben je aanvraag voor {party} personen op {date} om {time} ontvangen. We laten je zo snel mogelijk weten of het lukt.\n\nJe aanvraag bekijken of intrekken kan via deze link:\n{link}\n\n{restaurant}"
+    },
+    "request_confirmed": {
+      "subject": "Je reservering bij {restaurant} is bevestigd",
+      "body": "Beste {name},\n\nGoed nieuws: je aanvraag voor {party} personen op {date} om {time} is bevestigd.\n\nWil je iets wijzigen of annuleren? Dat kan via deze link:\n{link}\n\nTot dan!\n{restaurant}"
+    },
+    "reminder": {
+      "subject": "Herinnering: je reservering op {date} om {time}",
+      "body": "Beste {name},\n\nMorgen om {time} staat je tafel bij {restaurant} klaar voor {party} personen.\n\nLukt het niet? Laat het ons weten via deze link:\n{link}\n\nTot morgen!\n{restaurant}"
+    },
+    "cancellation": {
+      "subject": "Je reservering bij {restaurant} is geannuleerd",
+      "body": "Beste {name},\n\nJe reservering voor {party} personen op {date} om {time} is geannuleerd.\n\nWe hopen je een andere keer te zien.\n{restaurant}"
+    },
+    "waitlist_offer": {
+      "subject": "Er is een tafel vrij bij {restaurant}",
+      "body": "Goed nieuws, {name}: er is een tafel vrij voor {party} personen om {time}.\n\nWil je hem hebben? Reageer binnen {minutes} minuten door het restaurant te bellen of op deze e-mail te antwoorden.\n\n{restaurant}"
+    }
+  },
+  "layout": {
+    "from": "{restaurant} via Guestit",
+    "footer": "Je ontvangt dit bericht omdat je contact had met {restaurant}. Verzonden via Guestit."
+  }
+}

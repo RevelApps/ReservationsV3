@@ -1,0 +1,330 @@
+import type { JobScope, NotificationLocale, NotificationTemplateKey } from '@guestit/contracts';
+import type { Logger } from '@guestit/observability/node';
+import { sql, type Transaction } from 'kysely';
+import { randomBytes } from 'node:crypto';
+import type { Database } from '../database/database.ts';
+import type { DB } from '../database/db.generated.ts';
+import { withTenantContext } from '../database/tenant-context.ts';
+import { JOBS } from '../jobs/catalogue.ts';
+import type { JobQueue } from '../jobs/queue.ts';
+import { sha256 } from '../links/links.ts';
+import { toLocal } from '../time/time.ts';
+import { EmailDeliveryOffError, type MailMessage, type MailTransport } from '../email/transport.ts';
+import { REMINDER_LEAD_MS } from './intents.ts';
+import { renderMessage, type MessageValues } from './render.ts';
+import { effectiveTemplate } from './templates.ts';
+
+export interface NotificationSenderOptions {
+  /** PUBLIC_BOOKING_BASE_URL: where the guest's manage link leads. */
+  publicBaseUrl: string;
+  now: () => Date;
+}
+
+export type SendOutcome = 'sent' | 'skipped' | 'already_done';
+
+type Skip = { skip: 'no_address' | 'stale' };
+type Ready = { to: string; replyTo: string | null; values: MessageValues & { restaurant: string }; link?: LinkPlan };
+interface LinkPlan {
+  reservationId: string;
+  expiresAt: Date;
+}
+
+const MINUTE = 60_000;
+
+/** A short class of a send failure for the log; never the provider's text (it may hold the address). */
+export function sendErrorCode(error: unknown): string {
+  if (error instanceof EmailDeliveryOffError) return 'provider_not_configured';
+  const message = error instanceof Error ? error.message : '';
+  return /^5\d\d\b/.test(message) ? 'provider_rejected' : 'provider_unavailable';
+}
+
+/**
+ * Sends one guest message (block B22b; DR-74), as the tenant job
+ * `notification.send`. One transaction in the message's tenant scope: the row
+ * is locked, the message is checked to be still current (a cancelled booking
+ * gets no reminder), the manage link is minted (its own token, DR-74 b), the
+ * e-mail goes out and the row is marked sent. A failure rolls all of that
+ * back — no token survives — and is recorded on the row in a second
+ * transaction (attempts, error class; `failed` after the last retry), then
+ * rethrown so the job retries with backoff. The reservation itself is never
+ * touched (decision B7). Sending twice after a crash between the provider's
+ * answer and the commit is possible (at least once); that copy's link does
+ * not work, because its token was rolled back.
+ */
+export class NotificationSender {
+  constructor(
+    private readonly db: Database,
+    private readonly transport: MailTransport | null,
+    private readonly options: NotificationSenderOptions,
+  ) {}
+
+  async deliver(scope: JobScope, notificationId: string, attempt: number): Promise<SendOutcome> {
+    if (!scope.locationId) throw new Error('notification.send needs a location scope');
+    const tenant = { organisationId: scope.organisationId, locationId: scope.locationId };
+    const now = this.options.now();
+    try {
+      return await withTenantContext(this.db, tenant, (trx) => this.send(trx, tenant, notificationId, now));
+    } catch (error) {
+      const last = attempt >= JOBS.notificationSend.retry.retryLimit;
+      await withTenantContext(this.db, tenant, (trx) =>
+        trx
+          .updateTable('notification')
+          .set((eb) => ({
+            attempts: eb('attempts', '+', 1),
+            last_attempt_at: now,
+            error_code: sendErrorCode(error),
+            ...(last ? { status: 'failed' } : {}),
+          }))
+          .where('location_id', '=', tenant.locationId)
+          .where('id', '=', notificationId)
+          .where('status', '=', 'queued')
+          .execute(),
+      );
+      throw error;
+    }
+  }
+
+  private async send(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const row = await trx
+      .selectFrom('notification')
+      .selectAll()
+      .where('location_id', '=', tenant.locationId)
+      .where('id', '=', id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!row) throw new Error('notification not found');
+    if (row.status !== 'queued') return 'already_done';
+    if (row.channel !== 'email') {
+      // SMS rows are logged as skipped when queued; sending arrives with block B36.
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'sms_unavailable' });
+      return 'skipped';
+    }
+    const locale = row.language as NotificationLocale;
+    const template = row.template as NotificationTemplateKey;
+    const prepared = row.reservation_id
+      ? await this.forReservation(
+          trx,
+          tenant.locationId,
+          row.reservation_id,
+          template,
+          new Date(row.due_at),
+          now,
+          locale,
+        )
+      : await this.forWaitlist(trx, tenant.locationId, row.waitlist_entry_id!, now, locale);
+    if ('skip' in prepared) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: prepared.skip });
+      return 'skipped';
+    }
+    if (!this.transport) throw new EmailDeliveryOffError();
+
+    const text = await effectiveTemplate(trx, tenant.organisationId, tenant.locationId, template, locale);
+    const values = { ...prepared.values };
+    if (prepared.link && text.body.includes('{link}')) {
+      const token = randomBytes(16).toString('base64url');
+      await trx
+        .insertInto('reservation_manage_token')
+        .values({
+          token_hash: sha256(token),
+          organisation_id: tenant.organisationId,
+          location_id: tenant.locationId,
+          reservation_id: prepared.link.reservationId,
+          expires_at: prepared.link.expiresAt,
+          created_at: now,
+        })
+        .execute();
+      values.link = `${this.options.publicBaseUrl.replace(/\/+$/, '')}/manage/${token}`;
+    }
+    const rendered = renderMessage(locale, text, values);
+    const message: MailMessage = {
+      to: prepared.to,
+      subject: rendered.subject,
+      text: rendered.text,
+      html: rendered.html,
+      fromName: rendered.fromName,
+      ...(prepared.replyTo ? { replyTo: prepared.replyTo } : {}),
+    };
+    await this.transport.send(message);
+    await trx
+      .updateTable('notification')
+      .set((eb) => ({
+        status: 'sent',
+        sent_at: now,
+        attempts: eb('attempts', '+', 1),
+        last_attempt_at: now,
+        error_code: null,
+        provider: 'smtp',
+      }))
+      .where('location_id', '=', tenant.locationId)
+      .where('id', '=', id)
+      .execute();
+    return 'sent';
+  }
+
+  private async mark(
+    trx: Transaction<DB>,
+    locationId: string,
+    id: string,
+    set: { status: 'skipped'; skip_reason: string },
+  ): Promise<void> {
+    await trx.updateTable('notification').set(set).where('location_id', '=', locationId).where('id', '=', id).execute();
+  }
+
+  private async forReservation(
+    trx: Transaction<DB>,
+    locationId: string,
+    reservationId: string,
+    template: NotificationTemplateKey,
+    dueAt: Date,
+    now: Date,
+    locale: NotificationLocale,
+  ): Promise<Skip | Ready> {
+    const r = await trx
+      .selectFrom('reservation as r')
+      .innerJoin('location as l', 'l.id', 'r.location_id')
+      .leftJoin('guest as g', 'g.id', 'r.guest_id')
+      .select([
+        'r.booking_status',
+        'r.visit_status',
+        'r.start_at',
+        'r.duration_min',
+        'r.time_zone',
+        'r.party_size',
+        'r.guest_name',
+        'r.guest_email',
+        'g.name as profile_name',
+        'g.email as profile_email',
+        'l.name as restaurant',
+        'l.email as restaurant_email',
+      ])
+      .where('r.location_id', '=', locationId)
+      .where('r.id', '=', reservationId)
+      .executeTakeFirstOrThrow();
+    const startAt = new Date(r.start_at);
+    const current: Record<NotificationTemplateKey, boolean> = {
+      confirmation: r.booking_status === 'confirmed',
+      request_received: r.booking_status === 'request',
+      request_confirmed: r.booking_status === 'confirmed',
+      // Still confirmed, still expected, the same arrival, and not yet past.
+      reminder:
+        r.booking_status === 'confirmed' &&
+        r.visit_status === 'expected' &&
+        Math.abs(startAt.getTime() - REMINDER_LEAD_MS - dueAt.getTime()) < MINUTE &&
+        startAt.getTime() > now.getTime(),
+      cancellation: r.booking_status === 'cancelled',
+      waitlist_offer: false,
+    };
+    if (!current[template]) return { skip: 'stale' };
+    const to = r.guest_email ?? r.profile_email;
+    if (!to) return { skip: 'no_address' };
+    return {
+      to,
+      replyTo: r.restaurant_email,
+      values: {
+        name: r.guest_name ?? r.profile_name ?? '',
+        party: String(r.party_size),
+        date: longDate(startAt, r.time_zone, locale),
+        time: toLocal(startAt, r.time_zone).time,
+        restaurant: r.restaurant,
+      },
+      ...(template === 'cancellation'
+        ? {}
+        : { link: { reservationId, expiresAt: new Date(startAt.getTime() + r.duration_min * MINUTE) } }),
+    };
+  }
+
+  private async forWaitlist(
+    trx: Transaction<DB>,
+    locationId: string,
+    entryId: string,
+    now: Date,
+    locale: NotificationLocale,
+  ): Promise<Skip | Ready> {
+    const e = await trx
+      .selectFrom('waitlist_entry as w')
+      .innerJoin('location as l', 'l.id', 'w.location_id')
+      .select([
+        'w.status',
+        'w.name',
+        'w.email',
+        'w.party_size',
+        'w.offered_at',
+        'w.offer_expires_at',
+        'l.name as restaurant',
+        'l.email as restaurant_email',
+        'l.timezone',
+      ])
+      .where('w.location_id', '=', locationId)
+      .where('w.id', '=', entryId)
+      .executeTakeFirstOrThrow();
+    if (e.status !== 'offered' || !e.offered_at || !e.offer_expires_at) return { skip: 'stale' };
+    const offeredAt = new Date(e.offered_at);
+    const expiresAt = new Date(e.offer_expires_at);
+    if (expiresAt.getTime() <= now.getTime()) return { skip: 'stale' };
+    if (!e.email) return { skip: 'no_address' };
+    return {
+      to: e.email,
+      replyTo: e.restaurant_email,
+      values: {
+        name: e.name,
+        party: String(e.party_size),
+        time: toLocal(offeredAt, e.timezone).time,
+        minutes: String(Math.round((expiresAt.getTime() - offeredAt.getTime()) / MINUTE)),
+        restaurant: e.restaurant,
+        date: longDate(offeredAt, e.timezone, locale),
+      },
+    };
+  }
+}
+
+/** "vrijdag 20 november" / "Friday 20 November", on the location's calendar (ADR 0016). */
+export function longDate(instant: Date, zone: string, locale: NotificationLocale): string {
+  return new Intl.DateTimeFormat(locale === 'nl' ? 'nl-NL' : 'en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: zone,
+  }).format(instant);
+}
+
+/**
+ * The dispatch sweep (platform job `notification.dispatch`): claims the
+ * messages that have come due across tenants (a SECURITY DEFINER function
+ * that returns ids only) and enqueues one tenant-scoped send job each, in the
+ * same transaction as the claim.
+ */
+export async function dispatchDueNotifications(
+  db: Database,
+  queue: JobQueue,
+  now: Date,
+  logger: Logger,
+  limit = 500,
+): Promise<number> {
+  const claimed = await db.transaction().execute(async (trx) => {
+    const { rows } = await sql<{ organisation_id: string; location_id: string; notification_id: string }>`
+      SELECT organisation_id, location_id, notification_id FROM app_claim_due_notifications(${now}, ${limit})`.execute(
+      trx,
+    );
+    for (const row of rows) {
+      await queue.enqueue(trx, 'notificationSend', {
+        payload: { notificationId: row.notification_id },
+        scope: { organisationId: row.organisation_id, locationId: row.location_id },
+        singletonKey: row.notification_id,
+      });
+    }
+    return rows.length;
+  });
+  if (claimed > 0) {
+    logger.info('notifications dispatched', {
+      operation: 'job.notification.dispatch',
+      outcome: 'enqueued',
+      count: claimed,
+    });
+  }
+  return claimed;
+}

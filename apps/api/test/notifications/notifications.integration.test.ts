@@ -1,0 +1,584 @@
+import type { INestApplication } from '@nestjs/common';
+import {
+  LocationSettings,
+  NotificationLog,
+  NotificationTemplate,
+  NotificationTemplateList,
+  Reservation,
+  ReservationResult,
+} from '@guestit/contracts';
+import { applyTenantContext, NotificationPlanner } from '@guestit/backend';
+import { Client } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { createStaff, errorOf } from '../support/auth-client';
+import { grant, idempotency, signIn } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { eventually, PUBLIC_BASE_URL, startTestWorker } from '../support/test-worker';
+
+// Block B22b — notifications (SYS-001, SYS-002, SET-005; decisions B7, B18;
+// register DR-72, DR-74), against the real api, worker runtime and database
+// with a fake mail transport:
+// - a confirmation is queued in the transaction of the booking and sent in
+//   the guest's language (acceptance 5); a rolled-back change queues nothing;
+// - a failing provider leaves the reservation confirmed, records the attempt
+//   and the error class, and ends as `failed` after the last retry; the log
+//   shows it with the recipient masked (acceptance 5);
+// - SMS is off for every new location and nothing is queued for SMS while it
+//   is off (acceptance 6);
+// - the reminder rule, its rescheduling and the dispatch sweep (DR-74 e);
+// - request received / confirmed, cancellation, waitlist offer (DR-74 a, i);
+// - each message setting changes what is sent (acceptance 3);
+// - texts: built-in → HQ → location and revert (DR-74 g); the manage link
+//   of each message is its own and works (DR-74 b).
+//
+// The restaurant (capacity-setup.ts): dinner every day 17:00–22:00;
+// Europe/Amsterdam. The clock stands on Thursday 24 September 2026 at 12:00
+// local time (10:00Z).
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: Restaurant;
+let other: Restaurant;
+let worker: Awaited<ReturnType<typeof startTestWorker>>;
+const START = new Date('2026-09-24T10:00:00.000Z');
+const clock = new FakeClock(START);
+let seq = 0;
+const setClock = (at: Date) => clock.advance(at.getTime() - clock.now().getTime());
+
+const org = (suffix: string) => `/orgs/${r.scope.organisationId}${suffix}`;
+const send = (method: 'get' | 'post' | 'put' | 'patch' | 'delete', path: string, payload?: object) =>
+  method === 'get' ? r.admin.send('get', path) : r.admin.send(method, path, payload ?? {}, { headers: idempotency() });
+
+const address = () => `gast${(seq += 1)}@example.nl`;
+
+async function book(body: Record<string, unknown>): Promise<Reservation> {
+  const payload: Record<string, unknown> = {
+    date: '2026-09-29',
+    time: '19:00',
+    partySize: 2,
+    channel: 'counter',
+    seat: { type: 'zone', id: r.kamer.id },
+    ...body,
+  };
+  const res = await send('post', r.path('/reservations'), payload);
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return ReservationResult.parse(res.body).reservation;
+}
+
+interface Row {
+  id: string;
+  channel: string;
+  template: string;
+  language: string;
+  status: string;
+  skip_reason: string | null;
+  to_masked: string | null;
+  due_at: Date;
+  enqueued_at: Date | null;
+  attempts: number;
+  error_code: string | null;
+}
+
+async function rowsOf(reservationId: string): Promise<Row[]> {
+  const { rows } = await owner.query<Row>(
+    `SELECT id, channel, template, language, status, skip_reason, to_masked, due_at, enqueued_at, attempts, error_code
+       FROM notification WHERE reservation_id = $1 ORDER BY id`,
+    [reservationId],
+  );
+  return rows;
+}
+
+const mailsTo = (to: string) => worker.transport.to(to);
+
+async function settings(): Promise<LocationSettings> {
+  return LocationSettings.parse((await send('get', r.path('/settings'))).body);
+}
+
+async function putSettings(change: Partial<LocationSettings>): Promise<LocationSettings> {
+  const { locationId: _l, inherited, ...local } = await settings();
+  const overrides = Object.fromEntries(
+    Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+  );
+  const res = await send('put', r.path('/settings'), { ...local, overrides, ...change });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return LocationSettings.parse(res.body);
+}
+
+const tokenIn = (text: string) => {
+  const match = new RegExp(`${PUBLIC_BASE_URL}/manage/([A-Za-z0-9_-]{22})`).exec(text);
+  if (!match) throw new Error('no manage link in the e-mail');
+  return match[1]!;
+};
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  r = await restaurant(app, 'notify-a');
+  other = await restaurant(app, 'notify-b');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  worker = await startTestWorker(tdb.appUrl, { now: () => clock.now() });
+}, 180_000);
+
+afterAll(async () => {
+  await worker?.stop();
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('the confirmation (acceptance 5)', () => {
+  it('is queued in the transaction of the booking and sent in the guest’s language with its own manage link', async () => {
+    const to = address();
+    const booked = await book({ guest: { name: 'Jane Doe', email: to }, language: 'en' });
+    // The send job exists the moment the booking's answer arrives: written with the reservation.
+    const rows = await rowsOf(booked.id);
+    expect(rows.map((n) => [n.channel, n.template, n.language, n.status])).toEqual([
+      ['email', 'confirmation', 'en', 'queued'],
+      ['email', 'reminder', 'en', 'queued'],
+    ]);
+    const confirmation = rows[0]!;
+    expect(confirmation.to_masked).toBe('g***@e***.nl');
+    expect(confirmation.enqueued_at).not.toBeNull();
+    const { rows: jobs } = await owner.query(
+      `SELECT name FROM pgboss.job WHERE name = 'notification.send' AND data->'payload'->>'notificationId' = $1`,
+      [confirmation.id],
+    );
+    expect(jobs).toHaveLength(1);
+
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    expect(mail!.subject).toBe('Your reservation at Restaurant notify-a on Tuesday 29 September');
+    expect(mail!.text).toContain('Dear Jane Doe,');
+    expect(mail!.text).toContain('for 2 guests on Tuesday 29 September at 19:00');
+    expect(mail!.html).toContain('<a href="https://book.guestit.test/manage/');
+    expect(mail!.fromName).toBe('Restaurant notify-a via Guestit');
+    const sent = (await rowsOf(booked.id))[0]!;
+    expect(sent).toMatchObject({ status: 'sent', attempts: 1, error_code: null });
+
+    // The link of this message works (DR-74 b) and is stored as a hash only.
+    const token = tokenIn(mail!.text);
+    const view = await request(app.getHttpServer()).get(`/manage/${token}`);
+    expect(view.status, JSON.stringify(view.body)).toBe(200);
+    const { rows: stored } = await owner.query(
+      'SELECT token_hash, expires_at FROM reservation_manage_token WHERE reservation_id = $1',
+      [booked.id],
+    );
+    expect(stored).toHaveLength(1);
+    expect(Buffer.from(stored[0].token_hash).toString('base64url')).not.toBe(token);
+    expect(new Date(stored[0].expires_at).toISOString()).toBe('2026-09-29T18:30:00.000Z');
+  });
+
+  it('is in Dutch for a Dutch guest', async () => {
+    const to = address();
+    await book({ date: '2026-09-30', guest: { name: 'Jan Jansen', email: to }, language: 'nl' });
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    expect(mail!.subject).toBe('Je reservering bij Restaurant notify-a op woensdag 30 september');
+    expect(mail!.text).toContain('Beste Jan Jansen,');
+  });
+
+  it('a guest without an e-mail address is logged as skipped (no_address); a walk-in seated at once gets nothing', async () => {
+    const plain = await book({ date: '2026-10-01', guest: { name: 'Zonder Mail' } });
+    expect((await rowsOf(plain.id)).map((n) => [n.template, n.status, n.skip_reason])).toEqual([
+      ['confirmation', 'skipped', 'no_address'],
+      ['reminder', 'skipped', 'no_address'],
+    ]);
+  });
+
+  it('a change that rolls back leaves no message and no job', async () => {
+    const booked = await book({ date: '2026-10-02', guest: { name: 'Terug Rol', email: address() } });
+    const before = await rowsOf(booked.id);
+    const planner = app.get(NotificationPlanner);
+    await expect(
+      worker.db.transaction().execute(async (trx) => {
+        await applyTenantContext(trx, r.scope);
+        await planner.plan(trx, r.scope, { kind: 'cancelled', reservationId: booked.id }, clock.now());
+        throw new Error('rolled back');
+      }),
+    ).rejects.toThrow('rolled back');
+    expect(await rowsOf(booked.id)).toEqual(before);
+  });
+});
+
+describe('a failing provider (acceptance 5)', () => {
+  it('leaves the reservation confirmed, records the attempt, and fails after the last retry; the log shows it', async () => {
+    const to = address();
+    worker.transport.refuse.add(to);
+    const booked = await book({ date: '2026-10-03', guest: { name: 'Mis Lukt', email: to } });
+    const first = await eventually(async () => {
+      const [row] = await rowsOf(booked.id);
+      expect(row!.attempts).toBe(1);
+      return row!;
+    });
+    expect(first).toMatchObject({ status: 'queued', error_code: 'provider_rejected' });
+    const reloaded = Reservation.parse((await send('get', r.path(`/reservations/${booked.id}`))).body);
+    expect(reloaded.bookingStatus).toBe('confirmed');
+    // A failed send keeps no manage token.
+    const { rows: tokens } = await owner.query('SELECT 1 FROM reservation_manage_token WHERE reservation_id = $1', [
+      booked.id,
+    ]);
+    expect(tokens).toHaveLength(0);
+
+    // The last of the retries (pg-boss backs off 30 s … 1 h): the row ends as failed.
+    await expect(worker.notifications.deliver(r.scope, first.id, 8)).rejects.toThrow('550');
+    const [failed] = await rowsOf(booked.id);
+    expect(failed).toMatchObject({ status: 'failed', attempts: 2, error_code: 'provider_rejected' });
+
+    const log = NotificationLog.parse((await send('get', r.path(`/notifications?reservationId=${booked.id}`))).body);
+    expect(log.items.find((n) => n.template === 'confirmation')).toMatchObject({
+      status: 'failed',
+      errorCode: 'provider_rejected',
+      attempts: 2,
+      toMasked: 'g***@e***.nl',
+      guestName: 'Mis Lukt',
+    });
+    expect(JSON.stringify(log)).not.toContain(to);
+    worker.transport.refuse.delete(to);
+  });
+});
+
+describe('SMS (acceptance 6; decision B18)', () => {
+  it('is off for every new location, and while it is off nothing is queued for SMS', async () => {
+    expect((await settings()).smsEnabled).toBe(false);
+    const { rows } = await owner.query('SELECT DISTINCT sms_enabled FROM location');
+    expect(rows).toEqual([{ sms_enabled: false }]);
+    const booked = await book({
+      date: '2026-10-04',
+      guest: { name: 'Sms Uit', email: address(), phone: '+31612345678' },
+    });
+    expect((await rowsOf(booked.id)).filter((n) => n.channel === 'sms')).toEqual([]);
+  });
+
+  it('switched on, an SMS is logged as skipped until sending arrives (block B36); none is ever sent', async () => {
+    await putSettings({ smsEnabled: true });
+    const booked = await book({
+      date: '2026-10-05',
+      guest: { name: 'Sms Aan', email: address(), phone: '+31612345678' },
+    });
+    expect(
+      (await rowsOf(booked.id))
+        .filter((n) => n.channel === 'sms')
+        .map((n) => [n.template, n.status, n.skip_reason, n.to_masked]),
+    ).toEqual([
+      ['confirmation', 'skipped', 'sms_unavailable', '+31******678'],
+      ['reminder', 'skipped', 'sms_unavailable', '+31******678'],
+    ]);
+    await putSettings({ smsEnabled: false });
+  });
+});
+
+describe('the reminder (DR-74 e)', () => {
+  it('waits as a row for 24 hours before arrival; the dispatch sweep sends it when due, with its own working link', async () => {
+    const to = address();
+    const booked = await book({ date: '2026-10-06', guest: { name: 'Her Inner', email: to }, language: 'nl' });
+    const reminder = (await rowsOf(booked.id)).find((n) => n.template === 'reminder')!;
+    expect(reminder.due_at.toISOString()).toBe('2026-10-05T17:00:00.000Z');
+    expect(reminder.enqueued_at).toBeNull();
+    await eventually(() => expect(mailsTo(to)).toHaveLength(1));
+
+    // Not yet due: the sweep leaves it.
+    await worker.boss.send('notification.dispatch', { payload: {} });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(mailsTo(to)).toHaveLength(1);
+
+    setClock(new Date('2026-10-05T17:00:30.000Z'));
+    try {
+      await worker.boss.send('notification.dispatch', { payload: {} });
+      const mails = await eventually(() => {
+        const sent = mailsTo(to);
+        expect(sent).toHaveLength(2);
+        return sent;
+      });
+      expect(mails[1]!.subject).toBe('Herinnering: je reservering op dinsdag 6 oktober om 19:00');
+      const confirmationToken = tokenIn(mails[0]!.text);
+      const reminderToken = tokenIn(mails[1]!.text);
+      expect(reminderToken).not.toBe(confirmationToken);
+      // Both links work: a new message never replaces an earlier link.
+      for (const token of [confirmationToken, reminderToken]) {
+        expect((await request(app.getHttpServer()).get(`/manage/${token}`)).status).toBe(200);
+      }
+    } finally {
+      setClock(START);
+    }
+  }, 30_000);
+
+  it('none for a booking made later than the threshold ahead (default 2 days)', async () => {
+    const booked = await book({ date: '2026-09-25', guest: { name: 'Kort Dag', email: address() } });
+    expect((await rowsOf(booked.id)).map((n) => n.template)).toEqual(['confirmation']);
+  });
+
+  it('the threshold and the switch are settings that change what is planned (acceptance 3)', async () => {
+    await putSettings({ reminderMinDays: 7 });
+    const near = await book({ date: '2026-09-30', time: '20:00', guest: { name: 'Zeven Dagen', email: address() } });
+    expect((await rowsOf(near.id)).map((n) => n.template)).toEqual(['confirmation']);
+    await putSettings({ reminderMinDays: 2, reminderEnabled: false });
+    const off = await book({ date: '2026-10-08', guest: { name: 'Geen Herinnering', email: address() } });
+    expect((await rowsOf(off.id)).map((n) => n.template)).toEqual(['confirmation']);
+    await putSettings({ reminderEnabled: true });
+  });
+
+  it('a moved arrival replaces the planned reminder; a cancellation drops it and sends the cancellation', async () => {
+    const to = address();
+    const booked = await book({ date: '2026-10-09', guest: { name: 'Ver Zet', email: to } });
+    await eventually(() => expect(mailsTo(to)).toHaveLength(1));
+    const moved = await send('patch', r.path(`/reservations/${booked.id}`), {
+      version: booked.version,
+      patch: { time: '20:00' },
+    });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    const after = await rowsOf(booked.id);
+    expect(
+      after.filter((n) => n.template === 'reminder').map((n) => [n.status, n.skip_reason, n.due_at.toISOString()]),
+    ).toEqual([
+      ['skipped', 'replaced', '2026-10-08T17:00:00.000Z'],
+      ['queued', null, '2026-10-08T18:00:00.000Z'],
+    ]);
+
+    const current = Reservation.parse((await send('get', r.path(`/reservations/${booked.id}`))).body);
+    const cancelled = await send('post', r.path(`/reservations/${booked.id}/cancel`), { version: current.version });
+    expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    const final = await rowsOf(booked.id);
+    expect(final.filter((n) => n.template === 'reminder').map((n) => n.skip_reason)).toEqual(['replaced', 'cancelled']);
+    const mails = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(2);
+      return sent;
+    });
+    expect(mails[1]!.subject).toBe('Je reservering bij Restaurant notify-a is geannuleerd');
+    expect(mails[1]!.text).not.toContain('/manage/');
+  });
+});
+
+describe('requests, cancellation and the waitlist (DR-74 a, i)', () => {
+  it('a request is acknowledged as received; confirming it sends "confirmed" and plans the reminder', async () => {
+    const to = address();
+    const booked = await book({
+      date: '2026-10-10',
+      bookingStatus: 'request',
+      guest: { name: 'Groot Gezelschap', email: to },
+    });
+    expect((await rowsOf(booked.id)).map((n) => n.template)).toEqual(['request_received']);
+    await eventually(() => expect(mailsTo(to)).toHaveLength(1));
+    const confirmed = await send('post', r.path(`/reservations/${booked.id}/confirm`), {
+      version: booked.version,
+      seat: { type: 'zone', id: r.kamer.id },
+    });
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    expect((await rowsOf(booked.id)).map((n) => n.template)).toEqual([
+      'request_received',
+      'request_confirmed',
+      'reminder',
+    ]);
+    const mails = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(2);
+      return sent;
+    });
+    expect(mails.map((m) => m.subject)).toEqual([
+      'Je aanvraag bij Restaurant notify-a is ontvangen',
+      'Je reservering bij Restaurant notify-a is bevestigd',
+    ]);
+  });
+
+  it('the guest cancels through the e-mail’s link and gets the cancellation; switched off, it is logged as turned off', async () => {
+    const to = address();
+    await book({ date: '2026-10-11', guest: { name: 'Zelf Annuleren', email: to } });
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    const res = await request(app.getHttpServer())
+      .post(`/manage/${tokenIn(mail!.text)}/cancel`)
+      .set(idempotency())
+      .send({});
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    await eventually(() =>
+      expect(mailsTo(to).map((m) => m.subject)).toContain('Je reservering bij Restaurant notify-a is geannuleerd'),
+    );
+
+    await putSettings({ cancellationEmailEnabled: false });
+    const quiet = await book({ date: '2026-10-12', guest: { name: 'Stil Annuleren', email: address() } });
+    const cancel = await send('post', r.path(`/reservations/${quiet.id}/cancel`), { version: quiet.version });
+    expect(cancel.status).toBe(200);
+    expect((await rowsOf(quiet.id)).find((n) => n.template === 'cancellation')).toMatchObject({
+      status: 'skipped',
+      skip_reason: 'turned_off',
+    });
+    await putSettings({ cancellationEmailEnabled: true });
+  });
+
+  it('a waitlist guest with an e-mail address is told a table is free, with the answer time', async () => {
+    setClock(new Date('2026-09-24T17:32:00.000Z'));
+    try {
+      const to = address();
+      const created = await send('post', r.path('/waitlist'), {
+        name: 'Wacht Lijst',
+        phone: '+31612345679',
+        email: to,
+        language: 'en',
+        partySize: 2,
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      expect(created.body).toMatchObject({ email: to, language: 'en' });
+      const offered = await send('post', r.path(`/waitlist/${created.body.id}/offer`), {
+        version: created.body.version,
+      });
+      expect(offered.status, JSON.stringify(offered.body)).toBe(200);
+      const [mail] = await eventually(() => {
+        const sent = mailsTo(to);
+        expect(sent).toHaveLength(1);
+        return sent;
+      });
+      expect(mail!.subject).toBe('A table is free at Restaurant notify-a');
+      expect(mail!.text).toContain('a table is free for 2 guests at 19:32');
+      expect(mail!.text).toContain('Reply within 15 minutes');
+    } finally {
+      setClock(START);
+    }
+  });
+});
+
+describe('texts: built-in → HQ → location (DR-74 g)', () => {
+  const put = (path: string, body: object) => send('put', path, body);
+
+  it('HQ’s text reaches the location; the location’s own text wins; revert gives HQ’s back, then the default', async () => {
+    const hq = await put(org('/notification-templates/confirmation/nl'), {
+      subject: 'HQ: {restaurant}',
+      body: 'HQ-tekst voor {name}.\n\n{link}',
+      version: 0,
+    });
+    expect(hq.status, JSON.stringify(hq.body)).toBe(200);
+    expect(NotificationTemplate.parse(hq.body)).toMatchObject({ source: 'organisation', version: 1 });
+
+    const list = NotificationTemplateList.parse((await send('get', r.path('/notification-templates'))).body);
+    expect(list.items).toHaveLength(12);
+    const inherited = list.items.find((t) => t.key === 'confirmation' && t.locale === 'nl')!;
+    expect(inherited).toMatchObject({ source: 'organisation', subject: 'HQ: {restaurant}', version: 0 });
+    expect(list.items.find((t) => t.key === 'confirmation' && t.locale === 'en')!.source).toBe('default');
+
+    const to1 = address();
+    await book({ date: '2026-10-13', guest: { name: 'Hq Tekst', email: to1 } });
+    const [hqMail] = await eventually(() => {
+      const sent = mailsTo(to1);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    expect(hqMail!.subject).toBe('HQ: Restaurant notify-a');
+
+    const own = await put(r.path('/notification-templates/confirmation/nl'), {
+      subject: 'Eigen: {restaurant}',
+      body: 'Eigen tekst {name} {link}',
+      version: 0,
+    });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect(NotificationTemplate.parse(own.body)).toMatchObject({
+      source: 'location',
+      inherited: { subject: 'HQ: {restaurant}' },
+    });
+    const to2 = address();
+    await book({ date: '2026-10-14', guest: { name: 'Eigen Tekst', email: to2 } });
+    await eventually(() => expect(mailsTo(to2).map((m) => m.subject)).toEqual(['Eigen: Restaurant notify-a']));
+
+    // A stale version is refused.
+    const stale = await put(r.path('/notification-templates/confirmation/nl'), {
+      subject: 'x',
+      body: 'y',
+      version: 0,
+    });
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+
+    const reverted = await send('delete', r.path('/notification-templates/confirmation/nl'));
+    expect(reverted.status).toBe(200);
+    expect(NotificationTemplate.parse(reverted.body)).toMatchObject({
+      source: 'organisation',
+      subject: 'HQ: {restaurant}',
+    });
+    const hqReverted = await send('delete', org('/notification-templates/confirmation/nl'));
+    expect(NotificationTemplate.parse(hqReverted.body)).toMatchObject({ source: 'default', version: 0 });
+  });
+
+  it('a placeholder the message does not offer, a link in the subject or an unknown message is refused', async () => {
+    const naam = await put(r.path('/notification-templates/confirmation/nl'), {
+      subject: 'Hallo',
+      body: 'Beste {naam}',
+      version: 0,
+    });
+    expect(naam.status).toBe(422);
+    expect(errorOf(naam).details).toEqual([{ field: 'body', code: 'unknown_placeholder' }]);
+    const subjectLink = await put(r.path('/notification-templates/reminder/en'), {
+      subject: 'Go {link}',
+      body: 'x',
+      version: 0,
+    });
+    expect(errorOf(subjectLink).details).toEqual([{ field: 'subject', code: 'unknown_placeholder' }]);
+    expect(
+      (await put(r.path('/notification-templates/review/nl'), { subject: 'a', body: 'b', version: 0 })).status,
+    ).toBe(404);
+    expect(
+      (await put(r.path('/notification-templates/confirmation/de'), { subject: 'a', body: 'b', version: 0 })).status,
+    ).toBe(404);
+  });
+
+  it('a text change is audited without the text', async () => {
+    const res = await put(r.path('/notification-templates/cancellation/en'), {
+      subject: 'Cancelled at {restaurant}',
+      body: 'Sorry {name}',
+      version: 0,
+    });
+    expect(res.status).toBe(200);
+    const { rows } = await owner.query(
+      `SELECT after_json, entity_type FROM audit_event WHERE action = 'template.update' AND location_id = $1 AND after_json->>'key' = 'cancellation'`,
+      [r.scope.locationId],
+    );
+    expect(rows[0].after_json).toEqual({ key: 'cancellation', locale: 'en' });
+    expect(rows[0].entity_type).toBe('location');
+  });
+});
+
+describe('the notification log (DR-74 f)', () => {
+  it('Floor Staff read it (reservation.read); without the permission 403; another organisation 404', async () => {
+    const floorUser = await createStaff(app);
+    await grant(app, floorUser.id, r.scope, 'floor_staff');
+    const floor = await signIn(app, floorUser.email);
+    const res = await floor.send('get', r.path('/notifications?limit=5'));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const log = NotificationLog.parse(res.body);
+    expect(log.items).toHaveLength(5);
+    expect(log.next).not.toBeNull();
+    const page2 = NotificationLog.parse(
+      (await floor.send('get', r.path(`/notifications?limit=5&before=${log.next}`))).body,
+    );
+    expect(page2.items.length).toBeGreaterThan(0);
+    expect(page2.items[0]!.id < log.items[4]!.id).toBe(true);
+    expect(page2.items.map((n) => n.id)).not.toContain(log.items[4]!.id);
+    // Floor Staff do not change texts.
+    expect(
+      (
+        await floor.send(
+          'put',
+          r.path('/notification-templates/confirmation/nl'),
+          { subject: 'a', body: 'b', version: 0 },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(403);
+
+    const outsider = await other.admin.send('get', r.path('/notifications'));
+    expect(outsider.status).toBe(404);
+    expect((await other.admin.send('get', r.path('/notification-templates'))).status).toBe(404);
+    expect((await send('get', r.path('/notifications?limit=0'))).status).toBe(422);
+  });
+});

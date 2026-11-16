@@ -1,0 +1,95 @@
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { signIn } from './support/actions';
+import { type Person, readEnvironment } from './support/environment';
+
+// Block B22b end to end, against the real api and database: the e-mail
+// screen, a text of the location's own and back, a booking that queues its
+// confirmation and plans its reminder (shown in the reservation's Messages
+// tab, recipient masked), and the message log for Floor Staff (register
+// DR-74). The e2e environment runs no worker, so messages stay queued here;
+// sending, retries and the dispatch sweep are tested against the real worker
+// runtime in apps/api/test/notifications.
+
+const env = readEnvironment();
+const UTRECHT = env.locations.utrecht;
+const DATE = env.dates.flow;
+const editor = (page: Page) => page.locator('.edcard');
+const saved = (page: Page, text: string) => expect(page.getByText(text)).toBeVisible();
+
+async function signedIn(page: Page, person: Person) {
+  await signIn(page, person);
+  await expect(page).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
+}
+
+async function choose(select: Locator, text: string) {
+  let value: string | null = null;
+  await expect
+    .poll(async () => {
+      value = await select.evaluate((element, wanted) => {
+        const options = [...(element as HTMLSelectElement).options];
+        return options.find((o) => o.textContent!.trim().startsWith(wanted))?.value ?? null;
+      }, text);
+      return value;
+    })
+    .not.toBeNull();
+  await select.selectOption(value!);
+}
+
+test('a manager sets the reminder and a text of the location’s own, then goes back to the standard text', async ({
+  page,
+}) => {
+  await signedIn(page, env.people.manager);
+  await page.goto(`/l/${UTRECHT}/settings/emails`);
+  await expect(page.getByRole('heading', { name: 'E-mails', level: 1 })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Sms aan gasten' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: '3 dagen' }).click();
+  await page.getByRole('button', { name: 'Opslaan' }).first().click();
+  await saved(page, 'Instelling opgeslagen');
+
+  const text = page.locator('.tpledit');
+  await expect(text.locator('.pill')).toHaveText('Standaardtekst');
+  await text.getByLabel('Onderwerp').fill('Tot snel bij {restaurant}');
+  await expect(page.getByRole('region', { name: 'Voorbeeld' })).toContainText('Tot snel bij');
+  await text.getByRole('button', { name: 'Opslaan' }).click();
+  await saved(page, 'Tekst opgeslagen');
+  await expect(text.locator('.pill')).toHaveText('Eigen tekst');
+  await page.reload();
+  await expect(page.locator('.tpledit').getByLabel('Onderwerp')).toHaveValue('Tot snel bij {restaurant}');
+  await page.locator('.tpledit').getByRole('button', { name: 'Eigen tekst verwijderen' }).click();
+  await saved(page, 'Tekst teruggezet');
+  await expect(page.locator('.tpledit .pill')).toHaveText('Standaardtekst');
+});
+
+test('a booking with an e-mail address queues its confirmation and plans its reminder; Floor Staff see the log', async ({
+  browser,
+}) => {
+  const page = await browser.newPage();
+  await signedIn(page, env.people.manager);
+  await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}`);
+  await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
+  await expect(editor(page).getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
+  await choose(editor(page).getByLabel(/^Tijd/), '21:30');
+  await editor(page).getByLabel(/^Naam/).fill('E2E Bericht');
+  await editor(page).getByLabel('E-mail').fill('bericht@example.nl');
+  await editor(page).getByRole('button', { name: 'Opslaan als reservering' }).click();
+  await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();
+
+  await editor(page).getByRole('tab', { name: 'Berichten' }).click();
+  const messages = editor(page).locator('.msglog');
+  await expect(messages.getByRole('row').filter({ hasText: 'Bevestiging' })).toContainText('In de wachtrij');
+  await expect(messages.getByRole('row').filter({ hasText: 'Bevestiging' })).toContainText('b***@e***.nl');
+  // Booked seven days ahead, with the three-day threshold set above: the reminder waits until 24 hours before.
+  await expect(messages.getByRole('row').filter({ hasText: 'Herinnering' })).toContainText('Gepland voor');
+  await page.close();
+
+  const floor = await browser.newPage();
+  await signedIn(floor, env.people.floorStaff);
+  await floor.goto(`/l/${UTRECHT}/settings/messages`);
+  await expect(floor.getByRole('heading', { name: 'Berichtenlog', level: 1 })).toBeVisible();
+  await expect(floor.locator('.msglog').getByRole('row').filter({ hasText: 'E2E Bericht' }).first()).toBeVisible();
+  await expect(floor.locator('.msglog')).not.toContainText('bericht@example.nl');
+  // The e-mail settings are the manager's.
+  await floor.goto(`/l/${UTRECHT}/settings/emails`);
+  await expect(floor.getByRole('heading', { name: /niet gevonden/i })).toBeVisible();
+  await floor.close();
+});

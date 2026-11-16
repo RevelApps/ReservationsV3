@@ -278,6 +278,56 @@ settings screen in Dutch and English and the top bar at 390 px with the
 short language codes (register DR-70) — to
 `docs/implementation/screenshots/b22a/`.
 
+**Block B22b — notifications (register DR-74).** API
+(`apps/api/test/notifications/`): integration against the real worker
+runtime and the mail catcher's capture — the confirmation is queued in the
+booking's transaction and sent in the guest's language with its own working
+manage link, a rolled-back change leaves no message and no job, a guest
+without an address is logged as skipped (acceptance 5); a failing provider
+leaves the reservation confirmed, records each attempt and fails after the
+last retry, visible in the log (acceptance 5); SMS is off for every new
+location and nothing is queued for it, switched on it is logged as
+unavailable and never sent (acceptance 6); the reminder waits as a row and
+the dispatch sweep sends it 24 hours before, the threshold and the switch
+change what is planned, a move replaces it and a cancellation drops it and
+sends the cancellation (acceptance 3); a request is acknowledged and its
+confirmation plans the reminder; the guest cancels through the e-mail's
+link; a waitlist guest with an address is told a table is free with the
+answer time; texts follow built-in → HQ → location with revert, refuse a
+placeholder the message does not offer, and are audited without the text;
+the log is readable with `reservation.read`. Security: Floor Staff and Read
+Only read the log but not the texts, a Location Manager changes the
+location's texts but not HQ's, Idempotency-Key and CSRF on every text
+change, and the log never shows an address or a phone number. Tenant
+isolation: another organisation's texts and log answer `404`, this tenant's
+log and texts show nothing of another, and row-level security hides
+notifications, texts and manage tokens. Migration: up gives existing
+locations SMS off and the default message settings and existing waitlist
+entries Dutch; down removes the new tables and columns and keeps the rows
+(the block B22a settings migration test now steps back past the later
+migrations first; its assertions are unchanged). Contract: every
+notification endpoint answers its schema and a declared status. Unit
+(`packages/backend/src/notifications/notifications.test.ts`): every built-in
+text in both languages with the same placeholders (acceptance 7), escaping
+in the HTML part and only an http(s) manage link as an anchor, no line break
+in a subject, masking, the reminder rule and the short error classes.
+
+Web: component tests (`features/settings/emails.test.tsx`) — the message
+switches and the reminder threshold are saved with the full settings and the
+version, SMS shows off and says nothing is sent yet; a text is edited with a
+field, previewed and saved with its version, an unknown field is refused
+before anything is sent, the source is shown and an own text is removed; HQ
+edits the organisation's texts; the log shows status, masked recipient and
+why a message failed or was not sent, and loads older pages with the
+server's cursor; the reservation's Messages tab; automatic checkout on the
+stay screen. End-to-end (`e2e/notifications.e2e.ts`): a manager sets the
+reminder threshold and an own text and removes it again; a booking with an
+address shows its queued confirmation and planned reminder, masked, and
+Floor Staff read the log but do not open the e-mail settings. The e2e
+environment runs no worker, so sending is covered by the API tests.
+`E2E_SCREENSHOTS=1` writes the screenshots of block B22b
+(`e2e/screens-b22b.e2e.ts`) to `docs/implementation/screenshots/b22b/`.
+
 ## Required in every block
 
 - A negative test per protected route: 401, 403 and 404 (out of scope).

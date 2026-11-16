@@ -9,6 +9,7 @@ import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, SaveBar, SettingRow } from './controls';
 import { OfferEditor, OfferList, useOfferSummary } from './OffersPanel';
 import { useOrganisationSettings, useSettingsMutation } from './queries';
+import { TemplatesCard } from './TemplatesCard';
 import { STYLE_PRESETS } from './WidgetPanel';
 
 function bodyOf(s: OrganisationSettings): UpdateOrganisationSettingsRequest {
@@ -20,7 +21,8 @@ function bodyOf(s: OrganisationSettings): UpdateOrganisationSettingsRequest {
  * HQ's defaults (block B22a; HQ-003; register DR-72 b): the values every
  * location of the organisation follows until it sets its own — minimum
  * notice, horizon, online maximum party, cancellation window and the widget
- * styling — and HQ's offers, which reach every location. Only for an
+ * styling — HQ's offers, which reach every location, and HQ's e-mail texts
+ * (block B22b; DR-74 g), which every location without its own text uses. Only for an
  * organisation membership with settings.modify; the server checks it.
  */
 export function HqPanel() {
@@ -28,6 +30,7 @@ export function HqPanel() {
     <div className="setstack">
       <DefaultsCard />
       <HqOffersCard />
+      <HqTemplatesCard />
     </div>
   );
 }
@@ -206,5 +209,22 @@ function HqOffersCard() {
         </div>
       </div>
     </>
+  );
+}
+
+function HqTemplatesCard() {
+  const scope = useScope();
+  const query = useQuery({
+    queryKey: ['settings', 'org', scope.organisationId, 'templates'],
+    queryFn: () => api.hqNotificationTemplates(scope.organisationId),
+  });
+  return (
+    <TemplatesCard
+      level="organisation"
+      query={query}
+      readOnly={false}
+      save={(key, locale, body) => api.saveHqNotificationTemplate(scope.organisationId, key, locale, body)}
+      revert={(key, locale) => api.revertHqNotificationTemplate(scope.organisationId, key, locale)}
+    />
   );
 }

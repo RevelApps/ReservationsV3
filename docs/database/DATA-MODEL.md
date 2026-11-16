@@ -385,7 +385,9 @@ the open offer (`offer_table_id` or `offer_combination_id`, `offered_at`,
 exactly when `seated` or `booked`), `closed_at` (set exactly when closed),
 `version`, `created_at`, `updated_at`. Row-level security per organisation and
 location; the application role cannot delete entries. Personal data (name,
-phone): retention arrives with block B28.
+phone): retention arrives with block B28. Block B22b (register DR-74 i) adds
+an optional `email` (for the e-mail when a table is offered) and the guest's
+`language` (`nl|en`, default `nl`).
 
 ### PublicRequest (block B15; register DR-67)
 The abuse-protection counter of the public routes: `kind` (`availability`,
@@ -642,17 +644,46 @@ Retention: 60 months, like the guest data it describes (decision B9); guest data
 `before/after` is pseudonymised after a deletion request or anonymisation.
 
 ### Notification, delivery events and SMS usage (decisions B18, T15)
-Notification: `id`, `location_id`, `reservation_id`, `channel` (`email|sms`),
-`template`, `language` (`nl|en`), `to_masked`, `status`
-(`queued|sent|delivered|failed`), `provider`, `provider_message_id`, `attempts`,
-`next_attempt_at`, `segments` (SMS), `error_code`, `sent_at`. Created in the same
-transaction as the change that causes it; a failure never changes the
-reservation.
+Notification (built in block B22b; register DR-74): `id`, `organisation_id`,
+`location_id`, exactly one of `reservation_id` and `waitlist_entry_id`,
+`channel` (`email|sms`), `template` (`confirmation`, `request_received`,
+`request_confirmed`, `reminder`, `cancellation`, `waitlist_offer`), `language`
+(`nl|en`), `to_masked` (never the address), `status`
+(`queued|sent|delivered|failed|skipped`), `skip_reason` (set exactly when
+`skipped`: `no_address`, `turned_off`, `sms_unavailable`, `replaced`,
+`cancelled`, `stale`), `due_at`, `enqueued_at` (when the send job was queued),
+`provider`, `provider_message_id`, `attempts`, `last_attempt_at`, `error_code`
+(a short class, never the provider's text), `sent_at` (set exactly when sent or
+delivered), `created_at`, `updated_at`. Created in the same transaction as the
+change that causes it; a confirmation's send job is queued in that transaction,
+a reminder waits as a row until the platform job `notification.dispatch`
+claims it (`app_claim_due_notifications`, SECURITY DEFINER) — pg-boss drops a
+job that waits longer than 14 days. A failure never changes the reservation.
+`segments` (SMS) arrives with block B36. Row-level security per organisation
+and location.
+NotificationTemplate (block B22b; SET-005; DR-74 c, g): `organisation_id`,
+`location_id` (null = HQ's text for the organisation), `key`, `locale`,
+`subject` (one line, at most 200), `body` (plain text, at most 5,000),
+`version`; unique per level, key and locale. The text that applies is the
+location's, else HQ's, else the built-in text
+(`packages/backend/src/notifications/locales/`). Row-level security per
+organisation.
+ReservationManageToken (block B22b; DR-74 b): `token_hash` (SHA-256, 32
+bytes), `organisation_id`, `location_id`, `reservation_id`, `expires_at` (the
+reservation's end), `created_at`. One token per message that carries the
+manage link, minted when the message is sent; `app_resolve_manage_token`
+checks this table as well as the booking's own token
+(`reservation.manage_token_hash`).
 NotificationDeliveryEvent: `id`, `notification_id`, `provider_event_id`
 (unique per provider), `status`, `occurred_at`, `raw_ref`.
 SmsUsageLedger: `id`, `location_id`, `month`, `segments`, `messages`,
 `billable_units`, `closed_at` — the basis for the monthly manual invoice.
-SMS is off by default per location (setting `sms.enabled`).
+SMS is off by default per location (`location.sms_enabled`, block B22b);
+while sending is not built (block B36) every SMS row is `skipped` with
+`sms_unavailable`. The message switches live on
+`location_reservation_settings` (block B22b): `reminder_enabled`,
+`reminder_min_days` (1, 2, 3 or 7; default 2), `cancellation_email_enabled`,
+`waitlist_offer_email_enabled`.
 
 ### Integration entities (ADR 0015; details unverified, register DR-02, DR-03)
 ExternalRestaurantLink: `id`, `organisation_id`, `location_id`,

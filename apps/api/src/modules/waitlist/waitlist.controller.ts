@@ -125,6 +125,8 @@ function toDto(entry: WaitlistEntry): WaitlistEntryDto {
     businessDate: entry.businessDate,
     name: entry.name,
     phone: entry.phone,
+    email: entry.email,
+    language: entry.language,
     partySize: entry.partySize,
     wantedTime: entry.wantedTime,
     quotedMinutes: entry.quotedMinutes,

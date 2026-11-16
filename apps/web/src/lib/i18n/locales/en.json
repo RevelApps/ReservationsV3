@@ -335,7 +335,8 @@
       "tabs": "Sections",
       "tab": {
         "general": "General",
-        "history": "History"
+        "history": "History",
+        "messages": "Messages"
       },
       "saving": "Saving…",
       "readOnly": "View only",
@@ -510,7 +511,7 @@
     "sub": "Guests waiting for a table.",
     "add": "Add guest",
     "new": "New guest on the waitlist",
-    "guide": "Offer a table as soon as one comes free: the server chooses the best free table. Then call the guest yourself — no message is sent yet. If the guest says yes, they are seated at once.",
+    "guide": "Offer a table as soon as one comes free: the server chooses the best free table. A guest with an e-mail address gets an e-mail with the answer time; otherwise call them yourself. If the guest says yes, they are seated at once.",
     "emptyTitle": "The waitlist is empty",
     "emptyBody": "Good news — everyone has a table.",
     "col": {
@@ -541,7 +542,8 @@
     },
     "field": {
       "wanted": "Wanted time",
-      "wantedHint": "Empty: now plus the quoted wait."
+      "wantedHint": "Empty: now plus the quoted wait.",
+      "emailHint": "For the e-mail when a table frees up."
     },
     "action": {
       "offer": "Offer a table",
@@ -732,7 +734,9 @@
       "phases": "Reservation phases",
       "offers": "Offers",
       "widget": "Booking widget",
-      "hq": "Head office"
+      "hq": "Head office",
+      "emails": "E-mails",
+      "messages": "Message log"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -741,7 +745,9 @@
       "arrival": "How many guests may arrive at the same time.",
       "rules": "Limits per service, overbooking and holds.",
       "widget": "What guests see and fill in on the booking page.",
-      "hq": "Values every location follows until it chooses its own."
+      "hq": "Values every location follows until it chooses its own.",
+      "emails": "What Guestit sends guests by itself, and the texts.",
+      "messages": "Which messages went to guests, and what went wrong."
     },
     "inherit": {
       "own": "Own value",
@@ -1094,7 +1100,10 @@
       "minutes": "Stay",
       "removeRule_one": "Remove the rule for {{count}} guest",
       "removeRule_other": "Remove the rule for {{count}} guests",
-      "addRule": "Add rule"
+      "addRule": "Add rule",
+      "autoCheckout": "Automatic checkout",
+      "autoCheckoutHint": "How long after the planned end a table is freed automatically.",
+      "autoCheckoutOff": "Off"
     },
     "arrival": {
       "title": "Arrival management",
@@ -1153,6 +1162,144 @@
         "wheelchair": "Wheelchair",
         "quiet": "Quiet"
       }
+    },
+    "emails": {
+      "title": "Messages to guests",
+      "meta": "What Guestit sends by itself, on behalf of your restaurant.",
+      "confirm": "1. Confirmation",
+      "confirmSub": "An e-mail always goes out: for every reservation, and for a request one on receipt and one on confirmation.",
+      "reminder": "2. Reminder",
+      "reminderSub": "24 hours before arrival, only for guests who book far enough ahead.",
+      "reminderEnabled": {
+        "title": "Reminder e-mail",
+        "hint": "If the arrival changes, the reminder moves with it; a cancellation drops it."
+      },
+      "reminderDays": {
+        "title": "Booked at least this far ahead",
+        "hint": "Only guests who book further ahead get a reminder. Booking today for tonight does not."
+      },
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "other": "3. Cancellation and waitlist",
+      "otherSub": "The guest is told, also when you cancel.",
+      "cancellationEmailEnabled": {
+        "title": "Cancellation e-mail",
+        "hint": "After a cancellation by the guest or by you."
+      },
+      "waitlistOfferEmailEnabled": {
+        "title": "E-mail when a table is free",
+        "hint": "To a waitlist guest with an e-mail address, with the answer time."
+      },
+      "sms": "4. SMS",
+      "smsSub": "Sending SMS arrives in a later version. Until then no SMS is ever sent, even when this is on.",
+      "smsEnabled": {
+        "title": "SMS to guests",
+        "hint": "Off for every new location."
+      },
+      "foot": "E-mails go out as \"<restaurant> via Guestit\". Replies reach the location's e-mail address."
+    },
+    "templates": {
+      "title": "E-mail texts",
+      "meta": "Your own text comes first; without one, head office's text applies, otherwise the standard text.",
+      "metaHq": "Applies to every location without its own text.",
+      "message": "Messages",
+      "key": {
+        "confirmation": "Confirmation",
+        "request_received": "Request received",
+        "request_confirmed": "Request confirmed",
+        "reminder": "Reminder",
+        "cancellation": "Cancellation",
+        "waitlist_offer": "Waitlist — table free"
+      },
+      "when": {
+        "confirmation": "Right after booking",
+        "request_received": "Right after a request",
+        "request_confirmed": "When you confirm a request",
+        "reminder": "24 hours before",
+        "cancellation": "After a cancellation",
+        "waitlist_offer": "When you offer a table"
+      },
+      "source": {
+        "default": "Standard text",
+        "organisation": "From head office",
+        "location": "Own text"
+      },
+      "language": "Language",
+      "lang": {
+        "nl": "Dutch",
+        "en": "English"
+      },
+      "subject": "Subject",
+      "body": "Text",
+      "bodyHint": "Plain text. A blank line starts a new paragraph; Guestit does the layout.",
+      "insert": "Insert field",
+      "ph": {
+        "name": "Name",
+        "party": "Party size",
+        "date": "Date",
+        "time": "Time",
+        "restaurant": "Restaurant",
+        "link": "Link to change or cancel",
+        "minutes": "Answer time"
+      },
+      "unknown": "This field does not exist in this message: {{fields}}",
+      "preview": "Preview",
+      "sample": {
+        "name": "Jane Doe",
+        "date": "Friday 20 November"
+      },
+      "revertOwn": "Remove own text",
+      "revertDefault": "Back to the standard text",
+      "saved": "Text saved",
+      "reverted": "Text reverted"
     }
+  },
+  "notify": {
+    "log": {
+      "title": "Message log",
+      "meta": "Newest first. Addresses are masked."
+    },
+    "reservation": {
+      "title": "Messages to the guest",
+      "sub": "What Guestit sent or is going to send."
+    },
+    "col": {
+      "time": "Time",
+      "guest": "Guest",
+      "message": "Message",
+      "to": "To",
+      "status": "Status"
+    },
+    "channel": {
+      "email": "e-mail",
+      "sms": "SMS"
+    },
+    "status": {
+      "queued": "Queued",
+      "sent": "Sent",
+      "delivered": "Delivered",
+      "failed": "Failed",
+      "skipped": "Not sent"
+    },
+    "skip": {
+      "no_address": "No address known",
+      "turned_off": "Turned off",
+      "sms_unavailable": "SMS not available yet",
+      "replaced": "Replaced by a newer one",
+      "cancelled": "Reservation cancelled",
+      "stale": "No longer applicable"
+    },
+    "error": {
+      "provider_rejected": "Refused by the mail server",
+      "provider_unavailable": "Mail server unreachable",
+      "provider_not_configured": "Sending not configured"
+    },
+    "attempts_one": "{{count}} attempt",
+    "attempts_other": "{{count}} attempts",
+    "retrying": "retrying",
+    "due": "Planned for {{at}}",
+    "empty": "No messages yet.",
+    "more": "Load more",
+    "failed": "The messages could not be loaded."
   }
 }

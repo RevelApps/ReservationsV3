@@ -17,7 +17,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | RES-004 | Editor → cancel | `POST /reservations/:id/cancel` | Reservations | Reservation | `reservation.cancel` | `t_dienstid`, `e2e_toewijzen` | B13, B15, B17 |
 | RES-005 | Editor → no-show | `PATCH /reservations/:id` | Reservations | Reservation | `reservation.cancel` | `e2e_flows` §9 | B13, B15, B17 |
 | RES-006 | Editor, matrix, floor | `POST /reservations/:id/visit` | Reservations | Reservation | `reservation.service` (Floor Staff included) | `acc`, `tregr` | B13, B15, B17 |
-| RES-007 | — (job) | internal | Reservations (job) | Reservation | system | `t_middernacht` | B13, B17, B22 |
+| RES-007 | Stay → automatic checkout (setting, block B22b) | internal job; `PUT /orgs/:o/locations/:l/service-settings` (`autoCheckoutMinutes`) | Reservations (job) | Reservation, LocationServiceSettings | system; `settings.modify` | `t_middernacht` | B13, B17, B22 |
 | RES-008 | Reservations → walk-in | `POST /reservations` | Reservations, Tables | Reservation | `reservation.create`, `table.assign` | `e2e_instellingen` §4 | B18 |
 | RES-009 | Waitlist | `GET/POST /waitlist` | Reservations | WaitlistEntry | `reservation.create` | `acc` §20/21 | B17 |
 | RES-010 | Reservations → search/filters | `GET /reservations` | Reservations | Reservation | `reservation.read` | `acc` | B15, B16, B17 |
@@ -46,7 +46,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | TABLE-005 | To be assigned | `GET /reservations?unassigned` | Reservations | Reservation | `table.assign` | `e2e_toewijzen`, `e2e_dienstid` | B18 |
 | TABLE-006 | Floor overview | `GET /floor` | Tables | Zone, Table | `reservation.read` | `acc` | B10, B18 |
 | GUEST-001..004 | Guests | `CRUD /guests` | Guests | Guest, GuestTag | `guest.*` | `t_ids`, `acc` | B08 |
-| SET-001..007 | Settings | `GET/PUT /orgs/:o/locations/:l/settings`, `CRUD …/offers`, `…/phases`, `…/tags` | Settings | LocationReservationSettings, LocationWidgetSettings, Offer, ReservationPhase, TagDefinition, Template (B22b) | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B13, B22, B37 |
+| SET-001..007 | Settings | `GET/PUT /orgs/:o/locations/:l/settings`, `CRUD …/offers`, `…/phases`, `…/tags` | Settings | LocationReservationSettings, LocationWidgetSettings, Offer, ReservationPhase, TagDefinition, NotificationTemplate (B22b: `…/notification-templates`) | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B13, B22, B37 |
 | REP-001..003 | Reporting | `GET /reports/*` | Reporting | — (queries) | `report.read` | `t_rap` | B21 |
 | REP-004 | HQ reporting | `GET /reports/*?scope=org` | Reporting | — | `report.read` (org) | new | B21 |
 | AUTH-001..010 | Sign-in with password, PIN switch, step-up, user management | `/auth/*`, `/users/*` | Identity | User, PasswordCredential, StaffPin, TrustedDevice, Membership, Session, OneTimeToken | `user.manage`, `device.trust` | new | B05, B06, B16 |
@@ -70,7 +70,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | PRED-001..005 | Duration and demand hints in the UI | `GET /predictions/*` | Prediction Service | Prediction | `prediction.read` | new | B21 |
 | CAP-008 | — | server-side | Capacity | Reservation | — | `t_capaciteit` → unit | B12 |
 | TABLE-007..009 | Floor overview, table editor | `CRUD /tables`, `/table-blocks` | Tables | Table, TableBlock | `table.assign`, `settings.modify` | new | B10, B18, B22 |
-| SYS-001..003 | — | internal | Notifications, Platform | Notification, JobRun | system | new | B01, B02, B07, B22, B26, B36 |
+| SYS-001..003 | Message log, reservation → Messages (block B22b) | internal; `GET /orgs/:o/locations/:l/notifications` | Notifications, Platform | Notification, ReservationManageToken, JobRun | system; `reservation.read` (log) | new | B01, B02, B07, B22, B26, B36 |
 | ONB-001..008 | Sign-up pages, trial banners | `/onboarding/*` | Onboarding, Tenancy, Identity | Organisation, TrialState, User | public, then owner | new | B04, B28 |
 | ADM-001..003 | Guestit Admin console | `/admin/*` | Onboarding, Integrations | Organisation, ExternalRestaurantLink, PosConnection | `organisation.create`, `external_link.verify`, `trial.convert`, `integration.manage` | new | B04, B27, B34, B35 |
 | RES-015 | Widget type step, editor type chips, list colours | per FEAT-003 | Reservations, Settings | ReservationType | `settings.modify`, `reservation.modify` | `e2e_klantwensen` (prototype) | B29 |

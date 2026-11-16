@@ -1,0 +1,266 @@
+import type { NotificationTemplateKey } from '@guestit/contracts';
+import type { Transaction } from 'kysely';
+import type { DB } from '../database/db.generated.ts';
+import type { JobQueue } from '../jobs/queue.ts';
+import { maskEmail, maskPhone } from './render.ts';
+
+/**
+ * Notification intents (block B22b; decision B7; DR-74): what a change means
+ * for the guest's messages, written in the transaction of that change. A
+ * message due at once gets its send job in the same transaction (queued
+ * within the commit, acceptance 5); a later one (the reminder) waits as a row
+ * for the dispatch sweep. A rolled-back change leaves neither. Rows hold the
+ * recipient masked only; the worker reads the address when it sends.
+ *
+ * SMS (DR-74 d): while the location's switch is off nothing is queued for
+ * SMS at all; while it is on, the row is logged as skipped
+ * (`sms_unavailable`) until sending arrives with block B36.
+ */
+export type NotificationIntent =
+  /** A new reservation: the confirmation (or "request received") and the reminder. */
+  | { kind: 'created'; reservationId: string }
+  /** Staff confirmed a request: "request confirmed" and the reminder. */
+  | { kind: 'request_confirmed'; reservationId: string }
+  /** The arrival moved: the planned reminder is replaced. */
+  | { kind: 'moved'; reservationId: string }
+  /** Cancelled by the guest or staff: planned messages are dropped and the cancellation is sent. */
+  | { kind: 'cancelled'; reservationId: string }
+  /** Marked as a no-show: planned messages are dropped. */
+  | { kind: 'no_show'; reservationId: string }
+  /** A waitlist guest is offered a table. */
+  | { kind: 'waitlist_offered'; waitlistEntryId: string };
+
+export interface IntentScope {
+  organisationId: string;
+  locationId: string;
+}
+
+const DAY = 86_400_000;
+export const REMINDER_LEAD_MS = DAY;
+
+interface Messaging {
+  sms: boolean;
+  reminder: boolean;
+  reminderMinDays: number;
+  cancellation: boolean;
+  waitlistOffer: boolean;
+}
+
+async function messaging(trx: Transaction<DB>, locationId: string): Promise<Messaging> {
+  const row = await trx
+    .selectFrom('location as l')
+    .leftJoin('location_reservation_settings as s', 's.location_id', 'l.id')
+    .select([
+      'l.sms_enabled',
+      's.reminder_enabled',
+      's.reminder_min_days',
+      's.cancellation_email_enabled',
+      's.waitlist_offer_email_enabled',
+    ])
+    .where('l.id', '=', locationId)
+    .executeTakeFirstOrThrow();
+  return {
+    sms: row.sms_enabled,
+    reminder: row.reminder_enabled ?? true,
+    reminderMinDays: row.reminder_min_days ?? 2,
+    cancellation: row.cancellation_email_enabled ?? true,
+    waitlistOffer: row.waitlist_offer_email_enabled ?? true,
+  };
+}
+
+/** The reminder's moment (DR-74 e): 24 hours before arrival, only for a booking made N days ahead; else null. */
+export function reminderDue(startAt: Date, bookedAt: Date, minDays: number): Date | null {
+  if (startAt.getTime() - bookedAt.getTime() < minDays * DAY) return null;
+  const due = new Date(startAt.getTime() - REMINDER_LEAD_MS);
+  return due.getTime() > bookedAt.getTime() ? due : null;
+}
+
+interface Subject {
+  reservationId?: string;
+  waitlistEntryId?: string;
+  language: 'nl' | 'en';
+  email: string | null;
+  phone: string | null;
+}
+
+export class NotificationPlanner {
+  constructor(private readonly queue: JobQueue | null) {}
+
+  async plan(trx: Transaction<DB>, scope: IntentScope, intent: NotificationIntent, now: Date): Promise<void> {
+    const settings = await messaging(trx, scope.locationId);
+    if (intent.kind === 'waitlist_offered') {
+      const entry = await trx
+        .selectFrom('waitlist_entry')
+        .select(['email', 'phone', 'language'])
+        .where('location_id', '=', scope.locationId)
+        .where('id', '=', intent.waitlistEntryId)
+        .executeTakeFirstOrThrow();
+      const subject: Subject = {
+        waitlistEntryId: intent.waitlistEntryId,
+        language: entry.language as 'nl' | 'en',
+        email: entry.email,
+        phone: entry.phone,
+      };
+      await this.message(trx, scope, subject, 'waitlist_offer', now, now, settings.waitlistOffer, settings.sms);
+      return;
+    }
+
+    const reservation = await trx
+      .selectFrom('reservation as r')
+      .leftJoin('guest as g', 'g.id', 'r.guest_id')
+      .select([
+        'r.booking_status',
+        'r.visit_status',
+        'r.start_at',
+        'r.language',
+        'r.guest_email',
+        'r.guest_phone',
+        'g.email as profile_email',
+        'g.phone as profile_phone',
+      ])
+      .where('r.location_id', '=', scope.locationId)
+      .where('r.id', '=', intent.reservationId)
+      .executeTakeFirstOrThrow();
+    const subject: Subject = {
+      reservationId: intent.reservationId,
+      language: reservation.language as 'nl' | 'en',
+      email: reservation.guest_email ?? reservation.profile_email ?? null,
+      phone: reservation.guest_phone ?? reservation.profile_phone ?? null,
+    };
+    const startAt = new Date(reservation.start_at);
+
+    switch (intent.kind) {
+      case 'created': {
+        // A walk-in seated at once is here: no confirmation, no reminder.
+        if (reservation.visit_status !== 'expected') return;
+        const confirmed = reservation.booking_status === 'confirmed';
+        await this.message(
+          trx,
+          scope,
+          subject,
+          confirmed ? 'confirmation' : 'request_received',
+          now,
+          now,
+          true,
+          settings.sms,
+        );
+        if (confirmed) await this.reminder(trx, scope, subject, startAt, now, settings);
+        return;
+      }
+      case 'request_confirmed':
+        await this.message(trx, scope, subject, 'request_confirmed', now, now, true, settings.sms);
+        await this.reminder(trx, scope, subject, startAt, now, settings);
+        return;
+      case 'moved':
+        await this.drop(trx, scope, intent.reservationId, 'replaced', ['reminder']);
+        if (reservation.booking_status === 'confirmed' && reservation.visit_status === 'expected') {
+          await this.reminder(trx, scope, subject, startAt, now, settings);
+        }
+        return;
+      case 'cancelled':
+        await this.drop(trx, scope, intent.reservationId, 'cancelled');
+        await this.message(trx, scope, subject, 'cancellation', now, now, settings.cancellation, false);
+        return;
+      case 'no_show':
+        await this.drop(trx, scope, intent.reservationId, 'cancelled');
+        return;
+    }
+  }
+
+  private async reminder(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: Subject,
+    startAt: Date,
+    now: Date,
+    settings: Messaging,
+  ): Promise<void> {
+    if (!settings.reminder) return;
+    const due = reminderDue(startAt, now, settings.reminderMinDays);
+    if (!due) return;
+    await this.message(trx, scope, subject, 'reminder', due, now, true, settings.sms);
+  }
+
+  /** Planned messages not yet sent are not sent any more (they stay in the log as skipped). */
+  private async drop(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    reservationId: string,
+    reason: 'replaced' | 'cancelled',
+    templates?: NotificationTemplateKey[],
+  ): Promise<void> {
+    let query = trx
+      .updateTable('notification')
+      .set({ status: 'skipped', skip_reason: reason })
+      .where('location_id', '=', scope.locationId)
+      .where('reservation_id', '=', reservationId)
+      .where('status', '=', 'queued');
+    if (templates) query = query.where('template', 'in', templates);
+    await query.execute();
+  }
+
+  /** One e-mail row, plus an SMS row while the location's SMS switch is on. */
+  private async message(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: Subject,
+    template: NotificationTemplateKey,
+    dueAt: Date,
+    now: Date,
+    enabled: boolean,
+    sms: boolean,
+  ): Promise<void> {
+    const email = subject.email;
+    await this.row(trx, scope, subject, template, 'email', dueAt, now, {
+      toMasked: email ? maskEmail(email) : null,
+      skip: !enabled ? 'turned_off' : !email ? 'no_address' : null,
+    });
+    if (sms && template !== 'cancellation') {
+      const phone = subject.phone;
+      await this.row(trx, scope, subject, template, 'sms', dueAt, now, {
+        toMasked: phone ? maskPhone(phone) : null,
+        skip: !enabled ? 'turned_off' : !phone ? 'no_address' : 'sms_unavailable',
+      });
+    }
+  }
+
+  private async row(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: Subject,
+    template: NotificationTemplateKey,
+    channel: 'email' | 'sms',
+    dueAt: Date,
+    now: Date,
+    outcome: { toMasked: string | null; skip: string | null },
+  ): Promise<void> {
+    const dueNow = dueAt.getTime() <= now.getTime();
+    const queued = outcome.skip === null;
+    const row = await trx
+      .insertInto('notification')
+      .values({
+        organisation_id: scope.organisationId,
+        location_id: scope.locationId,
+        reservation_id: subject.reservationId ?? null,
+        waitlist_entry_id: subject.waitlistEntryId ?? null,
+        channel,
+        template,
+        language: subject.language,
+        to_masked: outcome.toMasked,
+        status: queued ? 'queued' : 'skipped',
+        skip_reason: outcome.skip,
+        due_at: dueAt,
+        enqueued_at: queued && dueNow ? now : null,
+        created_at: now,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    if (!queued || !dueNow) return;
+    if (!this.queue) throw new Error('the job queue is not configured (DATABASE_URL)');
+    await this.queue.enqueue(trx, 'notificationSend', {
+      payload: { notificationId: row.id },
+      scope: { organisationId: scope.organisationId, locationId: scope.locationId },
+      singletonKey: row.id,
+    });
+  }
+}

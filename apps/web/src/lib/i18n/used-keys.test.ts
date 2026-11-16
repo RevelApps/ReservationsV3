@@ -98,6 +98,26 @@ const DYNAMIC = [
   'settings.hours.kinds.amend',
   ...['inherit', 'closed', 'override'].map((k) => `settings.hours.modes.${k}`),
   ...['window', 'wheelchair', 'quiet'].map((k) => `settings.zones.attributes.${k}`),
+  // block B22b: e-mails, texts and the message log (register DR-74)
+  'settings.nav.emails',
+  'settings.nav.messages',
+  'settings.sub.emails',
+  'settings.sub.messages',
+  'res.editor.tab.messages',
+  ...['reminderEnabled', 'cancellationEmailEnabled', 'waitlistOfferEmailEnabled', 'smsEnabled'].flatMap((k) => [
+    `settings.emails.${k}.title`,
+    `settings.emails.${k}.hint`,
+  ]),
+  ...['confirmation', 'request_received', 'request_confirmed', 'reminder', 'cancellation', 'waitlist_offer'].flatMap(
+    (k) => [`settings.templates.key.${k}`, `settings.templates.when.${k}`],
+  ),
+  ...['default', 'organisation', 'location'].map((k) => `settings.templates.source.${k}`),
+  ...['nl', 'en'].map((k) => `settings.templates.lang.${k}`),
+  ...['name', 'party', 'date', 'time', 'restaurant', 'link', 'minutes'].map((k) => `settings.templates.ph.${k}`),
+  ...['email', 'sms'].map((k) => `notify.channel.${k}`),
+  ...['queued', 'sent', 'delivered', 'failed', 'skipped'].map((k) => `notify.status.${k}`),
+  ...['no_address', 'turned_off', 'sms_unavailable', 'replaced', 'cancelled', 'stale'].map((k) => `notify.skip.${k}`),
+  ...['provider_rejected', 'provider_unavailable', 'provider_not_configured'].map((k) => `notify.error.${k}`),
 ];
 
 function sources(dir: string): string[] {

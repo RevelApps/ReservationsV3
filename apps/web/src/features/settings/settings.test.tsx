@@ -44,6 +44,11 @@ function settings(overrides: Partial<LocationSettings> = {}): LocationSettings {
     widgetAskMarketing: false,
     widgetFullerTimesHint: true,
     widgetShowOffers: true,
+    smsEnabled: false,
+    reminderEnabled: true,
+    reminderMinDays: 2,
+    cancellationEmailEnabled: true,
+    waitlistOfferEmailEnabled: true,
     version: 3,
     ...overrides,
   };

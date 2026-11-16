@@ -230,6 +230,12 @@ export interface ReservationSettings {
   walkinsEnabled: boolean;
   /** A deposit from this party size, per guest (block B22a; SET-007): shown to the guest, never charged (decision B19). */
   deposit: { fromParty: number; perGuest: string; currency: string } | null;
+  /** Messages to guests (block B22b; DR-74 d, e). */
+  smsEnabled: boolean;
+  reminderEnabled: boolean;
+  reminderMinDays: 1 | 2 | 3 | 7;
+  cancellationEmailEnabled: boolean;
+  waitlistOfferEmailEnabled: boolean;
 }
 
 export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
@@ -245,6 +251,11 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   waitlistAnswerMinutes: 15,
   walkinsEnabled: true,
   deposit: null,
+  smsEnabled: false,
+  reminderEnabled: true,
+  reminderMinDays: 2,
+  cancellationEmailEnabled: true,
+  waitlistOfferEmailEnabled: true,
 };
 
 /**
@@ -272,6 +283,11 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       's.deposit_from_party',
       's.deposit_per_guest',
       's.deposit_currency',
+      's.reminder_enabled',
+      's.reminder_min_days',
+      's.cancellation_email_enabled',
+      's.waitlist_offer_email_enabled',
+      'l.sms_enabled',
       'o.lead_minutes as hq_lead_minutes',
       'o.horizon_days as hq_horizon_days',
       'o.online_max_party as hq_online_max_party',
@@ -300,6 +316,11 @@ export async function loadReservationSettings(trx: Transaction<DB>, locationId: 
       row?.deposit_from_party != null && row.deposit_per_guest != null && row.deposit_currency != null
         ? { fromParty: row.deposit_from_party, perGuest: String(row.deposit_per_guest), currency: row.deposit_currency }
         : null,
+    smsEnabled: row?.sms_enabled ?? d.smsEnabled,
+    reminderEnabled: row?.reminder_enabled ?? d.reminderEnabled,
+    reminderMinDays: (row?.reminder_min_days ?? d.reminderMinDays) as ReservationSettings['reminderMinDays'],
+    cancellationEmailEnabled: row?.cancellation_email_enabled ?? d.cancellationEmailEnabled,
+    waitlistOfferEmailEnabled: row?.waitlist_offer_email_enabled ?? d.waitlistOfferEmailEnabled,
   };
 }
 
