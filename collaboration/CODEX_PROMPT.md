@@ -34,7 +34,8 @@ Disclose blocked publication without presenting local files as accessible
 on the peer's machine. Human approval before merge remains required,
 especially for migrations, isolation, capacity and money.
 
-At Claude slots, Codex may launch the separately authenticated Claude Code
-CLI through the configured host launcher only. It must not substitute its own
-implementation for Claude's independent review or start a duplicate scheduler.
-The legacy Mac-specific launcher is not the GitHub protocol's launcher.
+For the 16–17 November trial, Codex runs exclusively on alex-imac at 22, 02
+and 06. Claude's existing laptop launcher owns 00, 04 and 07 on slobodan-laptop.
+Never launch Claude on the iMac, substitute a Codex implementation for the
+peer or create a duplicate scheduler. Use the reviewed receipt helper for
+Git publication; the retired Mac-specific runner is not this protocol.

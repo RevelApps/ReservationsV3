@@ -10,11 +10,15 @@
 3. Read `collaboration/control.json`, `collaboration/PROTOCOL.md`,
    `collaboration/STATUS.md`, `CLAUDE.md`, `DEVELOPMENT-STATUS.md`, the current
    block and its approved acceptance criteria. Read the prompt for your role.
-4. A scheduled turn needs `status: ACTIVE`, a designated branch and one
-   authorized, already-merged block, `developerActive: false`, no local
-   `.collaboration-local/PAUSE`, and the correct actual local time. Otherwise
-   skip. A manually requested documentation/setup task may proceed within its
-   explicit scope while activation remains blocked.
+4. A scheduled turn needs a designated branch and one authorized,
+   already-merged block, `developerActive: false`, no local PAUSE marker in
+   the host's configured state directory, and the correct actual local time.
+   Normally status is ACTIVE. For the owner's bounded trial, MIGRATION_PENDING
+   is permitted only with a matching trial cycle, `readiness: READY` and an
+   unexpired `endsAt`, as defined in PROTOCOL.md. Existing trial bounds still
+   apply under ACTIVE; other shared stop states never authorize a turn.
+   Otherwise skip. A manually requested documentation/setup task may proceed
+   within its explicit scope while activation remains blocked.
 5. Validate the exact incoming handoff and fetch its code before inspecting
    or editing it. Follow PROTOCOL.md. A report alone is not a code delivery.
 

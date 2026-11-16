@@ -13,7 +13,8 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SKIP = shutil.ignore_patterns("node_modules", ".git", "dist", "test-results", "playwright-report", "build")
+SKIP = shutil.ignore_patterns("node_modules", ".git", "dist", "test-results", "playwright-report", "build",
+                             ".collaboration-local")
 CHECK = "no broken document references"
 
 
@@ -61,6 +62,38 @@ class BrokenLinkFailsValidation(unittest.TestCase):
         self.assertEqual(code, 1, stdout[-2000:])
         self.assertEqual(status_of(stdout, CHECK), "FAIL", stdout[-2000:])
         self.assertIn("MISSING-PAGE.md", stdout)
+
+    def test_empty_private_runtime_lock_is_not_a_project_defect(self):
+        private = os.path.join(self.copy, ".collaboration-local")
+        os.makedirs(private)
+        self.addCleanup(shutil.rmtree, private)
+        with open(os.path.join(private, "launcher.lock"), "w"):
+            pass
+        _, stdout = run_validator(self.copy)
+        self.assertEqual(status_of(stdout, "no empty files"), "PASS", stdout[-2000:])
+
+    def test_empty_governed_document_still_fails(self):
+        path = os.path.join(self.copy, "docs", "testing", "EMPTY-FILE.md")
+        self.addCleanup(os.remove, path)
+        with open(path, "w"):
+            pass
+        code, stdout = run_validator(self.copy)
+        self.assertEqual(code, 1, stdout[-2000:])
+        self.assertEqual(status_of(stdout, "no empty files"), "FAIL", stdout[-2000:])
+        self.assertIn("docs/testing/EMPTY-FILE.md", stdout)
+
+    def test_private_runtime_file_cannot_satisfy_a_document_reference(self):
+        private = os.path.join(self.copy, ".collaboration-local")
+        os.makedirs(private)
+        self.addCleanup(shutil.rmtree, private)
+        with open(os.path.join(private, "PRIVATE-ONLY-PAGE.md"), "w") as handle:
+            handle.write("Private runtime note.\n")
+        with open(self.doc, "a", encoding="utf-8") as handle:
+            handle.write("\nSee `PRIVATE-ONLY-PAGE.md`.\n")
+        code, stdout = run_validator(self.copy)
+        self.assertEqual(code, 1, stdout[-2000:])
+        self.assertEqual(status_of(stdout, CHECK), "FAIL", stdout[-2000:])
+        self.assertIn("PRIVATE-ONLY-PAGE.md", stdout)
 
 
 if __name__ == "__main__":

@@ -342,7 +342,7 @@ def is_future(ref):
 broken = []
 ACTIVE_NAMES = set()
 for directory, subdirs, names in os.walk(ROOT):
-    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", "build", "archive"}]
+    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", "build", "archive", ".collaboration-local"}]
     ACTIVE_NAMES |= set(names)
 for path in markdown_files():
     text = read(path)
@@ -426,7 +426,8 @@ todo = [(p, m) for p in markdown_files() for m in re.findall(r"\b(TODO|TBD|FIXME
 check("no stray TODO, TBD or FIXME markers", not todo, todo[:5])
 empty = []
 for directory, subdirs, names in os.walk(ROOT):
-    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules"}]
+    # Runtime locks and private attempt records are not repository documents.
+    subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", ".collaboration-local"}]
     empty += [os.path.relpath(os.path.join(directory, n), ROOT) for n in names
               if os.path.getsize(os.path.join(directory, n)) == 0]
 check("no empty files", not empty, empty[:5])

@@ -168,6 +168,13 @@ remain pending Claude's independent review and laptop reinstallation. See
 `collaboration/STATUS.md` for SETUP-109 through SETUP-112 and the remaining
 readiness evidence. Existing human approval and merge requirements remain.
 
+At the 2026-11-16 22 slot, Codex fetched Claude's independent acceptance of
+10c5d7f and refreshed laptop evidence in 0a35ade. The recorded B02 trial can
+therefore open within its existing limits. The entry instructions are aligned
+with those limits (SETUP-113), and a confirmed private-runtime exclusion
+defect in documentation validation is corrected (SETUP-114). Both new Codex
+changes await Claude's review; this grants no new block or phase approval.
+
 ## 3. Changes to the approved v1.0 requirements
 
 Every change below comes from a decision of 2026-11-11. The v1.0 text is kept

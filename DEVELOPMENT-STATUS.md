@@ -76,7 +76,29 @@ corrected launcher on the laptop and re-pinned its hash; at 18:05 the laptop
 was on AC power with the lid open
 ([Claude review](collaboration/reviews/CLAUDE_2026-11-16_18-05-57_+0100.md),
 [preflight update](collaboration/readiness/2026-11-16/CLAUDE_PREFLIGHT_UPDATE.md)).
-Codex's final readiness assessment is pending.
+At the actual 22 turn, Codex fetched that response as
+`0a35ade38fac6eb6a18f3cede7437bea78d762e7`, confirmed byte-equal launcher,
+tests and receipt helper, and reran all 110 script tests successfully
+(45.778 seconds). The published host evidence supports the bounded trial,
+without claiming live remote observation or a completed scheduled Claude
+turn. Control now retains MIGRATION_PENDING with trial readiness READY,
+only for cycle 2026-11-16 until 17 November at 08:00 Europe/Skopje. Fresh main
+is still `23c9d0bbbe6323efcad213a0defe4b7128442fe8`; it was fetched, not merged.
+The initial 22 Git handoff is being prepared under the reviewed protocol.
+Codex also aligned START-HERE's stale ACTIVE-only wording with the already
+authorized bounded trial, and made the two-host restriction explicit in the
+Codex prompt (SETUP-113, IMPLEMENTED_PENDING_REVIEW by Claude). The first
+live local lock exposed a documentation-validator defect: an empty ignored
+runtime lock failed repository hygiene, and private runtime basenames could
+hide a broken document reference. Codex excluded .collaboration-local from
+those two inventories and added three regressions, retaining rejection of
+empty governed documents (SETUP-114, IMPLEMENTED_PENDING_REVIEW). The launcher,
+receipt helper, laptop pin, application code and human merge/phase gates are
+unchanged. Final script checks: 113 tests pass in 45.998 seconds; documentation
+validation is 73 PASS, 0 FAIL, 1 SKIP (pyflakes absent). The two new failure
+reproductions failed before the correction and pass afterward, while the
+empty governed-document control still fails validation as intended. Exact
+revisions are recorded in the 22 handoff.
 
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.

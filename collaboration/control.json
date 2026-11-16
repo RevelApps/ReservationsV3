@@ -1,7 +1,7 @@
 {
   "protocolVersion": 3,
   "status": "MIGRATION_PENDING",
-  "reason": "Manual exchange passed. Owner requested a 2026-11-16 trial: Codex on Alex's iMac, Claude on Slobodan's laptop. Portable launcher, unattended publishing and laptop readiness remain pending independent verification.",
+  "reason": "Bounded 2026-11-16 trial readiness assessed by CODEX at the actual 22 slot. CLAUDE accepted correction 10c5d7f and published laptop installation, power, schedule and unattended CLI/publication evidence in 0a35ade. CODEX confirmed unchanged launcher/helper files and 110 passing incoming tests. This opens only the recorded B02 trial; full scheduled execution is not yet proved. New Codex documentation/validator corrections remain pending peer review.",
   "repository": "RevelApps/ReservationsV3",
   "setupBranch": "feature/B02-github-collaboration",
   "activeBranch": "feature/B02-github-collaboration",
@@ -14,7 +14,7 @@
     "cycle": "2026-11-16",
     "endsAt": "2026-11-17T08:00:00+01:00",
     "plan": "collaboration/TRIAL-2026-11-16.md",
-    "readiness": "PENDING_LAUNCHER_AND_LAPTOP"
+    "readiness": "READY"
   },
   "completionApprovedBy": null,
   "completionEvidence": null
