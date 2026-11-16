@@ -2,6 +2,7 @@ import { resolveLocal, toLocal, type Occurrence } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
+import { BUILT_IN_DEFAULTS, resolve } from '../settings/settings-records';
 import type { BookingStatus, VisitStatus } from './reservation-transitions';
 
 /**
@@ -60,6 +61,10 @@ export interface Reservation {
   note: string | null;
   tags: string[];
   reservationTypeId: string | null;
+  /** The offer booked with it (block B22a; SET-004). */
+  offerId: string | null;
+  /** Where the visit is, as a label (block B22a; SET-006; DR-73 b): never changes the visit status. */
+  phaseId: string | null;
   deposit: Deposit;
   noShowAt: string | null;
   noShowFee: { amount: string; currency: string } | null;
@@ -165,6 +170,8 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     note: row.note,
     tags: row.tags,
     reservationTypeId: row.reservation_type_id,
+    offerId: row.offer_id,
+    phaseId: row.phase_id,
     deposit: {
       status: row.deposit_status as Deposit['status'],
       amount: row.deposit_amount === null ? null : String(row.deposit_amount),
@@ -221,6 +228,8 @@ export interface ReservationSettings {
   waitlistAnswerMinutes: number;
   /** Walk-ins can be registered (block B18; DR-71 d). */
   walkinsEnabled: boolean;
+  /** A deposit from this party size, per guest (block B22a; SET-007): shown to the guest, never charged (decision B19). */
+  deposit: { fromParty: number; perGuest: string; currency: string } | null;
 }
 
 export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
@@ -235,27 +244,62 @@ export const DEFAULT_RESERVATION_SETTINGS: ReservationSettings = {
   waitlistQuotedMinutes: null,
   waitlistAnswerMinutes: 15,
   walkinsEnabled: true,
+  deposit: null,
 };
 
+/**
+ * The location's effective reservation settings. Lead, horizon, the online
+ * maximum party and the cancellation window inherit from HQ (block B22a;
+ * DR-72 b): resolved once, in settings-records.ts.
+ */
 export async function loadReservationSettings(trx: Transaction<DB>, locationId: string): Promise<ReservationSettings> {
   const row = await trx
-    .selectFrom('location_reservation_settings')
-    .selectAll()
-    .where('location_id', '=', locationId)
+    .selectFrom('location as l')
+    .leftJoin('location_reservation_settings as s', 's.location_id', 'l.id')
+    .leftJoin('organisation_settings as o', 'o.organisation_id', 'l.organisation_id')
+    .select([
+      's.online_max_party',
+      's.group_requests_enabled',
+      's.no_show_fee_per_guest',
+      's.no_show_fee_currency',
+      's.lead_minutes',
+      's.horizon_days',
+      's.cancel_hours',
+      's.waitlist_enabled',
+      's.waitlist_quoted_minutes',
+      's.waitlist_answer_minutes',
+      's.walkins_enabled',
+      's.deposit_from_party',
+      's.deposit_per_guest',
+      's.deposit_currency',
+      'o.lead_minutes as hq_lead_minutes',
+      'o.horizon_days as hq_horizon_days',
+      'o.online_max_party as hq_online_max_party',
+      'o.cancel_hours as hq_cancel_hours',
+    ])
+    .where('l.id', '=', locationId)
     .executeTakeFirst();
-  if (!row) return DEFAULT_RESERVATION_SETTINGS;
+  const hq = BUILT_IN_DEFAULTS;
+  const d = DEFAULT_RESERVATION_SETTINGS;
   return {
-    onlineMaxParty: row.online_max_party,
-    groupRequestsEnabled: row.group_requests_enabled,
-    noShowFeePerGuest: row.no_show_fee_per_guest === null ? null : String(row.no_show_fee_per_guest),
-    noShowFeeCurrency: row.no_show_fee_currency,
-    leadMinutes: row.lead_minutes,
-    horizonDays: row.horizon_days,
-    cancelHours: row.cancel_hours,
-    waitlistEnabled: row.waitlist_enabled,
-    waitlistQuotedMinutes: row.waitlist_quoted_minutes,
-    waitlistAnswerMinutes: row.waitlist_answer_minutes,
-    walkinsEnabled: row.walkins_enabled,
+    onlineMaxParty: resolve(row?.online_max_party, row?.hq_online_max_party ?? hq.onlineMaxParty).value,
+    groupRequestsEnabled: row?.group_requests_enabled ?? d.groupRequestsEnabled,
+    noShowFeePerGuest:
+      row?.no_show_fee_per_guest === null || row?.no_show_fee_per_guest === undefined
+        ? null
+        : String(row.no_show_fee_per_guest),
+    noShowFeeCurrency: row?.no_show_fee_currency ?? null,
+    leadMinutes: resolve(row?.lead_minutes, row?.hq_lead_minutes ?? hq.leadMinutes).value,
+    horizonDays: resolve(row?.horizon_days, row?.hq_horizon_days ?? hq.horizonDays).value,
+    cancelHours: resolve(row?.cancel_hours, row?.hq_cancel_hours ?? hq.cancelHours).value,
+    waitlistEnabled: row?.waitlist_enabled ?? d.waitlistEnabled,
+    waitlistQuotedMinutes: row?.waitlist_quoted_minutes ?? null,
+    waitlistAnswerMinutes: row?.waitlist_answer_minutes ?? d.waitlistAnswerMinutes,
+    walkinsEnabled: row?.walkins_enabled ?? d.walkinsEnabled,
+    deposit:
+      row?.deposit_from_party != null && row.deposit_per_guest != null && row.deposit_currency != null
+        ? { fromParty: row.deposit_from_party, perGuest: String(row.deposit_per_guest), currency: row.deposit_currency }
+        : null,
   };
 }
 

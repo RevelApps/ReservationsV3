@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
+import { WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -43,6 +44,36 @@ export const PublicLocation = z.object({
   /** Guests cancel free of charge up to and including exactly this many hours before arrival. */
   cancelHours: z.int(),
   languages: z.array(ReservationLanguage),
+  /** Block B22a (SET-003): the widget's styling and requested fields; a required phone is enforced on booking. */
+  widget: z.object({
+    style: WidgetStyle,
+    accent: z.string(),
+    headings: WidgetHeadings,
+    corners: WidgetCorners,
+    askPhone: z.boolean(),
+    askOccasion: z.boolean(),
+    askNote: z.boolean(),
+    askMarketing: z.boolean(),
+    fullerTimesHint: z.boolean(),
+    showOffers: z.boolean(),
+  }),
+  /** Block B22a (SET-007): shown to the guest, never charged in V1 (decision B19); null = no deposit. */
+  deposit: z.object({ fromParty: z.int(), perGuest: z.string(), currency: z.string() }).nullable(),
+  /** Block B22a (SET-004): the offers a guest can book online from today on (empty when the widget hides them). */
+  offers: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      description: z.string(),
+      weekdays: z.array(z.int()),
+      fromTime: LocalTimeOfDay.nullable(),
+      toTime: LocalTimeOfDay.nullable(),
+      minParty: z.int(),
+      maxParty: z.int().nullable(),
+      validFrom: LocalDateString.nullable(),
+      validTo: LocalDateString.nullable(),
+    }),
+  ),
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
 
@@ -97,8 +128,8 @@ export const PublicReservationRequest = z.strictObject({
     .string()
     .regex(/^[a-z0-9_.-]{1,50}$/)
     .optional(),
-  /** Offers arrive with FEAT-007: only null is accepted until then. */
-  offerId: z.null().optional(),
+  /** An active, online offer valid for this booking (block B22a; SET-004); null = none. */
+  offerId: z.uuid().nullable().optional(),
 });
 export type PublicReservationRequest = z.infer<typeof PublicReservationRequest>;
 

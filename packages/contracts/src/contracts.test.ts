@@ -83,12 +83,19 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/floor',
       '/orgs/{orgId}/locations/{locationId}/holds',
       '/orgs/{orgId}/locations/{locationId}/holds/{holdId}',
+      '/orgs/{orgId}/locations/{locationId}/offers',
+      '/orgs/{orgId}/locations/{locationId}/offers/{offerId}',
+      '/orgs/{orgId}/locations/{locationId}/offers/{offerId}/state',
       '/orgs/{orgId}/locations/{locationId}/operational-day',
+      '/orgs/{orgId}/locations/{locationId}/phases',
+      '/orgs/{orgId}/locations/{locationId}/phases/order',
+      '/orgs/{orgId}/locations/{locationId}/phases/{phaseId}',
       '/orgs/{orgId}/locations/{locationId}/reservations',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/cancel',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/confirm',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/no-show',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/phase',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/restore',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/visit',
       '/orgs/{orgId}/locations/{locationId}/service-exceptions',
@@ -96,12 +103,15 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/service-settings',
       '/orgs/{orgId}/locations/{locationId}/services',
       '/orgs/{orgId}/locations/{locationId}/services/{serviceId}',
+      '/orgs/{orgId}/locations/{locationId}/settings',
       '/orgs/{orgId}/locations/{locationId}/table-blocks',
       '/orgs/{orgId}/locations/{locationId}/table-blocks/{blockId}',
       '/orgs/{orgId}/locations/{locationId}/table-combinations',
       '/orgs/{orgId}/locations/{locationId}/table-combinations/{combinationId}',
       '/orgs/{orgId}/locations/{locationId}/tables',
       '/orgs/{orgId}/locations/{locationId}/tables/{tableId}',
+      '/orgs/{orgId}/locations/{locationId}/tags',
+      '/orgs/{orgId}/locations/{locationId}/tags/{tagId}',
       '/orgs/{orgId}/locations/{locationId}/waitlist',
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}',
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}/answer',
@@ -113,6 +123,9 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/zones',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking',
+      '/orgs/{orgId}/offers',
+      '/orgs/{orgId}/offers/{offerId}',
+      '/orgs/{orgId}/settings',
       '/orgs/{orgId}/users/invite',
       '/public/book/{slug}',
       '/public/book/{slug}/availability',
@@ -276,12 +289,15 @@ describe('contracts smoke', () => {
       { version: 3 },
       { visitStatus: 'seated' },
       { manageTokenHash: 'x' },
-      { offerId: seat.id },
+      { phaseId: seat.id },
       { reservationTypeId: seat.id },
     ]) {
       expect(CreateReservationRequest.safeParse({ ...body, ...extra }).success, JSON.stringify(extra)).toBe(false);
     }
     expect(CreateReservationRequest.safeParse({ ...body, seat: { type: 'sofa', id: seat.id } }).success).toBe(false);
+    // Block B22a: an offer is a client choice (validated by the server), the phase only goes through its own route.
+    expect(CreateReservationRequest.safeParse({ ...body, offerId: seat.id }).success).toBe(true);
+    expect(CreateReservationRequest.safeParse({ ...body, offerId: 'o1' }).success).toBe(false);
     expect(UpdateReservationRequest.safeParse({ patch: { partySize: 3 } }).success).toBe(false);
     expect(UpdateReservationRequest.safeParse({ version: 1, patch: { partySize: 3 } }).success).toBe(true);
     expect(UpdateReservationRequest.safeParse({ version: 1, patch: { bookingStatus: 'confirmed' } }).success).toBe(

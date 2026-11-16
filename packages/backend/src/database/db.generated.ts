@@ -261,23 +261,32 @@ export interface LocationCapacitySettings {
 
 export interface LocationReservationSettings {
   /**
-   * Guests cancel free of charge up to and including exactly this many hours before arrival (RES-013; prototype cancelHrs).
+   * Free cancellation up to this many hours before arrival; null = from HQ (block B22a).
    */
-  cancel_hours: Generated<number>;
+  cancel_hours: number | null;
   created_at: Generated<Timestamp>;
+  deposit_currency: string | null;
+  /**
+   * A deposit is asked from this party size; null = no deposit. Shown to the guest, never charged in V1 (decision B19; SET-007).
+   */
+  deposit_from_party: number | null;
+  deposit_per_guest: Numeric | null;
   group_requests_enabled: Generated<boolean>;
   /**
-   * Online only: how many days after the location's today online booking is open (prototype rules.horizon; register DR-65).
+   * How far ahead online bookings may be made; null = from HQ (block B22a).
    */
-  horizon_days: Generated<number>;
+  horizon_days: number | null;
   /**
-   * Online only: the minimum minutes between now and the arrival (prototype rules.leadMin; register DR-65).
+   * Minimum notice for online bookings; null = from HQ (organisation_settings; block B22a).
    */
-  lead_minutes: Generated<number>;
+  lead_minutes: number | null;
   location_id: string;
   no_show_fee_currency: string | null;
   no_show_fee_per_guest: Numeric | null;
-  online_max_party: Generated<number>;
+  /**
+   * Largest party bookable online; null = from HQ (block B22a).
+   */
+  online_max_party: number | null;
   organisation_id: string;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
@@ -309,6 +318,24 @@ export interface LocationServiceSettings {
   version: Generated<number>;
 }
 
+export interface LocationWidgetSettings {
+  accent: string | null;
+  ask_marketing: Generated<boolean>;
+  ask_note: Generated<boolean>;
+  ask_occasion: Generated<boolean>;
+  ask_phone: Generated<boolean>;
+  corners: number | null;
+  created_at: Generated<Timestamp>;
+  fuller_times_hint: Generated<boolean>;
+  headings: string | null;
+  location_id: string;
+  organisation_id: string;
+  show_offers: Generated<boolean>;
+  style: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface Membership {
   accepted_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -324,6 +351,34 @@ export interface Membership {
   updated_at: Generated<Timestamp>;
   user_id: string;
   version: Generated<number>;
+}
+
+export interface Offer {
+  active: Generated<boolean>;
+  archived: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  description: string;
+  from_time: string | null;
+  id: Generated<string>;
+  location_id: string | null;
+  max_party: number | null;
+  min_party: Generated<number>;
+  name: string;
+  online: Generated<boolean>;
+  organisation_id: string;
+  to_time: string | null;
+  updated_at: Generated<Timestamp>;
+  valid_from: Timestamp | null;
+  valid_to: Timestamp | null;
+  version: Generated<number>;
+  weekdays: Generated<number[]>;
+}
+
+export interface OfferLocationOff {
+  created_at: Generated<Timestamp>;
+  location_id: string;
+  offer_id: string;
+  organisation_id: string;
 }
 
 export interface OneTimeToken {
@@ -347,6 +402,21 @@ export interface Organisation {
   slug: string;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+}
+
+export interface OrganisationSettings {
+  cancel_hours: Generated<number>;
+  created_at: Generated<Timestamp>;
+  horizon_days: Generated<number>;
+  lead_minutes: Generated<number>;
+  online_max_party: Generated<number>;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+  widget_accent: Generated<string>;
+  widget_corners: Generated<number>;
+  widget_headings: Generated<string>;
+  widget_style: Generated<string>;
 }
 
 export interface PasswordCredential {
@@ -454,8 +524,16 @@ export interface Reservation {
   no_show_fee_currency: string | null;
   note: string | null;
   occasion: string | null;
+  /**
+   * The offer the guest booked (SET-004; block B22a); validity checked by the server at booking time.
+   */
+  offer_id: string | null;
   organisation_id: string;
   party_size: number;
+  /**
+   * The phase staff set (SET-006; block B22a); a label, never the visit status (DR-73 b).
+   */
+  phase_id: string | null;
   request_id: string | null;
   /**
    * The reservation type (decision B13); its table and foreign key arrive in block B29.
@@ -474,6 +552,21 @@ export interface Reservation {
    */
   visit_status: Generated<string>;
   zone_id: string;
+}
+
+export interface ReservationPhase {
+  active: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  description: string | null;
+  icon: string;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  position: number;
+  stage: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
 }
 
 export interface Role {
@@ -667,6 +760,20 @@ export interface TableOccupancy {
   table_id: string;
 }
 
+export interface TagDefinition {
+  active: Generated<boolean>;
+  colour: string;
+  created_at: Generated<Timestamp>;
+  description: string | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface TrustedDevice {
   device_token_hash: Buffer;
   id: Generated<string>;
@@ -756,9 +863,13 @@ export interface DB {
   location_capacity_settings: LocationCapacitySettings;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
+  location_widget_settings: LocationWidgetSettings;
   membership: Membership;
+  offer: Offer;
+  offer_location_off: OfferLocationOff;
   one_time_token: OneTimeToken;
   organisation: Organisation;
+  organisation_settings: OrganisationSettings;
   password_credential: PasswordCredential;
   permission: Permission;
   pin_failure: PinFailure;
@@ -766,6 +877,7 @@ export interface DB {
   platform_membership: PlatformMembership;
   public_request: PublicRequest;
   reservation: Reservation;
+  reservation_phase: ReservationPhase;
   role: Role;
   role_permission: RolePermission;
   service: Service;
@@ -780,6 +892,7 @@ export interface DB {
   table_block: TableBlock;
   table_combination: TableCombination;
   table_occupancy: TableOccupancy;
+  tag_definition: TagDefinition;
   trusted_device: TrustedDevice;
   user_: User;
   waitlist_entry: WaitlistEntry;

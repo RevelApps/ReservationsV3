@@ -42,7 +42,8 @@ const clock = new FakeClock(new Date('2026-09-20T10:00:00.000Z')); // Sunday 20 
 let ips = 0;
 const freshIp = () => `198.51.100.${(ips += 1)}`;
 
-const guest = (name: string, email: string) => ({ name, email });
+// The widget asks for a phone by default (block B22a; SET-003): every booking here gives one.
+const guest = (name: string, email: string) => ({ name, email, phone: '+31 6 1234 5678' });
 
 function publicClient(ip = freshIp()) {
   const server = () => request(app.getHttpServer());

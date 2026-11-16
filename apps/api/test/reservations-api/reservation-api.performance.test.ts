@@ -120,7 +120,7 @@ describe('POST /reservations performance (acceptance 8)', () => {
           time: '21:00',
           partySize: 2,
           language: 'nl',
-          guest: { name: `Online ${i}`, email: `online${i}@example.nl` },
+          guest: { name: `Online ${i}`, email: `online${i}@example.nl`, phone: '+31 6 1234 5678' },
         });
       samples.push(performance.now() - started);
       expect(res.status, JSON.stringify(res.body)).toBe(201);

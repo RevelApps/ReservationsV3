@@ -74,7 +74,7 @@ describe('the last seat (acceptance 1)', () => {
           time: '19:00',
           partySize: 2,
           language: 'nl',
-          guest: { name: `Racer ${i}`, email: `racer${i}@example.nl` },
+          guest: { name: `Racer ${i}`, email: `racer${i}@example.nl`, phone: '+31 6 1234 5678' },
         });
     const results = await Promise.all(Array.from({ length: WRITERS }, (_, i) => attempt(i)));
     const statuses = results.map((res) => res.status);

@@ -180,6 +180,8 @@ export function reservation(n: number, overrides: Partial<Reservation> = {}): Re
     note: null,
     tags: [],
     reservationTypeId: null,
+    offerId: null,
+    phaseId: null,
     deposit: { status: 'none', amount: null, currency: null },
     noShowAt: null,
     noShowFee: null,

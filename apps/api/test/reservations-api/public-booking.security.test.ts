@@ -63,7 +63,7 @@ describe('abuse protection (acceptance 6)', () => {
       time: held.time,
       partySize: 2,
       language: 'en',
-      guest: { name: 'Ordinary', email: 'ordinary@example.nl' },
+      guest: { name: 'Ordinary', email: 'ordinary@example.nl', phone: '+31 6 1234 5678' },
     });
     expect(booked.status, JSON.stringify(booked.body)).toBe(201);
     expect(captcha.seen).toEqual([]);
@@ -119,7 +119,7 @@ describe('secrets and tenants', () => {
           time: '19:00',
           partySize: 2,
           language: 'nl',
-          guest: { name: 'Secret Keeper', email: 'secret@example.nl' },
+          guest: { name: 'Secret Keeper', email: 'secret@example.nl', phone: '+31 6 1234 5678' },
         })
       ).body,
     ).reservation;
@@ -143,7 +143,7 @@ describe('secrets and tenants', () => {
       time: held.time,
       partySize: 2,
       language: 'nl',
-      guest: { name: 'Wrong Door', email: 'wrong@example.nl' },
+      guest: { name: 'Wrong Door', email: 'wrong@example.nl', phone: '+31 6 1234 5678' },
     });
     expect(elsewhere.status).toBe(422);
     expect(err(elsewhere).details).toEqual([{ field: 'holdId', code: 'unknown_hold' }]);

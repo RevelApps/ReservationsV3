@@ -94,6 +94,8 @@ export async function availabilityFingerprint(trx: Transaction<DB>, locationId: 
               || count(*) FILTER (WHERE consumed_at IS NULL AND released_at IS NULL AND expires_at > ${now})
          FROM capacity_hold WHERE location_id = ${locationId}),
       (SELECT coalesce(row_to_json(s)::text, '') FROM location_reservation_settings s WHERE location_id = ${locationId}),
+      (SELECT coalesce(row_to_json(o)::text, '') FROM organisation_settings o
+         WHERE o.organisation_id = (SELECT organisation_id FROM location WHERE id = ${locationId})),
       (SELECT timezone || ':' || version FROM location WHERE id = ${locationId})
     ) AS fingerprint`.execute(trx);
   return rows[0]!.fingerprint;

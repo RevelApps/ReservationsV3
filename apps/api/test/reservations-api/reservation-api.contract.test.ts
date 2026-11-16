@@ -195,7 +195,7 @@ describe('public endpoints match the contract', () => {
       time: held.time,
       partySize: 2,
       language: 'nl',
-      guest: { name: 'C', email: 'c@example.nl' },
+      guest: { name: 'C', email: 'c@example.nl', phone: '+31 6 1234 5678' },
     };
     const booked = await guest.post(`${slug}/reservations`, booking);
     check(booked, 'post', '/public/book/{slug}/reservations', PublicReservationResult);
