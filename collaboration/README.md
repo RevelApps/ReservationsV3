@@ -23,6 +23,7 @@ cross-machine execution and launcher activation remain pending. See
 | [STATUS.md](STATUS.md) | Stable findings, authors and independent verification |
 | [MORNING.md](MORNING.md) | Developer checklist and current limitations |
 | [VERIFICATION.md](VERIFICATION.md) | Executed setup checks and explicit limitations |
+| [TEST-PLAN.md](TEST-PLAN.md) | Manual Codex → GitHub → Claude → GitHub → Codex test |
 | [templates/HANDOFF.md](templates/HANDOFF.md) | Required report sections |
 | `control.json` | Shared activation, branch, scope and stop state |
 

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "testId": "manual-2026-11-16T122011Z",
+  "kind": "MANUAL_TRANSPORT_TEST",
+  "createdAt": "2026-11-16T12:20:11Z",
+  "repository": "RevelApps/ReservationsV3",
+  "branch": "feature/B02-github-collaboration",
+  "baselineCommit": "280261193a9ad984d5765ae61b8bef2302e70a09",
+  "nonce": "C49D73D7-8DC4-4883-86EC-AC1E6AF43F8E",
+  "expectedSha256": {
+    "collaboration/CLAUDE_PROMPT.md": "cff10dfce5a02c76e2434cbfeb82d4b7d7c069ab921d4b42739451750a4cf5cf",
+    "collaboration/PROTOCOL.md": "d0c32d9812c4f0e21f4477002da15796997452e197d30379582535abc55e36ce"
+  },
+  "applicationEditsAllowed": false,
+  "activationAllowed": false,
+  "responseDirectory": "collaboration/tests/manual-2026-11-16T122011Z",
+  "responseJson": "CLAUDE_RESPONSE.json",
+  "completionRequires": "Codex fetches and independently verifies the published Claude response; creation of this request is not a passed round trip."
+}
