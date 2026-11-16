@@ -9,7 +9,8 @@ interface Props {
 
 /**
  * Switches the UI language in place (acceptance 6): only text re-renders;
- * no component is remounted, so unsaved form input stays.
+ * no component is remounted, so unsaved form input stays. On a phone it
+ * shows the language code (block B22a; register DR-70).
  */
 export function LanguageSwitch({ onChange }: Props) {
   const { t, i18n } = useTranslation();
@@ -21,6 +22,7 @@ export function LanguageSwitch({ onChange }: Props) {
           type="button"
           lang={locale}
           aria-pressed={i18n.resolvedLanguage === locale}
+          aria-label={t(`language.${locale}`)}
           onClick={() => {
             if (i18n.resolvedLanguage === locale) return;
             void i18n.changeLanguage(locale);
@@ -28,7 +30,13 @@ export function LanguageSwitch({ onChange }: Props) {
             onChange?.(locale);
           }}
         >
-          {t(`language.${locale}`)}
+          {/* The full name, or the code on a narrow screen (register DR-70); the label stays the full name. */}
+          <span className="lang-full" aria-hidden="true">
+            {t(`language.${locale}`)}
+          </span>
+          <span className="lang-short" aria-hidden="true">
+            {locale.toUpperCase()}
+          </span>
         </button>
       ))}
     </div>

@@ -388,7 +388,8 @@
       "occasion": "Occasion",
       "tags": "Tags",
       "tagsHint": "Separated by commas, for example: Allergy, Window table",
-      "note": "Note for the team"
+      "note": "Note for the team",
+      "offer": "Offer"
     },
     "occurrence": {
       "legend": "Which time do you mean?",
@@ -492,6 +493,16 @@
         "leftAt": "left",
         "channel": "channel"
       }
+    },
+    "offer": {
+      "none": "No offer",
+      "booked": "Offer",
+      "hint": "The server checks the offer’s day, time and party size."
+    },
+    "phase": {
+      "label": "Reservation phase",
+      "none": "No phase",
+      "done": "Phase updated"
     }
   },
   "wait": {
@@ -673,5 +684,475 @@
     "foot": "Counts in the occupancy straight away",
     "done_one": "Walk-in of {{count}} at {{table}}.",
     "done_other": "Walk-in of {{count}} at {{table}}."
+  },
+  "settings": {
+    "title": "Settings",
+    "back": "Back to reservations",
+    "saved": "Setting saved",
+    "stale": "Someone else just changed this. The latest version is loaded; please try again.",
+    "inUse": {
+      "OFFER_IN_USE": "This offer has been booked. Archive it instead of deleting it.",
+      "PHASE_IN_USE": "This phase is on a reservation. Switch it off instead of deleting it.",
+      "TAG_IN_USE": "This attribute is in use. Switch it off instead of deleting it.",
+      "ZONE_IN_USE": "This zone still has tables or reservations. Archive it instead of deleting it.",
+      "TABLE_IN_USE": "This table is in use. Archive it instead of deleting it.",
+      "COMBINATION_IN_USE": "This combination is in use."
+    },
+    "readOnly": "Read only",
+    "unsaved": "Unsaved changes",
+    "allSaved": "All saved",
+    "discard": "Discard changes",
+    "save": "Save",
+    "saving": "Saving…",
+    "delete": "Delete",
+    "archive": "Archive",
+    "yes": "Yes",
+    "no": "No",
+    "nameTaken": "This name already exists.",
+    "usage_one": "{{count}} reservation",
+    "usage_other": "{{count}} reservations",
+    "noSilentChanges": "A change applies to new bookings. Existing reservations stay as they are.",
+    "groups": {
+      "restaurant": "Restaurant",
+      "capacity": "Tables & capacity",
+      "guest": "Guest & reservation",
+      "communication": "Communication",
+      "organisation": "Organisation"
+    },
+    "nav": {
+      "general": "Restaurant details",
+      "hours": "Opening hours",
+      "avail": "Bookability",
+      "zones": "Tables & zones",
+      "stay": "Length of stay",
+      "arrival": "Arrival management",
+      "rules": "Reservation rules",
+      "gtags": "Guest attributes",
+      "rtags": "Reservation attributes",
+      "phases": "Reservation phases",
+      "offers": "Offers",
+      "widget": "Booking widget",
+      "hq": "Head office"
+    },
+    "sub": {
+      "general": "Details, waitlist, walk-ins and money.",
+      "avail": "When guests can book and cancel online.",
+      "stay": "How long a table is taken.",
+      "arrival": "How many guests may arrive at the same time.",
+      "rules": "Limits per service, overbooking and holds.",
+      "widget": "What guests see and fill in on the booking page.",
+      "hq": "Values every location follows until it chooses its own."
+    },
+    "inherit": {
+      "own": "Own value",
+      "fromHq": "From head office",
+      "hqIs": "Head office: {{value}}",
+      "revert": "Follow head office",
+      "override": "Choose own value"
+    },
+    "units": {
+      "min": "min",
+      "daysShort": "days",
+      "guestsShort": "guests",
+      "hoursShort": "hours",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "guests_one": "{{count}} guest",
+      "guests_other": "{{count}} guests",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours"
+    },
+    "days": {
+      "long": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      },
+      "short": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      }
+    },
+    "avail": {
+      "title": "Bookability",
+      "meta": "A head office value applies until you choose your own.",
+      "online": "Online booking",
+      "onlineSub": "What guests may do on the booking page.",
+      "cancel": "Cancelling",
+      "cancelSub": "Until when guests cancel themselves.",
+      "leadMinutes": {
+        "title": "Minimum notice",
+        "hint": "An online booking must arrive this long in advance."
+      },
+      "horizonDays": {
+        "title": "Booking horizon",
+        "hint": "How far ahead guests can book online."
+      },
+      "onlineMaxParty": {
+        "title": "Largest party online",
+        "hint": "Larger parties call or send a request."
+      },
+      "cancelHours": {
+        "title": "Cancel until",
+        "hint": "Hours before arrival that a guest can cancel themselves."
+      },
+      "groupRequests": {
+        "title": "Group requests",
+        "hint": "A larger party can send an online request that you confirm."
+      }
+    },
+    "general": {
+      "details": "Restaurant details",
+      "detailsMeta": "How the restaurant appears on the booking page.",
+      "name": "Name",
+      "phone": "Phone",
+      "email": "Email",
+      "line": "Address",
+      "postalCode": "Postcode",
+      "town": "Town",
+      "timezone": "Time zone",
+      "publicSlug": "Booking page address",
+      "publicSlugHint": "Lower-case letters, digits and hyphens.",
+      "service": "Service",
+      "serviceMeta": "Waitlist, walk-ins and money.",
+      "wait": "Waitlist",
+      "waitlistEnabled": "Waitlist",
+      "waitlistEnabledHint": "Guests can join the waitlist when you are full.",
+      "quoted": "Quoted wait",
+      "quotedHint": "The wait you quote by default.",
+      "answer": "Answer time",
+      "answerHint": "How long a guest has to accept a freed place.",
+      "walkins": "Walk-ins",
+      "walkinsHint": "Guests without a reservation can be seated.",
+      "money": "Money",
+      "moneySub": "Amounts are recorded, never charged automatically.",
+      "noShowFee": "No-show fee",
+      "noShowFeeHint": "Per guest, recorded on a no-show.",
+      "perGuest": "Amount per guest",
+      "eurPerGuest": "€ per guest",
+      "deposit": "Deposit",
+      "depositHint": "For parties from a certain size.",
+      "depositFrom": "From party size",
+      "depositPerGuest": "Deposit per guest",
+      "neverCharged": "Guestit never charges money itself."
+    },
+    "widget": {
+      "title": "Booking widget",
+      "meta": "The head office style applies until you choose your own.",
+      "look": "Appearance",
+      "lookSub": "Colour, headings and corners.",
+      "style": "Style",
+      "accent": "Accent colour",
+      "headings": "Headings",
+      "corners": "Corners",
+      "styles": {
+        "classic": "Classic",
+        "warm": "Warm",
+        "modern": "Modern",
+        "fresh": "Fresh"
+      },
+      "headingsOptions": {
+        "serif": "Serif",
+        "sans": "Sans serif"
+      },
+      "fields": "Fields",
+      "fieldsSub": "What the guest fills in.",
+      "widgetAskPhone": {
+        "title": "Ask for a phone number",
+        "hint": "Required for online bookings."
+      },
+      "widgetAskOccasion": {
+        "title": "Ask for the occasion",
+        "hint": "A birthday, for example."
+      },
+      "widgetAskNote": {
+        "title": "Allow a note",
+        "hint": "A free text field for the guest."
+      },
+      "widgetAskMarketing": {
+        "title": "Offer the newsletter",
+        "hint": "The guest chooses; off by default."
+      },
+      "widgetFullerTimesHint": {
+        "title": "Show busy times",
+        "hint": "Shows which times are nearly full."
+      },
+      "widgetShowOffers": {
+        "title": "Show offers",
+        "hint": "Guests choose an offer when booking."
+      },
+      "preview": "Preview",
+      "previewTitle": "Book a table",
+      "previewBook": "Book",
+      "foot": "The booking page uses these settings straight away."
+    },
+    "hq": {
+      "title": "Head office defaults",
+      "meta": "Every location follows these values until it chooses its own.",
+      "foot": "A location with its own value keeps it.",
+      "offers": "Head office offers",
+      "offersSub": "Apply to every location; a location can switch an offer off for itself."
+    },
+    "offers": {
+      "title": "Offers",
+      "count_one": "{{count}} offer",
+      "count_other": "{{count}} offers",
+      "add": "Offer",
+      "empty": "No offers yet.",
+      "name": "Name",
+      "description": "Description",
+      "when": "When",
+      "booked": "Booked",
+      "here": "On here",
+      "state": "Active",
+      "hq": "Head office",
+      "archived": "Archived",
+      "staffOnly": "Counter only",
+      "enabledHere": "{{name}} on for this location",
+      "everyDay": "Every day",
+      "allDay": "All day",
+      "partyRange": "{{min}}–{{max}} guests",
+      "partyFrom": "from {{min}} guests",
+      "introTitle": "Offers",
+      "intro": "An offer is a special deal, such as an early-bird menu, that guests choose when booking.",
+      "introServer": "The server checks on every booking that the offer applies on that day, at that time and for that party.",
+      "hqOffer": "Head office offer",
+      "hqOn": "On for this location. Head office changes its content.",
+      "hqOff": "Off for this location.",
+      "edit": "Change offer",
+      "new": "New offer",
+      "unnamed": "New offer",
+      "usage": "{{upcoming}} upcoming · {{total}} booked in total",
+      "what": "What",
+      "whenTitle": "When",
+      "whenSub": "Without days the offer applies every day.",
+      "days": "Days",
+      "window": "Time window",
+      "windowHint": "Only for arrivals within this window.",
+      "from": "From",
+      "to": "To",
+      "party": "Party",
+      "minParty": "Minimum",
+      "maxParty": "Maximum",
+      "period": "Period",
+      "periodHint": "Empty means always.",
+      "validFrom": "Valid from",
+      "validTo": "Valid until",
+      "active": "Active",
+      "online": "Bookable online",
+      "onlineHint": "Off: counter only.",
+      "archive": "Archive",
+      "archiveHint": "No longer bookable; existing reservations keep it.",
+      "bookedKeep": "Already booked: archive instead of deleting."
+    },
+    "phases": {
+      "title": "Reservation phases",
+      "count": "{{active}} of {{total}} active",
+      "add": "Phase",
+      "phase": "Phase",
+      "meaning": "Meaning",
+      "on": "On",
+      "order": "Order",
+      "up": "Move {{name}} up",
+      "down": "Move {{name}} down",
+      "activeLabel": "{{name}} active",
+      "introTitle": "Reservation phases",
+      "intro1": "A phase says where a reservation stands during the evening, such as ‘Confirmation called’ or ‘Dessert’.",
+      "intro2": "Phases are labels: they do not change the booking or visit status.",
+      "edit": "Change phase",
+      "new": "New phase",
+      "unnamed": "New phase",
+      "name": "Name",
+      "description": "Meaning",
+      "icon": "Icon",
+      "stage": "Moment",
+      "stageHint": "Before arrival or at the table.",
+      "inUse": "Active",
+      "inUseHint": "Off: no longer selectable; existing reservations keep it.",
+      "stages": {
+        "before": "Before arrival",
+        "seated": "At the table"
+      },
+      "icons": {
+        "check": "Check",
+        "help": "Question",
+        "phoneoff": "Unreachable",
+        "keypad": "Called",
+        "halfclock": "Almost time",
+        "star": "Star",
+        "hourglass": "Hourglass",
+        "seatedic": "Seated",
+        "bowl": "Starter",
+        "cloche": "Main course",
+        "icecream": "Dessert",
+        "receipt": "Bill",
+        "money": "Paid",
+        "droplet": "Drinks"
+      }
+    },
+    "tags": {
+      "count": "{{active}} of {{total}} active",
+      "used": "Used",
+      "on": "On",
+      "edit": "Change attribute",
+      "new": "New attribute",
+      "unnamed": "New attribute",
+      "name": "Name",
+      "description": "Description",
+      "colour": "Colour",
+      "inUse": "Active",
+      "inUseHint": "Off: no longer selectable; existing data keeps it.",
+      "renameWarn_one": "The new name is applied in {{count}} place.",
+      "renameWarn_other": "The new name is applied in {{count}} places.",
+      "renameNote": "Renaming an attribute changes it everywhere at this location."
+    },
+    "gtags": {
+      "title": "Guest attributes",
+      "add": "Attribute",
+      "empty": "No guest attributes yet.",
+      "introTitle": "Guest attributes",
+      "intro": "Attributes of a guest, such as ‘Regular’ or ‘Allergy’. They apply to this location."
+    },
+    "rtags": {
+      "title": "Reservation attributes",
+      "add": "Attribute",
+      "empty": "No reservation attributes yet.",
+      "introTitle": "Reservation attributes",
+      "intro": "Attributes of one reservation, such as ‘Window table’ or ‘High chair’."
+    },
+    "hours": {
+      "title": "Opening hours",
+      "sub_one": "{{count}} service a week",
+      "sub_other": "{{count}} services a week",
+      "addException": "Exception",
+      "closed": "Closed",
+      "addServiceOn": "Add a service on {{day}}",
+      "exceptions": "Exceptions",
+      "noExceptions": "No exceptions.",
+      "kinds": {
+        "close": "Closed",
+        "amend": "Changed hours"
+      },
+      "kind": "Kind",
+      "introTitle": "Opening hours",
+      "intro": "For each weekday, the services in which guests arrive. The end time is the last arrival.",
+      "archiveNote": "Services and exceptions are archived, never deleted. Existing reservations stay.",
+      "editService": "Change service",
+      "newService": "New service",
+      "defaultName": "Dinner",
+      "name": "Name",
+      "weekday": "Weekday",
+      "times": "Times",
+      "timesHint": "First and last arrival.",
+      "crossesMidnight": "Runs past midnight.",
+      "start": "From",
+      "end": "To",
+      "active": "Active",
+      "activeHint": "Off: no new bookings in this service.",
+      "archive": "Archive",
+      "archiveHint": "Leaves the week; reservations stay.",
+      "editException": "Change exception",
+      "newException": "New exception",
+      "dates": "Dates",
+      "dateFrom": "From",
+      "dateTo": "Up to and including",
+      "channelOnline": "Applies to online booking",
+      "channelCounter": "Applies to the counter",
+      "reason": "Reason (internal)",
+      "shifts": "Services",
+      "shiftsSub": "Per service: as usual, closed or changed hours.",
+      "shiftMode": "What applies to {{name}}",
+      "modes": {
+        "inherit": "As usual",
+        "closed": "Closed",
+        "override": "Changed hours"
+      },
+      "archiveException": "Archive",
+      "archiveExceptionHint": "The exception no longer applies."
+    },
+    "stay": {
+      "title": "Length of stay",
+      "meta": "How long a table is taken for a reservation.",
+      "default": "Default stay",
+      "defaultHint": "When there is no rule for the party.",
+      "turn": "Turn time",
+      "turnHint": "Time to reset the table.",
+      "perParty": "Per party",
+      "perPartySub": "A stay of its own for a party of this size.",
+      "partySize": "Party",
+      "minutes": "Stay",
+      "removeRule_one": "Remove the rule for {{count}} guest",
+      "removeRule_other": "Remove the rule for {{count}} guests",
+      "addRule": "Add rule"
+    },
+    "arrival": {
+      "title": "Arrival management",
+      "meta": "Spread arrivals so the kitchen and floor can cope.",
+      "slot": "Slot",
+      "slotHint": "The step between arrival times.",
+      "pacing": "Maximum per slot",
+      "pacingHint": "This many guests may arrive per slot.",
+      "maxPerSlot": "Guests per slot",
+      "windows": "Windows",
+      "windowsSub": "A maximum of its own for a window on one weekday.",
+      "windowMax": "Maximum guests",
+      "removeWindow": "Remove window",
+      "addWindow": "Add window"
+    },
+    "rules": {
+      "title": "Reservation rules",
+      "meta": "The server applies these rules to every booking.",
+      "serviceCap": "Maximum per service",
+      "serviceCapHint": "This many guests per service in total.",
+      "serviceCapValue": "Guests per service",
+      "overbooking": "Allow overbooking",
+      "overbookingHint": "Staff with that permission can exceed a limit with a reason.",
+      "hold": "Hold",
+      "holdHint": "How long a guest who is booking holds a table."
+    },
+    "zones": {
+      "title": "Tables & zones",
+      "sub": "{{zones}} zones · {{tables}} tables · {{seats}} seats",
+      "addZone": "Zone",
+      "table": "Table",
+      "addTableIn": "Add a table in {{zone}}",
+      "notOnline": "Not online",
+      "introTitle": "Tables & zones",
+      "intro": "Zones group tables, such as ‘Terrace’ or ‘Conservatory’. For each table you record seats and attributes.",
+      "archiveNote": "A zone with tables is archived, not deleted. Reservations stay.",
+      "editZone": "Change zone",
+      "newZone": "New zone",
+      "unnamed": "New",
+      "name": "Name",
+      "online": "Bookable online",
+      "onlineHint": "Off: only the counter seats here.",
+      "editTable": "Change table",
+      "newTable": "New table",
+      "label": "Table number",
+      "zone": "Zone",
+      "seats": "Seats",
+      "seatsHint": "Smallest and largest party.",
+      "minParty": "Minimum",
+      "tableOnline": "Table bookable online",
+      "excluded": "Do not assign automatically",
+      "excludedHint": "Only staff choose this table.",
+      "attributesTitle": "Attributes",
+      "attributes": {
+        "window": "Window",
+        "wheelchair": "Wheelchair",
+        "quiet": "Quiet"
+      }
+    }
   }
 }

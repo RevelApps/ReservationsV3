@@ -1,0 +1,88 @@
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Navigate, useParams } from 'react-router';
+import { useCan } from '../../lib/session/permissions';
+import { NotFoundPage } from '../system/NotFoundPage';
+import { AvailabilityPanel } from './AvailabilityPanel';
+import { ArrivalPanel, RulesPanel, StayPanel } from './CapacityPanels';
+import { GeneralPanel } from './GeneralPanel';
+import { HoursPanel } from './HoursPanel';
+import { HqPanel } from './HqPanel';
+import { OffersPanel } from './OffersPanel';
+import { PhasesPanel } from './PhasesPanel';
+import { useCanChangeHq, useFirstSection } from './queries';
+import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
+import { TagsPanel } from './TagsPanel';
+import { WidgetPanel } from './WidgetPanel';
+import { ZonesPanel } from './ZonesPanel';
+
+/** The screens that bring their own heading (a list with an editor). */
+const OWN_HEADING = new Set<SectionKey>(['hours', 'zones', 'gtags', 'rtags', 'phases', 'offers']);
+
+/**
+ * `/l/:locationId/settings/:section` (block B22a): one settings screen. A
+ * screen opens with its read permission and is read only without its write
+ * permission (register DR-73 d 3); the server checks every request.
+ */
+export function SettingsPage() {
+  const { t } = useTranslation();
+  const { section } = useParams();
+  const can = useCan();
+  const hq = useCanChangeHq();
+  const first = useFirstSection();
+  const found = ALL_SECTIONS.find((s) => s.key === section);
+  const allowed = found ? (found.key === 'hq' ? hq : can(found.read)) : false;
+
+  useEffect(() => {
+    if (found) document.title = `${t(`settings.nav.${found.key}`)} · ${t('app.documentTitle')}`;
+  }, [found, t]);
+
+  if (!section && first) return <Navigate to={first} replace />;
+  if (!found || !allowed) return <NotFoundPage />;
+  const readOnly = found.key === 'hq' ? !hq : !can(found.write);
+  return (
+    <div className="setpage">
+      {OWN_HEADING.has(found.key) ? null : (
+        <div className="screenhead">
+          <div>
+            <h1>{t(`settings.nav.${found.key}`)}</h1>
+            <p className="sub">{t(`settings.sub.${found.key}`)}</p>
+          </div>
+          {readOnly ? <span className="pill neu">{t('settings.readOnly')}</span> : null}
+        </div>
+      )}
+      <Screen section={found} readOnly={readOnly} />
+    </div>
+  );
+}
+
+function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) {
+  switch (section.key) {
+    case 'general':
+      return <GeneralPanel readOnly={readOnly} />;
+    case 'hours':
+      return <HoursPanel readOnly={readOnly} />;
+    case 'avail':
+      return <AvailabilityPanel readOnly={readOnly} />;
+    case 'zones':
+      return <ZonesPanel readOnly={readOnly} />;
+    case 'stay':
+      return <StayPanel readOnly={readOnly} />;
+    case 'arrival':
+      return <ArrivalPanel readOnly={readOnly} />;
+    case 'rules':
+      return <RulesPanel readOnly={readOnly} />;
+    case 'gtags':
+      return <TagsPanel kind="guest" readOnly={readOnly} />;
+    case 'rtags':
+      return <TagsPanel kind="reservation" readOnly={readOnly} />;
+    case 'phases':
+      return <PhasesPanel readOnly={readOnly} />;
+    case 'offers':
+      return <OffersPanel readOnly={readOnly} />;
+    case 'widget':
+      return <WidgetPanel readOnly={readOnly} />;
+    case 'hq':
+      return <HqPanel />;
+  }
+}

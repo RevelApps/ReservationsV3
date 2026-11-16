@@ -1395,7 +1395,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The offers at the location (settings.modify): its own and HQ’s, each with enabledHere and usage. */
+        /** The offers at the location (reservation.read: the reservation editor offers them): its own and HQ’s, each with enabledHere and usage. */
         get: operations["listLocationOffers"];
         put?: never;
         /** An offer of this location only (settings.modify). */

@@ -1,0 +1,321 @@
+/* Block B22a: the settings screens (prototype reserveringen.html, settings). */
+.setpage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.setstack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 880px;
+}
+.setcard {
+  max-width: 880px;
+}
+.setgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+@media (max-width: 720px) {
+  .setgrid {
+    grid-template-columns: 1fr;
+  }
+}
+.setrow .setctl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.srcpill {
+  margin-right: 6px;
+}
+
+/* switch (the prototype's .msw) */
+.msw {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: var(--ink-3);
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: background var(--m-fast) var(--ease);
+  flex-shrink: 0;
+}
+.msw::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--m-fast) var(--ease);
+  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.35);
+}
+.msw.on {
+  background: var(--color-brand-primary);
+}
+.msw.on::after {
+  transform: translateX(13px);
+}
+.msw:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.msw:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+/* number with unit */
+.numin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.numin .selin {
+  width: 84px;
+  text-align: right;
+}
+.unit {
+  font-size: var(--fs-cap);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.selin.bad,
+.field input.bad,
+.field textarea.bad {
+  border-color: var(--critical);
+}
+.err {
+  color: var(--critical-ink);
+}
+
+/* lists with an editor */
+.card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+.grouprow {
+  background: var(--color-brand-tint);
+  border-bottom: 1px solid var(--divider);
+  padding: 9px 12px;
+  font-size: var(--fs-cap);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.rowname {
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+}
+.clip {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.empty-note {
+  padding: 24px 16px;
+  color: var(--ink-3);
+  font-size: var(--fs-ui);
+  text-align: center;
+}
+.tbl tbody tr.dim td {
+  color: var(--ink-3);
+}
+.dayhead {
+  width: 120px;
+  text-align: left;
+  font-weight: 600;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.rowflex.wrap {
+  flex-wrap: wrap;
+}
+.t-h2 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.flabel {
+  display: block;
+  font-size: var(--fs-cap);
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+
+/* chips: weekdays, attributes, services */
+.daychip,
+.svcchip {
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-pill);
+  background: var(--surface-1);
+  font-size: var(--fs-cap);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.daychip[aria-pressed='true'],
+.svcchip.on {
+  background: var(--signal-soft);
+  border-color: color-mix(in srgb, var(--signal) 40%, transparent);
+  color: var(--signal-tint-ink);
+  font-weight: 600;
+}
+.svcchip.off {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.daychip:disabled {
+  cursor: default;
+}
+
+/* phases: icon tile and order buttons */
+.phic {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--ink-2);
+}
+.phic svg {
+  width: 18px;
+  height: 18px;
+}
+.phic.on {
+  background: var(--signal-soft);
+  border-color: color-mix(in srgb, var(--signal) 30%, transparent);
+  color: var(--signal);
+}
+button.phic {
+  cursor: pointer;
+}
+.ordbtn {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ordbtn button {
+  width: 24px;
+  height: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  border-radius: 4px;
+  line-height: 1;
+}
+.ordbtn button svg {
+  width: 11px;
+  height: 11px;
+}
+.ordbtn button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+/* attribute colours */
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.swatch.on {
+  border-color: var(--surface-1);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* widget preview */
+.wprev {
+  --wacc: var(--signal);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+}
+.wprev-h {
+  flex-basis: 100%;
+  font-size: 17px;
+}
+.wprev[data-headings='serif'] .wprev-h {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.wprev-chip {
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--wacc) 40%, transparent);
+  color: var(--wacc);
+  font-size: var(--fs-cap);
+  font-weight: 600;
+}
+.wprev-btn {
+  margin-left: auto;
+  padding: 8px 14px;
+  background: var(--wacc);
+  color: #fff;
+  font-size: var(--fs-cap);
+  font-weight: 700;
+}
+
+/* reservation editor: the phase picker */
+.phasesel {
+  max-width: 200px;
+}
+
+/* Outline icons on the settings screens (the shared icon is an unstyled path). */
+.phic svg,
+.btn-link svg,
+.ordbtn button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.btn-link svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--signal-tint-ink);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-link:hover {
+  color: var(--signal-press);
+  text-decoration: underline;
+}
+.btn-link.rowname {
+  color: var(--ink);
+}

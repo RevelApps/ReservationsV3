@@ -153,6 +153,13 @@ organisation default  →  location override  →  effective value
   keeps visible what comes from HQ and what was changed locally.
 - For an inherited value the UI shows "from HQ" with the option to deviate
   locally and to fall back to HQ.
+- *As built in block B22a (register DR-73, interpretation 2):* the
+  organisation default is the `organisation_settings` row; a location's
+  override is its own non-null value in its settings row (null = from HQ),
+  and an organisation offer is switched off for one location with an
+  `offer_location_off` row. Inherited in block B22a: lead, horizon, online
+  maximum party, cancellation window, widget styling and offers; templates
+  follow in block B22b.
 
 ## Cross-location
 

@@ -1,5 +1,43 @@
 import {
   type AcceptInvitationRequest,
+  CapacitySettings,
+  type CreateOfferRequest,
+  type CreatePhaseRequest,
+  type CreateServiceExceptionRequest,
+  type CreateServiceRequest,
+  type CreateTableRequest,
+  type CreateTagRequest,
+  type CreateZoneRequest,
+  Location,
+  LocationSettings,
+  Offer,
+  OfferList,
+  OrganisationSettings,
+  Phase,
+  PhaseList,
+  Service,
+  ServiceException,
+  ServiceExceptionList,
+  ServiceList,
+  ServiceSettings,
+  Table,
+  TableList,
+  TagDefinition,
+  TagList,
+  type UpdateCapacitySettingsRequest,
+  type UpdateLocationRequest,
+  type UpdateLocationSettingsRequest,
+  type UpdateOfferRequest,
+  type UpdateOrganisationSettingsRequest,
+  type UpdatePhaseRequest,
+  type UpdateServiceExceptionRequest,
+  type UpdateServiceRequest,
+  type UpdateServiceSettingsRequest,
+  type UpdateTableRequest,
+  type UpdateTagRequest,
+  type UpdateZoneRequest,
+  Zone,
+  ZoneList,
   AuditPage,
   type CancelReservationRequest,
   type ConfirmRequestRequest,
@@ -41,6 +79,7 @@ export interface Scope {
 
 const at = (scope: Scope, suffix: string) =>
   `/orgs/${encodeURIComponent(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}${suffix}`;
+const org = (organisationId: string) => `/orgs/${encodeURIComponent(organisationId)}`;
 const query = (params: Record<string, string | undefined>) => {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value !== undefined) search.set(key, value);
@@ -149,6 +188,86 @@ export const api = {
       })}`,
       { schema: AuditPage },
     ),
+
+  // ---- block B22a: settings with HQ inheritance, offers, phases, attributes (register DR-73) ----
+  organisationSettings: (organisationId: string) =>
+    apiRequest('GET', `${org(organisationId)}/settings`, { schema: OrganisationSettings }),
+  updateOrganisationSettings: (organisationId: string, body: UpdateOrganisationSettingsRequest) =>
+    apiRequest('PUT', `${org(organisationId)}/settings`, { body, schema: OrganisationSettings }),
+  locationSettings: (scope: Scope) => apiRequest('GET', at(scope, '/settings'), { schema: LocationSettings }),
+  updateLocationSettings: (scope: Scope, body: UpdateLocationSettingsRequest) =>
+    apiRequest('PUT', at(scope, '/settings'), { body, schema: LocationSettings }),
+  offers: (scope: Scope) => apiRequest('GET', at(scope, '/offers'), { schema: OfferList }),
+  createOffer: (scope: Scope, body: CreateOfferRequest) =>
+    apiRequest('POST', at(scope, '/offers'), { body, schema: Offer }),
+  updateOffer: (scope: Scope, id: string, body: UpdateOfferRequest) =>
+    apiRequest('PUT', at(scope, `/offers/${encodeURIComponent(id)}`), { body, schema: Offer }),
+  deleteOffer: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/offers/${encodeURIComponent(id)}`)),
+  setOfferState: (scope: Scope, id: string, enabled: boolean) =>
+    apiRequest('PUT', at(scope, `/offers/${encodeURIComponent(id)}/state`), { body: { enabled }, schema: Offer }),
+  hqOffers: (organisationId: string) => apiRequest('GET', `${org(organisationId)}/offers`, { schema: OfferList }),
+  createHqOffer: (organisationId: string, body: CreateOfferRequest) =>
+    apiRequest('POST', `${org(organisationId)}/offers`, { body, schema: Offer }),
+  updateHqOffer: (organisationId: string, id: string, body: UpdateOfferRequest) =>
+    apiRequest('PUT', `${org(organisationId)}/offers/${encodeURIComponent(id)}`, { body, schema: Offer }),
+  deleteHqOffer: (organisationId: string, id: string) =>
+    apiRequest('DELETE', `${org(organisationId)}/offers/${encodeURIComponent(id)}`),
+  phases: (scope: Scope) => apiRequest('GET', at(scope, '/phases'), { schema: PhaseList }),
+  createPhase: (scope: Scope, body: CreatePhaseRequest) =>
+    apiRequest('POST', at(scope, '/phases'), { body, schema: Phase }),
+  updatePhase: (scope: Scope, id: string, body: UpdatePhaseRequest) =>
+    apiRequest('PUT', at(scope, `/phases/${encodeURIComponent(id)}`), { body, schema: Phase }),
+  deletePhase: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/phases/${encodeURIComponent(id)}`)),
+  reorderPhases: (scope: Scope, ids: string[]) =>
+    apiRequest('PUT', at(scope, '/phases/order'), { body: { ids }, schema: PhaseList }),
+  setPhase: (scope: Scope, id: string, body: { phaseId: string | null; version: number }) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/phase`), { body, schema: Reservation }),
+  tags: (scope: Scope, kind: 'reservation' | 'guest') =>
+    apiRequest('GET', at(scope, `/tags${query({ kind })}`), { schema: TagList }),
+  createTag: (scope: Scope, body: CreateTagRequest) =>
+    apiRequest('POST', at(scope, '/tags'), { body, schema: TagDefinition }),
+  updateTag: (scope: Scope, id: string, body: UpdateTagRequest) =>
+    apiRequest('PUT', at(scope, `/tags/${encodeURIComponent(id)}`), { body, schema: TagDefinition }),
+  deleteTag: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/tags/${encodeURIComponent(id)}`)),
+  // The settings of blocks B09–B12, first given screens in block B22a.
+  location: (scope: Scope) =>
+    apiRequest('GET', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
+      schema: Location,
+    }),
+  updateLocation: (scope: Scope, body: UpdateLocationRequest) =>
+    apiRequest('PUT', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
+      body,
+      schema: Location,
+    }),
+  services: (scope: Scope) => apiRequest('GET', at(scope, '/services'), { schema: ServiceList }),
+  createService: (scope: Scope, body: CreateServiceRequest) =>
+    apiRequest('POST', at(scope, '/services'), { body, schema: Service }),
+  updateService: (scope: Scope, id: string, body: UpdateServiceRequest) =>
+    apiRequest('PUT', at(scope, `/services/${encodeURIComponent(id)}`), { body, schema: Service }),
+  serviceExceptions: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/service-exceptions'), { schema: ServiceExceptionList }),
+  createServiceException: (scope: Scope, body: CreateServiceExceptionRequest) =>
+    apiRequest('POST', at(scope, '/service-exceptions'), { body, schema: ServiceException }),
+  updateServiceException: (scope: Scope, id: string, body: UpdateServiceExceptionRequest) =>
+    apiRequest('PUT', at(scope, `/service-exceptions/${encodeURIComponent(id)}`), { body, schema: ServiceException }),
+  serviceSettings: (scope: Scope) => apiRequest('GET', at(scope, '/service-settings'), { schema: ServiceSettings }),
+  updateServiceSettings: (scope: Scope, body: UpdateServiceSettingsRequest) =>
+    apiRequest('PUT', at(scope, '/service-settings'), { body, schema: ServiceSettings }),
+  capacitySettings: (scope: Scope) => apiRequest('GET', at(scope, '/capacity-settings'), { schema: CapacitySettings }),
+  updateCapacitySettings: (scope: Scope, body: UpdateCapacitySettingsRequest) =>
+    apiRequest('PUT', at(scope, '/capacity-settings'), { body, schema: CapacitySettings }),
+  zones: (scope: Scope) => apiRequest('GET', at(scope, '/zones'), { schema: ZoneList }),
+  createZone: (scope: Scope, body: CreateZoneRequest) =>
+    apiRequest('POST', at(scope, '/zones'), { body, schema: Zone }),
+  updateZone: (scope: Scope, id: string, body: UpdateZoneRequest) =>
+    apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}`), { body, schema: Zone }),
+  deleteZone: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/zones/${encodeURIComponent(id)}`)),
+  tables: (scope: Scope) => apiRequest('GET', at(scope, '/tables'), { schema: TableList }),
+  createTable: (scope: Scope, body: CreateTableRequest) =>
+    apiRequest('POST', at(scope, '/tables'), { body, schema: Table }),
+  updateTable: (scope: Scope, id: string, body: UpdateTableRequest) =>
+    apiRequest('PUT', at(scope, `/tables/${encodeURIComponent(id)}`), { body, schema: Table }),
+  deleteTable: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/tables/${encodeURIComponent(id)}`)),
 
   waitlist: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/waitlist${query({ businessDate })}`), { schema: WaitlistList }),

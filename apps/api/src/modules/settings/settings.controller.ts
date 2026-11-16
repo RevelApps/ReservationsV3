@@ -114,7 +114,7 @@ export class LocationSettingsController {
   }
 
   @Get('offers')
-  @RequirePermission('settings.modify')
+  @RequirePermission('reservation.read')
   async offers(@Ctx() ctx: RequestContext): Promise<{ items: Offer[] }> {
     return { items: await this.catalogue.listOffers(ctx.scope) };
   }

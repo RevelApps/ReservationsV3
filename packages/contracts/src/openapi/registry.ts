@@ -2179,7 +2179,7 @@ function registerSettings(registry: OpenAPIRegistry): void {
     'get',
     `${base}/offers`,
     'listLocationOffers',
-    'The offers at the location (settings.modify): its own and HQ’s, each with enabledHere and usage.',
+    'The offers at the location (reservation.read: the reservation editor offers them): its own and HQ’s, each with enabledHere and usage.',
     params('OrgId', 'LocationId'),
     {},
     { 200: withRequestId('The offers', 'OfferList'), ...read },

@@ -9,6 +9,7 @@ import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignInPage } from '../features/auth/SignInPage';
 import { LocationSelectPage } from '../features/locations/LocationSelectPage';
 import { ReservationsPage } from '../features/reservations/ReservationsPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
 import { AreaPlaceholder, NotFoundPage } from '../features/system/NotFoundPage';
 import { WaitlistPage } from '../features/waitlist/WaitlistPage';
 import { RequireSession } from '../lib/session/RequireSession';
@@ -18,7 +19,7 @@ import { StaffLayout } from './StaffLayout';
 
 /**
  * The staff app's routes (block B16; the reservations and waitlist screens of block B17; the work list and
- * floor overview of block B18). Public: sign-in, forgot and reset
+ * floor overview of block B18; the settings screens of block B22a). Public: sign-in, forgot and reset
  * password, accept invitation, PIN switch. Everything else needs a session
  * (acceptance 1) and, under /l/:locationId, a membership at that location
  * (acceptance 4).
@@ -51,6 +52,8 @@ export const routes: RouteObject[] = [
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },
           { path: 'waitlist', element: <WaitlistPage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: 'settings/:section', element: <SettingsPage /> },
           { path: 'account', element: <AccountPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

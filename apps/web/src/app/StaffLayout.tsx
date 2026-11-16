@@ -2,9 +2,12 @@ import type { Locale } from '@guestit/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { periodRange } from '../features/assignments/model';
 import { useWorkList } from '../features/assignments/queries';
+import { useCanChangeHq, useFirstSection } from '../features/settings/queries';
+import { HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
+import { useCan } from '../lib/session/permissions';
 import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
 import { ME_KEY } from '../lib/session/session';
@@ -39,6 +42,11 @@ export function StaffLayout() {
   const saveLocale = useSaveLocale();
   const [collapsed, setCollapsed] = useState(false);
   const base = `/l/${location.id}`;
+  const can = useCan();
+  const hq = useCanChangeHq();
+  const firstSection = useFirstSection();
+  // In settings the navigation shows the settings menu (the prototype's second level, block B22a).
+  const inSettings = useLocation().pathname.startsWith(`${base}/settings`);
   // Today's bookings without a table (the prototype's badge on "Nog toe te wijzen").
   const today = businessDate(new Date(), location.timezone);
   const workList = useWorkList(periodRange('today', today));
@@ -80,45 +88,100 @@ export function StaffLayout() {
           </span>
         </div>
         <div className="gnav-scroll">
-          <ul>
-            <li>
-              <NavLink className="gnav-item" to={`${base}/reservations`}>
-                <Icon name="calendar" />
-                <span className="lbl">{t('shell.nav.reservations')}</span>
+          {inSettings ? (
+            <>
+              <NavLink className="gnav-back" to={`${base}/reservations`}>
+                <Icon name="left" />
+                <span className="lbl">{t('settings.back')}</span>
               </NavLink>
-            </li>
-            <li>
-              <NavLink className="gnav-item" to={`${base}/assign`}>
-                <Icon name="seat" />
-                <span className="lbl">{t('shell.nav.assign')}</span>
-                {toAssign ? (
-                  <span className="cnt" aria-label={t('shell.nav.assignCount', { count: toAssign })}>
-                    {toAssign}
-                  </span>
-                ) : null}
-              </NavLink>
-            </li>
-            <li>
-              <NavLink className="gnav-item" to={`${base}/floor`}>
-                <Icon name="grid" />
-                <span className="lbl">{t('shell.nav.floor')}</span>
-              </NavLink>
-            </li>
-            <li>
-              <NavLink className="gnav-item" to={`${base}/waitlist`}>
-                <Icon name="waitlist" />
-                <span className="lbl">{t('shell.nav.waitlist')}</span>
-              </NavLink>
-            </li>
-            <li>
-              <NavLink className="gnav-item" to={`${base}/account`}>
-                <Icon name="user" />
-                <span className="lbl">{t('shell.nav.account')}</span>
-              </NavLink>
-            </li>
-          </ul>
+              {SETTINGS_GROUPS.map(({ group, sections }) => {
+                const visible = sections.filter((s) => can(s.read));
+                if (visible.length === 0) return null;
+                return (
+                  <div key={group} role="group" aria-label={t(`settings.groups.${group}`)}>
+                    <div className="gnav-grp" aria-hidden="true">
+                      {collapsed ? '···' : t(`settings.groups.${group}`)}
+                    </div>
+                    <ul>
+                      {visible.map((s) => (
+                        <li key={s.key}>
+                          <NavLink className="gnav-item" to={`${base}/settings/${s.key}`}>
+                            <Icon name={s.icon} />
+                            <span className="lbl">{t(`settings.nav.${s.key}`)}</span>
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+              {hq ? (
+                <div role="group" aria-label={t('settings.groups.organisation')}>
+                  <div className="gnav-grp" aria-hidden="true">
+                    {collapsed ? '···' : t('settings.groups.organisation')}
+                  </div>
+                  <ul>
+                    <li>
+                      <NavLink className="gnav-item" to={`${base}/settings/${HQ_SECTION.key}`}>
+                        <Icon name={HQ_SECTION.icon} />
+                        <span className="lbl">{t('settings.nav.hq')}</span>
+                      </NavLink>
+                    </li>
+                  </ul>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <ul>
+              <li>
+                <NavLink className="gnav-item" to={`${base}/reservations`}>
+                  <Icon name="calendar" />
+                  <span className="lbl">{t('shell.nav.reservations')}</span>
+                </NavLink>
+              </li>
+              <li>
+                <NavLink className="gnav-item" to={`${base}/assign`}>
+                  <Icon name="seat" />
+                  <span className="lbl">{t('shell.nav.assign')}</span>
+                  {toAssign ? (
+                    <span className="cnt" aria-label={t('shell.nav.assignCount', { count: toAssign })}>
+                      {toAssign}
+                    </span>
+                  ) : null}
+                </NavLink>
+              </li>
+              <li>
+                <NavLink className="gnav-item" to={`${base}/floor`}>
+                  <Icon name="grid" />
+                  <span className="lbl">{t('shell.nav.floor')}</span>
+                </NavLink>
+              </li>
+              <li>
+                <NavLink className="gnav-item" to={`${base}/waitlist`}>
+                  <Icon name="waitlist" />
+                  <span className="lbl">{t('shell.nav.waitlist')}</span>
+                </NavLink>
+              </li>
+              <li>
+                <NavLink className="gnav-item" to={`${base}/account`}>
+                  <Icon name="user" />
+                  <span className="lbl">{t('shell.nav.account')}</span>
+                </NavLink>
+              </li>
+            </ul>
+          )}
         </div>
         <div className="gnav-foot">
+          {firstSection ? (
+            <Link
+              className="gnav-item"
+              to={`${base}/settings/${firstSection}`}
+              aria-current={inSettings ? 'page' : undefined}
+            >
+              <Icon name="gear" />
+              <span className="lbl">{t('settings.title')}</span>
+            </Link>
+          ) : null}
           <button
             type="button"
             className="gnav-item"

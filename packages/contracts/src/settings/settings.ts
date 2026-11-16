@@ -25,6 +25,9 @@ const Version = z.int().min(0);
 export const WidgetStyle = z.enum(['classic', 'warm', 'modern', 'fresh']);
 export const WidgetHeadings = z.enum(['serif', 'sans']);
 export const WidgetCorners = z.union([z.literal(8), z.literal(12), z.literal(16)]);
+export type WidgetStyle = z.infer<typeof WidgetStyle>;
+export type WidgetHeadings = z.infer<typeof WidgetHeadings>;
+export type WidgetCorners = z.infer<typeof WidgetCorners>;
 export const HexColour = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'colour: #RRGGBB');
 
 const LeadMinutes = z.int().min(0).max(10_080);
@@ -194,6 +197,7 @@ export type OfferStateRequest = z.infer<typeof OfferStateRequest>;
 /* ---------------------------------------------------------------- phases */
 
 export const PhaseStage = z.enum(['before', 'seated']);
+export type PhaseStage = z.infer<typeof PhaseStage>;
 export const PhaseIcon = z.enum([
   'check',
   'help',
@@ -210,6 +214,7 @@ export const PhaseIcon = z.enum([
   'money',
   'droplet',
 ]);
+export type PhaseIcon = z.infer<typeof PhaseIcon>;
 const PhaseFields = {
   stage: PhaseStage,
   icon: PhaseIcon,
@@ -237,6 +242,7 @@ export const PhaseList = z.object({ items: z.array(Phase) });
 /* ------------------------------------------------------------------ tags */
 
 export const TagKind = z.enum(['reservation', 'guest']);
+export type TagKind = z.infer<typeof TagKind>;
 const TagFields = {
   name: z.string().trim().min(1).max(40),
   colour: HexColour,

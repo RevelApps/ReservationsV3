@@ -388,7 +388,8 @@
       "occasion": "Gelegenheid",
       "tags": "Kenmerken",
       "tagsHint": "Gescheiden door komma's, bijvoorbeeld: Allergie, Raamtafel",
-      "note": "Notitie voor het team"
+      "note": "Notitie voor het team",
+      "offer": "Aanbieding"
     },
     "occurrence": {
       "legend": "Welke keer bedoel je?",
@@ -492,6 +493,16 @@
         "leftAt": "vertrokken",
         "channel": "kanaal"
       }
+    },
+    "offer": {
+      "none": "Geen aanbieding",
+      "booked": "Aanbieding",
+      "hint": "De server controleert dag, tijd en gezelschap van de aanbieding."
+    },
+    "phase": {
+      "label": "Reserveringsfase",
+      "none": "Geen fase",
+      "done": "Fase bijgewerkt"
     }
   },
   "wait": {
@@ -673,5 +684,475 @@
     "foot": "Telt direct mee in de bezetting",
     "done_one": "Walk-in van {{count}} op {{table}}.",
     "done_other": "Walk-in van {{count}} op {{table}}."
+  },
+  "settings": {
+    "title": "Instellingen",
+    "back": "Terug naar reserveringen",
+    "saved": "Instelling opgeslagen",
+    "stale": "Iemand anders heeft dit net gewijzigd. De nieuwste versie is geladen; probeer het opnieuw.",
+    "inUse": {
+      "OFFER_IN_USE": "Deze aanbieding is al geboekt. Archiveer haar in plaats van te verwijderen.",
+      "PHASE_IN_USE": "Deze fase staat op een reservering. Zet haar uit in plaats van te verwijderen.",
+      "TAG_IN_USE": "Dit kenmerk is in gebruik. Zet het uit in plaats van te verwijderen.",
+      "ZONE_IN_USE": "Deze zone heeft nog tafels of reserveringen. Archiveer haar in plaats van te verwijderen.",
+      "TABLE_IN_USE": "Deze tafel is in gebruik. Archiveer haar in plaats van te verwijderen.",
+      "COMBINATION_IN_USE": "Deze combinatie is in gebruik."
+    },
+    "readOnly": "Alleen lezen",
+    "unsaved": "Niet opgeslagen wijzigingen",
+    "allSaved": "Alles opgeslagen",
+    "discard": "Wijzigingen ongedaan maken",
+    "save": "Opslaan",
+    "saving": "Opslaan…",
+    "delete": "Verwijderen",
+    "archive": "Archiveren",
+    "yes": "Ja",
+    "no": "Nee",
+    "nameTaken": "Deze naam bestaat al.",
+    "usage_one": "{{count}} reservering",
+    "usage_other": "{{count}} reserveringen",
+    "noSilentChanges": "Een wijziging geldt voor nieuwe boekingen. Bestaande reserveringen blijven zoals ze zijn.",
+    "groups": {
+      "restaurant": "Restaurant",
+      "capacity": "Tafels & capaciteit",
+      "guest": "Gast & reservering",
+      "communication": "Communicatie",
+      "organisation": "Organisatie"
+    },
+    "nav": {
+      "general": "Restaurantgegevens",
+      "hours": "Openingstijden",
+      "avail": "Boekbaarheid",
+      "zones": "Tafels & zones",
+      "stay": "Verblijfsduur",
+      "arrival": "Aankomstbeheer",
+      "rules": "Reserveringsregels",
+      "gtags": "Gastkenmerken",
+      "rtags": "Reserveringskenmerken",
+      "phases": "Reserveringsfases",
+      "offers": "Aanbiedingen",
+      "widget": "Boekingswidget",
+      "hq": "Hoofdkantoor"
+    },
+    "sub": {
+      "general": "Gegevens, wachtlijst, inloop en geld.",
+      "avail": "Wanneer gasten online kunnen boeken en annuleren.",
+      "stay": "Hoe lang een tafel bezet is.",
+      "arrival": "Hoeveel gasten tegelijk mogen aankomen.",
+      "rules": "Grenzen per dienst, overboeken en vasthouden.",
+      "widget": "Wat gasten zien en invullen op de boekingspagina.",
+      "hq": "Waarden die elke vestiging volgt tot ze een eigen waarde kiest."
+    },
+    "inherit": {
+      "own": "Eigen waarde",
+      "fromHq": "Van het hoofdkantoor",
+      "hqIs": "Hoofdkantoor: {{value}}",
+      "revert": "Hoofdkantoor volgen",
+      "override": "Eigen waarde kiezen"
+    },
+    "units": {
+      "min": "min",
+      "daysShort": "dagen",
+      "guestsShort": "gasten",
+      "hoursShort": "uur",
+      "minutes_one": "{{count}} minuut",
+      "minutes_other": "{{count}} minuten",
+      "days_one": "{{count}} dag",
+      "days_other": "{{count}} dagen",
+      "guests_one": "{{count}} gast",
+      "guests_other": "{{count}} gasten",
+      "hours_one": "{{count}} uur",
+      "hours_other": "{{count}} uur"
+    },
+    "days": {
+      "long": {
+        "1": "Maandag",
+        "2": "Dinsdag",
+        "3": "Woensdag",
+        "4": "Donderdag",
+        "5": "Vrijdag",
+        "6": "Zaterdag",
+        "7": "Zondag"
+      },
+      "short": {
+        "1": "ma",
+        "2": "di",
+        "3": "wo",
+        "4": "do",
+        "5": "vr",
+        "6": "za",
+        "7": "zo"
+      }
+    },
+    "avail": {
+      "title": "Boekbaarheid",
+      "meta": "Een waarde van het hoofdkantoor geldt tot je een eigen waarde kiest.",
+      "online": "Online boeken",
+      "onlineSub": "Wat gasten op de boekingspagina mogen.",
+      "cancel": "Annuleren",
+      "cancelSub": "Tot wanneer een gast zelf annuleert.",
+      "leadMinutes": {
+        "title": "Minimale vooraankondiging",
+        "hint": "Zo lang van tevoren moet een online boeking binnen zijn."
+      },
+      "horizonDays": {
+        "title": "Boekingshorizon",
+        "hint": "Zo ver vooruit kunnen gasten online boeken."
+      },
+      "onlineMaxParty": {
+        "title": "Grootste gezelschap online",
+        "hint": "Grotere gezelschappen bellen of sturen een aanvraag."
+      },
+      "cancelHours": {
+        "title": "Annuleren tot",
+        "hint": "Uren voor aankomst dat een gast zelf kan annuleren."
+      },
+      "groupRequests": {
+        "title": "Groepsaanvragen",
+        "hint": "Een groter gezelschap kan online een aanvraag sturen die jullie bevestigen."
+      }
+    },
+    "general": {
+      "details": "Restaurantgegevens",
+      "detailsMeta": "Zo staat het restaurant op de boekingspagina.",
+      "name": "Naam",
+      "phone": "Telefoon",
+      "email": "E-mail",
+      "line": "Adres",
+      "postalCode": "Postcode",
+      "town": "Plaats",
+      "timezone": "Tijdzone",
+      "publicSlug": "Adres van de boekingspagina",
+      "publicSlugHint": "Kleine letters, cijfers en streepjes.",
+      "service": "Service",
+      "serviceMeta": "Wachtlijst, inloop en geld.",
+      "wait": "Wachtlijst",
+      "waitlistEnabled": "Wachtlijst",
+      "waitlistEnabledHint": "Gasten kunnen op de wachtlijst als het vol is.",
+      "quoted": "Geschatte wachttijd",
+      "quotedHint": "De wachttijd die jullie standaard noemen.",
+      "answer": "Reactietijd",
+      "answerHint": "Zo lang heeft een gast om een vrijgekomen plek aan te nemen.",
+      "walkins": "Inloop",
+      "walkinsHint": "Gasten zonder reservering kunnen worden geplaatst.",
+      "money": "Geld",
+      "moneySub": "Bedragen worden vastgelegd, nooit automatisch afgeschreven.",
+      "noShowFee": "No-show-vergoeding",
+      "noShowFeeHint": "Per gast, vastgelegd bij een no-show.",
+      "perGuest": "Bedrag per gast",
+      "eurPerGuest": "€ per gast",
+      "deposit": "Aanbetaling",
+      "depositHint": "Voor gezelschappen vanaf een bepaalde grootte.",
+      "depositFrom": "Vanaf gezelschap",
+      "depositPerGuest": "Aanbetaling per gast",
+      "neverCharged": "Guestit schrijft nooit zelf geld af."
+    },
+    "widget": {
+      "title": "Boekingswidget",
+      "meta": "De stijl van het hoofdkantoor geldt tot je een eigen stijl kiest.",
+      "look": "Uiterlijk",
+      "lookSub": "Kleur, koppen en hoeken.",
+      "style": "Stijl",
+      "accent": "Accentkleur",
+      "headings": "Koppen",
+      "corners": "Hoeken",
+      "styles": {
+        "classic": "Klassiek",
+        "warm": "Warm",
+        "modern": "Modern",
+        "fresh": "Fris"
+      },
+      "headingsOptions": {
+        "serif": "Schreef",
+        "sans": "Schreefloos"
+      },
+      "fields": "Velden",
+      "fieldsSub": "Wat de gast invult.",
+      "widgetAskPhone": {
+        "title": "Telefoonnummer vragen",
+        "hint": "Verplicht voor online boekingen."
+      },
+      "widgetAskOccasion": {
+        "title": "Gelegenheid vragen",
+        "hint": "Bijvoorbeeld een verjaardag."
+      },
+      "widgetAskNote": {
+        "title": "Opmerking toestaan",
+        "hint": "Een vrij tekstveld voor de gast."
+      },
+      "widgetAskMarketing": {
+        "title": "Nieuwsbrief aanbieden",
+        "hint": "De gast kiest zelf; standaard uit."
+      },
+      "widgetFullerTimesHint": {
+        "title": "Drukke tijden aangeven",
+        "hint": "Laat zien welke tijden bijna vol zijn."
+      },
+      "widgetShowOffers": {
+        "title": "Aanbiedingen tonen",
+        "hint": "Gasten kiezen een aanbieding bij het boeken."
+      },
+      "preview": "Voorbeeld",
+      "previewTitle": "Reserveer een tafel",
+      "previewBook": "Reserveren",
+      "foot": "De boekingspagina gebruikt deze instellingen direct."
+    },
+    "hq": {
+      "title": "Standaarden van het hoofdkantoor",
+      "meta": "Elke vestiging volgt deze waarden tot ze een eigen waarde kiest.",
+      "foot": "Een vestiging met een eigen waarde houdt die.",
+      "offers": "Aanbiedingen van het hoofdkantoor",
+      "offersSub": "Gelden voor elke vestiging; een vestiging kan een aanbieding voor zichzelf uitzetten."
+    },
+    "offers": {
+      "title": "Aanbiedingen",
+      "count_one": "{{count}} aanbieding",
+      "count_other": "{{count}} aanbiedingen",
+      "add": "Aanbieding",
+      "empty": "Nog geen aanbiedingen.",
+      "name": "Naam",
+      "description": "Omschrijving",
+      "when": "Wanneer",
+      "booked": "Geboekt",
+      "here": "Hier aan",
+      "state": "Actief",
+      "hq": "Hoofdkantoor",
+      "archived": "Gearchiveerd",
+      "staffOnly": "Alleen balie",
+      "enabledHere": "{{name}} aan voor deze vestiging",
+      "everyDay": "Elke dag",
+      "allDay": "Hele dag",
+      "partyRange": "{{min}}–{{max}} personen",
+      "partyFrom": "vanaf {{min}} personen",
+      "introTitle": "Aanbiedingen",
+      "intro": "Een aanbieding is een speciaal aanbod, zoals een vroegboekmenu, dat gasten bij het boeken kiezen.",
+      "introServer": "De server controleert bij elke boeking of de aanbieding op die dag, die tijd en voor dat gezelschap geldt.",
+      "hqOffer": "Aanbieding van het hoofdkantoor",
+      "hqOn": "Staat aan voor deze vestiging. Het hoofdkantoor wijzigt de inhoud.",
+      "hqOff": "Staat uit voor deze vestiging.",
+      "edit": "Aanbieding wijzigen",
+      "new": "Nieuwe aanbieding",
+      "unnamed": "Nieuwe aanbieding",
+      "usage": "{{upcoming}} komend · {{total}} totaal geboekt",
+      "what": "Wat",
+      "whenTitle": "Wanneer",
+      "whenSub": "Zonder dagen geldt de aanbieding elke dag.",
+      "days": "Dagen",
+      "window": "Tijdvenster",
+      "windowHint": "Alleen voor aankomsten binnen dit venster.",
+      "from": "Van",
+      "to": "Tot",
+      "party": "Gezelschap",
+      "minParty": "Minimaal",
+      "maxParty": "Maximaal",
+      "period": "Periode",
+      "periodHint": "Leeg is altijd.",
+      "validFrom": "Geldig vanaf",
+      "validTo": "Geldig tot",
+      "active": "Actief",
+      "online": "Online boekbaar",
+      "onlineHint": "Uit: alleen via de balie.",
+      "archive": "Archiveren",
+      "archiveHint": "Niet meer te boeken; bestaande reserveringen houden haar.",
+      "bookedKeep": "Al geboekt: archiveren in plaats van verwijderen."
+    },
+    "phases": {
+      "title": "Reserveringsfases",
+      "count": "{{active}} van {{total}} actief",
+      "add": "Fase",
+      "phase": "Fase",
+      "meaning": "Betekenis",
+      "on": "Aan",
+      "order": "Volgorde",
+      "up": "{{name}} omhoog",
+      "down": "{{name}} omlaag",
+      "activeLabel": "{{name}} actief",
+      "introTitle": "Reserveringsfases",
+      "intro1": "Een fase zegt waar een reservering in de avond staat, zoals ‘Bevestiging gebeld’ of ‘Dessert’.",
+      "intro2": "Fases zijn labels: ze veranderen de boekings- of bezoekstatus niet.",
+      "edit": "Fase wijzigen",
+      "new": "Nieuwe fase",
+      "unnamed": "Nieuwe fase",
+      "name": "Naam",
+      "description": "Betekenis",
+      "icon": "Icoon",
+      "stage": "Moment",
+      "stageHint": "Voor aankomst of aan tafel.",
+      "inUse": "Actief",
+      "inUseHint": "Uit: niet meer te kiezen; bestaande reserveringen houden haar.",
+      "stages": {
+        "before": "Voor aankomst",
+        "seated": "Aan tafel"
+      },
+      "icons": {
+        "check": "Vinkje",
+        "help": "Vraag",
+        "phoneoff": "Niet bereikbaar",
+        "keypad": "Gebeld",
+        "halfclock": "Bijna tijd",
+        "star": "Ster",
+        "hourglass": "Zandloper",
+        "seatedic": "Geplaatst",
+        "bowl": "Voorgerecht",
+        "cloche": "Hoofdgerecht",
+        "icecream": "Dessert",
+        "receipt": "Rekening",
+        "money": "Betaald",
+        "droplet": "Drankjes"
+      }
+    },
+    "tags": {
+      "count": "{{active}} van {{total}} actief",
+      "used": "Gebruikt",
+      "on": "Aan",
+      "edit": "Kenmerk wijzigen",
+      "new": "Nieuw kenmerk",
+      "unnamed": "Nieuw kenmerk",
+      "name": "Naam",
+      "description": "Omschrijving",
+      "colour": "Kleur",
+      "inUse": "Actief",
+      "inUseHint": "Uit: niet meer te kiezen; bestaande gegevens houden het.",
+      "renameWarn_one": "De nieuwe naam wordt doorgevoerd op {{count}} plek.",
+      "renameWarn_other": "De nieuwe naam wordt doorgevoerd op {{count}} plekken.",
+      "renameNote": "Een kenmerk hernoemen past het overal in deze vestiging aan."
+    },
+    "gtags": {
+      "title": "Gastkenmerken",
+      "add": "Kenmerk",
+      "empty": "Nog geen gastkenmerken.",
+      "introTitle": "Gastkenmerken",
+      "intro": "Kenmerken van een gast, zoals ‘Vaste gast’ of ‘Allergie’. Ze gelden voor deze vestiging."
+    },
+    "rtags": {
+      "title": "Reserveringskenmerken",
+      "add": "Kenmerk",
+      "empty": "Nog geen reserveringskenmerken.",
+      "introTitle": "Reserveringskenmerken",
+      "intro": "Kenmerken van één reservering, zoals ‘Raamtafel’ of ‘Kinderstoel’."
+    },
+    "hours": {
+      "title": "Openingstijden",
+      "sub_one": "{{count}} dienst per week",
+      "sub_other": "{{count}} diensten per week",
+      "addException": "Uitzondering",
+      "closed": "Gesloten",
+      "addServiceOn": "Dienst toevoegen op {{day}}",
+      "exceptions": "Uitzonderingen",
+      "noExceptions": "Geen uitzonderingen.",
+      "kinds": {
+        "close": "Gesloten",
+        "amend": "Andere tijden"
+      },
+      "kind": "Soort",
+      "introTitle": "Openingstijden",
+      "intro": "Per weekdag de diensten waarin gasten aankomen. De eindtijd is de laatste aankomst.",
+      "archiveNote": "Diensten en uitzonderingen worden gearchiveerd, nooit verwijderd. Bestaande reserveringen blijven staan.",
+      "editService": "Dienst wijzigen",
+      "newService": "Nieuwe dienst",
+      "defaultName": "Diner",
+      "name": "Naam",
+      "weekday": "Weekdag",
+      "times": "Tijden",
+      "timesHint": "Eerste en laatste aankomst.",
+      "crossesMidnight": "Loopt over middernacht.",
+      "start": "Van",
+      "end": "Tot",
+      "active": "Actief",
+      "activeHint": "Uit: geen nieuwe boekingen in deze dienst.",
+      "archive": "Archiveren",
+      "archiveHint": "Verdwijnt uit de week; reserveringen blijven.",
+      "editException": "Uitzondering wijzigen",
+      "newException": "Nieuwe uitzondering",
+      "dates": "Datums",
+      "dateFrom": "Vanaf",
+      "dateTo": "Tot en met",
+      "channelOnline": "Geldt voor online boeken",
+      "channelCounter": "Geldt voor de balie",
+      "reason": "Reden (intern)",
+      "shifts": "Diensten",
+      "shiftsSub": "Per dienst: zoals altijd, gesloten of andere tijden.",
+      "shiftMode": "Wat geldt voor {{name}}",
+      "modes": {
+        "inherit": "Zoals altijd",
+        "closed": "Gesloten",
+        "override": "Andere tijden"
+      },
+      "archiveException": "Archiveren",
+      "archiveExceptionHint": "De uitzondering geldt niet meer."
+    },
+    "stay": {
+      "title": "Verblijfsduur",
+      "meta": "Hoe lang een tafel bezet is voor een reservering.",
+      "default": "Standaard verblijf",
+      "defaultHint": "Als er geen regel voor het gezelschap is.",
+      "turn": "Wisseltijd",
+      "turnHint": "Tijd om de tafel klaar te maken.",
+      "perParty": "Per gezelschap",
+      "perPartySub": "Een eigen verblijfsduur voor een gezelschap van deze grootte.",
+      "partySize": "Gezelschap",
+      "minutes": "Verblijf",
+      "removeRule_one": "Regel voor {{count}} gast verwijderen",
+      "removeRule_other": "Regel voor {{count}} gasten verwijderen",
+      "addRule": "Regel toevoegen"
+    },
+    "arrival": {
+      "title": "Aankomstbeheer",
+      "meta": "Spreid aankomsten zodat keuken en bediening het aankunnen.",
+      "slot": "Tijdvak",
+      "slotHint": "De stap tussen aankomsttijden.",
+      "pacing": "Maximum per tijdvak",
+      "pacingHint": "Zo veel gasten mogen per tijdvak aankomen.",
+      "maxPerSlot": "Gasten per tijdvak",
+      "windows": "Vensters",
+      "windowsSub": "Een eigen maximum voor een venster op één weekdag.",
+      "windowMax": "Maximum gasten",
+      "removeWindow": "Venster verwijderen",
+      "addWindow": "Venster toevoegen"
+    },
+    "rules": {
+      "title": "Reserveringsregels",
+      "meta": "De server past deze regels toe bij elke boeking.",
+      "serviceCap": "Maximum per dienst",
+      "serviceCapHint": "Zo veel gasten per dienst in totaal.",
+      "serviceCapValue": "Gasten per dienst",
+      "overbooking": "Overboeken toestaan",
+      "overbookingHint": "Medewerkers met dat recht kunnen een grens met reden overschrijden.",
+      "hold": "Vasthouden",
+      "holdHint": "Zo lang houdt een gast die aan het boeken is een tafel vast."
+    },
+    "zones": {
+      "title": "Tafels & zones",
+      "sub": "{{zones}} zones · {{tables}} tafels · {{seats}} plaatsen",
+      "addZone": "Zone",
+      "table": "Tafel",
+      "addTableIn": "Tafel toevoegen in {{zone}}",
+      "notOnline": "Niet online",
+      "introTitle": "Tafels & zones",
+      "intro": "Zones groeperen tafels, zoals ‘Terras’ of ‘Serre’. Per tafel leg je plaatsen en kenmerken vast.",
+      "archiveNote": "Een zone met tafels wordt gearchiveerd, niet verwijderd. Reserveringen blijven staan.",
+      "editZone": "Zone wijzigen",
+      "newZone": "Nieuwe zone",
+      "unnamed": "Nieuw",
+      "name": "Naam",
+      "online": "Online boekbaar",
+      "onlineHint": "Uit: alleen de balie plaatst hier.",
+      "editTable": "Tafel wijzigen",
+      "newTable": "Nieuwe tafel",
+      "label": "Tafelnummer",
+      "zone": "Zone",
+      "seats": "Plaatsen",
+      "seatsHint": "Kleinste en grootste gezelschap.",
+      "minParty": "Minimaal",
+      "tableOnline": "Tafel online boekbaar",
+      "excluded": "Niet automatisch toewijzen",
+      "excludedHint": "Alleen een medewerker kiest deze tafel.",
+      "attributesTitle": "Kenmerken",
+      "attributes": {
+        "window": "Raam",
+        "wheelchair": "Rolstoel",
+        "quiet": "Rustig"
+      }
+    }
   }
 }

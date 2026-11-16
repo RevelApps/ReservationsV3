@@ -10,8 +10,8 @@ import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 
 // Block B22a: settings follow the real permission matrix (DR-73 d 3). Floor
-// Staff and Read Only read the phase and attribute lists the reservation
-// screens show, but change no setting, offer, phase or attribute; Floor
+// Staff and Read Only read the phase, attribute and offer lists the
+// reservation screens show, but change no setting, offer, phase or attribute; Floor
 // Staff set a reservation's phase (reservation.service), Read Only cannot. A
 // Location Manager changes the location's settings but not HQ's. Every
 // change needs an Idempotency-Key and the CSRF token; the audit keeps no
@@ -83,24 +83,29 @@ const offer = {
 };
 
 describe('permissions', () => {
-  it.each(['floor', 'readOnly'] as const)('%s: reads phases and attributes, changes nothing (403)', async (who) => {
-    expect((await call(who, 'get', r.path('/phases'))).status).toBe(200);
-    expect((await call(who, 'get', r.path('/tags?kind=reservation'))).status).toBe(200);
-    for (const [method, path, body] of [
-      ['get', r.path('/settings'), undefined],
-      ['put', r.path('/settings'), {}],
-      ['get', r.path('/offers'), undefined],
-      ['post', r.path('/offers'), offer],
-      ['post', r.path('/phases'), { stage: 'before', icon: 'star', name: 'X', description: null, active: true }],
-      ['put', r.path('/phases/order'), { ids: [phaseId] }],
-      ['delete', r.path(`/phases/${phaseId}`), undefined],
-      ['post', r.path('/tags'), { kind: 'guest', name: 'X', colour: '#000000', description: null, active: true }],
-    ] as const) {
-      const res = await call(who, method, path, body);
-      expect(res.status, `${who} ${method} ${path}`).toBe(403);
-      expect(errorOf(res).code).toBe('FORBIDDEN');
-    }
-  });
+  it.each(['floor', 'readOnly'] as const)(
+    '%s: reads phases, attributes and offers, changes nothing (403)',
+    async (who) => {
+      expect((await call(who, 'get', r.path('/phases'))).status).toBe(200);
+      expect((await call(who, 'get', r.path('/tags?kind=reservation'))).status).toBe(200);
+      // The reservation editor offers the location's offers; HQ's list stays with settings.modify.
+      expect((await call(who, 'get', r.path('/offers'))).status).toBe(200);
+      expect([403, 404]).toContain((await call(who, 'get', org('/offers'))).status);
+      for (const [method, path, body] of [
+        ['get', r.path('/settings'), undefined],
+        ['put', r.path('/settings'), {}],
+        ['post', r.path('/offers'), offer],
+        ['post', r.path('/phases'), { stage: 'before', icon: 'star', name: 'X', description: null, active: true }],
+        ['put', r.path('/phases/order'), { ids: [phaseId] }],
+        ['delete', r.path(`/phases/${phaseId}`), undefined],
+        ['post', r.path('/tags'), { kind: 'guest', name: 'X', colour: '#000000', description: null, active: true }],
+      ] as const) {
+        const res = await call(who, method, path, body);
+        expect(res.status, `${who} ${method} ${path}`).toBe(403);
+        expect(errorOf(res).code).toBe('FORBIDDEN');
+      }
+    },
+  );
 
   it('Floor Staff set a phase; Read Only cannot', async () => {
     const denied = await call('readOnly', 'post', r.path(`/reservations/${booked.id}/phase`), {

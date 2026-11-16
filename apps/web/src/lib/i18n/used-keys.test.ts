@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { PERMISSION_KEYS } from '@guestit/contracts';
 import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import nl from './locales/nl.json';
@@ -40,6 +41,63 @@ const DYNAMIC = [
   'wait.priority.normal',
   'wait.priority.high',
   ...['seated', 'moved', 'lapsed', 'declined', 'expired', 'booked'].map((k) => `wait.outcome.${k}`),
+  // block B22a: settings screens, groups, days, kinds and catalogue values chosen at runtime
+  ...[
+    'general',
+    'hours',
+    'avail',
+    'zones',
+    'stay',
+    'arrival',
+    'rules',
+    'gtags',
+    'rtags',
+    'phases',
+    'offers',
+    'widget',
+    'hq',
+  ].map((k) => `settings.nav.${k}`),
+  ...['general', 'avail', 'stay', 'arrival', 'rules', 'widget', 'hq'].map((k) => `settings.sub.${k}`),
+  ...['restaurant', 'capacity', 'guest', 'communication', 'organisation'].map((k) => `settings.groups.${k}`),
+  ...['1', '2', '3', '4', '5', '6', '7'].flatMap((d) => [`settings.days.long.${d}`, `settings.days.short.${d}`]),
+  ...['gtags', 'rtags'].flatMap((k) =>
+    ['title', 'add', 'empty', 'intro', 'introTitle'].map((p) => `settings.${k}.${p}`),
+  ),
+  ...['OFFER', 'PHASE', 'TAG', 'ZONE', 'TABLE', 'COMBINATION'].map((k) => `settings.inUse.${k}_IN_USE`),
+  ...['leadMinutes', 'horizonDays', 'onlineMaxParty', 'cancelHours'].map((k) => `settings.avail.${k}.title`),
+  ...[
+    'widgetAskPhone',
+    'widgetAskOccasion',
+    'widgetAskNote',
+    'widgetAskMarketing',
+    'widgetFullerTimesHint',
+    'widgetShowOffers',
+  ].flatMap((k) => [`settings.widget.${k}.title`, `settings.widget.${k}.hint`]),
+  ...['classic', 'warm', 'modern', 'fresh'].map((k) => `settings.widget.styles.${k}`),
+  'settings.widget.headingsOptions.serif',
+  'settings.widget.headingsOptions.sans',
+  'settings.phases.stages.before',
+  'settings.phases.stages.seated',
+  ...[
+    'check',
+    'help',
+    'phoneoff',
+    'keypad',
+    'halfclock',
+    'star',
+    'hourglass',
+    'seatedic',
+    'bowl',
+    'cloche',
+    'icecream',
+    'receipt',
+    'money',
+    'droplet',
+  ].map((k) => `settings.phases.icons.${k}`),
+  'settings.hours.kinds.close',
+  'settings.hours.kinds.amend',
+  ...['inherit', 'closed', 'override'].map((k) => `settings.hours.modes.${k}`),
+  ...['window', 'wheelchair', 'quiet'].map((k) => `settings.zones.attributes.${k}`),
 ];
 
 function sources(dir: string): string[] {
@@ -59,7 +117,11 @@ const has = (file: unknown, key: string) => {
 describe('locale keys used by the code', () => {
   const used = new Map<string, string>();
   for (const path of sources(SRC)) {
-    for (const match of readFileSync(path, 'utf8').matchAll(KEY)) used.set(match[1]!, relative(SRC, path));
+    for (const match of readFileSync(path, 'utf8').matchAll(KEY)) {
+      // A permission key (such as settings.modify, block B22a) is not a locale key.
+      if ((PERMISSION_KEYS as readonly string[]).includes(match[1]!)) continue;
+      used.set(match[1]!, relative(SRC, path));
+    }
   }
   for (const key of DYNAMIC) used.set(key, '(dynamic)');
 

@@ -367,3 +367,78 @@
     font-size: 24px;
   }
 }
+
+/* Block B22a (register DR-70): the top bar fits a 390 px phone — the language
+   switch shows its codes and the location switch gives way. */
+.lang-short {
+  display: none;
+}
+@media (max-width: 520px) {
+  .topbar {
+    gap: 6px;
+  }
+  .topbar .spacer {
+    flex: 0 0 0;
+  }
+  .locswitch {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 6px;
+  }
+  .lang-full {
+    display: none;
+  }
+  .lang-short {
+    display: inline;
+  }
+}
+
+/* Block B22a: the settings menu (the prototype's second navigation level). */
+.gnav-back {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--nav-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  margin-bottom: 6px;
+  text-decoration: none;
+}
+.gnav-back:hover {
+  background: var(--nav-hover, var(--nav-2));
+  color: var(--nav-ink);
+}
+.gnav-back svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.gnav-grp {
+  padding: 15px 10px 6px;
+  font-size: var(--fs-cap);
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--nav-ink-2);
+  text-transform: uppercase;
+}
+.gnav.collapsed .gnav-back {
+  justify-content: center;
+  padding: 0;
+}
+.gnav.collapsed .gnav-back .lbl {
+  display: none;
+}
+.gnav.collapsed .gnav-grp {
+  text-align: center;
+  padding: 14px 0 6px;
+  letter-spacing: 0;
+}
+.gnav-foot .gnav-item[aria-current='page'] {
+  color: #fff;
+}
