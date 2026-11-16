@@ -4,7 +4,7 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
-**Last updated:** 2026-11-15 — phase 3: review #2 package (PR #22) and block B17 (PR #23) merged; block B18 (table assignment) built on `feature/B18-table-assignment`, waiting for the push and approval; GitHub Actions paused (DR-38).
+**Last updated:** 2026-11-16 — phase 3: block B18 merged (PR #24); block B22 started in three parts (DR-72), part B22a (settings and inheritance) in progress on `feature/B22a-settings`; GitHub Actions paused (DR-38).
 **Production code:** blocks B01 (platform skeleton), B02 (CI/CD, quality
 gates, observability baseline), B03 (database foundation), B04 (tenancy) and
 B05 (staff identity, PR #7), B06 (authorization, PR #8) and B07 (audit and
@@ -24,9 +24,9 @@ material only.
 | | |
 |---|---|
 | Phase | 3 — Guest flow (starts with block B17) |
-| Current block | B18 — Table assignment workflow, built and committed locally on `feature/B18-table-assignment` (from `main` at `d2e5306`; normal risk). Product owner decisions DR-71 (provisional and final, lock, card-grid floor overview, walk-in with a setting) |
-| Next action | Product owner: push `feature/B18-table-assignment`, open the pull request `[B18] Table assignment workflow` with the `ci:local` summary, confirm DR-71 interpretations 1–13 and sign off the B18 screenshots; then merge and name the next block |
-| Waiting for | DR-71 interpretations 1–13 (confirm, from B18); B18 screenshot sign-off; DR-70 (shell top bar at 390 px); guest-screens block to be handed over (DR-69); DR-67 (confirm, from B15); written approval before `IDEMPOTENCY_PURGE=on`; captcha provider (DR-67, before B37); DR-59 (confirm, from B11); DR-57 (confirm, from B10); DR-55 (confirm, from B09); DR-53 (confirm, from B08); GitHub Actions billing (DR-38; CI paused until `CI_ENABLED` is set); DR-51 (confirm, from B16); screenshot sign-off (DR-28); DR-49 (confirm, from B07); DR-45 and DR-47 (confirm, from B06); DR-09 (legal review before any retention deletion); DR-42 and DR-43 (confirm, from B05); DR-17 (second factor, open); DR-37 (before B27); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
+| Current block | B22a — Settings and configuration inheritance (part a of block B22, DR-72), in progress on `feature/B22a-settings` (from `main` at `a4b094d`; normal risk) |
+| Next action | Claude Code builds B22a: gap map of the prototype settings screens against the existing tables and routes, then contract, migration (settings, explicit override rows), routes, settings screens, DR-70 fix, tests and report |
+| Waiting for | DR-71 interpretations 1–13 (confirm, before B19); B18 screenshot sign-off; guest-screens block to be handed over (DR-69); DR-67 (confirm, from B15); written approval before `IDEMPOTENCY_PURGE=on`; captcha provider (DR-67, before B37); DR-59 (confirm, from B11); DR-57 (confirm, from B10); DR-55 (confirm, from B09); DR-53 (confirm, from B08); GitHub Actions billing (DR-38; CI paused until `CI_ENABLED` is set); DR-51 (confirm, from B16); screenshot sign-off (DR-28); DR-49 (confirm, from B07); DR-45 and DR-47 (confirm, from B06); DR-09 (legal review before any retention deletion); DR-42 and DR-43 (confirm, from B05); DR-17 (second factor, open); DR-37 (before B27); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
 
 ## Open inputs that block the start
 
@@ -47,7 +47,7 @@ block in the register and in `FINAL-HANDOVER.md` § 11.
 | 0 | — | Phase 0 plan approved | Approved 2026-11-12 |
 | 1 | B01, B02, B03, B04, B05, B06, B07, B16 | Human review #1 | Complete; review #1 approved 2026-11-13 |
 | 2 | B08, B09, B10, B11, B12, B13, B14, B15 | Human review #2 | Complete; review #2 APPROVED 2026-11-15 |
-| 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | In progress (B17 merged; B18 built, awaiting approval) |
+| 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | In progress (B17 and B18 merged; B22 in three parts, B22a in progress) |
 | 4 | B19, B20, B21, B30, B31, B32, B33 | — | Not started |
 | 5 | B34, B35, B36, B23, B24, B25 | Human review #4 | Not started |
 | 6 | B26 | Human review #5, launch | Not started |
@@ -76,8 +76,8 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 | B14 | Availability | Merged | #19 | merged by the product owner; DR-66 confirmed | |
 | B15 | Reservation API incl. public booking API | Merged | #20 | `npm run verify` passes (19 migrations, 44 tables scope-checked; unit: web 64, api 214, backend 41, observability 18, contracts 13, worker 1; script tests green); `npm run test:all` 9 passed, 0 failed, 0 not applicable — integration 282, contract 25, concurrency 16 (last seat over HTTP: one 201, the rest 409 `CAPACITY_CHANGED`; the same key twice at once makes one reservation), security 115 (captcha only after a burst, 429 with Retry-After, token guessing limited, manage token never logged), tenant-isolation 52, migration 5, performance 11 (POST /reservations p95 16.2 ms over 60 staff and public bookings in a 150-table restaurant, budget 400), e2e 10 (2 screenshot tests skipped, as before) | committed locally on `feature/B15-reservation-api`; DR-64 and DR-66 resolved; DR-67 to confirm; `idempotency.purge` deletes data only with `IDEMPOTENCY_PURGE=on` (off by default); `public_request` is a new unscoped table; then human review #2 |
 | B17 | Reservation workflow (staff UI) | Merged | #23 | `npm run verify` passes (20 migrations; web unit and component 98); integration 308, security 115, tenant-isolation 54, concurrency 16, contract 27, migration 5, performance 11, e2e 23 (+4 screenshot runs on request) passed; day view with 1,000 reservations on screen ~70 ms after the data, editor ~50 ms after a click | screenshot sign-off; DR-68 to confirm; DR-69 and DR-70 open |
-| B18 | Table assignment workflow | In review | | `npm run verify` passes (21 migrations; web unit and component 121); integration 326, security 119, tenant-isolation 56, concurrency 20, contract 28, migration 5, performance 13, e2e 29 (+6 screenshot runs on request) passed; work list p95 67.6 ms (budget 800), one assignment p95 58.7 ms (budget 300) | push and pull request; DR-71 to confirm; screenshot sign-off |
-| B22 | HQ, settings, notifications | Not started | | | DR-06 for staging |
+| B18 | Table assignment workflow | Merged | #24 | `npm run verify` passes (21 migrations; web unit and component 121); integration 326, security 119, tenant-isolation 56, concurrency 20, contract 28, migration 5, performance 13, e2e 29 (+6 screenshot runs on request) passed; work list p95 67.6 ms (budget 800), one assignment p95 58.7 ms (budget 300) | push and pull request; DR-71 to confirm; screenshot sign-off |
+| B22 | HQ, settings, notifications | In progress | | | three parts (DR-72): B22a settings and inheritance (in progress), B22b notifications, B22c HQ; DR-06 for staging |
 | B37 | Public booking pages | Not started | | | DR-05 for the domain |
 | B29 | Reservation types (FEAT-003) | Not started | | | |
 | B27 | Guestit Admin console | Not started | | | DR-17 |
