@@ -65,8 +65,12 @@ and missing immediate pre-launch rechecks. Its corrections (SETUP-109–112)
 pass all 110 Python script tests, including 48 launcher tests. They remain
 IMPLEMENTED_PENDING_REVIEW by Claude. The helper is unchanged. npm verify,
 database/browser checks and actual laptop execution were NOT RUN by Codex;
-this checkout has no node_modules. Documentation checks are recorded with
-the ensuing review. Control remains MIGRATION_PENDING with trial readiness
+this checkout has no node_modules. Documentation validation: 73 PASS,
+0 FAIL, 1 SKIP (pyflakes absent). The correction commit is
+`10c5d7f539e5dedc85140be7cc5ff013c1aa82d7`; see the
+[Codex review](collaboration/reviews/CODEX_2026-11-16_15-31-15_+0100.md) and
+[English next prompt](collaboration/reviews/CLAUDE_NEXT_2026-11-16.txt).
+Control remains MIGRATION_PENDING with trial readiness
 PENDING_LAUNCHER_AND_LAPTOP. Claude must independently review the corrections,
 then install/re-pin the accepted launcher and publish refreshed laptop
 evidence. The owner says the laptop has not yet been connected to power.

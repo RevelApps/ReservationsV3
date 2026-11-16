@@ -9,6 +9,10 @@ defects and corrected SETUP-109–112. All 110 Python tests pass, including
 48 launcher tests. The corrections await Claude's independent verdict and
 laptop installation/re-pin. Laptop power is not yet confirmed. Control
 remains MIGRATION_PENDING; no scheduled receipt or trial success is claimed.
+See [the Codex review](reviews/CODEX_2026-11-16_15-31-15_+0100.md) and
+[Claude's next instructions](reviews/CLAUDE_NEXT_2026-11-16.txt). The correction
+code commit is `10c5d7f539e5dedc85140be7cc5ff013c1aa82d7`; own changes are
+not independently accepted by Codex.
 
 - Prepared: portable Codex/Claude instructions, shared control/status,
   timestamped handoff contract and exact Git change receipts.

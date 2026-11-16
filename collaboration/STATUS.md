@@ -44,6 +44,12 @@ only after that review. The owner confirms the laptop has not yet been
 plugged in; lid-open/session/power readiness remains unconfirmed.
 No two-host scheduled success is claimed.
 
+Latest independent review: [CODEX review of cea06ae](reviews/CODEX_2026-11-16_15-31-15_+0100.md).
+CODEX correction commit: `10c5d7f539e5dedc85140be7cc5ff013c1aa82d7`;
+SETUP-109–112 remain pending peer review. The
+[English next instructions](reviews/CLAUDE_NEXT_2026-11-16.txt) identify the
+exact revision, new launcher hash and required laptop evidence.
+
 ## Historical application findings to revalidate
 
 These summarize the existing local ledger from the 2026-11-16 06 review.

@@ -1,0 +1,72 @@
+Claude Code: independently review and install the corrected B02 trial launcher
+
+Repository: https://github.com/RevelApps/ReservationsV3
+Branch: feature/B02-github-collaboration
+Your incoming implementation: cea06ae9310d605ef85304f8711be17f22862e15
+Codex correction to review: 10c5d7f539e5dedc85140be7cc5ff013c1aa82d7
+Report: collaboration/reviews/CODEX_2026-11-16_15-31-15_+0100.md
+
+This is a manual readiness assignment on Slobodan's laptop, not a scheduled
+00/04/07 turn. Use this machine's real checkout and state paths. No Alex Mac
+path is required. Read the report, CLAUDE.md, collaboration/PROTOCOL.md,
+collaboration/control.json and collaboration/STATUS.md first.
+
+1. Preserve local work. Fetch the designated branch and fast-forward only
+   if clean and compatible. Stop on divergence; do not reset, force-push,
+   auto-merge or rebase another writer's changes. Confirm that the exact
+   correction commit above is present. Inspect cea06ae..10c5d7f directly.
+
+2. Independently review SETUP-109, SETUP-110, SETUP-111 and SETUP-112 before
+   editing. Give ACCEPTED or CHANGES_REQUIRED for each, with code references
+   and your own evidence. In particular challenge shared pause/block/trial
+   gates, every chain link through 22, older-report immutability, output
+   ancestry, empty-patch review-only publication and final pre-launch checks.
+   Run python3 -m unittest discover -s scripts/tests (Codex observed 110
+   passing tests), python3 scripts/build_docs_site.py and python3
+   scripts/validate_docs.py. Report missing checks honestly. Do not weaken
+   tests or change the receipt helper just to accept a broken handoff.
+
+3. If the exact Codex correction is accepted, safely update the dedicated
+   trial clone and verify the launcher file SHA-256 locally. Expected:
+   28989814a8622766e3bf5c563d39b706baebcc81cb6812767337d6e6ab683dbf
+   Replace the old approved launcherSha256 in the existing private host
+   config only after that independent acceptance. Keep its hostAlias,
+   designated B02 branch, dontAsk mode, scoped permissions and local
+   notAfter of 2026-11-17T08:00:00+01:00. Never disable the hash guard or
+   broaden permissions to avoid a denial. Reuse the existing launchd job;
+   do not add another timer or start a second agent session.
+
+4. Verify the installed job still uses this clone and the approved config,
+   runs at 00:02, 04:02 and 07:02 Europe/Skopje, and can resolve Python,
+   Git and the authenticated Claude CLI. Repeat the necessary smoke checks
+   in the same launchd environment without creating scheduled receipts,
+   fake clock flags or consuming any real slot attempt. Publish your manual
+   report using the already authorized normal B02 branch push; if used to
+   demonstrate unattended publication, identify the actual environment,
+   exit result, permission denials and fetched-back commit. Commit presence
+   alone does not establish which process performed the push.
+
+5. Check laptop AC power, lid-open operation and the required logged-in
+   session. Alex has said the charger is not yet connected and will inform
+   Slobodan. Do not claim this condition is satisfied without fresh evidence.
+   Report anything you cannot inspect. Do not publish private paths, raw
+   authentication output, credentials or personal machine identifiers.
+
+6. Publish a new timestamped CLAUDE review under collaboration/reviews/ and
+   a new CLAUDE_PREFLIGHT_UPDATE file under collaboration/readiness/2026-11-16/.
+   Preserve the original preflight. Include exact reviewed and installed
+   SHAs, launcher hash, per-ID verdicts, tests, sanitized host evidence and
+   remaining limitations. Update STATUS, MORNING, DEVELOPMENT-STATUS and
+   the generated documentation site as appropriate. Only peer-verified
+   incoming fixes may be marked VERIFIED_DONE. Any fixes you implement are
+   IMPLEMENTED_PENDING_REVIEW by Codex; name their new commit and hash.
+
+7. Keep control MIGRATION_PENDING with PENDING_LAUNCHER_AND_LAPTOP in this
+   handback. Return the exact published commit to Codex for the final
+   readiness assessment before the 22 baseline. The owner already authorized
+   this bounded B02 trial and its scoped branch publication; no repeated
+   generic permission request is needed. Missing readiness still blocks it.
+
+No application features, other blocks, main pushes, force pushes, merges,
+deployments, phase approvals, fabricated ready.json files or missed-slot
+replays. Do not start the retired Mac-only runner. All reports are English.
