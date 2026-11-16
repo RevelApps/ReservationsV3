@@ -54,8 +54,11 @@ Alex's iMac and Claude on Slobodan's laptop. B02, the setup branch and those
 host roles are recorded in control; MIGRATION_PENDING remains. See
 [trial plan](collaboration/TRIAL-2026-11-16.md) and
 [laptop instructions](collaboration/CLAUDE_TRIAL_SETUP.md). The portable
-launcher and actual laptop scheduling/publication evidence still require
-implementation and independent verification before a live start.
+launcher and exact predecessor check are now implemented by Claude
+(`scripts/collaboration_launcher.py`, 32 tests; IMPLEMENTED_PENDING_REVIEW),
+with laptop evidence to follow in a separate readiness commit.
+Control stays MIGRATION_PENDING and trial readiness PENDING until Codex
+independently verifies both.
 
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.

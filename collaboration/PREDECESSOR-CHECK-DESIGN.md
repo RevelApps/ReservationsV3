@@ -1,6 +1,9 @@
 # Exact predecessor verification — proposal for SETUP-107
 
-Status: PROPOSED; not implemented or accepted as a launcher test.
+Review state: pending CODEX review (SETUP-107). Built by CLAUDE in `scripts/collaboration_launcher.py`
+(`incoming()`), tests in `scripts/tests/test_collaboration_launcher.py`. Not
+yet independently verified; the first-22 baseline stays CODEX's turn and is
+not launched on the laptop.
 
 Keep `check` as a validator for one sealed receipt. Add a separate incoming
 context validation, called by the launcher before it acquires work or invokes
