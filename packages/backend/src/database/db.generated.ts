@@ -783,6 +783,18 @@ export interface StayPartyRule {
   party_size: number;
 }
 
+export interface SupportAccessGrant {
+  created_at: Generated<Timestamp>;
+  expires_at: Timestamp;
+  granted_at: Timestamp;
+  id: Generated<string>;
+  organisation_id: string;
+  reason: string;
+  revoked_at: Timestamp | null;
+  revoked_by: string | null;
+  user_id: string;
+}
+
 export interface TableAssignment {
   active: Generated<boolean>;
   combination_id: string | null;
@@ -986,6 +998,7 @@ export interface DB {
   staff_pin: StaffPin;
   stay_custom_rule: StayCustomRule;
   stay_party_rule: StayPartyRule;
+  support_access_grant: SupportAccessGrant;
   table_assignment: TableAssignment;
   table_block: TableBlock;
   table_combination: TableCombination;

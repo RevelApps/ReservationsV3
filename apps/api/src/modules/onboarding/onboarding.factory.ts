@@ -9,7 +9,7 @@ import {
   type DuplicateSignalSource,
   NameAndTownSource,
   PendingExternalRecordSource,
-  PendingOwnerEmailSource,
+  OwnerEmailSource,
 } from './duplicate-detection';
 import { OnboardingService } from './onboarding.service';
 
@@ -26,7 +26,7 @@ export function onboardingWithoutNest(
   return new OnboardingService(
     db,
     new LocationRepository(db, audit, clock),
-    options.sources ?? [new NameAndTownSource(), new PendingOwnerEmailSource(), new PendingExternalRecordSource()],
+    options.sources ?? [new NameAndTownSource(), new OwnerEmailSource(), new PendingExternalRecordSource()],
     new MembershipWriter(audit, new EmailOutbox(options.jobs)),
     clock,
     audit,

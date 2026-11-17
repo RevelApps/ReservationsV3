@@ -40,6 +40,12 @@ export interface PermissionRuleOptions {
    * first (ScopeResolver) and authorized like a path scope; unknown = 404.
    */
   scopeFrom?: ScopeSource;
+  /**
+   * A Guestit route without a tenant in the path (block B27a: the admin
+   * console): only a platform grant counts — none at all is 404, one without
+   * the permission 403.
+   */
+  platform?: boolean;
 }
 
 /** Records whose scope the guard can look up by id (authorization before lookup). */
@@ -141,6 +147,11 @@ export abstract class PermissionChecker {
   async reach(userId: string, permission: Permission, organisationId: string): Promise<ReachDecision> {
     const decision = await this.decide(userId, permission, { organisationId });
     return decision === 'granted' ? { decision, reach: 'all' } : { decision };
+  }
+
+  /** For platform routes (block B27a). The default refuses: only the database checker knows platform grants. */
+  decidePlatform(_userId: string, _permission: Permission): Promise<AccessDecision> {
+    return Promise.resolve('out_of_scope');
   }
 }
 

@@ -178,6 +178,43 @@
                   "additionalProperties": false
                 }
               },
+              "duplicates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "organisationId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "town": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "signal": {
+                      "type": "string",
+                      "enum": [
+                        "name_and_town",
+                        "owner_email",
+                        "external_record"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "organisationId",
+                    "name",
+                    "town",
+                    "signal"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "correlationId": {
                 "type": "string"
               }
@@ -1291,7 +1328,10 @@
                       "integration.manage",
                       "organisation.create",
                       "external_link.verify",
-                      "trial.convert"
+                      "trial.convert",
+                      "organisation.read",
+                      "support.access",
+                      "support.manage"
                     ]
                   }
                 }
@@ -1560,7 +1600,10 @@
                 "integration.manage",
                 "organisation.create",
                 "external_link.verify",
-                "trial.convert"
+                "trial.convert",
+                "organisation.read",
+                "support.access",
+                "support.manage"
               ]
             }
           }

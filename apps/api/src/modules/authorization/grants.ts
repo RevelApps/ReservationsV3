@@ -130,6 +130,16 @@ export function reachFrom(grants: readonly Grant[], permission: Permission, orga
   return locations.length > 0 ? { decision: 'granted', reach: locations } : { decision: 'forbidden' };
 }
 
+/**
+ * A platform route (block B27a): only grants without an organisation count —
+ * a platform membership; a support grant for one organisation does not.
+ */
+export function decidePlatformFrom(grants: readonly Grant[], permission: Permission): AccessDecision {
+  const platform = grants.filter(isPlatform);
+  if (platform.length === 0) return 'out_of_scope';
+  return platform.some((grant) => grant.permissions.has(permission)) ? 'granted' : 'forbidden';
+}
+
 /** Every permission the user holds at a target (the role ceiling, register DR-46). */
 export function permissionsAt(grants: readonly Grant[], target: ScopeTarget): Set<Permission> {
   return new Set(covering(grants, target).flatMap((grant) => [...grant.permissions]));

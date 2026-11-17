@@ -61,6 +61,9 @@ describe('route scan (blocks B04–B16)', () => {
       'DELETE /orgs/:orgId/locations/:locationId/zones/:zoneId',
       'DELETE /orgs/:orgId/notification-templates/:key/:locale',
       'DELETE /orgs/:orgId/offers/:offerId',
+      'GET /admin/organisations',
+      'GET /admin/support-access',
+      'GET /admin/support-access/mine',
       'GET /auth/devices/:deviceId/staff',
       'GET /auth/sessions',
       'GET /health',
@@ -107,6 +110,10 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/availability/month',
       'PATCH /orgs/:orgId/locations/:locationId/reservations/:reservationId',
       'PATCH /orgs/:orgId/locations/:locationId/waitlist/:entryId',
+      'POST /admin/organisations',
+      'POST /admin/support-access',
+      'POST /admin/support-access/:supportAccessId/end',
+      'POST /admin/support-access/:supportAccessId/revoke',
       'POST /auth/devices',
       'POST /auth/email/verify',
       'POST /auth/invitations/accept',
@@ -228,13 +235,28 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('every permission-protected route is scoped by /orgs/:orgId or names a record whose scope is looked up', async () => {
+  it('every permission-protected route is scoped by /orgs/:orgId, names a record whose scope is looked up, or is a console route', async () => {
     const protectedRoutes = (await routes()).filter((r) => r.rule?.kind === 'permission');
     expect(protectedRoutes.length).toBeGreaterThan(0);
     for (const r of protectedRoutes) {
       const rule = r.rule as Extract<AccessRule, { kind: 'permission' }>;
       if (rule.scopeFrom === 'membership') expect(r.route, r.route).toMatch(/\/:membershipId$/);
+      else if (rule.platform) expect(r.route, r.route).toMatch(/^[A-Z]+ \/admin\//);
       else expect(r.route, r.route).toMatch(/^[A-Z]+ \/orgs\/:orgId(\/|$)/);
+    }
+  });
+
+  it('console routes (block B27a) are platform routes under /admin; every write demands a step-up', async () => {
+    const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
+    expect(admin.length).toBe(7);
+    for (const r of admin) {
+      expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
+      if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
+    }
+    for (const r of (await routes()).filter(
+      (x) => x.rule?.kind === 'permission' && 'platform' in x.rule && x.rule.platform,
+    )) {
+      expect(r.route, r.route).toMatch(/^[A-Z]+ \/admin\//);
     }
   });
 

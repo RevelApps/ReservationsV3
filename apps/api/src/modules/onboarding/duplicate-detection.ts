@@ -10,7 +10,8 @@ import type { CreateOrganisationCommand } from './create-organisation.command';
  * behind one port, so blocks that own the data plug in their lookup without
  * touching the service (register DR-37):
  * - name and town: here, against the database (block B04);
- * - owner email: needs users and memberships (blocks B05/B06) — until then no match;
+ * - owner email: a live or invited membership with the same address in any
+ *   organisation (block B27a; register DR-79 interpretation 5);
  * - external record: needs the external link (block B34) — until then no match.
  */
 export type DuplicateSignal = 'name_and_town' | 'owner_email' | 'external_record';
@@ -43,12 +44,15 @@ export class NameAndTownSource extends DuplicateSignalSource {
   }
 }
 
-/** Until blocks B05/B06 there are no users or memberships to compare with. */
+/** The owner's address is already a member, or invited, somewhere (block B27a; ids only, across tenants). */
 @Injectable()
-export class PendingOwnerEmailSource extends DuplicateSignalSource {
+export class OwnerEmailSource extends DuplicateSignalSource {
   readonly signal = 'owner_email' as const;
-  find(): Promise<string[]> {
-    return Promise.resolve([]);
+
+  async find(trx: Transaction<DB>, command: CreateOrganisationCommand): Promise<string[]> {
+    const { rows } = await sql<{ organisation_id: string }>`
+      SELECT organisation_id FROM app_find_organisations_by_member_email(${command.ownerEmail})`.execute(trx);
+    return rows.map((row) => row.organisation_id);
   }
 }
 
@@ -80,7 +84,7 @@ export async function detectDuplicates(
   return matches;
 }
 
-/** Thrown instead of creating a second organisation; the caller offers an invitation or a link. */
+/** Thrown instead of creating a second organisation unless a Guestit Admin gives a reason (DR-79 a). */
 export class PossibleDuplicateOrganisationError extends Error {
   readonly code = 'ORGANISATION_POSSIBLE_DUPLICATE';
   constructor(readonly matches: DuplicateMatch[]) {

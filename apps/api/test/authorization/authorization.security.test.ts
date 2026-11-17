@@ -9,6 +9,7 @@ import {
   documentedMatrix,
   grant,
   grantPlatform,
+  grantSupportAccess,
   idempotency,
   probeController,
   type RoleKey,
@@ -111,32 +112,70 @@ describe('the matrix per role, enforced by the server (matrix tests)', () => {
     });
   }
 
-  for (const role of ['support', 'platform_admin'] as const) {
-    it(`${role}: the documented permissions in any organisation (platform scope)`, async () => {
-      const user = await createStaff(app);
-      await grantPlatform(owner, user.id, role, {
-        grantedAt: new Date(clock.now().getTime() - 60 * MINUTE),
-        ...(role === 'support' ? { expiresAt: new Date(clock.now().getTime() + 7 * 60 * MINUTE) } : {}),
-      });
-      const browser = await signIn(app, user.email);
-      for (const permission of PERMISSION_KEYS) {
-        const expected = matrix.get(role)!.get(permission) === 'denied' ? 403 : 200;
-        expect(
-          (await browser.send('get', probe(orgB, orgB.locationId, permission))).status,
-          `${role} ${permission}`,
-        ).toBe(expected);
-      }
-    });
-  }
+  it('platform_admin: the documented permissions in any organisation (platform scope)', async () => {
+    const user = await createStaff(app);
+    await grantPlatform(owner, user.id, 'platform_admin', { grantedAt: new Date(clock.now().getTime() - 60 * MINUTE) });
+    const browser = await signIn(app, user.email);
+    for (const permission of PERMISSION_KEYS) {
+      const expected = matrix.get('platform_admin')!.get(permission) === 'denied' ? 403 : 200;
+      expect(
+        (await browser.send('get', probe(orgB, orgB.locationId, permission))).status,
+        `platform_admin ${permission}`,
+      ).toBe(expected);
+    }
+  });
 
-  it('a support grant ends at its expiry', async () => {
+  // Block B27a (register DR-79 b): support holds only the console permissions everywhere;
+  // the rest of its documented permissions apply to an organisation with live support access.
+  const CONSOLE = new Set<string>(['organisation.read', 'support.access']);
+
+  it('support without support access: only the console permissions', async () => {
+    const user = await createStaff(app);
+    await grantPlatform(owner, user.id, 'support', { grantedAt: new Date(clock.now().getTime() - 60 * MINUTE) });
+    const browser = await signIn(app, user.email);
+    for (const permission of PERMISSION_KEYS) {
+      expect(
+        (await browser.send('get', probe(orgB, orgB.locationId, permission))).status,
+        `support ${permission}`,
+      ).toBe(CONSOLE.has(permission) ? 200 : 403);
+    }
+  });
+
+  it('support with support access: the documented permissions in that organisation only', async () => {
+    const user = await createStaff(app);
+    await grantPlatform(owner, user.id, 'support', { grantedAt: new Date(clock.now().getTime() - 60 * MINUTE) });
+    await grantSupportAccess(owner, user.id, orgB.organisationId, {
+      grantedAt: new Date(clock.now().getTime() - MINUTE),
+      expiresAt: new Date(clock.now().getTime() + 7 * 60 * MINUTE),
+    });
+    const browser = await signIn(app, user.email);
+    for (const permission of PERMISSION_KEYS) {
+      const expected = matrix.get('support')!.get(permission) === 'denied' ? 403 : 200;
+      expect(
+        (await browser.send('get', probe(orgB, orgB.locationId, permission))).status,
+        `support ${permission} (with access)`,
+      ).toBe(expected);
+      expect(
+        (await browser.send('get', probe(orgA, orgA.locationId, permission))).status,
+        `support ${permission} (other organisation)`,
+      ).toBe(CONSOLE.has(permission) ? 200 : 403);
+    }
+  });
+
+  it('support access ends at its expiry; the platform membership ends everything', async () => {
     const user = await createStaff(app);
     await grantPlatform(owner, user.id, 'support', {
+      grantedAt: clock.now(),
+      expiresAt: new Date(clock.now().getTime() + 120 * MINUTE),
+    });
+    await grantSupportAccess(owner, user.id, orgB.organisationId, {
       grantedAt: clock.now(),
       expiresAt: new Date(clock.now().getTime() + 60 * MINUTE),
     });
     const browser = await signIn(app, user.email);
     expect((await browser.send('get', probe(orgB, orgB.locationId, 'reservation.read'))).status).toBe(200);
+    clock.advance(60 * MINUTE);
+    expect((await browser.send('get', probe(orgB, orgB.locationId, 'reservation.read'))).status).toBe(403);
     clock.advance(60 * MINUTE);
     expect((await browser.send('get', probe(orgB, orgB.locationId, 'reservation.read'))).status).toBe(404);
   });

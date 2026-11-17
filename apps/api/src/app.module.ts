@@ -22,6 +22,7 @@ import { AssignmentWorkflowModule } from './modules/assignment-workflow/assignme
 import { SettingsModule } from './modules/settings/settings.module';
 import { HqModule } from './modules/hq/hq.module';
 import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
+import { AdminModule } from './modules/admin/admin.module';
 import { ServicesModule } from './modules/services/services.module';
 
 @Module({
@@ -50,6 +51,7 @@ import { ServicesModule } from './modules/services/services.module';
     SettingsModule,
     HqModule,
     ReservationTypesModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

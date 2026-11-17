@@ -7,7 +7,6 @@ import {
   type DuplicateSignal,
   type DuplicateSignalSource,
   PendingExternalRecordSource,
-  PendingOwnerEmailSource,
   PossibleDuplicateOrganisationError,
 } from './duplicate-detection';
 
@@ -76,8 +75,7 @@ describe('detectDuplicates (block B04)', () => {
     expect(seen).toEqual(['name_and_town:De Haven', 'owner_email:De Haven', 'external_record:De Haven']);
   });
 
-  it('the pending sources match nothing until their blocks plug in a lookup (B05/B06, B34)', async () => {
-    expect(await new PendingOwnerEmailSource().find()).toEqual([]);
+  it('the external-record source matches nothing until block B34 plugs in a lookup (owner email: B27a)', async () => {
     expect(await new PendingExternalRecordSource().find()).toEqual([]);
   });
 
