@@ -1,6 +1,6 @@
 # Developer morning checklist
 
-## Current cycle: 2026-11-16 — initial 22 turn
+## Current cycle: 2026-11-16 — 02 assessment
 
 Readiness is accepted for this bounded B02 trial only, ending 17 November
 at 08:00 Europe/Skopje. The recorded state remains MIGRATION_PENDING with
@@ -8,9 +8,9 @@ trial readiness READY. The whole night has not yet run.
 
 | Slot | Actual evidence / current state |
 |---|---|
-| 22 CODEX | Actual start 22:01:51; incoming 0a35ade reviewed. Code cdfb8f15de96161f0d0d9ea2018dacbd277b2717 sealed; report and receipt accompany this handoff commit. Remote check is required before use. |
-| 00 CLAUDE | Started by the laptop launcher; first session command at 00:02:16. Validated the 22 receipt, accepted SETUP-113/114 (VERIFIED_DONE), reran 113 tests OK and docs 73/0/1. Code 3b6771a (DEVELOPMENT-STATUS only, SETUP-115 pending Codex). Red-before rerun of the old validator NOT RUN (permission refused). Published only if the remote 00 receipt check passes — see [00 report](handoffs/2026-11-16/00-CLAUDE/CLAUDE_2026-11-17_00-04-11_+0100.md). |
-| 02 CODEX | Not yet due; requires the same-cycle completed 00 handoff. |
+| 22 CODEX | Actual start 22:01:51; incoming 0a35ade reviewed. Code cdfb8f15de96161f0d0d9ea2018dacbd277b2717; published f0ef1bce9e11d45e3acb8133909aca11e105c68e. Remote receipt was verified at 22 and its immutable place in the chain rechecked at 02. |
+| 00 CLAUDE | Reports laptop launcher start and first command at 00:02:16. Accepted SETUP-113/114; reported 113 tests OK and docs 73/0/1. Code 3b6771a982d5e2207d7a517eb2313b51e3484a43 (DEVELOPMENT-STATUS only); publication d9cd5d2d9b1b8bb6fddb7c1b22a8a67ffc6ea2ea fetched and independently validated by CODEX at 02. SETUP-115 now VERIFIED_DONE. Claude's old-validator rerun was NOT RUN (reported permission refusal). See [00 report](handoffs/2026-11-16/00-CLAUDE/CLAUDE_2026-11-17_00-04-11_+0100.md). |
+| 02 CODEX | Actual first clock check 02:01:23; exclusive local attempt and lock held. Exact 22 → 00 chain validated; SETUP-115 accepted. Found and corrected SETUP-116 after an empty review patch failed docs hygiene. Code 5e779bc89a6574085ddec83038e5e6ecd7f08d1b awaits CLAUDE review. Final suite: 117 tests pass (51.400 s), docs 73/0/1. The [02 report](handoffs/2026-11-16/02-CODEX/CODEX_2026-11-17_02-07-18_+0100.md) and receipt require a successful remote check before use. |
 | 04 CLAUDE | Not yet due; requires the same-cycle completed 02 handoff. |
 | 06 CODEX | Not yet due; requires the same-cycle completed 04 handoff. |
 | 07 CLAUDE | Not yet due; one readiness check for 06, with no retry if missing. |
@@ -18,15 +18,27 @@ trial readiness READY. The whole night has not yet run.
 - Independently accepted: SETUP-109–112 by CLAUDE in 0a35ade, exact code
   10c5d7f. Codex confirmed source equality and reran 110 incoming tests.
   SETUP-107's code-level chain verification is closed on that reciprocal evidence.
-- New work awaiting peer review: SETUP-113 aligns entry/host instructions;
-  SETUP-114 corrects docs checks affected by private runtime files. Both are
-  CODEX changes at cdfb8f1 and must be reviewed by CLAUDE.
-- Final checks: 113 Python tests pass (45.998 seconds); docs validation
-  73 PASS, 0 FAIL, 1 SKIP (pyflakes absent). npm, DB and browser checks NOT RUN.
+- Independently accepted at 00: SETUP-113 (entry/host instructions) and
+  SETUP-114 (private runtime exclusions), CODEX code cdfb8f1, verifier CLAUDE.
+  At 02 CODEX accepts CLAUDE's SETUP-115 documentation at 3b6771a.
+- Pending peer review: SETUP-116, CODEX code 5e779bc. A valid empty review patch
+  failed document hygiene; the validator now permits this narrow receipted case
+  while rejecting malformed/mismatched/absent receipts and other empty files.
+  Four regression tests added. Launcher/helper, pin, controls and expiry unchanged.
+- Latest checks: incoming 113 Python tests pass (46.170 seconds); corrected
+  suite 117 pass (51.400 seconds); docs validation 73 PASS, 0 FAIL, 1 SKIP
+  (pyflakes absent), with a real held runtime lock. The new focused pre-fix run
+  failed exactly its valid-empty-patch test once temporary draft links were removed.
+  npm, DB and browser checks NOT RUN. No application implementation or self-approval.
 - Host evidence: CLAUDE reported AC power, open lid, login, installed pin and
   same launchd schedule at 18:05. Codex accepts this published evidence for
-  the trial without claiming live remote observation. Actual scheduled
-  laptop publication remains pending; inspect the real 00 handoff next.
+  the trial without claiming live remote observation. The actual 00 Git
+  publication is now verified; its scheduled-process origin is reported by
+  Claude. No inference is made about current laptop power or later slots.
+- Observations O-3/O-4 are deferred to any validated next configuration:
+  non-default in-repository private state needs explicit privacy/docs handling;
+  trial-specific host instructions must be reviewed after expiry. Neither is
+  a current failure or authority to extend past 08:00.
 - Developer: review the actual diff and pending findings before any merge.
   No application features, old nightly fixes, deployments or phase approvals
   were included. Distinguish an incomplete older chain from an absent
@@ -35,6 +47,9 @@ trial readiness READY. The whole night has not yet run.
 [22 review and next prompt](handoffs/2026-11-16/22-CODEX/CODEX_2026-11-16_22-10-08_+0100.md) ·
 [22 receipt](handoffs/2026-11-16/22-CODEX/ready.json) ·
 [exact code patch](handoffs/2026-11-16/22-CODEX/changes.patch).
+
+[02 assessment and 04 prompt](handoffs/2026-11-16/02-CODEX/CODEX_2026-11-17_02-07-18_+0100.md) ·
+[02 receipt](handoffs/2026-11-16/02-CODEX/ready.json).
 
 ## Historical preparation snapshot — before the 22 assessment
 

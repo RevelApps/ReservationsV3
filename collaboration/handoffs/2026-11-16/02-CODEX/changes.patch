@@ -1,0 +1,206 @@
+diff --git a/DEVELOPMENT-STATUS.md b/DEVELOPMENT-STATUS.md
+index b13e89d523346f030300ee8a28548a81825eeeb0..2152f11db4a10cdfeadc42fc93b52968d4513cad 100644
+--- a/DEVELOPMENT-STATUS.md
++++ b/DEVELOPMENT-STATUS.md
+@@ -108,6 +108,27 @@ by the configured permissions); the pre-fix failures are confirmed by source
+ inspection only. No code was changed in this turn; npm, database and browser
+ checks were NOT RUN (no application change).
+ 
++At the actual 02 turn on 17 November, Codex fetched and validated the 00
++publication d9cd5d2 and the complete preceding 22 → 00 chain. SETUP-115,
++Claude's documentation entry above, is independently accepted; the incoming
++113 Python tests pass. Preparing a review-only handoff then exposed a new
++B02 defect (SETUP-116): the receipt helper correctly generates an empty code
++patch when no governed content changed, but document hygiene rejected it.
++Codex reproduced the failure and added a narrow exception for a patch in the
++exact cycle/actor slot with a structurally consistent receipt, empty-content
++hash and matching timestamped report/hash/required sections. Missing, malformed,
++mismatched or unrelated empty patches and empty governed documents still fail.
++This checks local document hygiene only; the unchanged handoff checker still
++verifies actual Git diffs, ancestry and immutable publication. Launcher/helper
++bytes, pin, host roles, authorization and 08:00 expiry are unchanged. The new
++validator correction and four regression tests are IMPLEMENTED_PENDING_REVIEW
++by Claude at 04. Exact checks and final revisions are in the 02 handoff and
++collaboration/MORNING.md; no application code or phase approval is included.
++Independent baseline: 113 tests pass in 46.170 seconds. After the correction:
++117 tests pass in 51.400 seconds, documentation validation 73 PASS, 0 FAIL,
++1 SKIP (pyflakes absent). The focused pre-fix reproduction failed exactly
++the new valid-empty-patch case once unrelated draft links were removed.
++
+ The older phase/block summary below is preserved; this transport task does
+ not infer any missing screenshot, product or phase sign-off from a merge.
+ 
+diff --git a/docs/decisions/DECISION-REGISTER.md b/docs/decisions/DECISION-REGISTER.md
+index 2c69b172f2859dc321ca3c69f3618e76b3954539..be5f73beb9bbc24f480fcd6c4935472055d7122c 100644
+--- a/docs/decisions/DECISION-REGISTER.md
++++ b/docs/decisions/DECISION-REGISTER.md
+@@ -175,6 +175,15 @@ with those limits (SETUP-113), and a confirmed private-runtime exclusion
+ defect in documentation validation is corrected (SETUP-114). Both new Codex
+ changes await Claude's review; this grants no new block or phase approval.
+ 
++At 02 on 17 November, Codex received Claude's 00 publication d9cd5d2 and
++accepted its documentation verdict. The next handoff exposed SETUP-116:
++an intentionally empty review patch allowed by the existing protocol failed
++document hygiene. The validator now recognizes only a structurally consistent
++receipted empty patch; authoritative Git receipt verification is unchanged.
++This correction remains pending independent Claude review. It implements the
++existing review-only protocol, adds no authorization and does not extend the
++trial or alter the launcher pin. See the shared ledger for evidence.
++
+ ## 3. Changes to the approved v1.0 requirements
+ 
+ Every change below comes from a decision of 2026-11-11. The v1.0 text is kept
+diff --git a/scripts/tests/test_validate_docs_links.py b/scripts/tests/test_validate_docs_links.py
+index 54d5fe3ba0a2b2278735d065dca7f19695ca0178..71b1b9334a9e83aee148fbbeb0c073dcfdc88ca0 100644
+--- a/scripts/tests/test_validate_docs_links.py
++++ b/scripts/tests/test_validate_docs_links.py
+@@ -6,6 +6,9 @@ the test runs it on a temporary copy of the repository and breaks a link there.
+ Run: python3 -m unittest discover -s scripts/tests -v
+ """
+ import os
++import hashlib
++import json
++from pathlib import Path
+ import shutil
+ import subprocess
+ import sys
+@@ -95,6 +98,71 @@ class BrokenLinkFailsValidation(unittest.TestCase):
+         self.assertEqual(status_of(stdout, CHECK), "FAIL", stdout[-2000:])
+         self.assertIn("PRIVATE-ONLY-PAGE.md", stdout)
+ 
++    def empty_handoff(self):
++        folder = Path(self.copy) / "collaboration/handoffs/2099-01-01/02-CODEX"
++        folder.mkdir(parents=True)
++        self.addCleanup(shutil.rmtree, folder)
++        report = folder / "CODEX_2099-01-02_02-00-00_+0100.md"
++        report.write_text("\n".join("## " + heading for heading in (
++            "Identity", "Findings", "Usability", "Changes made", "Peer review",
++            "Verification", "Next peer prompt")) + "\n", encoding="utf-8")
++        patch = folder / "changes.patch"
++        patch.write_bytes(b"")
++        receipt = {
++            "schemaVersion": 1, "cycle": "2099-01-01", "slot": "02", "actor": "CODEX",
++            "baseCommit": "a" * 40, "codeCommit": "b" * 40,
++            "report": report.relative_to(self.copy).as_posix(),
++            "reportSha256": hashlib.sha256(report.read_bytes()).hexdigest(),
++            "patch": patch.relative_to(self.copy).as_posix(),
++            "patchSha256": hashlib.sha256(b"").hexdigest(),
++        }
++        return folder, receipt
++
++    def test_receipted_empty_review_patch_passes_hygiene(self):
++        folder, receipt = self.empty_handoff()
++        (folder / "ready.json").write_text(json.dumps(receipt), encoding="utf-8")
++        index = Path(self.copy) / "index.html"
++        self.addCleanup(index.write_bytes, index.read_bytes())
++        subprocess.run([sys.executable, str(Path(self.copy) / "scripts/build_docs_site.py")],
++                       cwd=self.copy, check=True, capture_output=True)
++        code, stdout = run_validator(self.copy)
++        self.assertEqual(code, 0, stdout[-2000:])
++        self.assertEqual(status_of(stdout, "no empty files"), "PASS", stdout[-2000:])
++
++    def test_empty_patch_without_receipt_still_fails(self):
++        folder, _ = self.empty_handoff()
++        code, stdout = run_validator(self.copy)
++        self.assertEqual(code, 1, stdout[-2000:])
++        self.assertEqual(status_of(stdout, "no empty files"), "FAIL", stdout[-2000:])
++        self.assertIn((folder / "changes.patch").relative_to(self.copy).as_posix(), stdout)
++
++    def test_invalid_empty_patch_receipt_still_fails(self):
++        folder, receipt = self.empty_handoff()
++        invalid = [dict(receipt, patchSha256="0" * 64),
++                   dict(receipt, actor="CLAUDE"),
++                   dict(receipt, cycle="2099-01-02"),
++                   dict(receipt, reportSha256="0" * 64),
++                   dict(receipt, report="../outside.md"),
++                   dict(receipt, schemaVersion=99),
++                   dict(receipt, patch="docs/changes.patch"),
++                   dict(receipt, baseCommit="invalid"), [], "malformed-json"]
++        for bad in invalid:
++            with self.subTest(receipt=bad):
++                (folder / "ready.json").write_text(
++                    bad if isinstance(bad, str) else json.dumps(bad), encoding="utf-8")
++                code, stdout = run_validator(self.copy)
++                self.assertEqual(code, 1, stdout[-2000:])
++                self.assertEqual(status_of(stdout, "no empty files"), "FAIL", stdout[-2000:])
++
++    def test_unrelated_empty_patch_still_fails(self):
++        patch = Path(self.copy) / "docs/testing/changes.patch"
++        patch.write_bytes(b"")
++        self.addCleanup(patch.unlink)
++        code, stdout = run_validator(self.copy)
++        self.assertEqual(code, 1, stdout[-2000:])
++        self.assertEqual(status_of(stdout, "no empty files"), "FAIL", stdout[-2000:])
++        self.assertIn("docs/testing/changes.patch", stdout)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()
+diff --git a/scripts/validate_docs.py b/scripts/validate_docs.py
+index e4b2d28a7533e18994c5afb1b35ea179e65a141f..6b148f0cd3553ec971e660634fa19c2c16738b38 100755
+--- a/scripts/validate_docs.py
++++ b/scripts/validate_docs.py
+@@ -11,10 +11,13 @@ when it is installed (CI installs it) and is skipped otherwise.
+ import datetime
+ import json
+ import os
++from pathlib import Path
+ import re
+ import subprocess
+ import sys
+ 
++import collaboration_handoff as handoff
++
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ RESULTS = []
+ counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
+@@ -422,6 +425,39 @@ if os.path.exists(os.path.join(ROOT, "scripts/test-suite-activation.json")):
+     check("no suite activates after the first block whose CI selects it", not late, late)
+ 
+ # ---------------------------------------------------------------- 7. hygiene
++def is_receipted_empty_patch(path):
++    """Recognize an intentional empty review diff, not prove Git publication.
++
++    Drafts and archive copies can be validated without Git. The handoff checker
++    still owns actual diff, ancestry and immutable-publication verification
++    against committed objects. This hygiene exception grants no authorization.
++    """
++    if path.name != "changes.patch":
++        return False
++    try:
++        receipt_path = path.parent / "ready.json"
++        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
++        if not isinstance(receipt, dict) or receipt.get("schemaVersion") != 1:
++            return False
++        cycle, slot = receipt["cycle"], receipt["slot"]
++        folder = handoff.directory(cycle, slot)
++        expected = f"{folder}/changes.patch"
++        if (path.relative_to(ROOT).as_posix() != expected or receipt["patch"] != expected
++                or receipt["actor"] != handoff.ACTORS[slot]
++                or receipt["patchSha256"] != handoff.digest(b"")
++                or not all(handoff.SHA.fullmatch(receipt[key]) for key in ("baseCommit", "codeCommit"))):
++            return False
++        report = Path(ROOT) / handoff.report_path(receipt["report"], folder, handoff.ACTORS[slot])
++        if any(p.is_symlink() or not p.resolve().is_relative_to(Path(ROOT).resolve())
++               for p in (path, receipt_path, report)):
++            return False
++        data = report.read_bytes()
++        handoff.report_check(data)
++        return handoff.digest(data) == receipt["reportSha256"]
++    except (OSError, ValueError, KeyError, TypeError):
++        return False
++
++
+ todo = [(p, m) for p in markdown_files() for m in re.findall(r"\b(TODO|TBD|FIXME)\b", read(p))]
+ check("no stray TODO, TBD or FIXME markers", not todo, todo[:5])
+ empty = []
+@@ -429,7 +465,8 @@ for directory, subdirs, names in os.walk(ROOT):
+     # Runtime locks and private attempt records are not repository documents.
+     subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", ".collaboration-local"}]
+     empty += [os.path.relpath(os.path.join(directory, n), ROOT) for n in names
+-              if os.path.getsize(os.path.join(directory, n)) == 0]
++              if os.path.getsize(os.path.join(directory, n)) == 0
++              and not is_receipted_empty_patch(Path(directory) / n)]
+ check("no empty files", not empty, empty[:5])
+ DUTCH = re.compile(r"\b(de|het|een|wordt|niet|voor|van|naar|zonder|altijd|nooit|geen|bouwblok|reservering)\b")
+ prose = {p: without_code(read(p)) for p in markdown_files()}
