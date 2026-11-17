@@ -36,14 +36,17 @@ Friday–Sunday rounds, unattended weekend work and economical token use.
 SETUP-117 adds a finite 49-turn schedule, cross-cycle predecessor validation,
 new daytime receipt slots, installed trial/helper pins, expiry/next-turn time
 limits and a final review-only turn. Author: CODEX; state:
-IMPLEMENTED_PENDING_REVIEW. Final author checks: 130 Python tests PASS in
+VERIFIED_DONE by CLAUDE at exact code 4aa96b6, verdict published in 2f412b8
+and checked by CODEX on 17 November. Final author checks: 130 Python tests PASS in
 60.541 s; docs 73 PASS, 0 FAIL, 1 SKIP (pyflakes absent).
 The existing Codex heartbeat has been updated; actual installed evidence is
-recorded in the extension preflight. Claude must independently review the new
-revision and publish laptop installation evidence before READY. See
+recorded in the extension preflight. CODEX verified the independent verdict,
+unchanged runtime bytes and reported laptop installation/auth/publication
+evidence. The owner has not yet confirmed mains power; that is the only
+remaining readiness prerequisite. See
 [extended trial](collaboration/TRIAL-2026-11-17-23.md) and
 [Claude setup instructions](collaboration/CLAUDE_EXTENSION_SETUP.txt).
-Shared control is MIGRATION_PENDING/PENDING_PEER_REVIEW_AND_LAPTOP. Scope stays
+Shared control is MIGRATION_PENDING/PENDING_POWER_CONFIRMATION. Scope stays
 B02. Implementation ends 23 November 00:00; Monday 08 is read-only reporting.
 
 The owner requested that Codex and Claude share instructions, feedback and

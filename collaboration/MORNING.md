@@ -4,7 +4,9 @@
 
 The owner authorized four more evenings and unattended Friday–Sunday work,
 with economical tokens and a Monday morning assessment. The extension is
-prepared but awaiting independent review and laptop installation evidence;
+prepared, with independent review and laptop installation evidence checked;
+only owner confirmation of mains power remains (PENDING_POWER_CONFIRMATION).
+See [CODEX_ACK](readiness/2026-11-17/CODEX_ACK.md) and
 see [the finite plan](TRIAL-2026-11-17-23.md). No extension turn has run yet.
 Keep actual outcomes below separately from planned times. Monday's final
 report must name fresh/reused tests, verified fixes, unreviewed work and

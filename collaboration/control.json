@@ -1,7 +1,7 @@
 {
   "protocolVersion": 4,
   "status": "MIGRATION_PENDING",
-  "reason": "Owner authorized four more evenings from 17 November and continuous Friday–Sunday operation on 20–22 November. The first six-slot trial completed; the new schedule/runtime still needs independent Claude review and laptop installation evidence. No application block or merge/phase approval is inferred.",
+  "reason": "CODEX verified Claude's independent SETUP-117 verdict at exact code 4aa96b6 and laptop installation evidence published in 2f412b8. Runtime hashes, schedule, trial ID, expiry and reported CLI/non-interactive Git checks are accepted. On 17 November the owner explicitly said mains connection is not yet confirmed. Only power confirmation remains before READY; scope, dates and human gates are unchanged.",
   "repository": "RevelApps/ReservationsV3",
   "setupBranch": "feature/B02-github-collaboration",
   "activeBranch": "feature/B02-github-collaboration",
@@ -32,7 +32,7 @@
     "startsAt": "2026-11-17T22:00:00+01:00",
     "endsAt": "2026-11-23T00:00:00+01:00",
     "plan": "collaboration/TRIAL-2026-11-17-23.md",
-    "readiness": "PENDING_PEER_REVIEW_AND_LAPTOP",
+    "readiness": "PENDING_POWER_CONFIRMATION",
     "schedule": [
       {
         "at": "2026-11-17T22:00:00+01:00",
