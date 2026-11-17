@@ -83,10 +83,12 @@ export interface RequestOptions<T> {
    * it gets a definite answer, so a double click or a retry is one change.
    */
   idempotencyKey?: string;
+  /** Extra request headers, for example the captcha answer of a public booking (block B37). */
+  headers?: Record<string, string>;
 }
 
 export async function apiRequest<T = void>(method: Method, path: string, options: RequestOptions<T> = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET') {
     const csrf = readCookie(CSRF_COOKIE);

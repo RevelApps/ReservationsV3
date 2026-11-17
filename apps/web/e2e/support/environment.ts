@@ -16,6 +16,11 @@ import pg from 'pg';
 export const ROOT = resolve(import.meta.dirname, '../../../..');
 const STATE = resolve(import.meta.dirname, '../../test-results/e2e-environment.json');
 export const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
+/** The mail catcher (block B37): an SMTP sink on this port, every message appended to MAIL_FILE. */
+export const SMTP_PORT = Number(process.env.E2E_SMTP_PORT ?? 3125);
+const MAIL_FILE = resolve(import.meta.dirname, '../../test-results/e2e-mail.jsonl');
+/** The web preview the public links lead to (playwright.config.ts). */
+export const WEB_BASE_URL = 'http://localhost:4173';
 
 export interface Person {
   email: string;
@@ -25,6 +30,11 @@ export interface Person {
 
 export interface Environment {
   pid: number;
+  /** The mail catcher's process (block B37). */
+  mailPid: number;
+  /** Connection strings of the throwaway database: the application login (RLS) and the owner. */
+  appUrl: string;
+  ownerUrl: string;
   database: string;
   adminUrl: string | null;
   containerId: string | null;
@@ -53,7 +63,11 @@ function withDatabase(url: string, database: string, user?: { name: string; pass
   return parsed.toString();
 }
 
-async function sql<T extends pg.QueryResultRow = pg.QueryResultRow>(url: string, text: string, values: unknown[] = []) {
+export async function sql<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  url: string,
+  text: string,
+  values: unknown[] = [],
+) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
@@ -209,6 +223,10 @@ export async function startEnvironment(): Promise<void> {
   if (!existsSync(resolve(ROOT, 'apps/api/dist/main.js')) || process.env.E2E_BUILD_API !== '0') {
     run('npm', ['run', 'build', '--workspace', '@guestit/api']);
   }
+  // Block B37: the booking lifecycle runs the real worker, which sends the confirmation to the mail catcher.
+  if (!existsSync(resolve(ROOT, 'apps/worker/dist/main.js')) || process.env.E2E_BUILD_API !== '0') {
+    run('npm', ['run', 'build', '--workspace', '@guestit/worker']);
+  }
   run('node', ['apps/api/dist/seed/main.js'], { DATABASE_URL: appUrl, NODE_ENV: 'development' });
 
   const [group] = await sql<{ id: string }>(ownerUrl, `SELECT id FROM organisation WHERE name = 'Demo Groep Noord'`);
@@ -256,13 +274,29 @@ export async function startEnvironment(): Promise<void> {
       PORT: String(API_PORT),
       COMMIT_SHA: 'e2e',
       LOG_LEVEL: 'warn',
+      // Block B37: the public pages' links lead to the preview; the captcha test double (never in
+      // production); the preview proxy is trusted, so a test can act from its own client address.
+      PUBLIC_BOOKING_BASE_URL: WEB_BASE_URL,
+      CAPTCHA_PROVIDER: 'test',
+      TRUST_PROXY: 'loopback',
     },
   });
   api.unref();
   await waitForApi(api);
 
+  rmSync(MAIL_FILE, { force: true });
+  writeFileSync(MAIL_FILE, '');
+  const mail = spawn('node', [resolve(import.meta.dirname, 'mail-catcher.mjs'), String(SMTP_PORT), MAIL_FILE], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  mail.unref();
+
   const environment: Environment = {
     pid: api.pid!,
+    mailPid: mail.pid!,
+    appUrl,
+    ownerUrl,
     database,
     adminUrl,
     containerId,
@@ -274,9 +308,61 @@ export async function startEnvironment(): Promise<void> {
   writeFileSync(STATE, JSON.stringify(environment, null, 2), { mode: 0o600 });
 }
 
+function stopProcess(pid: number) {
+  try {
+    process.kill(-pid, 'SIGTERM');
+  } catch {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      // already gone
+    }
+  }
+}
+
+/**
+ * Starts the real worker against the e2e database (block B37): it sends the
+ * guest messages to the mail catcher. Only the files that need delivery start
+ * it, and stop it again, so the others see messages stay queued (block B22b).
+ */
+export function startWorker(environment: Environment): number {
+  const worker = spawn('node', ['apps/worker/dist/main.js'], {
+    cwd: ROOT,
+    detached: true,
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      NODE_ENV: 'development',
+      DATABASE_URL: environment.appUrl,
+      APP_BASE_URL: WEB_BASE_URL,
+      PUBLIC_BOOKING_BASE_URL: WEB_BASE_URL,
+      EMAIL_PROVIDER: 'smtp',
+      SMTP_URL: `smtp://127.0.0.1:${SMTP_PORT}`,
+      EMAIL_FROM_ADDRESS: 'reserveringen@e2e.invalid',
+      LOG_LEVEL: 'warn',
+    },
+  });
+  worker.unref();
+  return worker.pid!;
+}
+
+export const stopWorker = stopProcess;
+
+/** The messages the mail catcher received for an address, oldest first, as raw MIME text. */
+export function mailsTo(address: string): string[] {
+  if (!existsSync(MAIL_FILE)) return [];
+  return readFileSync(MAIL_FILE, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { to: string[]; raw: string })
+    .filter((mail) => mail.to.includes(address))
+    .map((mail) => mail.raw);
+}
+
 export async function stopEnvironment(): Promise<void> {
   if (!existsSync(STATE)) return;
   const environment = readEnvironment();
+  if (environment.mailPid) stopProcess(environment.mailPid);
   try {
     process.kill(-environment.pid, 'SIGTERM');
   } catch {

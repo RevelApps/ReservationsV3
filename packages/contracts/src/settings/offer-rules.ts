@@ -1,9 +1,9 @@
-import { addDays } from '@guestit/backend';
-
 /**
  * When an offer applies (SET-004; block B22a; DR-73 c; the prototype's
- * geldigeAanbiedingen). Pure: the one rule, used for staff and online
- * bookings and for the offers the public booking page lists.
+ * geldigeAanbiedingen). Pure: the one rule, used by the api for staff and
+ * online bookings and by the public booking page (block B37) to list the
+ * offers of the chosen time. It lives in the contracts package so both use
+ * the same code; the server still checks every booking.
  *
  * - active and not archived; online bookings also need `online`;
  * - the arrival's local date inside validFrom–validTo (both inclusive);
@@ -71,6 +71,12 @@ export function offerCurrent(offer: OfferRule, today: string): boolean {
 function toMinutes(time: string): number {
   const [h, m] = time.split(':').map(Number) as [number, number];
   return h * 60 + m;
+}
+
+/** A YYYY-MM-DD date plus whole days (calendar arithmetic, no zone involved). */
+function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 /** ISO weekday of a calendar date: 1 = Monday … 7 = Sunday. */

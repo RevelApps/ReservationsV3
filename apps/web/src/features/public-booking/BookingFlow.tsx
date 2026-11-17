@@ -1,0 +1,479 @@
+import type {
+  AvailabilitySlot,
+  DayStatus,
+  Locale,
+  PublicHold,
+  PublicLocation,
+  PublicReservation,
+} from '@guestit/contracts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiError, NetworkError } from '../../lib/api/client';
+import { useSubmitKey } from '../../lib/api/submit-key';
+import { addDays, formatBusinessDate, formatTime } from '../../lib/i18n';
+import { LoadingState } from '../../ui/States';
+import { publicApi } from './api';
+import { Calendar, selectable } from './Calendar';
+import { CaptchaChallenge } from './CaptchaChallenge';
+import { DetailsForm, type GuestDetails } from './DetailsForm';
+
+export interface FlowStart {
+  pax: number;
+  date: string | null;
+  ref: string | undefined;
+}
+
+type Step = 'party' | 'time' | 'details' | 'done';
+type Notice = 'expired' | 'taken' | 'failed';
+
+const monthOf = (date: string) => date.slice(0, 7);
+function shiftMonth(month: string, step: number): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  const date = new Date(Date.UTC(y, m - 1 + step, 1));
+  return date.toISOString().slice(0, 7);
+}
+const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
+
+/**
+ * The guest's booking flow (block B37; the prototype's guestSurface, decision
+ * T11): party and date → time → details → confirmation. Every offer comes
+ * from the server; choosing a time takes a short hold (CAP-009), confirming
+ * consumes it, and an expired hold brings the guest back to fresh times with
+ * nothing booked. A party above the online maximum sends a request without a
+ * hold (RES-014). A captcha appears only when the server asks for one.
+ */
+export function BookingFlow({ slug, location, start }: { slug: string; location: PublicLocation; start: FlowStart }) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const queryClient = useQueryClient();
+  const today = location.today;
+  const horizonEnd = addDays(today, location.horizonDays);
+
+  const [step, setStep] = useState<Step>('party');
+  const [pax, setPax] = useState(start.pax);
+  // The date the guest picked (or the link preselected); the page falls back to the month's first free date.
+  const [chosen, setChosen] = useState<string | null>(start.date && start.date >= today ? start.date : null);
+  const [month, setMonth] = useState(monthOf(chosen ?? today));
+  const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
+  const [hold, setHold] = useState<PublicHold | null>(null);
+  const [result, setResult] = useState<PublicReservation | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
+  const holdKey = useSubmitKey();
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const monthQuery = useQuery({
+    queryKey: ['pub', 'month', slug, month, pax],
+    queryFn: () => publicApi.month(slug, month, pax),
+    enabled: step === 'party',
+  });
+  const statuses: Record<string, DayStatus> | undefined = monthQuery.data
+    ? Object.fromEntries(monthQuery.data.days.map((d) => [d.date, d.status]))
+    : undefined;
+  const route = monthQuery.data?.partyRoute ?? 'book';
+  // The picked date while it is in the month shown and still selectable; else the first date with room.
+  const date =
+    chosen && monthOf(chosen) === month && (!statuses || selectable(statuses[chosen]))
+      ? chosen
+      : (monthQuery.data?.days.find((d) => d.status === 'bookable')?.date ?? null);
+  const dayQuery = useQuery({
+    queryKey: ['pub', 'day', slug, date, pax],
+    queryFn: () => publicApi.day(slug, date!, pax),
+    enabled: step === 'time' && date !== null,
+    staleTime: 0,
+  });
+
+  // A new step moves the focus to its heading, for keyboard and screen-reader users.
+  useEffect(() => {
+    heading.current?.focus();
+  }, [step]);
+
+  const guests = t('pub.party.guests', { count: pax });
+  const status = date ? statuses?.[date] : undefined;
+  const nextFree =
+    date && statuses ? monthQuery.data!.days.find((d) => d.date > date && d.status === 'bookable')?.date : undefined;
+
+  const go = (next: Step) => {
+    setChallenge(null);
+    setStep(next);
+  };
+
+  /** After 403 CAPTCHA_REQUIRED: shows the challenge, then repeats the refused write with its answer. */
+  const requestCaptcha = (retry: (token: string) => void) =>
+    setChallenge(() => (token: string) => {
+      setChallenge(null);
+      retry(token);
+    });
+
+  const chooseTime = (option: AvailabilitySlot, captchaToken?: string) => {
+    setNotice(null);
+    if (option.route === 'request') {
+      // A request books without a table, so it holds nothing (RES-014; DR-67 interpretation 2).
+      setSlot(option);
+      setHold(null);
+      go('details');
+      return;
+    }
+    holdKey.once(async () => {
+      setBusy(true);
+      try {
+        const taken = await publicApi.hold(
+          slug,
+          { date: date!, time: option.time, occurrence: option.occurrence, partySize: pax },
+          { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
+        );
+        holdKey.renew();
+        setSlot(option);
+        setHold(taken);
+        go('details');
+      } catch (error) {
+        if (!(error instanceof NetworkError)) holdKey.renew();
+        if (isCode(error, 'CAPTCHA_REQUIRED')) {
+          requestCaptcha((token) => chooseTime(option, token));
+          return;
+        }
+        setNotice(error instanceof ApiError && (error.status === 409 || error.status === 422) ? 'taken' : 'failed');
+        await queryClient.invalidateQueries({ queryKey: ['pub', 'day', slug] });
+      } finally {
+        setBusy(false);
+      }
+    });
+  };
+
+  /** The hold ran out (or the time was taken meanwhile): back to fresh times of the same date, nothing booked. */
+  const backToTimes = (reason: Notice) => {
+    setNotice(reason);
+    setHold(null);
+    setSlot(null);
+    void queryClient.invalidateQueries({ queryKey: ['pub', 'day', slug] });
+    go('time');
+  };
+
+  const reset = () => {
+    setResult(null);
+    setHold(null);
+    setSlot(null);
+    setNotice(null);
+    go('party');
+  };
+
+  let body: ReactNode;
+  if (step === 'party') {
+    const canPrevious = month > monthOf(today);
+    const canNext = month < monthOf(horizonEnd);
+    body = (
+      <>
+        <StepBar step={1} />
+        <h1 ref={heading} tabIndex={-1}>
+          {t('pub.party.title')}
+        </h1>
+        <p className="pub-intro">{t('pub.party.intro')}</p>
+        <PartyField
+          pax={pax}
+          max={location.groupRequestsEnabled ? 1000 : location.onlineMaxParty}
+          onChange={(next) => {
+            setPax(next);
+          }}
+        />
+        {route === 'request' ? (
+          <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>
+        ) : null}
+        {route === 'too-large' ? (
+          <p className="pub-note" role="status">
+            {location.phone
+              ? t('pub.party.tooLargePhone', { max: location.onlineMaxParty, phone: location.phone })
+              : t('pub.party.tooLarge', { max: location.onlineMaxParty })}
+          </p>
+        ) : (
+          <>
+            <Calendar
+              month={month}
+              statuses={statuses}
+              selected={date}
+              onSelect={(picked) => setChosen(picked)}
+              onMonth={(stepBy) => {
+                setMonth((current) => shiftMonth(current, stepBy));
+                setChosen(null);
+              }}
+              canPrevious={canPrevious}
+              canNext={canNext}
+            />
+            {statuses && !date ? (
+              <p className="pub-note" role="status">
+                {t('pub.date.noneThisMonth', { guests })}{' '}
+                {canNext ? (
+                  <button
+                    type="button"
+                    className="pub-link"
+                    onClick={() => setMonth((current) => shiftMonth(current, 1))}
+                  >
+                    {t('pub.date.nextMonth')}
+                  </button>
+                ) : null}
+              </p>
+            ) : null}
+            {date && status === 'full' ? (
+              <div className="pub-note" role="status">
+                <p>{t('pub.date.full', { date: formatBusinessDate(date, locale), guests })}</p>
+                {nextFree ? (
+                  <p>
+                    {t('pub.date.next')}{' '}
+                    <button type="button" className="pub-link" onClick={() => setChosen(nextFree)}>
+                      {formatBusinessDate(nextFree, locale)}
+                    </button>
+                  </p>
+                ) : null}
+                <Siblings location={location} date={date} pax={pax} />
+              </div>
+            ) : null}
+            <button
+              type="button"
+              className="pub-cta"
+              disabled={!date || status !== 'bookable'}
+              onClick={() => {
+                setNotice(null);
+                go('time');
+              }}
+            >
+              {t('pub.date.choose')}
+            </button>
+          </>
+        )}
+      </>
+    );
+  } else if (step === 'time') {
+    const slots = dayQuery.data?.slots ?? [];
+    body = (
+      <>
+        <StepBar step={2} />
+        <h1 ref={heading} tabIndex={-1}>
+          {formatBusinessDate(date!, locale)}
+        </h1>
+        <p className="pub-intro">{guests}</p>
+        {notice ? (
+          <p className="pub-note pub-warn" role="alert">
+            {t(`pub.notice.${notice}`)}
+          </p>
+        ) : null}
+        {challenge ? (
+          <CaptchaChallenge
+            provider={location.captcha.provider}
+            phone={location.phone}
+            onSolved={challenge}
+            onBack={() => setChallenge(null)}
+          />
+        ) : dayQuery.isPending ? (
+          <LoadingState />
+        ) : (
+          <fieldset className="pub-fieldset" disabled={busy}>
+            <legend>{t('pub.time.label')}</legend>
+            {slots.length ? (
+              <div className="pub-opts">
+                {slots.map((option) => (
+                  <button
+                    key={`${option.time}-${option.occurrence ?? ''}`}
+                    type="button"
+                    className="pub-opt"
+                    onClick={() => chooseTime(option)}
+                  >
+                    {option.time}
+                    {option.route === 'request' ? <small> · {t('pub.time.request')}</small> : null}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="pub-note">{t('pub.time.none', { guests })}</p>
+            )}
+            {busy ? <p role="status">{t('pub.time.holding')}</p> : null}
+          </fieldset>
+        )}
+        <button type="button" className="pub-back" onClick={() => go('party')}>
+          ← {t('pub.time.back')}
+        </button>
+      </>
+    );
+  } else if (step === 'details') {
+    body = (
+      <>
+        <StepBar step={3} />
+        <h1 ref={heading} tabIndex={-1}>
+          {t('pub.details.title')}
+        </h1>
+        {challenge ? (
+          <CaptchaChallenge
+            provider={location.captcha.provider}
+            phone={location.phone}
+            onSolved={challenge}
+            onBack={() => setChallenge(null)}
+          />
+        ) : null}
+        <div hidden={challenge !== null}>
+          <DetailsForm
+            location={location}
+            date={date!}
+            pax={pax}
+            slot={slot!}
+            hold={hold}
+            onBack={() => {
+              setHold(null);
+              go('time');
+            }}
+            submit={async (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => {
+              const { reservation } = await publicApi.reserve(
+                slug,
+                {
+                  holdId: hold?.id ?? null,
+                  date: date!,
+                  time: slot!.time,
+                  occurrence: slot!.occurrence,
+                  partySize: pax,
+                  language: locale,
+                  guest: details.guest,
+                  ...(details.occasion ? { occasion: details.occasion } : {}),
+                  ...(details.note ? { note: details.note } : {}),
+                  ...(details.offerId ? { offerId: details.offerId } : {}),
+                  ...(start.ref ? { ref: start.ref } : {}),
+                },
+                { idempotencyKey, ...(captchaToken ? { captchaToken } : {}) },
+              );
+              setResult(reservation);
+              go('done');
+            }}
+            requestCaptcha={requestCaptcha}
+            onExpired={() => backToTimes('expired')}
+            onTaken={() => backToTimes('taken')}
+          />
+        </div>
+      </>
+    );
+  } else {
+    body = <Done result={result!} location={location} onAgain={reset} heading={heading} />;
+  }
+  return <div className="pub-flow">{body}</div>;
+}
+
+function StepBar({ step }: { step: 1 | 2 | 3 }) {
+  const { t } = useTranslation();
+  return (
+    <div className="pub-steps">
+      <span className="pub-steps-bar" aria-hidden="true">
+        {[1, 2, 3].map((n) => (
+          <i key={n} className={n <= step ? 'on' : ''} />
+        ))}
+      </span>
+      <span className="pub-step-label">{t('pub.stepOf', { step, total: 3 })}</span>
+    </div>
+  );
+}
+
+function PartyField({ pax, max, onChange }: { pax: number; max: number; onChange: (pax: number) => void }) {
+  const { t } = useTranslation();
+  const set = (value: number) => onChange(Math.min(max, Math.max(1, Math.round(value) || 1)));
+  return (
+    <div className="pub-party">
+      <label htmlFor="pub-pax">{t('pub.party.label')}</label>
+      <span className="pub-stepper">
+        <button type="button" aria-label={t('pub.party.less')} disabled={pax <= 1} onClick={() => set(pax - 1)}>
+          −
+        </button>
+        <input
+          id="pub-pax"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={max}
+          value={pax}
+          onChange={(event) => set(Number(event.target.value))}
+        />
+        <button type="button" aria-label={t('pub.party.more')} disabled={pax >= max} onClick={() => set(pax + 1)}>
+          +
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** HQ-007 (DR-75 d): the group's other suggested locations, when the chosen date is full; no unified search (DR-01). */
+function Siblings({ location, date, pax }: { location: PublicLocation; date: string; pax: number }) {
+  const { t } = useTranslation();
+  if (!location.siblings.length) return null;
+  return (
+    <nav className="pub-siblings" aria-label={t('pub.siblings.title')}>
+      <h2>{t('pub.siblings.title')}</h2>
+      <p>{t('pub.siblings.intro')}</p>
+      <ul>
+        {location.siblings.map((sibling) => (
+          <li key={sibling.publicSlug}>
+            <a href={`/book/${encodeURIComponent(sibling.publicSlug)}?date=${date}&pax=${pax}`}>
+              {sibling.name}
+              <span className="pub-town"> · {sibling.town}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function Done({
+  result,
+  location,
+  onAgain,
+  heading,
+}: {
+  result: PublicReservation;
+  location: PublicLocation;
+  onAgain: () => void;
+  heading: RefObject<HTMLHeadingElement | null>;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const request = result.bookingStatus === 'request';
+  const until = formatTime(
+    new Date(new Date(result.startAt).getTime() + result.durationMinutes * 60_000),
+    locale,
+    location.timeZone,
+  );
+  return (
+    <div className="pub-done">
+      <span className="pub-ok" aria-hidden="true">
+        ✓
+      </span>
+      <h1 ref={heading} tabIndex={-1}>
+        {request ? t('pub.done.request') : t('pub.done.booked')}
+      </h1>
+      <p>{request ? t('pub.done.requestBody') : t('pub.done.bookedBody')}</p>
+      <dl className="pub-sum">
+        <div>
+          <dt>{t('pub.done.when')}</dt>
+          <dd>
+            {formatBusinessDate(result.date, locale)} · {result.time}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('pub.done.guests')}</dt>
+          <dd>{t('pub.party.guests', { count: result.partySize })}</dd>
+        </div>
+        {request ? null : (
+          <div>
+            <dt>{t('pub.done.stay')}</dt>
+            <dd>{t('pub.done.stayValue', { minutes: result.durationMinutes, until })}</dd>
+          </div>
+        )}
+      </dl>
+      {result.manageUrl ? (
+        <p>
+          <a className="pub-secondary" href={result.manageUrl}>
+            {t('pub.done.manage')}
+          </a>
+          <span className="pub-hint">{t('pub.done.manageHint')}</span>
+        </p>
+      ) : null}
+      <button type="button" className="pub-cta" onClick={onAgain}>
+        {t('pub.done.again')}
+      </button>
+    </div>
+  );
+}

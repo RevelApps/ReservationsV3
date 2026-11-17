@@ -204,8 +204,6 @@
     }
   },
   "placeholder": {
-    "publicTitle": "Online reserveren",
-    "publicBody": "Hier komt de reserveringspagina van het restaurant.",
     "orgTitle": "Hoofdkantoor",
     "orgBody": "Het overzicht over je locaties komt in een volgende versie.",
     "adminTitle": "Guestit Beheer",
@@ -1352,6 +1350,160 @@
       "shown": "{{name}} voorstellen",
       "single": "Je organisatie heeft maar één locatie.",
       "publicNote": "De publieke boekingspagina toont de voorstellen vanaf de nieuwe boekingspagina (blok B37)."
+    }
+  },
+  "pub": {
+    "documentTitle": "Reserveer een tafel · {{name}}",
+    "loading": "De reserveringspagina wordt geladen…",
+    "loadFailed": "De reserveringspagina kon niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "notFound": {
+      "title": "Deze reserveringspagina bestaat niet",
+      "body": "Controleer de link die je gebruikte, of neem contact op met het restaurant."
+    },
+    "closed": {
+      "title": "Online reserveren is gesloten",
+      "body": "{{name}} neemt op dit moment geen online reserveringen aan.",
+      "phone": "Je kunt het restaurant bellen: {{phone}}."
+    },
+    "stepOf": "Stap {{step}} van {{total}}",
+    "party": {
+      "title": "Reserveer een tafel",
+      "intro": "We kijken ernaar uit je te ontvangen.",
+      "label": "Aantal gasten",
+      "less": "Eén gast minder",
+      "more": "Eén gast meer",
+      "guests_one": "{{count}} gast",
+      "guests_other": "{{count}} gasten",
+      "request": "Groepen van meer dan {{max}} gasten doen een aanvraag; het restaurant bevestigt die zodra de ruimte is ingedeeld.",
+      "tooLarge": "Voor groepen van meer dan {{max}} gasten neem je contact op met het restaurant.",
+      "tooLargePhone": "Voor groepen van meer dan {{max}} gasten bel je het restaurant: {{phone}}."
+    },
+    "calendar": {
+      "label": "Datum",
+      "previous": "Vorige maand",
+      "next": "Volgende maand",
+      "legendFull": "niets vrij voor deze groep",
+      "legendOff": "gesloten of buiten de boekingsperiode",
+      "day": {
+        "bookable": "beschikbaar",
+        "full": "niets vrij voor deze groep",
+        "closed": "gesloten",
+        "outside": "buiten de boekingsperiode"
+      }
+    },
+    "date": {
+      "full": "Op {{date}} is er online niets vrij voor {{guests}}.",
+      "next": "Eerstvolgende mogelijkheid:",
+      "noneThisMonth": "Deze maand is er online niets vrij voor {{guests}}.",
+      "nextMonth": "Bekijk volgende maand",
+      "choose": "Kies een tijd"
+    },
+    "siblings": {
+      "title": "Onze andere locaties",
+      "intro": "Bij deze restaurants van de groep is misschien nog plaats:"
+    },
+    "time": {
+      "label": "Beschikbare tijden",
+      "none": "Op deze datum is niets meer vrij voor {{guests}}.",
+      "stay": "Tafel {{minutes}} minuten voor je gereserveerd",
+      "shortened": "Om {{time}} kan de tafel {{minutes}} minuten voor je vrij blijven, tot {{until}}.",
+      "request": "aanvraag",
+      "back": "Andere datum",
+      "holding": "De tafel wordt vastgehouden…"
+    },
+    "offers": {
+      "label": "Aanbiedingen die gelden",
+      "none": "Geen aanbieding"
+    },
+    "notice": {
+      "expired": "De gekozen tijd wordt niet meer voor je vastgehouden en er is niets geboekt. Kies opnieuw een tijd.",
+      "taken": "Die tijd is net bezet. Kies een andere tijd.",
+      "failed": "Er ging iets mis. Probeer het opnieuw."
+    },
+    "details": {
+      "title": "Bijna klaar",
+      "summary": "{{date}} om {{time}} · {{guests}}",
+      "heldUntil": "We houden deze tijd tot {{time}} voor je vast.",
+      "request": "Je boeking gaat als aanvraag naar het restaurant; het restaurant bevestigt die later.",
+      "name": "Naam",
+      "email": "E-mailadres",
+      "phone": "Mobiel nummer",
+      "occasion": "Gelegenheid (optioneel)",
+      "note": "Allergie of voorkeur (optioneel)",
+      "marketing": "Houd me op de hoogte van nieuws en aanbiedingen",
+      "cancelPolicy": "Gratis annuleren tot {{hours}} uur van tevoren.",
+      "deposit": "Voor groepen vanaf {{from}} gasten vraagt het restaurant een aanbetaling van {{amount}} per gast. Online betaal je niets.",
+      "confirm": "Reservering bevestigen",
+      "sendRequest": "Aanvraag versturen",
+      "busy": "Bezig…",
+      "back": "Andere tijd",
+      "required": "Vul dit in.",
+      "invalidEmail": "Vul een geldig e-mailadres in.",
+      "invalidPhone": "Vul een geldig telefoonnummer in.",
+      "fixFields": "Controleer de gemarkeerde velden.",
+      "errors": {
+        "DUPLICATE_RESERVATION": "Je hebt al een reservering op dit tijdstip.",
+        "RATE_LIMITED": "Te veel pogingen. Probeer het later opnieuw.",
+        "NETWORK": "Geen verbinding. Controleer je internetverbinding en probeer het opnieuw.",
+        "failed": "De reservering kon niet worden afgerond. Probeer het opnieuw."
+      }
+    },
+    "captcha": {
+      "title": "Bevestig dat je geen robot bent",
+      "body": "We kregen veel boekingen vanaf je verbinding. Bevestig om verder te gaan.",
+      "test": "Ik ben geen robot",
+      "unconfigured": "We kunnen dit nu niet online bevestigen. Neem contact op met het restaurant.",
+      "unconfiguredPhone": "We kunnen dit nu niet online bevestigen. Bel het restaurant: {{phone}}.",
+      "back": "Terug"
+    },
+    "done": {
+      "booked": "Je tafel is gereserveerd",
+      "request": "Je aanvraag is binnen",
+      "bookedBody": "Je krijgt een bevestiging per e-mail.",
+      "requestBody": "Het restaurant neemt contact met je op zodra het kan bevestigen.",
+      "when": "Wanneer",
+      "guests": "Gezelschap",
+      "stay": "Tafel gereserveerd",
+      "stayValue": "{{minutes}} minuten, tot {{until}}",
+      "manage": "Reservering beheren",
+      "manageHint": "Bewaar deze link: hiermee bekijk of annuleer je je reservering.",
+      "again": "Nog een tafel reserveren"
+    },
+    "manage": {
+      "title": "Je reservering",
+      "loading": "Je reservering wordt geladen…",
+      "invalid": {
+        "title": "Deze link werkt niet",
+        "body": "Controleer de link in je bevestigingsmail."
+      },
+      "expired": {
+        "title": "Deze link is verlopen",
+        "body": "De reservering is voorbij, dus de link werkt niet meer."
+      },
+      "name": "Naam",
+      "when": "Wanneer",
+      "guests": "Gezelschap",
+      "where": "Restaurant",
+      "statusLabel": "Status",
+      "status": {
+        "confirmed": "Bevestigd",
+        "request": "Aanvraag, nog te bevestigen",
+        "cancelled": "Geannuleerd",
+        "no_show": "Niet verschenen"
+      },
+      "cancelUntil": "Gratis annuleren kan tot {{when}}.",
+      "cancel": "Reservering annuleren",
+      "confirmCancel": "Wil je deze reservering annuleren?",
+      "yesCancel": "Ja, annuleren",
+      "keep": "Nee, behouden",
+      "cancelled": "Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.",
+      "alreadyCancelled": "Deze reservering is geannuleerd.",
+      "windowClosed": "Gratis online annuleren kon tot {{when}}.",
+      "notCancellable": "Deze reservering kan niet meer online worden geannuleerd.",
+      "contact": "Neem contact op met het restaurant.",
+      "contactPhone": "Neem contact op met het restaurant: {{phone}}.",
+      "failed": "Annuleren is niet gelukt. Probeer het opnieuw."
     }
   }
 }

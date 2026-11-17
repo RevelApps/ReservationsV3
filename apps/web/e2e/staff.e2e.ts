@@ -9,8 +9,9 @@ const env = readEnvironment();
 test('the public booking entry still follows the browser language', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en-GB' });
   const page = await context.newPage();
+  // Block B37 replaced the placeholder with the booking page; an unknown address answers in English.
   await page.goto('/book/some-restaurant');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Book online');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This booking page does not exist');
   await context.close();
 });
 

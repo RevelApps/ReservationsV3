@@ -9,6 +9,7 @@ import { Clock } from '../../src/common/clock';
 import { LOGGER } from '../../src/observability/observability.module';
 import { MembershipLookup } from '../../src/modules/authorization/membership-lookup';
 import { configureApp } from '../../src/configure-app';
+import { TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
 import { CaptchaVerifier } from '../../src/modules/public-booking/public-abuse';
 import { DATABASE } from '../../src/database/database.module';
 import { JOBS_CONNECTION } from '../../src/modules/jobs/jobs.module';
@@ -120,7 +121,7 @@ export interface TestAppOptions {
 }
 
 /** The agreed captcha test double (block B15; register DR-67): exactly this answer verifies. */
-export const CAPTCHA_PASS = 'captcha-test-pass';
+export const CAPTCHA_PASS = TEST_CAPTCHA_TOKEN;
 export class TestCaptcha extends CaptchaVerifier {
   readonly seen: string[] = [];
   verify(token: string): Promise<boolean> {

@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { type CaptchaProvider, TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
 import { sql } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -50,6 +51,39 @@ export class UnconfiguredCaptcha extends CaptchaVerifier {
     return Promise.resolve(false);
   }
 }
+
+/**
+ * The test double as a configurable provider (block B37; register DR-77):
+ * exactly TEST_CAPTCHA_TOKEN verifies. For the end-to-end tests and local
+ * development only; captchaProviderFromEnv refuses it in production.
+ */
+export class TestDoubleCaptcha extends CaptchaVerifier {
+  verify(token: string): Promise<boolean> {
+    return Promise.resolve(token === TEST_CAPTCHA_TOKEN);
+  }
+}
+
+/**
+ * CAPTCHA_PROVIDER: unset = `unconfigured` (production until a provider is
+ * chosen, DR-67 a); `test` = the test double, refused when NODE_ENV is
+ * production. Any other value stops the api at start.
+ */
+export function captchaProviderFromEnv(env: NodeJS.ProcessEnv = process.env): CaptchaProvider {
+  const value = env.CAPTCHA_PROVIDER?.trim() ?? '';
+  if (value === '' || value === 'unconfigured') return 'unconfigured';
+  if (value === 'test') {
+    if (env.NODE_ENV === 'production') throw new Error('CAPTCHA_PROVIDER=test is not allowed in production');
+    return 'test';
+  }
+  throw new Error(`CAPTCHA_PROVIDER: unknown provider "${value}"`);
+}
+
+export function captchaVerifierFor(provider: CaptchaProvider): CaptchaVerifier {
+  return provider === 'test' ? new TestDoubleCaptcha() : new UnconfiguredCaptcha();
+}
+
+/** The configured provider's name, for the public location answer. */
+export const CAPTCHA_PROVIDER = Symbol('guestit.captchaProvider');
 
 @Injectable()
 export class PublicAbuseGuard {

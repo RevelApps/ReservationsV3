@@ -127,6 +127,9 @@ describe('the public address', () => {
       horizonDays: 90,
       cancelHours: 24,
       languages: ['nl', 'en'],
+      // Block B37 (register DR-77): open until block B28; no captcha provider is configured here.
+      publicBooking: 'open',
+      captcha: { provider: 'unconfigured' },
     });
   });
 
@@ -318,6 +321,8 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
     const token = tokenOf(booked.manageUrl);
     expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/); // 128 bits, not guessable
     const before = await view(token);
+    // Block B37: the zone of the location, to show cancelUntil on its wall clock.
+    expect(before.location.timeZone).toBe('Europe/Amsterdam');
     expect(before).toMatchObject({ canCancel: true, reservation: { guestName: 'Annuleer Ruim' } });
     const seat = (await staffGet(booked.id)).seatId!;
     const blocked = await r.admin.send(

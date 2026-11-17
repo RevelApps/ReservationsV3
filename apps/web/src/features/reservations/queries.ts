@@ -1,8 +1,7 @@
 import type { Reservation } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useCurrent } from '../../app/LocationContext';
-import { newIdempotencyKey } from '../../lib/api/client';
 import { api, type Scope } from '../../lib/api/endpoints';
 
 /** The organisation and location of the current screen. */
@@ -52,35 +51,8 @@ export function useHistory(reservation: Reservation | null, enabled: boolean) {
   });
 }
 
-/**
- * The Idempotency-Key of one submit (block B17; BUILD-PLAN: "one
- * Idempotency-Key per submit makes a double click harmless"). The key stays
- * the same until the server gave a definite answer — a double click or a
- * retry after a lost connection repeats the same change — and is renewed
- * after it, so a corrected form is a new change.
- */
-export function useSubmitKey() {
-  const key = useRef(newIdempotencyKey());
-  const inFlight = useRef(false);
-  const current = useCallback(() => key.current, []);
-  const renew = useCallback(() => {
-    key.current = newIdempotencyKey();
-  }, []);
-  /**
-   * Runs one submit at a time: a second click while the first is on its way
-   * does nothing, even before the screen has re-rendered the disabled button.
-   */
-  const once = useCallback((run: () => Promise<unknown>) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    void run()
-      .catch(() => undefined) // the mutation's onError shows the problem
-      .finally(() => {
-        inFlight.current = false;
-      });
-  }, []);
-  return { current, renew, once };
-}
+/** Block B37: moved to lib/api so the public booking pages share it; re-exported for the staff screens. */
+export { useSubmitKey } from '../../lib/api/submit-key';
 
 /** Refreshes everything a reservation change can affect: the day lists, history and waitlist. */
 export function useRefreshReservations() {

@@ -1,5 +1,6 @@
 import { HttpStatus, Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import type {
+  CaptchaProvider,
   DayAvailability,
   ManageView,
   MonthAvailability,
@@ -28,6 +29,7 @@ import { type CreateReservationInput, ReservationsService } from '../reservation
 import { currentOnlineOffers } from '../settings/offer-records';
 import { loadWidgetSettings } from '../settings/settings-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import { CAPTCHA_PROVIDER } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
 
 const HOUR = 3_600_000;
@@ -54,6 +56,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     @Inject(CapacityService) private readonly capacity: CapacityService,
     @Inject(ReservationsService) private readonly reservations: ReservationsService,
     @Inject(IdempotencyReplayers) private readonly replayers: IdempotencyReplayers,
+    @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
   ) {
     super(database);
   }
@@ -107,6 +110,9 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
           await sql<{ name: string; public_slug: string; town: string }>`
             SELECT name, public_slug, town FROM app_public_siblings(${scope.locationId}::uuid)`.execute(trx)
         ).rows.map((row) => ({ name: row.name, publicSlug: row.public_slug, town: row.town })),
+        // Block B37 (register DR-77): always open here; block B28 closes a location whose trial ended.
+        publicBooking: 'open',
+        captcha: { provider: this.captchaProvider },
       };
     });
   }
@@ -238,7 +244,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     if (!reservation) throw ApiError.notFound();
     const location = await trx
       .selectFrom('location')
-      .select(['name', 'town', 'phone'])
+      .select(['name', 'town', 'phone', 'timezone'])
       .where('organisation_id', '=', scope.organisationId)
       .where('id', '=', scope.locationId)
       .executeTakeFirstOrThrow();
@@ -257,7 +263,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         language: reservation.language,
         guestName: reservation.guest?.name ?? null,
       },
-      location: { name: location.name, town: location.town, phone: location.phone },
+      location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
       cancelUntil: cancelUntil.toISOString(),
       canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),
     };
