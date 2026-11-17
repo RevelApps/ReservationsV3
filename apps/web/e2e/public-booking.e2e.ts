@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { mailsTo, readEnvironment, sql, startWorker, stopWorker, WEB_BASE_URL } from './support/environment';
+import { readEnvironment, sql, startWorker, stopWorker, WEB_BASE_URL } from './support/environment';
+import { confirmationTo } from './support/mail';
 
 // Block B37 end to end, against the real api, worker and database: the public
 // booking page /book/<slug> and the guest's manage page /manage/<token>
@@ -74,32 +75,6 @@ const reservationsOf = (address: string) =>
     'SELECT id, booking_status, language FROM reservation WHERE guest_email = $1',
     [address],
   );
-
-/** The decoded text of the newest message to an address (quoted-printable and base64 parts). */
-function decoded(raw: string): string {
-  const qp = raw
-    .replace(/=\r?\n/g, '')
-    .replace(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
-  const base64 = [...raw.matchAll(/\r?\n\r?\n([A-Za-z0-9+/=\r\n]{40,})/g)]
-    .map((m) => Buffer.from(m[1]!.replace(/\r?\n/g, ''), 'base64').toString('utf8'))
-    .join('\n');
-  return Buffer.from(`${qp}\n${base64}`, 'latin1').toString('utf8');
-}
-
-async function confirmationTo(address: string): Promise<string> {
-  let text = '';
-  await expect
-    .poll(
-      () => {
-        const mails = mailsTo(address);
-        text = mails.length ? decoded(mails[mails.length - 1]!) : '';
-        return mails.length;
-      },
-      { timeout: 30_000 },
-    )
-    .toBeGreaterThan(0);
-  return text;
-}
 
 async function lifecycle(browser: Browser, language: 'nl' | 'en', ip: string) {
   const page = await guestPage(browser, ip);

@@ -100,6 +100,8 @@ export async function loadWidgetRow(trx: Transaction<DB>, locationId: string) {
     askMarketing: row?.ask_marketing ?? false,
     fullerTimesHint: row?.fuller_times_hint ?? true,
     showOffers: row?.show_offers ?? true,
+    /** Block B29: kept out of the public widget object; the booking page gets the type list instead. */
+    askReservationType: row?.reservation_types_enabled ?? false,
     version: row?.version ?? 0,
   };
 }

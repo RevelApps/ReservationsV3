@@ -472,7 +472,8 @@
         "reservation_visit": "Bezoek bijgewerkt",
         "capacity_override": "Toch geboekt boven een limiet",
         "reservation_lock": "Tafel vastgezet",
-        "reservation_unlock": "Tafel ontgrendeld"
+        "reservation_unlock": "Tafel ontgrendeld",
+        "reservation_type_changed": "Type gewijzigd"
       },
       "field": {
         "startAt": "tijd",
@@ -507,6 +508,18 @@
       "label": "Reserveringsfase",
       "none": "Geen fase",
       "done": "Fase bijgewerkt"
+    },
+    "type": {
+      "label": "Type",
+      "none": "Geen type",
+      "off": "(uit)",
+      "hint": "Waarvoor de gast komt. Alleen je team ziet de kleur.",
+      "noneYet": "Nog geen reserveringstypes. Voeg ze toe bij Instellingen → Reserveringstypes.",
+      "only": "Alleen {{name}} tonen",
+      "onlyNone": "Alleen reserveringen zonder type tonen",
+      "perType": "Reserveringen per type",
+      "all": "Alle types",
+      "removed": "Verwijderd type"
     }
   },
   "wait": {
@@ -701,7 +714,8 @@
       "TAG_IN_USE": "Dit kenmerk is in gebruik. Zet het uit in plaats van te verwijderen.",
       "ZONE_IN_USE": "Deze zone heeft nog tafels of reserveringen. Archiveer haar in plaats van te verwijderen.",
       "TABLE_IN_USE": "Deze tafel is in gebruik. Archiveer haar in plaats van te verwijderen.",
-      "COMBINATION_IN_USE": "Deze combinatie is in gebruik."
+      "COMBINATION_IN_USE": "Deze combinatie is in gebruik.",
+      "RESERVATION_TYPE_IN_USE": "Er staat een reservering op dit type. Zet het uit in plaats van het te verwijderen."
     },
     "readOnly": "Alleen lezen",
     "unsaved": "Niet opgeslagen wijzigingen",
@@ -739,7 +753,8 @@
       "widget": "Boekingswidget",
       "hq": "Hoofdkantoor",
       "emails": "E-mails",
-      "messages": "Berichtenlog"
+      "messages": "Berichtenlog",
+      "rtypes": "Reserveringstypes"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -750,7 +765,8 @@
       "widget": "Wat gasten zien en invullen op de boekingspagina.",
       "hq": "Waarden die elke vestiging volgt tot ze een eigen waarde kiest.",
       "emails": "Wat Guestit zelf naar gasten stuurt, en de teksten.",
-      "messages": "Welke berichten naar gasten zijn gegaan, en wat er misging."
+      "messages": "Welke berichten naar gasten zijn gegaan, en wat er misging.",
+      "rtypes": "Waarvoor gasten komen, met een kleur voor het team."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -904,7 +920,12 @@
       "preview": "Voorbeeld",
       "previewTitle": "Reserveer een tafel",
       "previewBook": "Reserveren",
-      "foot": "De boekingspagina gebruikt deze instellingen direct."
+      "foot": "De boekingspagina gebruikt deze instellingen direct.",
+      "widgetAskReservationType": {
+        "title": "Vraag naar het reserveringstype",
+        "hint": "De gast kiest waarvoor hij komt voordat hij een tijd kiest. Uit: de widget is zoals voorheen.",
+        "needed": "Zet eerst minstens één reserveringstype aan."
+      }
     },
     "hq": {
       "title": "Standaarden van het hoofdkantoor",
@@ -1255,6 +1276,36 @@
       "revertDefault": "Terug naar de standaardtekst",
       "saved": "Tekst opgeslagen",
       "reverted": "Tekst teruggezet"
+    },
+    "rtypes": {
+      "title": "Reserveringstypes",
+      "count": "{{total}} types · {{active}} actief",
+      "add": "Type",
+      "type": "Type",
+      "inWidget": "In de widget",
+      "visible": "Zichtbaar",
+      "hidden": "Niet zichtbaar",
+      "questionOff": "Vraag staat uit",
+      "activeLabel": "Reserveringstype {{name}} actief",
+      "emptyTitle": "Nog geen types",
+      "empty": "Voeg er een toe, bijvoorbeeld Lunch of Borrel.",
+      "introBar": "Uitleg",
+      "toWidget": "Naar de boekingswidget",
+      "introTitle": "Hoe reserveringstypes werken",
+      "whatTitle": "1. Waarvoor ze zijn",
+      "what": "Eén type per reservering: waarvoor de gast komt, zoals lunch, borrel, shared dining of een babyshower. Je team ziet de kleur in de lijst, de tijdmatrix en de editor, en telt per type per dag. De gast ziet alleen de naam, nooit de kleur.",
+      "widgetTitle": "2. In de boekingswidget",
+      "widgetOn": "De vraag staat aan: de gast kiest verplicht één van de actieve types voordat hij een tijd kiest.",
+      "widgetOff": "De vraag staat uit: de widget ziet eruit zoals altijd, en je team kiest een type in de editor.",
+      "notTagsTitle": "3. Niet hetzelfde als kenmerken of aanbiedingen",
+      "notTags": "Kenmerken zijn er meerdere per reservering, voor het team (kinderstoel, aanbetaald). Een aanbieding is een commercieel pakket met eigen dagen, tijden en groepsgrootte.",
+      "edit": "Type wijzigen",
+      "new": "Nieuw type",
+      "unnamed": "Nieuw type",
+      "nameColour": "Naam en kleur",
+      "nameColourSub": "De gast ziet de naam. De kleur is alleen voor je team.",
+      "activeHint": "Uit: niet meer te kiezen en niet in de widget; bestaande reserveringen houden hun type.",
+      "usedNote": "Er staan reserveringen op dit type, dus het kan niet weg. Zet het uit."
     }
   },
   "notify": {
@@ -1504,6 +1555,12 @@
       "contact": "Neem contact op met het restaurant.",
       "contactPhone": "Neem contact op met het restaurant: {{phone}}.",
       "failed": "Annuleren is niet gelukt. Probeer het opnieuw."
+    },
+    "type": {
+      "label": "Waarvoor kom je?",
+      "required": "(verplicht)",
+      "choose": "Kies waarvoor je komt om verder te gaan.",
+      "summary": "Waarvoor"
     }
   }
 }

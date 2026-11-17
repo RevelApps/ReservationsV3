@@ -5,7 +5,7 @@ import type {
   UpdateLocationSettingsRequest,
   UpdateOrganisationSettingsRequest,
 } from '@guestit/contracts';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -13,6 +13,7 @@ import type { Database } from '../../database/database';
 import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
+import { countActiveReservationTypes } from '../reservation-types/reservation-type-records';
 import { loadReservationSettings } from '../reservations/reservation-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { loadOrganisationDefaults, loadWidgetRow, resolve } from './settings-records';
@@ -121,6 +122,13 @@ export class SettingsService extends ScopedRepository {
         .executeTakeFirst();
       if ((current?.version ?? 0) !== body.version) throw stale();
       const before = await loadLocationSettings(trx, scope.organisationId, location);
+      // Block B29 (FEAT-003 P2): asking guests for a type needs a type to choose; refused while none is active.
+      if (body.widgetAskReservationType && !before.widgetAskReservationType) {
+        await sql`SELECT pg_advisory_xact_lock(hashtext(${`catalogue:reservation_type:${location}`}))`.execute(trx);
+        if ((await countActiveReservationTypes(trx, location)) === 0) {
+          throw ApiError.validation([{ field: 'widgetAskReservationType', code: 'reservation_type_needed' }]);
+        }
+      }
       const o = body.overrides;
       const reservation = {
         lead_minutes: o.leadMinutes,
@@ -172,6 +180,7 @@ export class SettingsService extends ScopedRepository {
         ask_marketing: body.widgetAskMarketing,
         fuller_times_hint: body.widgetFullerTimesHint,
         show_offers: body.widgetShowOffers,
+        reservation_types_enabled: body.widgetAskReservationType,
       };
       await trx
         .insertInto('location_widget_settings')
@@ -265,6 +274,7 @@ export async function loadLocationSettings(
     widgetAskMarketing: widget.askMarketing,
     widgetFullerTimesHint: widget.fullerTimesHint,
     widgetShowOffers: widget.showOffers,
+    widgetAskReservationType: widget.askReservationType,
     smsEnabled: effective.smsEnabled,
     reminderEnabled: effective.reminderEnabled,
     reminderMinDays: effective.reminderMinDays,

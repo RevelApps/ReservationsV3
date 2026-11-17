@@ -156,6 +156,7 @@ export function manageView(overrides: Record<string, unknown> = {}, reservation:
       visitStatus: 'expected',
       language: 'nl',
       guestName: 'Sanne de Vries',
+      reservationType: null,
       ...reservation,
     },
     location: { name: 'De Gouden Lepel', town: 'Utrecht', phone: '030 123 4567', timeZone: 'Europe/Amsterdam' },

@@ -188,6 +188,9 @@ export class NotificationSender {
       .selectFrom('reservation as r')
       .innerJoin('location as l', 'l.id', 'r.location_id')
       .leftJoin('guest as g', 'g.id', 'r.guest_id')
+      .leftJoin('reservation_type as t', (join) =>
+        join.onRef('t.id', '=', 'r.reservation_type_id').onRef('t.location_id', '=', 'r.location_id'),
+      )
       .select([
         'r.booking_status',
         'r.visit_status',
@@ -201,6 +204,7 @@ export class NotificationSender {
         'g.email as profile_email',
         'l.name as restaurant',
         'l.email as restaurant_email',
+        't.name as type_name',
       ])
       .where('r.location_id', '=', locationId)
       .where('r.id', '=', reservationId)
@@ -231,6 +235,8 @@ export class NotificationSender {
         date: longDate(startAt, r.time_zone, locale),
         time: toLocal(startAt, r.time_zone).time,
         restaurant: r.restaurant,
+        // Block B29 (decision B13; DR-78 b): the type's name, never its colour; empty leaves its line out.
+        type: r.type_name ?? '',
       },
       ...(template === 'cancellation'
         ? {}

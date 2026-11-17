@@ -6,6 +6,13 @@ import { Icon } from '../../ui/Icon';
 import { BOOKING_PILL } from './labels';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
 
+/** A reservation type as the team sees it (block B29): the name and the colour. */
+export interface TypeInfo {
+  name: string;
+  colour: string;
+  active: boolean;
+}
+
 export interface RowActions {
   open: (id: string) => void;
   visit: (r: Reservation, to: VisitStatus) => void;
@@ -18,6 +25,8 @@ interface Props {
   selectedId: string | null;
   seats: Map<string, SeatInfo>;
   zones: Map<string, string>;
+  /** The location's reservation types by id (block B29). */
+  types: Map<string, TypeInfo>;
   /** The service view also shows until when each guest stays. */
   showEnd: boolean;
   can: Can;
@@ -36,7 +45,7 @@ const endTime = (r: Reservation) => {
  * arrival. Quick actions per permission: the next visit step
  * (reservation.service), no-show and cancel (reservation.cancel).
  */
-export function ReservationList({ rows, selectedId, seats, zones, showEnd, can, actions, empty }: Props) {
+export function ReservationList({ rows, selectedId, seats, zones, types, showEnd, can, actions, empty }: Props) {
   const { t } = useTranslation();
   return (
     <div className="card flush listscroll">
@@ -74,6 +83,7 @@ export function ReservationList({ rows, selectedId, seats, zones, showEnd, can, 
                 selected={r.id === selectedId}
                 seat={r.seatId ? seats.get(r.seatId) : undefined}
                 zone={zones.get(r.zoneId) ?? ''}
+                type={r.reservationTypeId ? types.get(r.reservationTypeId) : undefined}
                 showEnd={showEnd}
                 can={can}
                 actions={actions}
@@ -91,12 +101,13 @@ interface RowProps {
   selected: boolean;
   seat: SeatInfo | undefined;
   zone: string;
+  type: TypeInfo | undefined;
   showEnd: boolean;
   can: Can;
   actions: RowActions;
 }
 
-const Row = memo(function Row({ r, selected, seat, zone, showEnd, can, actions }: RowProps) {
+const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, actions }: RowProps) {
   const { t } = useTranslation();
   const plus = isNextDay(r) ? (
     <span className="plus1" title={t('res.nextDayTitle')}>
@@ -108,7 +119,12 @@ const Row = memo(function Row({ r, selected, seat, zone, showEnd, can, actions }
   const name = r.guest?.name ?? t('res.noName');
   const stop = (event: React.MouseEvent) => event.stopPropagation();
   return (
-    <tr className={selected ? 'on' : undefined} onClick={() => actions.open(r.id)} data-reservation={r.id}>
+    <tr
+      className={[selected ? 'on' : '', type ? 'typed' : ''].join(' ').trim() || undefined}
+      style={type ? ({ '--tc': type.colour } as React.CSSProperties) : undefined}
+      onClick={() => actions.open(r.id)}
+      data-reservation={r.id}
+    >
       <td className="mono" style={{ fontWeight: 600 }}>
         {r.time}
         {plus}
@@ -133,6 +149,11 @@ const Row = memo(function Row({ r, selected, seat, zone, showEnd, can, actions }
         {r.occasion ? (
           <span className="pill neu" style={{ marginLeft: 8 }}>
             {r.occasion}
+          </span>
+        ) : null}
+        {type ? (
+          <span className="under">
+            <TypeLabel type={type} />
           </span>
         ) : null}
         {r.tags.length ? <span className="under">{r.tags.join(' · ')}</span> : null}
@@ -228,4 +249,14 @@ export function AssignmentMark({ r }: { r: Pick<Reservation, 'assignment'> }) {
     );
   }
   return null;
+}
+
+/** The type of a reservation in a row or block: the colour dot and the name (block B29; FEAT-003 C5). */
+export function TypeLabel({ type }: { type: Pick<TypeInfo, 'name' | 'colour'> }) {
+  return (
+    <span className="rtype">
+      <i className="typedot" style={{ background: type.colour }} />
+      {type.name}
+    </span>
+  );
 }

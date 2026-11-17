@@ -58,6 +58,7 @@ export class ReservationsController {
       zone: query.zone,
       q: query.q,
       unassigned: query.unassigned === 'true',
+      ...(query.type !== undefined ? { type: query.type } : {}),
     });
     return { items: items.map(toDto) };
   }
@@ -91,6 +92,7 @@ export class ReservationsController {
       ...(body.tags ? { tags: body.tags } : {}),
       ...(body.deposit ? { deposit: body.deposit } : {}),
       ...(body.offerId ? { offerId: body.offerId } : {}),
+      ...(body.reservationTypeId ? { reservationTypeId: body.reservationTypeId } : {}),
       ...(body.override ? { override: body.override } : {}),
     };
     return toResult(await this.reservations.create(ctx.scope, input, staff(ctx)));

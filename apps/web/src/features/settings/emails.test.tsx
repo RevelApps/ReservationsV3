@@ -46,6 +46,7 @@ function settings(overrides: Partial<LocationSettings> = {}): LocationSettings {
     widgetAskMarketing: false,
     widgetFullerTimesHint: true,
     widgetShowOffers: true,
+    widgetAskReservationType: false,
     smsEnabled: false,
     reminderEnabled: true,
     reminderMinDays: 2,

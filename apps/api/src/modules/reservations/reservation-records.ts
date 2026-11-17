@@ -344,7 +344,6 @@ export interface DetailFields {
   occasion?: string | null;
   sourceDetail?: string | null;
   language?: string;
-  reservationTypeId?: string | null;
   deposit?: DepositInput;
 }
 
@@ -366,10 +365,6 @@ export function checkDetails(fields: DetailFields): void {
   }
   if (fields.language !== undefined && fields.language !== 'nl' && fields.language !== 'en') {
     details.push({ field: 'language', code: 'unsupported' });
-  }
-  // Reservation types arrive in block B29; until then nothing can point at one (register DR-62).
-  if (fields.reservationTypeId !== undefined && fields.reservationTypeId !== null) {
-    details.push({ field: 'reservationTypeId', code: 'not_available' });
   }
   const deposit = fields.deposit;
   if (deposit && deposit.status !== 'none') {

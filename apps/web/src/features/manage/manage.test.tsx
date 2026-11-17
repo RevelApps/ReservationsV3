@@ -108,3 +108,22 @@ describe('the manage page', () => {
     expect(screen.getByRole('button', { name: 'Cancel reservation' })).toBeVisible();
   });
 });
+
+describe('the reservation type on the manage page (block B29; decision B13)', () => {
+  it('names the type when the reservation has one, and shows no row otherwise', async () => {
+    fakeApi({ [VIEW]: () => ok(manageView({}, { reservationType: 'High Wine' })) });
+    const { unmount } = renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByText('High Wine')).toBeVisible();
+    expect(screen.getByText('Waarvoor')).toBeVisible();
+    unmount();
+    fakeApi({ [VIEW]: () => ok(manageView({}, { reservationType: 'High Wine', language: 'en' })) });
+    const english = renderPublic(`/manage/${TOKEN}`, 'en');
+    expect(await screen.findByText('Booked for')).toBeVisible();
+    expect(screen.getByText('High Wine')).toBeVisible();
+    english.unmount();
+    fakeApi({ [VIEW]: () => ok(manageView()) });
+    renderPublic(`/manage/${TOKEN}`);
+    await screen.findByRole('heading', { name: 'Je reservering', level: 1 });
+    expect(screen.queryByText('Waarvoor')).toBeNull();
+  });
+});

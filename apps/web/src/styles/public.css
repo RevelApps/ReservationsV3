@@ -285,6 +285,23 @@
   border-color: var(--pub-accent);
 }
 
+/* Block B29: the chosen reservation type (FEAT-003 C1; names only, never a colour). */
+.pub-opt[aria-pressed='true'] {
+  border-color: var(--pub-accent);
+  box-shadow: inset 0 0 0 1px var(--pub-accent);
+  font-weight: 600;
+}
+
+.pub-types {
+  margin-top: 16px;
+}
+
+.pub-req {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .pub-note {
   background: var(--signal-soft);
   border-radius: calc(var(--pub-radius) / 1.5);

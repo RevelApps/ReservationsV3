@@ -21,7 +21,8 @@ import { useToast } from '../../ui/Toast';
 import { BOOKING_PILL, describeProblem, type Problem } from './labels';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
-import { useOffers, usePhases } from '../settings/queries';
+import { useOffers, usePhases, useReservationTypes } from '../settings/queries';
+import { TypePill } from '../settings/ReservationTypesPanel';
 import {
   isLive,
   isNextDay,
@@ -86,6 +87,8 @@ interface Form {
   tags: string;
   /** Block B22a: the offer booked ('' = none). */
   offerId: string;
+  /** Block B29: the reservation type ('' = none). */
+  reservationTypeId: string;
 }
 
 const seatKey = (choice: SeatChoice) => `${choice.type}:${choice.id}`;
@@ -120,6 +123,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
       note: r.note ?? '',
       tags: r.tags.join(', '),
       offerId: r.offerId ?? '',
+      reservationTypeId: r.reservationTypeId ?? '',
     };
   }
   const zone = [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder)[0];
@@ -140,6 +144,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
     note: '',
     tags: '',
     offerId: '',
+    reservationTypeId: '',
   };
 }
 
@@ -296,6 +301,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       note: form.note.trim() || null,
       tags: tagList(form.tags),
       ...(form.offerId ? { offerId: form.offerId } : {}),
+      ...(form.reservationTypeId ? { reservationTypeId: form.reservationTypeId } : {}),
       ...extra,
     };
   };
@@ -319,6 +325,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (form.note !== baseline.note) patch.note = form.note.trim() || null;
     if (form.tags !== baseline.tags) patch.tags = tagList(form.tags);
     if (form.offerId !== baseline.offerId) patch.offerId = form.offerId || null;
+    if (form.reservationTypeId !== baseline.reservationTypeId) patch.reservationTypeId = form.reservationTypeId || null;
     return { version: r.version, patch: { ...patch, ...extra } };
   };
 
@@ -408,6 +415,13 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   );
   const phaseQuery = usePhases();
   const phases = phaseQuery.data?.items ?? [];
+  // Block B29: the active types, plus the one this reservation carries if it was switched off since.
+  const typeQuery = useReservationTypes();
+  const allTypes = typeQuery.data?.items ?? [];
+  const typeOptions = allTypes.filter((x) => x.active || x.id === form.reservationTypeId);
+  const currentType = reservation?.reservationTypeId
+    ? allTypes.find((x) => x.id === reservation.reservationTypeId)
+    : undefined;
   const phase = useMutation({
     mutationFn: ({ r, phaseId }: { r: Reservation; phaseId: string | null }) =>
       api.setPhase(scope, r.id, { phaseId, version: r.version }),
@@ -514,6 +528,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                   {offerQuery.data?.items.find((o) => o.id === r.offerId)?.name ?? t('res.offer.booked')}
                 </span>
               ) : null}
+              {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {r.occasion ? <span className="pill neu">{r.occasion}</span> : null}
               {r.guest?.phone ? <span className="pill neu">{r.guest.phone}</span> : null}
               {r.noShowFee ? (
@@ -623,6 +638,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             meId={me.user.id}
             timeZone={location.timezone}
             locale={locale}
+            typeNames={new Map(allTypes.map((x) => [x.id, x.name]))}
           />
         ) : editable ? (
           <>
@@ -938,6 +954,42 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                 </div>
               ) : null}
               <div className="field">
+                <span className="flabel" id={`${id}-type`}>
+                  {t('res.type.label')}
+                </span>
+                {typeOptions.length ? (
+                  <div className="rowflex wrap" role="group" aria-labelledby={`${id}-type`}>
+                    <button
+                      type="button"
+                      className={`chip${form.reservationTypeId === '' ? ' on' : ''}`}
+                      aria-pressed={form.reservationTypeId === ''}
+                      onClick={() => set('reservationTypeId', '')}
+                    >
+                      {t('res.type.none')}
+                    </button>
+                    {typeOptions.map((x) => (
+                      <button
+                        key={x.id}
+                        type="button"
+                        className={`chip${form.reservationTypeId === x.id ? ' on' : ''}`}
+                        aria-pressed={form.reservationTypeId === x.id}
+                        onClick={() => set('reservationTypeId', x.id)}
+                      >
+                        <i className="typedot" style={{ background: x.colour }} />
+                        {x.name}
+                        {x.active ? null : (
+                          <>
+                            {' '}
+                            <span className="ink3">{t('res.type.off')}</span>
+                          </>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <span className="hint">{typeOptions.length ? t('res.type.hint') : t('res.type.noneYet')}</span>
+              </div>
+              <div className="field">
                 <label htmlFor={`${id}-occasion`}>{t('res.field.occasion')}</label>
                 <input
                   id={`${id}-occasion`}
@@ -964,7 +1016,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             </div>
           </>
         ) : r ? (
-          <ReadOnly r={r} seatLabel={seatLabel} zone={zoneName(r.zoneId)} locale={locale} />
+          <ReadOnly r={r} seatLabel={seatLabel} zone={zoneName(r.zoneId)} type={currentType?.name} locale={locale} />
         ) : null}
       </div>
 
@@ -1010,11 +1062,13 @@ function ReadOnly({
   r,
   seatLabel,
   zone,
+  type,
   locale,
 }: {
   r: Reservation;
   seatLabel: string | null;
   zone: string;
+  type: string | undefined;
   locale: Locale;
 }) {
   const { t } = useTranslation();
@@ -1027,6 +1081,7 @@ function ReadOnly({
     [t('res.field.name'), r.guest?.name ?? '—'],
     [t('res.field.phone'), r.guest?.phone ?? '—'],
     [t('res.field.language'), t(`language.${r.language}`)],
+    [t('res.type.label'), type ?? '—'],
     [t('res.field.occasion'), r.occasion ?? '—'],
     [t('res.field.tags'), r.tags.join(', ') || '—'],
     [t('res.field.note'), r.note ?? '—'],
@@ -1052,14 +1107,21 @@ function History({
   meId,
   timeZone,
   locale,
+  typeNames,
 }: {
   reservationId: string;
   query: ReturnType<typeof useHistory>;
   meId: string;
   timeZone: string;
   locale: Locale;
+  /** Block B29: type names by id, for 'reservation.type_changed'. */
+  typeNames: Map<string, string>;
 }) {
   const { t } = useTranslation();
+  const typeOf = (value: unknown) => {
+    const id = (value as { reservationTypeId?: string | null } | null)?.reservationTypeId ?? null;
+    return id === null ? t('res.type.none') : (typeNames.get(id) ?? t('res.type.removed'));
+  };
   return (
     <div className="edsec">
       <h3>{t('res.history.title')}</h3>
@@ -1084,6 +1146,9 @@ function History({
                 <span>
                   {event.action === 'reservation.update' && fields.length
                     ? `${fields.map((key) => t(`res.history.field.${key}`, { defaultValue: key })).join(', ')} · `
+                    : ''}
+                  {event.action === 'reservation.type_changed'
+                    ? `${typeOf(event.before)} → ${typeOf(event.after)} · `
                     : ''}
                   {who}
                   {event.actorScope === 'organisation' ? ` · ${t('res.history.viaHq')}` : ''}
