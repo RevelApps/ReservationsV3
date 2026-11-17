@@ -347,8 +347,8 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   organisation's guest, composite foreign key; matching arrives in block B15),
   `visit_status` (`expected|arrived|seated|done`, default `expected`),
   `arrived_at`, `seated_at`, `left_at`, `language` (`nl|en`, default `nl`),
-  `occasion`, `reservation_type_id` (no foreign key until block B29; only null
-  until then), `source_detail`, `deposit_required`, `deposit_amount`,
+  `occasion`, `reservation_type_id` (no foreign key until block B29, which adds
+  it), `source_detail`, `deposit_required`, `deposit_amount`,
   `deposit_currency`, `deposit_status`, `no_show_at`, `no_show_fee`,
   `no_show_fee_currency`. Database constraints: a visit other than `expected`
   only while `confirmed`; `left_at` filled exactly when `done`; `no_show_at`
@@ -491,7 +491,8 @@ One row per location (absent = defaults): the styling `style`, `accent`,
 `ask_phone` (default true; a required phone is enforced by the public booking
 API), `ask_occasion`, `ask_note`, `fuller_times_hint`, `show_offers` (default
 true) and `ask_marketing` (default false); `version`, `created_at`,
-`updated_at`.
+`updated_at`. Block B29 adds `reservation_types_enabled` (default false): the
+booking page asks for a reservation type (FEAT-003 C1).
 
 ### Offer / OfferLocationOff (block B22a; SET-004; register DR-73 c)
 `offer`: `id`, `organisation_id`, `location_id` (null = an HQ offer for every
@@ -511,6 +512,17 @@ location; deleting the row switches it back on.
 the prototype's 14 defaults (a trigger on new locations; the migration for
 existing ones). A phase on a reservation cannot be deleted
 (`409 PHASE_IN_USE`); it is switched off.
+
+### ReservationType (block B29; RES-015; FEAT-003; register DR-78)
+`reservation_type`: `id`, `organisation_id`, `location_id`, `name` (1–60
+characters, unique per location, case-insensitive), `colour` (`#RRGGBB`, upper
+case; for the team only), `active`, `position`, `version`, timestamps;
+row-level security like every tenant table. `reservation.reservation_type_id`
+has a composite foreign key (`location_id`, `reservation_type_id`), so a
+reservation carries only a type of its own location; a type a reservation
+carries cannot be deleted (`409 RESERVATION_TYPE_IN_USE`, the foreign key is
+the second lock) and is switched off instead. There is no archived state
+(DR-78 c). A type changes no capacity, duration or table (FEAT-003 P9).
 
 ### TagDefinition (block B22a; SET-006; register DR-73 interpretation 1)
 `id`, `organisation_id`, `location_id`, `kind` (`reservation`, `guest`),
@@ -725,7 +737,7 @@ PosEvent: `id`, `connection_id`, `external_event_id` (unique per connection),
 (`created|duplicate|rejected|error`), `reservation_id`.
 
 ### Feature entities (defined in their specifications)
-ReservationType (FEAT-003 P1) · ReservationAttachment with scan state and object
+ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
 key (FEAT-005 P1, T12) · ReservationInvoiceDetails and the organisation's saved
 company details (FEAT-006 P1) · BookingExperience, ExperienceAgreement and
 Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents under
