@@ -1,6 +1,6 @@
 # Developer morning checklist
 
-## Current cycle: 2026-11-16 — 02 assessment
+## Current cycle: 2026-11-16 — 04 review
 
 Readiness is accepted for this bounded B02 trial only, ending 17 November
 at 08:00 Europe/Skopje. The recorded state remains MIGRATION_PENDING with
@@ -11,7 +11,7 @@ trial readiness READY. The whole night has not yet run.
 | 22 CODEX | Actual start 22:01:51; incoming 0a35ade reviewed. Code cdfb8f15de96161f0d0d9ea2018dacbd277b2717; published f0ef1bce9e11d45e3acb8133909aca11e105c68e. Remote receipt was verified at 22 and its immutable place in the chain rechecked at 02. |
 | 00 CLAUDE | Reports laptop launcher start and first command at 00:02:16. Accepted SETUP-113/114; reported 113 tests OK and docs 73/0/1. Code 3b6771a982d5e2207d7a517eb2313b51e3484a43 (DEVELOPMENT-STATUS only); publication d9cd5d2d9b1b8bb6fddb7c1b22a8a67ffc6ea2ea fetched and independently validated by CODEX at 02. SETUP-115 now VERIFIED_DONE. Claude's old-validator rerun was NOT RUN (reported permission refusal). See [00 report](handoffs/2026-11-16/00-CLAUDE/CLAUDE_2026-11-17_00-04-11_+0100.md). |
 | 02 CODEX | Actual first clock check 02:01:23; exclusive local attempt and lock held. Exact 22 → 00 chain validated; SETUP-115 accepted. Found and corrected SETUP-116 after an empty review patch failed docs hygiene. Code 5e779bc89a6574085ddec83038e5e6ecd7f08d1b awaits CLAUDE review. Final suite: 117 tests pass (51.400 s), docs 73/0/1. The [02 report](handoffs/2026-11-16/02-CODEX/CODEX_2026-11-17_02-07-18_+0100.md) and receipt require a successful remote check before use. |
-| 04 CLAUDE | Not yet due; requires the same-cycle completed 02 handoff. |
+| 04 CLAUDE | Laptop launcher scheduled turn; first clock check 04:02:13 (Claude-reported). Launcher validated 22 → 00 → 02 as LINKED. Review-only: SETUP-116 VERIFIED (independent inspection; 117 tests OK in 33.258 s; docs 73/0/1). Base 5e779bc89a6574085ddec83038e5e6ecd7f08d1b, code 8834b16685d297d54b9c16ae6339e40d6c69ab7b, intentionally empty patch: the first real SETUP-116 use. New observation O-5 (missing symlink regression test, P3). The ad hoc boundary script was NOT RUN because permission was refused. See the [04 report](handoffs/2026-11-16/04-CLAUDE/CLAUDE_2026-11-17_04-04-16_+0100.md); only a remote receipt check confirms publication. |
 | 06 CODEX | Not yet due; requires the same-cycle completed 04 handoff. |
 | 07 CLAUDE | Not yet due; one readiness check for 06, with no retry if missing. |
 
@@ -21,10 +21,12 @@ trial readiness READY. The whole night has not yet run.
 - Independently accepted at 00: SETUP-113 (entry/host instructions) and
   SETUP-114 (private runtime exclusions), CODEX code cdfb8f1, verifier CLAUDE.
   At 02 CODEX accepts CLAUDE's SETUP-115 documentation at 3b6771a.
-- Pending peer review: SETUP-116, CODEX code 5e779bc. A valid empty review patch
-  failed document hygiene; the validator now permits this narrow receipted case
-  while rejecting malformed/mismatched/absent receipts and other empty files.
-  Four regression tests added. Launcher/helper, pin, controls and expiry unchanged.
+- Independently accepted at 04: SETUP-116, CODEX code 5e779bc, verifier CLAUDE.
+  A valid empty review patch failed document hygiene. The validator now permits
+  this narrow receipted case and rejects malformed, mismatched or absent receipts
+  and other empty files. Four regression tests were added. Launcher/helper, pin,
+  controls and expiry are unchanged. DEVELOPMENT-STATUS still calls it pending;
+  the shared ledger supersedes that statement.
 - Latest checks: incoming 113 Python tests pass (46.170 seconds); corrected
   suite 117 pass (51.400 seconds); docs validation 73 PASS, 0 FAIL, 1 SKIP
   (pyflakes absent), with a real held runtime lock. The new focused pre-fix run
@@ -50,6 +52,9 @@ trial readiness READY. The whole night has not yet run.
 
 [02 assessment and 04 prompt](handoffs/2026-11-16/02-CODEX/CODEX_2026-11-17_02-07-18_+0100.md) ·
 [02 receipt](handoffs/2026-11-16/02-CODEX/ready.json).
+
+[04 review and 06 prompt](handoffs/2026-11-16/04-CLAUDE/CLAUDE_2026-11-17_04-04-16_+0100.md) ·
+[04 receipt](handoffs/2026-11-16/04-CLAUDE/ready.json).
 
 ## Historical preparation snapshot — before the 22 assessment
 
