@@ -70,6 +70,9 @@ mandatory)
 | `organisation.create` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `external_link.verify` | ○ | ○ | ○ | ○ | ○ | ○ | ◐ | ● |
 | `trial.convert` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
+| `organisation.read` | ○ | ○ | ○ | ○ | ○ | ○ | ● | ● |
+| `support.access` | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ |
+| `support.manage` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 
 `reservation.service` covers the floor work of decision B3: visit status
 (arrived, seated, finished) and recording a reward as a redemption. Changing
@@ -120,6 +123,16 @@ Scope per role applies on top of the permission: a `location_manager` with
 `support` is time-bound (maximum 8 hours), requires a reason, is fully
 audited, and never grants `settings.modify` or `guest.export` without an
 explicit, separately audited elevation.
+
+Block B27a (register DR-79 b): a `support` platform membership holds only
+`organisation.read` and `support.access` everywhere — the Guestit Admin
+console. Its other permissions apply to one organisation while a support
+access grant is live: the support user opens it in the console with a reason
+(5–500 characters) and a duration of at most 8 hours; it ends by itself and a
+`platform_admin` (`support.manage`) can revoke it early. Opening, ending and
+revoking are audited (`support.access_opened`, `support.access_ended`,
+`support.access_revoked`), and every action under a grant is audited with
+`actorScope: platform`.
 
 ## Audit
 

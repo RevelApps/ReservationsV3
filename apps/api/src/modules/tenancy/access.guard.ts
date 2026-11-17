@@ -41,7 +41,8 @@ const SCOPE_PARAM: Record<ScopeSource, string> = { membership: 'membershipId' };
  *    404); out of scope → 404, without the permission → 403 (block B06:
  *    memberships and roles; perLocation routes also admit location grants and
  *    record the reach); step-up where the route asks for it; mutations need a
- *    valid Idempotency-Key → 400;
+ *    valid Idempotency-Key → 400; platform routes (block B27a) count only
+ *    platform grants: none → 404, without the permission → 403;
  * 7. the request context is built, once.
  * Only then does the handler load anything.
  */
@@ -88,6 +89,19 @@ export class AccessGuard implements CanActivate {
       return true;
     }
 
+    if (rule.platform) {
+      if (!identity.session) throw ApiError.unauthenticated();
+      const decision = await this.permissions.decidePlatform(identity.userId, rule.permission);
+      if (decision === 'out_of_scope') throw ApiError.notFound();
+      if (decision !== 'granted') throw ApiError.forbidden();
+      if (rule.stepUp && !(identity.session && this.steppedUp(identity.session))) throw stepUpRequired();
+      if (MUTATIONS.has(request.method) && !IdempotencyKey.safeParse(request.header(IDEMPOTENCY_KEY_HEADER)).success) {
+        throw idempotencyKeyRequired();
+      }
+      attachAuthContext(request, { userId: identity.userId, session: identity.session });
+      return true;
+    }
+
     const scope = rule.scopeFrom
       ? await this.scopeOfRecord(rule.scopeFrom, request.params as Record<string, string | undefined>)
       : scopeOfPath(request.params as { orgId?: string; locationId?: string });
@@ -106,12 +120,7 @@ export class AccessGuard implements CanActivate {
     if (rule.stepUp && !(identity.session && this.steppedUp(identity.session))) throw stepUpRequired();
 
     if (MUTATIONS.has(request.method) && !IdempotencyKey.safeParse(request.header(IDEMPOTENCY_KEY_HEADER)).success) {
-      throw new ApiError(
-        HttpStatus.BAD_REQUEST,
-        'validation',
-        'IDEMPOTENCY_KEY_REQUIRED',
-        `Send an ${IDEMPOTENCY_KEY_HEADER} header (8–128 characters) with every change.`,
-      );
+      throw idempotencyKeyRequired();
     }
 
     attachRequestContext(request, { userId: identity.userId, scope, reach });
@@ -150,6 +159,15 @@ function csrfInvalid(): ApiError {
     'auth',
     'CSRF_INVALID',
     `Send the session's CSRF token in the ${CSRF_HEADER} header.`,
+  );
+}
+
+function idempotencyKeyRequired(): ApiError {
+  return new ApiError(
+    HttpStatus.BAD_REQUEST,
+    'validation',
+    'IDEMPOTENCY_KEY_REQUIRED',
+    `Send an ${IDEMPOTENCY_KEY_HEADER} header (8–128 characters) with every change.`,
   );
 }
 

@@ -44,9 +44,12 @@ export class DatabaseMembershipLookup extends MembershipLookup {
 
   async hasLocationAccess(userId: string, organisationId: string, locationId: string): Promise<boolean> {
     const grants = await this.grants.grants(userId);
+    // A support access grant (block B27a) is platform scope, not a membership: no PIN switching.
     return grants.some(
       (grant) =>
-        grant.organisationId === organisationId && (grant.locationId === null || grant.locationId === locationId),
+        grant.scopeType !== 'platform' &&
+        grant.organisationId === organisationId &&
+        (grant.locationId === null || grant.locationId === locationId),
     );
   }
 

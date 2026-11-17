@@ -57,6 +57,21 @@ export async function grantPlatform(
   return rows[0]!.id;
 }
 
+/** Support access to one organisation (block B27a), written by the owner like a platform membership. */
+export async function grantSupportAccess(
+  owner: Client,
+  userId: string,
+  organisationId: string,
+  window: { grantedAt: Date; expiresAt: Date },
+): Promise<string> {
+  const { rows } = await owner.query<{ id: string }>(
+    `INSERT INTO support_access_grant (user_id, organisation_id, reason, granted_at, expires_at)
+     VALUES ($1, $2, 'test access', $3, $4) RETURNING id`,
+    [userId, organisationId, window.grantedAt, window.expiresAt],
+  );
+  return rows[0]!.id;
+}
+
 /** A browser signed in with the password, optionally stepped up. */
 export async function signIn(app: INestApplication, email: string, options: { stepUp?: boolean } = {}) {
   const browser = new Browser(app);

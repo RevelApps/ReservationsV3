@@ -20,8 +20,11 @@ const DYNAMIC = [
   'language.en',
   'placeholder.orgTitle',
   'placeholder.orgBody',
-  'placeholder.adminTitle',
-  'placeholder.adminBody',
+  // block B27a: owner and support-access statuses, duplicate signals, error codes
+  ...['invited', 'active'].map((k) => `admin.orgs.ownerStatus.${k}`),
+  ...['name_and_town', 'owner_email', 'external_record'].map((k) => `admin.orgs.signal.${k}`),
+  ...['ORGANISATION_SLUG_TAKEN', 'PUBLIC_SLUG_TAKEN'].map((k) => `admin.orgs.errors.${k}`),
+  ...['live', 'expired', 'revoked'].map((k) => `admin.support.statuses.${k}`),
   'account.sessions.password',
   'account.sessions.pin',
   // block B17: statuses, sources, modes, tabs and outcomes chosen at runtime

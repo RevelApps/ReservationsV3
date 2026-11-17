@@ -19,8 +19,8 @@ export function NotFoundPage() {
   );
 }
 
-/** HQ and Guestit Admin areas: signed-in placeholders until their blocks (B25, B26). */
-export function AreaPlaceholder({ area }: { area: 'org' | 'admin' }) {
+/** The head-office area: a signed-in placeholder until its block. */
+export function AreaPlaceholder({ area }: { area: 'org' }) {
   const { t } = useTranslation();
   useEffect(() => {
     document.title = `${t(`placeholder.${area}Title`)} · ${t('app.documentTitle')}`;

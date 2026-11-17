@@ -46,6 +46,17 @@ export const ErrorEnvelope = z.object({
     options: z.array(LocalTimeOption).optional(),
     /** Only with `HOLD_EXPIRED` on the public booking route. */
     offers: z.array(ErrorOffer).optional(),
+    /** Only with `ORGANISATION_POSSIBLE_DUPLICATE` in the Guestit Admin console (block B27a; DR-79 a). */
+    duplicates: z
+      .array(
+        z.object({
+          organisationId: z.uuid(),
+          name: z.string(),
+          town: z.string().nullable(),
+          signal: z.enum(['name_and_town', 'owner_email', 'external_record']),
+        }),
+      )
+      .optional(),
     correlationId: z.string().optional(),
   }),
 });

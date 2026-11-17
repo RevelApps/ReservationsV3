@@ -6,6 +6,7 @@ export type ErrorType = ErrorBody['type'];
 export type ErrorDetail = NonNullable<ErrorBody['details']>[number];
 export type ErrorOption = NonNullable<ErrorBody['options']>[number];
 export type ErrorOffer = NonNullable<ErrorBody['offers']>[number];
+export type ErrorDuplicate = NonNullable<ErrorBody['duplicates']>[number];
 
 /**
  * A failure with a stable code (docs/api/API-CONTRACT.md § Common, uniform
@@ -21,6 +22,7 @@ export class ApiError extends Error {
     readonly details?: ErrorDetail[],
     readonly options?: ErrorOption[],
     readonly offers?: ErrorOffer[],
+    readonly duplicates?: ErrorDuplicate[],
   ) {
     super(message);
     this.name = 'ApiError';
@@ -79,6 +81,20 @@ export class ApiError extends Error {
   /** The same error with fresh bookable times attached (409 HOLD_EXPIRED on the public route; block B15). */
   withOffers(offers: ErrorOffer[]): ApiError {
     return new ApiError(this.status, this.type, this.code, this.message, this.details, this.options, offers);
+  }
+
+  /** A suspected duplicate organisation, with the matches (Guestit Admin console; block B27a; DR-79 a). */
+  static possibleDuplicate(duplicates: ErrorDuplicate[]): ApiError {
+    return new ApiError(
+      HttpStatus.CONFLICT,
+      'conflict',
+      'ORGANISATION_POSSIBLE_DUPLICATE',
+      'This looks like an existing organisation; check the matches or give a reason to create it anyway.',
+      undefined,
+      undefined,
+      undefined,
+      duplicates,
+    );
   }
 
   /** A status change the reservation's current status does not allow (block B13); details name it. */

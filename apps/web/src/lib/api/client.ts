@@ -25,6 +25,8 @@ export class ApiError extends Error {
     readonly details: { field: string; code: string }[] = [],
     /** The two readings of an ambiguous local time (422 ambiguous-local-time; ADR 0016). */
     readonly options: { occurrence: 'first' | 'second'; at: string; offsetMinutes: number }[] = [],
+    /** The organisations a new one resembles (409 ORGANISATION_POSSIBLE_DUPLICATE; block B27a). */
+    readonly duplicates: NonNullable<ErrorEnvelope['error']['duplicates']> = [],
   ) {
     super(`${status} ${code}`);
     this.name = 'ApiError';
@@ -87,6 +89,9 @@ export interface RequestOptions<T> {
   headers?: Record<string, string>;
 }
 
+/** 409 answers the screen explains itself (block B27a): not "someone changed this", no refresh. */
+const ANSWERED_CONFLICTS = new Set(['ORGANISATION_POSSIBLE_DUPLICATE', 'SUPPORT_ACCESS_LIVE', 'SUPPORT_ACCESS_ENDED']);
+
 export async function apiRequest<T = void>(method: Method, path: string, options: RequestOptions<T> = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -113,7 +118,7 @@ export async function apiRequest<T = void>(method: Method, path: string, options
     // Only UNAUTHENTICATED means the session is gone; a wrong password at step-up
     // is also a 401 (INVALID_CREDENTIALS) but the session is still alive.
     if (error.status === 401 && error.code === 'UNAUTHENTICATED' && !options.anonymous) events.onSessionEnded?.();
-    if (error.status === 409 && method !== 'GET') events.onConflict?.(error);
+    if (error.status === 409 && method !== 'GET' && !ANSWERED_CONFLICTS.has(error.code)) events.onConflict?.(error);
     throw error;
   }
   if (response.status === 204 || !options.schema) return undefined as T;
@@ -129,6 +134,7 @@ async function toApiError(response: Response): Promise<ApiError> {
         parsed.data.error.code,
         parsed.data.error.details ?? [],
         parsed.data.error.options ?? [],
+        parsed.data.error.duplicates ?? [],
       );
     }
   } catch {

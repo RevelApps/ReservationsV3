@@ -7,7 +7,7 @@ import {
   type DuplicateSignalSource,
   NameAndTownSource,
   PendingExternalRecordSource,
-  PendingOwnerEmailSource,
+  OwnerEmailSource,
   PossibleDuplicateOrganisationError,
 } from '../../src/modules/onboarding/duplicate-detection';
 import { OnboardingService } from '../../src/modules/onboarding/onboarding.service';
@@ -32,7 +32,7 @@ let jobs: Awaited<ReturnType<typeof startTestJobs>>;
 
 const sources = (): DuplicateSignalSource[] => [
   new NameAndTownSource(),
-  new PendingOwnerEmailSource(),
+  new OwnerEmailSource(),
   new PendingExternalRecordSource(),
 ];
 

@@ -53,7 +53,10 @@ export class OnboardingService {
       await sql`SELECT pg_advisory_xact_lock(${ONBOARDING_LOCK})`.execute(trx);
 
       const matches = await detectDuplicates(this.sources, trx, command);
-      if (matches.length > 0) throw new PossibleDuplicateOrganisationError(matches);
+      // Only a Guestit Admin with a written reason creates a suspected duplicate (DR-79 a).
+      if (matches.length > 0 && !(command.duplicateReason && command.actorUserId)) {
+        throw new PossibleDuplicateOrganisationError(matches);
+      }
 
       // The id is drawn first: the organisation's row-level-security policy
       // only accepts a row inside its own tenant context.
@@ -94,17 +97,17 @@ export class OnboardingService {
           // Provisional until the owner accepts and chooses a name (register DR-45).
           name: command.ownerEmail.split('@')[0] || command.ownerEmail,
           locale: 'nl',
-          invitedBy: null,
+          invitedBy: command.actorUserId ?? null,
         },
         this.clock.now(),
       );
-      // The channel (seed, self-registration, Guestit Admin) is the actor until
-      // those flows bring a signed-in user (FEAT-002, block B27).
+      // The signed-in Guestit Admin (block B27a), else the channel (seed, self-registration, import).
       await this.audit.tenant(
         trx,
         {
           organisationId,
-          actorType: 'system',
+          actorType: command.actorUserId ? 'staff' : 'system',
+          actorId: command.actorUserId ?? null,
           action: 'organisation.created',
           entityType: 'organisation',
           entityId: organisationId,
@@ -114,7 +117,9 @@ export class OnboardingService {
             country: command.organisation.country,
             channel: command.channel,
             firstLocationId: location.id,
+            ...(matches.length > 0 ? { duplicateOf: matches } : {}),
           },
+          ...(matches.length > 0 && command.duplicateReason ? { reason: command.duplicateReason.trim() } : {}),
         },
         this.clock.now(),
       );

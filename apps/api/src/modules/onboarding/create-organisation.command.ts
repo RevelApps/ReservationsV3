@@ -27,6 +27,17 @@ export const CreateOrganisationCommand = z.strictObject({
   externalReference: z
     .strictObject({ system: z.string().min(1).max(50), recordId: z.string().min(1).max(200) })
     .optional(),
+  /** The signed-in Guestit Admin who creates it (block B27a); absent for the seed and the system. */
+  actorUserId: z.uuid().optional(),
+  /**
+   * Create it although it looks like an existing organisation (block B27a;
+   * register DR-79 a): the reason is audited with the matches.
+   */
+  duplicateReason: z
+    .string()
+    .max(500)
+    .refine((value) => value.trim().length >= 5, 'at least 5 characters')
+    .optional(),
 });
 export type CreateOrganisationCommand = z.infer<typeof CreateOrganisationCommand>;
 

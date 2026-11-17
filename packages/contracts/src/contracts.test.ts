@@ -46,6 +46,11 @@ describe('contracts smoke', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/admin/organisations',
+      '/admin/support-access',
+      '/admin/support-access/mine',
+      '/admin/support-access/{supportAccessId}/end',
+      '/admin/support-access/{supportAccessId}/revoke',
       '/auth/devices',
       '/auth/devices/{deviceId}',
       '/auth/devices/{deviceId}/staff',

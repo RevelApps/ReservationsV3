@@ -6,7 +6,7 @@ import {
   type ReachDecision,
   type ScopeTarget,
 } from '../tenancy/access';
-import { decideFrom, GrantReader, reachFrom } from './grants';
+import { decideFrom, decidePlatformFrom, GrantReader, reachFrom } from './grants';
 
 /** The production permission check (block B06): memberships, roles and the matrix in the database. */
 @Injectable()
@@ -21,5 +21,9 @@ export class DatabasePermissionChecker extends PermissionChecker {
 
   override async reach(userId: string, permission: Permission, organisationId: string): Promise<ReachDecision> {
     return reachFrom(await this.grants.grants(userId), permission, organisationId);
+  }
+
+  override async decidePlatform(userId: string, permission: Permission): Promise<AccessDecision> {
+    return decidePlatformFrom(await this.grants.grants(userId), permission);
   }
 }

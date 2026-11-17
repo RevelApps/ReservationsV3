@@ -153,7 +153,8 @@
     "lastUsed": "Laatst gebruikt",
     "none": "Je hebt nog geen toegang tot een locatie. Vraag je beheerder om een uitnodiging.",
     "count_one": "{{count}} locatie",
-    "count_other": "{{count}} locaties"
+    "count_other": "{{count}} locaties",
+    "toAdmin": "Naar Guestit Beheer"
   },
   "day": {
     "title": "Reserveringen",
@@ -205,9 +206,7 @@
   },
   "placeholder": {
     "orgTitle": "Hoofdkantoor",
-    "orgBody": "Het overzicht over je locaties komt in een volgende versie.",
-    "adminTitle": "Guestit Beheer",
-    "adminBody": "De beheeromgeving van Guestit komt in een volgende versie."
+    "orgBody": "Het overzicht over je locaties komt in een volgende versie."
   },
   "notFound": {
     "title": "Pagina niet gevonden",
@@ -1561,6 +1560,103 @@
       "required": "(verplicht)",
       "choose": "Kies waarvoor je komt om verder te gaan.",
       "summary": "Waarvoor"
+    }
+  },
+  "admin": {
+    "title": "Guestit Beheer",
+    "nav": {
+      "label": "Guestit Beheer",
+      "organisations": "Organisaties",
+      "support": "Supporttoegang",
+      "workspace": "Naar de werkplek"
+    },
+    "orgs": {
+      "title": "Organisaties",
+      "sub_one": "{{count}} organisatie",
+      "sub_other": "{{count}} organisaties",
+      "new": "Nieuwe organisatie",
+      "newMeta": "Maakt de organisatie, de eerste locatie en een uitnodiging voor de eigenaar.",
+      "empty": "Nog geen organisaties.",
+      "noAccess": "Je kunt geen organisaties zien.",
+      "name": "Naam",
+      "slug": "Organisatiecode",
+      "country": "Land (ISO-code)",
+      "town": "Plaats",
+      "locations": "Locaties",
+      "owner": "Eigenaar",
+      "created": "Aangemaakt",
+      "actions": "Acties",
+      "archived": "Gearchiveerd",
+      "supportAccess": "Supporttoegang",
+      "organisation": "Organisatie",
+      "firstLocation": "Eerste locatie",
+      "firstLocationSub": "Elke organisatie begint met één locatie; de organisatie kan er later meer toevoegen.",
+      "locationName": "Naam van de locatie",
+      "publicSlug": "Openbaar reserveringsadres",
+      "timezone": "Tijdzone",
+      "ownerTitle": "Eigenaar",
+      "ownerSub": "Krijgt een uitnodiging per e-mail en kiest een wachtwoord; wordt organisatiebeheerder.",
+      "ownerEmail": "E-mailadres van de eigenaar",
+      "ownerStatus": {
+        "invited": "Uitgenodigd",
+        "active": "Actief"
+      },
+      "create": "Organisatie aanmaken",
+      "createAnyway": "Toch aanmaken",
+      "duplicateTitle": "Dit lijkt op een bestaande organisatie",
+      "duplicateBody": "Bekijk de overeenkomsten hieronder. Nodig de eigenaar liever uit bij de bestaande organisatie, of maak hem toch aan met een reden.",
+      "duplicateReason": "Reden om toch aan te maken",
+      "duplicateHint": "Minstens 5 tekens. De reden wordt opgeslagen in het auditlogboek.",
+      "signal": {
+        "name_and_town": "dezelfde naam in dezelfde plaats",
+        "owner_email": "het e-mailadres van de eigenaar wordt daar al gebruikt",
+        "external_record": "gekoppeld aan hetzelfde restaurantrecord"
+      },
+      "errors": {
+        "ORGANISATION_SLUG_TAKEN": "Deze organisatiecode is al in gebruik.",
+        "PUBLIC_SLUG_TAKEN": "Dit openbare reserveringsadres is al in gebruik."
+      },
+      "createdDone": "{{name}} is aangemaakt; {{email}} is uitgenodigd."
+    },
+    "support": {
+      "title": "Supporttoegang",
+      "sub": "Tijdelijke toegang tot één organisatie, altijd met een reden. Stopt vanzelf.",
+      "noAccess": "Je kunt geen supporttoegang gebruiken.",
+      "openTitle": "Supporttoegang openen",
+      "openMeta": "Maximaal 8 uur. Openen, beëindigen en elke handeling worden opgeslagen in het auditlogboek.",
+      "organisation": "Organisatie",
+      "choose": "Kies een organisatie",
+      "duration": "Duur",
+      "minutes_one": "{{count}} minuut",
+      "minutes_other": "{{count}} minuten",
+      "hours_one": "{{count}} uur",
+      "hours_other": "{{count}} uur",
+      "reason": "Reden",
+      "reasonHint": "Minstens 5 tekens, bijvoorbeeld het ticket of de vraag van het restaurant.",
+      "open": "Toegang openen",
+      "opened": "Supporttoegang tot {{name}} is open.",
+      "mineTitle": "Mijn supporttoegang",
+      "mineEmpty": "Je hebt geen supporttoegang.",
+      "allTitle": "Alle supporttoegang",
+      "allEmpty": "Nog niemand heeft supporttoegang gebruikt.",
+      "user": "Supportmedewerker",
+      "status": "Status",
+      "statuses": {
+        "live": "Actief",
+        "expired": "Verlopen",
+        "revoked": "Beëindigd"
+      },
+      "left_one": "nog {{count}} minuut",
+      "left_other": "nog {{count}} minuten",
+      "toWorkspace": "Naar de werkplek",
+      "end": "Nu beëindigen",
+      "revoke": "Intrekken",
+      "ended": "Supporttoegang tot {{name}} is beëindigd.",
+      "revoked": "Supporttoegang tot {{name}} is ingetrokken.",
+      "errors": {
+        "live": "Je hebt al actieve toegang tot deze organisatie.",
+        "ended": "Deze supporttoegang was al beëindigd."
+      }
     }
   }
 }
