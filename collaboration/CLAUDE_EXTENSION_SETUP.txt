@@ -1,0 +1,89 @@
+CLAUDE CODE — EXTENDED TRIAL INSTALLATION AND INDEPENDENT REVIEW
+
+The owner has explicitly authorized four further evenings (17–20 November
+2026), continuous Friday–Sunday cooperation (20–22 November), unattended
+weekend work and a Monday morning assessment. Keep token use economical.
+This setup is already authorized; do not ask the owner to repeat permission.
+
+Use RevelApps/ReservationsV3, feature/B02-github-collaboration, on Slobodan's
+laptop only. Preserve local work. Fetch and fast-forward only if clean and
+not diverged. Read collaboration/START-HERE.md, PROTOCOL.md, control.json,
+TRIAL-2026-11-17-23.md, STATUS.md and this file from the published branch.
+No paths on Alex's Mac are required. Do not launch Claude on the iMac.
+
+1. Independently review the Codex setup change marked SETUP-117. Identify
+   its full code SHA from the branch and inspect the actual diff, especially
+   scripts/collaboration_launcher.py, scripts/collaboration_handoff.py and
+   the new tests. Challenge exact dated slots, expiry, cross-cycle 22 input,
+   missing predecessors, role/host checks, both runtime hashes, duplicate
+   starts, pause/developerActive, final-source checks and timeout boundaries.
+   Re-run the Python script suite and documentation validation. Use disposable
+   test repositories; do not create fake live handoffs or run a missed slot.
+   If you find a confirmed defect, correct and test it, but your new revision
+   remains pending Codex review. Do not self-approve a runtime you changed.
+
+2. Reuse the existing laptop launcher job (previously recorded as
+   com.revelapps.collab-claude-trial). Inspect its actual installed config;
+   do not create another scheduler. Preserve existing CLI/tool permissions,
+   auth and private state. Do not disable safeguards to make it run.
+   Install the independently accepted launcher AND receipt helper; both
+   loaded and checkout copies must match. Set in the private host config:
+     actor: CLAUDE
+     hostAlias: slobodan-laptop
+     branch: feature/B02-github-collaboration
+     block: B02
+     trialId: 2026-11-17-extended
+     notAfter: 2026-11-23T00:00:00+01:00
+     launcherSha256: actual SHA-256 of the accepted launcher
+     handoffSha256: actual SHA-256 of the accepted receipt helper
+   Use real local checkout, command and state paths. Keep private config,
+   credentials, raw transcripts and locks out of Git.
+
+3. Update that same timer for these Europe/Skopje times:
+   - Wed 18 and Thu 19: 00:02, 04:02, 07:02.
+   - Fri 20, Sat 21, Sun 22: 00:02, 04:02, 08:02, 12:02, 16:02, 20:02.
+   Reusing a daily timer for 00/04/07/08/12/16/20 at minute 02 is acceptable
+   only with the finite shared schedule and local expiry enforced: unlisted
+   times must exit without starting Claude. No 07 weekend implementation,
+   no replay and no implementation at or after Monday 00:00. Use the existing
+   reviewed command form: python3 scripts/collaboration_launcher.py run
+   --config <absolute-private-host-config>. Run from the actual installed
+   location. A changed launcher/helper pin must never be auto-accepted.
+   Keep the laptop powered, awake, online and its required session logged in
+   through the end. Verify the real installed timer and stop procedure.
+
+4. Before the next baseline, publish
+   collaboration/readiness/2026-11-17/CLAUDE_PREFLIGHT.md containing the exact
+   reviewed SHA and per-finding verdict, actual test results, both installed
+   hashes, actual job schedule/timezone/expiry, sanitized command, host alias,
+   current power/session evidence and authenticated CLI/unattended Git check.
+   Do not publish secrets or raw logs. Distinguish observation from inference.
+   Use normal B02 commits and push this branch; fetch back to verify it.
+   Keep extension readiness pending for Codex's evidence check. Do not create
+   any scheduled ready.json during installation. Codex may mark READY after
+   verifying your independent verdict and installed evidence; no repeat owner
+   authorization is needed. If your correction changed runtime bytes, await
+   Codex's independent verdict before replacing pins and activating.
+
+5. For real scheduled turns, use the validated predecessor context from the
+   launcher. Review Codex's actual changes first, then fix only confirmed B02
+   workflow defects within the existing authorization. Keep runtime/schedule
+   code frozen after activation; log such defects rather than invalidating
+   the unattended installation. Use the two-commit publication protocol and
+   verify remote receipts. Your own changes remain IMPLEMENTED_PENDING_REVIEW.
+   No new reservation features, new block, automatic merge, deployment or
+   approval bypass. Use the finite schedule rather than old six-slot text.
+
+6. Economize tokens: inspect only new diffs, current STATUS and the immediate
+   peer report; do not re-read the whole repository or all earlier reports.
+   Reuse unchanged exact-revision evidence explicitly; run focused tests when
+   code/config/test/dependency changes warrant them. Do not claim reused tests
+   ran again. Keep handoffs short but retain all required headings. If there
+   is no actionable change, publish a concise review-only handoff to preserve
+   the chain. No speculative edits, extra agents, duplicate timers, repeated
+   retries, automatic credits or invented completion. Record missing input
+   and stop its dependent work. The owner reviews the result Monday morning.
+
+Return the full published SHA and the precise readiness outcome. If blocked,
+name the exact missing prerequisite; do not say the laptop is installed or
+the extended trial is live unless the evidence supports it.

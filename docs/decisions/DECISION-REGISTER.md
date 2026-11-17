@@ -180,9 +180,22 @@ accepted its documentation verdict. The next handoff exposed SETUP-116:
 an intentionally empty review patch allowed by the existing protocol failed
 document hygiene. The validator now recognizes only a structurally consistent
 receipted empty patch; authoritative Git receipt verification is unchanged.
-This correction remains pending independent Claude review. It implements the
+Claude independently accepted this correction in 04 publication 0e70fef;
+the unchanged result was reconfirmed at 06/07. It implements the
 existing review-only protocol, adds no authorization and does not extend the
 trial or alter the launcher pin. See the shared ledger for evidence.
+
+On 17 November the owner extended the test for four more evenings and
+continuous Friday–Sunday operation, explicitly without weekend supervision
+and with economical token use. DR-76 now includes the finite plan in
+`collaboration/TRIAL-2026-11-17-23.md`: 49 turns, implementation ending
+23 November 00:00 Europe/Skopje and a read-only Monday 08 assessment. Scope
+and branch remain B02; independent review and the laptop's actual updated
+installation are prerequisites, not another request for owner permission.
+SETUP-117 is CODEX-authored and IMPLEMENTED_PENDING_REVIEW. Keep the runtime
+and schedule frozen after activation, reuse unchanged exact-revision tests
+truthfully, and keep no-change reports short. Completion, application scope,
+human phase/high-risk gates and merge approval are unchanged.
 
 ## 3. Changes to the approved v1.0 requirements
 

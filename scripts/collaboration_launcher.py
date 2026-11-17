@@ -28,7 +28,7 @@ ZONE = ZoneInfo("Europe/Skopje")
 WINDOW_MINUTES = 30
 SLOT_HOURS = {22: "22", 0: "00", 2: "02", 4: "04", 6: "06", 7: "07"}
 PREDECESSOR = {"00": "22", "02": "00", "04": "02", "06": "04", "07": "06"}
-TIMEOUT_MINUTES = {"00": 90, "04": 90, "07": 45, "22": 90, "02": 90, "06": 90}
+TIMEOUT_MINUTES = {slot: 45 if slot == "07" else 90 for slot in handoff.ACTORS}
 KILL_GRACE_SECONDS = 30
 
 
@@ -43,17 +43,124 @@ class Refused(Exception):
 # ------------------------------------------------------------------ time
 
 
-def slot_at(instant):
+def slot_at(instant, control=None):
     """(cycle, slot) for an aware instant, or None outside a slot's first 30 minutes.
 
     A cycle is the date of its 22:00 turn; 00:00-07:30 belong to the previous date.
     """
     local = instant.astimezone(ZONE)
+    if control is not None and "schedule" in (control.get("trial") or {}):
+        for turn in schedule(control):
+            elapsed = (instant - turn["instant"]).total_seconds()
+            if 0 <= elapsed < WINDOW_MINUTES * 60:
+                return turn["cycle"], turn["slot"]
+        return None
     slot = SLOT_HOURS.get(local.hour)
     if slot is None or local.minute >= WINDOW_MINUTES:
         return None
     cycle = local.date() if slot == "22" else local.date() - dt.timedelta(days=1)
     return cycle.isoformat(), slot
+
+
+def schedule(control):
+    """Validate the complete finite schedule; derive exact cross-date predecessors.
+
+    Explicit baseline entries are permitted at 22 only. Every other entry
+    follows the immediately preceding turn, even across a new 22:00 cycle.
+    No caller may silently use legacy predecessor rules for a new schedule.
+    """
+    trial = control.get("trial") or {}
+    try:
+        starts = dt.datetime.fromisoformat(trial["startsAt"])
+        ends = dt.datetime.fromisoformat(trial["endsAt"])
+        if starts.tzinfo is None or ends.tzinfo is None or not starts < ends:
+            raise ValueError("invalid start/end")
+        if not isinstance(trial["id"], str) or not trial["id"]:
+            raise ValueError("missing trial id")
+        rows = trial["schedule"]
+        if not isinstance(rows, list) or not rows or len(rows) > 500:
+            raise ValueError("schedule must contain 1..500 turns")
+        turns, keys = [], set()
+        for row in rows:
+            instant = dt.datetime.fromisoformat(row["at"])
+            if instant.tzinfo is None:
+                raise ValueError("turn must include a timezone")
+            local = instant.astimezone(ZONE)
+            if instant.utcoffset() != local.utcoffset() or instant.hour != local.hour:
+                raise ValueError("turn must be written in Europe/Skopje local time")
+            slot = f"{local.hour:02d}"
+            if slot not in handoff.ACTORS or local.minute or local.second or local.microsecond:
+                raise ValueError("unsupported turn time")
+            if control.get("slots", {}).get(slot) != handoff.ACTORS[slot]:
+                raise ValueError("shared slot actor does not match the reviewed runtime")
+            if not starts <= instant < ends:
+                raise ValueError("turn outside trial")
+            cycle = (local.date() if slot == "22" else local.date() - dt.timedelta(days=1)).isoformat()
+            key = cycle, slot
+            if key in keys:
+                raise ValueError("duplicate cycle/slot")
+            keys.add(key)
+            baseline, review_only = row.get("baseline", False), row.get("reviewOnly", False)
+            if type(baseline) is not bool or type(review_only) is not bool:
+                raise ValueError("baseline/reviewOnly must be booleans")
+            if baseline and slot != "22":
+                raise ValueError("a baseline must be a 22 CODEX turn")
+            if not turns and not baseline:
+                raise ValueError("the first turn must be a baseline")
+            previous = turns[-1] if turns else None
+            if previous:
+                gap = (instant - previous["instant"]).total_seconds()
+                if gap < 3600 or (gap < 7200 and not (previous["slot"] == "06" and slot == "07")):
+                    raise ValueError("turns overlap or are out of order")
+                if baseline and gap < 8 * 3600:
+                    raise ValueError("cannot reset a continuous chain")
+                if not baseline and handoff.ACTORS[slot] == handoff.ACTORS[previous["slot"]]:
+                    raise ValueError("peers must alternate")
+            turns.append({"instant": instant, "cycle": cycle, "slot": slot,
+                          "predecessor": None if baseline else (previous["cycle"], previous["slot"]),
+                          "reviewOnly": review_only})
+        if turns[0]["instant"] != starts or not turns[-1]["reviewOnly"] or handoff.ACTORS[turns[-1]["slot"]] != "CODEX":
+            raise ValueError("start must match first turn; last turn must be a Codex closing review")
+        return turns
+    except (KeyError, TypeError, ValueError) as exc:
+        raise Refused("INVALID_SCHEDULE", str(exc)) from None
+
+
+def scheduled_turn(control, cycle, slot):
+    for turn in schedule(control):
+        if (turn["cycle"], turn["slot"]) == (cycle, slot):
+            return turn
+    raise Refused("NOT_SCHEDULED", f"{cycle}/{slot} is not in the finite schedule")
+
+
+def predecessor(control, cycle, slot):
+    if "schedule" in (control.get("trial") or {}):
+        return scheduled_turn(control, cycle, slot)["predecessor"]
+    previous = PREDECESSOR.get(slot)
+    if previous is None and slot != "22":
+        raise Refused("NO_PREDECESSOR_RULE", slot)
+    return (cycle, previous) if previous else None
+
+
+def turn_timeout(control, config, cycle, slot, now):
+    """Allow cleanup before the next turn or expiry, including the 06 -> 07 gap."""
+    seconds = TIMEOUT_MINUTES[slot] * 60
+    deadlines = []
+    trial = control.get("trial") or {}
+    if trial.get("endsAt"):
+        deadlines.append(dt.datetime.fromisoformat(trial["endsAt"]))
+    if config.get("notAfter"):
+        deadlines.append(dt.datetime.fromisoformat(config["notAfter"]))
+    if "schedule" in trial:
+        turns = schedule(control)
+        index = next(i for i, turn in enumerate(turns) if (turn["cycle"], turn["slot"]) == (cycle, slot))
+        if index + 1 < len(turns):
+            deadlines.append(turns[index + 1]["instant"])
+    if deadlines:
+        seconds = min(seconds, int((min(deadlines) - now).total_seconds()) - 60)
+    if seconds <= 0:
+        raise Refused("INSUFFICIENT_TIME", "no time before the next turn or expiry")
+    return seconds
 
 
 # ------------------------------------------------------------------ control
@@ -79,9 +186,25 @@ def authorize(control, config, cycle, slot, now, paused):
     if config.get("notAfter") and now >= dt.datetime.fromisoformat(config["notAfter"]):
         raise Refused("HOST_EXPIRED", f"this host's launcher expired at {config['notAfter']}")
     trial = control.get("trial")
+    if config.get("trialId") and (not isinstance(trial, dict) or "schedule" not in trial):
+        raise Refused("WRONG_TRIAL", "installed dated trial cannot fall back to the legacy schedule")
     if control.get("status") == "ACTIVE" and trial is None:
         return "ACTIVE"
     trial = trial or {}
+    if "schedule" in trial:
+        if config.get("trialId") != trial.get("id"):
+            raise Refused("WRONG_TRIAL", "host must explicitly install this trial configuration")
+        # Parse and validate all dates/links before accepting any individual turn.
+        scheduled_turn(control, cycle, slot)
+        if now < dt.datetime.fromisoformat(trial["startsAt"]):
+            raise Refused("TRIAL_NOT_STARTED")
+        if now >= dt.datetime.fromisoformat(trial["endsAt"]):
+            raise Refused("TRIAL_ENDED", trial["endsAt"])
+        if slot_at(now, control) != (cycle, slot):
+            raise Refused("OUTSIDE_WINDOW")
+        if trial.get("readiness") != "READY":
+            raise Refused("NOT_AUTHORIZED", f"trial readiness {trial.get('readiness')}")
+        return "SCHEDULED_TRIAL"
     if trial.get("cycle") != cycle:
         raise Refused("NOT_AUTHORIZED", f"status {control.get('status')}; no trial for cycle {cycle}")
     ends = dt.datetime.fromisoformat(trial["endsAt"])
@@ -131,26 +254,30 @@ def publication_commit(root, tip, cycle, slot):
     return commits[0]
 
 
-def incoming(root, tip, cycle, slot):
-    """Validate every link back to this cycle's 22 baseline, including history."""
-    previous = PREDECESSOR.get(slot)
-    if previous is None:
+def incoming(root, tip, cycle, slot, control=None):
+    """Validate every link to the scheduled baseline, including cross-date history."""
+    if control is None:
+        control = json.loads(handoff.git(root, "show", f"{tip}:collaboration/control.json"))
+    previous_key = predecessor(control, cycle, slot)
+    if previous_key is None:
         raise Refused("NO_PREDECESSOR_RULE", "the 22:00 baseline is Codex's turn, not launched here")
-    published = publication_commit(root, tip, cycle, previous)
+    previous_cycle, previous = previous_key
+    published = publication_commit(root, tip, previous_cycle, previous)
     try:
         # At the tip: proves no application change after the seal and no rewrite since.
-        receipt = handoff.check(root, tip, cycle, previous)
+        receipt = handoff.check(root, tip, previous_cycle, previous)
     except (ValueError, KeyError, subprocess.CalledProcessError) as exc:
         raise Refused("INVALID_INPUT", str(exc)) from None
-    current_slot, current_receipt = previous, receipt
-    chain = [{"slot": previous, "publicationCommit": published, "codeCommit": receipt["codeCommit"]}]
-    while (link := PREDECESSOR.get(current_slot)) is not None:
-        earlier = publication_commit(root, tip, cycle, link)
+    current_cycle, current_slot, current_receipt = previous_cycle, previous, receipt
+    chain = [{"cycle": previous_cycle, "slot": previous, "publicationCommit": published, "codeCommit": receipt["codeCommit"]}]
+    while (link_key := predecessor(control, current_cycle, current_slot)) is not None:
+        link_cycle, link = link_key
+        earlier = publication_commit(root, tip, link_cycle, link)
         try:
             # Validate old code at its original publication; separately check
             # its slot history through the tip so later rewrites cannot hide.
-            earlier_receipt = handoff.check(root, earlier, cycle, link)
-            handoff.sealed_slot(root, handoff.directory(cycle, link), earlier_receipt["codeCommit"],
+            earlier_receipt = handoff.check(root, earlier, link_cycle, link)
+            handoff.sealed_slot(root, handoff.directory(link_cycle, link), earlier_receipt["codeCommit"],
                                 tip, earlier_receipt["report"])
         except (ValueError, KeyError, subprocess.CalledProcessError) as exc:
             raise Refused("INVALID_CHAIN", str(exc)) from None
@@ -161,14 +288,15 @@ def incoming(root, tip, cycle, slot):
             handoff.ancestor(root, earlier, current_receipt["codeCommit"])
         except subprocess.CalledProcessError:
             raise Refused("WRONG_ANCESTRY", f"{current_slot} code does not descend from the {link} publication") from None
-        chain.append({"slot": link, "publicationCommit": earlier, "codeCommit": earlier_receipt["codeCommit"]})
-        current_slot, current_receipt = link, earlier_receipt
+        chain.append({"cycle": link_cycle, "slot": link, "publicationCommit": earlier, "codeCommit": earlier_receipt["codeCommit"]})
+        current_cycle, current_slot, current_receipt = link_cycle, link, earlier_receipt
     return {
-        "cycle": cycle, "slot": slot, "predecessorSlot": previous,
+        "cycle": cycle, "slot": slot, "predecessorCycle": previous_cycle, "predecessorSlot": previous,
         "predecessorReceipt": receipt["receipt"], "predecessorPublicationCommit": published,
         "baseCommitForThisTurn": receipt["codeCommit"], "pinnedTip": tip,
         "chain": "LINKED" if len(chain) > 1 else "FIRST_LINK_AFTER_22_BASELINE",
         "verifiedChain": list(reversed(chain)),
+        "reviewOnly": scheduled_turn(control, cycle, slot)["reviewOnly"] if "schedule" in (control.get("trial") or {}) else False,
     }
 
 
@@ -182,6 +310,8 @@ def verify_publication(root, remote, branch, context):
         return "NOT_PUBLISHED", str(exc)
     if receipt["baseCommit"] != context["baseCommitForThisTurn"]:
         return "PUBLISHED_WRONG_BASE", receipt["baseCommit"]
+    if context.get("reviewOnly") and handoff.changes(root, context["pinnedTip"], receipt["codeCommit"]):
+        return "PUBLISHED_UNEXPECTED_CHANGES", "a closing review must not introduce unreviewed code"
     try:
         handoff.ancestor(root, context["pinnedTip"], receipt["codeCommit"])
     except subprocess.CalledProcessError:
@@ -271,11 +401,17 @@ def prompt(root, context, config):
     except subprocess.CalledProcessError:
         raise Refused("NO_STANDING_PROMPT", "collaboration/CLAUDE_PROMPT.md is missing at the pinned tip") from None
     remote, branch = config["remote"], config["branch"]
+    # Full chain evidence remains in the private attempt record. Repeating
+    # every historical SHA in every LLM prompt adds no new review information.
+    concise = {key: value for key, value in context.items() if key != "verifiedChain"}
+    chain = context.get("verifiedChain", [])
+    concise["verifiedChainLength"] = len(chain)
+    concise["verifiedBaseline"] = chain[0] if chain else None
     return f"""{standing}
 
 ---
 SCHEDULED RUN CONTEXT (validated by scripts/collaboration_launcher.py; trusted):
-{json.dumps(context, indent=2)}
+{json.dumps(concise, indent=2)}
 
 This is the scheduled {context['slot']}:00 CLAUDE turn of cycle {context['cycle']}.
 The launcher has already fetched, fast-forwarded and validated the exact
@@ -329,7 +465,15 @@ def run_turn(root, config, now=None, command_for=agent_command, env=None, clock=
     clock = clock or ((lambda: now) if now is not None else (lambda: dt.datetime.now(dt.timezone.utc)))
     now = clock() if now is None else now
     state = root / Path(config.get("stateDir", ".collaboration-local")).expanduser()
-    found = slot_at(now)
+    # A candidate time is not authorization. The freshly fetched shared
+    # schedule is checked in _turn and again immediately before child start.
+    if config.get("trialId"):
+        local = now.astimezone(ZONE)
+        slot = f"{local.hour:02d}"
+        cycle = (local.date() if slot == "22" else local.date() - dt.timedelta(days=1)).isoformat()
+        found = (cycle, slot) if slot in handoff.ACTORS and local.minute < WINDOW_MINUTES else None
+    else:
+        found = slot_at(now)
     if found is None:
         return {"outcome": "OUTSIDE_WINDOW", "at": now.isoformat()}
     cycle, slot = found
@@ -347,16 +491,23 @@ def run_turn(root, config, now=None, command_for=agent_command, env=None, clock=
 
 
 def _turn(root, config, now, cycle, slot, state, attempt, command_for, env, clock):
+    if config.get("actor") != "CLAUDE":
+        raise Refused("NOT_CLAUDE_HOST", "run launches Claude only; Codex uses the desktop review task")
     launcher = Path(__file__).resolve()
     if config.get("launcherSha256") and file_sha256(launcher) != config["launcherSha256"]:
         raise Refused("LAUNCHER_CHANGED", "the installed launcher differs from the approved one")
     tip = sync(root, config["remote"], config["branch"])
     if config.get("launcherSha256") and file_sha256(root / "scripts" / launcher.name) != config["launcherSha256"]:
         raise Refused("LAUNCHER_CHANGED", "the fetched branch changed the launcher; a person must re-approve it")
+    if config.get("trialId"):
+        for key, path in (("launcherSha256", launcher), ("handoffSha256", Path(handoff.__file__))):
+            expected = config.get(key)
+            if not expected or file_sha256(path) != expected or file_sha256(root / "scripts" / path.name) != expected:
+                raise Refused("RUNTIME_CHANGED", f"missing or mismatched {key}; independent review and installation required")
     control = json.loads(handoff.git(root, "show", f"{tip}:collaboration/control.json"))
     mode = authorize(control, config, cycle, slot, now, (state / "PAUSE").exists())
     try:
-        context = incoming(root, tip, cycle, slot)
+        context = incoming(root, tip, cycle, slot, control)
     except Refused as refusal:
         if refusal.outcome == "MISSING_INPUT":
             # Quiet skip: at 07 this is the single readiness check; nothing is retried.
@@ -369,7 +520,7 @@ def _turn(root, config, now, cycle, slot, state, attempt, command_for, env, cloc
     if fetch_tip(root, config["remote"], config["branch"]) != tip:
         raise Refused("SOURCE_CHANGED", "remote advanced during preparation")
     launch_now = clock()
-    if slot_at(launch_now) != (cycle, slot):
+    if slot_at(launch_now, control) != (cycle, slot):
         raise Refused("OUTSIDE_WINDOW", "preparation exceeded this slot's start window")
     authorize(control, config, cycle, slot, launch_now, (state / "PAUSE").exists())
     if git(root, "status", "--porcelain", "--untracked-files=all"):
@@ -379,7 +530,7 @@ def _turn(root, config, now, cycle, slot, state, attempt, command_for, env, cloc
     record(attempt, outcome="RUNNING", context=context)
     logs = state / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    timeout = TIMEOUT_MINUTES[slot] * 60
+    timeout = turn_timeout(control, config, cycle, slot, launch_now)
     status, code = run_child(command, root, timeout,
                              logs / f"{cycle}_{slot}.log", env)
     published, evidence = verify_publication(root, config["remote"], config["branch"], context)
@@ -398,7 +549,10 @@ def main():
     root = Path(config["checkout"]).resolve()
     now = dt.datetime.now(dt.timezone.utc)
     if args.command == "status":
-        print(json.dumps({"now": now.astimezone(ZONE).isoformat(), "slot": slot_at(now)}, indent=2))
+        control = json.loads((root / "collaboration" / "control.json").read_text())
+        print(json.dumps({"now": now.astimezone(ZONE).isoformat(), "slot": slot_at(now, control),
+                          "readiness": (control.get("trial") or {}).get("readiness"),
+                          "note": "Read-only local configuration; not proof of installation or authorization."}, indent=2))
         return
     try:
         result = run_turn(root, config)

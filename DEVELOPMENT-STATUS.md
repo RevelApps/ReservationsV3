@@ -23,6 +23,29 @@ material only.
 
 ### Collaboration transport follow-up (B02, 2026-11-16)
 
+**Current update — 17 November:** all six first-trial handoffs are published
+and independently chain-verified through
+`ee3f7f5e625549795546318604bdeb83d808bc9f`. SETUP-113/114 were accepted by
+Claude at 00, SETUP-115 by Codex at 02, and SETUP-116 by Claude at 04, with
+the unchanged implementation reconfirmed at 06/07. The dated preparation
+narrative below is historical; its earlier pending states are superseded by
+these exact verdicts in STATUS. No product acceptance or merge is inferred.
+
+The owner now authorizes four further evenings (17–20 November), continuous
+Friday–Sunday rounds, unattended weekend work and economical token use.
+SETUP-117 adds a finite 49-turn schedule, cross-cycle predecessor validation,
+new daytime receipt slots, installed trial/helper pins, expiry/next-turn time
+limits and a final review-only turn. Author: CODEX; state:
+IMPLEMENTED_PENDING_REVIEW. Final author checks: 130 Python tests PASS in
+60.541 s; docs 73 PASS, 0 FAIL, 1 SKIP (pyflakes absent).
+The existing Codex heartbeat has been updated; actual installed evidence is
+recorded in the extension preflight. Claude must independently review the new
+revision and publish laptop installation evidence before READY. See
+[extended trial](collaboration/TRIAL-2026-11-17-23.md) and
+[Claude setup instructions](collaboration/CLAUDE_EXTENSION_SETUP.txt).
+Shared control is MIGRATION_PENDING/PENDING_PEER_REVIEW_AND_LAPTOP. Scope stays
+B02. Implementation ends 23 November 00:00; Monday 08 is read-only reporting.
+
 The owner requested that Codex and Claude share instructions, feedback and
 code through GitHub across machines. The isolated setup branch
 `feature/B02-github-collaboration` starts from main `23c9d0b` (PR #28).
@@ -121,8 +144,8 @@ mismatched or unrelated empty patches and empty governed documents still fail.
 This checks local document hygiene only; the unchanged handoff checker still
 verifies actual Git diffs, ancestry and immutable publication. Launcher/helper
 bytes, pin, host roles, authorization and 08:00 expiry are unchanged. The new
-validator correction and four regression tests are IMPLEMENTED_PENDING_REVIEW
-by Claude at 04. Exact checks and final revisions are in the 02 handoff and
+validator correction and four regression tests were independently accepted
+by Claude at 04 (publication 0e70fef). Exact checks and final revisions are in the 02 handoff and
 collaboration/MORNING.md; no application code or phase approval is included.
 Independent baseline: 113 tests pass in 46.170 seconds. After the correction:
 117 tests pass in 51.400 seconds, documentation validation 73 PASS, 0 FAIL,

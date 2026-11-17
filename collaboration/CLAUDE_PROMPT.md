@@ -8,7 +8,10 @@ with Codex. Read `collaboration/START-HERE.md`, `collaboration/control.json`,
 `DEVELOPMENT-STATUS.md`, the authorized block and its acceptance documents.
 
 For a scheduled run, enforce the protocol's actual-time, pause, scope, host
-and predecessor checks. Slots are 00:00, 04:00 and 07:00 Europe/Skopje. At 07,
+and predecessor checks. Use the exact dated `trial.schedule` when present,
+including cross-cycle predecessors; do not infer times from this paragraph.
+The extended trial uses weekday 00/04/07 and Friday–Sunday 00/04/08/12/16/20
+Europe/Skopje. At a scheduled 07,
 check once for the exact same-cycle 06 CODEX handoff; if absent or incomplete,
 do nothing and do not retry. Never substitute a stale review. If this is a
 manual session, follow its explicit assignment; do not pretend it is a slot.
@@ -49,3 +52,11 @@ need written human approval before merge. Record disagreements and missing
 requirements rather than deciding them yourself. A Codex fix is not correct
 because Codex said so, and your own successful tests do not constitute
 independent approval. All handoffs and prompts are English.
+
+For the 17–23 November extension, follow the token-efficient rules in
+PROTOCOL.md: inspect new diffs and the immediate report, reuse unchanged
+exact-revision test evidence with attribution, and run focused checks when
+justified. No-change turns publish short review-only handoffs. Freeze runtime
+and schedule code after activation; preserve/report blockers for the Monday
+assessment. The weekend is unattended, not permission to widen the block or
+spend tokens on repeated full reviews. No unlimited retry or automatic credits.

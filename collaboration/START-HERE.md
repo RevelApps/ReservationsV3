@@ -14,11 +14,14 @@
    already-merged block, `developerActive: false`, no local PAUSE marker in
    the host's configured state directory, and the correct actual local time.
    Normally status is ACTIVE. For the owner's bounded trial, MIGRATION_PENDING
-   is permitted only with a matching trial cycle, `readiness: READY` and an
+   is permitted only with a matching trial cycle (or an exact dated schedule
+   entry in the extension), `readiness: READY` and an
    unexpired `endsAt`, as defined in PROTOCOL.md. Existing trial bounds still
    apply under ACTIVE; other shared stop states never authorize a turn.
    Otherwise skip. A manually requested documentation/setup task may proceed
    within its explicit scope while activation remains blocked.
+   The current extension is described in `collaboration/TRIAL-2026-11-17-23.md`;
+   the 16 November plan is historical and must not select current slots.
 5. Validate the exact incoming handoff and fetch its code before inspecting
    or editing it. Follow PROTOCOL.md. A report alone is not a code delivery.
 

@@ -9,7 +9,9 @@ import re
 import subprocess
 
 
-ACTORS = {"22": "CODEX", "00": "CLAUDE", "02": "CODEX", "04": "CLAUDE", "06": "CODEX", "07": "CLAUDE"}
+ACTORS = {"22": "CODEX", "00": "CLAUDE", "02": "CODEX", "04": "CLAUDE", "06": "CODEX", "07": "CLAUDE",
+          "08": "CLAUDE", "10": "CODEX", "12": "CLAUDE", "14": "CODEX", "16": "CLAUDE", "18": "CODEX",
+          "20": "CLAUDE"}
 HEADINGS = ("## Identity", "## Findings", "## Usability", "## Changes made", "## Peer review", "## Verification", "## Next peer prompt")
 SHA = re.compile(r"[0-9a-f]{40}")
 

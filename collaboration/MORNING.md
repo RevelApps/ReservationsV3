@@ -1,13 +1,24 @@
 # Developer morning checklist
 
-## Current cycle: 2026-11-16 — 07 final review (awaiting developer assessment)
+## Current plan: extended trial, 17–23 November — preparation
 
-Readiness is accepted for this bounded B02 trial only, ending 17 November
-at 08:00 Europe/Skopje. The recorded state remains MIGRATION_PENDING with
-trial readiness READY. The four published slots through 04 are independently
-verified. This 06 review is complete locally; delivery requires its remote
-receipt check. The final 07 result is not yet available, so the entire trial
-is not declared PASS and routine implementation is not activated.
+The owner authorized four more evenings and unattended Friday–Sunday work,
+with economical tokens and a Monday morning assessment. The extension is
+prepared but awaiting independent review and laptop installation evidence;
+see [the finite plan](TRIAL-2026-11-17-23.md). No extension turn has run yet.
+Keep actual outcomes below separately from planned times. Monday's final
+report must name fresh/reused tests, verified fixes, unreviewed work and
+missing/failed turns. Application completion and merge approval are separate.
+
+## Completed first trial: 2026-11-16 — all six publications verified
+
+Codex's daytime read-only check on 17 November fetched and verified the final
+07 publication `ee3f7f5e625549795546318604bdeb83d808bc9f`, its complete preceding
+chain and immutable slot history. Its exact code anchor is
+`05044d85e544bb7077ec189d368c6f269e250d69`; it contains no new governed code.
+All six publications are confirmed. Laptop process/power details remain
+attributed to Claude's reports. The old trial expired at 08:00; it is not
+replayed, and its READY state does not activate the new runtime.
 
 | Slot | Actual evidence / current state |
 |---|---|
@@ -28,8 +39,9 @@ is not declared PASS and routine implementation is not activated.
   A valid empty review patch failed document hygiene. The validator now permits
   this narrow receipted case and rejects malformed, mismatched or absent receipts
   and other empty files. Four regression tests were added. Launcher/helper, pin,
-  controls and expiry are unchanged. DEVELOPMENT-STATUS still calls it pending;
-  the shared ledger supersedes that statement.
+  controls and expiry were unchanged during that trial. The stale pending
+  wording in DEVELOPMENT-STATUS and the register was reconciled in setup
+  on 17 November, using the existing independent peer verdict.
 - Latest independent checks at 06: 117 Python tests PASS (51.684 seconds),
   docs validation 73 PASS, 0 FAIL, 1 SKIP (pyflakes absent), with the actual
   published empty 04 patch and a held local runtime lock. No new code change.
@@ -60,23 +72,21 @@ is not declared PASS and routine implementation is not activated.
   were included. Distinguish an incomplete older chain from an absent
   immediate predecessor when interpreting SKIPPED_NO_INPUT (Claude O-1).
 
-### Developer actions after the final laptop turn
+### First-trial developer follow-up (updated 17 November)
 
-1. Fetch the branch and validate the actual 07 handoff plus its full chain.
-   Record its exact revisions, checks, failed/partial runs and any unreviewed
-   changes before deciding whether the complete bounded trial passes.
+1. The 07 remote publication and full chain are now independently verified
+   by Codex. The owner has requested the finite extension; this is no product
+   or merge sign-off. Review the recorded evidence before eventual merge.
 2. Inspect the accepted changes at cdfb8f1 (instructions/private runtime
    hygiene) and 5e779bc (intentional empty patch hygiene), the earlier accepted
    launcher corrections at 10c5d7f, and Claude's documentation at 3b6771a.
    Review the B02 branch through the normal owner-controlled pull request and
    merge process. No merge, deployment or product sign-off happened overnight.
-3. Reconcile dated pending wording in DEVELOPMENT-STATUS and the register
-   with the exact peer verdicts in STATUS before merging. These dated entries
-   were not rewritten during the review-only 04/06 turns.
-4. This cycle expires at 08:00. Afterwards remain in readiness-only mode
-   until a validated next configuration records its scope, hosts and timing.
-   Do not reuse the old cycle, infer project completion or extend implementation
-   from the fact that the existing heartbeat remains registered.
+3. Dated pending wording was reconciled during the 17 November extension setup.
+   Historical handoff reports remain immutable.
+4. Install and independently verify SETUP-117 and the new laptop schedule.
+   The first trial has expired; only the validated new dated configuration
+   can authorize future turns. Do not reuse old cycle inputs.
 
 [22 review and next prompt](handoffs/2026-11-16/22-CODEX/CODEX_2026-11-16_22-10-08_+0100.md) ·
 [22 receipt](handoffs/2026-11-16/22-CODEX/ready.json) ·

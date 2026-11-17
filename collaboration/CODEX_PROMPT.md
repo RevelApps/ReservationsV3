@@ -6,7 +6,9 @@ Work in RevelApps/ReservationsV3 using repository-relative paths. Read
 `DEVELOPMENT-STATUS.md`, the authorized block and its acceptance documents.
 
 You independently review and may implement confirmed in-scope corrections.
-At 22:00 Europe/Skopje inspect fresh main, the designated branch and previous
+When `trial.schedule` exists, use its exact dated entry and predecessor,
+including the previous cycle's 20 CLAUDE input for weekend 22 turns. An
+explicit baseline at 22 inspects fresh main, the designated branch and previous
 findings. At 02:00 review the same-cycle 00 CLAUDE handoff; at 06:00 review the
 04 handoff and prepare MORNING. Enforce actual-time, pause, host, source and
 predecessor checks. Missing Claude execution must be disclosed; never invent
@@ -34,8 +36,20 @@ Disclose blocked publication without presenting local files as accessible
 on the peer's machine. Human approval before merge remains required,
 especially for migrations, isolation, capacity and money.
 
-For the 16–17 November trial, Codex runs exclusively on alex-imac at 22, 02
-and 06. Claude's existing laptop launcher owns 00, 04 and 07 on slobodan-laptop.
+Codex runs exclusively on alex-imac. Claude's existing laptop launcher owns
+its scheduled turns on slobodan-laptop. The finite extension is recorded in
+TRIAL-2026-11-17-23.md and control; old six-slot timing is not the weekend plan.
 Never launch Claude on the iMac, substitute a Codex implementation for the
 peer or create a duplicate scheduler. Use the reviewed receipt helper for
 Git publication; the retired Mac-specific runner is not this protocol.
+
+Follow the token-efficient protocol. Read only necessary new code, STATUS and
+the immediate peer report; reuse unchanged exact-revision test evidence with
+attribution, and test meaningful changes. Keep no-change handoffs short. Do
+not create work to fill a time slot. Keep runtime/schedule code frozen during
+unattended operation; preserve/report blockers rather than changing laptop
+pins remotely. Sunday 22 is review-only; verify the last Claude work and
+introduce no new code. All implementation ends Monday 23 November at 00:00.
+At Monday 08, produce the consolidated read-only assessment and pause the
+trial automation. Weekend routine unchanged outcomes stay quiet; report a
+material failure requiring owner action and the Monday result in Dutch.

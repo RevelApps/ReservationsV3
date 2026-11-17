@@ -1,6 +1,6 @@
 # GitHub mutual review protocol
 
-Version 3, 2026-11-16. This implements the owner's requests for both agents to
+Version 4, 2026-11-17. This implements the owner's requests for both agents to
 review and fix code, then let the other agent check it, and to share the files
 through GitHub. Register DR-76 records this scoped workflow. All reports,
 prompts and evidence summaries are English.
@@ -31,6 +31,13 @@ prompts and evidence summaries are English.
 
 ## Time and concurrency
 
+The owner has authorized the finite extension in
+[TRIAL-2026-11-17-23.md](TRIAL-2026-11-17-23.md), including unattended weekend
+work and a Monday assessment. When `trial.schedule` exists, its dated entries
+are the only execution schedule. Validate the entire schedule with the
+launcher. The table below is the legacy six-slot schedule, retained for
+checking the first trial; it must not override an explicit dated schedule.
+
 Use actual local time in **Europe/Skopje**, including DST. A cycle is the date
 of its 22:00 turn; the following morning belongs to that date.
 
@@ -48,6 +55,14 @@ substitute an older cycle. If an incoming handoff is absent, do not implement;
 Codex may record a limited review without declaring the missing peer ran.
 At 07, missing input means no work and no retry until the developer resumes.
 Claude's new 07 edits remain pending developer or next-Codex verification.
+For the extension, Friday–Sunday uses 00/04/08/12/16/20 CLAUDE and
+02/06/10/14/18/22 CODEX. There is no 07 weekend turn. An explicit `baseline`
+entry starts a fresh chain at 22; otherwise the immediate preceding scheduled
+entry is required, including across a 22:00 cycle boundary. Missing a link
+stops its dependent chain; never reset the weekend chain at 22 to hide it.
+Sunday's final 22 turn is review-only, so no new code is left needing a
+nonexistent Monday 00 peer. Monday 08 is a read-only owner assessment, not a
+slot or an extension of implementation permission.
 
 One designated host runs each actor; no duplicate sessions. Stop for shared
 pause/developerActive or a local PAUSE marker. A source change since the
@@ -72,6 +87,39 @@ An existing trial's limits also apply while status is ACTIVE. Local expiry,
 pause and developer activity remain additional stop conditions. Re-fetch the
 source and recheck time, pause and checkout immediately before agent start;
 this is not a continuous remote interrupt mechanism during a running turn.
+
+For a dated schedule, `trial.id` must match the installed host `trialId`.
+Both launcher and receipt-helper SHA-256 pins are required on the Claude
+host. Validate `startsAt`, `endsAt`, the exact actual turn and READY evidence;
+ACTIVE cannot override these bounds. Independent review plus fresh laptop
+installation evidence is required before READY. The implementation author
+must not accept their own revision. Runtime is capped at 90 minutes (45 for
+07), shortened to finish at least a minute before the next turn or expiry.
+During this extension, do not modify the runtime or schedule from a live
+turn: record a defect for the developer rather than invalidating unattended
+host pins. Manual setup/review before activation remains authorized.
+
+## Token-efficient execution
+
+The owner requested economical token use and no weekend supervision. Read
+the current control, STATUS, immediate peer report and changed paths first.
+Use exact commit/diff evidence; do not reload the whole repository, all old
+reports or full logs. Reuse prior test evidence only when the relevant code,
+dependencies, configuration and test files are unchanged; name its SHA/date
+and say it was reused. Run focused checks for changed behavior. Run the full
+relevant suite after runtime changes or a failure that warrants it, not every
+two hours. Never weaken checks to save tokens or call an old result a new run.
+
+If nothing actionable changed, publish a short review-only handoff with all
+required headings and an explicit no-change verdict. This keeps the exact
+chain intact without speculative edits or repeated broad analysis. Fix one
+small confirmed in-scope issue per turn. Keep reports concise; include details
+only for new findings, failures or independent verdicts. No extra agents,
+duplicate jobs, polling sessions or repeated retries. A permission/auth/limit
+failure is preserved as a blocker; no bypass or automatic credit purchase.
+After three failed correction rounds on one finding, stop that work. During
+the weekend remain quiet unless a material failure requires owner attention;
+the owner receives the consolidated assessment on Monday morning.
 
 ## Inspect, fix, verify
 

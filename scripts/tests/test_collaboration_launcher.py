@@ -559,5 +559,171 @@ class CodexRegressionTest(Repos):
                          ["22", "00", "02", "04", "06"])
 
 
+def extended_control():
+    data = json.loads((HERE.parent / "collaboration" / "control.json").read_text())
+    data["trial"]["readiness"] = "READY"
+    return data
+
+
+class ExtendedScheduleTest(unittest.TestCase):
+    def test_published_plan_has_49_turns_and_full_friday_to_sunday(self):
+        data = extended_control()
+        turns = launcher.schedule(data)
+        self.assertEqual(len(turns), 49)
+        self.assertEqual([t["instant"].isoformat() for t in turns if t["predecessor"] is None],
+                         [f"2026-11-{day}T22:00:00+01:00" for day in (17, 18, 19)])
+        for day in (20, 21, 22):
+            self.assertEqual([t["instant"].hour for t in turns if t["instant"].day == day], list(range(0, 24, 2)))
+        self.assertEqual(turns[-1]["instant"], skopje(22, 22, 0))
+        self.assertTrue(turns[-1]["reviewOnly"])
+        self.assertEqual(sum(handoff.ACTORS[t["slot"]] == "CODEX" for t in turns), 25)
+
+    def test_exact_weekday_weekend_and_expiry_windows(self):
+        data = extended_control()
+        for instant in (skopje(17, 6), skopje(18, 8), skopje(19, 14), skopje(20, 7),
+                        skopje(20, 8, 30), skopje(23, 0), skopje(23, 22)):
+            with self.subTest(instant=instant):
+                self.assertIsNone(launcher.slot_at(instant, data))
+        self.assertEqual(launcher.slot_at(skopje(20, 8), data), ("2026-11-19", "08"))
+        self.assertEqual(launcher.slot_at(skopje(21, 22, 29), data), ("2026-11-21", "22"))
+        self.assertEqual(launcher.slot_at(skopje(20, 8).astimezone(dt.timezone.utc), data), ("2026-11-19", "08"))
+
+    def test_weekend_22_requires_previous_20_across_cycle_boundary(self):
+        data = extended_control()
+        self.assertEqual(launcher.predecessor(data, "2026-11-20", "22"), ("2026-11-19", "20"))
+        self.assertEqual(launcher.predecessor(data, "2026-11-19", "08"), ("2026-11-19", "06"))
+        self.assertIsNone(launcher.predecessor(data, "2026-11-18", "22"))
+
+    def test_malformed_schedules_fail_closed(self):
+        mutations = (
+            lambda d: d["trial"]["schedule"].append(d["trial"]["schedule"][-1]),
+            lambda d: d["trial"]["schedule"][0].update(at="2026-11-17T22:00:00"),
+            lambda d: d["trial"]["schedule"][0].update(at="2026-11-17T22:00:00+00:00"),
+            lambda d: d["trial"]["schedule"][0].update(baseline=False),
+            lambda d: d["trial"]["schedule"][1].update(baseline=True),
+            lambda d: d["trial"]["schedule"][24].update(baseline=True),
+            lambda d: d["trial"]["schedule"][-1].update(reviewOnly=False),
+            lambda d: d["trial"].update(endsAt="2026-11-22T22:00:00+01:00"),
+            lambda d: d["trial"]["schedule"][1].update(at="2026-11-18T00:01:00+01:00"),
+            lambda d: d["trial"]["schedule"][1].update(baseline="false"),
+            lambda d: d["slots"].update({"08": "CODEX"}),
+        )
+        for mutation in mutations:
+            data = extended_control()
+            mutation(data)
+            with self.subTest(mutation=mutation), self.assertRaises(launcher.Refused):
+                launcher.schedule(data)
+
+    def test_new_trial_requires_installation_and_independent_readiness(self):
+        data = extended_control()
+        config = {**CONFIG, "trialId": data["trial"]["id"]}
+        self.assertEqual(launcher.authorize(data, config, "2026-11-19", "08", skopje(20, 8), False), "SCHEDULED_TRIAL")
+        for changed, cfg, when, cycle, slot in (
+            (data, CONFIG, skopje(20, 8), "2026-11-19", "08"),
+            ({**data, "status": "ACTIVE", "trial": None}, config, skopje(20, 0), "2026-11-19", "00"),
+            ({**data, "status": "PAUSED"}, config, skopje(20, 8), "2026-11-19", "08"),
+            ({**data, "developerActive": True}, config, skopje(20, 8), "2026-11-19", "08"),
+            (data, {**config, "hostAlias": "alex-imac"}, skopje(20, 8), "2026-11-19", "08"),
+            (data, {**config, "notAfter": "2026-11-17T08:00:00+01:00"}, skopje(20, 8), "2026-11-19", "08"),
+            (data, config, skopje(20, 8, 30), "2026-11-19", "08"),
+            (data, config, skopje(23, 0), "2026-11-22", "00"),
+        ):
+            with self.subTest(when=when, cfg=cfg), self.assertRaises(launcher.Refused):
+                launcher.authorize(changed, cfg, cycle, slot, when, False)
+        for readiness in ("PENDING_PEER_REVIEW_AND_LAPTOP", None):
+            data["trial"]["readiness"] = readiness
+            with self.assertRaises(launcher.Refused):
+                launcher.authorize(data, config, "2026-11-19", "08", skopje(20, 8), False)
+
+    def test_timeout_leaves_room_before_next_actor_and_end(self):
+        data = extended_control()
+        self.assertEqual(launcher.turn_timeout(data, {}, "2026-11-17", "06", skopje(18, 6, 29)), 30 * 60)
+        self.assertEqual(launcher.turn_timeout(data, {}, "2026-11-19", "08", skopje(20, 8)), 90 * 60)
+        self.assertEqual(launcher.turn_timeout(data, {}, "2026-11-17", "07", skopje(18, 7)), 45 * 60)
+        self.assertEqual(launcher.turn_timeout(data, {}, "2026-11-22", "22", skopje(22, 22, 29)), 90 * 60)
+
+
+class ExtendedChainTest(Repos):
+    def setUp(self):
+        super().setUp()
+        data = extended_control()
+        self.write_control(data)
+        (self.writer / "scripts").mkdir()
+        for name in ("collaboration_launcher.py", "collaboration_handoff.py"):
+            (self.writer / "scripts" / name).write_bytes((HERE / name).read_bytes())
+        self.git(self.writer, "add", "--all")
+        self.git(self.writer, "commit", "-qm", "B02: extended schedule")
+        self.git(self.writer, "push", "-q", "origin", f"HEAD:{BRANCH}")
+        self.baseline = self.head(self.writer)
+        self.config.update(trialId=data["trial"]["id"], notAfter=data["trial"]["endsAt"],
+                           launcherSha256=launcher.file_sha256(HERE / "collaboration_launcher.py"),
+                           handoffSha256=launcher.file_sha256(HERE / "collaboration_handoff.py"))
+
+    def publish_until(self, cycle, slot):
+        base = self.baseline
+        for turn in launcher.schedule(extended_control()):
+            if turn["instant"] < skopje(19, 22, 0):
+                continue
+            if (turn["cycle"], turn["slot"]) == (cycle, slot):
+                return base
+            base = self.publish(turn["slot"], base, cycle=turn["cycle"])
+        raise AssertionError("requested turn not in schedule")
+
+    def test_daytime_claude_runs_with_exact_chain(self):
+        self.publish_until("2026-11-19", "08")
+        result = self.turn(skopje(20, 8))
+        self.assertEqual(result["agent"], "AGENT_OK")
+        self.assertEqual(result["context"]["predecessorSlot"], "06")
+        self.assertEqual([x["slot"] for x in result["context"]["verifiedChain"]], ["22", "00", "02", "04", "06"])
+
+    def test_agent_prompt_omits_middle_history_but_record_keeps_verified_chain(self):
+        self.publish_until("2026-11-19", "08")
+        tip = launcher.sync(self.box, "origin", BRANCH)
+        context = launcher.incoming(self.box, tip, "2026-11-19", "08")
+        text = launcher.prompt(self.box, context, self.config)
+        self.assertIn(context["baseCommitForThisTurn"], text)
+        self.assertIn(context["predecessorPublicationCommit"], text)
+        self.assertIn('"verifiedChainLength": 5', text)
+        self.assertNotIn(context["verifiedChain"][2]["codeCommit"], text)
+        self.assertEqual(len(context["verifiedChain"]), 5)
+
+    def test_weekend_chain_crosses_22_without_resetting(self):
+        self.publish_until("2026-11-20", "22")
+        tip = launcher.sync(self.box, "origin", BRANCH)
+        context = launcher.incoming(self.box, tip, "2026-11-20", "22")
+        self.assertEqual(context["predecessorCycle"], "2026-11-19")
+        self.assertEqual(context["predecessorSlot"], "20")
+        self.assertEqual(len(context["verifiedChain"]), 12)
+
+    def test_missing_daytime_link_does_not_fall_back(self):
+        self.publish_until("2026-11-19", "08")
+        # 08 never happened: 12 cannot reuse the complete 06 report.
+        result = self.turn(skopje(20, 12))
+        self.assertEqual(result["outcome"], "SKIPPED_NO_INPUT")
+
+    def test_missing_runtime_pin_stops_before_launch(self):
+        self.publish_until("2026-11-19", "08")
+        del self.config["handoffSha256"]
+        with mock.patch.object(launcher, "run_child") as child:
+            result = self.turn(skopje(20, 8))
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "RUNTIME_CHANGED")
+
+    def test_codex_host_cannot_launch_claude(self):
+        self.config.update(actor="CODEX", hostAlias="alex-imac")
+        with mock.patch.object(launcher, "run_child") as child:
+            result = self.turn(skopje(19, 22))
+        child.assert_not_called()
+        self.assertEqual(result["outcome"], "NOT_CLAUDE_HOST")
+
+    def test_closing_review_rejects_new_unreviewed_code(self):
+        code = self.publish("22", self.baseline, cycle="2026-11-17")
+        context = {"cycle": "2026-11-17", "slot": "22", "baseCommitForThisTurn": self.baseline,
+                   "pinnedTip": self.baseline, "reviewOnly": True}
+        self.assertNotEqual(code, self.baseline)
+        self.assertEqual(launcher.verify_publication(self.box, "origin", BRANCH, context)[0],
+                         "PUBLISHED_UNEXPECTED_CHANGES")
+
+
 if __name__ == "__main__":
     unittest.main()
