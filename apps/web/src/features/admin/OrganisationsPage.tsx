@@ -93,6 +93,7 @@ export function OrganisationsPage() {
       </div>
       <div className="setstack">
         {creating ? <CreateForm onDone={() => setCreating(false)} /> : null}
+        <TrialPanel convert={rights.convert} />
         <div className="edcard setcard admscroll">
           {items.length === 0 ? (
             <EmptyState title={t('admin.orgs.empty')} />
@@ -104,6 +105,7 @@ export function OrganisationsPage() {
                   <th>{t('admin.orgs.town')}</th>
                   <th className="admhide">{t('admin.orgs.locations')}</th>
                   <th>{t('admin.orgs.owner')}</th>
+                  <th className="admhide">{t('admin.trial.column')}</th>
                   <th className="admhide">{t('admin.orgs.created')}</th>
                   {rights.access ? <th aria-label={t('admin.orgs.actions')} /> : null}
                 </tr>
@@ -118,6 +120,32 @@ export function OrganisationsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Trial status and conversion (block B27b frame; register DR-79 d): trial
+ * data and the conversion arrive with self-registration in block B28. Until
+ * then the panel says so, and only a platform_admin (trial.convert) sees the
+ * conversion button, switched off.
+ */
+function TrialPanel({ convert }: { convert: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <section className="edcard setcard" aria-labelledby="adm-trial-title">
+      <div className="edtitle">
+        <h2 id="adm-trial-title">{t('admin.trial.title')}</h2>
+        <p className="meta">{t('admin.trial.none')}</p>
+      </div>
+      {convert ? (
+        <div className="pfoot">
+          <span className="t-sm ink3">{t('admin.trial.convertLater')}</span>
+          <button type="button" className="btn-primary" disabled>
+            {t('admin.trial.convert')}
+          </button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -151,6 +179,8 @@ function OrganisationRow({
           <span className="ink3">—</span>
         )}
       </td>
+      {/* No organisation has trial data before block B28 (register DR-79 d). */}
+      <td className="t-sm ink3 admhide">—</td>
       <td className="t-sm admhide">
         {date.format(new Date(o.createdAt))}
         {o.archived ? (

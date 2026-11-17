@@ -12,6 +12,12 @@ export interface ConsoleRights {
   create: boolean;
   access: boolean;
   manage: boolean;
+  /** Block B27b: verify external links (external_link.verify on a Guestit role). */
+  verify: boolean;
+  /** Block B27b: POS connection records for any restaurant (integration.manage on a Guestit role). */
+  integrations: boolean;
+  /** Trial conversion (trial.convert): the button shows; block B28 wires it. */
+  convert: boolean;
 }
 
 export function consoleRights(me: Me | undefined): ConsoleRights {
@@ -28,6 +34,9 @@ export function consoleRights(me: Me | undefined): ConsoleRights {
     create: held.has('organisation.create'),
     access: held.has('support.access'),
     manage: held.has('support.manage'),
+    verify: held.has('external_link.verify'),
+    integrations: held.has('integration.manage'),
+    convert: held.has('trial.convert'),
   };
 }
 
@@ -58,3 +67,22 @@ export function minutesLeft(expiresAt: string, now: Date): number {
 
 /** A written reason is at least 5 characters without the surrounding spaces (as the server checks). */
 export const reasonOk = (reason: string) => reason.trim().length >= 5 && reason.length <= 500;
+
+/** The links a location may get a new proposal for: none open (proposed or verified). */
+export function linkableLocations<L extends { id: string; archived: boolean }>(
+  locations: readonly L[],
+  links: readonly { location: { id: string }; status: string }[],
+): L[] {
+  const open = new Set(
+    links.filter((l) => l.status === 'proposed' || l.status === 'verified').map((l) => l.location.id),
+  );
+  return locations.filter((l) => !l.archived && !open.has(l.id));
+}
+
+/** Open links first (proposed, then verified), then the closed ones; newest first within each. */
+export function sortLinks<T extends { status: string; createdAt: string }>(links: readonly T[]): T[] {
+  const rank: Record<string, number> = { proposed: 0, verified: 1, rejected: 2, unlinked: 2 };
+  return [...links].sort(
+    (a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || b.createdAt.localeCompare(a.createdAt),
+  );
+}

@@ -32,9 +32,40 @@
   flex: none;
   overflow: visible;
 }
+/* Block B27b: the link comparison, Guestit and the external record side by side. */
+.admcompare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.admcompare section {
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.admcompare h3 {
+  margin: 0 0 8px;
+}
+.admcompare dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.admcompare dt {
+  color: var(--ink-3);
+}
+.admcompare dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 /* At phone width the secondary columns give way (390 px, no sideways scroll). */
 @media (max-width: 640px) {
   .admscroll .admhide {
     display: none;
+  }
+  .admcompare {
+    grid-template-columns: 1fr;
   }
 }

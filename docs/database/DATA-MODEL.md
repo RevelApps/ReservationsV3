@@ -733,18 +733,30 @@ while sending is not built (block B36) every SMS row is `skipped` with
 `waitlist_offer_email_enabled`.
 
 ### Integration entities (ADR 0015; details unverified, register DR-02, DR-03)
-ExternalRestaurantLink: `id`, `organisation_id`, `location_id`,
-`external_restaurant_id`, `status` (`proposed|verified|rejected|unlinked`),
-`verified_by`, `verified_at`.
+ExternalRestaurantLink (table `external_restaurant_link`, block B27b): `id`,
+`organisation_id`, `location_id`, `external_restaurant_id`, `external_name`,
+`external_town`, `external_address` (the external record as the admin compared
+it, DR-79 interpretation 10), `status` (`proposed|verified|rejected|unlinked`),
+`proposed_by`, `verified_by`, `verified_at`, `closed_by`, `closed_at`,
+`closed_reason` (reject and unlink, 5–500 characters), `version`. One external
+record is verified for at most one location (partial unique index); a location
+has at most one open link (proposed or verified). Never deleted (the
+application role has no DELETE). Row-level security on organisation and
+location.
 ExternalSyncRun: `id`, `link_id`, `kind` (`reference|products|revenue`),
 `started_at`, `finished_at`, `checkpoint`, `result`, `counts_json`, `error_code`.
 ExternalProduct: `id`, `organisation_id`, `location_id`, `external_id`, `name`,
 `group_external_id`, `active`, `synced_at` (normalised; read-only in Guestit).
 RevenueRecord: `id`, `location_id`, `business_date`, `external_id`, `amount`,
 `currency`, `table_ref`, `reservation_id` (matched, nullable), `synced_at`.
-PosConnection: `id`, `location_id`, `provider`, `mode`
-(`self_service|admin_managed`), `credential_ref` (encrypted secret), `status`,
-`created_by`, `last_event_at`.
+PosConnection (table `pos_connection`, block B27b): `id`, `organisation_id`,
+`location_id`, `provider`, `mode` (`self_service|admin_managed`), `status`
+(`pending|removed`; block B35 adds the verified states), `created_by`,
+`removed_by`, `removed_at`, `last_event_at`, `version`. `credential_ref`
+(encrypted secret) is **not** created in block B27b: no credentials are stored
+before block B35 (DR-79 c, DR-03). One open connection per provider per
+location; removed, never deleted. Row-level security on organisation and
+location.
 PosEvent: `id`, `connection_id`, `external_event_id` (unique per connection),
 `kind` (`walk_in`), `received_at`, `payload_ref`, `result`
 (`created|duplicate|rejected|error`), `reservation_id`.

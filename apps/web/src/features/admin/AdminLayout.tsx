@@ -15,8 +15,9 @@ import { consoleOnly, consoleRights } from './model';
 /**
  * The Guestit Admin console shell (block B27a; ADM-001): only for a platform
  * membership — anyone else gets the same page as an unknown address, like the
- * API's 404. Organisations and support access; a user who also works in a
- * restaurant can go back to the workspace.
+ * API's 404. Organisations, restaurant links and POS connections (block
+ * B27b) and support access; a user who also works in a restaurant can go
+ * back to the workspace.
  */
 export function AdminLayout() {
   const { t } = useTranslation();
@@ -65,6 +66,22 @@ export function AdminLayout() {
                 <NavLink className="gnav-item" end to="/admin">
                   <Icon name="location" />
                   <span className="lbl">{t('admin.nav.organisations')}</span>
+                </NavLink>
+              </li>
+            ) : null}
+            {rights.verify ? (
+              <li>
+                <NavLink className="gnav-item" to="/admin/links">
+                  <Icon name="check" />
+                  <span className="lbl">{t('admin.nav.links')}</span>
+                </NavLink>
+              </li>
+            ) : null}
+            {rights.integrations ? (
+              <li>
+                <NavLink className="gnav-item" to="/admin/pos">
+                  <Icon name="receipt" />
+                  <span className="lbl">{t('admin.nav.pos')}</span>
                 </NavLink>
               </li>
             ) : null}

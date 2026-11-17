@@ -31,6 +31,12 @@ working when that system is unavailable. Nothing is ever written back.
    already imported stays, marked as no longer synchronised.
 4. Duplicate protection: one external record links to at most one location.
 
+*Built in block B27b (register DR-79 c, interpretations 10–12):* the console's
+**Restaurant links** page. Until the adapter exists, the admin enters the
+external record by hand (identifier, name, town, address); the link is
+`proposed`, compared side by side and `verified`, or `rejected` or later
+`unlinked` with a written reason. No call to the third-party system is made.
+
 ## Synchronisation (worker, pg-boss)
 
 - **Schedule:** per link and data kind, on a cadence set once the provider's

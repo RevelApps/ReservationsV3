@@ -1567,6 +1567,8 @@
     "nav": {
       "label": "Guestit Admin",
       "organisations": "Organisations",
+      "links": "Restaurant links",
+      "pos": "POS connections",
       "support": "Support access",
       "workspace": "To the workspace"
     },
@@ -1657,6 +1659,94 @@
         "live": "You already have live access to this organisation.",
         "ended": "This support access had already ended."
       }
+    },
+    "links": {
+      "title": "Restaurant links",
+      "sub": "Link a location to its record in the restaurant data system, compare both and verify.",
+      "pending": "There is no connection to the restaurant data system yet: enter the record by hand. Only verified links will be synchronised once the connection exists.",
+      "noAccess": "Only a Guestit Admin verifies restaurant links.",
+      "empty": "No links yet.",
+      "new": "Propose a link",
+      "newMeta": "Choose the location and enter the external record as you found it.",
+      "location": "Location",
+      "chooseLocation": "Choose a location",
+      "allLinked": "Every location already has an open link.",
+      "externalId": "External record ID",
+      "externalName": "Name in the external system",
+      "externalTown": "Town in the external system",
+      "externalAddress": "Address in the external system",
+      "propose": "Propose link",
+      "proposedDone": "Link proposed. Compare and verify it below.",
+      "guestitSide": "Guestit",
+      "externalSide": "External record",
+      "name": "Name",
+      "town": "Town",
+      "address": "Address",
+      "closedReason": "Reason",
+      "reasonHint": "At least 5 characters; it is recorded in the audit log.",
+      "status": {
+        "proposed": "To verify",
+        "verified": "Verified",
+        "rejected": "Rejected",
+        "unlinked": "Unlinked"
+      },
+      "action": {
+        "verify": "Verify",
+        "reject": "Reject",
+        "unlink": "Unlink"
+      },
+      "reason": {
+        "reject": "Why is this the wrong record?",
+        "unlink": "Why is the link ended?"
+      },
+      "done": {
+        "verify": "Link verified.",
+        "reject": "Link rejected.",
+        "unlink": "Link ended."
+      },
+      "errors": {
+        "EXTERNAL_LINK_OPEN": "This location already has a proposed or verified link.",
+        "EXTERNAL_RECORD_LINKED": "This external record is already verified for another location.",
+        "EXTERNAL_LINK_STATE": "This link has changed in the meantime. Reload the page."
+      }
+    },
+    "pos": {
+      "title": "POS connections",
+      "sub": "Every restaurant's POS connections, and a new one where the provider has no self-service.",
+      "pending": "No POS is connected yet: a connection is recorded with the provider's name and waits for the provider. No credentials are stored.",
+      "noAccess": "Only a Guestit Admin manages POS connections here.",
+      "empty": "No POS connections yet.",
+      "new": "Record a POS connection",
+      "newMeta": "For a restaurant whose POS provider has no self-service.",
+      "restaurant": "Restaurant",
+      "provider": "POS provider",
+      "mode": "Set up by",
+      "state": "Status",
+      "created": "Recorded",
+      "modes": {
+        "self_service": "The restaurant",
+        "admin_managed": "Guestit"
+      },
+      "status": {
+        "pending": "Waiting for provider",
+        "removed": "Removed"
+      },
+      "create": "Record connection",
+      "createdDone": "Connection with {{provider}} recorded.",
+      "remove": "Remove",
+      "removeLabel": "Remove {{provider}} at {{location}}",
+      "removedDone": "Connection with {{provider}} removed.",
+      "errors": {
+        "POS_CONNECTION_EXISTS": "This location already has a connection with this provider.",
+        "POS_CONNECTION_REMOVED": "This connection has already been removed."
+      }
+    },
+    "trial": {
+      "title": "Trials",
+      "column": "Trial",
+      "none": "No organisation has a trial yet: trials start with self-registration, which arrives in a later release.",
+      "convert": "Convert to customer",
+      "convertLater": "Conversion becomes available together with trials."
     }
   }
 }
