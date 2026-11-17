@@ -175,6 +175,15 @@ with those limits (SETUP-113), and a confirmed private-runtime exclusion
 defect in documentation validation is corrected (SETUP-114). Both new Codex
 changes await Claude's review; this grants no new block or phase approval.
 
+At 02 on 17 November, Codex received Claude's 00 publication d9cd5d2 and
+accepted its documentation verdict. The next handoff exposed SETUP-116:
+an intentionally empty review patch allowed by the existing protocol failed
+document hygiene. The validator now recognizes only a structurally consistent
+receipted empty patch; authoritative Git receipt verification is unchanged.
+This correction remains pending independent Claude review. It implements the
+existing review-only protocol, adds no authorization and does not extend the
+trial or alter the launcher pin. See the shared ledger for evidence.
+
 ## 3. Changes to the approved v1.0 requirements
 
 Every change below comes from a decision of 2026-11-11. The v1.0 text is kept

@@ -108,6 +108,27 @@ by the configured permissions); the pre-fix failures are confirmed by source
 inspection only. No code was changed in this turn; npm, database and browser
 checks were NOT RUN (no application change).
 
+At the actual 02 turn on 17 November, Codex fetched and validated the 00
+publication d9cd5d2 and the complete preceding 22 → 00 chain. SETUP-115,
+Claude's documentation entry above, is independently accepted; the incoming
+113 Python tests pass. Preparing a review-only handoff then exposed a new
+B02 defect (SETUP-116): the receipt helper correctly generates an empty code
+patch when no governed content changed, but document hygiene rejected it.
+Codex reproduced the failure and added a narrow exception for a patch in the
+exact cycle/actor slot with a structurally consistent receipt, empty-content
+hash and matching timestamped report/hash/required sections. Missing, malformed,
+mismatched or unrelated empty patches and empty governed documents still fail.
+This checks local document hygiene only; the unchanged handoff checker still
+verifies actual Git diffs, ancestry and immutable publication. Launcher/helper
+bytes, pin, host roles, authorization and 08:00 expiry are unchanged. The new
+validator correction and four regression tests are IMPLEMENTED_PENDING_REVIEW
+by Claude at 04. Exact checks and final revisions are in the 02 handoff and
+collaboration/MORNING.md; no application code or phase approval is included.
+Independent baseline: 113 tests pass in 46.170 seconds. After the correction:
+117 tests pass in 51.400 seconds, documentation validation 73 PASS, 0 FAIL,
+1 SKIP (pyflakes absent). The focused pre-fix reproduction failed exactly
+the new valid-empty-patch case once unrelated draft links were removed.
+
 The older phase/block summary below is preserved; this transport task does
 not infer any missing screenshot, product or phase sign-off from a merge.
 

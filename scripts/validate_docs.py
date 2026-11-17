@@ -11,9 +11,12 @@ when it is installed (CI installs it) and is skipped otherwise.
 import datetime
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
+
+import collaboration_handoff as handoff
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = []
@@ -422,6 +425,39 @@ if os.path.exists(os.path.join(ROOT, "scripts/test-suite-activation.json")):
     check("no suite activates after the first block whose CI selects it", not late, late)
 
 # ---------------------------------------------------------------- 7. hygiene
+def is_receipted_empty_patch(path):
+    """Recognize an intentional empty review diff, not prove Git publication.
+
+    Drafts and archive copies can be validated without Git. The handoff checker
+    still owns actual diff, ancestry and immutable-publication verification
+    against committed objects. This hygiene exception grants no authorization.
+    """
+    if path.name != "changes.patch":
+        return False
+    try:
+        receipt_path = path.parent / "ready.json"
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        if not isinstance(receipt, dict) or receipt.get("schemaVersion") != 1:
+            return False
+        cycle, slot = receipt["cycle"], receipt["slot"]
+        folder = handoff.directory(cycle, slot)
+        expected = f"{folder}/changes.patch"
+        if (path.relative_to(ROOT).as_posix() != expected or receipt["patch"] != expected
+                or receipt["actor"] != handoff.ACTORS[slot]
+                or receipt["patchSha256"] != handoff.digest(b"")
+                or not all(handoff.SHA.fullmatch(receipt[key]) for key in ("baseCommit", "codeCommit"))):
+            return False
+        report = Path(ROOT) / handoff.report_path(receipt["report"], folder, handoff.ACTORS[slot])
+        if any(p.is_symlink() or not p.resolve().is_relative_to(Path(ROOT).resolve())
+               for p in (path, receipt_path, report)):
+            return False
+        data = report.read_bytes()
+        handoff.report_check(data)
+        return handoff.digest(data) == receipt["reportSha256"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 todo = [(p, m) for p in markdown_files() for m in re.findall(r"\b(TODO|TBD|FIXME)\b", read(p))]
 check("no stray TODO, TBD or FIXME markers", not todo, todo[:5])
 empty = []
@@ -429,7 +465,8 @@ for directory, subdirs, names in os.walk(ROOT):
     # Runtime locks and private attempt records are not repository documents.
     subdirs[:] = [d for d in subdirs if d not in {".git", "node_modules", ".collaboration-local"}]
     empty += [os.path.relpath(os.path.join(directory, n), ROOT) for n in names
-              if os.path.getsize(os.path.join(directory, n)) == 0]
+              if os.path.getsize(os.path.join(directory, n)) == 0
+              and not is_receipted_empty_patch(Path(directory) / n)]
 check("no empty files", not empty, empty[:5])
 DUTCH = re.compile(r"\b(de|het|een|wordt|niet|voor|van|naar|zonder|altijd|nooit|geen|bouwblok|reservering)\b")
 prose = {p: without_code(read(p)) for p in markdown_files()}
