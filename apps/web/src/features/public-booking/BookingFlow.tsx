@@ -56,6 +56,10 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   const [chosen, setChosen] = useState<string | null>(start.date && start.date >= today ? start.date : null);
   const [month, setMonth] = useState(monthOf(chosen ?? today));
   const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
+  // Block B29 (FEAT-003 C1, C2): what the guest comes for, when the restaurant asks; names only.
+  const types = location.reservationTypes ?? [];
+  const [typeId, setTypeId] = useState<string | null>(null);
+  const typeMissing = types.length > 0 && typeId === null;
   const [hold, setHold] = useState<PublicHold | null>(null);
   const [result, setResult] = useState<PublicReservation | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -228,10 +232,33 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                 <Siblings location={location} date={date} pax={pax} />
               </div>
             ) : null}
+            {types.length ? (
+              <fieldset className="pub-fieldset pub-types">
+                <legend>
+                  {t('pub.type.label')} <span className="pub-req">{t('pub.type.required')}</span>
+                </legend>
+                <div className="pub-opts">
+                  {types.map((type) => (
+                    <button
+                      key={type.id}
+                      type="button"
+                      className={`pub-opt${typeId === type.id ? ' on' : ''}`}
+                      aria-pressed={typeId === type.id}
+                      onClick={() => setTypeId(type.id)}
+                    >
+                      {type.name}
+                    </button>
+                  ))}
+                </div>
+                {typeMissing && date && status === 'bookable' ? (
+                  <p className="pub-hint">{t('pub.type.choose')}</p>
+                ) : null}
+              </fieldset>
+            ) : null}
             <button
               type="button"
               className="pub-cta"
-              disabled={!date || status !== 'bookable'}
+              disabled={!date || status !== 'bookable' || typeMissing}
               onClick={() => {
                 setNotice(null);
                 go('time');
@@ -334,6 +361,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                   ...(details.occasion ? { occasion: details.occasion } : {}),
                   ...(details.note ? { note: details.note } : {}),
                   ...(details.offerId ? { offerId: details.offerId } : {}),
+                  ...(typeId ? { reservationTypeId: typeId } : {}),
                   ...(start.ref ? { ref: start.ref } : {}),
                 },
                 { idempotencyKey, ...(captchaToken ? { captchaToken } : {}) },
@@ -349,7 +377,15 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       </>
     );
   } else {
-    body = <Done result={result!} location={location} onAgain={reset} heading={heading} />;
+    body = (
+      <Done
+        result={result!}
+        location={location}
+        typeName={types.find((x) => x.id === typeId)?.name ?? null}
+        onAgain={reset}
+        heading={heading}
+      />
+    );
   }
   return <div className="pub-flow">{body}</div>;
 }
@@ -420,11 +456,13 @@ function Siblings({ location, date, pax }: { location: PublicLocation; date: str
 function Done({
   result,
   location,
+  typeName,
   onAgain,
   heading,
 }: {
   result: PublicReservation;
   location: PublicLocation;
+  typeName: string | null;
   onAgain: () => void;
   heading: RefObject<HTMLHeadingElement | null>;
 }) {
@@ -456,6 +494,12 @@ function Done({
           <dt>{t('pub.done.guests')}</dt>
           <dd>{t('pub.party.guests', { count: result.partySize })}</dd>
         </div>
+        {typeName ? (
+          <div>
+            <dt>{t('pub.type.summary')}</dt>
+            <dd>{typeName}</dd>
+          </div>
+        ) : null}
         {request ? null : (
           <div>
             <dt>{t('pub.done.stay')}</dt>

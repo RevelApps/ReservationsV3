@@ -149,7 +149,7 @@ describe('creating (RES-001)', () => {
     expect(rows[0].n).toBe(1);
   });
 
-  it('links an existing guest of the organisation; an unknown one is refused; a type is not available before B29', async () => {
+  it('links an existing guest of the organisation; an unknown one is refused; so is an unknown type (B29)', async () => {
     const date = tuesday();
     const { rows } = await owner.query(
       `INSERT INTO guest (organisation_id, name) VALUES ($1, 'Anna Jansen') RETURNING id`,
@@ -162,7 +162,7 @@ describe('creating (RES-001)', () => {
     const type = await refused(
       create({ date, seatId: r.k2.id, reservationTypeId: '00000000-0000-7000-8000-000000000002' }),
     );
-    expect(type.details).toEqual([{ field: 'reservationTypeId', code: 'not_available' }]);
+    expect(type.details).toEqual([{ field: 'reservationTypeId', code: 'unknown' }]);
   });
 });
 

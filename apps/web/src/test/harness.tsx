@@ -33,8 +33,9 @@ export function fakeApi(handlers: Record<string, Handler>) {
  * test does not care about them: no services, no zones, no reservations.
  */
 function quietDefault(key: string): Handler | undefined {
-  // Block B22a: the reservation editor reads the phases and offers.
-  if (/^GET \/orgs\/[^/]+\/locations\/[^/]+\/(phases|offers|tags)$/.test(key)) return () => ok({ items: [] });
+  // Block B22a: the reservation editor reads the phases and offers; block B29 the reservation types.
+  if (/^GET \/orgs\/[^/]+\/locations\/[^/]+\/(phases|offers|tags|reservation-types)$/.test(key))
+    return () => ok({ items: [] });
   const match = /^GET \/orgs\/[^/]+\/locations\/([^/]+)\/(reservations|operational-day|floor|waitlist)$/.exec(key);
   if (!match) return undefined;
   const locationId = match[1]!;

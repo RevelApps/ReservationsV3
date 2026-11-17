@@ -472,7 +472,8 @@
         "reservation_visit": "Visit updated",
         "capacity_override": "Booked above a limit",
         "reservation_lock": "Table locked",
-        "reservation_unlock": "Table unlocked"
+        "reservation_unlock": "Table unlocked",
+        "reservation_type_changed": "Type changed"
       },
       "field": {
         "startAt": "time",
@@ -507,6 +508,18 @@
       "label": "Reservation phase",
       "none": "No phase",
       "done": "Phase updated"
+    },
+    "type": {
+      "label": "Type",
+      "none": "No type",
+      "off": "(off)",
+      "hint": "What the guest comes for. Only your team sees the colour.",
+      "noneYet": "No reservation types yet. Add them in Settings → Reservation types.",
+      "only": "Show only {{name}}",
+      "onlyNone": "Show only reservations without a type",
+      "perType": "Reservations per type",
+      "all": "All types",
+      "removed": "Deleted type"
     }
   },
   "wait": {
@@ -701,7 +714,8 @@
       "TAG_IN_USE": "This attribute is in use. Switch it off instead of deleting it.",
       "ZONE_IN_USE": "This zone still has tables or reservations. Archive it instead of deleting it.",
       "TABLE_IN_USE": "This table is in use. Archive it instead of deleting it.",
-      "COMBINATION_IN_USE": "This combination is in use."
+      "COMBINATION_IN_USE": "This combination is in use.",
+      "RESERVATION_TYPE_IN_USE": "A reservation carries this type. Switch it off instead of deleting it."
     },
     "readOnly": "Read only",
     "unsaved": "Unsaved changes",
@@ -739,7 +753,8 @@
       "widget": "Booking widget",
       "hq": "Head office",
       "emails": "E-mails",
-      "messages": "Message log"
+      "messages": "Message log",
+      "rtypes": "Reservation types"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -750,7 +765,8 @@
       "widget": "What guests see and fill in on the booking page.",
       "hq": "Values every location follows until it chooses its own.",
       "emails": "What Guestit sends guests by itself, and the texts.",
-      "messages": "Which messages went to guests, and what went wrong."
+      "messages": "Which messages went to guests, and what went wrong.",
+      "rtypes": "What guests come for, with a colour for the team."
     },
     "inherit": {
       "own": "Own value",
@@ -904,7 +920,12 @@
       "preview": "Preview",
       "previewTitle": "Book a table",
       "previewBook": "Book",
-      "foot": "The booking page uses these settings straight away."
+      "foot": "The booking page uses these settings straight away.",
+      "widgetAskReservationType": {
+        "title": "Ask for the reservation type",
+        "hint": "Guests choose what they come for before picking a time. Off: the widget is as before.",
+        "needed": "Switch on at least one reservation type first."
+      }
     },
     "hq": {
       "title": "Head office defaults",
@@ -1255,6 +1276,36 @@
       "revertDefault": "Back to the standard text",
       "saved": "Text saved",
       "reverted": "Text reverted"
+    },
+    "rtypes": {
+      "title": "Reservation types",
+      "count": "{{total}} types · {{active}} active",
+      "add": "Type",
+      "type": "Type",
+      "inWidget": "In the widget",
+      "visible": "Visible",
+      "hidden": "Not visible",
+      "questionOff": "Question is off",
+      "activeLabel": "Reservation type {{name}} active",
+      "emptyTitle": "No types yet",
+      "empty": "Add one, for example Lunch or Drinks.",
+      "introBar": "How it works",
+      "toWidget": "To the booking widget",
+      "introTitle": "How reservation types work",
+      "whatTitle": "1. What they are for",
+      "what": "One type per reservation: what the guest comes for, such as lunch, drinks, shared dining or a baby shower. The team sees the colour in the list, the time matrix and the editor, and counts per type per day. Guests only ever see the name.",
+      "widgetTitle": "2. In the booking widget",
+      "widgetOn": "The question is on: guests must choose one of the active types before they pick a time.",
+      "widgetOff": "The question is off: the booking widget looks as always, and the team chooses a type in the editor.",
+      "notTagsTitle": "3. Not the same as attributes or offers",
+      "notTags": "Attributes are several per reservation, for the team (high chair, deposit paid). An offer is a commercial package with its own days, times and party sizes.",
+      "edit": "Change type",
+      "new": "New type",
+      "unnamed": "New type",
+      "nameColour": "Name and colour",
+      "nameColourSub": "Guests see the name. The colour is for your team only.",
+      "activeHint": "Off: no longer selectable and not in the widget; existing reservations keep their type.",
+      "usedNote": "Reservations carry this type, so it cannot be deleted. Switch it off instead."
     }
   },
   "notify": {
@@ -1504,6 +1555,12 @@
       "contact": "Please contact the restaurant.",
       "contactPhone": "Please contact the restaurant: {{phone}}.",
       "failed": "Cancelling did not work. Please try again."
+    },
+    "type": {
+      "label": "What do you come for?",
+      "required": "(required)",
+      "choose": "Choose what you come for to continue.",
+      "summary": "Booked for"
     }
   }
 }

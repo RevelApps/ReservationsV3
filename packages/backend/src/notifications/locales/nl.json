@@ -2,19 +2,19 @@
   "templates": {
     "confirmation": {
       "subject": "Je reservering bij {restaurant} op {date}",
-      "body": "Beste {name},\n\nWe hebben je reservering voor {party} personen op {date} om {time} genoteerd.\n\nWil je iets wijzigen of annuleren? Dat kan via deze link:\n{link}\n\nTot dan!\n{restaurant}"
+      "body": "Beste {name},\n\nWe hebben je reservering voor {party} personen op {date} om {time} genoteerd.\nWaarvoor: {type}\n\nWil je iets wijzigen of annuleren? Dat kan via deze link:\n{link}\n\nTot dan!\n{restaurant}"
     },
     "request_received": {
       "subject": "Je aanvraag bij {restaurant} is ontvangen",
-      "body": "Beste {name},\n\nWe hebben je aanvraag voor {party} personen op {date} om {time} ontvangen. We laten je zo snel mogelijk weten of het lukt.\n\nJe aanvraag bekijken of intrekken kan via deze link:\n{link}\n\n{restaurant}"
+      "body": "Beste {name},\n\nWe hebben je aanvraag voor {party} personen op {date} om {time} ontvangen. We laten je zo snel mogelijk weten of het lukt.\nWaarvoor: {type}\n\nJe aanvraag bekijken of intrekken kan via deze link:\n{link}\n\n{restaurant}"
     },
     "request_confirmed": {
       "subject": "Je reservering bij {restaurant} is bevestigd",
-      "body": "Beste {name},\n\nGoed nieuws: je aanvraag voor {party} personen op {date} om {time} is bevestigd.\n\nWil je iets wijzigen of annuleren? Dat kan via deze link:\n{link}\n\nTot dan!\n{restaurant}"
+      "body": "Beste {name},\n\nGoed nieuws: je aanvraag voor {party} personen op {date} om {time} is bevestigd.\nWaarvoor: {type}\n\nWil je iets wijzigen of annuleren? Dat kan via deze link:\n{link}\n\nTot dan!\n{restaurant}"
     },
     "reminder": {
       "subject": "Herinnering: je reservering op {date} om {time}",
-      "body": "Beste {name},\n\nMorgen om {time} staat je tafel bij {restaurant} klaar voor {party} personen.\n\nLukt het niet? Laat het ons weten via deze link:\n{link}\n\nTot morgen!\n{restaurant}"
+      "body": "Beste {name},\n\nMorgen om {time} staat je tafel bij {restaurant} klaar voor {party} personen.\nWaarvoor: {type}\n\nLukt het niet? Laat het ons weten via deze link:\n{link}\n\nTot morgen!\n{restaurant}"
     },
     "cancellation": {
       "subject": "Je reservering bij {restaurant} is geannuleerd",

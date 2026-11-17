@@ -21,17 +21,30 @@ export type NotificationTemplateKey = z.infer<typeof NotificationTemplateKey>;
 export const NotificationLocale = z.enum(['nl', 'en']);
 export type NotificationLocale = z.infer<typeof NotificationLocale>;
 
-export const NOTIFICATION_PLACEHOLDERS = ['name', 'party', 'date', 'time', 'restaurant', 'link', 'minutes'] as const;
+export const NOTIFICATION_PLACEHOLDERS = [
+  'name',
+  'party',
+  'date',
+  'time',
+  'restaurant',
+  'link',
+  'minutes',
+  'type',
+] as const;
 export type NotificationPlaceholder = (typeof NOTIFICATION_PLACEHOLDERS)[number];
 
 const BASE: NotificationPlaceholder[] = ['name', 'party', 'date', 'time', 'restaurant'];
 
-/** The placeholders each message may use; `{link}` (the manage link) only in the body. */
+/**
+ * The placeholders each message may use; `{link}` (the manage link) only in the
+ * body. `{type}` (block B29; DR-78 b): the reservation type's name — a line
+ * that holds it is left out when the reservation has no type.
+ */
 export const TEMPLATE_PLACEHOLDERS: Record<NotificationTemplateKey, readonly NotificationPlaceholder[]> = {
-  confirmation: [...BASE, 'link'],
-  request_received: [...BASE, 'link'],
-  request_confirmed: [...BASE, 'link'],
-  reminder: [...BASE, 'link'],
+  confirmation: [...BASE, 'link', 'type'],
+  request_received: [...BASE, 'link', 'type'],
+  request_confirmed: [...BASE, 'link', 'type'],
+  reminder: [...BASE, 'link', 'type'],
   cancellation: BASE,
   waitlist_offer: ['name', 'party', 'time', 'restaurant', 'minutes'],
 };

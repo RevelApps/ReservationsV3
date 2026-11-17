@@ -43,6 +43,16 @@ export function useTags(kind: 'reservation' | 'guest') {
   return useQuery({ queryKey: useSettingsKey('tags', kind), queryFn: () => api.tags(scope, kind), staleTime: 60_000 });
 }
 
+/** The location's reservation types (block B29): the settings screen and the reservation screens. */
+export function useReservationTypes() {
+  const scope = useScope();
+  return useQuery({
+    queryKey: useSettingsKey('reservation-types'),
+    queryFn: () => api.reservationTypes(scope),
+    staleTime: 60_000,
+  });
+}
+
 export function useOffers(enabled = true) {
   const scope = useScope();
   return useQuery({ queryKey: useSettingsKey('offers'), queryFn: () => api.offers(scope), enabled, staleTime: 60_000 });

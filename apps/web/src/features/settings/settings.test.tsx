@@ -44,6 +44,7 @@ function settings(overrides: Partial<LocationSettings> = {}): LocationSettings {
     widgetAskMarketing: false,
     widgetFullerTimesHint: true,
     widgetShowOffers: true,
+    widgetAskReservationType: false,
     smsEnabled: false,
     reminderEnabled: true,
     reminderMinDays: 2,
@@ -283,5 +284,86 @@ describe('the reservation editor (block B22a)', () => {
       phaseId: p.id,
       version: r.version,
     });
+  });
+});
+
+describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)', () => {
+  const T1 = '0192f0a0-0000-7000-8000-00000000c021';
+  const T2 = '0192f0a0-0000-7000-8000-00000000c022';
+  const types = [
+    { id: T1, name: 'Lunch', colour: '#A8761F', active: true, position: 0, usage: 3, version: 1 },
+    { id: T2, name: 'Borrel', colour: '#4D8A8C', active: true, position: 1, usage: 0, version: 2 },
+  ];
+  const typesApi = (extra: Record<string, Handler> = {}, permissions?: string[]) =>
+    setup({ [`GET ${BASE}/reservation-types`]: () => ok({ items: types }), ...extra }, { permissions });
+
+  it('lists the types; a used type cannot be deleted, an unused one can', async () => {
+    const api = typesApi({ [`DELETE ${BASE}/reservation-types/${T2}`]: () => ok() });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringstypes' })).toBeInTheDocument();
+    expect(screen.getByText('2 types · 2 actief')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lunch' }));
+    expect(await screen.findByText(/dus het kan niet weg/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Verwijderen' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Borrel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Verwijderen' }));
+    await waitFor(() => expect(api.count(`DELETE ${BASE}/reservation-types/${T2}`)).toBe(1));
+  });
+
+  it('adds a type with a name and a colour; a name in use is shown at the field', async () => {
+    const api = typesApi({
+      [`POST ${BASE}/reservation-types`]: () => error(422, 'VALIDATION_FAILED', [{ field: 'name', code: 'taken' }]),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
+    fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'lunch' } });
+    fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    expect(await screen.findByText(/bestaat al|al in gebruik/)).toBeVisible();
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/reservation-types`)!.body).toEqual({
+      name: 'lunch',
+      colour: '#5B7290',
+      active: true,
+    });
+  });
+
+  it('switching a type off sends its version; order buttons send the whole order', async () => {
+    const api = typesApi({
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...types[0], active: false, version: 2 }),
+      [`PUT ${BASE}/reservation-types/order`]: () => ok({ items: [types[1], types[0]] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Reserveringstype Lunch actief' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)!.body).toEqual({
+        name: 'Lunch',
+        colour: '#A8761F',
+        active: false,
+        version: 1,
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Borrel omhoog' }));
+    await waitFor(() =>
+      expect(api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/order`)!.body).toEqual({ ids: [T2, T1] }),
+    );
+  });
+
+  it('floor staff see the list read only', async () => {
+    typesApi({}, FLOOR_STAFF);
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    await screen.findByRole('heading', { level: 1, name: 'Reserveringstypes' });
+    expect(screen.queryByRole('button', { name: /^Type/ })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Reserveringstype Lunch actief' })).toBeDisabled();
+  });
+
+  it('the widget question shows the server’s refusal when no type is active', async () => {
+    setup({
+      [`PUT ${BASE}/settings`]: () =>
+        error(422, 'VALIDATION_FAILED', [{ field: 'widgetAskReservationType', code: 'reservation_type_needed' }]),
+    });
+    renderApp(`/l/${LOC_A}/settings/widget`);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Vraag naar het reserveringstype' }));
+    fireEvent.click(screen.getByRole('button', { name: /Opslaan/ }));
+    expect(await screen.findByText('Zet eerst minstens één reserveringstype aan.')).toBeVisible();
   });
 });

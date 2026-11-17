@@ -121,6 +121,51 @@ describe('rendering (DR-74 c)', () => {
   });
 });
 
+describe('the reservation type in a message (block B29; decision B13; DR-78 b)', () => {
+  const values = {
+    name: 'Sanne',
+    party: '4',
+    date: 'vrijdag 2 oktober',
+    time: '19:00',
+    restaurant: 'Noord',
+    link: 'https://r.test/m/x',
+  };
+
+  it('the confirmation, request and reminder texts name the type in both languages', () => {
+    const keys = ['confirmation', 'request_received', 'request_confirmed', 'reminder'] as const;
+    for (const key of keys) {
+      const nl = renderMessage('nl', defaultTemplate('nl', key), { ...values, type: 'High Wine' });
+      const en = renderMessage('en', defaultTemplate('en', key), { ...values, type: 'High Wine' });
+      expect(nl.text, key).toContain('Waarvoor: High Wine');
+      expect(en.text, key).toContain('Booked for: High Wine');
+      expect(en.html, key).toContain('Booked for: High Wine');
+    }
+    for (const key of ['cancellation', 'waitlist_offer'] as const) {
+      expect(defaultTemplate('en', key).body, key).not.toContain('{type}');
+    }
+  });
+
+  it('without a type the line is left out, never shown empty', () => {
+    const out = renderMessage('en', defaultTemplate('en', 'confirmation'), { ...values, type: '' });
+    expect(out.text).not.toContain('Booked for');
+    expect(out.html).not.toContain('Booked for');
+    expect(out.text).toContain('We have noted your reservation for 4 guests on vrijdag 2 oktober at 19:00.\n\nWant to');
+    const own = renderMessage(
+      'nl',
+      { subject: 'Tot {date}', body: 'Hoi {name}\nType: {type}\nTot dan' },
+      { ...values, type: '' },
+    );
+    expect(own.text.startsWith('Hoi Sanne\nTot dan')).toBe(true);
+  });
+
+  it('a template may use {type}; the name is escaped like every value', () => {
+    expect(unknownPlaceholders('confirmation', 'Je komt voor {type}', 'body')).toEqual([]);
+    expect(unknownPlaceholders('cancellation', 'Je kwam voor {type}', 'body')).toEqual(['type']);
+    const out = renderMessage('nl', { subject: 's', body: 'Voor {type}' }, { ...values, type: '<i>Borrel</i>' });
+    expect(out.html).toContain('&lt;i&gt;Borrel&lt;/i&gt;');
+  });
+});
+
 describe('masking (DR-74 f)', () => {
   it('shows enough to recognise, never the address', () => {
     expect(maskEmail('jan.jansen@example.nl')).toBe('j***@e***.nl');

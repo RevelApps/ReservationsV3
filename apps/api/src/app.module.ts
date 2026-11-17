@@ -21,6 +21,7 @@ import { WaitlistModule } from './modules/waitlist/waitlist.module';
 import { AssignmentWorkflowModule } from './modules/assignment-workflow/assignment-workflow.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { HqModule } from './modules/hq/hq.module';
+import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
 import { ServicesModule } from './modules/services/services.module';
 
 @Module({
@@ -48,6 +49,7 @@ import { ServicesModule } from './modules/services/services.module';
     AssignmentWorkflowModule,
     SettingsModule,
     HqModule,
+    ReservationTypesModule,
   ],
 })
 export class AppModule {}

@@ -11,6 +11,7 @@ import { HoursPanel } from './HoursPanel';
 import { HqPanel } from './HqPanel';
 import { OffersPanel } from './OffersPanel';
 import { PhasesPanel } from './PhasesPanel';
+import { ReservationTypesPanel } from './ReservationTypesPanel';
 import { useCanChangeHq, useFirstSection } from './queries';
 import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
 import { TagsPanel } from './TagsPanel';
@@ -18,7 +19,7 @@ import { WidgetPanel } from './WidgetPanel';
 import { ZonesPanel } from './ZonesPanel';
 
 /** The screens that bring their own heading (a list with an editor). */
-const OWN_HEADING = new Set<SectionKey>(['hours', 'zones', 'gtags', 'rtags', 'phases', 'offers']);
+const OWN_HEADING = new Set<SectionKey>(['hours', 'zones', 'gtags', 'rtags', 'phases', 'rtypes', 'offers']);
 
 /**
  * `/l/:locationId/settings/:section` (block B22a): one settings screen. A
@@ -79,6 +80,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <TagsPanel kind="reservation" readOnly={readOnly} />;
     case 'phases':
       return <PhasesPanel readOnly={readOnly} />;
+    case 'rtypes':
+      return <ReservationTypesPanel readOnly={readOnly} />;
     case 'offers':
       return <OffersPanel readOnly={readOnly} />;
     case 'widget':

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PermissionKey, TableAttribute } from '@guestit/contracts';
+import { NO_RESERVATION_TYPE } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -22,6 +23,7 @@ import { loadExceptions, loadServices, toDateException, toWeekService } from '..
 import { addDays, type NotificationIntent, NotificationPlanner } from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
 import { checkOffer } from '../settings/offer-records';
+import { checkReservationType } from '../reservation-types/reservation-type-records';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import {
@@ -65,7 +67,13 @@ export interface CreateReservationInput extends CapacityRequest {
   occasion?: string;
   note?: string | null;
   tags?: string[];
+  /** One of the location's active types (block B29; FEAT-003); checked in reservation-type-records.ts. */
   reservationTypeId?: string | null;
+  /**
+   * The booking page (block B29; FEAT-003 § 7): a type switched off after the
+   * guest chose it is still accepted for this booking.
+   */
+  allowInactiveType?: boolean;
   /** An offer that applies to the booking (block B22a; SET-004): checked in offer-records.ts. */
   offerId?: string | null;
   deposit?: DepositInput;
@@ -95,6 +103,8 @@ export interface ReservationListQuery {
   zone?: string;
   q?: string;
   unassigned?: boolean;
+  /** Block B29 (FEAT-003 C11): one type, or `none` for the reservations without a type. */
+  type?: string;
 }
 
 /** A change (RES-003). `version` is the one last read; anything left out stays. */
@@ -118,6 +128,7 @@ export interface UpdateReservationInput {
   occasion?: string | null;
   note?: string | null;
   tags?: string[];
+  /** A type, or null for none (block B29); audited as `reservation.type_changed`. */
   reservationTypeId?: string | null;
   /** An offer, or null to remove it (block B22a). */
   offerId?: string | null;
@@ -187,6 +198,8 @@ export class ReservationsService extends ScopedRepository {
               .where('r.business_date', '<=', query.to as never);
       if (query.status) select = select.where('r.booking_status', '=', query.status);
       if (query.zone) select = select.where('r.zone_id', '=', query.zone);
+      if (query.type === NO_RESERVATION_TYPE) select = select.where('r.reservation_type_id', 'is', null);
+      else if (query.type) select = select.where('r.reservation_type_id', '=', query.type);
       if (query.unassigned) {
         select = select
           .where('r.booking_status', 'in', ['confirmed', 'request'])
@@ -371,6 +384,11 @@ export class ReservationsService extends ScopedRepository {
     if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
     const contact = input.contact ? await this.guests.normalise(trx, scope.organisationId, input.contact) : null;
     const settings = await loadReservationSettings(trx, location);
+    if (input.reservationTypeId) {
+      await checkReservationType(trx, location, input.reservationTypeId, {
+        allowInactive: input.allowInactiveType === true,
+      });
+    }
     if (input.offerId) {
       await checkOffer(trx, scope.organisationId, location, input.offerId, {
         date: input.date,
@@ -435,6 +453,7 @@ export class ReservationsService extends ScopedRepository {
         note: input.note?.trim() || null,
         tags: [...new Set(input.tags ?? [])],
         offer_id: input.offerId ?? null,
+        reservation_type_id: input.reservationTypeId ?? null,
         manage_token_hash: input.manageTokenHash ?? null,
         manage_token_expires_at: input.manageTokenHash ? plannedEnd : null,
         ...depositColumns(input.deposit ?? { status: 'none' }),
@@ -533,6 +552,11 @@ export class ReservationsService extends ScopedRepository {
           channel: before.channel === 'online' ? 'online' : 'counter',
         });
       }
+      // A new type must be an active one of the location; keeping the current one needs no check (block B29).
+      const typeChanges = patch.reservationTypeId !== undefined && patch.reservationTypeId !== before.reservationTypeId;
+      if (typeChanges && patch.reservationTypeId) {
+        await checkReservationType(trx, location, patch.reservationTypeId, { allowInactive: false });
+      }
       if (patch.guestId) await this.checkGuest(trx, scope, patch.guestId);
       const contact =
         patch.contact === undefined || patch.contact === null
@@ -570,6 +594,7 @@ export class ReservationsService extends ScopedRepository {
           ...(patch.occasion !== undefined ? { occasion: patch.occasion?.trim() ?? null } : {}),
           ...(patch.sourceDetail !== undefined ? { source_detail: patch.sourceDetail } : {}),
           ...(patch.offerId !== undefined ? { offer_id: patch.offerId } : {}),
+          ...(typeChanges ? { reservation_type_id: patch.reservationTypeId } : {}),
           ...(patch.deposit !== undefined ? depositColumns(patch.deposit) : {}),
         }))
         .where('location_id', '=', location)
@@ -581,8 +606,24 @@ export class ReservationsService extends ScopedRepository {
         if (checked.seat) await this.seat(trx, scope, id, checked, actor);
       }
       const after = (await loadReservation(trx, location, id))!;
-      const changes = diff(snapshot(before), snapshot(after));
-      await this.record(trx, scope, actor, 'reservation.update', id, changes.before, changes.after);
+      // A type change has its own audit entry with the old and new type (FEAT-003 P7); the rest is one update.
+      const { reservationTypeId: _beforeType, ...beforeRest } = snapshot(before);
+      const { reservationTypeId: _afterType, ...afterRest } = snapshot(after);
+      const changes = diff(beforeRest, afterRest);
+      if (!typeChanges || Object.keys(changes.after).length > 0) {
+        await this.record(trx, scope, actor, 'reservation.update', id, changes.before, changes.after);
+      }
+      if (typeChanges) {
+        await this.record(
+          trx,
+          scope,
+          actor,
+          'reservation.type_changed',
+          id,
+          { reservationTypeId: before.reservationTypeId },
+          { reservationTypeId: after.reservationTypeId },
+        );
+      }
       if (checked) await this.recordOverride(trx, scope, actor, id, checked, patch.override);
       if (after.startAt !== before.startAt) await this.notify(trx, scope, { kind: 'moved', reservationId: id });
       return { ...after, overridden: checked?.overridden ?? [] };
@@ -1103,6 +1144,7 @@ function snapshot(reservation: Reservation): Record<string, unknown> {
     tags: reservation.tags,
     offerId: reservation.offerId,
     phaseId: reservation.phaseId,
+    reservationTypeId: reservation.reservationTypeId,
     deposit: reservation.deposit,
   };
 }

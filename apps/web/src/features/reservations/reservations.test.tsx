@@ -401,3 +401,92 @@ describe('English (acceptance 9)', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 });
+
+describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
+  const LUNCH = '0192f0a0-0000-7000-8000-00000000c001';
+  const BORREL = '0192f0a0-0000-7000-8000-00000000c002';
+  const OLD = '0192f0a0-0000-7000-8000-00000000c003';
+  const type = (id: string, name: string, colour: string, active = true, position = 0) => ({
+    id,
+    name,
+    colour,
+    active,
+    position,
+    usage: 1,
+    version: 1,
+  });
+  const types = [
+    type(LUNCH, 'Lunch', '#A8761F'),
+    type(BORREL, 'Borrel', '#4D8A8C', true, 1),
+    type(OLD, 'Proeverij', '#8A5A7A', false, 2),
+  ];
+  const rows = [
+    reservation(1, { time: '18:00', reservationTypeId: LUNCH }),
+    reservation(2, { time: '18:30', reservationTypeId: LUNCH }),
+    reservation(3, { time: '19:00', reservationTypeId: BORREL }),
+    reservation(4, { time: '19:30' }),
+    reservation(5, { time: '20:00', reservationTypeId: LUNCH, bookingStatus: 'cancelled' }),
+  ];
+  const withTypes = (extra: Record<string, Handler> = {}) =>
+    setup({ rows, handlers: { [`GET ${BASE}/reservation-types`]: () => ok({ items: types }), ...extra } });
+
+  it('the list shows the type name with its colour; the day counts per type filter the list', async () => {
+    withTypes();
+    renderApp(page());
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const bar = await screen.findByRole('group', { name: 'Reserveringen per type' });
+    // Cancelled bookings are not counted, as in the period report; a switched-off type without bookings is hidden.
+    expect(within(bar).getByRole('button', { name: /Lunch 2/ })).toBeVisible();
+    expect(within(bar).getByRole('button', { name: /Borrel 1/ })).toBeVisible();
+    expect(within(bar).getByRole('button', { name: /Geen type 1/ })).toBeVisible();
+    expect(within(bar).queryByRole('button', { name: /Proeverij/ })).toBeNull();
+    const first = within(table).getAllByRole('row')[1]!;
+    expect(first).toHaveTextContent('Lunch');
+    expect(first).toHaveClass('typed');
+    expect(first.style.getPropertyValue('--tc')).toBe('#A8761F');
+
+    fireEvent.click(within(bar).getByRole('button', { name: /Borrel 1/ }));
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(2));
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('19:00');
+    fireEvent.click(within(bar).getByRole('button', { name: /Geen type 1/ }));
+    await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('19:30'));
+    fireEvent.click(within(bar).getByRole('button', { name: 'Alle types' }));
+    await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(6));
+  });
+
+  it('without any type the screen is as before: no counts, no type field choice', async () => {
+    setup({ rows: [reservation(1)] });
+    renderApp(page(`&r=${reservation(1).id}`));
+    await screen.findByRole('table', { name: 'Reserveringen' });
+    expect(screen.queryByRole('group', { name: 'Reserveringen per type' })).toBeNull();
+    expect(await screen.findByText(/Nog geen reserveringstypes/)).toBeVisible();
+  });
+
+  it('the editor chooses a type or none; only the change is sent', async () => {
+    const api = withTypes({
+      [`PATCH ${BASE}/reservations/${rows[3]!.id}`]: () =>
+        result({ ...rows[3]!, reservationTypeId: BORREL, version: 2 }),
+      [`PATCH ${BASE}/reservations/${rows[0]!.id}`]: () => result({ ...rows[0]!, reservationTypeId: null, version: 2 }),
+    });
+    renderApp(page(`&r=${rows[3]!.id}`));
+    const group = await screen.findByRole('group', { name: 'Type' });
+    expect(within(group).getByRole('button', { name: 'Geen type' })).toHaveAttribute('aria-pressed', 'true');
+    // A switched-off type is not offered for a reservation that does not carry it.
+    expect(within(group).queryByRole('button', { name: /Proeverij/ })).toBeNull();
+    fireEvent.click(within(group).getByRole('button', { name: 'Borrel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
+    await screen.findByText('Wijzigingen opgeslagen.');
+    expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toEqual({
+      version: 1,
+      patch: { reservationTypeId: BORREL },
+    });
+  });
+
+  it('a reservation keeps a switched-off type, marked as off', async () => {
+    const kept = reservation(6, { reservationTypeId: OLD });
+    setup({ rows: [kept], handlers: { [`GET ${BASE}/reservation-types`]: () => ok({ items: types }) } });
+    renderApp(page(`&r=${kept.id}`));
+    const group = await screen.findByRole('group', { name: 'Type' });
+    expect(within(group).getByRole('button', { name: /Proeverij \(uit\)/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+});

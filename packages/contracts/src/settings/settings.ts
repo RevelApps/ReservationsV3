@@ -83,6 +83,12 @@ const LocalFields = {
   widgetAskMarketing: z.boolean(),
   widgetFullerTimesHint: z.boolean(),
   widgetShowOffers: z.boolean(),
+  /**
+   * Block B29 (FEAT-003 C1, P2): the guest must choose a reservation type on the
+   * booking page. Off by default; switching it on needs an active type (422
+   * `reservation_type_needed`).
+   */
+  widgetAskReservationType: z.boolean(),
   /** Messages to guests (block B22b; DR-74 d, e). SMS is off for every new location (decision B18). */
   smsEnabled: z.boolean(),
   /** The reminder: 24 hours before arrival, only for a booking made at least `reminderMinDays` ahead. */

@@ -27,7 +27,8 @@ import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers 
 import { loadReservation, loadReservationSettings, type Reservation } from '../reservations/reservation-records';
 import { type CreateReservationInput, ReservationsService } from '../reservations/reservations.service';
 import { currentOnlineOffers } from '../settings/offer-records';
-import { loadWidgetSettings } from '../settings/settings-records';
+import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
+import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { CAPTCHA_PROVIDER } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
@@ -79,6 +80,12 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       const offers = widget.showOffers
         ? await currentOnlineOffers(trx, scope.organisationId, scope.locationId, today)
         : [];
+      // Block B29 (FEAT-003 C1–C7): the types to choose from, names only; no key at all when none is asked.
+      const types = await askedReservationTypes(
+        trx,
+        scope.locationId,
+        (await loadWidgetRow(trx, scope.locationId)).askReservationType,
+      );
       return {
         name: location.name,
         town: location.town,
@@ -106,6 +113,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
           validTo: o.validTo,
         })),
         // Block B22c (HQ-007; DR-75 d): the group's other suggested locations.
+        ...(types ? { reservationTypes: types } : {}),
         siblings: (
           await sql<{ name: string; public_slug: string; town: string }>`
             SELECT name, public_slug, town FROM app_public_siblings(${scope.locationId}::uuid)`.execute(trx)
@@ -181,6 +189,16 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
       if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
       if (body.offerId && !widget.showOffers) throw ApiError.validation([{ field: 'offerId', code: 'unknown' }]);
+      // Block B29 (FEAT-003 C2, § 7): a type is required while the page lists any; one switched off after the
+      // guest chose it still counts; without the question, a type is refused.
+      const asks = (await loadWidgetRow(trx, scope.locationId)).askReservationType;
+      if (body.reservationTypeId) {
+        if (!asks) throw ApiError.validation([{ field: 'reservationTypeId', code: 'unknown' }]);
+        input.reservationTypeId = body.reservationTypeId;
+        input.allowInactiveType = true;
+      } else if (await askedReservationTypes(trx, scope.locationId, asks)) {
+        throw ApiError.validation([{ field: 'reservationTypeId', code: 'required' }]);
+      }
       await this.refuseDuplicate(trx, scope, body);
       if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
       else input.autoSeat = true;
@@ -262,6 +280,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         visitStatus: reservation.visitStatus,
         language: reservation.language,
         guestName: reservation.guest?.name ?? null,
+        reservationType: await reservationTypeName(trx, scope.locationId, reservation.reservationTypeId),
       },
       location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
       cancelUntil: cancelUntil.toISOString(),

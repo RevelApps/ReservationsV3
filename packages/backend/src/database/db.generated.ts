@@ -346,6 +346,10 @@ export interface LocationWidgetSettings {
   headings: string | null;
   location_id: string;
   organisation_id: string;
+  /**
+   * Select reservation type in the booking widget (FEAT-003 C1, P2): when on and the location has an active type, the guest must choose one. Off by default.
+   */
+  reservation_types_enabled: Generated<boolean>;
   show_offers: Generated<boolean>;
   style: string | null;
   updated_at: Generated<Timestamp>;
@@ -596,7 +600,7 @@ export interface Reservation {
   phase_id: string | null;
   request_id: string | null;
   /**
-   * The reservation type (decision B13); its table and foreign key arrive in block B29.
+   * The reservation type (decision B13; block B29): one of the location's types, or null (no type). Never changes capacity, duration or the table (FEAT-003 P9).
    */
   reservation_type_id: string | null;
   seated_at: Timestamp | null;
@@ -634,6 +638,22 @@ export interface ReservationPhase {
   organisation_id: string;
   position: number;
   stage: string;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface ReservationType {
+  active: Generated<boolean>;
+  /**
+   * Upper-case #RRGGBB; shown to staff only, never in a public payload or a guest message (decision B13).
+   */
+  colour: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  position: number;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
 }
@@ -955,6 +975,7 @@ export interface DB {
   reservation: Reservation;
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
+  reservation_type: ReservationType;
   role: Role;
   role_permission: RolePermission;
   service: Service;

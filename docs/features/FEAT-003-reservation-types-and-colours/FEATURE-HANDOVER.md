@@ -9,7 +9,7 @@
 |---|---|
 | Specification status | **Approved (v2.0, 2026-11-11; decision B13)** |
 | Handover status | **Part of handover-002** (prepared, awaiting the product owner's confirmation) |
-| Implementation status | **Not started** |
+| Implementation status | **Built in block B29** on `feature/B29-reservation-types`, in review (not merged; the period card in Reporting follows in block B21, register DR-78 a) |
 | Previous handover | handover-001 (the baseline) |
 | Open points | O1–O3, none blocking |
 
@@ -17,9 +17,9 @@
 
 ## v2.0 decision update (2026-11-11)
 
-> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Nothing in this feature is implemented in production code yet.
+> **This section takes precedence** over anything below that differs from it (decision B22). Decisions: `../../../GUESTIT-IMPLEMENTATION-MASTER.md`; open items: `../../decisions/DECISION-REGISTER.md`. Block numbers below refer to the v2.0 build plan (blocks B01–B37). Block B29 builds this feature (register DR-78); it is implemented once the block B29 pull request is merged.
 
-**Specification status:** Approved (v2.0, 2026-11-11; decision B13); handover: part of handover-002 (prepared); implementation: not started
+**Specification status:** Approved (v2.0, 2026-11-11; decision B13); handover: part of handover-002 (prepared); implementation: built in block B29, in review
 
 The full update — answers to the open points and scope changes — is at the top of `FEATURE-PROMPT.md` in this directory.
 

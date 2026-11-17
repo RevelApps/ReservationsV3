@@ -40,7 +40,8 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
       | 'widgetAskNote'
       | 'widgetAskMarketing'
       | 'widgetFullerTimesHint'
-      | 'widgetShowOffers',
+      | 'widgetShowOffers'
+      | 'widgetAskReservationType',
     first = false,
   ) => (
     <SettingRow first={first} title={t(`settings.widget.${key}.title`)} hint={t(`settings.widget.${key}.hint`)}>
@@ -163,6 +164,10 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
             {ask('widgetAskMarketing')}
             {ask('widgetFullerTimesHint')}
             {ask('widgetShowOffers')}
+            {ask('widgetAskReservationType')}
+            {bad.has('widgetAskReservationType') ? (
+              <p className="field-error">{t('settings.widget.widgetAskReservationType.needed')}</p>
+            ) : null}
           </div>
         </div>
         <div className="pfoot">

@@ -21,6 +21,9 @@ import {
   UpdateReservationRequest,
 } from './index.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
+import { ManageView, PublicLocation } from './public/public-booking.ts';
+import { ReservationQuery } from './reservations/reservation.ts';
+import { ReservationTypeCountsQuery } from './reservations/reservation-types.ts';
 
 describe('contracts smoke', () => {
   it('accepts a valid health response and rejects an empty commit SHA', () => {
@@ -93,6 +96,10 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/phases',
       '/orgs/{orgId}/locations/{locationId}/phases/order',
       '/orgs/{orgId}/locations/{locationId}/phases/{phaseId}',
+      '/orgs/{orgId}/locations/{locationId}/reports/reservation-types',
+      '/orgs/{orgId}/locations/{locationId}/reservation-types',
+      '/orgs/{orgId}/locations/{locationId}/reservation-types/order',
+      '/orgs/{orgId}/locations/{locationId}/reservation-types/{reservationTypeId}',
       '/orgs/{orgId}/locations/{locationId}/reservations',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/cancel',
@@ -298,7 +305,6 @@ describe('contracts smoke', () => {
       { visitStatus: 'seated' },
       { manageTokenHash: 'x' },
       { phaseId: seat.id },
-      { reservationTypeId: seat.id },
     ]) {
       expect(CreateReservationRequest.safeParse({ ...body, ...extra }).success, JSON.stringify(extra)).toBe(false);
     }
@@ -306,6 +312,10 @@ describe('contracts smoke', () => {
     // Block B22a: an offer is a client choice (validated by the server), the phase only goes through its own route.
     expect(CreateReservationRequest.safeParse({ ...body, offerId: seat.id }).success).toBe(true);
     expect(CreateReservationRequest.safeParse({ ...body, offerId: 'o1' }).success).toBe(false);
+    // Block B29: the type is a client choice too (validated by the server against the location's types).
+    expect(CreateReservationRequest.safeParse({ ...body, reservationTypeId: seat.id }).success).toBe(true);
+    expect(CreateReservationRequest.safeParse({ ...body, reservationTypeId: null }).success).toBe(true);
+    expect(CreateReservationRequest.safeParse({ ...body, reservationTypeId: 'lunch' }).success).toBe(false);
     expect(UpdateReservationRequest.safeParse({ patch: { partySize: 3 } }).success).toBe(false);
     expect(UpdateReservationRequest.safeParse({ version: 1, patch: { partySize: 3 } }).success).toBe(true);
     expect(UpdateReservationRequest.safeParse({ version: 1, patch: { bookingStatus: 'confirmed' } }).success).toBe(
@@ -318,5 +328,37 @@ describe('contracts smoke', () => {
       expect(PublicReservationRequest.safeParse({ ...booking, ...extra }).success, JSON.stringify(extra)).toBe(false);
     }
     expect(PublicReservationRequest.safeParse({ ...booking, guest: { name: 'An' } }).success).toBe(false);
+  });
+  it('guest payloads carry the name of a type and never its colour (block B29; FEAT-003 C6, decision B13)', () => {
+    const offered = PublicLocation.shape.reservationTypes.unwrap().element;
+    expect(Object.keys(offered.shape).sort()).toEqual(['id', 'name']);
+    expect(PublicLocation.shape.reservationTypes.isOptional()).toBe(true);
+    expect(Object.keys(ManageView.shape.reservation.shape)).toContain('reservationType');
+    expect(JSON.stringify(buildOpenApiDocument('0.0.0-test').components?.schemas?.PublicLocation)).not.toMatch(
+      /colou?r/i,
+    );
+    expect(JSON.stringify(buildOpenApiDocument('0.0.0-test').components?.schemas?.ManageView)).not.toMatch(/colou?r/i);
+    const body = {
+      date: '2026-12-01',
+      time: '19:00',
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'A', email: 'a@b.nl' },
+    };
+    expect(
+      PublicReservationRequest.safeParse({ ...body, reservationTypeId: '0192f0a0-0000-7000-8000-00000000000a' })
+        .success,
+    ).toBe(true);
+    expect(PublicReservationRequest.safeParse({ ...body, reservationTypeId: null }).success).toBe(false);
+  });
+
+  it('the list filters by type or "none"; the type report covers at most 90 days (block B29)', () => {
+    const day = { businessDate: '2026-12-01' };
+    expect(ReservationQuery.safeParse({ ...day, type: 'none' }).success).toBe(true);
+    expect(ReservationQuery.safeParse({ ...day, type: '0192f0a0-0000-7000-8000-00000000000a' }).success).toBe(true);
+    expect(ReservationQuery.safeParse({ ...day, type: 'lunch' }).success).toBe(false);
+    expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-01', to: '2027-02-28' }).success).toBe(true);
+    expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-01', to: '2027-03-01' }).success).toBe(false);
+    expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-02', to: '2026-12-01' }).success).toBe(false);
   });
 });

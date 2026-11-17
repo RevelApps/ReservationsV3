@@ -68,11 +68,25 @@ function htmlLine(line: string, values: MessageValues): string {
   return out + escapeHtml(line.slice(last));
 }
 
+/**
+ * Block B29 (DR-78 b): a line that holds `{type}` is left out when the
+ * reservation has no type, so "Booked for:" never stands there empty.
+ */
+function withoutEmptyTypeLines(text: string, values: MessageValues): string {
+  if (values.type) return text;
+  return text
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .filter((line) => !line.includes('{type}'))
+    .join('\n');
+}
+
 export function renderMessage(
   locale: NotificationLocale,
-  template: MessageText,
+  given: MessageText,
   values: MessageValues & { restaurant: string },
 ): RenderedMessage {
+  const template = { subject: given.subject, body: withoutEmptyTypeLines(given.body, values) };
   const layout = LOCALES[locale].layout;
   const footer = fill(layout.footer, values);
   const subject = fill(template.subject, values).replace(/[\r\n]+/g, ' ');

@@ -103,6 +103,13 @@ export const PublicLocation = z.object({
    * them when a date is full (block B37).
    */
   siblings: z.array(PublicSibling),
+  /**
+   * Block B29 (RES-015; FEAT-003 C1–C7): the reservation types the guest must
+   * choose from, names only and in the restaurant's order — never a colour
+   * (C6). Present only while the location asks for a type and has an active
+   * one; otherwise the key is absent and the page is unchanged (C7; acceptance 5).
+   */
+  reservationTypes: z.array(z.object({ id: z.uuid(), name: z.string() })).optional(),
   /** Block B37: open or closed for online booking (see PublicBookingState). */
   publicBooking: PublicBookingState,
   /** Block B37: the captcha the page shows when one is asked (see CaptchaProvider). */
@@ -163,6 +170,13 @@ export const PublicReservationRequest = z.strictObject({
     .optional(),
   /** An active, online offer valid for this booking (block B22a; SET-004); null = none. */
   offerId: z.uuid().nullable().optional(),
+  /**
+   * Block B29: one of `PublicLocation.reservationTypes` — required while the
+   * location lists any (422 `reservationTypeId` `required`); refused while it
+   * lists none (422 `unknown`). A type switched off after the page loaded is still accepted
+   * (FEAT-003 § 7).
+   */
+  reservationTypeId: z.uuid().optional(),
 });
 export type PublicReservationRequest = z.infer<typeof PublicReservationRequest>;
 
@@ -196,6 +210,8 @@ export const ManageView = z.object({
     visitStatus: VisitStatus,
     language: ReservationLanguage,
     guestName: z.string().nullable(),
+    /** Block B29 (decision B13): the type's name, never its colour; null without a type. */
+    reservationType: z.string().nullable(),
   }),
   /** `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock. */
   location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable(), timeZone: z.string() }),

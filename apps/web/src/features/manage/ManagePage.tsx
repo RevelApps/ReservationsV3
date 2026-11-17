@@ -195,6 +195,12 @@ function ManageDetails({
           <dt>{t('pub.manage.guests')}</dt>
           <dd>{t('pub.party.guests', { count: reservation.partySize })}</dd>
         </div>
+        {reservation.reservationType ? (
+          <div>
+            <dt>{t('pub.type.summary')}</dt>
+            <dd>{reservation.reservationType}</dd>
+          </div>
+        ) : null}
         <div>
           <dt>{t('pub.manage.where')}</dt>
           <dd>

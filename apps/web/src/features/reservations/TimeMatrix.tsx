@@ -3,6 +3,7 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../lib/i18n';
 import { Icon } from '../../ui/Icon';
+import type { TypeInfo } from './ReservationList';
 import { blockClass } from './labels';
 import { isLive, type MatrixWindow, packLanes, SLOT_MINUTES, snap, type SeatInfo } from './model';
 
@@ -29,6 +30,8 @@ interface Props {
   window: MatrixWindow;
   zoneFilter: string | null;
   seats: Map<string, SeatInfo>;
+  /** The location's reservation types by id (block B29): a band in the type's colour. */
+  types: Map<string, TypeInfo>;
   selectedId: string | null;
   now: number;
   canCreate: boolean;
@@ -61,8 +64,21 @@ const leftOf = (window: MatrixWindow, at: number) => ((at - window.start) / (SLO
  * leaves it where it was (acceptance 2).
  */
 export function TimeMatrix(props: Props) {
-  const { rows, floor, day, window, zoneFilter, seats, selectedId, now, canCreate, canMove, canAssign, actions } =
-    props;
+  const {
+    rows,
+    floor,
+    day,
+    window,
+    zoneFilter,
+    seats,
+    types,
+    selectedId,
+    now,
+    canCreate,
+    canMove,
+    canAssign,
+    actions,
+  } = props;
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const timeZone = floor.timeZone;
@@ -214,8 +230,10 @@ export function TimeMatrix(props: Props) {
     const seat = r.seatId ? seats.get(r.seatId) : undefined;
     const name = r.guest?.name ?? t('res.noName');
     const dragging = drag?.id === r.id && drag.active;
+    const type = r.reservationTypeId ? types.get(r.reservationTypeId) : undefined;
     const title = [
       `${name} · ${t('res.guests', { count: r.partySize })}`,
+      type?.name,
       `${r.time} (${r.durationMinutes} min) · ${seat?.label ?? t('res.noTable')}`,
       r.occasion,
       r.note,
@@ -235,7 +253,7 @@ export function TimeMatrix(props: Props) {
           width: Math.max(26, (dragging && drag?.mode === 'resize' ? (drag.minutes / SLOT_MINUTES) * COL : w) - 2),
         }}
         title={title}
-        aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
+        aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${type ? `, ${type.name}` : ''}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
         onClick={() => {
           if (swallowClick.current) {
             swallowClick.current = false;
@@ -251,6 +269,7 @@ export function TimeMatrix(props: Props) {
           setDrag(null);
         }}
       >
+        {type ? <span className="mx-type" style={{ background: type.colour }} aria-hidden="true" /> : null}
         <span className="pax">{r.partySize}</span>
         <span className="nm">{first ? name : `↔ ${name}`}</span>
         {r.assignment?.locked ? <Icon name="lock" /> : null}

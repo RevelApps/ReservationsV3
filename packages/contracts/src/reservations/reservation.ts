@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ReservationTypeFilter } from './reservation-types.ts';
 import { TableAttribute } from '../floor/floor.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 
@@ -94,8 +95,12 @@ export const CreateReservationRequest = z.strictObject({
   occasion: Occasion.nullable().optional(),
   note: Note.nullable().optional(),
   tags: Tags.optional(),
-  /** Reservation types arrive in block B29: only null is accepted until then. */
-  reservationTypeId: z.null().optional(),
+  /**
+   * One of the location's active types (block B29; RES-015; FEAT-003); null =
+   * no type. Staff may leave it empty even when the booking page asks for one
+   * (FEAT-003 P7). Never changes capacity, duration or the table (P9).
+   */
+  reservationTypeId: z.uuid().nullable().optional(),
   /** An offer valid for this booking (block B22a; SET-004): checked by the server; null = none. */
   offerId: z.uuid().nullable().optional(),
   deposit: DepositRequest.optional(),
@@ -120,7 +125,8 @@ export const ReservationPatch = z
     note: Note.nullable(),
     tags: Tags,
     sourceDetail: SourceDetail.nullable(),
-    reservationTypeId: z.null(),
+    /** Block B29: an active type of the location, or null for no type; audited as `reservation.type_changed`. */
+    reservationTypeId: z.uuid().nullable(),
     /** Block B22a: an offer valid for the (changed) booking; null removes it. */
     offerId: z.uuid().nullable(),
     deposit: DepositRequest,
@@ -193,6 +199,8 @@ export const ReservationQuery = z
     q: z.string().trim().min(2).max(100).optional(),
     /** `true`: only active bookings without a table. */
     unassigned: z.enum(['true', 'false']).optional(),
+    /** Block B29 (FEAT-003 C11): one type of the location, or `none` for the reservations without a type. */
+    type: ReservationTypeFilter.optional(),
   })
   .refine(
     (q) =>

@@ -36,7 +36,7 @@ consequences for other modules.
 | 0008 | Booking Experience cap enforcement (FEAT-007) | to be written in block B32 |
 | 0009, 0010 | POS event feed and module clients (FEAT-008) | deferred with the POS-facing API (post-launch) |
 | 0011 | Google adapter as an integration module (FEAT-009) | to be written in block B33 |
-| 0012 | Public booking domain and slug (FEAT-009) | Proposed (block B37) |
+| 0012 | Public booking domain and slug (FEAT-009) | Accepted |
 | 0013 | Standalone application with its own identity | Accepted |
 | 0014 | Technology stack | Accepted |
 | 0015 | Inbound-only integration adapters | Accepted |

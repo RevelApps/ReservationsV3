@@ -97,6 +97,15 @@ import {
   PhaseRequest,
 } from '../reservations/reservation.ts';
 import {
+  CreateReservationTypeRequest,
+  ReorderReservationTypesRequest,
+  ReservationType,
+  ReservationTypeCounts,
+  ReservationTypeCountsQuery,
+  ReservationTypeList,
+  UpdateReservationTypeRequest,
+} from '../reservations/reservation-types.ts';
+import {
   NotificationLog,
   NotificationLogEntry,
   NotificationLogQuery,
@@ -332,6 +341,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerSettings(registry);
   registerNotifications(registry);
   registerHq(registry);
+  registerReservationTypes(registry);
   return registry;
 }
 
@@ -2498,4 +2508,122 @@ function registerHq(registry: OpenAPIRegistry): void {
       409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     } as never,
   });
+}
+
+/** Reservation types and colours (block B29; RES-015; FEAT-003; register DR-78). */
+function registerReservationTypes(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    ReservationType,
+    ReservationTypeList,
+    CreateReservationTypeRequest,
+    UpdateReservationTypeRequest,
+    ReorderReservationTypesRequest,
+    ReservationTypeCounts,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'ReservationTypeId', {
+    name: 'reservationTypeId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or type outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+    409: err('STALE_VERSION, RESERVATION_TYPE_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED (a name the location already has: `name` `taken`)'),
+  };
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  const path = (
+    method: 'get' | 'post' | 'put' | 'delete',
+    url: string,
+    operationId: string,
+    summary: string,
+    parameters: never,
+    request: { name?: string; query?: z.ZodType },
+    responses: Record<number, unknown>,
+  ) =>
+    registry.registerPath({
+      method,
+      path: url,
+      operationId,
+      tags: ['reservation-types'],
+      summary,
+      security,
+      parameters,
+      request: {
+        ...(request.name ? { body: { required: true, content: json(request.name) } as never } : {}),
+        ...(request.query ? { query: request.query as never } : {}),
+      },
+      responses: responses as never,
+    });
+
+  path(
+    'get',
+    `${base}/reservation-types`,
+    'listReservationTypes',
+    'The location’s reservation types with their colours, in order (reservation.read: the screens show them).',
+    params('OrgId', 'LocationId'),
+    {},
+    { 200: withRequestId('The types', 'ReservationTypeList'), ...read },
+  );
+  path(
+    'post',
+    `${base}/reservation-types`,
+    'createReservationType',
+    'Add a reservation type at the end of the list (settings.modify).',
+    change(),
+    { name: 'CreateReservationTypeRequest' },
+    { 201: withRequestId('Created', 'ReservationType'), ...write },
+  );
+  path(
+    'put',
+    `${base}/reservation-types/order`,
+    'reorderReservationTypes',
+    'Put every type in a new order (settings.modify).',
+    change(),
+    { name: 'ReorderReservationTypesRequest' },
+    { 200: withRequestId('The types', 'ReservationTypeList'), ...write },
+  );
+  path(
+    'put',
+    `${base}/reservation-types/{reservationTypeId}`,
+    'updateReservationType',
+    'Rename, recolour or switch a type on or off (settings.modify); reservations keep their type.',
+    change('ReservationTypeId'),
+    { name: 'UpdateReservationTypeRequest' },
+    { 200: withRequestId('Saved', 'ReservationType'), ...write },
+  );
+  path(
+    'delete',
+    `${base}/reservation-types/{reservationTypeId}`,
+    'deleteReservationType',
+    'Delete a type no reservation carries (409 RESERVATION_TYPE_IN_USE otherwise: switch it off; DR-78 c).',
+    change('ReservationTypeId'),
+    {},
+    {
+      204: { description: 'Deleted', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+    },
+  );
+  path(
+    'get',
+    `${base}/reports/reservation-types`,
+    'getReservationTypeCounts',
+    'Bookings per type over at most 90 business dates, cancelled ones left out (report.read; FEAT-003 P6, DR-78 a).',
+    params('OrgId', 'LocationId'),
+    { query: ReservationTypeCountsQuery },
+    { 200: withRequestId('The counts', 'ReservationTypeCounts'), ...read, 422: err('VALIDATION_FAILED') },
+  );
 }

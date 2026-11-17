@@ -1,4 +1,11 @@
-import type { BookingStatus, Floor, OperationalDay, Reservation, VisitStatus } from '@guestit/contracts';
+import {
+  type BookingStatus,
+  type Floor,
+  NO_RESERVATION_TYPE,
+  type OperationalDay,
+  type Reservation,
+  type VisitStatus,
+} from '@guestit/contracts';
 import { addDays } from '../../lib/i18n';
 
 /**
@@ -110,12 +117,22 @@ export interface Filters {
   unassigned: boolean;
   /** The service view: the index of the chosen service, -1 for "outside the services", null for the day view. */
   service: number | null;
+  /** Block B29: one reservation type (its id), 'none' for the bookings without a type, or null for all. */
+  type: string | null;
 }
 
-export const NO_FILTERS: Filters = { q: '', zone: null, status: null, visit: null, unassigned: false, service: null };
+export const NO_FILTERS: Filters = {
+  q: '',
+  zone: null,
+  status: null,
+  visit: null,
+  unassigned: false,
+  service: null,
+  type: null,
+};
 
 export function activeFilterCount(filters: Filters): number {
-  return [filters.status, filters.visit, filters.unassigned || null].filter((v) => v !== null).length;
+  return [filters.status, filters.visit, filters.unassigned || null, filters.type].filter((v) => v !== null).length;
 }
 
 export function filterReservations(
@@ -133,6 +150,7 @@ export function filterReservations(
       if (filters.status && r.bookingStatus !== filters.status) return false;
       if (filters.visit && (r.visitStatus !== filters.visit || !isLive(r))) return false;
       if (filters.unassigned && (r.seatId !== null || !isLive(r))) return false;
+      if (filters.type && (r.reservationTypeId ?? NO_TYPE) !== filters.type) return false;
       if (q) {
         const seat = r.seatId ? (seats.get(r.seatId)?.label ?? '') : '';
         const text = [r.guest?.name, r.guest?.email, seat, r.occasion].filter(Boolean).join(' ').toLowerCase();
@@ -281,4 +299,24 @@ export function packLanes<T extends { startAt: string; durationMinutes: number }
     }
   }
   return lanes.map((l) => l.items);
+}
+
+/** The type filter's value for the bookings without a type (the API's `type=none`). */
+export const NO_TYPE = NO_RESERVATION_TYPE;
+
+/**
+ * Bookings per type on the day or service shown (block B29; FEAT-003 C10):
+ * every booking that is not cancelled, counted as the period report counts
+ * (register DR-78), keyed by type id and NO_TYPE.
+ */
+export function typeCounts(
+  rows: readonly Pick<Reservation, 'bookingStatus' | 'reservationTypeId'>[],
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    if (r.bookingStatus === 'cancelled') continue;
+    const key = r.reservationTypeId ?? NO_TYPE;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
 }

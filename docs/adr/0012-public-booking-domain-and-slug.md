@@ -1,6 +1,6 @@
 # 0012 — Public booking domain and slug
 
-- **Status:** Proposed (block B37; the product owner accepts it with the block's pull request) · **Date:** 2026-11-17 · **Owner:** Product Owner
+- **Status:** Accepted (2026-11-17, product owner, with the merge of block B37, PR #29) · **Date:** 2026-11-17 · **Owner:** Product Owner
 - **Affects:** blocks B04, B15, B22c, B33, B37
 - **Supersedes:** —
 

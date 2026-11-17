@@ -20,10 +20,13 @@ import {
   seatIndex,
   serviceIndexOf,
   totals,
+  typeCounts,
   wallClock,
 } from './model';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
-import { ReservationList, type RowActions } from './ReservationList';
+import { useReservationTypes } from '../settings/queries';
+import { ReservationList, type RowActions, type TypeInfo } from './ReservationList';
+import { TypeBar } from './TypeBar';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
 import { useNow } from './useNow';
@@ -61,6 +64,7 @@ export function ReservationsPage() {
   const [status, setStatus] = useState<BookingStatus | null>(null);
   const [visit, setVisit] = useState<VisitStatus | null>(null);
   const [unassigned, setUnassigned] = useState(false);
+  const [type, setType] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // A new reservation at a table (block B18: a free table on the floor overview links here with ?table=).
   const [defaults, setDefaults] = useState<EditorDefaults>(() => {
@@ -90,6 +94,18 @@ export function ReservationsPage() {
   const seats = useMemo(() => seatIndex(floor.data), [floor.data]);
   const zoneNames = useMemo(() => new Map((floor.data?.zones ?? []).map((z) => [z.id, z.name])), [floor.data]);
   const rows = useMemo(() => reservations.data?.items ?? [], [reservations.data]);
+  // Block B29: the location's reservation types (colours for the team; FEAT-003 C5, C10).
+  const reservationTypes = useReservationTypes();
+  const types = useMemo(
+    () =>
+      new Map(
+        (reservationTypes.data?.items ?? []).map((x): [string, TypeInfo] => [
+          x.id,
+          { name: x.name, colour: x.colour, active: x.active },
+        ]),
+      ),
+    [reservationTypes.data],
+  );
   const services = useMemo(() => day.data?.services ?? [], [day.data]);
 
   // The service view: the chosen service, or the one running now (today), or the first.
@@ -106,17 +122,18 @@ export function ReservationsPage() {
     return date === today && upcoming >= 0 ? upcoming : services.length ? 0 : -1;
   }, [mode, svcParam, services, now, date, today]);
 
-  const filters: Filters = { q, zone, status, visit, unassigned, service };
+  const filters: Filters = { q, zone, status, visit, unassigned, service, type };
   const visible = useMemo(
     () => filterReservations(rows, filters, seats, day.data),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, q, zone, status, visit, unassigned, service, seats, day.data],
+    [rows, q, zone, status, visit, unassigned, service, type, seats, day.data],
   );
   const scoped = useMemo(
     () => (service === null ? rows : rows.filter((r) => serviceIndexOf(r, day.data) === service)),
     [rows, service, day.data],
   );
   const count = totals(scoped);
+  const perType = useMemo(() => typeCounts(scoped), [scoped]);
   // Block B18: the live bookings of this service still without a table (prototype "Toewijzen · N").
   const toAssign = scoped.filter((r) => isLive(r) && !r.seatId).length;
   const selectedReservation = selected && selected !== 'new' ? (rows.find((r) => r.id === selected) ?? null) : null;
@@ -233,6 +250,7 @@ export function ReservationsPage() {
         window={window}
         zoneFilter={zone}
         seats={seats}
+        types={types}
         selectedId={selected}
         now={now}
         canCreate={can('reservation.create')}
@@ -248,6 +266,7 @@ export function ReservationsPage() {
         selectedId={selected}
         seats={seats}
         zones={zoneNames}
+        types={types}
         showEnd={mode === 'service'}
         can={can}
         actions={rowActions}
@@ -488,6 +507,14 @@ export function ReservationsPage() {
           >
             {t('res.filter.unassigned')}
           </button>
+          <TypeBar
+            types={types}
+            counts={perType}
+            value={type}
+            onChange={setType}
+            variant="filter"
+            label={<span className="lbl">{t('res.type.label')}</span>}
+          />
           {filterCount ? (
             <button
               type="button"
@@ -496,6 +523,7 @@ export function ReservationsPage() {
                 setStatus(null);
                 setVisit(null);
                 setUnassigned(false);
+                setType(null);
               }}
             >
               {t('res.filter.clear')}
@@ -505,7 +533,10 @@ export function ReservationsPage() {
       ) : null}
 
       <div className={`modegrid${selected ? ' open' : ''}`}>
-        <div className="planbody desk">{body}</div>
+        <div className="planbody desk">
+          {loading || failed ? null : <TypeBar types={types} counts={perType} value={type} onChange={setType} />}
+          {body}
+        </div>
         <div className="edwrap">
           {selected === 'new' && can('reservation.create') ? (
             <ReservationEditor

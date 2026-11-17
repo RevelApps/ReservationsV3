@@ -356,3 +356,55 @@ describe('the booking page', () => {
     expect(await screen.findByRole('heading', { name: 'Deze reserveringspagina bestaat niet' })).toBeVisible();
   });
 });
+
+describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', () => {
+  const HIGH_WINE = '0192f0a0-0000-7000-8000-00000000c011';
+  const LUNCH = '0192f0a0-0000-7000-8000-00000000c012';
+  const withTypes = () =>
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              { id: LUNCH, name: 'Lunch' },
+              { id: HIGH_WINE, name: 'High Wine' },
+            ],
+          }),
+        ),
+    });
+
+  it('without the question the page asks nothing and sends no type', async () => {
+    const calls = api();
+    renderPublic(`/book/${SLUG}`);
+    await screen.findByRole('heading', { name: 'Reserveer een tafel', level: 1 });
+    expect(screen.queryByRole('group', { name: /Waarvoor kom je/ })).toBeNull();
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
+    expect(calls.calls.find((c) => c.key === RESERVE)!.body).not.toHaveProperty('reservationTypeId');
+  });
+
+  it('with the question the guest must choose one name before a time; the choice is sent and summarised', async () => {
+    const calls = withTypes();
+    renderPublic(`/book/${SLUG}`);
+    const group = await screen.findByRole('group', { name: /Waarvoor kom je/ });
+    const next = screen.getByRole('button', { name: 'Kies een tijd' });
+    await screen.findByText('Kies waarvoor je komt om verder te gaan.');
+    expect(next).toBeDisabled();
+    // Names only: the guest never sees a colour (decision B13).
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Lunch', 'High Wine']);
+    fireEvent.click(within(group).getByRole('button', { name: 'High Wine' }));
+    expect(within(group).getByRole('button', { name: 'High Wine' })).toHaveAttribute('aria-pressed', 'true');
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
+    expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
+    expect(screen.getByText('Waarvoor').nextSibling).toHaveTextContent('High Wine');
+  });
+});

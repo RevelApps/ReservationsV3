@@ -8,6 +8,10 @@ import {
   CapacitySettings,
   type CreateOfferRequest,
   type CreatePhaseRequest,
+  type CreateReservationTypeRequest,
+  ReservationType,
+  ReservationTypeList,
+  type UpdateReservationTypeRequest,
   type CreateServiceExceptionRequest,
   type CreateServiceRequest,
   type CreateTableRequest,
@@ -276,6 +280,17 @@ export const api = {
   updateTag: (scope: Scope, id: string, body: UpdateTagRequest) =>
     apiRequest('PUT', at(scope, `/tags/${encodeURIComponent(id)}`), { body, schema: TagDefinition }),
   deleteTag: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/tags/${encodeURIComponent(id)}`)),
+  // ---- block B29: reservation types and colours (RES-015; register DR-78) ----
+  reservationTypes: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/reservation-types'), { schema: ReservationTypeList }),
+  createReservationType: (scope: Scope, body: CreateReservationTypeRequest) =>
+    apiRequest('POST', at(scope, '/reservation-types'), { body, schema: ReservationType }),
+  updateReservationType: (scope: Scope, id: string, body: UpdateReservationTypeRequest) =>
+    apiRequest('PUT', at(scope, `/reservation-types/${encodeURIComponent(id)}`), { body, schema: ReservationType }),
+  deleteReservationType: (scope: Scope, id: string) =>
+    apiRequest('DELETE', at(scope, `/reservation-types/${encodeURIComponent(id)}`)),
+  reorderReservationTypes: (scope: Scope, ids: string[]) =>
+    apiRequest('PUT', at(scope, '/reservation-types/order'), { body: { ids }, schema: ReservationTypeList }),
   // The settings of blocks B09–B12, first given screens in block B22a.
   location: (scope: Scope) =>
     apiRequest('GET', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
