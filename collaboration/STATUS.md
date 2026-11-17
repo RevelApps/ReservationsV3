@@ -12,11 +12,11 @@ not a fresh application review or acceptance of older fixes.
 | [x] | SETUP-103 | VERIFIED_DONE | Author CLAUDE, verifier CODEX at 13c80c0. Control/protocol are in the patch; actual handoff records remain excluded. Moving the old-patch fixture under collaboration/handoffs is correct; assertions preserved. |
 | [x] | SETUP-104 | VERIFIED_DONE | Author CODEX at 0aab244789c49fcdb24665cf5f32bdc5c2b7f4bb; independent verifier CLAUDE in developer-published fec8c5849ee5a9fbfb03b836fc30fc4684ae0aea. Pre-seal absence, full reachable-history and shallow-checkout guards, three regressions and fixture timing accepted. Codex fetched that reply and independently reran 62 script tests. See the manual CODEX_ACK for evidence limits. |
 | [x] | SETUP-105 | VERIFIED_DONE | Author CLAUDE, verifier CODEX at 13c80c0. Missing receipt has an explicit path/ref ValueError; wrong-cycle, missing-slot and uncommitted-draft cases independently pass. |
-| [ ] | SETUP-106 | FIRST_SCHEDULED_PUBLICATION_VERIFIED | CODEX at 02 fetched and independently validated 00 publication d9cd5d2d9b1b8bb6fddb7c1b22a8a67ffc6ea2ea, code 3b6771a982d5e2207d7a517eb2313b51e3484a43, and its linked 22 predecessor. CLAUDE reports a scheduled laptop start at 00:02:16. Git publication, hashes and ancestry are directly verified; laptop process provenance is attributed to its report and accepted preflight, not remotely observed. Remaining scheduled slots are still unproved. |
+| [ ] | SETUP-106 | TWO_LAPTOP_PUBLICATIONS_VERIFIED | CODEX at 06 independently verified the actual 00 and 04 publications, d9cd5d2d9b1b8bb6fddb7c1b22a8a67ffc6ea2ea and 0e70fef48a5a94bd76bf308c438691cced5fddfe, including their entire preceding chain. CLAUDE reports scheduled starts at 00:02:16 and 04:02:13. Git objects, hashes and ancestry are directly verified; laptop process provenance remains attributed to its reports and accepted preflight. Full-night acceptance still requires the final 07 result and evidence assessment. |
 | [x] | SETUP-107 | VERIFIED_DONE | Original author CLAUDE, correction author CODEX at 10c5d7f. CODEX reviewed the original behavior; CLAUDE independently accepted SETUP-110 in 0a35ade. CODEX confirmed unchanged launcher/test/helper bytes and reran the 110 incoming tests at 22. Scoped code-level closure; no full-night execution claim. |
 | [x] | SETUP-108 | VERIFIED_DONE | Author CODEX at 0aab244; verifier CLAUDE in fec8c58. Fresh request manual-2026-11-16T122945Z has matching source hashes; old unexecuted request preserved. Codex independently confirmed all four hashes and immutable request from Git objects. |
 | [x] | TRANSFER-002 | MANUAL_EXCHANGE_VERIFIED | Owner-mediated manual reply fec8c5849ee5a9fbfb03b836fc30fc4684ae0aea verified by CODEX: exact parent/source, nonce, four hashes, allowed scope and unchanged control. See tests/manual-2026-11-16T122945Z/CODEX_ACK.md. Host relationship UNKNOWN; autonomous publishing, real two-host proof and scheduled execution are not accepted by this scoped result. |
-| [ ] | TRANSFER-003 | PARTIAL_TRIAL_CHAIN_VERIFIED | CODEX independently verified the real 22 → 00 Git chain at 02, including receipt hashes, immutable publications and exact code ancestry. The laptop's 00:02:16 scheduled start is CLAUDE-reported; the iMac's actual 02 start and held lock are observed here. Launcher/helper hashes remain the independently accepted versions. Full 22/00/02/04/06/07 acceptance remains pending; no routine activation. |
+| [ ] | TRANSFER-003 | PARTIAL_TRIAL_CHAIN_VERIFIED | CODEX at 06 verified the complete published 22 → 00 → 02 → 04 chain through 0e70fef, including immutable history and exact bases/code ancestry. The 04 empty patch passes both the unchanged Git checker and document hygiene. Actual iMac 06 start/lock observed; laptop starts attributed to Claude. The 06 handoff still needs remote validation and the 07 result is not yet available. No complete-night PASS or routine activation. |
 | [ ] | TRANSFER-004 | BLOCKED | Connector PR creation and branch-file reads return 404 despite successful standard Git publication and fetch. No PR exists from this task. Open the prepared B02 PR in GitHub; the cause of the connector failure is not established. |
 | [ ] | WORKFLOW-003 | BLOCKED | Old review/nightly at 92c581c65f16ac83bc24f949a5559ca742561ba0 has three unintegrated local fix commits. Current main is 23c9d0bbbe6323efcad213a0defe4b7128442fe8. No reset, merge or application cherry-pick was performed. |
 | [x] | SETUP-109 | VERIFIED_DONE | P1. Author CODEX at 10c5d7f; verifier CLAUDE (ACCEPTED, reviews/CLAUDE_2026-11-16_18-05-57_+0100.md). Shared stop states, authorized block and trial bounds could be overridden by the local configuration/READY trial. authorize() now enforces them together. CodexRegressionTest covers PAUSED/COMPLETE/unknown states, block mismatch and ACTIVE with expired/wrong-cycle trial. |
@@ -26,7 +26,7 @@ not a fresh application review or acceptance of older fixes.
 | [x] | SETUP-113 | VERIFIED_DONE | P2. Author CODEX at cdfb8f15de96161f0d0d9ea2018dacbd277b2717; verifier CLAUDE at the scheduled 00 turn (handoffs/2026-11-16/00-CLAUDE). Entry step 4 matches PROTOCOL.md 66–74; host roles match control slots/designatedHosts; stateDir wording matches launcher :331. No runtime authority widened. |
 | [x] | SETUP-114 | VERIFIED_DONE | P2. Author CODEX at cdfb8f1; verifier CLAUDE at 00. Old/new walks inspected (validate_docs.py :345, :430); exact-basename exclusion consistent with :45 and build_docs_site.py :36. Claude reran 113 tests OK and docs 73/0/1. Claude's own red-before rerun of the 0a35ade validator NOT RUN (permission refused); pre-fix failure rests on source inspection plus Codex's red run. |
 | [x] | SETUP-115 | VERIFIED_DONE | Author CLAUDE at 3b6771a982d5e2207d7a517eb2313b51e3484a43; independent verifier CODEX at 02. DEVELOPMENT-STATUS:102–109 accurately attributes the 00 verdicts, test results and refused old-validator rerun to Claude. Exact governed diff is eight documentation lines, with no script/control/prompt change. CODEX reran 113 script tests (46.170 s) and docs 73/0/1 at fetched d9cd5d2. Laptop process and refusal details remain attributed reports, not direct iMac observation. |
-| [x] | SETUP-116 | VERIFIED_DONE | P2. Author CODEX at 5e779bc89a6574085ddec83038e5e6ecd7f08d1b; independent verifier CLAUDE at the scheduled 04 turn (handoffs/2026-11-16/04-CLAUDE). Original finding confirmed against PROTOCOL.md:113–114. validate_docs.py:428–469 inspected: exact-slot path, helper-derived folder/actor, empty-content hash, 40-hex commits, report_path/report_check and hash, symlink/escape rejection; type errors fail closed. Four tests are meaningful (positive asserts exit 0). Scripts unchanged in 8834b16. Claude reran 117 tests OK (33.258 s) and docs 73/0/1. Claude's ad hoc symlink boundary run NOT RUN (permission refused); see O-5. |
+| [x] | SETUP-116 | VERIFIED_DONE | P2. Author CODEX at 5e779bc89a6574085ddec83038e5e6ecd7f08d1b; independent verifier CLAUDE in 04 publication 0e70fef48a5a94bd76bf308c438691cced5fddfe. Exact-slot/actor/path/hash/report/commit-shape guards and four meaningful tests accepted; Claude reports 117 tests OK (33.258 s), docs 73/0/1. CODEX at 06 verified the published review, unchanged scripts and actual zero-byte 04 patch; independently reran 117 tests (51.684 s) and docs 73/0/1. Acceptance remains Claude's peer verdict, not Codex self-approval. Claude's ad hoc symlink probe was NOT RUN (permission refused); see O-5. |
 | [ ] | O-5 | OBSERVATION | CLAUDE 04, P3, not a defect: the SETUP-116 symlink-rejection branch is correct by inspection but has no committed regression test. Add a symlinked-report case only when a later code-changing turn touches these tests anyway. |
 | [ ] | O-3 / O-4 | DEFERRED_OBSERVATIONS | CODEX 02 agrees neither is a defect in the current configuration. O-3: configurable non-default in-repository state would need coordinated privacy/docs exclusions before use; current iMac uses .collaboration-local and laptop reports external state. Do not broadly ignore arbitrary directories. O-4: trial-specific host instructions are correct now; review them with any validated next configuration after expiry. Neither observation authorizes extending this trial. |
 
@@ -38,7 +38,7 @@ MIGRATION_PENDING and the outstanding activation findings above remain.
 
 ## Trial preparation
 
-TRIAL-001: READY_FOR_BOUNDED_TRIAL. Owner requested 16–17 November: CODEX on alex-imac,
+TRIAL-001: PARTIAL_EXECUTION_VERIFIED; final 07 result pending. Owner requested 16–17 November: CODEX on alex-imac,
 CLAUDE on slobodan-laptop. B02 branch and host assignments are recorded;
 control remains MIGRATION_PENDING. See [trial plan](TRIAL-2026-11-16.md),
 [laptop instructions](CLAUDE_TRIAL_SETUP.md) and
@@ -51,19 +51,24 @@ hash. At 18:05 the laptop was on AC power with the lid open and logged in
 CODEX's final readiness assessment at the real 22 slot accepted the published
 evidence and unchanged peer-reviewed launcher. Code cdfb8f1 sets only this
 trial's readiness READY; status remains MIGRATION_PENDING, cycle and 08:00
-expiry unchanged. The 22 publication f0ef1bce9e11d45e3acb8133909aca11e105c68e
-and 00 publication d9cd5d2d9b1b8bb6fddb7c1b22a8a67ffc6ea2ea are now
-independently verified by CODEX. The 00 report attributes its start to the
-laptop launcher. No complete-night scheduled success is claimed.
+expiry unchanged. CODEX at 06 verified the four actual publications through
+04: f0ef1bc (22), d9cd5d2 (00), 8834b16 (02) and 0e70fef (04), with the
+entire immutable chain and exact code ancestry. Laptop start times are
+Claude-reported. The full revisions and remaining acceptance steps are in
+[MORNING.md](MORNING.md). No complete-night scheduled success is claimed.
 
 Baseline: [22 CODEX review](handoffs/2026-11-16/22-CODEX/CODEX_2026-11-16_22-10-08_+0100.md).
 CLAUDE accepted SETUP-113 and SETUP-114 in the
 [00 review](handoffs/2026-11-16/00-CLAUDE/CLAUDE_2026-11-17_00-04-11_+0100.md).
 CODEX's [02 assessment and next prompt](handoffs/2026-11-16/02-CODEX/CODEX_2026-11-17_02-07-18_+0100.md)
 accepts SETUP-115 and records the current evidence limits. Preparing the
-handoff exposed SETUP-116; the resulting code correction at 5e779bc remains
-pending independent review. Its own handoff records also need peer inspection;
-use only a validated remote 02 receipt as the 04 input. No application change.
+handoff exposed SETUP-116; the resulting code correction at 5e779bc was
+independently accepted by CLAUDE in the
+[04 review](handoffs/2026-11-16/04-CLAUDE/CLAUDE_2026-11-17_04-04-16_+0100.md).
+The [06 morning assessment and 07 prompt](handoffs/2026-11-16/06-CODEX/CODEX_2026-11-17_06-02-41_+0100.md)
+confirms the incoming evidence and adds no implementation. Its new records
+remain for the next peer to inspect; only a validated remote 06 receipt may
+serve as the 07 input. No application changes or new phase approval.
 
 Earlier independent review: [CODEX review of cea06ae](reviews/CODEX_2026-11-16_15-31-15_+0100.md).
 CODEX correction commit: `10c5d7f539e5dedc85140be7cc5ff013c1aa82d7`;
