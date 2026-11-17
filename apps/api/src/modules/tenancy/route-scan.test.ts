@@ -53,6 +53,7 @@ describe('route scan (blocks B04–B16)', () => {
       'DELETE /orgs/:orgId/locations/:locationId/notification-templates/:key/:locale',
       'DELETE /orgs/:orgId/locations/:locationId/offers/:offerId',
       'DELETE /orgs/:orgId/locations/:locationId/phases/:phaseId',
+      'DELETE /orgs/:orgId/locations/:locationId/pos-connections/:posConnectionId',
       'DELETE /orgs/:orgId/locations/:locationId/reservation-types/:reservationTypeId',
       'DELETE /orgs/:orgId/locations/:locationId/table-blocks/:blockId',
       'DELETE /orgs/:orgId/locations/:locationId/table-combinations/:combinationId',
@@ -61,7 +62,10 @@ describe('route scan (blocks B04–B16)', () => {
       'DELETE /orgs/:orgId/locations/:locationId/zones/:zoneId',
       'DELETE /orgs/:orgId/notification-templates/:key/:locale',
       'DELETE /orgs/:orgId/offers/:offerId',
+      'GET /admin/external-links',
+      'GET /admin/locations',
       'GET /admin/organisations',
+      'GET /admin/pos-connections',
       'GET /admin/support-access',
       'GET /admin/support-access/mine',
       'GET /auth/devices/:deviceId/staff',
@@ -84,6 +88,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/offers',
       'GET /orgs/:orgId/locations/:locationId/operational-day',
       'GET /orgs/:orgId/locations/:locationId/phases',
+      'GET /orgs/:orgId/locations/:locationId/pos-connections',
       'GET /orgs/:orgId/locations/:locationId/reports/reservation-types',
       'GET /orgs/:orgId/locations/:locationId/reservation-types',
       'GET /orgs/:orgId/locations/:locationId/reservations',
@@ -110,6 +115,10 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/availability/month',
       'PATCH /orgs/:orgId/locations/:locationId/reservations/:reservationId',
       'PATCH /orgs/:orgId/locations/:locationId/waitlist/:entryId',
+      'POST /admin/external-links',
+      'POST /admin/external-links/:externalLinkId/reject',
+      'POST /admin/external-links/:externalLinkId/unlink',
+      'POST /admin/external-links/:externalLinkId/verify',
       'POST /admin/organisations',
       'POST /admin/support-access',
       'POST /admin/support-access/:supportAccessId/end',
@@ -136,6 +145,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/holds',
       'POST /orgs/:orgId/locations/:locationId/offers',
       'POST /orgs/:orgId/locations/:locationId/phases',
+      'POST /orgs/:orgId/locations/:locationId/pos-connections',
       'POST /orgs/:orgId/locations/:locationId/reservation-types',
       'POST /orgs/:orgId/locations/:locationId/reservations',
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/cancel',
@@ -246,9 +256,9 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('console routes (block B27a) are platform routes under /admin; every write demands a step-up', async () => {
+  it('console routes (blocks B27a, B27b) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    expect(admin.length).toBe(7);
+    expect(admin.length).toBe(14);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
@@ -257,6 +267,15 @@ describe('route scan (blocks B04–B16)', () => {
       (x) => x.rule?.kind === 'permission' && 'platform' in x.rule && x.rule.platform,
     )) {
       expect(r.route, r.route).toMatch(/^[A-Z]+ \/admin\//);
+    }
+  });
+
+  it('POS connection routes (block B27b) need integration.manage; changes demand a step-up', async () => {
+    const pos = (await routes()).filter((r) => r.route.includes('/pos-connections'));
+    expect(pos.map((r) => r.route.split(' ')[0]).sort()).toEqual(['DELETE', 'GET', 'GET', 'POST']);
+    for (const r of pos) {
+      expect(r.rule, r.route).toMatchObject({ kind: 'permission', permission: 'integration.manage' });
+      if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
     }
   });
 

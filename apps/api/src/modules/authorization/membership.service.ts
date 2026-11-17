@@ -85,13 +85,17 @@ export class MembershipService {
   /** Revokes a membership or a pending invitation. Repeating it changes nothing. */
   async revoke(ctx: RequestContext, membershipId: string): Promise<void> {
     const organisationId = ctx.scope.organisationId;
-    const held = permissionsAt(await this.grants.grants(ctx.userId), ctx.scope);
     const now = this.clock.now();
 
     await withTenantContext(this.db, { organisationId }, async (trx) => {
       // Membership changes of one organisation run one at a time, so two
       // administrators cannot remove each other in the same instant.
       await sql`SELECT id FROM organisation WHERE id = ${organisationId} FOR UPDATE`.execute(trx);
+      // The caller's own grants are read after the lock (register DR-80): a
+      // removal committed while this request waited is seen, and a caller who
+      // has just lost their scope gets 404 like any out-of-scope request.
+      const held = permissionsAt(await this.grants.grants(ctx.userId), ctx.scope);
+      if (!held.has('user.manage')) throw ApiError.notFound();
       const membership = await trx
         .selectFrom('membership')
         .innerJoin('role', 'role.id', 'membership.role_id')

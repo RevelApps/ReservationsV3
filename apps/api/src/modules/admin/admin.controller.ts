@@ -1,6 +1,13 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post } from '@nestjs/common';
 import {
+  type AdminLocationList,
   type AdminOrganisationList,
+  type AdminPosConnectionList,
+  CloseExternalLinkRequest,
+  type ExternalLink,
+  type ExternalLinkList,
+  ProposeExternalLinkRequest,
+  VerifyExternalLinkRequest,
   CreateAdminOrganisationRequest,
   type CreatedAdminOrganisation,
   OpenSupportAccessRequest,
@@ -79,5 +86,68 @@ export class AdminController {
   @RequirePermission('support.manage', { platform: true, stepUp: true })
   revoke(@Auth() auth: AuthContext, @Param('supportAccessId') id: string): Promise<SupportAccess> {
     return this.admin.endSupportAccess(auth.userId, idOf(id), 'revoke');
+  }
+
+  // Block B27b: link verification and POS connections (ADM-002, ADM-003; register DR-79 c).
+
+  @Get('locations')
+  @RequirePermission('organisation.read', { platform: true })
+  async locations(): Promise<AdminLocationList> {
+    return { items: await this.admin.locations() };
+  }
+
+  @Get('external-links')
+  @RequirePermission('external_link.verify', { platform: true })
+  async externalLinks(): Promise<ExternalLinkList> {
+    return { items: await this.admin.externalLinks() };
+  }
+
+  @Post('external-links')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission('external_link.verify', { platform: true, stepUp: true })
+  propose(
+    @Auth() auth: AuthContext,
+    @Body(new ZodBody(ProposeExternalLinkRequest)) body: ProposeExternalLinkRequest,
+  ): Promise<ExternalLink> {
+    return this.admin.proposeExternalLink(auth.userId, body);
+  }
+
+  @Post('external-links/:externalLinkId/verify')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('external_link.verify', { platform: true, stepUp: true })
+  verify(
+    @Auth() auth: AuthContext,
+    @Param('externalLinkId') id: string,
+    @Body(new ZodBody(VerifyExternalLinkRequest)) body: VerifyExternalLinkRequest,
+  ): Promise<ExternalLink> {
+    return this.admin.decideExternalLink(auth.userId, idOf(id), 'verify', body);
+  }
+
+  @Post('external-links/:externalLinkId/reject')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('external_link.verify', { platform: true, stepUp: true })
+  reject(
+    @Auth() auth: AuthContext,
+    @Param('externalLinkId') id: string,
+    @Body(new ZodBody(CloseExternalLinkRequest)) body: CloseExternalLinkRequest,
+  ): Promise<ExternalLink> {
+    return this.admin.decideExternalLink(auth.userId, idOf(id), 'reject', body);
+  }
+
+  @Post('external-links/:externalLinkId/unlink')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('external_link.verify', { platform: true, stepUp: true })
+  unlink(
+    @Auth() auth: AuthContext,
+    @Param('externalLinkId') id: string,
+    @Body(new ZodBody(CloseExternalLinkRequest)) body: CloseExternalLinkRequest,
+  ): Promise<ExternalLink> {
+    return this.admin.decideExternalLink(auth.userId, idOf(id), 'unlink', body);
+  }
+
+  @Get('pos-connections')
+  @RequirePermission('integration.manage', { platform: true })
+  async posConnections(): Promise<AdminPosConnectionList> {
+    return { items: await this.admin.posConnections() };
   }
 }

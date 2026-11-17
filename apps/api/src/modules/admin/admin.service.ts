@@ -1,10 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
+  AdminLocation,
   AdminOrganisation,
+  AdminPosConnection,
+  CloseExternalLinkRequest,
   CreateAdminOrganisationRequest,
   CreatedAdminOrganisation,
+  ExternalLink,
   OpenSupportAccessRequest,
+  ProposeExternalLinkRequest,
   SupportAccess,
+  VerifyExternalLinkRequest,
 } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -16,6 +22,7 @@ import { applyTenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
 import { PossibleDuplicateOrganisationError } from '../onboarding/duplicate-detection';
 import { OnboardingService } from '../onboarding/onboarding.service';
+import { posConnectionOf, type PosConnectionRow } from '../integrations/pos-connections.service';
 
 interface OrganisationRow {
   id: string;
@@ -31,6 +38,51 @@ interface OrganisationRow {
   owner_email: string | null;
   owner_status: string | null;
 }
+
+interface LocationRow {
+  id: string;
+  organisation_id: string;
+  organisation_name: string;
+  name: string;
+  town: string;
+  address_line: string | null;
+  postal_code: string | null;
+  phone: string | null;
+  archived_at: Date | null;
+}
+
+interface LinkRow {
+  id: string;
+  organisation_id: string;
+  organisation_name: string;
+  location_id: string;
+  location_name: string;
+  location_town: string;
+  location_address: string | null;
+  external_restaurant_id: string;
+  external_name: string;
+  external_town: string | null;
+  external_address: string | null;
+  status: string;
+  verified_at: Date | null;
+  closed_at: Date | null;
+  closed_reason: string | null;
+  version: number;
+  created_at: Date;
+}
+
+/** Postgres unique violation (the verified-record and open-link indexes). */
+const UNIQUE_VIOLATION = '23505';
+const isUniqueViolation = (error: unknown, index: string) =>
+  typeof error === 'object' &&
+  error !== null &&
+  (error as { code?: string }).code === UNIQUE_VIOLATION &&
+  (error as { constraint?: string }).constraint === index;
+
+const recordLinked = () =>
+  ApiError.conflict('EXTERNAL_RECORD_LINKED', 'This external record is already verified for another location.');
+const linkOpen = () =>
+  ApiError.conflict('EXTERNAL_LINK_OPEN', 'This location already has a proposed or verified link.');
 
 interface GrantRow {
   id: string;
@@ -164,6 +216,168 @@ export class AdminService {
     return this.grant(id);
   }
 
+  /** Every location of a live organisation, for the console's forms (organisation.read). */
+  async locations(): Promise<AdminLocation[]> {
+    const { rows } = await sql<LocationRow>`SELECT * FROM app_admin_locations()`.execute(this.db);
+    return rows.map((row) => ({
+      id: row.id,
+      organisationId: row.organisation_id,
+      organisationName: row.organisation_name,
+      name: row.name,
+      town: row.town,
+      address: [row.address_line, row.postal_code].filter(Boolean).join(', ') || null,
+      phone: row.phone,
+      archived: row.archived_at !== null,
+    }));
+  }
+
+  /** POS connection records of every organisation (integration.manage on a platform role). */
+  async posConnections(): Promise<AdminPosConnection[]> {
+    const { rows } = await sql<PosConnectionRow & { organisation_name: string; location_name: string }>`
+      SELECT * FROM app_admin_pos_connections()
+    `.execute(this.db);
+    return rows.map((row) => ({
+      ...posConnectionOf(row),
+      organisationName: row.organisation_name,
+      locationName: row.location_name,
+    }));
+  }
+
+  /** Every external restaurant link (external_link.verify). */
+  async externalLinks(): Promise<ExternalLink[]> {
+    const { rows } = await sql<LinkRow>`SELECT * FROM app_admin_external_links(NULL)`.execute(this.db);
+    return rows.map(linkOf);
+  }
+
+  /**
+   * Proposes a link entered by hand (block B27b; ADM-002; DR-79 c): no
+   * provider call (DR-02). A location has one open link; a record verified
+   * for another location cannot be proposed again.
+   */
+  async proposeExternalLink(userId: string, body: ProposeExternalLinkRequest): Promise<ExternalLink> {
+    const location = (await this.locations()).find((l) => l.id === body.locationId);
+    if (!location || location.archived) throw ApiError.notFound();
+    const all = await this.externalLinks();
+    if (all.some((l) => l.location.id === body.locationId && (l.status === 'proposed' || l.status === 'verified'))) {
+      throw linkOpen();
+    }
+    if (all.some((l) => l.external.id === body.externalRestaurantId && l.status === 'verified')) {
+      throw recordLinked();
+    }
+    let id: string;
+    try {
+      id = await this.db.transaction().execute(async (trx) => {
+        await applyTenantContext(trx, { organisationId: location.organisationId });
+        const row = await trx
+          .insertInto('external_restaurant_link')
+          .values({
+            organisation_id: location.organisationId,
+            location_id: location.id,
+            external_restaurant_id: body.externalRestaurantId,
+            external_name: body.externalName,
+            external_town: body.externalTown ?? null,
+            external_address: body.externalAddress ?? null,
+            proposed_by: userId,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await this.audit.tenant(
+          trx,
+          {
+            organisationId: location.organisationId,
+            locationId: location.id,
+            actorType: 'staff',
+            actorId: userId,
+            action: 'externallink.proposed',
+            entityType: 'external_restaurant_link',
+            entityId: row.id,
+            after: { status: 'proposed', externalRestaurantId: body.externalRestaurantId },
+          },
+          this.clock.now(),
+        );
+        return row.id;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'external_restaurant_link_open_key')) throw linkOpen();
+      throw error;
+    }
+    return this.externalLink(id);
+  }
+
+  /**
+   * Verifies a proposed link, rejects it, or unlinks a verified one; only an
+   * admin action makes a link `verified` (ADM-002). Version-checked; reject
+   * and unlink need a written reason. Audited.
+   */
+  async decideExternalLink(
+    userId: string,
+    id: string,
+    action: 'verify' | 'reject' | 'unlink',
+    body: VerifyExternalLinkRequest | CloseExternalLinkRequest,
+  ): Promise<ExternalLink> {
+    const found = await this.externalLink(id);
+    const from = action === 'unlink' ? 'verified' : 'proposed';
+    const to = action === 'verify' ? 'verified' : action === 'reject' ? 'rejected' : 'unlinked';
+    const reason = 'reason' in body ? body.reason.trim() : null;
+    const now = this.clock.now();
+    try {
+      await this.db.transaction().execute(async (trx) => {
+        await applyTenantContext(trx, { organisationId: found.organisationId });
+        const current = await trx
+          .selectFrom('external_restaurant_link')
+          .select(['status', 'version'])
+          .where('organisation_id', '=', found.organisationId)
+          .where('id', '=', id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) throw ApiError.notFound();
+        if (current.version !== body.version) {
+          throw ApiError.conflict('STALE_VERSION', 'The link was changed by someone else; reload and try again.');
+        }
+        if (current.status !== from) {
+          throw ApiError.conflict('EXTERNAL_LINK_STATE', `Only a ${from} link can be changed this way.`);
+        }
+        await trx
+          .updateTable('external_restaurant_link')
+          .set((eb) => ({
+            status: to,
+            version: eb('version', '+', 1),
+            ...(action === 'verify'
+              ? { verified_by: userId, verified_at: now }
+              : { closed_by: userId, closed_at: now, closed_reason: reason }),
+          }))
+          .where('id', '=', id)
+          .execute();
+        await this.audit.tenant(
+          trx,
+          {
+            organisationId: found.organisationId,
+            locationId: found.location.id,
+            actorType: 'staff',
+            actorId: userId,
+            action: `externallink.${action === 'verify' ? 'verified' : action === 'reject' ? 'rejected' : 'unlinked'}`,
+            entityType: 'external_restaurant_link',
+            entityId: id,
+            before: { status: current.status },
+            after: { status: to, externalRestaurantId: found.external.id },
+            ...(reason ? { reason } : {}),
+          },
+          now,
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'external_restaurant_link_verified_key')) throw recordLinked();
+      throw error;
+    }
+    return this.externalLink(id);
+  }
+
+  private async externalLink(id: string): Promise<ExternalLink> {
+    const { rows } = await sql<LinkRow>`SELECT * FROM app_admin_external_links(${id})`.execute(this.db);
+    if (!rows[0]) throw ApiError.notFound();
+    return linkOf(rows[0]);
+  }
+
   private async grant(id: string): Promise<SupportAccess> {
     const { rows } = await sql<GrantRow>`SELECT * FROM app_support_grants(NULL, ${id})`.execute(this.db);
     if (!rows[0]) throw ApiError.notFound();
@@ -211,6 +425,33 @@ function organisationOf(row: OrganisationRow): AdminOrganisation {
       row.owner_email && (row.owner_status === 'invited' || row.owner_status === 'active')
         ? { email: row.owner_email, status: row.owner_status }
         : null,
+  };
+}
+
+function linkOf(row: LinkRow): ExternalLink {
+  const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
+  return {
+    id: row.id,
+    organisationId: row.organisation_id,
+    organisationName: row.organisation_name,
+    location: {
+      id: row.location_id,
+      name: row.location_name,
+      town: row.location_town,
+      address: row.location_address || null,
+    },
+    external: {
+      id: row.external_restaurant_id,
+      name: row.external_name,
+      town: row.external_town,
+      address: row.external_address,
+    },
+    status: row.status as ExternalLink['status'],
+    verifiedAt: iso(row.verified_at),
+    closedAt: iso(row.closed_at),
+    closedReason: row.closed_reason,
+    version: row.version,
+    createdAt: new Date(row.created_at).toISOString(),
   };
 }
 
