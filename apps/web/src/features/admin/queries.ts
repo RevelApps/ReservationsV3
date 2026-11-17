@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api/endpoints';
 
-/** Query keys and reads of the Guestit Admin console (block B27a). */
+/** Query keys and reads of the Guestit Admin console (blocks B27a, B27b). */
 export const ADMIN_KEY = ['admin'] as const;
 
 export const useAdminOrganisations = (enabled = true) =>
@@ -12,3 +12,13 @@ export const useMySupportAccess = (enabled: boolean) =>
 
 export const useAllSupportAccess = (enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'support', 'all'], queryFn: api.allSupportAccess, enabled });
+
+// Block B27b.
+export const useAdminLocations = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'locations'], queryFn: api.adminLocations, enabled });
+
+export const useExternalLinks = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'links'], queryFn: api.externalLinks, enabled });
+
+export const useAdminPosConnections = (enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'pos'], queryFn: api.adminPosConnections, enabled });

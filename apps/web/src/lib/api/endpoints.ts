@@ -1,6 +1,15 @@
 import {
+  AdminLocationList,
   AdminOrganisationList,
+  AdminPosConnectionList,
+  type CloseExternalLinkRequest,
   type CreateAdminOrganisationRequest,
+  type CreatePosConnectionRequest,
+  ExternalLink,
+  ExternalLinkList,
+  PosConnection,
+  type ProposeExternalLinkRequest,
+  type VerifyExternalLinkRequest,
   CreatedAdminOrganisation,
   type OpenSupportAccessRequest,
   SupportAccess,
@@ -136,6 +145,39 @@ export const api = {
     apiRequest('POST', `/admin/support-access/${encodeURIComponent(id)}/end`, { schema: SupportAccess }),
   revokeSupportAccess: (id: string) =>
     apiRequest('POST', `/admin/support-access/${encodeURIComponent(id)}/revoke`, { schema: SupportAccess }),
+  // Block B27b: link verification and POS connection records (DR-79 c).
+  adminLocations: () => apiRequest('GET', '/admin/locations', { schema: AdminLocationList }),
+  externalLinks: () => apiRequest('GET', '/admin/external-links', { schema: ExternalLinkList }),
+  proposeExternalLink: (body: ProposeExternalLinkRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', '/admin/external-links', { body, schema: ExternalLink, ...keyed }),
+  decideExternalLink: (
+    id: string,
+    action: 'verify' | 'reject' | 'unlink',
+    body: VerifyExternalLinkRequest | CloseExternalLinkRequest,
+    keyed: Keyed = {},
+  ) =>
+    apiRequest('POST', `/admin/external-links/${encodeURIComponent(id)}/${action}`, {
+      body,
+      schema: ExternalLink,
+      ...keyed,
+    }),
+  adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
+  createPosConnection: (
+    scope: { organisationId: string; locationId: string },
+    body: CreatePosConnectionRequest,
+    keyed: Keyed = {},
+  ) =>
+    apiRequest('POST', `/orgs/${scope.organisationId}/locations/${scope.locationId}/pos-connections`, {
+      body,
+      schema: PosConnection,
+      ...keyed,
+    }),
+  removePosConnection: (scope: { organisationId: string; locationId: string }, id: string) =>
+    apiRequest(
+      'DELETE',
+      `/orgs/${scope.organisationId}/locations/${scope.locationId}/pos-connections/${encodeURIComponent(id)}`,
+      { schema: PosConnection },
+    ),
   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
   setPin: (pin: string) => apiRequest('PUT', '/auth/pin', { body: { pin } }),
   sessions: () => apiRequest('GET', '/auth/sessions', { schema: SessionList }),

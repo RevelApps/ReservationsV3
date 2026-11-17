@@ -106,13 +106,25 @@ import {
   UpdateReservationTypeRequest,
 } from '../reservations/reservation-types.ts';
 import {
+  AdminLocation,
+  AdminLocationList,
   AdminOrganisation,
   AdminOrganisationList,
+  AdminPosConnection,
+  AdminPosConnectionList,
+  CloseExternalLinkRequest,
   CreateAdminOrganisationRequest,
   CreatedAdminOrganisation,
+  CreatePosConnectionRequest,
+  ExternalLink,
+  ExternalLinkList,
   OpenSupportAccessRequest,
+  PosConnection,
+  PosConnectionList,
+  ProposeExternalLinkRequest,
   SupportAccess,
   SupportAccessList,
+  VerifyExternalLinkRequest,
 } from '../admin/admin.ts';
 import {
   NotificationLog,
@@ -2648,15 +2660,33 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     OpenSupportAccessRequest,
     SupportAccess,
     SupportAccessList,
+    AdminLocation,
+    AdminLocationList,
+    ProposeExternalLinkRequest,
+    VerifyExternalLinkRequest,
+    CloseExternalLinkRequest,
+    ExternalLink,
+    ExternalLinkList,
+    CreatePosConnectionRequest,
+    PosConnection,
+    PosConnectionList,
+    AdminPosConnection,
+    AdminPosConnectionList,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
-  registry.registerComponent('parameters', 'SupportAccessId', {
-    name: 'supportAccessId',
-    in: 'path',
-    required: true,
-    schema: { type: 'string', format: 'uuid' },
-  });
+  for (const [component_, name] of [
+    ['SupportAccessId', 'supportAccessId'],
+    ['ExternalLinkId', 'externalLinkId'],
+    ['PosConnectionId', 'posConnectionId'],
+  ] as const) {
+    registry.registerComponent('parameters', component_, {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
   const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
   const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
   const security = [{ session: [] }];
@@ -2673,7 +2703,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
   };
   const change = (...names: string[]) => params(...names, 'IdempotencyKey', 'CsrfToken');
   const path = (
-    method: 'get' | 'post',
+    method: 'get' | 'post' | 'delete',
     url: string,
     operationId: string,
     summary: string,
@@ -2685,7 +2715,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
       method,
       path: url,
       operationId,
-      tags: ['admin'],
+      tags: [url.startsWith('/admin') ? 'admin' : 'integrations'],
       summary,
       security,
       parameters,
@@ -2768,5 +2798,116 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     change('SupportAccessId'),
     null,
     { 200: withRequestId('Revoked', 'SupportAccess'), ...write, 409: err('SUPPORT_ACCESS_ENDED') },
+  );
+
+  // Block B27b: link verification and POS connections (ADM-002, ADM-003; register DR-79 c).
+  path(
+    'get',
+    '/admin/locations',
+    'listAdminLocations',
+    'Every location of a live organisation, for the console forms (organisation.read).',
+    params(),
+    null,
+    { 200: withRequestId('The locations', 'AdminLocationList'), ...read },
+  );
+  path(
+    'get',
+    '/admin/external-links',
+    'listExternalLinks',
+    'Every external restaurant link with its location, newest first (external_link.verify).',
+    params(),
+    null,
+    { 200: withRequestId('The links', 'ExternalLinkList'), ...read },
+  );
+  path(
+    'post',
+    '/admin/external-links',
+    'proposeExternalLink',
+    'Propose a link between a location and its third-party record, entered by hand; no provider call (external_link.verify, step-up; DR-02).',
+    change(),
+    'ProposeExternalLinkRequest',
+    {
+      201: withRequestId('Proposed', 'ExternalLink'),
+      ...write,
+      409: err('EXTERNAL_LINK_OPEN (the location has a proposed or verified link), EXTERNAL_RECORD_LINKED'),
+    },
+  );
+  for (const [action, operationId, summary, body] of [
+    [
+      'verify',
+      'verifyExternalLink',
+      'Verify a proposed link (external_link.verify, step-up).',
+      'VerifyExternalLinkRequest',
+    ],
+    [
+      'reject',
+      'rejectExternalLink',
+      'Reject a proposed link with a reason (external_link.verify, step-up).',
+      'CloseExternalLinkRequest',
+    ],
+    [
+      'unlink',
+      'unlinkExternalLink',
+      'Unlink a verified link with a reason (external_link.verify, step-up).',
+      'CloseExternalLinkRequest',
+    ],
+  ] as const) {
+    path(
+      'post',
+      `/admin/external-links/{externalLinkId}/${action}`,
+      operationId,
+      summary,
+      change('ExternalLinkId'),
+      body,
+      {
+        200: withRequestId('The link', 'ExternalLink'),
+        ...write,
+        409: err('STALE_VERSION, EXTERNAL_LINK_STATE, EXTERNAL_RECORD_LINKED'),
+      },
+    );
+  }
+  path(
+    'get',
+    '/admin/pos-connections',
+    'listAdminPosConnections',
+    'Every POS connection record, newest first (integration.manage on a Guestit role).',
+    params(),
+    null,
+    { 200: withRequestId('The connections', 'AdminPosConnectionList'), ...read },
+  );
+  const tenant = (...names: string[]) => params('OrgId', 'LocationId', ...names);
+  const tenantChange = (...names: string[]) => tenant(...names, 'IdempotencyKey', 'CsrfToken');
+  const posRead = { ...read, 403: err('No integration.manage (FORBIDDEN)'), 404: err('Out of scope (NOT_FOUND)') };
+  path(
+    'get',
+    '/orgs/{orgId}/locations/{locationId}/pos-connections',
+    'listPosConnections',
+    'The location’s POS connection records (integration.manage).',
+    tenant(),
+    null,
+    { 200: withRequestId('The connections', 'PosConnectionList'), ...posRead },
+  );
+  path(
+    'post',
+    '/orgs/{orgId}/locations/{locationId}/pos-connections',
+    'createPosConnection',
+    'Record a POS connection: provider name only, no credentials; status pending until block B35 (integration.manage, step-up; decision T9; DR-03).',
+    tenantChange(),
+    'CreatePosConnectionRequest',
+    {
+      201: withRequestId('Recorded', 'PosConnection'),
+      ...write,
+      ...posRead,
+      409: err('POS_CONNECTION_EXISTS'),
+    },
+  );
+  path(
+    'delete',
+    '/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}',
+    'removePosConnection',
+    'Remove a POS connection record; the row is kept as removed (integration.manage, step-up).',
+    tenantChange('PosConnectionId'),
+    null,
+    { 200: withRequestId('Removed', 'PosConnection'), ...write, ...posRead, 409: err('POS_CONNECTION_REMOVED') },
   );
 }

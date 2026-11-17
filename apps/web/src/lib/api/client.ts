@@ -89,8 +89,18 @@ export interface RequestOptions<T> {
   headers?: Record<string, string>;
 }
 
-/** 409 answers the screen explains itself (block B27a): not "someone changed this", no refresh. */
-const ANSWERED_CONFLICTS = new Set(['ORGANISATION_POSSIBLE_DUPLICATE', 'SUPPORT_ACCESS_LIVE', 'SUPPORT_ACCESS_ENDED']);
+/** 409 answers the screen explains itself (blocks B27a, B27b): not "someone changed this", no refresh. */
+const ANSWERED_CONFLICTS = new Set([
+  'ORGANISATION_POSSIBLE_DUPLICATE',
+  'SUPPORT_ACCESS_LIVE',
+  'SUPPORT_ACCESS_ENDED',
+  // Block B27b: link verification and POS records.
+  'EXTERNAL_LINK_OPEN',
+  'EXTERNAL_RECORD_LINKED',
+  'EXTERNAL_LINK_STATE',
+  'POS_CONNECTION_EXISTS',
+  'POS_CONNECTION_REMOVED',
+]);
 
 export async function apiRequest<T = void>(method: Method, path: string, options: RequestOptions<T> = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...options.headers };

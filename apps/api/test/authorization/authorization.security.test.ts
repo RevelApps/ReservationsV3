@@ -4,6 +4,7 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SYSTEM_ACTOR } from '../../src/modules/audit/audit-writer';
 import { InvitationService } from '../../src/modules/authorization/invitation.service';
+import { MembershipService } from '../../src/modules/authorization/membership.service';
 import { Browser, createStaff, errorOf, PASSWORD } from '../support/auth-client';
 import {
   documentedMatrix,
@@ -568,6 +569,31 @@ describe('the last administrator (register DR-47)', () => {
       [orgC.organisationId],
     );
     expect(rows).toEqual([{ n: 1 }]);
+  });
+
+  it('a request that loses its own scope while it waits answers 404, not 403 (register DR-80)', async () => {
+    // The state the slower of two simultaneous removals meets after the lock:
+    // the guard let it in, then the other administrator removed its membership.
+    const orgD = await services(app).onboarding.createOrganisation(onboardingCommand('authz-d'));
+    const first = await createStaff(app);
+    const firstId = await grant(app, first.id, { organisationId: orgD.organisationId }, 'organisation_admin');
+    const second = await createStaff(app);
+    const secondId = await grant(app, second.id, { organisationId: orgD.organisationId }, 'organisation_admin');
+    await owner.query(`UPDATE membership SET status = 'revoked', revoked_at = now(), revoked_by = $2 WHERE id = $1`, [
+      firstId,
+      second.id,
+    ]);
+    const caught = await app
+      .get(MembershipService)
+      .revoke({ userId: first.id, scope: { organisationId: orgD.organisationId }, reach: 'all' }, secondId)
+      .then(
+        () => null,
+        (error: unknown) => error as { status?: number; code?: string },
+      );
+    expect(caught?.status).toBe(404);
+    expect(caught?.code).toBe('NOT_FOUND');
+    const { rows } = await owner.query(`SELECT status FROM membership WHERE id = $1`, [secondId]);
+    expect(rows).toEqual([{ status: 'active' }]);
   });
 });
 

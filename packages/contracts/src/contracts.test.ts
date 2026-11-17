@@ -46,7 +46,13 @@ describe('contracts smoke', () => {
     const doc = buildOpenApiDocument('0.0.0-test');
     expect(doc.openapi).toBe('3.1.0');
     expect(Object.keys(doc.paths ?? {}).sort()).toEqual([
+      '/admin/external-links',
+      '/admin/external-links/{externalLinkId}/reject',
+      '/admin/external-links/{externalLinkId}/unlink',
+      '/admin/external-links/{externalLinkId}/verify',
+      '/admin/locations',
       '/admin/organisations',
+      '/admin/pos-connections',
       '/admin/support-access',
       '/admin/support-access/mine',
       '/admin/support-access/{supportAccessId}/end',
@@ -101,6 +107,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/phases',
       '/orgs/{orgId}/locations/{locationId}/phases/order',
       '/orgs/{orgId}/locations/{locationId}/phases/{phaseId}',
+      '/orgs/{orgId}/locations/{locationId}/pos-connections',
+      '/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}',
       '/orgs/{orgId}/locations/{locationId}/reports/reservation-types',
       '/orgs/{orgId}/locations/{locationId}/reservation-types',
       '/orgs/{orgId}/locations/{locationId}/reservation-types/order',

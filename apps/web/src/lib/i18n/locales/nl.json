@@ -1567,6 +1567,8 @@
     "nav": {
       "label": "Guestit Beheer",
       "organisations": "Organisaties",
+      "links": "Restaurantkoppelingen",
+      "pos": "Kassakoppelingen",
       "support": "Supporttoegang",
       "workspace": "Naar de werkplek"
     },
@@ -1657,6 +1659,94 @@
         "live": "Je hebt al actieve toegang tot deze organisatie.",
         "ended": "Deze supporttoegang was al beëindigd."
       }
+    },
+    "links": {
+      "title": "Restaurantkoppelingen",
+      "sub": "Koppel een vestiging aan het record in het restaurantdatasysteem, vergelijk beide en verifieer.",
+      "pending": "Er is nog geen verbinding met het restaurantdatasysteem: vul het record met de hand in. Alleen geverifieerde koppelingen worden gesynchroniseerd zodra de verbinding er is.",
+      "noAccess": "Alleen een Guestit-beheerder verifieert restaurantkoppelingen.",
+      "empty": "Nog geen koppelingen.",
+      "new": "Koppeling voorstellen",
+      "newMeta": "Kies de vestiging en vul het externe record in zoals je het vond.",
+      "location": "Vestiging",
+      "chooseLocation": "Kies een vestiging",
+      "allLinked": "Elke vestiging heeft al een open koppeling.",
+      "externalId": "ID van het externe record",
+      "externalName": "Naam in het externe systeem",
+      "externalTown": "Plaats in het externe systeem",
+      "externalAddress": "Adres in het externe systeem",
+      "propose": "Koppeling voorstellen",
+      "proposedDone": "Koppeling voorgesteld. Vergelijk en verifieer hieronder.",
+      "guestitSide": "Guestit",
+      "externalSide": "Extern record",
+      "name": "Naam",
+      "town": "Plaats",
+      "address": "Adres",
+      "closedReason": "Reden",
+      "reasonHint": "Minstens 5 tekens; de reden komt in het auditlog.",
+      "status": {
+        "proposed": "Te verifiëren",
+        "verified": "Geverifieerd",
+        "rejected": "Afgewezen",
+        "unlinked": "Ontkoppeld"
+      },
+      "action": {
+        "verify": "Verifiëren",
+        "reject": "Afwijzen",
+        "unlink": "Ontkoppelen"
+      },
+      "reason": {
+        "reject": "Waarom is dit het verkeerde record?",
+        "unlink": "Waarom wordt de koppeling beëindigd?"
+      },
+      "done": {
+        "verify": "Koppeling geverifieerd.",
+        "reject": "Koppeling afgewezen.",
+        "unlink": "Koppeling beëindigd."
+      },
+      "errors": {
+        "EXTERNAL_LINK_OPEN": "Deze vestiging heeft al een voorgestelde of geverifieerde koppeling.",
+        "EXTERNAL_RECORD_LINKED": "Dit externe record is al geverifieerd voor een andere vestiging.",
+        "EXTERNAL_LINK_STATE": "Deze koppeling is intussen gewijzigd. Laad de pagina opnieuw."
+      }
+    },
+    "pos": {
+      "title": "Kassakoppelingen",
+      "sub": "De kassakoppelingen van elk restaurant, en een nieuwe waar de leverancier geen selfservice heeft.",
+      "pending": "Er is nog geen kassa verbonden: een koppeling wordt vastgelegd met de naam van de leverancier en wacht op de leverancier. Er worden geen inloggegevens bewaard.",
+      "noAccess": "Alleen een Guestit-beheerder beheert hier kassakoppelingen.",
+      "empty": "Nog geen kassakoppelingen.",
+      "new": "Kassakoppeling vastleggen",
+      "newMeta": "Voor een restaurant waarvan de kassaleverancier geen selfservice heeft.",
+      "restaurant": "Restaurant",
+      "provider": "Kassaleverancier",
+      "mode": "Ingesteld door",
+      "state": "Status",
+      "created": "Vastgelegd",
+      "modes": {
+        "self_service": "Het restaurant",
+        "admin_managed": "Guestit"
+      },
+      "status": {
+        "pending": "Wacht op leverancier",
+        "removed": "Verwijderd"
+      },
+      "create": "Koppeling vastleggen",
+      "createdDone": "Koppeling met {{provider}} vastgelegd.",
+      "remove": "Verwijderen",
+      "removeLabel": "{{provider}} bij {{location}} verwijderen",
+      "removedDone": "Koppeling met {{provider}} verwijderd.",
+      "errors": {
+        "POS_CONNECTION_EXISTS": "Deze vestiging heeft al een koppeling met deze leverancier.",
+        "POS_CONNECTION_REMOVED": "Deze koppeling is al verwijderd."
+      }
+    },
+    "trial": {
+      "title": "Proefperiodes",
+      "column": "Proefperiode",
+      "none": "Nog geen organisatie heeft een proefperiode: proefperiodes beginnen met zelfregistratie, die in een latere versie komt.",
+      "convert": "Omzetten naar klant",
+      "convertLater": "Omzetten komt beschikbaar samen met de proefperiodes."
     }
   }
 }

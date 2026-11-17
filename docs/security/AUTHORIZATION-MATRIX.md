@@ -91,7 +91,12 @@ records the target location and `actor_scope = organisation`.
 in their scope (register DR-36, confirmed 2026-11-13).
 `device.trust` marks a shared device for PIN switching (`AUTHENTICATION.md`).
 `integration.manage` connects a POS where the provider supports self-service;
-otherwise a Guestit Admin does it (T9). `organisation.create`,
+otherwise a Guestit Admin does it (T9). *Since block B27b (register DR-79,
+interpretations 11–12):* the console's link routes (`external_link.verify`) and
+its POS list count only a Guestit role, so in practice `platform_admin`; the
+support role's ◐ for `external_link.verify` and `integration.manage` would apply
+only inside an organisation during a live support access, where no link route
+exists yet. A POS record made through a Guestit role is `admin_managed`. `organisation.create`,
 `external_link.verify` and `trial.convert` belong to the Guestit Admin console
 (decisions B4, B5, B6). Feature-specific permissions (attachments, invoice details,
 Booking Experiences) are defined in their feature specifications.

@@ -33,7 +33,14 @@ function platformMe(role: 'support' | 'platform_admin') {
         permissions:
           role === 'support'
             ? ['organisation.read', 'support.access']
-            : ['organisation.create', 'organisation.read', 'support.manage'],
+            : [
+                'organisation.create',
+                'organisation.read',
+                'support.manage',
+                'external_link.verify',
+                'integration.manage',
+                'trial.convert',
+              ],
       },
     ],
   };
@@ -79,7 +86,18 @@ function setup(role: 'support' | 'platform_admin', handlers: Record<string, Hand
 describe('model', () => {
   it('reads the console rights from the platform memberships only', () => {
     const admin = consoleRights(platformMe('platform_admin') as never);
-    expect(admin).toEqual({ member: true, read: true, create: true, access: false, manage: true });
+    expect(admin).toEqual({
+      member: true,
+      read: true,
+      create: true,
+      access: false,
+      manage: true,
+      verify: true,
+      integrations: true,
+      convert: true,
+    });
+    const support = consoleRights(platformMe('support') as never);
+    expect(support).toMatchObject({ read: true, access: true, verify: false, integrations: false, convert: false });
     const staff = consoleRights(me({ permissions: ['organisation.read'] }) as never);
     expect(staff.member).toBe(false);
     expect(staff.read).toBe(false);

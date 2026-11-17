@@ -23,6 +23,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { HqModule } from './modules/hq/hq.module';
 import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { ServicesModule } from './modules/services/services.module';
 
 @Module({
@@ -52,6 +53,7 @@ import { ServicesModule } from './modules/services/services.module';
     HqModule,
     ReservationTypesModule,
     AdminModule,
+    IntegrationsModule,
   ],
 })
 export class AppModule {}

@@ -129,6 +129,29 @@ export interface EmailOutbox {
   user_id: string;
 }
 
+export interface ExternalRestaurantLink {
+  closed_at: Timestamp | null;
+  closed_by: string | null;
+  closed_reason: string | null;
+  created_at: Generated<Timestamp>;
+  external_address: string | null;
+  /**
+   * The external record's name as the admin compared it side by side; no provider call until block B34 (DR-02).
+   */
+  external_name: string;
+  external_restaurant_id: string;
+  external_town: string | null;
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  proposed_by: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  verified_at: Timestamp | null;
+  verified_by: string | null;
+  version: Generated<number>;
+}
+
 export interface FloorTable {
   archived_at: Timestamp | null;
   attributes: Generated<string[]>;
@@ -527,6 +550,22 @@ export interface PlatformMembership {
   revoked_by: string | null;
   role_id: string;
   user_id: string;
+}
+
+export interface PosConnection {
+  created_at: Generated<Timestamp>;
+  created_by: string;
+  id: Generated<string>;
+  last_event_at: Timestamp | null;
+  location_id: string;
+  mode: string;
+  organisation_id: string;
+  provider: string;
+  removed_at: Timestamp | null;
+  removed_by: string | null;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
 }
 
 export interface PublicRequest {
@@ -960,6 +999,7 @@ export interface DB {
   combination_table: CombinationTable;
   consent_event: ConsentEvent;
   email_outbox: EmailOutbox;
+  external_restaurant_link: ExternalRestaurantLink;
   floor_table: FloorTable;
   guest: Guest;
   guest_location_data: GuestLocationData;
@@ -983,6 +1023,7 @@ export interface DB {
   pin_failure: PinFailure;
   platform_audit_event: PlatformAuditEvent;
   platform_membership: PlatformMembership;
+  pos_connection: PosConnection;
   public_request: PublicRequest;
   reservation: Reservation;
   reservation_manage_token: ReservationManageToken;

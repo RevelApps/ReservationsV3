@@ -1,7 +1,9 @@
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
 import { AdminLayout } from '../features/admin/AdminLayout';
+import { LinksPage } from '../features/admin/LinksPage';
 import { OrganisationsPage } from '../features/admin/OrganisationsPage';
+import { PosPage } from '../features/admin/PosPage';
 import { SupportAccessPage } from '../features/admin/SupportAccessPage';
 import { AssignPage } from '../features/assignments/AssignPage';
 import { FloorPage } from '../features/assignments/FloorPage';
@@ -25,7 +27,7 @@ import { StaffLayout } from './StaffLayout';
 
 /**
  * The staff app's routes (block B16; the reservations and waitlist screens of block B17; the work list and
- * floor overview of block B18; the settings screens of block B22a; the Guestit Admin console of block B27a). Public: sign-in, forgot and reset
+ * floor overview of block B18; the settings screens of block B22a; the Guestit Admin console of blocks B27a and B27b). Public: sign-in, forgot and reset
  * password, accept invitation, PIN switch. Everything else needs a session
  * (acceptance 1) and, under /l/:locationId, a membership at that location
  * (acceptance 4).
@@ -75,6 +77,8 @@ export const routes: RouteObject[] = [
         element: <AdminLayout />,
         children: [
           { index: true, element: <OrganisationsPage /> },
+          { path: 'links', element: <LinksPage /> },
+          { path: 'pos', element: <PosPage /> },
           { path: 'support', element: <SupportAccessPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
