@@ -15,7 +15,7 @@ steps in them are carried out by the product owner.
 | Branch | Role |
 |---|---|
 | `main` | merged, approved work; protected |
-| `feature/BXX-<short-name>` | exactly one build block (the parts of block B22 count as blocks of their own: `B22a`, `B22b`, `B22c`; register DR-72) |
+| `feature/BXX-<short-name>` | exactly one build block (the parts of blocks B22 and B27 count as blocks of their own: `B22a`, `B22b`, `B22c` (register DR-72); `B27a`, `B27b` (register DR-79 d)) |
 
 One block per branch and per pull request. Several people on one block may use
 `feature/BXX-<name>--<task>` branches that merge into the block branch, never
