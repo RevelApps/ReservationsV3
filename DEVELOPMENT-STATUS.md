@@ -49,6 +49,13 @@ remaining readiness prerequisite. See
 Shared control is MIGRATION_PENDING/PENDING_POWER_CONFIRMATION. Scope stays
 B02. Implementation ends 23 November 00:00; Monday 08 is read-only reporting.
 
+On 17 November before activation, CODEX corrected the existing desktop
+automation's one-hour wake offset. Its stored next start was
+read back as 22:00:36 Europe/Skopje; execution is not yet claimed. The local
+trial schedule and both runtime pins are unchanged. See the scheduler
+correction in [iMac preflight](collaboration/readiness/2026-11-17/CODEX_PREFLIGHT.md).
+Readiness still awaits the owner's laptop mains-power confirmation.
+
 The owner requested that Codex and Claude share instructions, feedback and
 code through GitHub across machines. The isolated setup branch
 `feature/B02-github-collaboration` starts from main `23c9d0b` (PR #28).
