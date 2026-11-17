@@ -1,0 +1,100 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useParams, useSearchParams } from 'react-router';
+import { ApiError } from '../../lib/api/client';
+import { LoadingState } from '../../ui/States';
+import { publicApi } from './api';
+import { BookingFlow, type FlowStart } from './BookingFlow';
+import { PublicShell } from './PublicShell';
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const REF = /^[a-z0-9_.-]{1,50}$/;
+
+/** The optional query of a booking link (ADR 0012): ?ref=google, ?date=YYYY-MM-DD, ?pax=4. */
+export function startFrom(search: URLSearchParams): FlowStart {
+  const pax = Number(search.get('pax'));
+  const date = search.get('date');
+  const ref = search.get('ref');
+  return {
+    pax: Number.isInteger(pax) && pax >= 1 && pax <= 1000 ? pax : 2,
+    date: date && DATE.test(date) ? date : null,
+    ref: ref && REF.test(ref) ? ref : undefined,
+  };
+}
+
+/**
+ * The public booking page of one location, /book/<slug> (block B37; RES-002,
+ * RES-014, HQ-007, CAP-009; decisions B7, B10, B17, T11). An unknown slug
+ * shows a neutral page and never another restaurant; a location closed for
+ * online booking shows a closed message and offers nothing to book.
+ */
+export function BookingPage() {
+  const { t } = useTranslation();
+  const { slug = '' } = useParams();
+  const [search] = useSearchParams();
+  const location = useQuery({
+    queryKey: ['pub', 'location', slug],
+    queryFn: () => publicApi.location(slug),
+    retry: false,
+  });
+  const name = location.data?.name;
+
+  useEffect(() => {
+    document.title = name ? t('pub.documentTitle', { name }) : t('app.documentTitle');
+  }, [t, name]);
+
+  if (location.isPending) {
+    return (
+      <PublicShell>
+        <LoadingState label={t('pub.loading')} />
+      </PublicShell>
+    );
+  }
+  if (location.isError) {
+    if (location.error instanceof ApiError && location.error.status === 404) return <PublicNotFound />;
+    return (
+      <PublicShell>
+        <div role="alert" className="pub-state">
+          <h1>{t('pub.loadFailed')}</h1>
+          <button type="button" className="pub-cta" onClick={() => void location.refetch()}>
+            {t('pub.retry')}
+          </button>
+        </div>
+      </PublicShell>
+    );
+  }
+  const loc = location.data;
+  if (loc.publicBooking === 'closed') {
+    return (
+      <PublicShell location={loc}>
+        <div className="pub-state">
+          <h1>{t('pub.closed.title')}</h1>
+          <p>{t('pub.closed.body', { name: loc.name })}</p>
+          {loc.phone ? <p>{t('pub.closed.phone', { phone: loc.phone })}</p> : null}
+        </div>
+      </PublicShell>
+    );
+  }
+  return (
+    <PublicShell location={loc}>
+      <BookingFlow slug={slug} location={loc} start={startFrom(search)} />
+    </PublicShell>
+  );
+}
+
+/** Unknown, archived or malformed slug, and any other path of the public entry (ADR 0012). */
+export function PublicNotFound() {
+  const { t } = useTranslation();
+  useEffect(() => {
+    document.title = t('pub.notFound.title');
+  }, [t]);
+  return (
+    <PublicShell>
+      <div className="pub-state">
+        <h1>{t('pub.notFound.title')}</h1>
+        <p>{t('pub.notFound.body')}</p>
+      </div>
+    </PublicShell>
+  );
+}

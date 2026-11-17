@@ -1,0 +1,358 @@
+import { CAPTCHA_HEADER, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { error, fakeApi, ok } from '../../test/harness';
+import { booked, day, hold, month, publicLocation, renderPublic, SLUG, slot, TODAY } from '../../test/public-kit';
+
+// Block B37: the public booking page /book/<slug> against a fake API shaped
+// like the block B15 contract (RES-002, RES-014, HQ-007, CAP-009; decisions
+// B7, B10, B17, T11). The end-to-end suite runs the same flows on the real api.
+
+const BOOK = `/public/book/${SLUG}`;
+const MONTH = `GET ${BOOK}/availability/month`;
+const DAY = `GET ${BOOK}/availability`;
+const HOLDS = `POST ${BOOK}/holds`;
+const RESERVE = `POST ${BOOK}/reservations`;
+
+function api(overrides: Record<string, Parameters<typeof fakeApi>[0][string]> = {}) {
+  return fakeApi({
+    [`GET ${BOOK}`]: () => ok(publicLocation()),
+    [MONTH]: () => ok(month(2)),
+    [DAY]: () => ok(day(TODAY, 2, [slot('18:30'), slot('19:00')])),
+    [HOLDS]: () => ({ status: 201, body: hold('19:00', 2) }),
+    [RESERVE]: () => ({ status: 201, body: booked('19:00', 2) }),
+    ...overrides,
+  });
+}
+
+/** A button once it can be used: "Kies een tijd" waits for the month's availability. */
+async function cta(name: RegExp | string) {
+  const button = await screen.findByRole('button', { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+}
+
+async function toDetails() {
+  fireEvent.click(await cta('Kies een tijd'));
+  fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+  await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+}
+
+function fillGuest(name = 'Sanne de Vries', email = 'sanne@example.nl') {
+  fireEvent.change(screen.getByLabelText('Naam'), { target: { value: name } });
+  fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: email } });
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+describe('the booking page', () => {
+  it('renders Dutch by default and English after switching; the page language follows', async () => {
+    api();
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByRole('heading', { name: 'Reserveer een tafel', level: 1 })).toBeVisible();
+    expect(screen.getByText('De Gouden Lepel')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Nederlands' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(await screen.findByRole('heading', { name: 'Book a table', level: 1 })).toBeVisible();
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('books end to end: a time takes a hold, confirming consumes it, the manage link is shown once', async () => {
+    const calls = api();
+    renderPublic(`/book/${SLUG}`);
+    // The first date with room is preselected; its status is part of the accessible name.
+    expect(await screen.findByRole('button', { name: /vrijdag 20 november 2026, beschikbaar/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await toDetails();
+    const holdCall = calls.calls.find((c) => c.key === HOLDS)!;
+    expect(holdCall.body).toEqual({ date: TODAY, time: '19:00', occurrence: null, partySize: 2 });
+    expect(holdCall.headers[IDEMPOTENCY_KEY_HEADER]).toMatch(/^[0-9a-f-]{36}$/);
+    // The hold's expiry on the location's wall clock (09:10 UTC = 10:10 in Amsterdam).
+    expect(screen.getByText(/We houden deze tijd tot 10:10 voor je vast/)).toBeVisible();
+
+    fillGuest();
+    fireEvent.click(screen.getByLabelText('Houd me op de hoogte van nieuws en aanbiedingen'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+
+    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+    const reserve = calls.calls.find((c) => c.key === RESERVE)!;
+    expect(reserve.body).toEqual({
+      holdId: hold('19:00', 2).id,
+      date: TODAY,
+      time: '19:00',
+      occurrence: null,
+      partySize: 2,
+      language: 'nl',
+      guest: { name: 'Sanne de Vries', email: 'sanne@example.nl', marketingConsent: true },
+    });
+    expect(screen.getByRole('link', { name: 'Reservering beheren' })).toHaveAttribute(
+      'href',
+      'https://reserve.example.test/manage/AbCdEfGhIjKlMnOpQrStUv',
+    );
+    // An ordinary booking never meets a captcha (decision B10).
+    expect(screen.queryByRole('heading', { name: 'Bevestig dat je geen robot bent' })).toBeNull();
+  });
+
+  it('a booking in English sends the language the guest used', async () => {
+    const calls = api();
+    renderPublic(`/book/${SLUG}`, 'en');
+    fireEvent.click(await cta('Choose a time'));
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Sam Smith' } });
+    fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'sam@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
+    expect(await screen.findByRole('heading', { name: 'Your table is booked' })).toBeVisible();
+    expect((calls.calls.find((c) => c.key === RESERVE)!.body as { language: string }).language).toBe('en');
+  });
+
+  it('a double click on confirm sends one booking (acceptance 2)', async () => {
+    let release: () => void = () => undefined;
+    const calls = api({
+      [RESERVE]: () =>
+        new Promise((resolve) => {
+          release = () => resolve({ status: 201, body: booked('19:00', 2) });
+        }),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fillGuest();
+    const confirm = screen.getByRole('button', { name: 'Reservering bevestigen' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    fireEvent.submit(confirm.closest('form')!);
+    release();
+    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    expect(calls.count(RESERVE)).toBe(1);
+  });
+
+  it('an expired hold tells the guest, books nothing and brings fresh times (acceptance 3)', async () => {
+    const calls = api({ [RESERVE]: () => error(409, 'HOLD_EXPIRED') });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'De gekozen tijd wordt niet meer voor je vastgehouden en er is niets geboekt.',
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('vrijdag 20 november 2026');
+    await waitFor(() => expect(calls.count(DAY)).toBe(2));
+    expect(screen.getByRole('button', { name: '18:30' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeNull();
+  });
+
+  it('a time taken meanwhile asks for another time', async () => {
+    api({ [HOLDS]: () => error(409, 'CAPACITY_CHANGED') });
+    renderPublic(`/book/${SLUG}`);
+    fireEvent.click(await cta('Kies een tijd'));
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die tijd is net bezet. Kies een andere tijd.');
+  });
+
+  it('a party above the online maximum sends a request without a hold (acceptance 4)', async () => {
+    const calls = api({
+      [MONTH]: () => ok(month(10, { route: 'request' })),
+      [DAY]: () => ok(day(TODAY, 10, [slot('19:00', { route: 'request' })], 'request')),
+      [RESERVE]: () => ({ status: 201, body: booked('19:00', 10, 'request') }),
+    });
+    renderPublic(`/book/${SLUG}?pax=10`);
+    expect(await screen.findByText(/Groepen van meer dan 8 gasten doen een aanvraag/)).toBeVisible();
+    fireEvent.click(await cta('Kies een tijd'));
+    fireEvent.click(await screen.findByRole('button', { name: /19:00/ }));
+    expect(await screen.findByText(/Je boeking gaat als aanvraag naar het restaurant/)).toBeVisible();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Aanvraag versturen' }));
+    expect(await screen.findByRole('heading', { name: 'Je aanvraag is binnen' })).toBeVisible();
+    expect(calls.count(HOLDS)).toBe(0);
+    expect((calls.calls.find((c) => c.key === RESERVE)!.body as { holdId: unknown }).holdId).toBeNull();
+  });
+
+  it('a party too large for online booking, with requests off, is referred to the restaurant', async () => {
+    api({
+      [`GET ${BOOK}`]: () => ok(publicLocation({ groupRequestsEnabled: false })),
+      [MONTH]: () => ok(month(8, { route: 'too-large' })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    expect(
+      await screen.findByText('Voor groepen van meer dan 8 gasten bel je het restaurant: 030 123 4567.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+  });
+
+  it('on a full date the group’s other locations and the next free date appear; no unified search (acceptance 5)', async () => {
+    api({ [MONTH]: () => ok(month(2, { full: ['2026-11-21'] })) });
+    renderPublic(`/book/${SLUG}?date=2026-11-21`);
+    const note = await screen.findByText(/Op zaterdag 21 november 2026 is er online niets vrij voor 2 gasten/);
+    const box = note.closest('.pub-note') as HTMLElement;
+    expect(within(box).getByRole('link', { name: /De Gouden Lepel Amersfoort/ })).toHaveAttribute(
+      'href',
+      '/book/de-gouden-lepel-amersfoort?date=2026-11-21&pax=2',
+    );
+    expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeDisabled();
+    fireEvent.click(within(box).getByRole('button', { name: 'zondag 22 november 2026' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeEnabled());
+  });
+
+  it('a closed or past date cannot be chosen; arrow keys move between dates', async () => {
+    api({ [MONTH]: () => ok(month(2, { closed: ['2026-11-23'] })) });
+    renderPublic(`/book/${SLUG}`);
+    const closed = await screen.findByRole('button', { name: /maandag 23 november 2026, gesloten/ });
+    expect(closed).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(closed);
+    expect(closed).toHaveAttribute('aria-pressed', 'false');
+    const friday = screen.getByRole('button', { name: /vrijdag 20 november 2026/ });
+    expect(friday).toHaveAttribute('tabindex', '0');
+    friday.focus();
+    fireEvent.keyDown(friday, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: /zaterdag 21 november 2026/ })).toHaveFocus();
+  });
+
+  it('an ordinary booking that the server challenges completes after the captcha is solved (acceptance 7)', async () => {
+    let first = true;
+    const calls = api({
+      [RESERVE]: () => {
+        if (first) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findByRole('heading', { name: 'Bevestig dat je geen robot bent' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Ik ben geen robot' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    const tries = calls.calls.filter((c) => c.key === RESERVE);
+    expect(tries).toHaveLength(2);
+    expect(tries[0]!.headers[CAPTCHA_HEADER]).toBeUndefined();
+    expect(tries[1]!.headers[CAPTCHA_HEADER]).toBe('captcha-test-pass');
+  });
+
+  it('a challenge on taking a hold works the same way', async () => {
+    let first = true;
+    const calls = api({
+      [HOLDS]: () => {
+        if (first) {
+          first = false;
+          return error(403, 'CAPTCHA_REQUIRED');
+        }
+        return { status: 201, body: hold('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    fireEvent.click(await cta('Kies een tijd'));
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
+    expect(await screen.findByRole('heading', { name: 'Bijna klaar' })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.headers[CAPTCHA_HEADER]).toBe('captcha-test-pass');
+  });
+
+  it('without a configured captcha provider a challenge refers the guest to the restaurant', async () => {
+    api({
+      [`GET ${BOOK}`]: () => ok(publicLocation({ captcha: { provider: 'unconfigured' } })),
+      [RESERVE]: () => error(403, 'CAPTCHA_REQUIRED'),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(
+      await screen.findByText('We kunnen dit nu niet online bevestigen. Bel het restaurant: 030 123 4567.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Ik ben geen robot' })).toBeNull();
+  });
+
+  it('checks the guest details before booking; the widget decides the requested fields', async () => {
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ widget: { ...publicLocation().widget, askPhone: true, askOccasion: false } })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    expect(screen.queryByLabelText('Gelegenheid (optioneel)')).toBeNull();
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'geen-adres' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findByText('Vul een geldig e-mailadres in.')).toBeVisible();
+    expect(screen.getAllByText('Vul dit in.')).toHaveLength(2); // name and the required phone
+    expect(screen.getByLabelText('Naam')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls.count(RESERVE)).toBe(0);
+  });
+
+  it('a duplicate booking is explained; the marketing source of the link is passed on', async () => {
+    const calls = api({ [RESERVE]: () => error(409, 'DUPLICATE_RESERVATION') });
+    renderPublic(`/book/${SLUG}?ref=google`);
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Je hebt al een reservering op dit tijdstip.');
+    expect((calls.calls.find((c) => c.key === RESERVE)!.body as { ref: string }).ref).toBe('google');
+  });
+
+  it('lists the offers of exactly the chosen date, time and party (SET-004) and shows a deposit, never charged', async () => {
+    const offer = (id: string, name: string, extra: Record<string, unknown>) => ({
+      id,
+      name,
+      description: '',
+      weekdays: [],
+      fromTime: null,
+      toTime: null,
+      minParty: 1,
+      maxParty: null,
+      validFrom: null,
+      validTo: null,
+      ...extra,
+    });
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            deposit: { fromParty: 2, perGuest: '12.5', currency: 'EUR' },
+            offers: [
+              offer('0192f0a0-0000-7000-8000-000000000a01', 'Vrijdagmenu', { weekdays: [5] }),
+              offer('0192f0a0-0000-7000-8000-000000000a02', 'Lunch', { fromTime: '12:00', toTime: '15:00' }),
+            ],
+          }),
+        ),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    expect(screen.getByRole('radio', { name: 'Vrijdagmenu' })).toBeVisible();
+    expect(screen.queryByRole('radio', { name: 'Lunch' })).toBeNull();
+    expect(screen.getByText(/aanbetaling van € 12,50 per gast. Online betaal je niets./)).toBeVisible();
+    fireEvent.click(screen.getByRole('radio', { name: 'Vrijdagmenu' }));
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' });
+    expect((calls.calls.find((c) => c.key === RESERVE)!.body as { offerId: string }).offerId).toBe(
+      '0192f0a0-0000-7000-8000-000000000a01',
+    );
+  });
+
+  it('a location closed for online booking shows a closed message and offers no booking (acceptance 9)', async () => {
+    const calls = api({ [`GET ${BOOK}`]: () => ok(publicLocation({ publicBooking: 'closed' })) });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByRole('heading', { name: 'Online reserveren is gesloten' })).toBeVisible();
+    expect(screen.getByText('Je kunt het restaurant bellen: 030 123 4567.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+    expect(calls.count(MONTH)).toBe(0);
+  });
+
+  it('an unknown slug shows a neutral page, never another restaurant', async () => {
+    api({ [`GET ${BOOK}`]: () => error(404, 'NOT_FOUND') });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByRole('heading', { name: 'Deze reserveringspagina bestaat niet' })).toBeVisible();
+    expect(screen.queryByText('De Gouden Lepel')).toBeNull();
+  });
+
+  it('any other path of the public entry is the same neutral page', async () => {
+    api();
+    renderPublic('/elders');
+    expect(await screen.findByRole('heading', { name: 'Deze reserveringspagina bestaat niet' })).toBeVisible();
+  });
+});

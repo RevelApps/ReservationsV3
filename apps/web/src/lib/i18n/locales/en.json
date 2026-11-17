@@ -204,8 +204,6 @@
     }
   },
   "placeholder": {
-    "publicTitle": "Book online",
-    "publicBody": "The restaurant's booking page will be here.",
     "orgTitle": "Head office",
     "orgBody": "The overview across your locations comes in a later version.",
     "adminTitle": "Guestit Admin",
@@ -1352,6 +1350,160 @@
       "shown": "Suggest {{name}}",
       "single": "Your organisation has only one location.",
       "publicNote": "The public booking page shows the suggestions from the new booking page (block B37)."
+    }
+  },
+  "pub": {
+    "documentTitle": "Book a table · {{name}}",
+    "loading": "Loading the booking page…",
+    "loadFailed": "The booking page could not be loaded.",
+    "retry": "Try again",
+    "notFound": {
+      "title": "This booking page does not exist",
+      "body": "Check the link you used, or contact the restaurant."
+    },
+    "closed": {
+      "title": "Online booking is closed",
+      "body": "{{name}} does not take online bookings at the moment.",
+      "phone": "You can call the restaurant: {{phone}}."
+    },
+    "stepOf": "Step {{step}} of {{total}}",
+    "party": {
+      "title": "Book a table",
+      "intro": "We look forward to welcoming you.",
+      "label": "Number of guests",
+      "less": "One guest fewer",
+      "more": "One guest more",
+      "guests_one": "{{count}} guest",
+      "guests_other": "{{count}} guests",
+      "request": "Groups of more than {{max}} guests send a request; the restaurant confirms it once it has planned the room.",
+      "tooLarge": "For groups of more than {{max}} guests, please contact the restaurant.",
+      "tooLargePhone": "For groups of more than {{max}} guests, please call the restaurant: {{phone}}."
+    },
+    "calendar": {
+      "label": "Date",
+      "previous": "Previous month",
+      "next": "Next month",
+      "legendFull": "nothing free for this group",
+      "legendOff": "closed or outside the booking period",
+      "day": {
+        "bookable": "available",
+        "full": "nothing free for this group",
+        "closed": "closed",
+        "outside": "outside the booking period"
+      }
+    },
+    "date": {
+      "full": "Nothing is free online on {{date}} for {{guests}}.",
+      "next": "First available date:",
+      "noneThisMonth": "Nothing is free online this month for {{guests}}.",
+      "nextMonth": "Look at next month",
+      "choose": "Choose a time"
+    },
+    "siblings": {
+      "title": "Our other locations",
+      "intro": "These restaurants of the group may still have room:"
+    },
+    "time": {
+      "label": "Available times",
+      "none": "Nothing is free any more on this date for {{guests}}.",
+      "stay": "Table reserved for {{minutes}} minutes",
+      "shortened": "At {{time}} the table can be yours for {{minutes}} minutes, until {{until}}.",
+      "request": "request",
+      "back": "Other date",
+      "holding": "Holding the table…"
+    },
+    "offers": {
+      "label": "Offers that apply",
+      "none": "No offer"
+    },
+    "notice": {
+      "expired": "The time you chose is no longer held for you, and nothing was booked. Please choose a time again.",
+      "taken": "That time has just been taken. Please choose another time.",
+      "failed": "Something went wrong. Please try again."
+    },
+    "details": {
+      "title": "Almost done",
+      "summary": "{{date}} at {{time}} · {{guests}}",
+      "heldUntil": "We hold this time for you until {{time}}.",
+      "request": "Your booking is sent as a request; the restaurant confirms it later.",
+      "name": "Name",
+      "email": "Email address",
+      "phone": "Mobile number",
+      "occasion": "Occasion (optional)",
+      "note": "Allergy or preference (optional)",
+      "marketing": "Keep me informed about news and offers",
+      "cancelPolicy": "Free cancellation up to {{hours}} hours before arrival.",
+      "deposit": "For groups of {{from}} or more guests the restaurant asks a deposit of {{amount}} per guest. Nothing is paid online.",
+      "confirm": "Confirm reservation",
+      "sendRequest": "Send request",
+      "busy": "Busy…",
+      "back": "Other time",
+      "required": "Please fill this in.",
+      "invalidEmail": "Enter a valid email address.",
+      "invalidPhone": "Enter a valid phone number.",
+      "fixFields": "Please check the fields marked.",
+      "errors": {
+        "DUPLICATE_RESERVATION": "You already have a reservation at this time.",
+        "RATE_LIMITED": "Too many attempts. Please try again later.",
+        "NETWORK": "No connection. Check your internet connection and try again.",
+        "failed": "The booking could not be completed. Please try again."
+      }
+    },
+    "captcha": {
+      "title": "Please confirm you are not a robot",
+      "body": "We received many bookings from your connection. Confirm to continue.",
+      "test": "I am not a robot",
+      "unconfigured": "We cannot confirm this online at the moment. Please contact the restaurant.",
+      "unconfiguredPhone": "We cannot confirm this online at the moment. Please call the restaurant: {{phone}}.",
+      "back": "Back"
+    },
+    "done": {
+      "booked": "Your table is booked",
+      "request": "Your request has been received",
+      "bookedBody": "You will receive a confirmation by email.",
+      "requestBody": "The restaurant contacts you as soon as it can confirm.",
+      "when": "When",
+      "guests": "Party",
+      "stay": "Table reserved",
+      "stayValue": "{{minutes}} minutes, until {{until}}",
+      "manage": "Manage your reservation",
+      "manageHint": "Keep this link: with it you can view or cancel your reservation.",
+      "again": "Book another table"
+    },
+    "manage": {
+      "title": "Your reservation",
+      "loading": "Loading your reservation…",
+      "invalid": {
+        "title": "This link does not work",
+        "body": "Check the link in your confirmation email."
+      },
+      "expired": {
+        "title": "This link has expired",
+        "body": "The reservation has passed, so the link no longer works."
+      },
+      "name": "Name",
+      "when": "When",
+      "guests": "Party",
+      "where": "Restaurant",
+      "statusLabel": "Status",
+      "status": {
+        "confirmed": "Confirmed",
+        "request": "Request, still to be confirmed",
+        "cancelled": "Cancelled",
+        "no_show": "Not shown"
+      },
+      "cancelUntil": "Free cancellation until {{when}}.",
+      "cancel": "Cancel reservation",
+      "confirmCancel": "Do you want to cancel this reservation?",
+      "yesCancel": "Yes, cancel",
+      "keep": "No, keep it",
+      "cancelled": "Your reservation has been cancelled. The table is free again for other guests.",
+      "alreadyCancelled": "This reservation has been cancelled.",
+      "windowClosed": "Free cancellation online was possible until {{when}}.",
+      "notCancellable": "This reservation can no longer be cancelled online.",
+      "contact": "Please contact the restaurant.",
+      "contactPhone": "Please contact the restaurant: {{phone}}.",
+      "failed": "Cancelling did not work. Please try again."
     }
   }
 }

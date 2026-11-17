@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isoWeekday, offerCurrent, offerRefusal, type OfferRule } from './offer-rules';
+import { isoWeekday, offerCurrent, offerRefusal, type OfferRule } from './offer-rules.ts';
 
 // Block B22a (SET-004): when an offer applies, translated from the prototype's t_aanbod cases.
 

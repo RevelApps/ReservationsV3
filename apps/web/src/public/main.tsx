@@ -3,16 +3,23 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { createBrowserRouter, RouterProvider } from 'react-router';
-import { PlaceholderPage } from '../features/placeholder/PlaceholderPage';
 import { ConsoleErrorReporter, installGlobalErrorHandlers } from '../lib/observability';
 import { createI18n, localeFromBrowser } from '../lib/i18n';
+import { uiLocale } from '../lib/session/browser-memory';
+import { publicRoutes } from './routes';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/public.css';
 
-// Public booking entry point (reserve.guestit.com/book/<slug>, decision B17).
-// Must never import from src/staff. The booking flow arrives in block B37.
-const router = createBrowserRouter([{ path: '*', element: <PlaceholderPage /> }]);
+// Public booking entry point (reserve.guestit.com, decision B17; register
+// DR-30; ADR 0012): /book/<slug> and /manage/<token>. It must never import
+// from src/staff, src/app or the staff features (src/public/boundary.test.ts).
+const router = createBrowserRouter(publicRoutes);
 installGlobalErrorHandlers(new ConsoleErrorReporter('public'));
-const queryClient = new QueryClient();
-const i18n = createI18n(localeFromBrowser(navigator.languages));
+// Availability is indicative and changes by the minute: no long caching, no retries of writes.
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } });
+// The language chosen in this browser, else the browser's language (decision B7).
+const i18n = createI18n(uiLocale.get() ?? localeFromBrowser(navigator.languages));
 
 const root = document.getElementById('root');
 if (!root) throw new Error('#root missing');

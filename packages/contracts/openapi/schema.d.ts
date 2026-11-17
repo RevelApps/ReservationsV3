@@ -3733,6 +3733,12 @@ export interface components {
                 publicSlug: string;
                 town: string;
             }[];
+            /** @enum {string} */
+            publicBooking: "open" | "closed";
+            captcha: {
+                /** @enum {string} */
+                provider: "unconfigured" | "test";
+            };
         };
         PublicHoldRequest: {
             /** Format: date */
@@ -3814,6 +3820,7 @@ export interface components {
                 name: string;
                 town: string;
                 phone: string | null;
+                timeZone: string;
             };
             /** Format: date-time */
             cancelUntil: string;

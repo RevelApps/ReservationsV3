@@ -1,0 +1,110 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { error, fakeApi, ok } from '../../test/harness';
+import { manageView, renderPublic } from '../../test/public-kit';
+
+// Block B37: the guest's manage page /manage/<token> (RES-013; register DR-67 b).
+// The server decides whether a free cancellation is still possible.
+
+const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv';
+const VIEW = `GET /manage/${TOKEN}`;
+const CANCEL = `POST /manage/${TOKEN}/cancel`;
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+describe('the manage page', () => {
+  it('shows the reservation and cancels it before the deadline; a double click is one cancellation (acceptance 6)', async () => {
+    let release: () => void = () => undefined;
+    const calls = fakeApi({
+      [VIEW]: () => ok(manageView()),
+      [CANCEL]: () =>
+        new Promise((resolve) => {
+          release = () => resolve(ok(manageView({ canCancel: false }, { bookingStatus: 'cancelled' })));
+        }),
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Je reservering', level: 1 })).toBeVisible();
+    expect(screen.getByText('Sanne de Vries')).toBeVisible();
+    expect(screen.getByText('woensdag 25 november 2026 · 19:00')).toBeVisible();
+    // cancelUntil on the location's wall clock: 18:00 UTC = 19:00 in Amsterdam.
+    expect(screen.getByText(/Gratis annuleren kan tot 24 nov 2026, 19:00/)).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering annuleren' }));
+    const yes = await screen.findByRole('button', { name: 'Ja, annuleren' });
+    expect(yes).toHaveFocus();
+    fireEvent.click(yes);
+    fireEvent.click(yes);
+    release();
+    expect(
+      await screen.findByText('Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.'),
+    ).toBeVisible();
+    expect(screen.getByText('Geannuleerd')).toBeVisible();
+    expect(calls.count(CANCEL)).toBe(1);
+  });
+
+  it('keeping the reservation changes nothing', async () => {
+    const calls = fakeApi({ [VIEW]: () => ok(manageView()) });
+    renderPublic(`/manage/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nee, behouden' }));
+    expect(screen.getByRole('button', { name: 'Reservering annuleren' })).toBeVisible();
+    expect(calls.count(CANCEL)).toBe(0);
+  });
+
+  it('after the deadline it shows the restaurant’s contact details instead of a cancel button', async () => {
+    fakeApi({ [VIEW]: () => ok(manageView({ canCancel: false })) });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(
+      await screen.findByText(
+        'Gratis online annuleren kon tot 24 nov 2026, 19:00. Neem contact op met het restaurant: 030 123 4567.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Reservering annuleren' })).toBeNull();
+  });
+
+  it('the deadline passing while the page is open: the fresh state replaces the button', async () => {
+    let cancelled = false;
+    fakeApi({
+      [VIEW]: () => ok(manageView(cancelled ? { canCancel: false } : {})),
+      [CANCEL]: () => {
+        cancelled = true;
+        return error(409, 'CANCEL_WINDOW_CLOSED');
+      },
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reservering annuleren' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, annuleren' }));
+    expect(await screen.findByText(/Gratis online annuleren kon tot/)).toBeVisible();
+  });
+
+  it('a no-show or a guest who arrived cannot cancel online', async () => {
+    fakeApi({ [VIEW]: () => ok(manageView({ canCancel: false }, { bookingStatus: 'no_show' })) });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByText(/Deze reservering kan niet meer online worden geannuleerd/)).toBeVisible();
+    expect(screen.getByText('Niet verschenen')).toBeVisible();
+  });
+
+  it('an unknown link and an expired link are explained', async () => {
+    fakeApi({ [VIEW]: () => error(404, 'NOT_FOUND') });
+    const first = renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Deze link werkt niet' })).toBeVisible();
+    first.unmount();
+    fakeApi({
+      [VIEW]: () => ({
+        status: 410,
+        body: { error: { type: 'not_found', code: 'MANAGE_LINK_EXPIRED', message: 'x' } },
+      }),
+    });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Deze link is verlopen' })).toBeVisible();
+  });
+
+  it('opens in the language of the booking unless this browser chose one', async () => {
+    fakeApi({ [VIEW]: () => ok(manageView({}, { language: 'en' })) });
+    renderPublic(`/manage/${TOKEN}`);
+    expect(await screen.findByRole('heading', { name: 'Your reservation', level: 1 })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Cancel reservation' })).toBeVisible();
+  });
+});

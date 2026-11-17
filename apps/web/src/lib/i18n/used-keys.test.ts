@@ -120,6 +120,12 @@ const DYNAMIC = [
   ...['provider_rejected', 'provider_unavailable', 'provider_not_configured'].map((k) => `notify.error.${k}`),
   // block B22c: the HQ area (register DR-75)
   ...['LOCATION_SLUG_TAKEN', 'PUBLIC_SLUG_TAKEN', 'STALE_VERSION'].map((k) => `hq.locations.errors.${k}`),
+  // block B37: the public booking and manage pages
+  ...['bookable', 'full', 'closed', 'outside'].map((k) => `pub.calendar.day.${k}`),
+  ...['expired', 'taken', 'failed'].map((k) => `pub.notice.${k}`),
+  ...['DUPLICATE_RESERVATION', 'RATE_LIMITED'].map((k) => `pub.details.errors.${k}`),
+  ...['confirmed', 'request', 'cancelled', 'no_show'].map((k) => `pub.manage.status.${k}`),
+  ...['invalid', 'expired'].flatMap((k) => [`pub.manage.${k}.title`, `pub.manage.${k}.body`]),
 ];
 
 function sources(dir: string): string[] {

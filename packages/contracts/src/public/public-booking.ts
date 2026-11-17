@@ -30,6 +30,28 @@ export const PublicSlug = z
   .min(3)
   .max(63);
 
+/**
+ * Whether guests can book this location online (block B37; register DR-77).
+ * `closed`: the page shows a closed message and offers no booking. Block B37
+ * always answers `open`; block B28 answers `closed` for a location whose trial
+ * ended (ONB-008).
+ */
+export const PublicBookingState = z.enum(['open', 'closed']);
+export type PublicBookingState = z.infer<typeof PublicBookingState>;
+
+/**
+ * The captcha the page shows when the server answers 403 CAPTCHA_REQUIRED
+ * (decision B10; register DR-67 a, DR-77). No provider is chosen yet:
+ * `unconfigured` means a challenge cannot be solved online (the page refers the
+ * guest to the restaurant); `test` is the test double of the end-to-end tests
+ * and local development, never allowed in production. The chosen provider adds
+ * its own value and public site key here.
+ */
+export const CaptchaProvider = z.enum(['unconfigured', 'test']);
+/** The answer the `test` provider's challenge produces and its verifier accepts. */
+export const TEST_CAPTCHA_TOKEN = 'captcha-test-pass';
+export type CaptchaProvider = z.infer<typeof CaptchaProvider>;
+
 export const PublicLocation = z.object({
   name: z.string(),
   town: z.string(),
@@ -81,6 +103,10 @@ export const PublicLocation = z.object({
    * them when a date is full (block B37).
    */
   siblings: z.array(PublicSibling),
+  /** Block B37: open or closed for online booking (see PublicBookingState). */
+  publicBooking: PublicBookingState,
+  /** Block B37: the captcha the page shows when one is asked (see CaptchaProvider). */
+  captcha: z.object({ provider: CaptchaProvider }),
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
 
@@ -171,7 +197,8 @@ export const ManageView = z.object({
     language: ReservationLanguage,
     guestName: z.string().nullable(),
   }),
-  location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable() }),
+  /** `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock. */
+  location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable(), timeZone: z.string() }),
   /** The last instant a free cancellation is possible (inclusive). */
   cancelUntil: Instant,
   canCancel: z.boolean(),

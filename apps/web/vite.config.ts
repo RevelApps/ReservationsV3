@@ -13,10 +13,10 @@ const apiProxy: Record<string, ProxyOptions> = {
   },
 };
 
-/** Serves book.html for /book/* in dev and preview, like the production web server (decision DR-30). */
+/** Serves book.html for /book/* and /manage/* in dev and preview, like the production web server (DR-30; ADR 0012). */
 function publicEntry(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    if (req.url && /^\/book(\/|$)/.test(req.url) && !req.url.includes('.')) req.url = '/book.html';
+    if (req.url && /^\/(book|manage)(\/|$)/.test(req.url) && !req.url.includes('.')) req.url = '/book.html';
     next();
   };
   return {
@@ -27,8 +27,8 @@ function publicEntry(): Plugin {
 }
 
 // Two entry points in one app (decision DR-30): the staff app (workspace, HQ,
-// Guestit Admin) and the public booking pages (reserve.guestit.com/book/<slug>,
-// block B37). They share ui/, lib/ and the locale files; the public bundle
+// Guestit Admin) and the public booking pages (reserve.guestit.com/book/<slug>
+// and /manage/<token>, block B37). They share ui/, lib/ and the locale files; the public bundle
 // never imports staff code.
 export default defineConfig({
   plugins: [react(), publicEntry()],

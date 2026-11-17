@@ -10424,6 +10424,29 @@
               ],
               "additionalProperties": false
             }
+          },
+          "publicBooking": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "captcha": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "unconfigured",
+                  "test"
+                ]
+              }
+            },
+            "required": [
+              "provider"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -10441,7 +10464,9 @@
           "widget",
           "deposit",
           "offers",
-          "siblings"
+          "siblings",
+          "publicBooking",
+          "captcha"
         ],
         "additionalProperties": false
       },
@@ -10811,12 +10836,16 @@
                   "string",
                   "null"
                 ]
+              },
+              "timeZone": {
+                "type": "string"
               }
             },
             "required": [
               "name",
               "town",
-              "phone"
+              "phone",
+              "timeZone"
             ],
             "additionalProperties": false
           },

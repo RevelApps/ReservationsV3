@@ -1,7 +1,7 @@
 import type { Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
-import { type OfferBooking, offerCurrent, offerRefusal, type OfferRule } from './offer-rules';
+import { type OfferBooking, offerCurrent, offerRefusal, type OfferRule } from '@guestit/contracts';
 
 /**
  * Offers as one location sees them (block B22a; SET-004; DR-73 c and

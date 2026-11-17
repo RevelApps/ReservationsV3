@@ -1,0 +1,294 @@
+import {
+  type AvailabilitySlot,
+  type Locale,
+  offerRefusal,
+  type PublicHold,
+  type PublicLocation,
+} from '@guestit/contracts';
+import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ApiError, NetworkError } from '../../lib/api/client';
+import { useSubmitKey } from '../../lib/api/submit-key';
+import { formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
+import { TextField } from '../../ui/Field';
+
+export interface GuestDetails {
+  guest: { name: string; email: string; phone?: string; marketingConsent?: boolean };
+  occasion?: string;
+  note?: string;
+  offerId?: string;
+}
+
+interface Props {
+  location: PublicLocation;
+  date: string;
+  pax: number;
+  slot: AvailabilitySlot;
+  /** The live hold of a table booking; null for a request (RES-014). */
+  hold: PublicHold | null;
+  /** Books; throws the API's error. */
+  submit: (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => Promise<void>;
+  requestCaptcha: (retry: (token: string) => void) => void;
+  onExpired: () => void;
+  onTaken: () => void;
+  onBack: () => void;
+}
+
+type Field = 'name' | 'email' | 'phone' | 'occasion' | 'note';
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FIELD_OF: Record<string, Field> = {
+  'guest.name': 'name',
+  'guest.email': 'email',
+  'guest.phone': 'phone',
+  occasion: 'occasion',
+  note: 'note',
+};
+
+/**
+ * The guest's details and the confirm button (block B37; SET-003 applied: the
+ * widget decides which fields are asked; SET-004 offers; SET-007 deposit shown,
+ * never charged). One Idempotency-Key per submit and one submit at a time, so
+ * a double click books once (acceptance 2).
+ */
+export function DetailsForm({
+  location,
+  date,
+  pax,
+  slot,
+  hold,
+  submit,
+  requestCaptcha,
+  onExpired,
+  onTaken,
+  onBack,
+}: Props) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const widget = location.widget;
+  const key = useSubmitKey();
+  const [values, setValues] = useState({ name: '', email: '', phone: '', occasion: '', note: '' });
+  const [marketing, setMarketing] = useState(false);
+  const [offerId, setOfferId] = useState('');
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const request = slot.route === 'request';
+
+  // The offers of exactly this date, time and party: the one rule the server also checks (SET-004).
+  const offers = widget.showOffers
+    ? location.offers.filter(
+        (offer) =>
+          offerRefusal(
+            { ...offer, active: true, online: true, archived: false },
+            { date, time: slot.time, partySize: pax, channel: 'online' },
+          ) === null,
+      )
+    : [];
+  const deposit = location.deposit && pax >= location.deposit.fromParty ? location.deposit : null;
+  const until = formatTime(
+    new Date(new Date(slot.startAt).getTime() + slot.durationMinutes * 60_000),
+    locale,
+    location.timeZone,
+  );
+
+  const set = (field: Field) => (event: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, [field]: event.target.value }));
+
+  const validate = (): Partial<Record<Field, string>> => {
+    const found: Partial<Record<Field, string>> = {};
+    if (!values.name.trim()) found.name = t('pub.details.required');
+    if (!values.email.trim()) found.email = t('pub.details.required');
+    else if (!EMAIL.test(values.email.trim())) found.email = t('pub.details.invalidEmail');
+    const phone = values.phone.trim();
+    if (widget.askPhone && !phone) found.phone = t('pub.details.required');
+    else if (phone && (phone.length < 6 || phone.length > 32)) found.phone = t('pub.details.invalidPhone');
+    return found;
+  };
+
+  const details = (): GuestDetails => ({
+    guest: {
+      name: values.name.trim(),
+      email: values.email.trim(),
+      ...(widget.askPhone && values.phone.trim() ? { phone: values.phone.trim() } : {}),
+      ...(widget.askMarketing ? { marketingConsent: marketing } : {}),
+    },
+    ...(widget.askOccasion && values.occasion.trim() ? { occasion: values.occasion.trim() } : {}),
+    ...(widget.askNote && values.note.trim() ? { note: values.note.trim() } : {}),
+    ...(offerId ? { offerId } : {}),
+  });
+
+  const book = (captchaToken?: string) =>
+    key.once(async () => {
+      setBusy(true);
+      setFormError(null);
+      try {
+        await submit(details(), key.current(), captchaToken);
+      } catch (error) {
+        if (!(error instanceof NetworkError)) key.renew();
+        handle(error);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+  const handle = (error: unknown) => {
+    if (error instanceof NetworkError) return setFormError(t('pub.details.errors.NETWORK'));
+    if (!(error instanceof ApiError)) return setFormError(t('pub.details.errors.failed'));
+    if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token));
+    if (error.code === 'HOLD_EXPIRED') return onExpired();
+    if (error.code === 'CAPACITY_CHANGED' || error.fieldCodes()['partySize'] || error.fieldCodes()['time']) {
+      return onTaken();
+    }
+    if (error.code === 'DUPLICATE_RESERVATION' || error.code === 'RATE_LIMITED') {
+      return setFormError(t(`pub.details.errors.${error.code}`));
+    }
+    if (error.status === 422) {
+      const byField: Partial<Record<Field, string>> = {};
+      for (const detail of error.details) {
+        const field = FIELD_OF[detail.field];
+        if (field) byField[field] = detail.code === 'required' ? t('pub.details.required') : t('pub.details.fixFields');
+      }
+      if (Object.keys(byField).length) {
+        setErrors(byField);
+        return setFormError(t('pub.details.fixFields'));
+      }
+    }
+    setFormError(t('pub.details.errors.failed'));
+  };
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length) {
+      setFormError(t('pub.details.fixFields'));
+      return;
+    }
+    book();
+  };
+
+  return (
+    <form className="pub-form" noValidate onSubmit={onSubmit}>
+      <p className="pub-intro">
+        {t('pub.details.summary', {
+          date: formatBusinessDate(date, locale),
+          time: slot.time,
+          guests: t('pub.party.guests', { count: pax }),
+        })}
+      </p>
+      {request ? (
+        <p className="pub-note">{t('pub.details.request')}</p>
+      ) : (
+        <p className="pub-note">
+          {slot.shortened
+            ? t('pub.time.shortened', { time: slot.time, minutes: slot.durationMinutes, until })
+            : t('pub.time.stay', { minutes: slot.durationMinutes })}
+          {hold ? (
+            <>
+              <br />
+              {t('pub.details.heldUntil', { time: formatTime(hold.expiresAt, locale, location.timeZone) })}
+            </>
+          ) : null}
+        </p>
+      )}
+
+      <TextField
+        label={t('pub.details.name')}
+        autoComplete="name"
+        required
+        maxLength={200}
+        value={values.name}
+        onChange={set('name')}
+        errors={errors.name ? [errors.name] : []}
+      />
+      <TextField
+        label={t('pub.details.email')}
+        type="email"
+        autoComplete="email"
+        required
+        maxLength={254}
+        value={values.email}
+        onChange={set('email')}
+        errors={errors.email ? [errors.email] : []}
+      />
+      {widget.askPhone ? (
+        <TextField
+          label={t('pub.details.phone')}
+          type="tel"
+          autoComplete="tel"
+          required
+          maxLength={32}
+          value={values.phone}
+          onChange={set('phone')}
+          errors={errors.phone ? [errors.phone] : []}
+        />
+      ) : null}
+      {widget.askOccasion ? (
+        <TextField
+          label={t('pub.details.occasion')}
+          maxLength={200}
+          value={values.occasion}
+          onChange={set('occasion')}
+          errors={errors.occasion ? [errors.occasion] : []}
+        />
+      ) : null}
+      {widget.askNote ? (
+        <TextField
+          label={t('pub.details.note')}
+          maxLength={1000}
+          value={values.note}
+          onChange={set('note')}
+          errors={errors.note ? [errors.note] : []}
+        />
+      ) : null}
+
+      {offers.length ? (
+        <fieldset className="pub-fieldset">
+          <legend>{t('pub.offers.label')}</legend>
+          <label className="pub-radio">
+            <input type="radio" name="offer" checked={offerId === ''} onChange={() => setOfferId('')} />
+            {t('pub.offers.none')}
+          </label>
+          {offers.map((offer) => (
+            <label key={offer.id} className="pub-radio">
+              <input type="radio" name="offer" checked={offerId === offer.id} onChange={() => setOfferId(offer.id)} />
+              <span>
+                {offer.name}
+                {offer.description ? <small className="pub-hint">{offer.description}</small> : null}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+
+      {widget.askMarketing ? (
+        <label className="pub-check">
+          <input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} />
+          {t('pub.details.marketing')}
+        </label>
+      ) : null}
+
+      {deposit ? (
+        <p className="pub-note">
+          {t('pub.details.deposit', {
+            from: deposit.fromParty,
+            amount: formatMoney(Math.round(Number(deposit.perGuest) * 100), deposit.currency, locale),
+          })}
+        </p>
+      ) : null}
+      <p className="pub-hint">{t('pub.details.cancelPolicy', { hours: location.cancelHours })}</p>
+
+      {formError ? (
+        <p className="pub-note pub-warn" role="alert">
+          {formError}
+        </p>
+      ) : null}
+      <button type="submit" className="pub-cta" disabled={busy} aria-disabled={busy}>
+        {busy ? t('pub.details.busy') : request ? t('pub.details.sendRequest') : t('pub.details.confirm')}
+      </button>
+      <button type="button" className="pub-back" onClick={onBack}>
+        ← {t('pub.details.back')}
+      </button>
+    </form>
+  );
+}

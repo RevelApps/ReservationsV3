@@ -1,0 +1,212 @@
+import type { Locale, ManageView } from '@guestit/contracts';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useParams } from 'react-router';
+import { ApiError, NetworkError } from '../../lib/api/client';
+import { useSubmitKey } from '../../lib/api/submit-key';
+import { formatBusinessDate, formatDateTime } from '../../lib/i18n';
+import { uiLocale } from '../../lib/session/browser-memory';
+import { LoadingState } from '../../ui/States';
+import { publicApi } from '../public-booking/api';
+import { PublicShell } from '../public-booking/PublicShell';
+
+/**
+ * The guest's own page, /manage/<token> (block B37; RES-013; register DR-67 b):
+ * the reservation, and a free cancellation up to and including exactly
+ * `cancelHours` before arrival. After that the page shows the restaurant's
+ * contact details instead. The server decides (`canCancel`, `cancelUntil`);
+ * the token is the only key and is never stored or logged by the page.
+ */
+export function ManagePage() {
+  const { t, i18n } = useTranslation();
+  const { token = '' } = useParams();
+  const queryClient = useQueryClient();
+  const view = useQuery({
+    queryKey: ['pub', 'manage', token],
+    queryFn: () => publicApi.manageView(token),
+    retry: false,
+  });
+
+  // The language of the booking, unless this browser chose one (decision B7).
+  const reservationLanguage = view.data?.reservation.language;
+  useEffect(() => {
+    if (reservationLanguage && !uiLocale.get() && i18n.resolvedLanguage !== reservationLanguage) {
+      void i18n.changeLanguage(reservationLanguage);
+    }
+  }, [reservationLanguage, i18n]);
+  useEffect(() => {
+    document.title = t('pub.manage.title');
+  }, [t]);
+
+  if (view.isPending) {
+    return (
+      <PublicShell>
+        <LoadingState label={t('pub.manage.loading')} />
+      </PublicShell>
+    );
+  }
+  if (view.isError) {
+    const status = view.error instanceof ApiError ? view.error.status : 0;
+    const kind = status === 410 ? 'expired' : status === 404 ? 'invalid' : null;
+    return (
+      <PublicShell>
+        <div className="pub-state" role={kind ? undefined : 'alert'}>
+          {kind ? (
+            <>
+              <h1>{t(`pub.manage.${kind}.title`)}</h1>
+              <p>{t(`pub.manage.${kind}.body`)}</p>
+            </>
+          ) : (
+            <>
+              <h1>{t('pub.loadFailed')}</h1>
+              <button type="button" className="pub-cta" onClick={() => void view.refetch()}>
+                {t('pub.retry')}
+              </button>
+            </>
+          )}
+        </div>
+      </PublicShell>
+    );
+  }
+  return (
+    <PublicShell location={view.data.location}>
+      <ManageDetails
+        token={token}
+        data={view.data}
+        onChanged={(next) => queryClient.setQueryData(['pub', 'manage', token], next)}
+        onStale={() => void view.refetch()}
+      />
+    </PublicShell>
+  );
+}
+
+function ManageDetails({
+  token,
+  data,
+  onChanged,
+  onStale,
+}: {
+  token: string;
+  data: ManageView;
+  onChanged: (view: ManageView) => void;
+  onStale: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const key = useSubmitKey();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<'cancelled' | 'failed' | null>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const { reservation, location } = data;
+  const cancelUntil = formatDateTime(data.cancelUntil, locale, location.timeZone);
+  const open = reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request';
+  const contact = location.phone ? t('pub.manage.contactPhone', { phone: location.phone }) : t('pub.manage.contact');
+
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+  }, [confirming]);
+
+  const cancel = () =>
+    key.once(async () => {
+      setBusy(true);
+      try {
+        const next = await publicApi.manageCancel(token, key.current());
+        key.renew();
+        setConfirming(false);
+        setMessage('cancelled');
+        onChanged(next);
+      } catch (error) {
+        if (!(error instanceof NetworkError)) key.renew();
+        setConfirming(false);
+        // 409 CANCEL_WINDOW_CLOSED: the deadline passed while the page was open; show the fresh state.
+        if (error instanceof ApiError && error.status === 409) onStale();
+        else setMessage('failed');
+      } finally {
+        setBusy(false);
+      }
+    });
+
+  let action;
+  if (reservation.bookingStatus === 'cancelled') {
+    action = (
+      <p className="pub-note" role="status">
+        {message === 'cancelled' ? t('pub.manage.cancelled') : t('pub.manage.alreadyCancelled')}
+      </p>
+    );
+  } else if (data.canCancel) {
+    action = (
+      <>
+        <p>{t('pub.manage.cancelUntil', { when: cancelUntil })}</p>
+        {message === 'failed' ? (
+          <p className="pub-note pub-warn" role="alert">
+            {t('pub.manage.failed')}
+          </p>
+        ) : null}
+        {confirming ? (
+          <div className="pub-confirm" role="group" aria-label={t('pub.manage.confirmCancel')}>
+            <p>{t('pub.manage.confirmCancel')}</p>
+            <button ref={confirmRef} type="button" className="pub-cta pub-danger" disabled={busy} onClick={cancel}>
+              {busy ? t('pub.details.busy') : t('pub.manage.yesCancel')}
+            </button>
+            <button type="button" className="pub-back" onClick={() => setConfirming(false)}>
+              {t('pub.manage.keep')}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="pub-cta pub-danger" onClick={() => setConfirming(true)}>
+            {t('pub.manage.cancel')}
+          </button>
+        )}
+      </>
+    );
+  } else if (open && reservation.visitStatus === 'expected') {
+    action = (
+      <p className="pub-note" role="status">
+        {t('pub.manage.windowClosed', { when: cancelUntil })} {contact}
+      </p>
+    );
+  } else {
+    action = (
+      <p className="pub-note" role="status">
+        {t('pub.manage.notCancellable')} {contact}
+      </p>
+    );
+  }
+
+  return (
+    <div className="pub-flow">
+      <h1>{t('pub.manage.title')}</h1>
+      <dl className="pub-sum">
+        {reservation.guestName ? (
+          <div>
+            <dt>{t('pub.manage.name')}</dt>
+            <dd>{reservation.guestName}</dd>
+          </div>
+        ) : null}
+        <div>
+          <dt>{t('pub.manage.when')}</dt>
+          <dd>
+            {formatBusinessDate(reservation.date, locale)} · {reservation.time}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('pub.manage.guests')}</dt>
+          <dd>{t('pub.party.guests', { count: reservation.partySize })}</dd>
+        </div>
+        <div>
+          <dt>{t('pub.manage.where')}</dt>
+          <dd>
+            {location.name}, {location.town}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('pub.manage.statusLabel')}</dt>
+          <dd>{t(`pub.manage.status.${reservation.bookingStatus}`)}</dd>
+        </div>
+      </dl>
+      {action}
+    </div>
+  );
+}
