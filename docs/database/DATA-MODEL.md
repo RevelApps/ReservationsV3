@@ -185,7 +185,20 @@ needs a location, an organisation role none). Tenant table with row-level
 security; the application role cannot delete memberships.
 `platform_membership` (`user_id`, `role_id`, `reason`, `granted_by`,
 `granted_at`, `expires_at`, `revoked_at`, `revoked_by`) holds the Guestit
-roles; read-only for the application until block B27 (DR-45).
+roles; read-only for the application (DR-45; granted by the owner until a
+console screen for it is decided).
+`support_access_grant` (block B27a; decision B5; register DR-79 b): `id`,
+`organisation_id`, `user_id`, `reason` (5–500 characters), `granted_at`,
+`expires_at` (after `granted_at`, at most 8 hours later), `revoked_at`,
+`revoked_by` (both or neither), `created_at`. A support user's access to one
+organisation; revoked, never deleted. Tenant table with row-level security;
+the application inserts and sets `revoked_at`/`revoked_by` only. A `support`
+platform membership holds only `organisation.read` and `support.access`
+everywhere; `app_user_grants` adds the role's other permissions for the
+organisation of each live grant. The console reads across tenants only
+through SECURITY DEFINER functions: `app_admin_organisations()`,
+`app_support_grants(user, grant)` and, for the owner-email duplicate signal,
+`app_find_organisations_by_member_email(email)` (ids only).
 
 ### Role / Permission / RolePermission
 Role: `id`, `organisation_id` (null = platform role), `key`, `name`,

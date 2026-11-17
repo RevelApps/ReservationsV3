@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { lastLocation } from '../../lib/session/browser-memory';
+import { consoleRights } from '../admin/model';
 import { useMe, useMyLocations } from '../../lib/session/session';
 import { Alert } from '../../ui/Alert';
 import { ErrorState, LoadingState } from '../../ui/States';
@@ -23,7 +24,8 @@ export function LocationSelectPage() {
 
   if (pending) return <LoadingState />;
   if (error) return <ErrorState error={error} onRetry={refetch} />;
-  if (locations.length === 1) return <Navigate to={`/l/${locations[0]!.id}/reservations`} replace />;
+  const platform = consoleRights(me.data).member;
+  if (locations.length === 1 && !platform) return <Navigate to={`/l/${locations[0]!.id}/reservations`} replace />;
 
   return (
     <AuthLayout title={t('locations.title')}>
@@ -55,6 +57,13 @@ export function LocationSelectPage() {
           </ul>
         </>
       )}
+      {platform ? (
+        <p>
+          <Link className="btn" to="/admin">
+            {t('locations.toAdmin')}
+          </Link>
+        </p>
+      ) : null}
     </AuthLayout>
   );
 }

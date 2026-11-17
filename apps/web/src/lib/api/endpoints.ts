@@ -1,4 +1,10 @@
 import {
+  AdminOrganisationList,
+  type CreateAdminOrganisationRequest,
+  CreatedAdminOrganisation,
+  type OpenSupportAccessRequest,
+  SupportAccess,
+  SupportAccessList,
   type AcceptInvitationRequest,
   type CreateLocationRequest,
   HqDay,
@@ -118,6 +124,18 @@ export const api = {
     apiRequest('PUT', '/auth/password', { body: { newPassword }, schema: SessionResponse }),
   acceptInvitation: (request: AcceptInvitationRequest) =>
     apiRequest('POST', '/auth/invitations/accept', { body: request, schema: SessionResponse, anonymous: true }),
+  // Block B27a: the Guestit Admin console (platform routes; writes need step-up).
+  adminOrganisations: () => apiRequest('GET', '/admin/organisations', { schema: AdminOrganisationList }),
+  createAdminOrganisation: (body: CreateAdminOrganisationRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', '/admin/organisations', { body, schema: CreatedAdminOrganisation, ...keyed }),
+  mySupportAccess: () => apiRequest('GET', '/admin/support-access/mine', { schema: SupportAccessList }),
+  allSupportAccess: () => apiRequest('GET', '/admin/support-access', { schema: SupportAccessList }),
+  openSupportAccess: (body: OpenSupportAccessRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', '/admin/support-access', { body, schema: SupportAccess, ...keyed }),
+  endSupportAccess: (id: string) =>
+    apiRequest('POST', `/admin/support-access/${encodeURIComponent(id)}/end`, { schema: SupportAccess }),
+  revokeSupportAccess: (id: string) =>
+    apiRequest('POST', `/admin/support-access/${encodeURIComponent(id)}/revoke`, { schema: SupportAccess }),
   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
   setPin: (pin: string) => apiRequest('PUT', '/auth/pin', { body: { pin } }),
   sessions: () => apiRequest('GET', '/auth/sessions', { schema: SessionList }),

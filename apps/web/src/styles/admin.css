@@ -1,0 +1,40 @@
+/* Block B27a: the Guestit Admin console (workspace shell, settings cards). */
+.admscroll {
+  overflow-x: auto;
+}
+.admscroll .tbl td {
+  vertical-align: top;
+}
+.secguide.warn {
+  background: var(--caution-soft);
+  border-color: color-mix(in srgb, var(--caution) 40%, var(--hairline));
+}
+.secguide.warn p {
+  margin: 4px 0 6px;
+}
+.admdups {
+  margin: 0;
+  padding-left: 18px;
+}
+.edcard textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}
+/* The console's cards grow with their content; the page scrolls, not the card. */
+.admpage {
+  overflow-y: auto;
+}
+.admpage .edcard {
+  height: auto;
+}
+.admpage .pbody {
+  flex: none;
+  overflow: visible;
+}
+/* At phone width the secondary columns give way (390 px, no sideways scroll). */
+@media (max-width: 640px) {
+  .admscroll .admhide {
+    display: none;
+  }
+}

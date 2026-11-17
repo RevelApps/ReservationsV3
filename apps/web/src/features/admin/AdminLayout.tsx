@@ -1,0 +1,131 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { useSaveLocale } from '../../app/StaffLayout';
+import { api } from '../../lib/api/endpoints';
+import { useMe } from '../../lib/session/session';
+import { Icon } from '../../ui/Icon';
+import { LanguageSwitch } from '../../ui/LanguageSwitch';
+import { Menu } from '../../ui/Menu';
+import { ErrorState, LoadingState } from '../../ui/States';
+import { NotFoundPage } from '../system/NotFoundPage';
+import { consoleOnly, consoleRights } from './model';
+
+/**
+ * The Guestit Admin console shell (block B27a; ADM-001): only for a platform
+ * membership — anyone else gets the same page as an unknown address, like the
+ * API's 404. Organisations and support access; a user who also works in a
+ * restaurant can go back to the workspace.
+ */
+export function AdminLayout() {
+  const { t } = useTranslation();
+  const me = useMe();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const saveLocale = useSaveLocale();
+
+  useEffect(() => {
+    document.title = `${t('admin.title')} · ${t('app.documentTitle')}`;
+  }, [t]);
+
+  if (me.isPending) return <LoadingState />;
+  if (me.error || !me.data) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
+  const rights = consoleRights(me.data);
+  if (!rights.member) return <NotFoundPage />;
+
+  const signOut = async () => {
+    try {
+      await api.logout();
+    } finally {
+      queryClient.clear();
+      await navigate('/login?reason=signed-out', { replace: true });
+    }
+  };
+
+  return (
+    <div className="shell">
+      <a className="skip-link" href="#main">
+        {t('app.skipToContent')}
+      </a>
+      <nav className="gnav" aria-label={t('admin.nav.label')}>
+        <div className="gnav-brand">
+          <span className="gnav-logo" aria-hidden="true">
+            G
+          </span>
+          <span className="gnav-wm">
+            <b>Guestit</b>
+            <small>{t('admin.title')}</small>
+          </span>
+        </div>
+        <div className="gnav-scroll">
+          <ul>
+            {rights.read ? (
+              <li>
+                <NavLink className="gnav-item" end to="/admin">
+                  <Icon name="location" />
+                  <span className="lbl">{t('admin.nav.organisations')}</span>
+                </NavLink>
+              </li>
+            ) : null}
+            {rights.access || rights.manage ? (
+              <li>
+                <NavLink className="gnav-item" to="/admin/support">
+                  <Icon name="lock" />
+                  <span className="lbl">{t('admin.nav.support')}</span>
+                </NavLink>
+              </li>
+            ) : null}
+          </ul>
+        </div>
+        {consoleOnly(me.data) ? null : (
+          <div className="gnav-foot">
+            <Link className="gnav-item" to="/select-location">
+              <Icon name="left" />
+              <span className="lbl">{t('admin.nav.workspace')}</span>
+            </Link>
+          </div>
+        )}
+      </nav>
+      <div className="workspace">
+        <header className="topbar">
+          <span className="locswitch" aria-hidden="true">
+            <Icon name="lock" className="chev" />
+            <span className="nm">{t('admin.title')}</span>
+          </span>
+          <span className="spacer" />
+          <LanguageSwitch onChange={(locale) => saveLocale.mutate(locale)} />
+          <Menu
+            label={t('shell.user.menu')}
+            triggerClassName="av"
+            trigger={<span aria-hidden="true">{initialsOf(me.data.user.name)}</span>}
+          >
+            <>
+              <div className="menu-label" role="presentation">
+                <b>{me.data.user.name}</b>
+                <br />
+                {me.data.user.email}
+              </div>
+              <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
+                {t('shell.user.signOut')}
+              </button>
+            </>
+          </Menu>
+        </header>
+        <div className="work">
+          <main className="work-main" id="main" tabIndex={-1}>
+            <Outlet />
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');

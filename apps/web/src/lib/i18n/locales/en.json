@@ -153,7 +153,8 @@
     "lastUsed": "Last used",
     "none": "You do not have access to a location yet. Ask your administrator for an invitation.",
     "count_one": "{{count}} location",
-    "count_other": "{{count}} locations"
+    "count_other": "{{count}} locations",
+    "toAdmin": "To Guestit Admin"
   },
   "day": {
     "title": "Reservations",
@@ -205,9 +206,7 @@
   },
   "placeholder": {
     "orgTitle": "Head office",
-    "orgBody": "The overview across your locations comes in a later version.",
-    "adminTitle": "Guestit Admin",
-    "adminBody": "The Guestit admin console comes in a later version."
+    "orgBody": "The overview across your locations comes in a later version."
   },
   "notFound": {
     "title": "Page not found",
@@ -1561,6 +1560,103 @@
       "required": "(required)",
       "choose": "Choose what you come for to continue.",
       "summary": "Booked for"
+    }
+  },
+  "admin": {
+    "title": "Guestit Admin",
+    "nav": {
+      "label": "Guestit Admin",
+      "organisations": "Organisations",
+      "support": "Support access",
+      "workspace": "To the workspace"
+    },
+    "orgs": {
+      "title": "Organisations",
+      "sub_one": "{{count}} organisation",
+      "sub_other": "{{count}} organisations",
+      "new": "New organisation",
+      "newMeta": "Creates the organisation, its first location and an invitation for the owner.",
+      "empty": "No organisations yet.",
+      "noAccess": "You cannot see organisations.",
+      "name": "Name",
+      "slug": "Organisation slug",
+      "country": "Country (ISO code)",
+      "town": "Town",
+      "locations": "Locations",
+      "owner": "Owner",
+      "created": "Created",
+      "actions": "Actions",
+      "archived": "Archived",
+      "supportAccess": "Support access",
+      "organisation": "Organisation",
+      "firstLocation": "First location",
+      "firstLocationSub": "Every organisation starts with one location; more can be added later by the organisation.",
+      "locationName": "Location name",
+      "publicSlug": "Public booking address",
+      "timezone": "Time zone",
+      "ownerTitle": "Owner",
+      "ownerSub": "Receives an email invitation and sets a password; becomes organisation admin.",
+      "ownerEmail": "Owner email address",
+      "ownerStatus": {
+        "invited": "Invited",
+        "active": "Active"
+      },
+      "create": "Create organisation",
+      "createAnyway": "Create anyway",
+      "duplicateTitle": "This looks like an existing organisation",
+      "duplicateBody": "Check the matches below. Invite the owner to the existing organisation instead, or create it anyway with a reason.",
+      "duplicateReason": "Reason to create it anyway",
+      "duplicateHint": "At least 5 characters. The reason is saved in the audit log.",
+      "signal": {
+        "name_and_town": "same name in the same town",
+        "owner_email": "the owner email address is already used there",
+        "external_record": "linked to the same restaurant record"
+      },
+      "errors": {
+        "ORGANISATION_SLUG_TAKEN": "This organisation slug is already in use.",
+        "PUBLIC_SLUG_TAKEN": "This public booking address is already in use."
+      },
+      "createdDone": "{{name}} is created; {{email}} is invited."
+    },
+    "support": {
+      "title": "Support access",
+      "sub": "Time-limited access to one organisation, always with a reason. Ends by itself.",
+      "noAccess": "You cannot use support access.",
+      "openTitle": "Open support access",
+      "openMeta": "At most 8 hours. Opening, ending and every action are saved in the audit log.",
+      "organisation": "Organisation",
+      "choose": "Choose an organisation",
+      "duration": "Duration",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "reason": "Reason",
+      "reasonHint": "At least 5 characters, for example the ticket or the question of the restaurant.",
+      "open": "Open access",
+      "opened": "Support access to {{name}} is open.",
+      "mineTitle": "My support access",
+      "mineEmpty": "You have no support access.",
+      "allTitle": "All support access",
+      "allEmpty": "Nobody has used support access yet.",
+      "user": "Support user",
+      "status": "Status",
+      "statuses": {
+        "live": "Live",
+        "expired": "Expired",
+        "revoked": "Ended"
+      },
+      "left_one": "{{count}} minute left",
+      "left_other": "{{count}} minutes left",
+      "toWorkspace": "To the workspace",
+      "end": "End now",
+      "revoke": "Revoke",
+      "ended": "Support access to {{name}} has ended.",
+      "revoked": "Support access to {{name}} is revoked.",
+      "errors": {
+        "live": "You already have live access to this organisation.",
+        "ended": "This support access had already ended."
+      }
     }
   }
 }
