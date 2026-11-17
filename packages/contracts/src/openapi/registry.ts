@@ -106,6 +106,15 @@ import {
   UpdateReservationTypeRequest,
 } from '../reservations/reservation-types.ts';
 import {
+  AdminOrganisation,
+  AdminOrganisationList,
+  CreateAdminOrganisationRequest,
+  CreatedAdminOrganisation,
+  OpenSupportAccessRequest,
+  SupportAccess,
+  SupportAccessList,
+} from '../admin/admin.ts';
+import {
   NotificationLog,
   NotificationLogEntry,
   NotificationLogQuery,
@@ -342,6 +351,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerNotifications(registry);
   registerHq(registry);
   registerReservationTypes(registry);
+  registerAdmin(registry);
   return registry;
 }
 
@@ -2625,5 +2635,138 @@ function registerReservationTypes(registry: OpenAPIRegistry): void {
     params('OrgId', 'LocationId'),
     { query: ReservationTypeCountsQuery },
     { 200: withRequestId('The counts', 'ReservationTypeCounts'), ...read, 422: err('VALIDATION_FAILED') },
+  );
+}
+
+/** The Guestit Admin console (block B27a; register DR-79): platform routes, writes need step-up. */
+function registerAdmin(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    AdminOrganisation,
+    AdminOrganisationList,
+    CreateAdminOrganisationRequest,
+    CreatedAdminOrganisation,
+    OpenSupportAccessRequest,
+    SupportAccess,
+    SupportAccessList,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'SupportAccessId', {
+    name: 'supportAccessId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('A Guestit role without the permission (FORBIDDEN)'),
+    404: err('No Guestit role, or the record is unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN, STEP_UP_REQUIRED or CSRF_INVALID'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const change = (...names: string[]) => params(...names, 'IdempotencyKey', 'CsrfToken');
+  const path = (
+    method: 'get' | 'post',
+    url: string,
+    operationId: string,
+    summary: string,
+    parameters: never,
+    body: string | null,
+    responses: Record<number, unknown>,
+  ) =>
+    registry.registerPath({
+      method,
+      path: url,
+      operationId,
+      tags: ['admin'],
+      summary,
+      security,
+      parameters,
+      request: body ? { body: { required: true, content: json(body) } as never } : {},
+      responses: responses as never,
+    });
+
+  path(
+    'get',
+    '/admin/organisations',
+    'listAdminOrganisations',
+    'Every organisation with its first location and owner (organisation.read).',
+    params(),
+    null,
+    {
+      200: withRequestId('The organisations', 'AdminOrganisationList'),
+      ...read,
+    },
+  );
+  path(
+    'post',
+    '/admin/organisations',
+    'createAdminOrganisation',
+    'Create an organisation, its first location and the owner invitation through the onboarding service (organisation.create, step-up). A suspected duplicate is 409 ORGANISATION_POSSIBLE_DUPLICATE with `duplicates`; send `duplicateReason` to create it anyway (audited; DR-79 a).',
+    change(),
+    'CreateAdminOrganisationRequest',
+    {
+      201: withRequestId('Created', 'CreatedAdminOrganisation'),
+      ...write,
+      409: err('ORGANISATION_POSSIBLE_DUPLICATE (with duplicates), slug taken, IDEMPOTENCY_MISMATCH'),
+    },
+  );
+  path(
+    'get',
+    '/admin/support-access/mine',
+    'listMySupportAccess',
+    'The caller’s own support access, newest first (support.access).',
+    params(),
+    null,
+    {
+      200: withRequestId('The support access', 'SupportAccessList'),
+      ...read,
+    },
+  );
+  path(
+    'get',
+    '/admin/support-access',
+    'listSupportAccess',
+    'Every support access, newest first (support.manage).',
+    params(),
+    null,
+    {
+      200: withRequestId('The support access', 'SupportAccessList'),
+      ...read,
+    },
+  );
+  path(
+    'post',
+    '/admin/support-access',
+    'openSupportAccess',
+    'Open support access to one organisation with a reason, for at most 480 minutes (support.access, step-up; DR-79 b).',
+    change(),
+    'OpenSupportAccessRequest',
+    { 201: withRequestId('Opened', 'SupportAccess'), ...write, 409: err('SUPPORT_ACCESS_LIVE') },
+  );
+  path(
+    'post',
+    '/admin/support-access/{supportAccessId}/end',
+    'endSupportAccess',
+    'End one’s own support access early (support.access, step-up).',
+    change('SupportAccessId'),
+    null,
+    { 200: withRequestId('Ended', 'SupportAccess'), ...write, 409: err('SUPPORT_ACCESS_ENDED') },
+  );
+  path(
+    'post',
+    '/admin/support-access/{supportAccessId}/revoke',
+    'revokeSupportAccess',
+    'Revoke anyone’s support access early (support.manage, step-up).',
+    change('SupportAccessId'),
+    null,
+    { 200: withRequestId('Revoked', 'SupportAccess'), ...write, 409: err('SUPPORT_ACCESS_ENDED') },
   );
 }
