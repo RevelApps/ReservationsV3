@@ -10,7 +10,7 @@ import { AppModule } from '../../app.module';
 import { configureApp } from '../../configure-app';
 import type { TenantContext } from '../../database/tenant-context';
 import { type Claim, IdempotencyStore } from '../idempotency/idempotency';
-import { type AccessDecision, IdentityResolver, PermissionChecker } from './access';
+import { type AccessDecision, IdentityResolver, NoTrialStatus, PermissionChecker, TrialStatus } from './access';
 import { LocationRepository, type UpdateOutcome } from './location.repository';
 
 // Contract test (block B04): every response of the location routes — success
@@ -85,6 +85,9 @@ beforeAll(async () => {
       resolve: (req: Request) =>
         Promise.resolve(req.header('x-user') ? { userId: req.header('x-user'), csrfExempt: true } : null),
     })
+    // No database here: no organisation is in a read-only trial (block B28b).
+    .overrideProvider(TrialStatus)
+    .useValue(new NoTrialStatus())
     .overrideProvider(PermissionChecker)
     .useValue(
       // A subclass, so the port's default reach() applies (block B06).
