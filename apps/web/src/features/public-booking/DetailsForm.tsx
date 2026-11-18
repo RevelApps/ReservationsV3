@@ -139,7 +139,11 @@ export function DetailsForm({
     if (error.code === 'CAPACITY_CHANGED' || error.fieldCodes()['partySize'] || error.fieldCodes()['time']) {
       return onTaken();
     }
-    if (error.code === 'DUPLICATE_RESERVATION' || error.code === 'RATE_LIMITED') {
+    if (
+      error.code === 'DUPLICATE_RESERVATION' ||
+      error.code === 'RATE_LIMITED' ||
+      error.code === 'PUBLIC_BOOKING_CLOSED'
+    ) {
       return setFormError(t(`pub.details.errors.${error.code}`));
     }
     if (error.status === 422) {

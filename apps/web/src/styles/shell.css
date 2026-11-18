@@ -455,6 +455,14 @@
   font-size: var(--fs-ui);
   flex: none;
 }
+/* Block B28b: the download in the banner sits at its end; the password panel takes the full width. */
+.trial-banner .trial-download {
+  margin-left: auto;
+  height: 32px;
+}
+.trial-banner .inline-panel {
+  flex-basis: 100%;
+}
 .edcard.checklist {
   margin: 16px 16px 0;
   flex: none;

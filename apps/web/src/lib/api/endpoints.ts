@@ -106,7 +106,7 @@ import {
   RegistrationProvisioned,
   RegistrationSettings,
 } from '@guestit/contracts';
-import { apiRequest } from './client';
+import { apiDownload, apiRequest } from './client';
 
 /** One location of one organisation: every reservation route lives under it. */
 export interface Scope {
@@ -173,6 +173,8 @@ export const api = {
   adminOrganisations: () => apiRequest('GET', '/admin/organisations', { schema: AdminOrganisationList }),
   createAdminOrganisation: (body: CreateAdminOrganisationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations', { body, schema: CreatedAdminOrganisation, ...keyed }),
+  /** The organisation's data as a ZIP of CSV files (block B28b; guest.export, step-up). */
+  exportOrganisation: (organisationId: string) => apiDownload(`/orgs/${encodeURIComponent(organisationId)}/export`),
   convertTrial: (organisationId: string, version: number, keyed: Keyed = {}) =>
     apiRequest('POST', `/admin/organisations/${encodeURIComponent(organisationId)}/convert`, {
       body: { version },

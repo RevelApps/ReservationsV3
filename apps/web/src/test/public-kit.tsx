@@ -58,6 +58,7 @@ export function publicLocation(overrides: Record<string, unknown> = {}) {
     offers: [],
     siblings: [{ name: 'De Gouden Lepel Amersfoort', publicSlug: 'de-gouden-lepel-amersfoort', town: 'Amersfoort' }],
     publicBooking: 'open',
+    bookingClosed: false,
     captcha: { provider: 'test' },
     ...overrides,
   };

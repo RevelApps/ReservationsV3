@@ -343,6 +343,14 @@ describe('the booking page', () => {
     expect(calls.count(MONTH)).toBe(0);
   });
 
+  it('a restaurant whose trial ended shows the same closed page (block B28b; DR-83 a)', async () => {
+    const calls = api({ [`GET ${BOOK}`]: () => ok(publicLocation({ bookingClosed: true })) });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByRole('heading', { name: 'Online reserveren is gesloten' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+    expect(calls.count(MONTH)).toBe(0);
+  });
+
   it('an unknown slug shows a neutral page, never another restaurant', async () => {
     api({ [`GET ${BOOK}`]: () => error(404, 'NOT_FOUND') });
     renderPublic(`/book/${SLUG}`);

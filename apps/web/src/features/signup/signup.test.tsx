@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { error, fakeApi, LOC_A, location, me, ok, ORG, renderApp, session } from '../../test/harness';
+import { permissionsAt } from '../../lib/session/permissions';
 import { daysLeft, reasonOk, trialNotice } from './model';
 
 // Block B28a component tests: the sign-up form, the verification link with
@@ -269,6 +270,59 @@ describe('the trial in the workspace (decision B5; ONB-006)', () => {
     expect(screen.queryByText(/proefperiode/)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Aan de slag' })).not.toBeInTheDocument();
     expect(api.count(`GET ${scope}/tables`)).toBe(0);
+  });
+});
+
+describe('a read-only trial (block B28b; DR-83 a, c)', () => {
+  const readOnlyMe = (state: 'read_only' | 'deletion_scheduled' = 'read_only') => ({
+    ...me({
+      permissions: ['location.read', 'reservation.read', 'reservation.create', 'settings.modify', 'guest.export'],
+    }),
+    trials: [
+      {
+        organisationId: ORG,
+        state,
+        trialEndsAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
+        graceEndsAt: new Date(Date.now() - 13 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+  });
+
+  it('keeps only reading and exporting in the screens; the server decides anyway', () => {
+    const granted = permissionsAt(readOnlyMe() as never, { id: LOC_A, organisationId: ORG });
+    expect([...granted].sort()).toEqual(['guest.export', 'location.read', 'reservation.read']);
+    const deletionDue = permissionsAt(readOnlyMe('deletion_scheduled') as never, { id: LOC_A, organisationId: ORG });
+    expect(deletionDue.has('reservation.create')).toBe(false);
+    const customer = permissionsAt(me({ locationId: LOC_A, permissions: ['reservation.create'] }) as never, {
+      id: LOC_A,
+      organisationId: ORG,
+    });
+    expect(customer.has('reservation.create')).toBe(true);
+  });
+
+  it('says read-only, hides the checklist and downloads the data after the password', async () => {
+    const createObjectURL = vi.fn(() => 'blob:export');
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    let stepped = false;
+    const api = fakeApi({
+      'GET /me': () => ok(readOnlyMe()),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Café Zonnig')] }),
+      'POST /auth/step-up': () => {
+        stepped = true;
+        return ok({ csrfToken: 'x', session: session() });
+      },
+      [`GET /orgs/${ORG}/export`]: () => (stepped ? ok({}) : error(403, 'STEP_UP_REQUIRED')),
+    });
+    renderApp(`/l/${LOC_A}/reservations`);
+    const text = await screen.findByText(/Je restaurant is alleen nog leesbaar\./);
+    const banner = text.closest('.trial-banner') as HTMLElement;
+    expect(screen.queryByRole('region', { name: 'Aan de slag' })).not.toBeInTheDocument();
+    fireEvent.click(within(banner).getByRole('button', { name: 'Gegevens downloaden' }));
+    fireEvent.change(await screen.findByLabelText('Wachtwoord'), { target: { value: 'secret password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Bevestigen' }));
+    await waitFor(() => expect(api.count(`GET /orgs/${ORG}/export`)).toBe(2));
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Je gegevens zijn gedownload.')).toBeInTheDocument();
   });
 });
 

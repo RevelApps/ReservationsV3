@@ -142,6 +142,26 @@ export async function apiRequest<T = void>(method: Method, path: string, options
   return options.schema.parse(await response.json());
 }
 
+/**
+ * A file download (block B28b: the organisation export). Errors are read and
+ * reported like apiRequest's; the file name comes from Content-Disposition.
+ */
+export async function apiDownload(path: string): Promise<{ blob: Blob; filename: string }> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { method: 'GET', credentials: 'same-origin' });
+  } catch {
+    throw new NetworkError();
+  }
+  if (!response.ok) {
+    const error = await toApiError(response);
+    if (error.status === 401 && error.code === 'UNAUTHENTICATED') events.onSessionEnded?.();
+    throw error;
+  }
+  const match = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '');
+  return { blob: await response.blob(), filename: match?.[1] ?? 'data-export.zip' };
+}
+
 async function toApiError(response: Response): Promise<ApiError> {
   try {
     const parsed = ErrorEnvelope.safeParse(await response.json());

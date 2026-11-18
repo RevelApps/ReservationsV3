@@ -41,7 +41,8 @@
     "CONFLICT": "Iemand anders heeft dit intussen gewijzigd. We hebben de gegevens ververst; controleer ze en probeer het opnieuw.",
     "SERVER_ERROR": "De server kon dit nu niet afhandelen. Probeer het zo opnieuw.",
     "UNKNOWN": "Er ging iets mis. Probeer het opnieuw.",
-    "NETWORK": "Geen verbinding met de server. Controleer je internetverbinding."
+    "NETWORK": "Geen verbinding met de server. Controleer je internetverbinding.",
+    "TRIAL_READ_ONLY": "Je proefperiode is voorbij: je kunt alles bekijken en je gegevens downloaden, maar niets wijzigen. Neem contact op met Guestit om klant te worden."
   },
   "passwordPolicy": {
     "too_short": "Minstens 12 tekens.",
@@ -1497,7 +1498,8 @@
         "DUPLICATE_RESERVATION": "Je hebt al een reservering op dit tijdstip.",
         "RATE_LIMITED": "Te veel pogingen. Probeer het later opnieuw.",
         "NETWORK": "Geen verbinding. Controleer je internetverbinding en probeer het opnieuw.",
-        "failed": "De reservering kon niet worden afgerond. Probeer het opnieuw."
+        "failed": "De reservering kon niet worden afgerond. Probeer het opnieuw.",
+        "PUBLIC_BOOKING_CLOSED": "Dit restaurant neemt op dit moment geen online reserveringen aan."
       }
     },
     "captcha": {
@@ -1847,5 +1849,12 @@
       "body": "Kies de stijl en de vragen die gasten beantwoorden.",
       "markDone": "Markeer als gedaan"
     }
+  },
+  "export": {
+    "title": "Gegevens downloaden",
+    "body": "Download alle gegevens van je organisatie als ZIP-bestand met CSV-bestanden: vestigingen, zones, tafels, diensten, gasten, reserveringen en de wachtlijst. Je bevestigt eerst met je wachtwoord.",
+    "download": "Gegevens downloaden",
+    "preparing": "Bestand wordt gemaakt…",
+    "done": "Je gegevens zijn gedownload."
   }
 }

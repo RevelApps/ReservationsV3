@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
+import { DownloadDataCard } from '../hq/DownloadData';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, SaveBar, SettingRow } from './controls';
@@ -31,6 +32,7 @@ export function HqPanel() {
       <DefaultsCard />
       <HqOffersCard />
       <HqTemplatesCard />
+      <DownloadDataCard />
     </div>
   );
 }

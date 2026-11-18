@@ -65,7 +65,8 @@ export function BookingPage() {
     );
   }
   const loc = location.data;
-  if (loc.publicBooking === 'closed') {
+  // Block B28b (DR-83 a): a restaurant whose trial ended takes no online bookings; the same closed page.
+  if (loc.publicBooking === 'closed' || loc.bookingClosed) {
     return (
       <PublicShell location={loc}>
         <div className="pub-state">
