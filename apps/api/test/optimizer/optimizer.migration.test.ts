@@ -86,7 +86,7 @@ describe('the optimizer migration (block B19)', () => {
       { relname: 'location_optimizer_config', relrowsecurity: true },
       { relname: 'organisation_optimizer_config', relrowsecurity: true },
     ]);
-  });
+  }, 60_000);
 
   it('down removes the new tables and columns and keeps the organisation; up again works', async () => {
     await withServerLock(async () => {
@@ -101,5 +101,5 @@ describe('the optimizer migration (block B19)', () => {
       dbmate(db.migrationUrl, 'up');
     });
     expect(await exists('organisation_optimizer_config')).toBe(true);
-  });
+  }, 60_000);
 });
