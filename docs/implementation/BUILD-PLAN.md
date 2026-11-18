@@ -1473,6 +1473,15 @@ changes a reservation while a plan is applied.
    that the API returns `503 OPTIMIZER_UNAVAILABLE` and manual assignment keeps
    working.
 
+*Block B19 as built (register DR-85):* the module `apps/api/src/modules/optimizer/`
+(`scoring.ts`, `planner.ts`, `optimizer.service.ts`,
+`optimizer-config.service.ts`); migration `optimizer` with
+`organisation_optimizer_config` and `location_optimizer_config` (the block B22a
+split), the reservation's attribute columns and the plan columns of
+`table_assignment`. Endpoints: `POST /…/:l/assignments/plan`,
+`POST /…/:l/assignments/plan/apply`, `GET/PUT /orgs/:o/optimizer/config` and
+`GET/PUT /…/:l/optimizer/config`. Optimizer version `b19.1`.
+
 **Definition of Done.** The common Definition of Done.
 
 ## B20 — Optimizer: suggestions, locks and decision log

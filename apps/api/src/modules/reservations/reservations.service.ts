@@ -52,6 +52,8 @@ import {
 export interface CreateReservationInput extends CapacityRequest {
   /** Default `confirmed`; an online party above the online maximum always becomes a request (RES-014). */
   bookingStatus?: 'confirmed' | 'request';
+  /** Block B19: attributes the guest would like (the optimizer's guestPreference); never a restriction. */
+  preferredAttributes?: TableAttribute[];
   source: Source;
   sourceDetail?: string;
   /** Idempotency (PRODUCT-DECISIONS §8): the same request id returns the same reservation. */
@@ -120,6 +122,8 @@ export interface UpdateReservationInput {
   /** Without a table in this zone. */
   zoneId?: string;
   requiredAttributes?: TableAttribute[];
+  /** Block B19: attributes the guest would like (the optimizer's guestPreference); never a restriction. */
+  preferredAttributes?: TableAttribute[];
   override?: Override;
   guestId?: string | null;
   /** The contact on the reservation; null removes it (block B15). */
@@ -452,6 +456,9 @@ export class ReservationsService extends ScopedRepository {
         occasion: input.occasion?.trim() ?? null,
         note: input.note?.trim() || null,
         tags: [...new Set(input.tags ?? [])],
+        // Stored so every later re-validation, an optimizer plan included, keeps them (block B19).
+        required_attributes: [...new Set(input.requiredAttributes ?? [])],
+        preferred_attributes: [...new Set(input.preferredAttributes ?? [])],
         offer_id: input.offerId ?? null,
         reservation_type_id: input.reservationTypeId ?? null,
         manage_token_hash: input.manageTokenHash ?? null,
@@ -590,6 +597,12 @@ export class ReservationsService extends ScopedRepository {
             : {}),
           ...(patch.note !== undefined ? { note: patch.note?.trim() || null } : {}),
           ...(patch.tags !== undefined ? { tags: [...new Set(patch.tags)] } : {}),
+          ...(patch.requiredAttributes !== undefined
+            ? { required_attributes: [...new Set(patch.requiredAttributes)] }
+            : {}),
+          ...(patch.preferredAttributes !== undefined
+            ? { preferred_attributes: [...new Set(patch.preferredAttributes)] }
+            : {}),
           ...(patch.language !== undefined ? { language: patch.language } : {}),
           ...(patch.occasion !== undefined ? { occasion: patch.occasion?.trim() ?? null } : {}),
           ...(patch.sourceDetail !== undefined ? { source_detail: patch.sourceDetail } : {}),
@@ -658,7 +671,8 @@ export class ReservationsService extends ScopedRepository {
       partySize: patch.partySize ?? current.partySize,
       durationMinutes: patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : undefined),
       channel: current.channel,
-      requiredAttributes: patch.requiredAttributes,
+      // The stored requirement holds for every move unless the change replaces it (block B19).
+      requiredAttributes: patch.requiredAttributes ?? current.requiredAttributes,
       ...seat,
     };
   }

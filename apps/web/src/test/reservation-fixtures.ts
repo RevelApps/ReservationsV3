@@ -165,6 +165,8 @@ export function reservation(n: number, overrides: Partial<Reservation> = {}): Re
     durationMinutes: 105,
     partySize: 2,
     zoneId: ZONE_KAMER,
+    requiredAttributes: [],
+    preferredAttributes: [],
     bookingStatus: 'confirmed',
     visitStatus: 'expected',
     arrivedAt: null,

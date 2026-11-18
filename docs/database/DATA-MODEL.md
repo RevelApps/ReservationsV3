@@ -690,6 +690,16 @@ replan`), `reservation_id`, `candidates_json` (candidates with discard reason),
 
 **OptimizerConfig** — `id`, `organisation_id`, `location_id` (null = organisation default), `weights_json`, `cutoff_minutes`,
 `walk_in_buffer`, `time_budget_ms`, `updated_by`, `updated_at`.
+*Block B19 as built (register DR-85):* two tables in the inheritance pattern
+of block B22a instead of one with a nullable `location_id`:
+`organisation_optimizer_config` (`organisation_id` primary key, `weights`
+jsonb object, `cutoff_minutes` 0–1440 default 120, `version`, `updated_by`,
+timestamps; no DELETE) and `location_optimizer_config` (`location_id` primary
+key, `organisation_id`, nullable `weights` and `cutoff_minutes` — null follows
+the organisation — `version`, `updated_by`, timestamps). Both have row-level
+security. No row means the built-in defaults. `walk_in_buffer` and
+`time_budget_ms` are not stored (the walk-in buffer is a score component from
+block B21; the time budget is fixed by PERFORMANCE-BUDGETS).
 
 **Prediction** — `id`, `organisation_id`, `location_id`, `kind`
 (`duration|demand|no_show|cancellation`), `subject_type`, `subject_id`,
@@ -701,6 +711,10 @@ replan`), `reservation_id`, `candidates_json` (candidates with discard reason),
 accessibility (`wheelchair`) acts as a hard requirement, the rest as a
 preference in the score. `Reservation` gains `required_attributes` (hard) and
 `preferred_attributes`.
+*Block B19 as built:* `reservation.required_attributes` and
+`preferred_attributes` (text[], default empty, subset of the catalogue);
+existing reservations have none. `table_assignment` gains `plan_id` (uuid) and
+`optimizer_version` (text), set exactly when `origin` is `optimizer` (CHECK).
 
 ### AuditEvent
 Fields: `id`, `organisation_id`, `location_id` (nullable), `actor_type`

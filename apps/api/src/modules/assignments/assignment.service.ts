@@ -18,6 +18,12 @@ export interface NewAssignment {
   turnMinutes: number;
   origin: 'staff' | 'engine' | 'optimizer' | 'import' | 'pos';
   createdBy: string | null;
+  /**
+   * Block B19: an applied optimizer plan names itself (origin `optimizer`
+   * only) and sets the state — provisional before the cutoff, final after it
+   * (register DR-85). Other callers leave both out and get `stateFor`.
+   */
+  plan?: { id: string; optimizerVersion: string; state: 'provisional' | 'final' };
 }
 
 /** The active assignment of a reservation, as the screens see it (block B18). */
@@ -32,7 +38,7 @@ export interface ActiveAssignment {
 /**
  * Block B18 (register DR-71 a): a table the server chose for an online
  * booking is provisional; every other origin is final. Only `engine` is
- * provisional today; the optimizer (blocks B19–B20) decides its own.
+ * provisional by default; an applied optimizer plan passes its own state (block B19).
  */
 export const stateFor = (origin: NewAssignment['origin']): 'provisional' | 'final' =>
   origin === 'engine' ? 'provisional' : 'final';
@@ -127,8 +133,10 @@ export class AssignmentService {
         reservation_id: input.reservationId,
         table_id: input.seat.kind === 'table' ? input.seat.id : null,
         combination_id: input.seat.kind === 'combination' ? input.seat.id : null,
-        state: stateFor(input.origin),
+        state: input.plan?.state ?? stateFor(input.origin),
         origin: input.origin,
+        plan_id: input.plan?.id ?? null,
+        optimizer_version: input.plan?.optimizerVersion ?? null,
         starts_at: input.startsAt,
         ends_at: input.endsAt,
         turn_minutes: input.turnMinutes,

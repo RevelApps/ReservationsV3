@@ -75,6 +75,16 @@ import {
   WalkInRequest,
 } from '../assignments/assignment.ts';
 import {
+  ApplyPlanRequest,
+  ApplyPlanResult,
+  LocationOptimizerConfig,
+  OrganisationOptimizerConfig,
+  Plan,
+  PlanRequest,
+  UpdateLocationOptimizerConfigRequest,
+  UpdateOrganisationOptimizerConfigRequest,
+} from '../optimizer/optimizer.ts';
+import {
   CreateOfferRequest,
   CreatePhaseRequest,
   CreateTagRequest,
@@ -372,6 +382,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerPublicBooking(registry);
   registerWaitlist(registry);
   registerAssignments(registry);
+  registerOptimizer(registry);
   registerSettings(registry);
   registerNotifications(registry);
   registerHq(registry);
@@ -1983,6 +1994,137 @@ function registerWaitlist(registry: OpenAPIRegistry): void {
     parameters: change('WaitlistEntryId'),
     request: { body: body('WaitlistRemoveRequest') },
     responses: { 200: withRequestId('Removed', 'WaitlistEntry'), ...write },
+  });
+}
+
+/**
+ * The table optimizer (block B19; OPT-002..004, OPT-011; decision B11 advice
+ * only; register DR-85): HQ and location configuration, a plan for one
+ * service (read only) and applying the moves staff accept in one transaction.
+ */
+function registerOptimizer(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    OrganisationOptimizerConfig,
+    UpdateOrganisationOptimizerConfigRequest,
+    LocationOptimizerConfig,
+    UpdateLocationOptimizerConfigRequest,
+    PlanRequest,
+    Plan,
+    ApplyPlanRequest,
+    ApplyPlanResult,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const security = [{ session: [] }];
+  const org = '/orgs/{orgId}';
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location or service outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err(
+      'VALIDATION_FAILED (component_unavailable: a weight above 0 for a component computed only from block B21)',
+    ),
+  };
+  const orgChange = params('OrgId', 'IdempotencyKey', 'CsrfToken');
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: `${org}/optimizer/config`,
+    operationId: 'getOrganisationOptimizerConfig',
+    tags: ['optimizer'],
+    summary:
+      'The organisation’s optimizer defaults (optimizer.configure): a weight per score component and the cutoff ' +
+      'in minutes before the service starts. Version 0 while the built-in defaults apply.',
+    security,
+    parameters: params('OrgId'),
+    responses: { 200: withRequestId('The defaults', 'OrganisationOptimizerConfig'), ...read },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${org}/optimizer/config`,
+    operationId: 'updateOrganisationOptimizerConfig',
+    tags: ['optimizer'],
+    summary: 'Change the organisation’s optimizer defaults (optimizer.configure; audited).',
+    security,
+    parameters: orgChange,
+    request: { body: body('UpdateOrganisationOptimizerConfigRequest') },
+    responses: { 200: withRequestId('Updated', 'OrganisationOptimizerConfig'), ...write },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/optimizer/config`,
+    operationId: 'getLocationOptimizerConfig',
+    tags: ['optimizer'],
+    summary:
+      'A location’s effective optimizer configuration (optimizer.configure): each value with its source ' +
+      '(organisation or location) and HQ’s value. Advice is the only mode (decision B11).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The configuration', 'LocationOptimizerConfig'), ...read },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/optimizer/config`,
+    operationId: 'updateLocationOptimizerConfig',
+    tags: ['optimizer'],
+    summary:
+      'Set or remove a location’s overrides (optimizer.configure; audited): a value overrides, null takes HQ’s ' +
+      'value again. The weights are overridden as one set.',
+    security,
+    parameters: change,
+    request: { body: body('UpdateLocationOptimizerConfigRequest') },
+    responses: { 200: withRequestId('Updated', 'LocationOptimizerConfig'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/plan`,
+    operationId: 'planService',
+    tags: ['optimizer'],
+    summary:
+      'A table plan for one service (table.assign; read only, nothing changes; as every POST it carries an ' +
+      'Idempotency-Key). Plans only provisional assignments and reservations without a table; final and locked ' +
+      'ones stay. The same input and optimizer version give the same plan. Beyond the time budget: 503 ' +
+      'OPTIMIZER_UNAVAILABLE, and manual assignment keeps working.',
+    security,
+    parameters: change,
+    request: { body: body('PlanRequest') },
+    responses: {
+      200: withRequestId('The plan', 'Plan'),
+      ...read,
+      400: write[400],
+      422: err('VALIDATION_FAILED (for example no such service on that date)'),
+      503: err('OPTIMIZER_UNAVAILABLE: no plan within the time budget'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/plan/apply`,
+    operationId: 'applyPlan',
+    tags: ['optimizer'],
+    summary:
+      'Apply the moves a staff member accepts (table.assign; audited) in one transaction. Every move is checked ' +
+      'again before commit — the reservation version, its assignment, the lock, the cutoff, availability, ' +
+      'capacity and every hard constraint; one deviation and nothing moves (409 STALE_PLAN with the moves that ' +
+      'deviate). Moves only provisional assignments and reservations without a table.',
+    security,
+    parameters: change,
+    request: { body: body('ApplyPlanRequest') },
+    responses: {
+      200: withRequestId('Applied', 'ApplyPlanResult'),
+      ...write,
+      409: err('STALE_PLAN, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED'),
+    },
   });
 }
 

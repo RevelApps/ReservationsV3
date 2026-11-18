@@ -2,6 +2,7 @@ import { resolveLocal, toLocal, type Occurrence } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
+import type { TableAttribute } from '@guestit/contracts';
 import { BUILT_IN_DEFAULTS, resolve } from '../settings/settings-records';
 import type { BookingStatus, VisitStatus } from './reservation-transitions';
 
@@ -45,6 +46,9 @@ export interface Reservation {
     locked: boolean;
     origin: 'staff' | 'engine' | 'optimizer' | 'import' | 'pos';
   } | null;
+  /** Block B19: the table attributes asked for (wheelchair restricts every re-validation) and the ones wished for. */
+  requiredAttributes: TableAttribute[];
+  preferredAttributes: TableAttribute[];
   bookingStatus: BookingStatus;
   visitStatus: VisitStatus;
   arrivedAt: string | null;
@@ -155,6 +159,8 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
           origin: seat.origin as NonNullable<Reservation['assignment']>['origin'],
         }
       : null,
+    requiredAttributes: row.required_attributes as TableAttribute[],
+    preferredAttributes: row.preferred_attributes as TableAttribute[],
     bookingStatus: row.booking_status as BookingStatus,
     visitStatus: row.visit_status as VisitStatus,
     arrivedAt: iso(row.arrived_at),

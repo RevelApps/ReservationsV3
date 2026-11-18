@@ -193,13 +193,15 @@ a new invitee sets a password, an existing account confirms its current one
 | POST | `/…/:l/imports/:id/commit` · `/rollback` · `/resume` | session | `import.execute` | write, roll back, resume |
 | GET | `/…/:l/imports/:id/report` | session | `import.execute` | validation and reconciliation report |
 | POST | `/…/:l/assignments/feasible` | session | `table.assign` | valid assignments (constraint engine). Block B18: body `{reservationId}`, read only (Idempotency-Key as every POST), answers `FeasibleList` — the seats free at the reservation's own time, best first (`best`, `excluded`, `belowMinimum`, `spare`) and the reasons when there are none; `409` for a cancelled, no-show or finished reservation |
-| POST | `/…/:l/assignments/plan` | session | `table.assign` | plan for a service (advice) |
+| POST | `/…/:l/assignments/plan` | session | `table.assign` | plan for a service (advice). Block B19: body `{date, serviceId}`, read only (Idempotency-Key as every POST), answers `Plan` — `planId`, `optimizerVersion`, `cutoffAt`/`cutoffPassed`, the `weights` used, `score`/`current`/`firstFit` (each a `PlanScore`), `moves`, `unchanged`, `fixed` (`locked`/`final`/`cutoff`) and `unseated`; `422 no-service` when the service does not run that date; `503 OPTIMIZER_UNAVAILABLE` beyond the hard time budget |
+| POST | `/…/:l/assignments/plan/apply` | session | `table.assign` | block B19: applies the moves staff accepted from a plan, in one transaction — body `{planId, optimizerVersion, date, serviceId, moves: [{reservationId, reservationVersion, assignmentId, toSeatId}]}` (1–500), answers `ApplyPlanResult {planId, applied, reservations}`; any deviation `409 STALE_PLAN` with details, nothing moved |
 | GET | `/…/:l/assignments/recommendations?businessDate` | session | `table.assign` | recommendations with explanation |
 | POST | `/…/:l/assignments/:id/apply` · `/lock` · `/unlock` | session | `table.assign`, `table.lock` | apply, lock, unlock. Block B18 builds lock and unlock: body `{version}` (the reservation's), answers `Reservation`; lock makes the assignment final; audited `reservation.lock`/`reservation.unlock`; a change that would re-seat a locked reservation answers `409 ASSIGNMENT_LOCKED` (register DR-71 b) |
 | GET | `/…/:l/walk-ins/options?partySize` | session | `reservation.read` | block B18: the free seats now for a walk-in, best first (at most six), with the arrival time and stay; `422 walkins/off` when the setting is off (register DR-71 d) |
 | POST | `/…/:l/walk-ins` | session | `reservation.create` (+ `table.assign`) | block B18: a walk-in seated now — `partySize`, optional `seat` (else the best free one), `guest` (a phone needs a name), `language`, `note`, `override`; answers `201 ReservationResult`; source `walkin`, channel counter, a final staff assignment |
 | GET | `/…/:l/assignments/:id/explain` | session | `reservation.read` | candidates, discard reasons, score components |
-| GET/PUT | `/…/:l/optimizer/config` | session | `optimizer.configure` | weights and cutoff; suggestions always need staff confirmation (decision B11) |
+| GET/PUT | `/orgs/:o/optimizer/config` | session | `optimizer.configure` (organisation) | block B19: the organisation's defaults (HQ) — `weights` (every component), `cutoffMinutes` (0–1440, default 120), `mode` `advice`, `components` (which are computed), `version`; PUT body `{weights, cutoffMinutes, version}`; a weight above 0 for a component not yet computed `422 component_unavailable`; `409 STALE_VERSION`; audited `optimizer.configure` |
+| GET/PUT | `/…/:l/optimizer/config` | session | `optimizer.configure` | weights and cutoff; suggestions always need staff confirmation (decision B11). Block B19: each value as `{value, source: organisation|location, organisation}` (block B22a inheritance); PUT body `{overrides: {weights \| null, cutoffMinutes \| null}, version}` — null follows HQ; weights are overridden as one set |
 | GET | `/…/:l/optimizer/decisions?from&to` | session | `audit.read` | decision log |
 | GET | `/…/:l/predictions?kind&date` | session | `prediction.read` | duration, demand, no-show (advisory) |
 | GET | `/manage/:token` · POST `/manage/:token/cancel` | token | rate limited | guest self-service (block B15): view and free cancellation up to and including `cancelHours` before arrival, else `409 CANCEL_WINDOW_CLOSED`; the link ends with the planned visit (`410 MANAGE_LINK_EXPIRED`); unknown token `404`; the token is never logged (DR-67) |
@@ -277,6 +279,32 @@ can redraw. A refused change leaves the reservation entirely intact
   itself, and a confirmed assignment is never moved silently (decision B11).
 - New conflict codes: `ASSIGNMENT_LOCKED`, `DUPLICATE_IMPORT`,
   `OPTIMIZER_UNAVAILABLE`, `MERGE_CONFIDENCE_TOO_LOW`.
+
+**Block B19 as built (register DR-85).** The score is an explicit sum of
+weighted components, higher is better (a component to minimise counts
+negatively); every `PlanScore` lists each component's `value`, `weight`,
+`direction` and `contribution`. Units: `seatWaste` empty seat-hours
+((seats − party) × stay in hours); `combinationCost` tables joined beyond the
+first; `moveCount` reservations moved off their current table;
+`fragmentation` idle hours on a table inside the service in gaps too short for
+a new stay (shortest stay plus turn time); `futureValue` usable free hours per
+table × its scarcity (1 / tables with the same seats); `guestPreference`
+wanted attributes the seat offers. `seatUtilization`, `turnEfficiency`,
+`walkInBuffer` and `serviceLoad` stay at weight 0 until block B21. The plan is
+deterministic: the same input and `optimizerVersion` give the same plan and
+`planId` (a name-based UUID of the input). It seats confirmed, expected
+reservations of the service without a table and moves provisional, unlocked
+ones before the cutoff; final, locked and (after the cutoff) provisional tables
+are planned around and listed in `fixed`. Apply is stateless: the client sends
+back the moves it accepts. Under the capacity lock it re-reads every
+reservation and answers `409 STALE_PLAN` with one detail per deviation —
+`optimizer-version`, `version`, `status`, `assignment`, `locked`, `final`,
+`cutoff`, `service`, `seat`, `unchanged`, or the constraint engine's reason
+(`occupied`, `attribute-missing`, …) for the whole new arrangement. Applied
+tables carry origin `optimizer`, the `planId` and the `optimizerVersion`; they
+are provisional before the cutoff and final after it. Each move is audited
+`reservation.update`, the plan once `optimizer.plan_applied`; no personal data.
+The time budget is 2 s soft (logged) and 5 s hard (`503`).
 
 ## Integration endpoints — behaviour (ADR 0015)
 

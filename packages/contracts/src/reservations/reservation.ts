@@ -82,6 +82,8 @@ export const CreateReservationRequest = z.strictObject({
   durationMinutes: z.int().min(1).max(1440).optional(),
   seat: SeatChoice,
   requiredAttributes: z.array(TableAttribute).max(3).optional(),
+  /** Block B19: attributes the guest would like (a preference in the optimizer score, never a restriction). */
+  preferredAttributes: z.array(TableAttribute).max(3).optional(),
   holdId: z.uuid().nullable().optional(),
   channel: z.enum(['online', 'counter']),
   source: ReservationSource.optional(),
@@ -118,6 +120,7 @@ export const ReservationPatch = z
     durationMinutes: z.int().min(1).max(1440),
     seat: SeatChoice,
     requiredAttributes: z.array(TableAttribute).max(3),
+    preferredAttributes: z.array(TableAttribute).max(3),
     guestId: z.uuid().nullable(),
     guest: GuestContact.omit({ marketingConsent: true }).nullable(),
     language: ReservationLanguage,
@@ -249,6 +252,13 @@ export const Reservation = z.object({
   seatId: z.uuid().nullable(),
   /** The assignment behind `seatId` (block B18); null without a table. */
   assignment: ReservationAssignment.nullable(),
+  /**
+   * Block B19: the table attributes asked for, stored so every re-validation
+   * (a move, an optimizer plan) keeps them — wheelchair restricts, the rest is a
+   * preference — and the ones the guest would like.
+   */
+  requiredAttributes: z.array(TableAttribute),
+  preferredAttributes: z.array(TableAttribute),
   bookingStatus: BookingStatus,
   visitStatus: VisitStatus,
   arrivedAt: Instant.nullable(),
