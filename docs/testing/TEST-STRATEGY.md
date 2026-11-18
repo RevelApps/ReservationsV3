@@ -231,6 +231,26 @@ day), a free table starting a reservation, and English at 390 and 1024 px.
 `E2E_SCREENSHOTS=1` writes the screenshots of block B18
 (`e2e/screens-b18.e2e.ts`) to `docs/implementation/screenshots/b18/`.
 
+**Block B20 — optimizer suggestions, locks and decision log (register
+DR-86).** API (`apps/api/test/optimizer/decisions.*`): integration — a
+decision for every table write (staff booking with the discarded seats and
+their reasons, a staff override, an online auto-seat by the guest, a walk-in,
+a staff move), "why this table" recorded and computed now, the real outcome
+(seated and done, no-show and restore, cancellation), suggestions from the
+plan with reason, gain and trigger and nothing changed, ignore hiding until a
+new booking changes the plan, apply through the plan application with the
+trigger, a closed day, the decision log paged and without personal data, the
+optimizer out of time, a late guest as the trigger; security — Floor Staff
+and Read Only refused, a Host may ignore but not read the log, Idempotency-Key
+and CSRF, the append-only grants; tenant isolation — another tenant's
+assignment, reservation and location `404`, row-level security; contract,
+migration (up, down, up and the column grants) and performance (a busy day:
+p95 under 500 ms; the 150-reservation service measured for information).
+Web: `recommendations.test.tsx` (apply, ignore, a stale suggestion, out of
+time in English, Floor Staff, "why this table"); end to end
+`e2e/recommendations.e2e.ts`; `E2E_SCREENSHOTS=1` writes
+`e2e/screens-b20.e2e.ts` to `docs/implementation/screenshots/b20/`.
+
 **Block B22a — settings and configuration inheritance (register DR-72,
 DR-73).** API (`apps/api/test/settings/`): integration — an inherited value
 answers its source and HQ's value, a location override wins, reverting

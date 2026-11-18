@@ -68,7 +68,13 @@ import {
   type CreateReservationRequest,
   type CreateWaitlistEntryRequest,
   DeviceStaffList,
+  type ApplyPlanRequest,
+  ApplyPlanResult,
+  type IgnoreRecommendationRequest,
+  Explanation,
   FeasibleList,
+  IgnoreRecommendationResult,
+  RecommendationList,
   Floor,
   OperationalDay,
   Reservation,
@@ -288,6 +294,21 @@ export const api = {
       body: { version },
       schema: Reservation,
     }),
+  // ---- block B20: suggestions and explanations (register DR-86) ----
+  /** Suggestions for the services of a date (read only; table.assign). */
+  recommendations: (scope: Scope, date: string) =>
+    apiRequest('GET', at(scope, `/assignments/recommendations${query({ date })}`), { schema: RecommendationList }),
+  /** Apply a suggestion: its moves through the plan application (one transaction; STALE_PLAN when outdated). */
+  applyPlan: (scope: Scope, body: ApplyPlanRequest) =>
+    apiRequest('POST', at(scope, '/assignments/plan/apply'), { body, schema: ApplyPlanResult }),
+  ignoreRecommendation: (scope: Scope, body: IgnoreRecommendationRequest) =>
+    apiRequest('POST', at(scope, '/assignments/recommendations/ignore'), {
+      body,
+      schema: IgnoreRecommendationResult,
+    }),
+  /** Why this table: the recorded decision, or the analysis now (reservation.read). */
+  explainAssignment: (scope: Scope, assignmentId: string) =>
+    apiRequest('GET', at(scope, `/assignments/${encodeURIComponent(assignmentId)}/explain`), { schema: Explanation }),
   walkInOptions: (scope: Scope, partySize: number) =>
     apiRequest('GET', at(scope, `/walk-ins/options${query({ partySize: String(partySize) })}`), {
       schema: WalkInOptions,

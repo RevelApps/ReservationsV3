@@ -21,6 +21,7 @@ export * from './reservations/reservation.ts';
 export * from './reservations/reservation-types.ts';
 export * from './assignments/assignment.ts';
 export * from './optimizer/optimizer.ts';
+export * from './optimizer/decisions.ts';
 export * from './health/health.ts';
 export * from './services/service.ts';
 export * from './settings/settings.ts';

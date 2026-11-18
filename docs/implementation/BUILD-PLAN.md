@@ -1529,6 +1529,18 @@ test of the decision log.
    choice and later the real outcome.
 5. Recommendations load within 500 ms (p95).
 
+*Block B20 as built (register DR-86):* migration `optimizer_decisions` with
+`optimizer_decision`; the lock fields on `table_assignment` and lock/unlock
+came with block B18. The decision is written by the single assignment writer
+(`AssignmentService.assign`, with `explanation.ts`); the real outcome by
+`syncDecisionOutcome` in `packages/backend` (status changes and the automatic
+check-out). Suggestions, ignore, explain and the decision log in
+`optimizer.service.ts`; a suggestion is applied through
+`POST /…/:l/assignments/plan/apply` with its `trigger`. The plan states the
+consequence of each lock (`fixed[].wouldMoveTo`, `lockCost`). Screens: the
+suggestion panel in the side column of "To be assigned" and the "Why this
+table" tab of the reservation editor.
+
 **Definition of Done.** The common Definition of Done.
 
 ## B21 — Reporting, KPIs and prediction service

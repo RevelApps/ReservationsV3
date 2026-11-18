@@ -227,7 +227,8 @@ describe('what a plan may move (DR-85 c)', () => {
     const phone = await book({ date, time: '19:00', seat: seat(r.k1) });
     const plan = await planFor(date);
     expect(plan.moves).toEqual([]);
-    expect(plan.fixed).toContainEqual({ reservationId: phone.id, seatId: r.k1.id, why: 'final' });
+    expect(plan.fixed).toContainEqual({ reservationId: phone.id, seatId: r.k1.id, why: 'final', wouldMoveTo: null });
+    expect(plan.lockCost).toBeNull();
     const res = await send('post', '/assignments/plan/apply', {
       ...applyBody(plan, []),
       moves: [
@@ -250,7 +251,14 @@ describe('what a plan may move (DR-85 c)', () => {
     expect(lock.status, JSON.stringify(lock.body)).toBe(200);
     const plan = await planFor('2026-10-06');
     expect(plan.moves).toEqual([]);
-    expect(plan.fixed).toContainEqual({ reservationId: web.id, seatId: web.seatId, why: 'locked' });
+    expect(plan.fixed).toContainEqual({
+      reservationId: web.id,
+      seatId: web.seatId,
+      why: 'locked',
+      // Block B20 (acceptance 2): the plan states the consequence — without the lock it would move to S1.
+      wouldMoveTo: { type: 'table', id: r.s1.id, label: 'S1' },
+    });
+    expect(plan.lockCost).toBeGreaterThan(0);
   });
 
   it('a reservation without a table is seated; applied, its table is provisional', async () => {
@@ -273,7 +281,7 @@ describe('what a plan may move (DR-85 c)', () => {
     const zone = await book({ date: TODAY, time: '21:15', seat: { type: 'zone', id: r.serre.id } });
     const plan = await planFor(TODAY);
     expect(plan.cutoffPassed).toBe(true);
-    expect(plan.fixed).toContainEqual({ reservationId: web.id, seatId: web.seatId, why: 'cutoff' });
+    expect(plan.fixed).toContainEqual({ reservationId: web.id, seatId: web.seatId, why: 'cutoff', wouldMoveTo: null });
     expect(plan.moves.map((move) => move.reservationId)).toEqual([zone.id]);
     const res = await send('post', '/assignments/plan/apply', applyBody(plan));
     expect(res.status, JSON.stringify(res.body)).toBe(200);

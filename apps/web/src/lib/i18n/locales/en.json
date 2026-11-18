@@ -339,7 +339,8 @@
       "tab": {
         "general": "General",
         "history": "History",
-        "messages": "Messages"
+        "messages": "Messages",
+        "why": "Why this table"
       },
       "saving": "Saving…",
       "readOnly": "View only",
@@ -1856,5 +1857,61 @@
     "download": "Download data",
     "preparing": "Preparing the file…",
     "done": "Your data has been downloaded."
+  },
+  "optimizer": {
+    "title": "Suggestions",
+    "sub": "Better table choices for the current situation. Nothing changes until you apply one.",
+    "noService": "No services on this day.",
+    "none": "No better table choice right now.",
+    "hidden_one": "{{count}} ignored suggestion is hidden until the situation changes.",
+    "hidden_other": "{{count}} ignored suggestions are hidden until the situation changes.",
+    "unavailable": "Suggestions are not available right now. Assign tables by hand.",
+    "cutoffPassed": "This service has started: tables of guests who are here stay where they are.",
+    "move": "({{party}}p) from {{from}} to {{to}}",
+    "seat": "({{party}}p) gets {{to}}",
+    "effect": "gain {{value}}",
+    "apply": "Apply",
+    "ignore": "Ignore",
+    "applied": "Suggestion applied.",
+    "ignored": "Suggestion ignored.",
+    "stale": "The situation changed; the suggestions have been refreshed.",
+    "lockCost": "Locked tables cost this service {{value}} points of a better plan.",
+    "triggerAt": "{{label}} at {{time}}",
+    "reason": {
+      "seat-unassigned": "Gives a booking without a table a table.",
+      "less-waste": "Fewer empty seats.",
+      "fewer-combinations": "Fewer combined tables.",
+      "less-fragmentation": "Keeps larger tables free in one block.",
+      "keeps-capacity": "Keeps room for later bookings.",
+      "preference": "Matches the guest’s wishes better."
+    },
+    "trigger": {
+      "booking": "after a new booking",
+      "cancel": "after a cancellation",
+      "late": "a guest is late",
+      "no_show": "after a no-show",
+      "walk_in": "after a walk-in",
+      "block": "after a table block",
+      "manual": "after a change",
+      "replan": "after a new plan"
+    }
+  },
+  "explain": {
+    "title": "Why this table",
+    "score": "option {{rank}} · score {{score}}",
+    "origin": {
+      "staff": "{{table}} was chosen by staff.",
+      "engine": "Guestit chose {{table}} for the online booking.",
+      "optimizer": "{{table}} came from an applied suggestion.",
+      "import": "{{table}} came from an import.",
+      "pos": "{{table}} came from the till."
+    },
+    "override": "This was not the engine’s first choice.",
+    "now": "No recorded decision: explained as the floor is now.",
+    "status": {
+      "chosen": "chosen",
+      "feasible": "possible",
+      "discarded": "not possible"
+    }
   }
 }

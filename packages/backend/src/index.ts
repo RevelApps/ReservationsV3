@@ -22,6 +22,7 @@ export * from './capacity/hold-expiry.ts';
 export * from './idempotency/purge.ts';
 export * from './trials/lifecycle.ts';
 export * from './reservations/check-out-due.ts';
+export * from './decisions/outcome.ts';
 export * from './time/time.ts';
 export * from './notifications/render.ts';
 export * from './notifications/templates.ts';

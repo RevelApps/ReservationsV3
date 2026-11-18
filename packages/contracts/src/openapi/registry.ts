@@ -75,6 +75,16 @@ import {
   WalkInRequest,
 } from '../assignments/assignment.ts';
 import {
+  DecisionPage,
+  DecisionQuery,
+  Explanation,
+  IgnoreRecommendationRequest,
+  IgnoreRecommendationResult,
+  OptimizerDecision,
+  RecommendationList,
+  RecommendationQuery,
+} from '../optimizer/decisions.ts';
+import {
   ApplyPlanRequest,
   ApplyPlanResult,
   LocationOptimizerConfig,
@@ -2012,6 +2022,12 @@ function registerOptimizer(registry: OpenAPIRegistry): void {
     Plan,
     ApplyPlanRequest,
     ApplyPlanResult,
+    OptimizerDecision,
+    DecisionPage,
+    Explanation,
+    RecommendationList,
+    IgnoreRecommendationRequest,
+    IgnoreRecommendationResult,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -2123,6 +2139,76 @@ function registerOptimizer(registry: OpenAPIRegistry): void {
       200: withRequestId('Applied', 'ApplyPlanResult'),
       ...write,
       409: err('STALE_PLAN, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  // Block B20 (OPT-005..009; register DR-86).
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/assignments/recommendations`,
+    operationId: 'listRecommendations',
+    tags: ['optimizer'],
+    summary:
+      'Suggestions for the services of a date (table.assign; read only): the current plan of each service as ' +
+      'moves with a reason and the score gain, plus the last event they answer. Computed on demand; a suggestion ' +
+      'is applied with POST …/assignments/plan/apply, so nothing changes without a staff action (decision B11). ' +
+      'Ignored suggestions stay hidden until the situation changes. A service whose plan exceeds the time budget ' +
+      'is marked unavailable.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: RecommendationQuery },
+    responses: {
+      200: withRequestId('The suggestions', 'RecommendationList'),
+      ...read,
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/recommendations/ignore`,
+    operationId: 'ignoreRecommendation',
+    tags: ['optimizer'],
+    summary:
+      'Record that staff ignored a suggestion (table.assign; decision log). Nothing else changes; the suggestion ' +
+      'stays hidden while its plan is the same.',
+    security,
+    parameters: change,
+    request: { body: body('IgnoreRecommendationRequest') },
+    responses: {
+      200: withRequestId('Recorded', 'IgnoreRecommendationResult'),
+      ...write,
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/assignments/{assignmentId}/explain`,
+    operationId: 'explainAssignment',
+    tags: ['optimizer'],
+    summary:
+      'Why this table (reservation.read; acceptance 3): the candidates of the decision, why each other seat was ' +
+      'discarded (a constraint) or ranked lower (the score), the weights and versions. An assignment from before ' +
+      'block B20 gets the analysis computed now (source now).',
+    security,
+    parameters: [...params('OrgId', 'LocationId'), { $ref: '#/components/parameters/AssignmentId' }] as never,
+    responses: { 200: withRequestId('The explanation', 'Explanation'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/optimizer/decisions`,
+    operationId: 'listOptimizerDecisions',
+    tags: ['optimizer'],
+    summary:
+      'The decision log (audit.read; OPT-009): every table assignment and ignored suggestion between two business ' +
+      'dates, oldest first, with candidates, constraints, scores, versions, the staff choice and the real outcome. ' +
+      'No personal data.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: DecisionQuery },
+    responses: {
+      200: withRequestId('A page of decisions', 'DecisionPage'),
+      ...read,
       422: err('VALIDATION_FAILED'),
     },
   });

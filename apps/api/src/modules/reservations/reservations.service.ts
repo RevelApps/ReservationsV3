@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PermissionKey, TableAttribute } from '@guestit/contracts';
+import type { DecisionTrigger, PermissionKey, TableAttribute } from '@guestit/contracts';
 import { NO_RESERVATION_TYPE } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -20,8 +20,10 @@ import {
 import type { CandidateReason } from '../constraints/constraint-engine';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
-import { addDays, type NotificationIntent, NotificationPlanner } from '@guestit/backend';
+import { addDays, type NotificationIntent, NotificationPlanner, syncDecisionOutcome } from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
+import { analyse } from '../optimizer/explanation';
+import { effectiveConfig } from '../optimizer/optimizer-config.service';
 import { checkOffer } from '../settings/offer-records';
 import { checkReservationType } from '../reservation-types/reservation-type-records';
 import { PermissionChecker } from '../tenancy/access';
@@ -467,7 +469,17 @@ export class ReservationsService extends ScopedRepository {
       })
       .returning('id')
       .executeTakeFirstOrThrow();
-    if (checked.seat) await this.seat(trx, scope, row.id, checked, actor);
+    if (checked.seat) {
+      await this.seat(
+        trx,
+        scope,
+        row.id,
+        checked,
+        actor,
+        input.source === 'walkin' ? 'walk_in' : 'booking',
+        input.override,
+      );
+    }
     if (input.seatedNow) {
       if (!checked.seat || bookingStatus !== 'confirmed') {
         throw ApiError.validation([{ field: 'seatedNow', code: 'needs-confirmed-table' }]);
@@ -478,6 +490,7 @@ export class ReservationsService extends ScopedRepository {
         .where('location_id', '=', location)
         .where('id', '=', row.id)
         .execute();
+      await syncDecisionOutcome(trx, location, [row.id]);
     }
     if (input.holdId) await this.capacity.consumeHold(trx, scope, input.holdId, row.id);
     const created = (await loadReservation(trx, location, row.id))!;
@@ -616,7 +629,7 @@ export class ReservationsService extends ScopedRepository {
       if (checked) {
         // The table moves only through the assignment service, in this transaction (acceptance 4).
         await this.assignments.release(trx, withLocation(scope), id, now);
-        if (checked.seat) await this.seat(trx, scope, id, checked, actor);
+        if (checked.seat) await this.seat(trx, scope, id, checked, actor, 'manual', patch.override);
       }
       const after = (await loadReservation(trx, location, id))!;
       // A type change has its own audit entry with the old and new type (FEAT-003 P7); the rest is one update.
@@ -730,6 +743,7 @@ export class ReservationsService extends ScopedRepository {
         .where('id', '=', id)
         .execute();
       await this.assignments.release(trx, withLocation(scope), id, now);
+      await syncDecisionOutcome(trx, location, [id]);
       const after = (await loadReservation(trx, location, id))!;
       await this.record(
         trx,
@@ -842,8 +856,19 @@ export class ReservationsService extends ScopedRepository {
         .execute();
       if (!before.assignment?.locked) {
         await this.assignments.release(trx, withLocation(scope), id, now);
-        if (checked.seat) await this.seat(trx, scope, id, checked, actor);
+        if (checked.seat) {
+          await this.seat(
+            trx,
+            scope,
+            id,
+            checked,
+            actor,
+            command === 'confirm' ? 'booking' : 'manual',
+            choice.override,
+          );
+        }
       }
+      await syncDecisionOutcome(trx, location, [id]);
       const after = (await loadReservation(trx, location, id))!;
       await this.record(
         trx,
@@ -916,6 +941,8 @@ export class ReservationsService extends ScopedRepository {
       if (to === 'done') await this.assignments.endStay(trx, withLocation(scope), id, now);
       // The guest is here: a provisional table becomes final (block B18; DR-71 a, interpretation 2).
       if (to !== 'expected') await this.assignments.finalise(trx, withLocation(scope), id);
+      // The real outcome in the decision log, in this transaction (block B20; DR-86 d).
+      await syncDecisionOutcome(trx, location, [id]);
       const after = (await loadReservation(trx, location, id))!;
       await this.record(
         trx,
@@ -1020,8 +1047,42 @@ export class ReservationsService extends ScopedRepository {
     return row;
   }
 
-  private async seat(trx: Transaction<DB>, scope: TenantContext, id: string, checked: Checked, actor: AuditActor) {
+  /**
+   * Seats the reservation on the checked seat through the one assignment
+   * service, with its decision for the log (block B20; DR-86 b): the other
+   * seats of this moment, why each was discarded or ranked lower, and the
+   * event it answers.
+   */
+  private async seat(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    checked: Checked,
+    actor: AuditActor,
+    trigger: DecisionTrigger,
+    override?: { reason: string } | null,
+  ) {
     const seat = checked.seat!;
+    const location = locationOf(scope);
+    const [wantedRow, config] = [
+      await trx
+        .selectFrom('reservation')
+        .select(['required_attributes', 'preferred_attributes'])
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow(),
+      await effectiveConfig(trx, scope.organisationId, location),
+    ];
+    const wanted = [
+      ...new Set([...wantedRow.required_attributes, ...wantedRow.preferred_attributes]),
+    ] as TableAttribute[];
+    const analysis = analyse(
+      checked.loaded.world,
+      { ...checked.candidate, reservationId: id },
+      seat.seatId,
+      wanted,
+      config.weights,
+    );
     await this.capacity.occupy(() =>
       this.assignments.assign(trx, withLocation(scope), {
         reservationId: id,
@@ -1032,6 +1093,15 @@ export class ReservationsService extends ScopedRepository {
         // The server chose the table of a guest's booking (block B15); staff chose theirs.
         origin: actor.actorType === 'guest' ? 'engine' : 'staff',
         createdBy: actor.actorId,
+        decision: {
+          trigger,
+          actorType: actor.actorType,
+          seatLabel: seat.name,
+          analysis,
+          weights: config.weights,
+          overrideReason: override?.reason?.trim() || null,
+          at: this.clock.now(),
+        },
       }),
     );
   }

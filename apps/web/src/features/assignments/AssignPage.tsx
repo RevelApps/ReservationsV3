@@ -15,6 +15,7 @@ import { isNextDay } from '../reservations/model';
 import { useFloor, useOperationalDay, useRefreshReservations, useScope } from '../reservations/queries';
 import { type Period, PERIODS, periodRange, sortWorkList, WORK_LIST_MAX, WORK_SORTS, type WorkSort } from './model';
 import { suggestion, useFeasible, useWorkList } from './queries';
+import { RecommendationPanel } from './RecommendationPanel';
 
 /**
  * "To be assigned" (block B18; the prototype's SCR.assign; register DR-71):
@@ -303,9 +304,15 @@ export function AssignPage() {
               onClose={() => go({ sel: null })}
             />
           ) : (
-            <div className="panelstate">
-              <h2>{t('assign.panel.emptyTitle')}</h2>
-              <p>{t('assign.panel.emptyBody')}</p>
+            <div className="sidestack">
+              {/* Block B20: the planner's suggestions for the service or day shown (table.assign). */}
+              {can('table.assign') ? (
+                <RecommendationPanel date={inService ? serviceDate! : today} serviceId={inService ? serviceId : null} />
+              ) : null}
+              <div className="panelstate">
+                <h2>{t('assign.panel.emptyTitle')}</h2>
+                <p>{t('assign.panel.emptyBody')}</p>
+              </div>
             </div>
           )}
         </div>

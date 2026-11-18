@@ -168,6 +168,11 @@ export const PlanFixed = z.object({
   reservationId: z.uuid(),
   seatId: z.uuid(),
   why: z.enum(['locked', 'final', 'cutoff']),
+  /**
+   * Block B20 (acceptance 2): for a locked assignment, the seat the plan would
+   * give it without the lock; null when it would stay or that is not known.
+   */
+  wouldMoveTo: PlanSeat.nullable(),
 });
 
 export const Plan = z.object({
@@ -190,8 +195,21 @@ export const Plan = z.object({
   fixed: z.array(PlanFixed),
   /** Reservations without a table for which no valid seat exists, with the constraint engine's reasons. */
   unseated: z.array(z.object({ reservationId: z.uuid(), reasons: z.array(z.string()) })),
+  /**
+   * Block B20 (acceptance 2): what the locks cost this plan — the score of the
+   * plan without the locks minus this plan's (0 or more). Null without locks,
+   * or when the time budget left no room to compute it.
+   */
+  lockCost: z.number().nullable(),
 });
 export type Plan = z.infer<typeof Plan>;
+
+/**
+ * Why a table decision was made (block B20; DATA-MODEL OptimizerDecision
+ * `trigger`): the event the staff action or the suggestion answered.
+ */
+export const DecisionTrigger = z.enum(['booking', 'cancel', 'late', 'no_show', 'walk_in', 'block', 'manual', 'replan']);
+export type DecisionTrigger = z.infer<typeof DecisionTrigger>;
 
 /** POST /assignments/plan/apply — the moves staff accept, as the plan gave them. */
 export const ApplyPlanRequest = z.strictObject({
@@ -210,6 +228,8 @@ export const ApplyPlanRequest = z.strictObject({
     )
     .min(1)
     .max(500),
+  /** Block B20: the event an accepted suggestion answered (decision log); a whole plan is `replan`. */
+  trigger: DecisionTrigger.optional(),
 });
 export type ApplyPlanRequest = z.infer<typeof ApplyPlanRequest>;
 

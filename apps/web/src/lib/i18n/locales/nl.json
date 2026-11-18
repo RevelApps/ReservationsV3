@@ -339,7 +339,8 @@
       "tab": {
         "general": "Algemeen",
         "history": "Historie",
-        "messages": "Berichten"
+        "messages": "Berichten",
+        "why": "Waarom deze tafel"
       },
       "saving": "Bezig met opslaan…",
       "readOnly": "Alleen bekijken",
@@ -1856,5 +1857,61 @@
     "download": "Gegevens downloaden",
     "preparing": "Bestand wordt gemaakt…",
     "done": "Je gegevens zijn gedownload."
+  },
+  "optimizer": {
+    "title": "Voorstellen",
+    "sub": "Betere tafelkeuzes voor de huidige situatie. Er verandert niets tot je er een toepast.",
+    "noService": "Geen services op deze dag.",
+    "none": "Nu geen betere tafelkeuze.",
+    "hidden_one": "{{count}} genegeerd voorstel is verborgen tot de situatie verandert.",
+    "hidden_other": "{{count}} genegeerde voorstellen zijn verborgen tot de situatie verandert.",
+    "unavailable": "Voorstellen zijn nu niet beschikbaar. Wijs tafels zelf toe.",
+    "cutoffPassed": "Deze service is begonnen: tafels van gasten die er zijn blijven staan.",
+    "move": "({{party}}p) van {{from}} naar {{to}}",
+    "seat": "({{party}}p) krijgt {{to}}",
+    "effect": "winst {{value}}",
+    "apply": "Toepassen",
+    "ignore": "Negeren",
+    "applied": "Voorstel toegepast.",
+    "ignored": "Voorstel genegeerd.",
+    "stale": "De situatie is veranderd; de voorstellen zijn ververst.",
+    "lockCost": "Vastgezette tafels kosten deze service {{value}} punten van een beter plan.",
+    "triggerAt": "{{label}} om {{time}}",
+    "reason": {
+      "seat-unassigned": "Geeft een boeking zonder tafel een tafel.",
+      "less-waste": "Minder lege stoelen.",
+      "fewer-combinations": "Minder gecombineerde tafels.",
+      "less-fragmentation": "Houdt grotere tafels samen vrij.",
+      "keeps-capacity": "Houdt ruimte voor latere boekingen.",
+      "preference": "Past beter bij de wensen van de gast."
+    },
+    "trigger": {
+      "booking": "na een nieuwe boeking",
+      "cancel": "na een annulering",
+      "late": "een gast is te laat",
+      "no_show": "na een no-show",
+      "walk_in": "na een walk-in",
+      "block": "na een tafelblokkade",
+      "manual": "na een wijziging",
+      "replan": "na een nieuw plan"
+    }
+  },
+  "explain": {
+    "title": "Waarom deze tafel",
+    "score": "optie {{rank}} · score {{score}}",
+    "origin": {
+      "staff": "{{table}} is gekozen door het team.",
+      "engine": "Guestit koos {{table}} voor de online boeking.",
+      "optimizer": "{{table}} komt uit een toegepast voorstel.",
+      "import": "{{table}} komt uit een import.",
+      "pos": "{{table}} komt uit de kassa."
+    },
+    "override": "Dit was niet de eerste keuze van de engine.",
+    "now": "Geen vastgelegde beslissing: uitgelegd zoals de zaal nu is.",
+    "status": {
+      "chosen": "gekozen",
+      "feasible": "mogelijk",
+      "discarded": "niet mogelijk"
+    }
   }
 }

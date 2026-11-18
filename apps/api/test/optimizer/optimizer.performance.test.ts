@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { ApplyPlanResult, Plan } from '@guestit/contracts';
+import { ApplyPlanResult, Plan, RecommendationList } from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createStaff } from '../support/auth-client';
@@ -104,6 +104,13 @@ describe('optimizer performance (acceptance 5)', () => {
     expect(plan!.moves).toHaveLength(150);
     expect(plan!.unseated).toEqual([]);
     expect(plan!.score.total).toBeGreaterThanOrEqual(plan!.firstFit.total);
+
+    // Block B20: the suggestions of the same service, for information (150 moves to group and score).
+    const listed = performance.now();
+    const suggestions = await admin.send('get', path(`/assignments/recommendations?date=${DATE}`));
+    console.warn(`recommendations, 150 reservations: ${(performance.now() - listed).toFixed(1)} ms`);
+    expect(suggestions.status).toBe(200);
+    expect(RecommendationList.parse(suggestions.body).services[0]!.unavailable).toBe(false);
 
     const started = performance.now();
     const applied = await admin.send('post', path('/assignments/plan/apply'), applyBody(plan!), {
