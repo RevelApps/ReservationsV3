@@ -41,4 +41,4 @@ consequences for other modules.
 | 0014 | Technology stack | Accepted |
 | 0015 | Inbound-only integration adapters | Accepted |
 | 0016 | Time model: UTC instants, local business date, IANA zone | Accepted |
-| 0017 | Public tenant provisioning (self-registration) | Proposed (block B28a) |
+| 0017 | Public tenant provisioning (self-registration) | Accepted |

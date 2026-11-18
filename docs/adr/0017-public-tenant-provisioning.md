@@ -1,6 +1,6 @@
 # 0017 — Public tenant provisioning (self-registration)
 
-- **Status:** Proposed (block B28a; for the product owner's approval with the B28a pull request) · **Date:** 2026-11-18 · **Owner:** Product Owner + Architecture
+- **Status:** Accepted (product owner, 2026-11-18, with human review #3) · **Date:** 2026-11-18 · **Owner:** Product Owner + Architecture
 - **Affects:** blocks B28a, B28b, B26
 - **Relates to:** 0002 (tenancy), 0013 (own identity); decisions B1, B4, B5, B9; FEAT-002; register DR-81
 
