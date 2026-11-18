@@ -581,6 +581,22 @@ carries cannot be deleted (`409 RESERVATION_TYPE_IN_USE`, the foreign key is
 the second lock) and is switched off instead. There is no archived state
 (DR-78 c). A type changes no capacity, duration or table (FEAT-003 P9).
 
+### ReservationAttachment (block B30; RES-017; FEAT-005; ADR 0018; register DR-91)
+`reservation_attachment`: `id`, `organisation_id`, `location_id`,
+`reservation_id` (composite foreign key with the location), `filename` (1–160
+characters, cleaned), `content_type` (`image/jpeg`, `image/png`, `image/webp`,
+`application/pdf` — detected from the bytes), `size_bytes` (1 byte–10 MB, after
+metadata removal), `sha256`, `storage_key` (unique;
+`org/…/loc/…/res/…/<id>`), `scan_status` (`quarantined|clean|infected|failed`),
+`scan_detail` (the signature or failure reason, never content), `scanned_at`,
+`uploaded_by`, `created_at`, `deleted_at`, `deleted_by`, `purged_at`. Metadata
+only; the bytes live in object storage. Soft delete (`DELETE` is revoked from
+the application role); one live copy of the same bytes per reservation (partial
+unique index); `app_attachments_due_for_purge` and `app_mark_attachment_purged`
+serve the switched-off purge job. Row-level security like every tenant table.
+Limits (10 per reservation, 2 GB per location) count rows that are neither
+deleted nor purged; there is no separate quota table.
+
 ### TagDefinition (block B22a; SET-006; register DR-73 interpretation 1)
 `id`, `organisation_id`, `location_id`, `kind` (`reservation`, `guest`),
 `name` (unique per location and kind, case-insensitive), `colour`,
@@ -846,7 +862,7 @@ PosEvent: `id`, `connection_id`, `external_event_id` (unique per connection),
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
-key (FEAT-005 P1, T12) · ReservationInvoiceDetails and the organisation's saved
+key (FEAT-005 P1, T12; built in block B30, above) · ReservationInvoiceDetails and the organisation's saved
 company details (FEAT-006 P1) · BookingExperience, ExperienceAgreement and
 Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents under
 `../features/`; this file does not repeat them.
@@ -859,7 +875,9 @@ Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents unde
 - **Audit:** same period; guest data inside audit records is pseudonymised.
 - **Expired trials:** all data deleted 90 days after the 7-day grace period,
   after notices and an export opportunity (TrialState).
-- **Attachments and invoice details:** follow their reservation.
+- **Attachments and invoice details:** follow their reservation. Since block
+  B30, guest anonymisation soft-deletes the attachments of that guest's
+  reservations and a trial deletion removes the files from storage first.
 - **Sessions, holds, one-time tokens:** removed after expiry by a job.
 
 ## Differences from the prototype model

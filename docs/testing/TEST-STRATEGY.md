@@ -440,7 +440,7 @@ screenshots of block B22c (`e2e/screens-b22c.e2e.ts`) to
 | Time | Amsterdam spring and autumn changes, non-existent and ambiguous times, UTC conversion, cross-location calendar | B09, B13, B17 |
 | Booking lifecycle | create, check-in, seat, change and cancel as authorized, audit, notification failure isolated | B13, B15, B17, B22, B37 |
 | Campaigns and rewards | daily and campaign caps, publication, reward warning, party-size floor | B32 |
-| Files | 10 MB, 10 files, 2 GB, quarantine, fail-closed scan, download permissions | B30 |
+| Files | 10 MB, 10 files, 2 GB, quarantine, fail-closed scan, download permissions; type by content, metadata removed, link expiry and binding. The real storage emulator and ClamAV run in `attachments.storage.integration.test.ts` (Testcontainers, needs Docker; fails without it, never skipped); the e2e suite uses the in-memory doubles in `apps/web/e2e/support/file-doubles.mjs` | B30 |
 | Integrations | credentials, tenant linking, mapping, replay, retries, malformed events | B34, B35, B36 |
 | Notifications | language, retries, webhook authenticity, SMS segments, booking survives send failure | B22, B36 |
 | Trials and privacy | 30-day trial, 7-day grace, read-only, notice and export, deletion, anonymisation | B08, B28 |
