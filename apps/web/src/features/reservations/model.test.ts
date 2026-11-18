@@ -16,6 +16,7 @@ import {
 } from '../../test/reservation-fixtures';
 import { permissionsAt } from '../../lib/session/permissions';
 import {
+  activeFilterCount,
   filterReservations,
   isNextDay,
   matrixWindow,
@@ -96,6 +97,33 @@ describe('search and filters', () => {
     expect(ids({ q: 'S1+S2' })).toEqual([4]);
     expect(ids({ q: 'verjaardag' })).toEqual([4]);
     expect(ids({ q: '1111 2222' })).toEqual([1]);
+  });
+
+  it('block B31: finds the invoice name and description, and filters on invoice details (FEAT-006 P8)', () => {
+    const invoiced = [
+      ...rows,
+      reservation(6, {
+        time: '21:00',
+        hasInvoiceDetails: true,
+        invoiceDetails: {
+          name: 'Panningenevents',
+          address: null,
+          email: null,
+          attn: null,
+          vatNumber: 'NL123456789B01',
+          kvkNumber: null,
+          description: 'Kerstborrel Haton',
+        },
+      }),
+    ];
+    const find = (filters: Partial<typeof NO_FILTERS>) =>
+      filterReservations(invoiced, { ...NO_FILTERS, ...filters }, seats, day).map((r) => Number(r.id.slice(-3)));
+    expect(find({ q: 'panningen' })).toEqual([6]);
+    expect(find({ q: 'haton' })).toEqual([6]);
+    // Only the name and the description are searched, not the VAT number.
+    expect(find({ q: 'NL123456789' })).toEqual([]);
+    expect(find({ invoice: true })).toEqual([6]);
+    expect(activeFilterCount({ ...NO_FILTERS, invoice: true })).toBe(1);
   });
 
   it('filters by zone, status, visit, without a table and service', () => {

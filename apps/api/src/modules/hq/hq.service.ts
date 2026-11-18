@@ -55,6 +55,13 @@ export class HqService extends ScopedRepository {
           'r.visit_status',
           sql<string>`to_char(r.start_at AT TIME ZONE r.time_zone, 'HH24:MI')`.as('local_time'),
           sql<string | null>`coalesce(t.label, c.name)`.as('seat'),
+          // Block B31 (FEAT-004): the paperclip's facts, without the remark itself.
+          sql<boolean>`coalesce(btrim(r.note), '') <> ''`.as('has_remark'),
+          sql<number>`(SELECT count(*)::int FROM reservation_attachment f
+            WHERE f.reservation_id = r.id AND f.location_id = r.location_id
+              AND f.deleted_at IS NULL AND f.purged_at IS NULL)`.as('attachment_count'),
+          sql<boolean>`EXISTS (SELECT 1 FROM reservation_invoice_details i
+            WHERE i.reservation_id = r.id AND i.location_id = r.location_id)`.as('has_invoice_details'),
         ])
         .where('r.organisation_id', '=', scope.organisationId)
         .where('r.business_date', '=', sql<Date>`${businessDate}::date`)
@@ -71,6 +78,9 @@ export class HqService extends ScopedRepository {
           startAt: new Date(row.start_at).toISOString(),
           partySize: row.party_size,
           guestName: row.guest_name,
+          hasRemark: row.has_remark,
+          attachmentCount: row.attachment_count,
+          hasInvoiceDetails: row.has_invoice_details,
           bookingStatus: row.booking_status as HqReservation['bookingStatus'],
           visitStatus: row.visit_status as HqReservation['visitStatus'],
           seat: row.seat,

@@ -200,6 +200,10 @@ export interface Guest {
   external_id: string | null;
   external_system: string | null;
   id: Generated<string>;
+  /**
+   * Invoice details saved on the profile with *Save to guest profile* (FEAT-006 P4; block B31; DR-93): the seven fields, organisation-wide; removed on anonymisation.
+   */
+  invoice_details: Json | null;
   language: string | null;
   /**
    * Start of the retention period (decision B9; DR-09).
@@ -805,6 +809,21 @@ export interface ReservationAttachment {
   uploaded_by: string | null;
 }
 
+export interface ReservationInvoiceDetails {
+  address: string | null;
+  attn: string | null;
+  description: string | null;
+  email: string | null;
+  kvk_number: string | null;
+  location_id: string;
+  name: string | null;
+  organisation_id: string;
+  reservation_id: string;
+  updated_at: Timestamp;
+  updated_by: string | null;
+  vat_number: string | null;
+}
+
 export interface ReservationManageToken {
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
@@ -1204,6 +1223,7 @@ export interface DB {
   registration: Registration;
   reservation: Reservation;
   reservation_attachment: ReservationAttachment;
+  reservation_invoice_details: ReservationInvoiceDetails;
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
   reservation_type: ReservationType;

@@ -1733,6 +1733,23 @@ invoice details; allergens get no icon of their own.
 
 **Definition of Done.** The common Definition of Done.
 
+*Block B31 as built (register DR-93, DR-92):* no separate modules — invoice
+details are part of the reservation write path
+(`apps/api/src/modules/reservations/invoice-records.ts`, the service and
+`reservationRows`) and the guest copy part of the guests module
+(`PUT /orgs/:o/guests/:g/invoice-details`); the pure rules and the one
+paperclip predicate live in `packages/contracts/src/reservations/invoice-details.ts`
+(shared by api and web); the screens are
+`apps/web/src/features/reservations/InvoiceSection.tsx` and `Paperclip.tsx`.
+Migration `20261203090000_invoice_details` adds `reservation_invoice_details`
+and `guest.invoice_details`. "Remembered company details per organisation"
+(acceptance 2) is FEAT-006 P4 as written: saved on the guest (one record per
+organisation) and offered as *Use the saved details of …* on that guest's later
+reservations, never filled in by itself; there is no company list (DR-93).
+"The booking flow" is the staff's new reservation: the guests' booking page
+never shows or accepts invoice details (FEAT-006 P7). DR-92 (the details at
+phone width) is fixed here: the open details replace the whole list screen.
+
 ## B32 — Booking Experiences and rewards (FEAT-007)
 
 **Phase.** 4 · **Risk.** normal · **New** in version 2.0.

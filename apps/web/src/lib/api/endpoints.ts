@@ -1,6 +1,8 @@
 import {
   AttachmentLink,
   AttachmentList,
+  Guest,
+  type GuestInvoiceDetailsRequest,
   AttachmentUploadResult,
   AdminLocationList,
   AdminOrganisationList,
@@ -464,6 +466,14 @@ export const api = {
     apiRequest('GET', at(scope, `/attachments/${encodeURIComponent(attachmentId)}/link`), { schema: AttachmentLink }),
   deleteAttachment: (scope: Scope, attachmentId: string) =>
     apiRequest('DELETE', at(scope, `/attachments/${encodeURIComponent(attachmentId)}`)),
+  // ---- block B31: invoice details saved on the guest (FEAT-006 P4; register DR-93) ----
+  guest: (organisationId: string, guestId: string) =>
+    apiRequest('GET', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}`, { schema: Guest }),
+  saveGuestInvoiceDetails: (organisationId: string, guestId: string, body: GuestInvoiceDetailsRequest) =>
+    apiRequest('PUT', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}/invoice-details`, {
+      body,
+      schema: Guest,
+    }),
   // ---- block B22c: HQ (register DR-75) ----
   createLocation: (organisationId: string, body: CreateLocationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', `${org(organisationId)}/locations`, { body, schema: Location, ...keyed }),

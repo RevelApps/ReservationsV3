@@ -143,7 +143,7 @@ export function AttachmentSection({ reservationId }: { reservationId: string }) 
 
   const items = list.data?.items ?? [];
   return (
-    <div className="edsec attachments" ref={section} data-testid="attachments">
+    <div className="edsec attachments" ref={section} data-testid="attachments" data-info="attachments">
       <h3>
         {t('attach.title')}
         <span className="pill neu">

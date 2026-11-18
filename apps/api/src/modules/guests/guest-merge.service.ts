@@ -22,6 +22,8 @@ interface ProfileSnapshot {
   language: string | null;
   tags: string[];
   notes: string | null;
+  /** Block B31: the saved invoice details; absent in snapshots of merges made before B31. */
+  invoiceDetails?: unknown;
   blocked: boolean;
   externalSystem: string | null;
   externalId: string | null;
@@ -115,6 +117,8 @@ export class GuestMergeService extends ScopedRepository {
             language: target.language ?? source.language,
             tags: [...new Set([...target.tags, ...source.tags])],
             notes: joinNotes(target.notes, source.notes),
+            // Block B31: the survivor's saved invoice details win; empty is filled from the other profile.
+            invoice_details: target.invoice_details ?? source.invoice_details,
             blocked: target.blocked || source.blocked,
             external_system: target.external_id ? target.external_system : source.external_system,
             external_id: target.external_id ? target.external_id : source.external_id,
@@ -348,6 +352,7 @@ export class GuestMergeService extends ScopedRepository {
           language: profile.language,
           tags: profile.tags,
           notes: profile.notes,
+          ...(profile.invoiceDetails !== undefined ? { invoice_details: profile.invoiceDetails as never } : {}),
           blocked: profile.blocked,
           external_system: profile.externalSystem,
           external_id: profile.externalId,
@@ -397,6 +402,7 @@ function snapshot(row: GuestRecord): ProfileSnapshot {
     language: row.language,
     tags: row.tags,
     notes: row.notes,
+    invoiceDetails: row.invoice_details,
     blocked: row.blocked,
     externalSystem: row.external_system,
     externalId: row.external_id,

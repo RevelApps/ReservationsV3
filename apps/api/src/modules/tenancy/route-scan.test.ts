@@ -199,6 +199,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /auth/password',
       'PUT /auth/pin',
       'PUT /orgs/:orgId/guests/:guestId',
+      'PUT /orgs/:orgId/guests/:guestId/invoice-details',
       'PUT /orgs/:orgId/locations/:locationId',
       'PUT /orgs/:orgId/locations/:locationId/capacity-settings',
       'PUT /orgs/:orgId/locations/:locationId/notification-templates/:key/:locale',

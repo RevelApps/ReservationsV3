@@ -569,6 +569,18 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
         [own.organisationId, own.locationId, reservationId, n],
       );
     }
+    // Block B31 (FEAT-006 P7): invoice details on both bookings, and saved on the old guest's profile.
+    for (const reservationId of [booking.rows[0]!.id, other.rows[0]!.id]) {
+      await owner.query(
+        `INSERT INTO reservation_invoice_details (reservation_id, organisation_id, location_id, name, description, updated_at)
+         VALUES ($1, $2, $3, 'Panningenevents', 'Kerstborrel Haton', now())`,
+        [reservationId, own.organisationId, own.locationId],
+      );
+    }
+    await owner.query(`UPDATE guest SET invoice_details = '{"name": "Panningenevents"}' WHERE id = $1`, [old]);
+    const hasInvoice = async (reservationId: string) =>
+      (await owner.query('SELECT 1 FROM reservation_invoice_details WHERE reservation_id = $1', [reservationId])).rows
+        .length === 1;
     const attachmentDeleted = async (reservationId: string) =>
       (
         await owner.query<{ deleted: boolean }>(
@@ -595,6 +607,7 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       });
       expect((await owner.query('SELECT name FROM guest WHERE id = $1', [old])).rows[0]).toEqual({ name: 'Oud Gast' });
       expect(await attachmentDeleted(booking.rows[0]!.id)).toBe(false);
+      expect(await hasInvoice(booking.rows[0]!.id)).toBe(true);
 
       const on = logger();
       const done = await guestRetention(db, { months: 60, start: 'last_activity', anonymise: true }, now, on.logger);
@@ -631,6 +644,12 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       // The attachment is deleted, not anonymised; its file goes with the attachment purge job.
       expect(await attachmentDeleted(booking.rows[0]!.id)).toBe(true);
       expect(await attachmentDeleted(other.rows[0]!.id)).toBe(false);
+      // Invoice details are deleted with the anonymisation, on the booking and on the profile (block B31).
+      expect(await hasInvoice(booking.rows[0]!.id)).toBe(false);
+      expect(await hasInvoice(other.rows[0]!.id)).toBe(true);
+      expect((await owner.query('SELECT invoice_details FROM guest WHERE id = $1', [old])).rows[0]).toEqual({
+        invoice_details: null,
+      });
       expect((await owner.query('SELECT name FROM guest WHERE id = $1', [recent])).rows[0]).toEqual({
         name: 'Recent Gast',
       });

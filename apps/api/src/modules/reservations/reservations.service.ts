@@ -1,5 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { DecisionTrigger, PermissionKey, TableAttribute } from '@guestit/contracts';
+import {
+  changedInvoiceFields,
+  filledInvoiceFields,
+  normaliseInvoiceDetails,
+  type DecisionTrigger,
+  type InvoiceDetailsInput,
+  type PermissionKey,
+  type TableAttribute,
+} from '@guestit/contracts';
 import { NO_RESERVATION_TYPE } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -50,6 +58,7 @@ import {
   visitMoments,
   visitTransition,
 } from './reservation-transitions';
+import { saveInvoiceDetails } from './invoice-records';
 import { PredictionService, type RecordInput } from '../predictions/predictions.service';
 
 export interface CreateReservationInput extends CapacityRequest {
@@ -82,6 +91,8 @@ export interface CreateReservationInput extends CapacityRequest {
   /** An offer that applies to the booking (block B22a; SET-004): checked in offer-records.ts. */
   offerId?: string | null;
   deposit?: DepositInput;
+  /** Block B31 (FEAT-006): optional invoice details; staff only (never from the booking page). */
+  invoiceDetails?: InvoiceDetailsInput | null;
   /** The SHA-256 of a new manage-link token (public booking, block B15): valid until the planned end. */
   manageTokenHash?: Buffer;
   /** The server chooses the seat or zone under the capacity lock (public booking, block B15). */
@@ -110,6 +121,8 @@ export interface ReservationListQuery {
   unassigned?: boolean;
   /** Block B29 (FEAT-003 C11): one type, or `none` for the reservations without a type. */
   type?: string;
+  /** Block B31 (FEAT-006 P5): only with (true) or only without (false) invoice details. */
+  invoice?: boolean;
 }
 
 /** A change (RES-003). `version` is the one last read; anything left out stays. */
@@ -141,6 +154,8 @@ export interface UpdateReservationInput {
   offerId?: string | null;
   sourceDetail?: string | null;
   deposit?: DepositInput;
+  /** Block B31: the whole set replaces the stored one; null or no value removes it. */
+  invoiceDetails?: InvoiceDetailsInput | null;
 }
 
 export interface StatusOptions {
@@ -206,6 +221,18 @@ export class ReservationsService extends ScopedRepository {
               .where('r.business_date', '<=', query.to as never);
       if (query.status) select = select.where('r.booking_status', '=', query.status);
       if (query.zone) select = select.where('r.zone_id', '=', query.zone);
+      if (query.invoice !== undefined) {
+        const wanted = query.invoice;
+        select = select.where((eb) => {
+          const filled = eb.exists(
+            eb
+              .selectFrom('reservation_invoice_details as i')
+              .select('i.reservation_id')
+              .whereRef('i.reservation_id', '=', 'r.id'),
+          );
+          return wanted ? filled : eb.not(filled);
+        });
+      }
       if (query.type === NO_RESERVATION_TYPE) select = select.where('r.reservation_type_id', 'is', null);
       else if (query.type) select = select.where('r.reservation_type_id', '=', query.type);
       if (query.unassigned) {
@@ -230,6 +257,19 @@ export class ReservationsService extends ScopedRepository {
             eb(sql<string>`lower(r.guest_name)`, 'like', `%${text}%`),
             eb(sql<string>`lower(r.guest_email::text)`, 'like', `${text}%`),
             ...(digits.length >= 3 ? [eb('r.guest_phone', 'like', `%${digits}%`)] : []),
+            // Block B31 (FEAT-006 P5): the invoice name and description.
+            eb.exists(
+              eb
+                .selectFrom('reservation_invoice_details as i')
+                .select('i.reservation_id')
+                .whereRef('i.reservation_id', '=', 'r.id')
+                .where((inner) =>
+                  inner.or([
+                    inner(sql<string>`lower(i.name)`, 'like', `%${text}%`),
+                    inner(sql<string>`lower(i.description)`, 'like', `%${text}%`),
+                  ]),
+                ),
+            ),
           ]),
         );
       }
@@ -499,8 +539,13 @@ export class ReservationsService extends ScopedRepository {
       await syncDecisionOutcome(trx, location, [row.id]);
     }
     if (input.holdId) await this.capacity.consumeHold(trx, scope, input.holdId, row.id);
+    const invoice = normaliseInvoiceDetails(input.invoiceDetails);
+    if (invoice) {
+      await saveInvoiceDetails(trx, withLocation(scope), row.id, invoice, staffId(actor), now);
+    }
     const created = (await loadReservation(trx, location, row.id))!;
     await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
+    if (invoice) await this.recordInvoice(trx, scope, actor, row.id, [], filledInvoiceFields(invoice));
     await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
     await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
     return { ...created, overridden: checked.overridden, guestLink };
@@ -634,6 +679,12 @@ export class ReservationsService extends ScopedRepository {
         .where('location_id', '=', location)
         .where('id', '=', id)
         .execute();
+      // Invoice details (block B31): the whole set replaces the stored one, in this transaction and version.
+      const invoice = patch.invoiceDetails === undefined ? undefined : normaliseInvoiceDetails(patch.invoiceDetails);
+      const invoiceFields = invoice === undefined ? [] : changedInvoiceFields(before.invoiceDetails, invoice);
+      if (invoice !== undefined && invoiceFields.length > 0) {
+        await saveInvoiceDetails(trx, withLocation(scope), id, invoice, staffId(actor), now);
+      }
       if (checked) {
         // A new party size or arrival gets a new advisory prediction (block B21b); otherwise none is recorded.
         await this.predictions.record(trx, scope, predictionInput(id, checked, arrival.date, arrival.time), now);
@@ -646,8 +697,19 @@ export class ReservationsService extends ScopedRepository {
       const { reservationTypeId: _beforeType, ...beforeRest } = snapshot(before);
       const { reservationTypeId: _afterType, ...afterRest } = snapshot(after);
       const changes = diff(beforeRest, afterRest);
-      if (!typeChanges || Object.keys(changes.after).length > 0) {
+      const ownEntries = typeChanges || invoiceFields.length > 0;
+      if (!ownEntries || Object.keys(changes.after).length > 0) {
         await this.record(trx, scope, actor, 'reservation.update', id, changes.before, changes.after);
+      }
+      if (invoiceFields.length > 0) {
+        await this.recordInvoice(
+          trx,
+          scope,
+          actor,
+          id,
+          invoiceFields.filter((field) => before.invoiceDetails?.[field] != null),
+          invoiceFields.filter((field) => after.invoiceDetails?.[field] != null),
+        );
       }
       if (typeChanges) {
         await this.record(
@@ -1160,6 +1222,32 @@ export class ReservationsService extends ScopedRepository {
     );
   }
 
+  /**
+   * Block B31 (FEAT-006 P6): `reservation.invoice_details_changed` names the
+   * fields only — which changed field held a value before and which after —
+   * never the values (business contact data is personal data).
+   */
+  private recordInvoice(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    actor: AuditActor,
+    id: string,
+    before: string[],
+    after: string[],
+  ): Promise<void> {
+    return this.record(
+      trx,
+      scope,
+      actor,
+      'reservation.invoice_details_changed',
+      id,
+      { fields: before },
+      {
+        fields: after,
+      },
+    );
+  }
+
   private record(
     trx: Transaction<DB>,
     scope: TenantContext,
@@ -1192,6 +1280,9 @@ function locationOf(scope: TenantContext): string {
 }
 
 const withLocation = (scope: TenantContext) => ({ ...scope, locationId: locationOf(scope) });
+
+/** The staff user behind a change, for `updated_by`; null for the system or a guest. */
+const staffId = (actor: AuditActor): string | null => (actor.actorType === 'staff' ? actor.actorId : null);
 
 function capacityFieldsChange(current: Reservation, patch: UpdateReservationInput): boolean {
   return (

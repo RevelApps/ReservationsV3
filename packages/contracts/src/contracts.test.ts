@@ -92,6 +92,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/guests/{guestId}',
       '/orgs/{orgId}/guests/{guestId}/consent-events',
       '/orgs/{orgId}/guests/{guestId}/export',
+      '/orgs/{orgId}/guests/{guestId}/invoice-details',
       '/orgs/{orgId}/guests/{guestId}/merge',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',

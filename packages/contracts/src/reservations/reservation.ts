@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { InvoiceDetails, InvoiceDetailsInput } from './invoice-details.ts';
 import { ReservationTypeFilter } from './reservation-types.ts';
 import { TableAttribute } from '../floor/floor.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
@@ -107,6 +108,8 @@ export const CreateReservationRequest = z.strictObject({
   offerId: z.uuid().nullable().optional(),
   deposit: DepositRequest.optional(),
   override: OverrideRequest.optional(),
+  /** Block B31 (FEAT-006): optional invoice details; a set without any value stores nothing. */
+  invoiceDetails: InvoiceDetailsInput.nullable().optional(),
 });
 export type CreateReservationRequest = z.infer<typeof CreateReservationRequest>;
 
@@ -134,6 +137,12 @@ export const ReservationPatch = z
     offerId: z.uuid().nullable(),
     deposit: DepositRequest,
     override: OverrideRequest,
+    /**
+     * Block B31 (FEAT-006): the whole set replaces the stored one; null or a set
+     * without any value removes it. Audited as `reservation.invoice_details_changed`
+     * with field names only.
+     */
+    invoiceDetails: InvoiceDetailsInput.nullable(),
   })
   .partial();
 
@@ -198,12 +207,14 @@ export const ReservationQuery = z
     serviceId: z.uuid().optional(),
     status: BookingStatus.optional(),
     zone: z.uuid().optional(),
-    /** Name, email or phone of the contact (at least 2 characters). */
+    /** Name, email or phone of the contact, or the invoice name or description (block B31); at least 2 characters. */
     q: z.string().trim().min(2).max(100).optional(),
     /** `true`: only active bookings without a table. */
     unassigned: z.enum(['true', 'false']).optional(),
     /** Block B29 (FEAT-003 C11): one type of the location, or `none` for the reservations without a type. */
     type: ReservationTypeFilter.optional(),
+    /** Block B31 (FEAT-006 P5): `true` only reservations with invoice details, `false` only those without. */
+    invoice: z.enum(['true', 'false']).optional(),
   })
   .refine(
     (q) =>
@@ -284,6 +295,11 @@ export const Reservation = z.object({
   }),
   noShowAt: Instant.nullable(),
   noShowFee: z.object({ amount: z.string(), currency: z.string() }).nullable(),
+  /** Block B31 (FEAT-006): the invoice details, or null when none are recorded. Never on public pages or in e-mails. */
+  invoiceDetails: InvoiceDetails.nullable(),
+  /** Block B31 (FEAT-006 § 6, FEAT-004 § 6): the flag and the attachment count behind the paperclip. */
+  hasInvoiceDetails: z.boolean(),
+  attachmentCount: z.int().min(0),
   version: z.int(),
   createdAt: Instant,
   updatedAt: Instant,

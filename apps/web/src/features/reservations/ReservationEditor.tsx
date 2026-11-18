@@ -1,16 +1,18 @@
-import type {
-  CreateReservationRequest,
-  Floor,
-  Locale,
-  Reservation,
-  SeatChoice,
-  UpdateReservationRequest,
-  VisitStatus,
+import {
+  type CreateReservationRequest,
+  type Floor,
+  isRemark,
+  type Locale,
+  type Reservation,
+  type SeatChoice,
+  type UpdateReservationRequest,
+  type VisitStatus,
 } from '@guestit/contracts';
 import { useMutation } from '@tanstack/react-query';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
 import { ApiError } from '../../lib/api/client';
@@ -20,7 +22,9 @@ import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
+import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
 import { BOOKING_PILL, describeProblem, type Problem } from './labels';
+import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
 import { PredictedStay } from '../predictions/PredictionHints';
@@ -70,6 +74,8 @@ interface Props {
   floor: Floor | undefined;
   onClose: () => void;
   onCreated: (reservation: Reservation) => void;
+  /** Block B31: changes each time the paperclip asks to show the additional information (FEAT-004 P3). */
+  jump?: number;
 }
 
 interface Form {
@@ -92,6 +98,8 @@ interface Form {
   offerId: string;
   /** Block B29: the reservation type ('' = none). */
   reservationTypeId: string;
+  /** Block B31: the invoice details, saved with the reservation (FEAT-006 P1, P5). */
+  invoice: InvoiceForm;
 }
 
 const seatKey = (choice: SeatChoice) => `${choice.type}:${choice.id}`;
@@ -127,6 +135,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
       tags: r.tags.join(', '),
       offerId: r.offerId ?? '',
       reservationTypeId: r.reservationTypeId ?? '',
+      invoice: invoiceFormOf(r.invoiceDetails),
     };
   }
   const zone = [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder)[0];
@@ -148,6 +157,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
     tags: '',
     offerId: '',
     reservationTypeId: '',
+    invoice: invoiceFormOf(null),
   };
 }
 
@@ -159,7 +169,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
  * Floor Staff, without reservation.modify, see the details read-only with the
  * visit actions only (acceptance 5).
  */
-export function ReservationEditor({ reservation, defaults, floor, onClose, onCreated }: Props) {
+export function ReservationEditor({ reservation, defaults, floor, onClose, onCreated, jump }: Props) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const { me, location } = useCurrent();
@@ -178,6 +188,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const [baseline, setBaseline] = useState<Form>(form);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [overrideReason, setOverrideReason] = useState('');
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
 
   // A different reservation, or fresh data while nothing was changed here: show what the server has
   // (adjusting state while rendering, as React recommends, instead of an effect).
@@ -196,6 +207,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (changedIdentity) {
       setProblem(null);
       setTab('general');
+      setInvoiceOpen(false);
     }
   }
 
@@ -305,6 +317,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       tags: tagList(form.tags),
       ...(form.offerId ? { offerId: form.offerId } : {}),
       ...(form.reservationTypeId ? { reservationTypeId: form.reservationTypeId } : {}),
+      ...(invoiceDetailsOf(form.invoice) ? { invoiceDetails: invoiceDetailsOf(form.invoice) } : {}),
       ...extra,
     };
   };
@@ -329,6 +342,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     if (form.tags !== baseline.tags) patch.tags = tagList(form.tags);
     if (form.offerId !== baseline.offerId) patch.offerId = form.offerId || null;
     if (form.reservationTypeId !== baseline.reservationTypeId) patch.reservationTypeId = form.reservationTypeId || null;
+    // The whole set is replaced; all fields empty removes the invoice details (FEAT-006 P1).
+    if (JSON.stringify(form.invoice) !== JSON.stringify(baseline.invoice))
+      patch.invoiceDetails = invoiceDetailsOf(form.invoice);
     return { version: r.version, patch: { ...patch, ...extra } };
   };
 
@@ -433,6 +449,47 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     onSuccess: () => toast.show(t('res.phase.done')),
   });
 
+  // Block B31: the paperclip (and the header line) open the details at the first additional information
+  // that is there — the remark, the files or the invoice details — with the focus on that section's
+  // heading (FEAT-004 P4, P5).
+  const jumpTarget = reservation
+    ? isRemark(reservation.note)
+      ? 'remark'
+      : reservation.attachmentCount
+        ? 'attachments'
+        : reservation.hasInvoiceDetails
+          ? 'invoice'
+          : null
+    : null;
+  const [tick, setTick] = useState(0);
+  const showInfo = () => {
+    if (!jumpTarget) return;
+    setTab('general');
+    if (jumpTarget === 'invoice') setInvoiceOpen(true);
+    setTick((n) => n + 1);
+  };
+  const [jumped, setJumped] = useState<number | undefined>(undefined);
+  if (jump !== jumped) {
+    setJumped(jump);
+    showInfo();
+  }
+  useEffect(() => {
+    if (tick === 0 || !jumpTarget) return;
+    const frame = requestAnimationFrame(() => {
+      const scroller = body.current;
+      const target = scroller?.querySelector<HTMLElement>(`[data-info="${jumpTarget}"]`);
+      const heading = target?.querySelector<HTMLElement>('h3 button') ?? target?.querySelector<HTMLElement>('h3');
+      if (!scroller || !target || !heading) return;
+      // Only the panel's own body scrolls; the page and the panel around it stay where they are.
+      const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      scroller.scrollTo?.({ top: Math.max(0, top - 8) });
+      if (heading.tagName === 'H3') heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per request to show the information
+  }, [tick]);
+
   // ---- rendering ----
 
   const r = reservation;
@@ -506,6 +563,18 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               {isNextDay(r) ? ' (+1)' : ''}–{end} · {seatLabel ?? <span className="cau">{t('res.noTable')}</span>} ·{' '}
               {formatBusinessDate(r.businessDate, locale)}
             </p>
+          ) : null}
+          {r && jumpTarget ? (
+            <button
+              type="button"
+              className="infoline"
+              data-testid="info-line"
+              title={infoLine(t, r)}
+              onClick={showInfo}
+            >
+              <Icon name="clip" />
+              <span>{infoLine(t, r)}</span>
+            </button>
           ) : null}
           {r ? (
             <div className="op-chips">
@@ -944,7 +1013,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               </div>
             </div>
 
-            <div className="edsec">
+            <div className="edsec" data-info="remark">
               <h3>{t('res.editor.section.details')}</h3>
               <p className="sub">{t('res.editor.section.detailsSub')}</p>
               {offers.length ? (
@@ -1028,6 +1097,19 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         ) : null}
         {/* Block B30: screenshots and documents (FEAT-005; reservation.read to view). */}
         {tab === 'general' && r && can('reservation.read') ? <AttachmentSection reservationId={r.id} /> : null}
+        {/* Block B31: invoice details, below the remark and the files (FEAT-006 P3). */}
+        {tab === 'general' && (editable || r) ? (
+          <InvoiceSection
+            value={form.invoice}
+            onChange={(invoice) => set('invoice', invoice)}
+            open={invoiceOpen}
+            onToggle={setInvoiceOpen}
+            editable={editable}
+            guestName={form.name}
+            guestEmail={form.email}
+            guestId={r?.guestId ?? null}
+          />
+        ) : null}
       </div>
 
       <div className="pfoot">
@@ -1068,6 +1150,18 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   );
 }
 
+/** The header's one line (FEAT-004 P5): remark · 2 files · invoice name. */
+function infoLine(t: TFunction, r: Reservation): string {
+  const facts = infoFacts(r);
+  return [
+    facts.hasRemark ? t('clip.remark') : null,
+    facts.attachmentCount ? t('clip.files', { count: facts.attachmentCount }) : null,
+    facts.hasInvoiceDetails ? (r.invoiceDetails?.name ?? t('clip.invoice')) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function ReadOnly({
   r,
   seatLabel,
@@ -1097,7 +1191,7 @@ function ReadOnly({
     [t('res.field.note'), r.note ?? '—'],
   ];
   return (
-    <div className="edsec">
+    <div className="edsec" data-info="remark">
       <h3>{t('res.editor.section.booking')}</h3>
       <p className="sub">{t('res.editor.readOnlyHint')}</p>
       <dl className="readonly">

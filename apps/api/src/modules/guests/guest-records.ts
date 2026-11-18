@@ -1,4 +1,12 @@
-import type { ConsentKind, ConsentState, Guest, GuestLocationData, GuestSummary } from '@guestit/contracts';
+import {
+  normaliseInvoiceDetails,
+  type ConsentKind,
+  type ConsentState,
+  type Guest,
+  type GuestLocationData,
+  type GuestSummary,
+  type InvoiceDetails,
+} from '@guestit/contracts';
 import { sql, type Selectable, type Transaction } from 'kysely';
 import type { DB, Guest as GuestRow, GuestLocationData as LocationDataRow } from '../../database/db.generated';
 import type { Reach } from '../tenancy/access';
@@ -113,6 +121,7 @@ export async function toGuest(
     organisationId: row.organisation_id,
     language: (row.language as Guest['language']) ?? null,
     notes: row.notes,
+    invoiceDetails: invoiceDetailsOf(row.invoice_details),
     status: statusOf(row),
     mergedIntoId: row.merged_into_id,
     consent: await consentOf(trx, row.organisation_id, family),
@@ -122,4 +131,21 @@ export async function toGuest(
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };
+}
+
+/** The saved invoice details of a guest (block B31; FEAT-006 P4): the stored JSON read back field by field. */
+export function invoiceDetailsOf(value: unknown): InvoiceDetails | null {
+  if (value === null || typeof value !== 'object') return null;
+  const stored = value as Record<string, unknown>;
+  const field = (key: string) =>
+    typeof stored[key] === 'string' && stored[key] !== '' ? (stored[key] as string) : null;
+  return normaliseInvoiceDetails({
+    name: field('name'),
+    address: field('address'),
+    email: field('email'),
+    attn: field('attn'),
+    vatNumber: field('vatNumber'),
+    kvkNumber: field('kvkNumber'),
+    description: field('description'),
+  });
 }

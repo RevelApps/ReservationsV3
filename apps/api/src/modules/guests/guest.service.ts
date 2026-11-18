@@ -8,7 +8,12 @@ import type {
   RecordConsentRequest,
   UpdateGuestRequest,
 } from '@guestit/contracts';
-import { GUEST_PAGE_DEFAULT } from '@guestit/contracts';
+import {
+  changedInvoiceFields,
+  GUEST_PAGE_DEFAULT,
+  normaliseInvoiceDetails,
+  type GuestInvoiceDetailsRequest,
+} from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -20,7 +25,15 @@ import { AuditWriter } from '../audit/audit-writer';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
 import { GuestMatcher } from './guest-matcher';
-import { findGuest, type GuestRecord, mergedFamily, statusOf, toGuest, toSummary } from './guest-records';
+import {
+  findGuest,
+  type GuestRecord,
+  invoiceDetailsOf,
+  mergedFamily,
+  statusOf,
+  toGuest,
+  toSummary,
+} from './guest-records';
 import { normalisePhone } from './identity-keys';
 
 /** The fields a staff member edits; identity keys already normalised. */
@@ -168,6 +181,50 @@ export class GuestService extends ScopedRepository {
           entityType: 'guest',
           entityId: id,
           after: { fields: changed(before, row) },
+        },
+        this.clock.now(),
+      );
+      return this.present(trx, row, ctx);
+    });
+  }
+
+  /**
+   * *Save to guest profile* (block B31; FEAT-006 P4; DR-93): the seven invoice
+   * fields on the guest — one copy for the whole organisation — or null to
+   * remove them. Version-checked; audited as `guest.invoice_details_changed`
+   * with field names only, never the values.
+   */
+  saveInvoiceDetails(ctx: RequestContext, id: string, body: GuestInvoiceDetailsRequest): Promise<Guest> {
+    const scope = orgScope(ctx);
+    return this.inScope(scope, async (trx) => {
+      const before = await findGuest(trx, scope.organisationId, id, { forUpdate: true });
+      if (!before) throw ApiError.notFound();
+      requireLive(before);
+      if (before.version !== body.version) throw stale();
+      const details = normaliseInvoiceDetails(body.invoiceDetails);
+      const fields = changedInvoiceFields(invoiceDetailsOf(before.invoice_details), details);
+      if (fields.length === 0) return this.present(trx, before, ctx);
+      const row = await trx
+        .updateTable('guest')
+        .set((eb) => ({
+          invoice_details: details === null ? null : JSON.stringify(details),
+          version: eb('version', '+', 1),
+        }))
+        .where(this.organisationFilter('guest', scope))
+        .where('id', '=', id)
+        .where('version', '=', body.version)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: 'guest.invoice_details_changed',
+          entityType: 'guest',
+          entityId: id,
+          after: { fields, saved: details !== null },
         },
         this.clock.now(),
       );

@@ -1,5 +1,6 @@
 import type { Reservation, VisitStatus } from '@guestit/contracts';
 import { memo } from 'react';
+import { infoFacts, Paperclip, usePhone } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import type { Can } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
@@ -15,6 +16,8 @@ export interface TypeInfo {
 
 export interface RowActions {
   open: (id: string) => void;
+  /** Block B31: open the details at the additional information (the paperclip; FEAT-004 P4). */
+  openInfo: (id: string) => void;
   visit: (r: Reservation, to: VisitStatus) => void;
   noShow: (r: Reservation) => void;
   cancel: (r: Reservation) => void;
@@ -47,6 +50,7 @@ const endTime = (r: Reservation) => {
  */
 export function ReservationList({ rows, selectedId, seats, zones, types, showEnd, can, actions, empty }: Props) {
   const { t } = useTranslation();
+  const phone = usePhone();
   return (
     <div className="card flush listscroll">
       <table className="tbl" aria-label={t('res.list.label')}>
@@ -87,6 +91,7 @@ export function ReservationList({ rows, selectedId, seats, zones, types, showEnd
                 showEnd={showEnd}
                 can={can}
                 actions={actions}
+                phone={phone}
               />
             ))
           )}
@@ -105,9 +110,11 @@ interface RowProps {
   showEnd: boolean;
   can: Can;
   actions: RowActions;
+  /** At phone width the paperclip is a marker only; the row opens the reservation (FEAT-004 P4). */
+  phone: boolean;
 }
 
-const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, actions }: RowProps) {
+const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, actions, phone }: RowProps) {
   const { t } = useTranslation();
   const plus = isNextDay(r) ? (
     <span className="plus1" title={t('res.nextDayTitle')}>
@@ -146,6 +153,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
         >
           {name}
         </button>
+        <Paperclip facts={infoFacts(r)} onOpen={phone ? undefined : () => actions.openInfo(r.id)} />
         {r.occasion ? (
           <span className="pill neu" style={{ marginLeft: 8 }}>
             {r.occasion}

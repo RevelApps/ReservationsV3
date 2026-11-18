@@ -1,5 +1,6 @@
 import type { HqLocationDay, Locale } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
+import { Paperclip } from '../reservations/Paperclip';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
@@ -166,6 +167,7 @@ function LocationCard({ day, date }: { day: HqLocationDay; date: string }) {
                   <td className="mono">{r.time}</td>
                   <td>
                     <Link to={`${at}&r=${r.id}`}>{r.guestName ?? t('hq.overview.noName')}</Link>
+                    <Paperclip facts={r} />
                   </td>
                   <td className="mono">{r.partySize}</td>
                   <td>{r.seat ?? <span className="ink3">{t('hq.overview.noTable')}</span>}</td>

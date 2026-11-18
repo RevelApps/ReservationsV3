@@ -3,6 +3,7 @@ import {
   CreateGuestRequest,
   type Guest,
   type GuestExport,
+  GuestInvoiceDetailsRequest,
   type GuestPage,
   GuestQuery,
   MergeGuestRequest,
@@ -68,6 +69,17 @@ export class GuestsController {
     @Body(new ZodBody(UpdateGuestRequest)) body: UpdateGuestRequest,
   ): Promise<Guest> {
     return this.guests.update(ctx, idOf(guestId), body);
+  }
+
+  /** Block B31 (FEAT-006 P4; DR-93): *Save to guest profile*, or null to remove the saved details. */
+  @Put('guests/:guestId/invoice-details')
+  @RequirePermission('guest.modify', { perLocation: true })
+  saveInvoiceDetails(
+    @Ctx() ctx: RequestContext,
+    @Param('guestId') guestId: string,
+    @Body(new ZodBody(GuestInvoiceDetailsRequest)) body: GuestInvoiceDetailsRequest,
+  ): Promise<Guest> {
+    return this.guests.saveInvoiceDetails(ctx, idOf(guestId), body);
   }
 
   @Post('guests/:guestId/consent-events')

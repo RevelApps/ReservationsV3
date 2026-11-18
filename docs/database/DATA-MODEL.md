@@ -597,6 +597,18 @@ serve the switched-off purge job. Row-level security like every tenant table.
 Limits (10 per reservation, 2 GB per location) count rows that are neither
 deleted nor purged; there is no separate quota table.
 
+### ReservationInvoiceDetails (block B31; RES-018; FEAT-006; register DR-93)
+`reservation_invoice_details`: `reservation_id` (primary key; composite foreign
+key with `location_id` to the reservation, removed with it), `organisation_id`,
+`location_id`, `name` (≤ 200), `address` (≤ 500), `email` (≤ 254), `attn`
+(≤ 200), `vat_number` (≤ 40), `kvk_number` (≤ 40), `description` (≤ 1000),
+`updated_by`, `updated_at`. At most one row per reservation (1:0..1); at least
+one field filled (a check) — clearing every field removes the row. Changes
+share the reservation's version (`reservation.version + 1`). Row-level security
+like every tenant table. Recording only: no invoice, tax rate or numbering
+(register DR-11). The paperclip's facts are derived in the reservation read
+(`hasInvoiceDetails`, `attachmentCount`), not stored.
+
 ### TagDefinition (block B22a; SET-006; register DR-73 interpretation 1)
 `id`, `organisation_id`, `location_id`, `kind` (`reservation`, `guest`),
 `name` (unique per location and kind, case-insensitive), `colour`,
@@ -624,7 +636,11 @@ normalised for search), `email`, `email_key` (generated: trimmed, lower case),
 `language` (preferred language for messages, B7: `nl|en`), `tags`, `notes`,
 `blocked`, `external_system`, `external_id`, `last_activity_at` (start of the
 retention period), `anonymised_at`, `merged_into_id`, `version`,
-`created_at`, `updated_at`, `archived_at`. Marketing and SMS consent are not
+`created_at`, `updated_at`, `archived_at`. Block B31 adds `invoice_details`
+(JSON object with the seven invoice fields, or null): the details saved on the
+guest for a one-tap fill on that guest's later reservations (FEAT-006 P4;
+register DR-93), written only through its own route; a merge keeps the
+survivor's copy or takes the other's, anonymisation clears it. Marketing and SMS consent are not
 columns: the current state is derived from `ConsentEvent` (the latest event of
 the guest or of a profile merged into it decides).
 An anonymised guest keeps no name, email, phone, notes, tags or external id
@@ -862,8 +878,8 @@ PosEvent: `id`, `connection_id`, `external_event_id` (unique per connection),
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
-key (FEAT-005 P1, T12; built in block B30, above) · ReservationInvoiceDetails and the organisation's saved
-company details (FEAT-006 P1) · BookingExperience, ExperienceAgreement and
+key (FEAT-005 P1, T12; built in block B30, above) · ReservationInvoiceDetails and the details saved
+on the guest (FEAT-006 P1, P4; built in block B31, above; register DR-93) · BookingExperience, ExperienceAgreement and
 Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents under
 `../features/`; this file does not repeat them.
 
@@ -878,6 +894,8 @@ Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents unde
 - **Attachments and invoice details:** follow their reservation. Since block
   B30, guest anonymisation soft-deletes the attachments of that guest's
   reservations and a trial deletion removes the files from storage first.
+  Since block B31, guest anonymisation also deletes the invoice details of that
+  guest's reservations and clears the guest's saved copy.
 - **Sessions, holds, one-time tokens:** removed after expiry by a job.
 
 ## Differences from the prototype model

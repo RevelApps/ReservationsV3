@@ -23,6 +23,10 @@ export const HqReservation = z.object({
   startAt: Instant,
   partySize: z.int(),
   guestName: z.string().nullable(),
+  /** Block B31 (FEAT-004 P2): what the paperclip stands for — a remark, attachments, invoice details; never the content. */
+  hasRemark: z.boolean(),
+  attachmentCount: z.int().min(0),
+  hasInvoiceDetails: z.boolean(),
   bookingStatus: BookingStatus,
   visitStatus: VisitStatus,
   /** The table or combination label, or null while unassigned. */

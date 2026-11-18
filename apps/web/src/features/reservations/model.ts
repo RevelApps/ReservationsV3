@@ -119,6 +119,8 @@ export interface Filters {
   service: number | null;
   /** Block B29: one reservation type (its id), 'none' for the bookings without a type, or null for all. */
   type: string | null;
+  /** Block B31: only the reservations with invoice details (FEAT-006 P8). */
+  invoice: boolean;
 }
 
 export const NO_FILTERS: Filters = {
@@ -129,10 +131,13 @@ export const NO_FILTERS: Filters = {
   unassigned: false,
   service: null,
   type: null,
+  invoice: false,
 };
 
 export function activeFilterCount(filters: Filters): number {
-  return [filters.status, filters.visit, filters.unassigned || null, filters.type].filter((v) => v !== null).length;
+  return [filters.status, filters.visit, filters.unassigned || null, filters.type, filters.invoice || null].filter(
+    (v) => v !== null,
+  ).length;
 }
 
 export function filterReservations(
@@ -151,9 +156,21 @@ export function filterReservations(
       if (filters.visit && (r.visitStatus !== filters.visit || !isLive(r))) return false;
       if (filters.unassigned && (r.seatId !== null || !isLive(r))) return false;
       if (filters.type && (r.reservationTypeId ?? NO_TYPE) !== filters.type) return false;
+      if (filters.invoice && !r.hasInvoiceDetails) return false;
       if (q) {
         const seat = r.seatId ? (seats.get(r.seatId)?.label ?? '') : '';
-        const text = [r.guest?.name, r.guest?.email, seat, r.occasion].filter(Boolean).join(' ').toLowerCase();
+        // Block B31: the invoice name and description are searched too (FEAT-006 P8).
+        const text = [
+          r.guest?.name,
+          r.guest?.email,
+          seat,
+          r.occasion,
+          r.invoiceDetails?.name,
+          r.invoiceDetails?.description,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
         const phone = (r.guest?.phone ?? '').replace(/\D/g, '');
         if (!text.includes(q) && !(digits.length >= 3 && phone.includes(digits))) return false;
       }

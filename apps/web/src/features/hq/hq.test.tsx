@@ -47,6 +47,9 @@ function setup(
                 startAt: `${DATE}T17:30:00.000Z`,
                 partySize: 4,
                 guestName: 'De Vries',
+                hasRemark: false,
+                attachmentCount: 1,
+                hasInvoiceDetails: true,
                 bookingStatus: 'request',
                 visitStatus: 'expected',
                 seat: null,
@@ -90,6 +93,8 @@ describe('the HQ area', () => {
       `/l/${LOC_B}/reservations?date=${DATE}&r=${RES}`,
     );
     expect(screen.getByRole('table', { name: 'Gasten per locatie deze week' })).toHaveTextContent('12 gasten');
+    // Block B31: the paperclip as a marker only — the facts, never the details (FEAT-004; B31 acceptance 3).
+    expect(screen.getByRole('img', { name: 'Extra informatie: 1 bijlage en factuurgegevens' })).toHaveTextContent('1');
   });
 
   it('a location membership has no HQ menu', async () => {
