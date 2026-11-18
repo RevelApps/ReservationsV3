@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "cycle": "2026-11-18",
+  "slot": "00",
+  "actor": "CLAUDE",
+  "baseCommit": "28757f54b571c218f4d72e654ac18f7915e0c2b7",
+  "codeCommit": "3479fe32924d6e51d08ccdacfb198f7c035510fa",
+  "report": "collaboration/handoffs/2026-11-18/00-CLAUDE/CLAUDE_2026-11-19_00-02-53_+0100.md",
+  "reportSha256": "e55821eea3b5c22e9f7ac132f18301c51c120a13f45b760005b20ab19b11a76b",
+  "patch": "collaboration/handoffs/2026-11-18/00-CLAUDE/changes.patch",
+  "patchSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

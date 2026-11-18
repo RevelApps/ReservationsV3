@@ -21,7 +21,7 @@ missing/failed turns. Application completion and merge approval are separate.
 | Slot | Actual evidence / current state |
 |---|---|
 | 22 CODEX | Actual authorized start 22:03:44 +0100 with exclusive lock, one attempt and 90-minute limit. Code/base 28757f54b571c218f4d72e654ac18f7915e0c2b7; explicit baseline, empty code patch, no new confirmed defect. Fresh docs 73/0/1; 130-test results reused after checking unchanged scripts/tests/dependencies. See [report](handoffs/2026-11-18/22-CODEX/CODEX_2026-11-18_22-05-26_+0100.md) and validate the [remote receipt](handoffs/2026-11-18/22-CODEX/ready.json) for publication. |
-| 00 CLAUDE | Awaiting actual laptop execution and publication; must consume this exact 22 handoff. |
+| 00 CLAUDE | Scheduled laptop session; clock read 00:02:14 +0100. Consumed the exact 22 receipt (valid at remote). Verified the 22 baseline and SETUP-118 activation records; no defect; review-only, code seal 3479fe32924d6e51d08ccdacfb198f7c035510fa, empty patch. Tests reused (runtime unchanged). See [report](handoffs/2026-11-18/00-CLAUDE/CLAUDE_2026-11-19_00-02-53_+0100.md); publication confirmed only by the remote 00 receipt check. |
 | 02 CODEX / 04 CLAUDE / 06 CODEX / 07 CLAUDE | Future turns; no results claimed. Each requires its exact scheduled predecessor. |
 
 The owner confirmed that the laptop normally remains connected to mains;
