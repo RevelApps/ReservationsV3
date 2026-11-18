@@ -9,11 +9,27 @@ On 18 November the owner confirmed mains power, closing the remaining
 readiness prerequisite. See the
 [readiness decision](readiness/2026-11-17/CODEX_READY_2026-11-18_13-20-55_+0100.md)
 and [the finite plan](TRIAL-2026-11-17-23.md). Readiness is READY for the next
-listed baseline, 18 November at 22:00. No extension handoff has been published
-as of this activation; readiness is not an execution result.
+listed baseline, 18 November at 22:00. That Codex review has now completed;
+its remote receipt must validate before the peer uses it. Readiness alone is
+not an execution result.
 Keep actual outcomes below separately from planned times. Monday's final
 report must name fresh/reused tests, verified fixes, unreviewed work and
 missing/failed turns. Application completion and merge approval are separate.
+
+### Current extension cycle: 18 November evening → 19 November morning
+
+| Slot | Actual evidence / current state |
+|---|---|
+| 22 CODEX | Actual authorized start 22:03:44 +0100 with exclusive lock, one attempt and 90-minute limit. Code/base 28757f54b571c218f4d72e654ac18f7915e0c2b7; explicit baseline, empty code patch, no new confirmed defect. Fresh docs 73/0/1; 130-test results reused after checking unchanged scripts/tests/dependencies. See [report](handoffs/2026-11-18/22-CODEX/CODEX_2026-11-18_22-05-26_+0100.md) and validate the [remote receipt](handoffs/2026-11-18/22-CODEX/ready.json) for publication. |
+| 00 CLAUDE | Awaiting actual laptop execution and publication; must consume this exact 22 handoff. |
+| 02 CODEX / 04 CLAUDE / 06 CODEX / 07 CLAUDE | Future turns; no results claimed. Each requires its exact scheduled predecessor. |
+
+The owner confirmed that the laptop normally remains connected to mains;
+do not demand routine power reconfirmation without contrary evidence.
+Fresh main is 71c5206c714d523ddc20d601dad147ec8fc7e690 (51 commits beyond the
+original main base). Its newer product features and test-tool updates were
+not merged into the frozen collaboration branch or independently certified
+by this scoped review. Developer integration and product review remain separate.
 
 ### Missed extension cycle: 17 November evening → 18 November morning
 
