@@ -101,7 +101,11 @@ exists yet. A POS record made through a Guestit role is `admin_managed`. `organi
 (decisions B4, B5, B6). *Since block B28a (register DR-81):* `POST
 /admin/organisations/:o/convert` is a platform route with `trial.convert` and
 step-up; a self-registered restaurant's registrant becomes an active
-`organisation_admin` of the new organisation. Feature-specific permissions (attachments, invoice details,
+`organisation_admin` of the new organisation. *Since block B28b (register
+DR-83):* `GET /orgs/:o/export` needs an organisation-wide `guest.export` and
+step-up; while an organisation's trial is read-only every tenant mutation is
+refused (`403 TRIAL_READ_ONLY`) whatever the role, except the exports, and the
+staff app keeps only the read permissions and `guest.export`. Feature-specific permissions (attachments, invoice details,
 Booking Experiences) are defined in their feature specifications.
 
 `guest.merge` covers merging guest profiles, including when an import
