@@ -1,7 +1,7 @@
 {
   "protocolVersion": 4,
   "status": "MIGRATION_PENDING",
-  "reason": "CODEX verified Claude's independent SETUP-117 verdict at exact code 4aa96b6 and laptop installation evidence published in 2f412b8. Runtime hashes, schedule, trial ID, expiry and reported CLI/non-interactive Git checks are accepted. On 17 November the owner explicitly said mains connection is not yet confirmed. Only power confirmation remains before READY; scope, dates and human gates are unchanged.",
+  "reason": "READY recorded on 18 November after the owner confirmed that the laptop is connected to mains power. CODEX rechecked unchanged runtime pins against Claude's independent SETUP-117 verdict at 4aa96b6 and the laptop installation evidence published in 2f412b8. Next eligible baseline is 18 November 22:00 Europe/Skopje; the missed 17 November cycle is not replayed. Scope, schedule, expiry and human gates are unchanged. Evidence: collaboration/readiness/2026-11-17/CODEX_READY_2026-11-18_13-20-55_+0100.md.",
   "repository": "RevelApps/ReservationsV3",
   "setupBranch": "feature/B02-github-collaboration",
   "activeBranch": "feature/B02-github-collaboration",
@@ -32,7 +32,7 @@
     "startsAt": "2026-11-17T22:00:00+01:00",
     "endsAt": "2026-11-23T00:00:00+01:00",
     "plan": "collaboration/TRIAL-2026-11-17-23.md",
-    "readiness": "PENDING_POWER_CONFIRMATION",
+    "readiness": "READY",
     "schedule": [
       {
         "at": "2026-11-17T22:00:00+01:00",

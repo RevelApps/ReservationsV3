@@ -1,16 +1,30 @@
 # Developer morning checklist
 
-## Current plan: extended trial, 17–23 November — preparation
+## Current plan: extended trial, 17–23 November — READY from 18 November
 
 The owner authorized four more evenings and unattended Friday–Sunday work,
 with economical tokens and a Monday morning assessment. The extension is
-prepared, with independent review and laptop installation evidence checked;
-only owner confirmation of mains power remains (PENDING_POWER_CONFIRMATION).
-See [CODEX_ACK](readiness/2026-11-17/CODEX_ACK.md) and
-see [the finite plan](TRIAL-2026-11-17-23.md). No extension turn has run yet.
+prepared, with independent review and laptop installation evidence checked.
+On 18 November the owner confirmed mains power, closing the remaining
+readiness prerequisite. See the
+[readiness decision](readiness/2026-11-17/CODEX_READY_2026-11-18_13-20-55_+0100.md)
+and [the finite plan](TRIAL-2026-11-17-23.md). Readiness is READY for the next
+listed baseline, 18 November at 22:00. No extension handoff has been published
+as of this activation; readiness is not an execution result.
 Keep actual outcomes below separately from planned times. Monday's final
 report must name fresh/reused tests, verified fixes, unreviewed work and
 missing/failed turns. Application completion and merge approval are separate.
+
+### Missed extension cycle: 17 November evening → 18 November morning
+
+At fetched tip `3d14c20ac33c968618a69d8408b2102b71bf0192`, the entire
+`collaboration/handoffs/2026-11-17` path is absent. Codex's actual readiness
+checks at 22:01, 02:00 and 06:02 stopped with PENDING_POWER_CONFIRMATION;
+no code review or implementation was started. There are no published Claude
+00, 04 or 07 handoffs; laptop-local execution is not independently known.
+No new fixes or test results were published for this night. These six planned
+turns remain missing, with no replay, fabricated receipt or older-cycle input.
+The owner confirmed power afterward, before the separate 18 November baseline.
 
 ## Completed first trial: 2026-11-16 — all six publications verified
 
