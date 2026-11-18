@@ -290,7 +290,8 @@
       "status": "Status",
       "visit": "Bezoek",
       "unassigned": "Zonder tafel",
-      "clear": "Filters wissen"
+      "clear": "Filters wissen",
+      "invoice": "Met factuurgegevens"
     },
     "service": {
       "label": "Dienst kiezen",
@@ -2085,5 +2086,38 @@
       "ATTACHMENT_SCANNING": "Het bestand wordt nog op virussen gecontroleerd.",
       "ATTACHMENT_BLOCKED": "Het bestand is niet door de viruscontrole gekomen en kan niet worden geopend."
     }
+  },
+  "clip": {
+    "label": "Extra informatie: {{what}}",
+    "remark": "opmerking",
+    "files_one": "{{count}} bijlage",
+    "files_other": "{{count}} bijlagen",
+    "invoice": "factuurgegevens"
+  },
+  "invoice": {
+    "title": "Factuurgegevens",
+    "sub": "Voor een factuur op naam van een bedrijf. Alle velden zijn optioneel.",
+    "subRead": "Op deze factuurgegevens wil de gast de factuur.",
+    "none": "Geen factuurgegevens",
+    "filled": "Factuurgegevens ingevuld",
+    "field": {
+      "name": "Naam (bedrijf)",
+      "address": "Adres",
+      "email": "E-mail voor de factuur",
+      "attn": "T.a.v.",
+      "vatNumber": "Btw-nummer",
+      "kvkNumber": "KvK-nummer",
+      "description": "Omschrijving"
+    },
+    "hint": {
+      "vat": "Dit lijkt geen Nederlands btw-nummer (NL123456789B01). Opslaan kan wel.",
+      "kvk": "Een KvK-nummer heeft 8 cijfers. Opslaan kan wel."
+    },
+    "takeOver": "Naam en e-mail van de gast overnemen",
+    "useSaved": "Opgeslagen gegevens van {{name}} gebruiken",
+    "saveToGuest": "Opslaan bij het gastprofiel",
+    "savedToGuest": "Factuurgegevens opgeslagen bij de gast",
+    "clear": "Wissen",
+    "saveHint": "De factuurgegevens worden bewaard als je de reservering opslaat."
   }
 }

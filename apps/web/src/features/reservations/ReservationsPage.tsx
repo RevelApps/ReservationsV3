@@ -66,6 +66,9 @@ export function ReservationsPage() {
   const [visit, setVisit] = useState<VisitStatus | null>(null);
   const [unassigned, setUnassigned] = useState(false);
   const [type, setType] = useState<string | null>(null);
+  const [invoice, setInvoice] = useState(false);
+  // Block B31: the paperclip asks the details to show the additional information (FEAT-004 P4).
+  const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // A new reservation at a table (block B18: a free table on the floor overview links here with ?table=).
   const [defaults, setDefaults] = useState<EditorDefaults>(() => {
@@ -123,11 +126,11 @@ export function ReservationsPage() {
     return date === today && upcoming >= 0 ? upcoming : services.length ? 0 : -1;
   }, [mode, svcParam, services, now, date, today]);
 
-  const filters: Filters = { q, zone, status, visit, unassigned, service, type };
+  const filters: Filters = { q, zone, status, visit, unassigned, service, type, invoice };
   const visible = useMemo(
     () => filterReservations(rows, filters, seats, day.data),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, q, zone, status, visit, unassigned, service, type, seats, day.data],
+    [rows, q, zone, status, visit, unassigned, service, type, invoice, seats, day.data],
   );
   const scoped = useMemo(
     () => (service === null ? rows : rows.filter((r) => serviceIndexOf(r, day.data) === service)),
@@ -150,10 +153,24 @@ export function ReservationsPage() {
     onError,
   });
 
-  const open = useCallback((id: string) => update({ r: id }), [update]);
+  const open = useCallback(
+    (id: string) => {
+      setJump(null);
+      update({ r: id });
+    },
+    [update],
+  );
+  const openInfo = useCallback(
+    (id: string) => {
+      setJump((j) => ({ id, n: (j?.n ?? 0) + 1 }));
+      update({ r: id });
+    },
+    [update],
+  );
   const rowActions: RowActions = useMemo(
     () => ({
       open,
+      openInfo,
       visit: (r, to) =>
         command.mutate({
           run: () => api.setVisit(scope, r.id, { visitStatus: to, version: r.version }),
@@ -168,7 +185,7 @@ export function ReservationsPage() {
         }),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [open, scope],
+    [open, openInfo, scope],
   );
 
   const startNew = (next: Partial<EditorDefaults> = {}) => {
@@ -276,7 +293,7 @@ export function ReservationsPage() {
     );
 
   return (
-    <div className="resscreen">
+    <div className={`resscreen${selected ? ' panel-open' : ''}`}>
       <div className="planhead">
         <div className="ph-left">
           <h1 id="day-title">{t('day.title')}</h1>
@@ -509,6 +526,14 @@ export function ReservationsPage() {
           >
             {t('res.filter.unassigned')}
           </button>
+          <button
+            type="button"
+            className={`chip${invoice ? ' on' : ''}`}
+            aria-pressed={invoice}
+            onClick={() => setInvoice((v) => !v)}
+          >
+            {t('res.filter.invoice')}
+          </button>
           <TypeBar
             types={types}
             counts={perType}
@@ -526,6 +551,7 @@ export function ReservationsPage() {
                 setVisit(null);
                 setUnassigned(false);
                 setType(null);
+                setInvoice(false);
               }}
             >
               {t('res.filter.clear')}
@@ -551,6 +577,7 @@ export function ReservationsPage() {
           ) : selectedReservation ? (
             <ReservationEditor
               reservation={selectedReservation}
+              jump={jump?.id === selectedReservation.id ? jump.n : undefined}
               defaults={{ date }}
               floor={floor.data}
               onClose={closePanel}

@@ -2168,3 +2168,111 @@ body:has(.toast) .planbody .mx-wrap {
   height: auto;
   flex: 1 0 auto;
 }
+
+/* ---- block B31: the paperclip (FEAT-004) and invoice details (FEAT-006) ---- */
+.clip svg,
+.infoline svg,
+.edsec .disclose svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.clip svg {
+  width: 15px;
+  height: 15px;
+}
+.clipbtn {
+  border: none;
+  background: none;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 6px;
+  border-radius: var(--r-btn);
+  cursor: pointer;
+  justify-content: center;
+}
+.clipbtn:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.mx-blk .clip {
+  margin-left: 2px;
+  color: inherit;
+}
+.mx-blk .clip svg {
+  width: 12px;
+  height: 12px;
+}
+.infoline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  max-width: 100%;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  min-height: 32px;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+  cursor: pointer;
+  text-align: left;
+}
+.infoline span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.infoline svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.infoline:hover span {
+  text-decoration: underline;
+}
+.edsec .disclose {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  min-height: 32px;
+}
+.edsec .disclose svg {
+  width: 16px;
+  height: 16px;
+}
+.field.span2 {
+  grid-column: 1 / -1;
+}
+.prewrap {
+  white-space: pre-wrap;
+}
+
+/* register DR-92: on a phone the open details replace the whole list screen,
+   its day header included, so the panel gets the full height and its body
+   (below the guest's fixed header and the tabs) room to work in; the guest's
+   name stays in view while the body scrolls (block B17 acceptance 10) */
+@media (max-width: 820px) {
+  .resscreen.panel-open > .planhead {
+    display: none;
+  }
+}

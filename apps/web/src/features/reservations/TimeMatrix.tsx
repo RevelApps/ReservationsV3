@@ -1,5 +1,6 @@
-import type { Floor, Locale, OperationalDay, Reservation } from '@guestit/contracts';
+import { type Floor, hasAdditionalInfo, type Locale, type OperationalDay, type Reservation } from '@guestit/contracts';
 import { Fragment, useMemo, useRef, useState } from 'react';
+import { infoFacts, infoLabel, Paperclip } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../lib/i18n';
 import { Icon } from '../../ui/Icon';
@@ -253,7 +254,7 @@ export function TimeMatrix(props: Props) {
           width: Math.max(26, (dragging && drag?.mode === 'resize' ? (drag.minutes / SLOT_MINUTES) * COL : w) - 2),
         }}
         title={title}
-        aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${type ? `, ${type.name}` : ''}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
+        aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${type ? `, ${type.name}` : ''}${hasAdditionalInfo(infoFacts(r)) ? `, ${infoLabel(t, i18n.resolvedLanguage ?? 'nl', infoFacts(r))}` : ''}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
         onClick={() => {
           if (swallowClick.current) {
             swallowClick.current = false;
@@ -272,6 +273,7 @@ export function TimeMatrix(props: Props) {
         {type ? <span className="mx-type" style={{ background: type.colour }} aria-hidden="true" /> : null}
         <span className="pax">{r.partySize}</span>
         <span className="nm">{first ? name : `↔ ${name}`}</span>
+        {first ? <Paperclip facts={infoFacts(r)} /> : null}
         {r.assignment?.locked ? <Icon name="lock" /> : null}
         {movable ? <span className="mx-grip" data-grip="1" aria-hidden="true" /> : null}
       </button>

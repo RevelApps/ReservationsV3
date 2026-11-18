@@ -290,7 +290,8 @@
       "status": "Status",
       "visit": "Visit",
       "unassigned": "Without a table",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "invoice": "With invoice details"
     },
     "service": {
       "label": "Choose a service",
@@ -2085,5 +2086,38 @@
       "ATTACHMENT_SCANNING": "The file is still being checked for viruses.",
       "ATTACHMENT_BLOCKED": "The file did not pass the virus check and cannot be opened."
     }
+  },
+  "clip": {
+    "label": "Additional information: {{what}}",
+    "remark": "remark",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "invoice": "invoice details"
+  },
+  "invoice": {
+    "title": "Invoice details",
+    "sub": "For an invoice in a company’s name. Every field is optional.",
+    "subRead": "The details the guest wants on the invoice.",
+    "none": "No invoice details",
+    "filled": "Invoice details filled in",
+    "field": {
+      "name": "Name (company)",
+      "address": "Address",
+      "email": "E-mail for the invoice",
+      "attn": "Attn.",
+      "vatNumber": "VAT number",
+      "kvkNumber": "Chamber of Commerce (KvK) number",
+      "description": "Description"
+    },
+    "hint": {
+      "vat": "This does not look like a Dutch VAT number (NL123456789B01). You can still save it.",
+      "kvk": "A KvK number has 8 digits. You can still save it."
+    },
+    "takeOver": "Take over the guest’s name and e-mail",
+    "useSaved": "Use the saved details of {{name}}",
+    "saveToGuest": "Save to the guest profile",
+    "savedToGuest": "Invoice details saved on the guest",
+    "clear": "Clear",
+    "saveHint": "The invoice details are kept when you save the reservation."
   }
 }
