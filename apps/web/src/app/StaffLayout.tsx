@@ -168,6 +168,14 @@ export function StaffLayout() {
                   <span className="lbl">{t('shell.nav.waitlist')}</span>
                 </NavLink>
               </li>
+              {can('report.read') ? (
+                <li>
+                  <NavLink className="gnav-item" to={`${base}/reports`}>
+                    <Icon name="chart" />
+                    <span className="lbl">{t('shell.nav.reports')}</span>
+                  </NavLink>
+                </li>
+              ) : null}
               <li>
                 <NavLink className="gnav-item" to={`${base}/account`}>
                   <Icon name="user" />
@@ -176,7 +184,7 @@ export function StaffLayout() {
               </li>
             </ul>
           )}
-          {!inSettings && (hqCan('reservation.read') || hqCan('location.read')) ? (
+          {!inSettings && (hqCan('reservation.read') || hqCan('location.read') || hqCan('report.read')) ? (
             <div role="group" aria-label={t('shell.nav.hq')}>
               <div className="gnav-grp" aria-hidden="true">
                 {collapsed ? '···' : t('shell.nav.hq')}
@@ -195,6 +203,14 @@ export function StaffLayout() {
                     <NavLink className="gnav-item" to={`${base}/hq/locations`}>
                       <Icon name="location" />
                       <span className="lbl">{t('shell.nav.hqLocations')}</span>
+                    </NavLink>
+                  </li>
+                ) : null}
+                {hqCan('report.read') ? (
+                  <li>
+                    <NavLink className="gnav-item" to={`${base}/hq/reports`}>
+                      <Icon name="chart" />
+                      <span className="lbl">{t('shell.nav.hqReports')}</span>
                     </NavLink>
                   </li>
                 ) : null}

@@ -1911,6 +1911,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/reports/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s report over business dates `from`–`to` (report.read; REP-001..003, DR-88 b): headline figures with their denominators, guests per weekday and arrival slot, sources, and every day with its services. */
+        get: operations["getLocationReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/reports/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every location of the organisation side by side and the organisation as a whole (report.read at organisation scope; REP-004, DR-88). */
+        get: operations["getOrganisationReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/organisations": {
         parameters: {
             query?: never;
@@ -6005,6 +6039,172 @@ export interface components {
                 active: boolean;
                 count: number;
             }[];
+        };
+        LocationReport: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            figures: {
+                booked: number;
+                arrived: number;
+                guests: number;
+                noShows: {
+                    count: number;
+                    of: number;
+                    rate: number | null;
+                };
+                cancellations: {
+                    count: number;
+                    of: number;
+                    rate: number | null;
+                };
+                averagePartySize: number | null;
+                stay: {
+                    minutes: number | null;
+                    source: ("measured" | "planned") | null;
+                    measuredVisits: number;
+                };
+                occupancy: {
+                    plannedSeatHours: number;
+                    availableSeatHours: number;
+                    rate: number | null;
+                };
+                turns: {
+                    value: number | null;
+                    services: number;
+                };
+                repeat: {
+                    count: number;
+                    of: number;
+                    rate: number | null;
+                };
+                withoutTable: number;
+            };
+            guestsPerWeekday: number[];
+            arrivals: {
+                time: string;
+                guests: number;
+            }[];
+            sources: {
+                /** @enum {string} */
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual";
+                reservations: number;
+            }[];
+            days: {
+                /** Format: date */
+                date: string;
+                booked: number;
+                expectedGuests: number;
+                guests: number;
+                noShows: number;
+                cancellations: number;
+                occupancy: {
+                    plannedSeatHours: number;
+                    availableSeatHours: number;
+                    rate: number | null;
+                };
+                services: {
+                    /** Format: uuid */
+                    serviceId: string;
+                    name: string;
+                    reservations: number;
+                    guests: number;
+                    occupancy: {
+                        plannedSeatHours: number;
+                        availableSeatHours: number;
+                        rate: number | null;
+                    };
+                    turns: number | null;
+                }[];
+            }[];
+        };
+        OrganisationReport: {
+            /** Format: uuid */
+            organisationId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            locations: {
+                /** Format: uuid */
+                locationId: string;
+                name: string;
+                figures: {
+                    booked: number;
+                    arrived: number;
+                    guests: number;
+                    noShows: {
+                        count: number;
+                        of: number;
+                        rate: number | null;
+                    };
+                    cancellations: {
+                        count: number;
+                        of: number;
+                        rate: number | null;
+                    };
+                    averagePartySize: number | null;
+                    stay: {
+                        minutes: number | null;
+                        source: ("measured" | "planned") | null;
+                        measuredVisits: number;
+                    };
+                    occupancy: {
+                        plannedSeatHours: number;
+                        availableSeatHours: number;
+                        rate: number | null;
+                    };
+                    turns: {
+                        value: number | null;
+                        services: number;
+                    };
+                    repeat: {
+                        count: number;
+                        of: number;
+                        rate: number | null;
+                    };
+                    withoutTable: number;
+                };
+            }[];
+            total: {
+                booked: number;
+                arrived: number;
+                guests: number;
+                noShows: {
+                    count: number;
+                    of: number;
+                    rate: number | null;
+                };
+                cancellations: {
+                    count: number;
+                    of: number;
+                    rate: number | null;
+                };
+                averagePartySize: number | null;
+                stay: {
+                    minutes: number | null;
+                    source: ("measured" | "planned") | null;
+                    measuredVisits: number;
+                };
+                occupancy: {
+                    plannedSeatHours: number;
+                    availableSeatHours: number;
+                    rate: number | null;
+                };
+                turns: {
+                    value: number | null;
+                    services: number;
+                };
+                repeat: {
+                    count: number;
+                    of: number;
+                    rate: number | null;
+                };
+                withoutTable: number;
+            };
         };
         AdminTrial: {
             /** @enum {string} */
@@ -17672,6 +17872,139 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getLocationReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationReport"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getOrganisationReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationReport"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

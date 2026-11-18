@@ -1,0 +1,216 @@
+import type { LocationReport, ReportFigures } from '@guestit/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeApi, type Handler, LOC_A, LOC_B, location, me, ok, ORG, renderApp } from '../../test/harness';
+
+// Block B21a component tests: the reports page (REP-001..003) and the
+// cross-location report in the HQ area (REP-004), against a fake API. The
+// flow against the real API is in e2e/reports.e2e.ts.
+
+const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
+const SERVICE = '0192f0a0-0000-7000-8000-0000000000d1';
+
+beforeEach(() => {
+  localStorage.clear();
+  document.cookie = '__Host-guestit_csrf=csrf-token-1; Secure; Path=/';
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const figures = (extra: Partial<ReportFigures> = {}): ReportFigures => ({
+  booked: 40,
+  arrived: 30,
+  guests: 84,
+  noShows: { count: 2, of: 36, rate: 0.0556 },
+  cancellations: { count: 4, of: 40, rate: 0.1 },
+  averagePartySize: 2.8,
+  stay: { minutes: 95, source: 'measured', measuredVisits: 28 },
+  occupancy: { plannedSeatHours: 120, availableSeatHours: 400, rate: 0.3 },
+  turns: { value: 1.75, services: 7 },
+  repeat: { count: 3, of: 12, rate: 0.25 },
+  withoutTable: 1,
+  ...extra,
+});
+
+const report = (extra: Partial<LocationReport> = {}): LocationReport => ({
+  locationId: LOC_A,
+  from: '2026-09-16',
+  to: '2026-09-22',
+  figures: figures(),
+  guestsPerWeekday: [10, 4, 6, 8, 20, 30, 6],
+  arrivals: [
+    { time: '18:00', guests: 30 },
+    { time: '19:30', guests: 54 },
+  ],
+  sources: [
+    { source: 'widget', reservations: 18 },
+    { source: 'phone', reservations: 12 },
+  ],
+  days: [
+    {
+      date: '2026-09-22',
+      booked: 6,
+      expectedGuests: 14,
+      guests: 12,
+      noShows: 1,
+      cancellations: 0,
+      occupancy: { plannedSeatHours: 21, availableSeatHours: 60, rate: 0.35 },
+      services: [
+        {
+          serviceId: SERVICE,
+          name: 'Diner',
+          reservations: 6,
+          guests: 14,
+          occupancy: { plannedSeatHours: 21, availableSeatHours: 60, rate: 0.35 },
+          turns: 1.5,
+        },
+      ],
+    },
+  ],
+  ...extra,
+});
+
+function setup(
+  options: {
+    permissions?: string[];
+    locationId?: string;
+    locale?: 'nl' | 'en';
+    handlers?: Record<string, Handler>;
+  } = {},
+) {
+  return fakeApi({
+    'GET /me': () =>
+      ok(
+        me({
+          locationId: 'locationId' in options ? options.locationId : LOC_A,
+          permissions: options.permissions ?? ['location.read', 'report.read', 'reservation.read'],
+          locale: options.locale,
+        }),
+      ),
+    [`GET /orgs/${ORG}/locations`]: () =>
+      ok({ items: [location(LOC_A, 'Noord Utrecht'), location(LOC_B, 'Amersfoort')] }),
+    [`GET ${BASE}/reports/summary`]: () => ok(report()),
+    [`GET ${BASE}/reports/reservation-types`]: () =>
+      ok({
+        from: '2026-09-16',
+        to: '2026-09-22',
+        total: 36,
+        items: [
+          { reservationTypeId: SERVICE, name: 'Lunch zakelijk', colour: '#336699', active: true, count: 10 },
+          { reservationTypeId: null, name: null, colour: null, active: true, count: 26 },
+        ],
+      }),
+    ...options.handlers,
+  });
+}
+
+describe('the reports page (REP-001..003)', () => {
+  it('shows every figure with what it counts, the charts, the sources, the types and each day with its services', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/reports`);
+    const tiles = await screen.findByRole('list', { name: 'Kerncijfers' });
+    const tile = (name: string) => within(tiles).getByText(name).closest('[role="listitem"]')!.textContent;
+    expect(tile('Gekomen gasten')).toMatch(/84.*30 van 40 boekingen aangekomen/);
+    expect(tile('Geplande bezetting')).toMatch(/30\s?%.*geplande stoeluren tegen capaciteit/);
+    expect(tile('No-showpercentage')).toMatch(/5,6\s?%.*2 van 36 afgeronde boekingen/);
+    expect(tile('Gemiddelde zittijd')).toMatch(/95 min.*gemeten over 28 bezoeken/);
+    expect(tile('Herhaalbezoek')).toMatch(/25\s?%.*van 12 gasten met een profiel/);
+    expect(screen.getByText('za is je drukste dag: 36% van de gasten.')).toBeInTheDocument();
+    expect(screen.getByText('De piek ligt rond 19:30: 64% van de aankomsten.')).toBeInTheDocument();
+    expect(screen.getByText('Website')).toBeInTheDocument();
+    expect(await screen.findByText('Lunch zakelijk')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Per dag en dienst' });
+    expect(within(table).getByRole('row', { name: /Diner 6 14 35\s?% 1,50/ })).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/RevPASH .* rekent Guestit ze niet uit/);
+    const call = api.calls.find((c) => c.key === `GET ${BASE}/reports/summary`)!;
+    expect(call).toBeTruthy();
+  });
+
+  it('a period chip asks the server for that period; beyond 90 days the type counts are not asked for', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/reports`);
+    await screen.findByRole('list', { name: 'Kerncijfers' });
+    fireEvent.click(screen.getByRole('button', { name: '365 dagen' }));
+    await waitFor(() => expect(api.count(`GET ${BASE}/reports/summary`)).toBe(2));
+    expect(await screen.findByText('Beschikbaar voor perioden tot 90 dagen.')).toBeInTheDocument();
+    expect(api.count(`GET ${BASE}/reports/reservation-types`)).toBe(1);
+  });
+
+  it('without data a figure shows a dash and says why, never 0 %', async () => {
+    setup({
+      handlers: {
+        [`GET ${BASE}/reports/summary`]: () =>
+          ok(
+            report({
+              figures: figures({
+                booked: 0,
+                arrived: 0,
+                guests: 0,
+                noShows: { count: 0, of: 0, rate: null },
+                cancellations: { count: 0, of: 0, rate: null },
+                averagePartySize: null,
+                stay: { minutes: null, source: null, measuredVisits: 0 },
+                turns: { value: null, services: 0 },
+                repeat: { count: 0, of: 0, rate: null },
+              }),
+              guestsPerWeekday: [0, 0, 0, 0, 0, 0, 0],
+              arrivals: [],
+              sources: [],
+              days: [],
+            }),
+          ),
+      },
+    });
+    renderApp(`/l/${LOC_A}/reports`);
+    const tiles = await screen.findByRole('list', { name: 'Kerncijfers' });
+    const tile = (name: string) => within(tiles).getByText(name).closest('[role="listitem"]')!.textContent;
+    expect(tile('No-showpercentage')).toMatch(/—/);
+    expect(tile('Herhaalbezoek')).toMatch(/—.*nog geen gekoppelde gasten/);
+    expect(tile('Table turns')).toMatch(/—.*nog geen dienst met tafels/);
+    expect(screen.getAllByText('Nog geen gasten in deze periode.').length).toBeGreaterThan(0);
+  });
+
+  it('in English', async () => {
+    setup({ locale: 'en' });
+    renderApp(`/l/${LOC_A}/reports`);
+    expect(await screen.findByRole('heading', { name: 'Reports' })).toBeInTheDocument();
+    expect(await screen.findByText(/30 of 40 bookings arrived/)).toBeInTheDocument();
+  });
+
+  it('the menu shows Rapportage with report.read only', async () => {
+    setup({ permissions: ['location.read', 'reservation.read'] });
+    renderApp(`/l/${LOC_A}/reservations`);
+    await screen.findByRole('navigation', { name: 'Hoofdmenu' });
+    expect(screen.queryByRole('link', { name: 'Rapportage' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the cross-location report (REP-004)', () => {
+  it('every location side by side and the total; in the HQ menu with report.read at organisation scope', async () => {
+    setup({
+      locationId: undefined,
+      handlers: {
+        [`GET /orgs/${ORG}/reports/summary`]: () =>
+          ok({
+            organisationId: ORG,
+            from: '2026-09-16',
+            to: '2026-09-22',
+            locations: [
+              { locationId: LOC_B, name: 'Amersfoort', figures: figures({ booked: 10, guests: 20 }) },
+              { locationId: LOC_A, name: 'Noord Utrecht', figures: figures() },
+            ],
+            total: figures({ booked: 50, guests: 104 }),
+          }),
+      },
+    });
+    renderApp(`/l/${LOC_A}/hq/reports`);
+    const table = await screen.findByRole('table', { name: 'Per vestiging' });
+    const rows = within(table)
+      .getAllByRole('row')
+      .map((row) => row.textContent);
+    expect(rows[1]).toMatch(/^Amersfoort10/);
+    expect(rows[2]).toMatch(/^Noord Utrecht40/);
+    expect(rows[3]).toMatch(/^Totaal50104/);
+    const hqMenu = screen.getByRole('group', { name: 'Hoofdkantoor' });
+    expect(within(hqMenu).getByRole('link', { name: 'Rapportage' })).toBeInTheDocument();
+  });
+});

@@ -1,6 +1,7 @@
 /** Line icons in the prototype's style (24-unit grid, stroke = currentColor). Decorative: aria-hidden. */
 const PATHS = {
   calendar: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',
+  chart: 'M3 21h18M7 21V10M12 21V4M17 21v-7',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   chev: 'M6 9l6 6 6-6',
   left: 'M15 6l-6 6 6 6',
