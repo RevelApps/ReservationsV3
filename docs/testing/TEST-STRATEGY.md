@@ -282,8 +282,9 @@ decision log), a change of party size records again, the baseline median of
 (acceptance 4), demand slots, the cache refresh, the KPIs (rejected demand,
 turn efficiency, calibration, the decision-log counts, no revenue), `422`;
 security and tenant isolation (permissions, another organisation `404`);
-contract; performance (acceptance 6, `predictions.performance.test.ts`, a
-year from `test/reporting/year-of-data.ts`). The block B20 decision test now expects
+contract; performance (acceptance 6, in
+`test/reporting/reporting.performance.test.ts` on the same seeded year as the
+B21a report, `test/reporting/year-of-data.ts`, so the suite seeds one year). The block B20 decision test now expects
 the recorded stay prediction. Web: `apps/web/src/features/predictions/predictions.test.tsx`;
 E2E `apps/web/e2e/predictions.e2e.ts`; screenshots
 `docs/implementation/screenshots/b21b/`.
