@@ -62,6 +62,12 @@ const platformAudit = async (entityId: string) =>
   ).rows;
 
 describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
+  it('the sign-up page learns the captcha provider and the countries without a session', async () => {
+    const res = await visitor(h).raw().get('/onboarding/settings');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ captcha: { provider: 'unconfigured' }, countries: ['NL', 'BE', 'DE', 'GB', 'FR'] });
+  });
+
   it('nothing exists before the link is used; the link provisions the restaurant, the owner and a 30-day trial and signs in', async () => {
     const who = visitor(h);
     const body = signUpBody({ restaurantName: 'Café Zonnig', town: 'Gouda' });

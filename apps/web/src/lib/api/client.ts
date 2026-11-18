@@ -100,6 +100,10 @@ const ANSWERED_CONFLICTS = new Set([
   'EXTERNAL_LINK_STATE',
   'POS_CONNECTION_EXISTS',
   'POS_CONNECTION_REMOVED',
+  // Block B28a: sign-up and trial conversion.
+  'REGISTRATION_CLOSED',
+  'REGISTRATION_ACCOUNT_EXISTS',
+  'TRIAL_NOT_CONVERTIBLE',
 ]);
 
 export async function apiRequest<T = void>(method: Method, path: string, options: RequestOptions<T> = {}): Promise<T> {
@@ -108,7 +112,10 @@ export async function apiRequest<T = void>(method: Method, path: string, options
   if (method !== 'GET') {
     const csrf = readCookie(CSRF_COOKIE);
     if (csrf) headers[CSRF_HEADER] = csrf;
-    if (!path.startsWith('/auth/')) headers[IDEMPOTENCY_KEY_HEADER] = options.idempotencyKey ?? newIdempotencyKey();
+    // Auth and sign-up routes take no key (register DR-42; block B28a).
+    if (!path.startsWith('/auth/') && !path.startsWith('/onboarding/')) {
+      headers[IDEMPOTENCY_KEY_HEADER] = options.idempotencyKey ?? newIdempotencyKey();
+    }
   }
 
   let response: Response;

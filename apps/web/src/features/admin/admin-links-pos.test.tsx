@@ -237,19 +237,92 @@ describe('POS connections', () => {
   });
 });
 
-describe('trial frame (DR-79 d; wired in block B28)', () => {
-  it('a platform_admin sees the trial panel with the conversion switched off', async () => {
+const trialOrg = (state: 'trial' | 'active', version = 1) => ({
+  id: ORG_B,
+  name: 'Bistro Zuid',
+  slug: 'bistro-zuid',
+  country: 'NL',
+  channel: 'self_registration',
+  createdAt: '2026-11-10T10:00:00.000Z',
+  archived: false,
+  locationCount: 1,
+  firstLocationId: LOC_B,
+  town: 'Zwolle',
+  owner: { email: 'owner@zwolle.invalid', status: 'active' },
+  trial: {
+    state,
+    trialEndsAt: state === 'trial' ? '2026-12-10T10:00:00.000Z' : null,
+    graceEndsAt: state === 'trial' ? '2026-12-17T10:00:00.000Z' : null,
+    deletionDueAt: state === 'trial' ? '2027-03-17T10:00:00.000Z' : null,
+    convertedAt: state === 'active' ? '2026-11-18T10:00:00.000Z' : null,
+    duplicateReason: 'Aan de Oudegracht, niet aan de haven',
+    version,
+  },
+});
+
+describe('trials and conversion (block B28a; DR-79 d, DR-81)', () => {
+  it('without trials the panel says so and offers nothing to convert', async () => {
     setup('platform_admin');
     renderApp('/admin');
     const panel = await screen.findByRole('region', { name: 'Proefperiodes' });
-    expect(panel).toHaveTextContent('Nog geen organisatie heeft een proefperiode');
-    expect(within(panel).getByRole('button', { name: 'Omzetten naar klant' })).toBeDisabled();
+    expect(panel).toHaveTextContent('Geen organisatie zit in een proefperiode.');
+    expect(within(panel).queryByRole('button', { name: 'Omzetten naar klant' })).not.toBeInTheDocument();
   });
 
-  it('support sees the panel but no conversion button', async () => {
-    setup('support', { 'GET /admin/support-access/mine': () => ok({ items: [] }) });
+  it('a platform_admin sees the trial with its end date and sign-up reason, and converts it with the version', async () => {
+    let state: 'trial' | 'active' = 'trial';
+    const api = setup('platform_admin', {
+      'GET /admin/organisations': () => ok({ items: [state === 'trial' ? trialOrg('trial') : trialOrg('active', 2)] }),
+      [`POST /admin/organisations/${ORG_B}/convert`]: () => {
+        state = 'active';
+        return ok(trialOrg('active', 2));
+      },
+    });
     renderApp('/admin');
     const panel = await screen.findByRole('region', { name: 'Proefperiodes' });
+    const row = within(panel).getByRole('row', { name: /Bistro Zuid/ });
+    expect(row).toHaveTextContent('Proefperiode');
+    expect(row).toHaveTextContent('Aan de Oudegracht, niet aan de haven');
+    expect(row).toHaveTextContent('2026');
+    fireEvent.click(within(row).getByRole('button', { name: 'Omzetten naar klant' }));
+    await waitFor(() => expect(api.count(`POST /admin/organisations/${ORG_B}/convert`)).toBe(1));
+    const call = api.calls.find((c) => c.key === `POST /admin/organisations/${ORG_B}/convert`)!;
+    expect(call.body).toEqual({ version: 1 });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+    expect(await screen.findByText('Bistro Zuid is nu klant.')).toBeInTheDocument();
+    await waitFor(() => expect(panel).toHaveTextContent('Geen organisatie zit in een proefperiode.'));
+    // The organisations table shows the customer, still flagged as a look-alike.
+    const table = screen.getByRole('table', { name: 'Organisaties' });
+    expect(within(table).getByText('Klant')).toBeInTheDocument();
+    expect(within(table).getByText('Lijkt op bestaande')).toBeInTheDocument();
+  });
+
+  it('a conversion someone else already made refreshes the list instead of failing silently', async () => {
+    let refreshed = 0;
+    setup('platform_admin', {
+      'GET /admin/organisations': () => {
+        refreshed += 1;
+        return ok({ items: [refreshed > 1 ? trialOrg('active', 2) : trialOrg('trial')] });
+      },
+      [`POST /admin/organisations/${ORG_B}/convert`]: () => error(409, 'TRIAL_NOT_CONVERTIBLE'),
+    });
+    renderApp('/admin');
+    const panel = await screen.findByRole('region', { name: 'Proefperiodes' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Omzetten naar klant' }));
+    expect(
+      await screen.findByText('Deze proefperiode is intussen gewijzigd; de lijst is ververst.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(panel).toHaveTextContent('Geen organisatie zit in een proefperiode.'));
+  });
+
+  it('support sees the trials but no conversion button', async () => {
+    setup('support', {
+      'GET /admin/support-access/mine': () => ok({ items: [] }),
+      'GET /admin/organisations': () => ok({ items: [trialOrg('trial')] }),
+    });
+    renderApp('/admin');
+    const panel = await screen.findByRole('region', { name: 'Proefperiodes' });
+    expect(within(panel).getByRole('row', { name: /Bistro Zuid/ })).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'Omzetten naar klant' })).not.toBeInTheDocument();
   });
 });

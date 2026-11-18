@@ -1998,6 +1998,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/onboarding/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in. */
+        get: operations["getRegistrationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/onboarding/registrations": {
         parameters: {
             query?: never;
@@ -5472,6 +5489,13 @@ export interface components {
             trialEndsAt: string;
             /** Format: date-time */
             graceEndsAt: string;
+        };
+        RegistrationSettings: {
+            captcha: {
+                /** @enum {string} */
+                provider: "unconfigured" | "test";
+            };
+            countries: ("NL" | "BE" | "DE" | "GB" | "FR")[];
         };
         CreateRegistrationRequest: {
             restaurantName: string;
@@ -17336,6 +17360,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getRegistrationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationSettings"];
                 };
             };
         };

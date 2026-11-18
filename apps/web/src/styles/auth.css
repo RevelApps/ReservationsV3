@@ -277,3 +277,65 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Self-registration (block B28a): section headings, the country select and the duplicate choice. */
+.auth .auth-step {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 22px 0 10px;
+}
+.auth .field select,
+.auth .field textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-0);
+  border: 1.5px solid var(--hairline);
+  font-size: 16px;
+  font: inherit;
+}
+.auth .field select {
+  height: 52px;
+}
+.auth .field select:focus,
+.auth .field textarea:focus {
+  border-color: var(--signal);
+  background: var(--surface-1);
+  box-shadow: 0 0 0 4px var(--signal-soft);
+  outline: none;
+}
+.auth-matches {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.auth-matches li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--surface-0);
+  flex-wrap: wrap;
+}
+.auth-matches .town {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+.auth-secondary {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--hairline);
+  background: var(--surface-1);
+  font-weight: 650;
+  color: var(--ink);
+}

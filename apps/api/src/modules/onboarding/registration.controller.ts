@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Req, Res } from '@nestjs/common';
 import {
   CAPTCHA_HEADER,
   CreateRegistrationRequest,
@@ -8,7 +8,10 @@ import {
   type RegistrationAccessRequested,
   type RegistrationOutcome,
   type RegistrationProvisioned,
+  REGISTRATION_COUNTRIES,
+  type RegistrationSettings,
   VerifyRegistrationRequest,
+  type CaptchaProvider,
 } from '@guestit/contracts';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
@@ -16,7 +19,7 @@ import { ZodBody } from '../../common/zod-body';
 import { clientMeta, setSessionCookies } from '../identity/cookies';
 import { AuthService } from '../identity/auth.service';
 import type { IssuedSession } from '../identity/session.service';
-import { PublicAbuseGuard } from '../public-booking/public-abuse';
+import { CAPTCHA_PROVIDER, PublicAbuseGuard } from '../public-booking/public-abuse';
 import { Public } from '../tenancy/access';
 import { RegistrationErrors, RegistrationService } from './registration.service';
 
@@ -33,16 +36,23 @@ const idOf = (value: string) => {
  * Every request first passes the shared public limits (ONB-007): per IP, and
  * a captcha after a burst of sign-ups from one IP.
  */
-@Controller('onboarding/registrations')
+@Controller('onboarding')
 @Public()
 export class RegistrationController {
   constructor(
     @Inject(RegistrationService) private readonly registrations: RegistrationService,
     @Inject(PublicAbuseGuard) private readonly abuse: PublicAbuseGuard,
     @Inject(AuthService) private readonly auth: AuthService,
+    @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
   ) {}
 
-  @Post()
+  /** The configured captcha provider (register DR-67) and the countries, for the sign-up page. */
+  @Get('settings')
+  settings(): RegistrationSettings {
+    return { captcha: { provider: this.captchaProvider }, countries: [...REGISTRATION_COUNTRIES] };
+  }
+
+  @Post('registrations')
   @HttpCode(HttpStatus.ACCEPTED)
   async register(
     @Body(new ZodBody(CreateRegistrationRequest)) body: CreateRegistrationRequest,
@@ -54,7 +64,7 @@ export class RegistrationController {
     return { status: 'accepted' };
   }
 
-  @Post(':registrationId/verify')
+  @Post('registrations/:registrationId/verify')
   async verify(
     @Param('registrationId') id: string,
     @Body(new ZodBody(VerifyRegistrationRequest)) body: VerifyRegistrationRequest,
@@ -72,7 +82,7 @@ export class RegistrationController {
     return this.signedIn(response, result);
   }
 
-  @Post(':registrationId/access-request')
+  @Post('registrations/:registrationId/access-request')
   @HttpCode(HttpStatus.ACCEPTED)
   async requestAccess(
     @Param('registrationId') id: string,
@@ -85,7 +95,7 @@ export class RegistrationController {
     return { outcome: 'access_requested' };
   }
 
-  @Post(':registrationId/provision')
+  @Post('registrations/:registrationId/provision')
   @HttpCode(HttpStatus.CREATED)
   async provision(
     @Param('registrationId') id: string,

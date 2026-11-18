@@ -84,6 +84,7 @@ describe('contracts smoke', () => {
       '/onboarding/registrations/{registrationId}/access-request',
       '/onboarding/registrations/{registrationId}/provision',
       '/onboarding/registrations/{registrationId}/verify',
+      '/onboarding/settings',
       '/orgs/{orgId}/audit',
       '/orgs/{orgId}/guest-merges/{mergeId}/undo',
       '/orgs/{orgId}/guests',

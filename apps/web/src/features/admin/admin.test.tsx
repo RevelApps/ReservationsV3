@@ -58,6 +58,15 @@ const organisation = (id: string, name: string, town: string) => ({
   firstLocationId: null,
   town,
   owner: { email: `owner@${town.toLowerCase()}.invalid`, status: 'invited' },
+  trial: {
+    state: 'active',
+    trialEndsAt: null,
+    graceEndsAt: null,
+    deletionDueAt: null,
+    convertedAt: null,
+    duplicateReason: null,
+    version: 1,
+  },
 });
 
 const access = (status: 'live' | 'expired' | 'revoked') => ({

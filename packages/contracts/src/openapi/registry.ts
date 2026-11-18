@@ -9,6 +9,7 @@ import {
   RegistrationMatch,
   RegistrationOutcome,
   RegistrationProvisioned,
+  RegistrationSettings,
   VerifyRegistrationRequest,
 } from '../onboarding/registration.ts';
 import { AdminTrial, ConvertTrialRequest, MeTrial } from '../onboarding/trial.ts';
@@ -2948,6 +2949,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
 function registerOnboarding(registry: OpenAPIRegistry): void {
   for (const [name, schema] of Object.entries({
     MeTrial,
+    RegistrationSettings,
     CreateRegistrationRequest,
     RegistrationAccepted,
     VerifyRegistrationRequest,
@@ -2978,6 +2980,14 @@ function registerOnboarding(registry: OpenAPIRegistry): void {
   };
   const opened = `Set-Cookie ${SESSION_COOKIE} (HttpOnly) and ${CSRF_COOKIE}: the registrant is signed in`;
   const paths: Parameters<OpenAPIRegistry['registerPath']>[0][] = [
+    {
+      method: 'get',
+      path: '/onboarding/settings',
+      operationId: 'getRegistrationSettings',
+      summary:
+        'What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in.',
+      responses: { 200: withRequestId('The settings', 'RegistrationSettings') },
+    },
     {
       method: 'post',
       path: '/onboarding/registrations',

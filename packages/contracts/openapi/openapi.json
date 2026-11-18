@@ -17721,6 +17721,45 @@
         ],
         "additionalProperties": false
       },
+      "RegistrationSettings": {
+        "type": "object",
+        "properties": {
+          "captcha": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "unconfigured",
+                  "test"
+                ]
+              }
+            },
+            "required": [
+              "provider"
+            ],
+            "additionalProperties": false
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NL",
+                "BE",
+                "DE",
+                "GB",
+                "FR"
+              ]
+            }
+          }
+        },
+        "required": [
+          "captcha",
+          "countries"
+        ],
+        "additionalProperties": false
+      },
       "CreateRegistrationRequest": {
         "type": "object",
         "properties": {
@@ -36893,6 +36932,32 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/onboarding/settings": {
+      "get": {
+        "tags": [
+          "onboarding"
+        ],
+        "operationId": "getRegistrationSettings",
+        "summary": "What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in.",
+        "responses": {
+          "200": {
+            "description": "The settings",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationSettings"
                 }
               }
             }

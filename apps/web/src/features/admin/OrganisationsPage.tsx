@@ -93,7 +93,7 @@ export function OrganisationsPage() {
       </div>
       <div className="setstack">
         {creating ? <CreateForm onDone={() => setCreating(false)} /> : null}
-        <TrialPanel convert={rights.convert} />
+        <TrialPanel organisations={items} convert={rights.convert} date={date} />
         <div className="edcard setcard admscroll">
           {items.length === 0 ? (
             <EmptyState title={t('admin.orgs.empty')} />
@@ -124,28 +124,108 @@ export function OrganisationsPage() {
 }
 
 /**
- * Trial status and conversion (block B27b frame; register DR-79 d): trial
- * data and the conversion arrive with self-registration in block B28. Until
- * then the panel says so, and only a platform_admin (trial.convert) sees the
- * conversion button, switched off.
+ * Trials and conversion (block B28a; decision B5; register DR-79 d, DR-81):
+ * every organisation still in its trial, grace or read-only period, with the
+ * end date, any duplicate reason given at sign-up, and — for a
+ * platform_admin (trial.convert) — "Convert to customer" after the password.
+ * The conversion is version-checked by the server.
  */
-function TrialPanel({ convert }: { convert: boolean }) {
+function TrialPanel({
+  organisations,
+  convert,
+  date,
+}: {
+  organisations: AdminOrganisation[];
+  convert: boolean;
+  date: Intl.DateTimeFormat;
+}) {
   const { t } = useTranslation();
+  const trials = organisations.filter((o) => o.trial.state !== 'active' && o.trial.state !== 'deleted');
   return (
     <section className="edcard setcard" aria-labelledby="adm-trial-title">
       <div className="edtitle">
         <h2 id="adm-trial-title">{t('admin.trial.title')}</h2>
-        <p className="meta">{t('admin.trial.none')}</p>
+        <p className="meta">
+          {trials.length === 0 ? t('admin.trial.none') : t('admin.trial.sub', { count: trials.length })}
+        </p>
       </div>
-      {convert ? (
-        <div className="pfoot">
-          <span className="t-sm ink3">{t('admin.trial.convertLater')}</span>
-          <button type="button" className="btn-primary" disabled>
-            {t('admin.trial.convert')}
-          </button>
+      {trials.length > 0 ? (
+        <div className="admscroll">
+          <table className="tbl" aria-label={t('admin.trial.title')}>
+            <thead>
+              <tr>
+                <th>{t('admin.orgs.name')}</th>
+                <th>{t('admin.trial.column')}</th>
+                <th>{t('admin.trial.endsAt')}</th>
+                <th className="admhide">{t('admin.trial.duplicate')}</th>
+                {convert ? <th aria-label={t('admin.orgs.actions')} /> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {trials.map((o) => (
+                <TrialRow key={o.id} organisation={o} convert={convert} date={date} />
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : null}
     </section>
+  );
+}
+
+function TrialRow({
+  organisation: o,
+  convert,
+  date,
+}: {
+  organisation: AdminOrganisation;
+  convert: boolean;
+  date: Intl.DateTimeFormat;
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const submit = useSubmitKey();
+  const { guard, panel } = useStepUp();
+  const run = useMutation({
+    mutationFn: () => guard(() => api.convertTrial(o.id, o.trial.version, { idempotencyKey: submit.current() })),
+    onSuccess: async () => {
+      submit.renew();
+      await queryClient.invalidateQueries({ queryKey: ADMIN_KEY });
+      toast.show(t('admin.trial.converted', { name: o.name }));
+    },
+    onError: async (error) => {
+      submit.renew();
+      if (error instanceof StepUpCancelled) return;
+      if (isCode(error, 'TRIAL_NOT_CONVERTIBLE') || isCode(error, 'STALE_VERSION')) {
+        await queryClient.invalidateQueries({ queryKey: ADMIN_KEY });
+        toast.show(t('admin.trial.changed'));
+        return;
+      }
+      toast.show(t(errorKey(error)));
+    },
+  });
+  const ends = o.trial.state === 'trial' ? o.trial.trialEndsAt : o.trial.graceEndsAt;
+  return (
+    <tr>
+      <td>
+        <b>{o.name}</b>
+        <div className="t-sm ink3">{o.town ?? '—'}</div>
+      </td>
+      <td>
+        <span className="pill cau">{t(`admin.trial.state.${o.trial.state}`)}</span>
+      </td>
+      <td className="t-sm">{ends ? date.format(new Date(ends)) : '—'}</td>
+      <td className="t-sm admhide">{o.trial.duplicateReason ?? <span className="ink3">—</span>}</td>
+      {convert ? (
+        <td>
+          <button type="button" className="btn-primary" disabled={run.isPending} onClick={() => run.mutate()}>
+            {t('admin.trial.convert')}
+          </button>
+          {panel}
+        </td>
+      ) : null}
+    </tr>
   );
 }
 
@@ -179,8 +259,19 @@ function OrganisationRow({
           <span className="ink3">—</span>
         )}
       </td>
-      {/* No organisation has trial data before block B28 (register DR-79 d). */}
-      <td className="t-sm ink3 admhide">—</td>
+      <td className="t-sm admhide">
+        <span className={`pill ${o.trial.state === 'active' ? 'pos' : 'cau'}`}>
+          {t(`admin.trial.state.${o.trial.state}`)}
+        </span>
+        {o.trial.duplicateReason ? (
+          <>
+            {' '}
+            <span className="pill neu" title={o.trial.duplicateReason}>
+              {t('admin.trial.flagged')}
+            </span>
+          </>
+        ) : null}
+      </td>
       <td className="t-sm admhide">
         {date.format(new Date(o.createdAt))}
         {o.archived ? (
