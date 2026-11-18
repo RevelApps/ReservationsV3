@@ -22,7 +22,12 @@ async function signedIn(page: Page, person: Person) {
 test('HQ sees every location on one day and books at the other location, marked as HQ', async ({ page }) => {
   await signedIn(page, env.people.admin);
   await page.goto(`/l/${UTRECHT}/hq?date=${DATE}`);
-  await expect(hqMenu(page).getByRole('link')).toHaveText(['Overzicht', 'Locaties', 'Andere locaties tonen']);
+  await expect(hqMenu(page).getByRole('link')).toHaveText([
+    'Overzicht',
+    'Locaties',
+    'Rapportage',
+    'Andere locaties tonen',
+  ]);
   await expect(page.getByRole('heading', { name: 'Alle locaties', level: 1 })).toBeVisible();
   const amersfoort = page.locator('.hqcard').filter({ has: page.getByRole('heading', { name: /Amersfoort/ }) });
   await expect(amersfoort).toBeVisible();

@@ -46,7 +46,7 @@ class ValidPullRequest(unittest.TestCase):
             r = run(title=f"[{block}] Some part", branch=f"feature/{block}-some-part",
                     messages=(f"{block}: change something real",))
             self.assertEqual(failed(r), [], block)
-        for block in ("B22d", "B21a", "B22A", "B22ab"):
+        for block in ("B22d", "B23a", "B22A", "B22ab"):
             r = run(title=f"[{block}] Some part", branch=f"feature/{block}-some-part",
                     messages=(f"{block}: change something real",))
             self.assertIn(TitleChecks.TITLE, failed(r), block)
@@ -87,6 +87,20 @@ class ValidPullRequest(unittest.TestCase):
                 messages=("B28a: change something real", "B28b: change something real"))
         self.assertEqual(failed(r), ["all commits belong to this build block"])
 
+
+    def test_the_parts_of_block_b21(self):
+        # Register DR-88 a: block B21 is built as B21a and B21b.
+        for block in ("B21a", "B21b"):
+            r = run(title=f"[{block}] Some part", branch=f"feature/{block}-some-part",
+                    messages=(f"{block}: change something real",))
+            self.assertEqual(failed(r), [], block)
+        for block in ("B21c", "B21A"):
+            r = run(title=f"[{block}] Some part", branch=f"feature/{block}-some-part",
+                    messages=(f"{block}: change something real",))
+            self.assertIn(TitleChecks.TITLE, failed(r), block)
+        r = run(title="[B21a] Reporting", branch="feature/B21a-reporting",
+                messages=("B21a: change something real", "B21b: change something real"))
+        self.assertEqual(failed(r), ["all commits belong to this build block"])
 
 class TitleChecks(unittest.TestCase):
     TITLE = "PR title has the form [BXX] <name> with a block from B01 to B37"
