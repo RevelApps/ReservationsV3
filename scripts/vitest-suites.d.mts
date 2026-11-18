@@ -4,3 +4,4 @@ export declare function currentSuite(): string;
 export declare function suiteInclude(root?: string, suite?: string): string[];
 export declare function suiteExclude(suite?: string): string[];
 export declare function fileInSuite(name: string, suite: string): boolean;
+export declare function suiteFileParallelism(suite?: string): boolean;
