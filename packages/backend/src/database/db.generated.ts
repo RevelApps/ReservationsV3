@@ -296,6 +296,17 @@ export interface LocationCapacitySettings {
   version: Generated<number>;
 }
 
+export interface LocationOptimizerConfig {
+  created_at: Generated<Timestamp>;
+  cutoff_minutes: number | null;
+  location_id: string;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+  weights: Json | null;
+}
+
 export interface LocationReservationSettings {
   /**
    * Free cancellation up to this many hours before arrival; null = from HQ (block B22a).
@@ -495,6 +506,16 @@ export interface Organisation {
   version: Generated<number>;
 }
 
+export interface OrganisationOptimizerConfig {
+  created_at: Generated<Timestamp>;
+  cutoff_minutes: Generated<number>;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+  weights: Json;
+}
+
 export interface OrganisationSettings {
   cancel_hours: Generated<number>;
   created_at: Generated<Timestamp>;
@@ -673,7 +694,15 @@ export interface Reservation {
    * The phase staff set (SET-006; block B22a); a label, never the visit status (DR-73 b).
    */
   phase_id: string | null;
+  /**
+   * Table attributes the guest would like (block B19): a preference in the optimizer score (guestPreference), never a restriction.
+   */
+  preferred_attributes: Generated<string[]>;
   request_id: string | null;
+  /**
+   * Table attributes the reservation requires (block B19): the hard ones (wheelchair) restrict every re-validation, including an optimizer plan.
+   */
+  required_attributes: Generated<string[]>;
   /**
    * The reservation type (decision B13; block B29): one of the location's types, or null (no type). Never changes capacity, duration or the table (FEAT-003 P9).
    */
@@ -888,8 +917,16 @@ export interface TableAssignment {
    * Staff member who locked the assignment (block B18); null when unlocked.
    */
   locked_by: string | null;
+  /**
+   * The optimizer version that computed the plan (block B19; acceptance 1: same input and version, same plan).
+   */
+  optimizer_version: string | null;
   organisation_id: string;
   origin: string;
+  /**
+   * The optimizer plan a staff member applied to write this assignment (block B19); set exactly when origin is optimizer.
+   */
+  plan_id: string | null;
   reservation_id: string;
   starts_at: Timestamp;
   state: Generated<string>;
@@ -1058,6 +1095,7 @@ export interface DB {
   idempotency_record: IdempotencyRecord;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
+  location_optimizer_config: LocationOptimizerConfig;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
   location_widget_settings: LocationWidgetSettings;
@@ -1068,6 +1106,7 @@ export interface DB {
   offer_location_off: OfferLocationOff;
   one_time_token: OneTimeToken;
   organisation: Organisation;
+  organisation_optimizer_config: OrganisationOptimizerConfig;
   organisation_settings: OrganisationSettings;
   password_credential: PasswordCredential;
   permission: Permission;

@@ -11,6 +11,7 @@ import { MembershipLookup } from '../../src/modules/authorization/membership-loo
 import { configureApp } from '../../src/configure-app';
 import { TEST_CAPTCHA_TOKEN } from '@guestit/contracts';
 import { CaptchaVerifier } from '../../src/modules/public-booking/public-abuse';
+import { OptimizerBudget } from '../../src/modules/optimizer/optimizer.service';
 import { DATABASE } from '../../src/database/database.module';
 import { JOBS_CONNECTION } from '../../src/modules/jobs/jobs.module';
 import { createDatabase } from '../../src/database/database';
@@ -118,6 +119,8 @@ export interface TestAppOptions {
   maxConnections?: number;
   /** The captcha check of the public routes (block B15); default: the production one, which verifies nothing. */
   captcha?: CaptchaVerifier;
+  /** The optimizer's time budget (block B19); default 2 s soft, 5 s hard. */
+  optimizerBudget?: OptimizerBudget;
 }
 
 /** The agreed captcha test double (block B15; register DR-67): exactly this answer verifies. */
@@ -149,6 +152,7 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
   }
   if (options.clock) builder = builder.overrideProvider(Clock).useValue(options.clock);
   if (options.captcha) builder = builder.overrideProvider(CaptchaVerifier).useValue(options.captcha);
+  if (options.optimizerBudget) builder = builder.overrideProvider(OptimizerBudget).useValue(options.optimizerBudget);
   if (options.logs) {
     const sink = options.logs;
     const destination = new Writable({
