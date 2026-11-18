@@ -9,6 +9,7 @@ import { sql, type Transaction } from 'kysely';
 import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
+import type { ObjectStore } from '../files/object-store.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 
 /**
@@ -26,6 +27,11 @@ import type { JobQueue } from '../jobs/queue.ts';
  *
  * Sign-ups that never became a restaurant are counted after 30 days and
  * removed only with REGISTRATION_PURGE=on (DR-81 interpretation 12).
+ *
+ * Since block B30 (DR-83 interpretation 11) a deletion first removes the
+ * organisation's attachment files from object storage (both areas), then its
+ * rows; with files but no storage configured the deletion is refused (the
+ * job fails and retries), so no file outlives its organisation unseen.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -115,6 +121,7 @@ export async function trialLifecycle(
   config: TrialLifecycleConfig,
   now: Date,
   logger: Logger,
+  files: ObjectStore | null = null,
 ): Promise<TrialLifecycleResult> {
   const result: TrialLifecycleResult = { moved: 0, notices: 0, deletionDue: 0, deleted: 0, staleRegistrations: 0 };
   const { rows } = await sql<{ organisation_id: string }>`
@@ -130,6 +137,7 @@ export async function trialLifecycle(
       if (outcome.notice) result.notices += 1;
       if (outcome.state !== 'deletion_scheduled') continue;
       result.deletionDue += 1;
+      if (config.delete) await removeTrialFiles(db, organisationId, files);
       const tables = await deleteTrial(db, organisationId, now, config.delete);
       logger.info('trial deletion due', {
         operation: 'trial.deletion',
@@ -166,6 +174,24 @@ export async function trialLifecycle(
   });
   if (failures.length > 0) throw new Error(`trial lifecycle failed for ${failures.length} organisation(s)`);
   return result;
+}
+
+/** The stored attachment files of an organisation whose deletion is executed (block B30; DR-83 interpretation 11). */
+async function removeTrialFiles(db: Database, organisationId: string, files: ObjectStore | null): Promise<void> {
+  const rows = await withTenantContext(db, { organisationId }, (trx) =>
+    trx
+      .selectFrom('reservation_attachment')
+      .select('storage_key')
+      .where('organisation_id', '=', organisationId)
+      .where('purged_at', 'is', null)
+      .execute(),
+  );
+  if (rows.length === 0) return;
+  if (!files) throw new Error('object storage is not configured: the attachment files of this trial cannot be removed');
+  for (const row of rows) {
+    await files.remove('quarantine', row.storage_key);
+    await files.remove('clean', row.storage_key);
+  }
 }
 
 /** Counts (execute false) or removes the data of one organisation whose deletion is due; per table. */

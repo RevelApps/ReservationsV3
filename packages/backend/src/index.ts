@@ -28,3 +28,6 @@ export * from './notifications/render.ts';
 export * from './notifications/templates.ts';
 export * from './notifications/intents.ts';
 export * from './notifications/sender.ts';
+export * from './files/object-store.ts';
+export * from './files/malware-scanner.ts';
+export * from './files/attachment-jobs.ts';

@@ -10,6 +10,7 @@ import type {
 import { useMutation } from '@tanstack/react-query';
 import { useId, useMemo, useRef, useState } from 'react';
 import { WhyThisTable } from '../assignments/WhyThisTable';
+import { AttachmentSection } from '../attachments/AttachmentSection';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
 import { ApiError } from '../../lib/api/client';
@@ -1025,6 +1026,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         ) : r ? (
           <ReadOnly r={r} seatLabel={seatLabel} zone={zoneName(r.zoneId)} type={currentType?.name} locale={locale} />
         ) : null}
+        {/* Block B30: screenshots and documents (FEAT-005; reservation.read to view). */}
+        {tab === 'general' && r && can('reservation.read') ? <AttachmentSection reservationId={r.id} /> : null}
       </div>
 
       <div className="pfoot">

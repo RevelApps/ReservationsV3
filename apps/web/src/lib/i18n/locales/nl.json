@@ -2046,5 +2046,44 @@
     "stay_one": "Verwachte verblijfsduur {{minutes}} min (uit {{count}} gemeten verblijf; de reservering houdt {{planned}} min)",
     "stay_other": "Verwachte verblijfsduur {{minutes}} min (uit {{count}} gemeten verblijven; de reservering houdt {{planned}} min)",
     "stayDefault": "Verwachte verblijfsduur {{minutes}} min: nog te weinig gemeten verblijven, dus de geplande duur"
+  },
+  "attach": {
+    "title": "Bijlagen",
+    "count": "{{count}} van {{max}}",
+    "subChange": "Plak een screenshot met Ctrl/Cmd+V, of kies of sleep een bestand. Een bestand is te openen zodra de viruscontrole klaar is.",
+    "subRead": "Screenshots en documenten bij deze reservering. Een bestand is te openen zodra de viruscontrole klaar is.",
+    "paste": "Plakken uit klembord",
+    "pasteHint": "Geen toegang tot het klembord. Gebruik Ctrl/Cmd+V terwijl deze reservering open is.",
+    "noImage": "Er staat geen afbeelding op het klembord.",
+    "drop": "Sleep een bestand hierheen of klik om te kiezen",
+    "limits": "JPEG, PNG, WebP of PDF · max. {{mb}} MB",
+    "uploading": "Bezig met uploaden…",
+    "added": "{{name}} is toegevoegd en wordt op virussen gecontroleerd.",
+    "duplicate": "Dit bestand hangt al aan deze reservering.",
+    "deleted": "{{name}} is verwijderd.",
+    "empty": "Nog geen bijlagen.",
+    "unknownUploader": "Onbekend",
+    "view": "Bekijken",
+    "hide": "Verbergen",
+    "newTab": "Openen in nieuw tabblad",
+    "delete": "{{name}} verwijderen",
+    "confirmLabel": "Verwijderen bevestigen",
+    "confirmDelete": "Ja, verwijderen",
+    "status": {
+      "quarantined": "Wordt gecontroleerd",
+      "infected": "Geblokkeerd: virus gevonden",
+      "failed": "Controle mislukt"
+    },
+    "error": {
+      "ATTACHMENT_TOO_LARGE": "Een bestand mag maximaal 10 MB zijn.",
+      "ATTACHMENT_TYPE": "Alleen JPEG-, PNG- en WebP-afbeeldingen en PDF-documenten kunnen worden toegevoegd.",
+      "ATTACHMENT_EMPTY": "Het bestand is leeg.",
+      "ATTACHMENT_MALFORMED": "Het bestand is beschadigd of onvolledig.",
+      "ATTACHMENT_LIMIT_RESERVATION": "Een reservering kan maximaal 10 bijlagen hebben.",
+      "ATTACHMENT_LIMIT_LOCATION": "Deze locatie heeft haar 2 GB voor bijlagen gebruikt. Verwijder bestanden om ruimte te maken.",
+      "ATTACHMENTS_UNAVAILABLE": "Bijlagen zijn op dit moment niet beschikbaar.",
+      "ATTACHMENT_SCANNING": "Het bestand wordt nog op virussen gecontroleerd.",
+      "ATTACHMENT_BLOCKED": "Het bestand is niet door de viruscontrole gekomen en kan niet worden geopend."
+    }
   }
 }

@@ -11,7 +11,8 @@ import pg from 'pg';
  * otherwise — as the api's integration tests), migrated with dbmate, the
  * demo seed, fixture staff, and the built api on API_PORT. The web preview
  * proxies /api to it. Passwords are random per run and live only in
- * test-results/ (git-ignored).
+ * test-results/ (git-ignored). Block B30 adds the storage and scanner
+ * doubles (file-doubles.mjs) for attachments.
  */
 export const ROOT = resolve(import.meta.dirname, '../../../..');
 const STATE = resolve(import.meta.dirname, '../../test-results/e2e-environment.json');
@@ -19,6 +20,17 @@ export const API_PORT = Number(process.env.E2E_API_PORT ?? 3100);
 /** The mail catcher (block B37): an SMTP sink on this port, every message appended to MAIL_FILE. */
 export const SMTP_PORT = Number(process.env.E2E_SMTP_PORT ?? 3125);
 const MAIL_FILE = resolve(import.meta.dirname, '../../test-results/e2e-mail.jsonl');
+/** The storage and scanner doubles of block B30 (file-doubles.mjs). */
+export const STORAGE_PORT = Number(process.env.E2E_STORAGE_PORT ?? 3190);
+export const SCANNER_PORT = Number(process.env.E2E_SCANNER_PORT ?? 3191);
+const STORAGE_ENV = {
+  OBJECT_STORAGE_ENDPOINT: `http://127.0.0.1:${STORAGE_PORT}`,
+  OBJECT_STORAGE_REGION: 'eu-central-1',
+  OBJECT_STORAGE_BUCKET_QUARANTINE: 'guestit-quarantine',
+  OBJECT_STORAGE_BUCKET_CLEAN: 'guestit-clean',
+  OBJECT_STORAGE_ACCESS_KEY: 'e2e',
+  OBJECT_STORAGE_SECRET_KEY: 'e2e',
+};
 /** The web preview the public links lead to (playwright.config.ts). */
 export const WEB_BASE_URL = 'http://localhost:4173';
 
@@ -32,6 +44,8 @@ export interface Environment {
   pid: number;
   /** The mail catcher's process (block B37). */
   mailPid: number;
+  /** The storage and scanner doubles' process (block B30). */
+  filesPid: number;
   /** Connection strings of the throwaway database: the application login (RLS) and the owner. */
   appUrl: string;
   ownerUrl: string;
@@ -279,9 +293,18 @@ export async function startEnvironment(): Promise<void> {
       PUBLIC_BOOKING_BASE_URL: WEB_BASE_URL,
       CAPTCHA_PROVIDER: 'test',
       TRUST_PROXY: 'loopback',
+      // Block B30: attachments against the doubles; a random link secret per run.
+      ...STORAGE_ENV,
+      ATTACHMENT_LINK_SECRET: randomBytes(32).toString('base64url'),
     },
   });
   api.unref();
+  const files = spawn(
+    'node',
+    [resolve(import.meta.dirname, 'file-doubles.mjs'), String(STORAGE_PORT), String(SCANNER_PORT)],
+    { detached: true, stdio: 'ignore' },
+  );
+  files.unref();
   await waitForApi(api);
 
   rmSync(MAIL_FILE, { force: true });
@@ -295,6 +318,7 @@ export async function startEnvironment(): Promise<void> {
   const environment: Environment = {
     pid: api.pid!,
     mailPid: mail.pid!,
+    filesPid: files.pid!,
     appUrl,
     ownerUrl,
     database,
@@ -340,6 +364,9 @@ export function startWorker(environment: Environment): number {
       SMTP_URL: `smtp://127.0.0.1:${SMTP_PORT}`,
       EMAIL_FROM_ADDRESS: 'reserveringen@e2e.invalid',
       LOG_LEVEL: 'warn',
+      // Block B30: the scan job reads the quarantined file and asks the scanner double.
+      ...STORAGE_ENV,
+      MALWARE_SCANNER_URL: `tcp://127.0.0.1:${SCANNER_PORT}`,
     },
   });
   worker.unref();
@@ -363,6 +390,7 @@ export async function stopEnvironment(): Promise<void> {
   if (!existsSync(STATE)) return;
   const environment = readEnvironment();
   if (environment.mailPid) stopProcess(environment.mailPid);
+  if (environment.filesPid) stopProcess(environment.filesPid);
   try {
     process.kill(-environment.pid, 'SIGTERM');
   } catch {

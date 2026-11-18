@@ -550,6 +550,33 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       [own.organisationId, own.locationId, old, zone.rows[0]!.id],
     );
 
+    // Block B30 (FEAT-005 P10): a screenshot on the old guest's booking, and one on a booking of nobody's.
+    const other = await owner.query<{ id: string }>(
+      `INSERT INTO reservation (organisation_id, location_id, start_at, business_date, time_zone, duration_min,
+         party_size, zone_id, booking_status, channel, source)
+       VALUES ($1, $2, '2021-10-02T17:00:00Z', '2021-10-02', 'Europe/Amsterdam', 90, 2, $3, 'confirmed', 'counter', 'manual')
+       RETURNING id`,
+      [own.organisationId, own.locationId, zone.rows[0]!.id],
+    );
+    for (const [reservationId, n] of [
+      [booking.rows[0]!.id, 1],
+      [other.rows[0]!.id, 2],
+    ] as const) {
+      await owner.query(
+        `INSERT INTO reservation_attachment (organisation_id, location_id, reservation_id, filename, content_type,
+           size_bytes, sha256, storage_key, scan_status, created_at)
+         VALUES ($1, $2, $3, 'mail.png', 'image/png', 100, lpad(to_hex($4::int), 64, '0'), 'key-' || $4, 'clean', now())`,
+        [own.organisationId, own.locationId, reservationId, n],
+      );
+    }
+    const attachmentDeleted = async (reservationId: string) =>
+      (
+        await owner.query<{ deleted: boolean }>(
+          'SELECT deleted_at IS NOT NULL AS deleted FROM reservation_attachment WHERE reservation_id = $1',
+          [reservationId],
+        )
+      ).rows[0]!.deleted;
+
     // A controlled clock: 2026-11-13 → cutoff 2021-11-13 (60 months).
     const now = new Date('2026-11-13T02:45:00.000Z');
     const db = createDatabase(tdb.appUrl, { maxConnections: 2 });
@@ -567,6 +594,7 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
         cutoff: new Date('2021-11-13T02:45:00.000Z'),
       });
       expect((await owner.query('SELECT name FROM guest WHERE id = $1', [old])).rows[0]).toEqual({ name: 'Oud Gast' });
+      expect(await attachmentDeleted(booking.rows[0]!.id)).toBe(false);
 
       const on = logger();
       const done = await guestRetention(db, { months: 60, start: 'last_activity', anonymise: true }, now, on.logger);
@@ -600,6 +628,9 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       expect(kept.rows).toEqual([
         { guest_name: null, guest_email: null, guest_phone: null, note: null, party_size: 2, guest_id: old },
       ]);
+      // The attachment is deleted, not anonymised; its file goes with the attachment purge job.
+      expect(await attachmentDeleted(booking.rows[0]!.id)).toBe(true);
+      expect(await attachmentDeleted(other.rows[0]!.id)).toBe(false);
       expect((await owner.query('SELECT name FROM guest WHERE id = $1', [recent])).rows[0]).toEqual({
         name: 'Recent Gast',
       });

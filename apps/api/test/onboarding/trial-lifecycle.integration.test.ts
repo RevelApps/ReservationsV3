@@ -4,6 +4,8 @@ import {
   createDatabase,
   type Database,
   EmailDelivery,
+  memoryObjectStore,
+  type ObjectStore,
   trialLifecycle,
   type TrialLifecycleConfig,
 } from '@guestit/backend';
@@ -19,6 +21,8 @@ import { FakeClock, startTestApp, TestCaptcha } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { startTestJobs } from '../support/test-jobs';
 import { APP_BASE_URL, FakeMailTransport } from '../support/test-worker';
+import { newReservation } from '../files/attachments-setup';
+import { png } from '../../src/modules/files/test-files';
 
 // Block B28b against a real database (FEAT-002 ONB-008; decisions B5, B9;
 // register DR-81 b, DR-83): the hourly sweep moves a trial to grace,
@@ -79,9 +83,9 @@ afterAll(async () => {
 const OFF: TrialLifecycleConfig = { delete: false, purgeRegistrations: false };
 // The sweep runs at its own instant; the api's clock stays at START so the staff sessions stay valid.
 let sweepNow = START;
-const sweep = (days: number, config: TrialLifecycleConfig = OFF) => {
+const sweep = (days: number, config: TrialLifecycleConfig = OFF, files: ObjectStore | null = null) => {
   sweepNow = at(days);
-  return trialLifecycle(db, jobs.jobs, config, sweepNow, logger);
+  return trialLifecycle(db, jobs.jobs, config, sweepNow, logger, files);
 };
 
 /** Makes a restaurant a trial verified at START (the dates of decisions B5, B9). */
@@ -421,6 +425,55 @@ describe('deletion (DR-83 d; only with TRIAL_DELETION=on)', () => {
     // The public page is gone (slug blanked) and a later sweep leaves the tombstone alone.
     expect((await publicClient().get('/public/book/pub-trial-doomed')).status).toBe(404);
     expect(await sweep(400, { delete: true, purgeRegistrations: false })).toMatchObject({ deleted: 0 });
+  });
+});
+
+describe('deletion of attachment files (block B30; DR-83 interpretation 11)', () => {
+  it('removes the files from both storage areas before the rows; without storage configured it refuses and keeps everything', async () => {
+    const doomed = await restaurant(app, 'trial-files');
+    await asTrial(doomed.scope.organisationId);
+    const reservationId = await newReservation(doomed);
+    const files = memoryObjectStore();
+    const keys: string[] = [];
+    for (const [n, status] of [
+      [1, 'clean'],
+      [2, 'quarantined'],
+    ] as const) {
+      const key = `org/${doomed.scope.organisationId}/loc/${doomed.scope.locationId}/res/${reservationId}/file-${n}`;
+      keys.push(key);
+      await files.put(status === 'clean' ? 'clean' : 'quarantine', key, png(n), 'image/png');
+      await owner.query(
+        `INSERT INTO reservation_attachment (organisation_id, location_id, reservation_id, filename, content_type,
+           size_bytes, sha256, storage_key, scan_status, created_at)
+         VALUES ($1, $2, $3, 'f.png', 'image/png', 100, lpad(to_hex($5::int), 64, '0'), $4, $6, now())`,
+        [doomed.scope.organisationId, doomed.scope.locationId, reservationId, key, n, status],
+      );
+    }
+    const rows = async (table: 'reservation' | 'reservation_attachment') =>
+      (
+        await owner.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE organisation_id = $1`, [
+          doomed.scope.organisationId,
+        ])
+      ).rows[0]!.n;
+    const kept = memoryObjectStore();
+    await kept.put('clean', 'org/someone-else/file', png(3), 'image/png');
+
+    // Without object storage the organisation is not deleted: the job fails, and is retried.
+    await expect(sweep(410, { delete: true, purgeRegistrations: false })).rejects.toThrow(/failed for 1/);
+    expect(await rows('reservation_attachment')).toBe(2);
+    expect((await trialOf(doomed.scope.organisationId)).state).toBe('deletion_scheduled');
+
+    for (const [key, object] of kept.objects) files.objects.set(key, object);
+    const result = await sweep(411, { delete: true, purgeRegistrations: false }, files);
+    expect(result.deleted).toBe(1);
+    for (const key of keys) {
+      expect(await files.exists('clean', key)).toBe(false);
+      expect(await files.exists('quarantine', key)).toBe(false);
+    }
+    expect(files.objects.has('clean:org/someone-else/file')).toBe(true);
+    expect(await rows('reservation_attachment')).toBe(0);
+    expect(await rows('reservation')).toBe(0);
+    expect((await trialOf(doomed.scope.organisationId)).state).toBe('deleted');
   });
 });
 

@@ -1,0 +1,101 @@
+/* Block B30: the Attachments section of the reservation details (FEAT-005 P4, P9). */
+.attachments .attach-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+.attachments .dropzone {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1.5px dashed var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--surface-0);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  cursor: pointer;
+}
+.attachments .dropzone.on,
+.attachments .dropzone:hover {
+  border-color: var(--ink-3);
+  color: var(--ink);
+}
+.attachments input[type='file']:focus-visible + .dropzone,
+.attachments .dropzone:focus-within {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+.attachments .vmsg.ok {
+  background: var(--positive-soft);
+  color: var(--positive);
+  border: 1px solid rgba(62, 142, 90, 0.28);
+}
+.attachments .attach-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.attachments .linkrow {
+  flex-wrap: wrap;
+}
+.attachments .linkrow > svg,
+.attachments .attach-add .btn-primary svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.attachments .linkrow > svg {
+  color: var(--ink-3);
+}
+.attachments .linkrow .tx b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachments .attach-confirm {
+  display: inline-flex;
+  gap: 6px;
+}
+.attachments .attach-view {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.attachments .attach-view img {
+  align-self: flex-start;
+  width: auto;
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--surface-0);
+}
+.attachments .attach-view iframe {
+  width: 100%;
+  height: 520px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+}
+@media (max-width: 480px) {
+  .attachments .attach-add > .btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+  .attachments .attach-view iframe {
+    height: 420px;
+  }
+}
