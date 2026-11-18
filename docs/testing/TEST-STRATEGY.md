@@ -284,7 +284,9 @@ turn efficiency, calibration, the decision-log counts, no revenue), `422`;
 security and tenant isolation (permissions, another organisation `404`);
 contract; performance (acceptance 6, in
 `test/reporting/reporting.performance.test.ts` on the same seeded year as the
-B21a report, `test/reporting/year-of-data.ts`, so the suite seeds one year). The block B20 decision test now expects
+B21a report, `test/reporting/year-of-data.ts`, so the suite seeds one year). The performance suite runs its files one at a time (register DR-90:
+`suiteFileParallelism()` in `scripts/vitest-suites.mjs`); its timings are
+meaningless under the load of other files. The block B20 decision test now expects
 the recorded stay prediction. Web: `apps/web/src/features/predictions/predictions.test.tsx`;
 E2E `apps/web/e2e/predictions.e2e.ts`; screenshots
 `docs/implementation/screenshots/b21b/`.
