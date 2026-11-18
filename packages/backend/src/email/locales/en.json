@@ -11,5 +11,17 @@
     "subject": "Invitation to {organisation}",
     "body": "Hello {name},\n\nYou have been invited to {organisation} in Guestit Reservations, with the role {role}{location}. Accept the invitation with this link:\n\n{link}\n\nThe link works once and is valid for 7 days.\n\nGuestit Reservations",
     "location": " at {location}"
+  },
+  "registration_verify": {
+    "subject": "Confirm your email address for {restaurant}",
+    "body": "Hello {name},\n\nThank you for signing up {restaurant} for Guestit Reservations. Confirm your email address with this link to start your free 30-day trial:\n\n{link}\n\nThe link is valid for 24 hours. Nothing is created until you confirm. If you did not sign up, ignore this email.\n\nGuestit Reservations"
+  },
+  "registration_exists": {
+    "subject": "You already have a Guestit Reservations account",
+    "body": "Hello {name},\n\nSomeone, probably you, tried to sign up a restaurant with this email address. This address already has an account or an invitation, so no new account was created.\n\nSign in here:\n\n{signin}\n\nForgot your password? Choose a new one here:\n\n{forgot}\n\nWere you invited by a colleague? Use the link in your invitation email. If this was not you, ignore this email.\n\nGuestit Reservations"
+  },
+  "registration_access_request": {
+    "subject": "{requester} asks for access to {organisation}",
+    "body": "Hello {name},\n\n{requester} ({email}) signed up \"{restaurant}\" in {town} for Guestit Reservations and says it is {organisation}. No new restaurant was created.\n\nIf you know this person, invite them to {organisation} as a colleague. If you do not know them, you can ignore this email.\n\n{link}\n\nGuestit Reservations"
   }
 }

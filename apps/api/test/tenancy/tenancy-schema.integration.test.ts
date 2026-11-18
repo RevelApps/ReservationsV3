@@ -62,7 +62,9 @@ async function scoped<T = Record<string, unknown>>(
  * chosen, so these carry no tenant scope. The list is exact — a new unscoped
  * table fails here until it is reviewed and added. public_request (block B15)
  * is the public routes' rate-limiter evidence, recorded before a slug or token
- * is known to name a tenant (IPs only, like auth_attempt).
+ * is known to name a tenant (IPs only, like auth_attempt). registration
+ * (block B28a; ADR 0017) is a sign-up before any tenant exists: the
+ * organisation is created only when its link is verified.
  */
 const GLOBAL_TABLES = [
   'auth_attempt',
@@ -74,6 +76,7 @@ const GLOBAL_TABLES = [
   'platform_audit_event',
   'platform_membership',
   'public_request',
+  'registration',
   'role',
   'role_permission',
   'session',

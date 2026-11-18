@@ -61,7 +61,8 @@
       "submit": "Sign in",
       "submitting": "Signing in…",
       "forgot": "Forgot your password?",
-      "pinSwitch": "Switch with PIN"
+      "pinSwitch": "Switch with PIN",
+      "signUp": "New here? Register your restaurant"
     },
     "forgot": {
       "title": "Forgot password",
@@ -1744,9 +1745,107 @@
     "trial": {
       "title": "Trials",
       "column": "Trial",
-      "none": "No organisation has a trial yet: trials start with self-registration, which arrives in a later release.",
+      "none": "No organisation is in a trial.",
       "convert": "Convert to customer",
-      "convertLater": "Conversion becomes available together with trials."
+      "sub_one": "{{count}} organisation in a trial",
+      "sub_other": "{{count}} organisations in a trial",
+      "endsAt": "Ends",
+      "duplicate": "Reason at sign-up",
+      "converted": "{{name}} is now a customer.",
+      "changed": "This trial was changed in the meantime; the list is refreshed.",
+      "flagged": "Look-alike",
+      "state": {
+        "trial": "Trial",
+        "grace": "Grace period",
+        "read_only": "Read-only",
+        "active": "Customer",
+        "deletion_scheduled": "Deletion scheduled",
+        "deleted": "Deleted"
+      }
+    }
+  },
+  "signup": {
+    "title": "Register your restaurant",
+    "intro": "Try Guestit Reservations free for 30 days. We send you a link to confirm your email address; your restaurant is set up when you open it.",
+    "restaurant": "Your restaurant",
+    "restaurantName": "Restaurant name",
+    "town": "Town",
+    "country": "Country",
+    "you": "You",
+    "name": "Your name",
+    "email": "Email address",
+    "password": "Choose a password",
+    "trialNote": "No payment details needed. After 30 days your restaurant stays readable for 7 more days unless you become a customer.",
+    "submit": "Register",
+    "submitting": "Registering…",
+    "haveAccount": "Already have an account? Sign in",
+    "invalid": "Fill this in.",
+    "invalidEmail": "Enter a valid email address.",
+    "sent": "Check your inbox: we sent an email to {{email}}.",
+    "sentHint": "The link works for 24 hours. Nothing arrived? Check your spam folder or register again.",
+    "countries": {
+      "NL": "Netherlands",
+      "BE": "Belgium",
+      "DE": "Germany",
+      "GB": "United Kingdom",
+      "FR": "France"
+    },
+    "captcha": {
+      "title": "Please confirm you are not a robot",
+      "body": "We received many registrations from your connection. Confirm to continue.",
+      "test": "I am not a robot",
+      "unconfigured": "We cannot confirm this online at the moment. Please try again later.",
+      "back": "Back"
+    },
+    "verify": {
+      "title": "Confirm your registration",
+      "intro": "Your email address is confirmed by this link. Start your trial to set up your restaurant and sign in.",
+      "start": "Start my trial",
+      "starting": "Setting up your restaurant…",
+      "invalid": "This link does not work. It may have expired (links work for 24 hours) or been copied incompletely.",
+      "again": "Register again",
+      "closed": "This registration has already been completed. Sign in with your email address and password.",
+      "signIn": "Go to sign in",
+      "limited": "Too many restaurants were registered from your connection today. Please try again tomorrow.",
+      "duplicateIntro": "We already know a restaurant like {{restaurant}} in {{town}}.",
+      "isItYours": "Is it one of these?",
+      "matches": "Similar restaurants",
+      "askAccess": "Ask for access",
+      "askAccessHint": "We email the restaurant’s administrators; they can invite you. Nothing is created.",
+      "requested": "We asked the administrators of {{organisation}} to invite you. You will receive an email when they do.",
+      "different": "No, mine is a different restaurant",
+      "reason": "How is your restaurant different?",
+      "reasonHint": "At least 5 characters, for example the street. Guestit sees this note.",
+      "provision": "Set up my restaurant"
+    }
+  },
+  "trial": {
+    "banner": {
+      "label": "Trial",
+      "trial_one": "{{count}} day left in your trial.",
+      "trial_other": "{{count}} days left in your trial.",
+      "grace_one": "Your trial has ended. {{count}} day left to become a customer.",
+      "grace_other": "Your trial has ended. {{count}} days left to become a customer.",
+      "readOnly": "Your trial has ended. Your restaurant is read-only."
+    }
+  },
+  "checklist": {
+    "title": "Getting started",
+    "progress": "{{done}} of {{total}} done",
+    "done": "Done",
+    "hide": "Hide this list",
+    "tables": {
+      "title": "Add your tables and zones",
+      "body": "So bookings get a table."
+    },
+    "hours": {
+      "title": "Set your opening hours",
+      "body": "So guests can book when you are open."
+    },
+    "widget": {
+      "title": "Style your booking widget",
+      "body": "Choose the look and the questions guests answer.",
+      "markDone": "Mark as done"
     }
   }
 }

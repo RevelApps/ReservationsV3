@@ -139,7 +139,7 @@ export class MembershipWriter {
     return toMembership(row, invitation.role);
   }
 
-  /** An active membership without an invitation: the demo seed and tests only (register DR-41). */
+  /** An active membership without an invitation: the demo seed, tests (register DR-41) and a verified registrant, who becomes their new organisation's owner (block B28a). */
   async addActive(
     trx: Transaction<DB>,
     member: { userId: string; organisationId: string; locationId: string | null; role: GrantableRole },

@@ -12,6 +12,8 @@ import { HqOverviewPage } from '../features/hq/HqOverviewPage';
 import { HqSiblingsPage } from '../features/hq/HqSiblingsPage';
 import { AcceptInvitationPage } from '../features/auth/AcceptInvitationPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
+import { SignUpPage } from '../features/signup/SignUpPage';
+import { VerifyRegistrationPage } from '../features/signup/VerifyRegistrationPage';
 import { PinSwitchPage } from '../features/auth/PinSwitchPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignInPage } from '../features/auth/SignInPage';
@@ -28,7 +30,7 @@ import { StaffLayout } from './StaffLayout';
 /**
  * The staff app's routes (block B16; the reservations and waitlist screens of block B17; the work list and
  * floor overview of block B18; the settings screens of block B22a; the Guestit Admin console of blocks B27a and B27b). Public: sign-in, forgot and reset
- * password, accept invitation, PIN switch. Everything else needs a session
+ * password, accept invitation, PIN switch, sign-up and its verification link. Everything else needs a session
  * (acceptance 1) and, under /l/:locationId, a membership at that location
  * (acceptance 4).
  */
@@ -38,6 +40,9 @@ export const routes: RouteObject[] = [
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
   { path: '/accept-invitation', element: <AcceptInvitationPage /> },
+  // Block B28a: self-registration (public, before any session).
+  { path: '/signup', element: <SignUpPage /> },
+  { path: '/signup/verify', element: <VerifyRegistrationPage /> },
   { path: '/pin', element: <PinSwitchPage /> },
   {
     element: (

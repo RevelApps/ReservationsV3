@@ -23,15 +23,22 @@ export const CreateOrganisationCommand = z.strictObject({
   firstLocation: CreateLocationRequest,
   /** The future owner: invited as organisation_admin in the same transaction (block B06). */
   ownerEmail: z.email().max(254),
+  /**
+   * Self-registration (block B28a): the owner is the registrant, whose account
+   * was just created from their verified sign-up. They become an active
+   * organisation_admin at once instead of being invited.
+   */
+  ownerUserId: z.uuid().optional(),
   /** The organisation's record in the third-party restaurant system (block B34). */
   externalReference: z
     .strictObject({ system: z.string().min(1).max(50), recordId: z.string().min(1).max(200) })
     .optional(),
-  /** The signed-in Guestit Admin who creates it (block B27a); absent for the seed and the system. */
+  /** The signed-in Guestit Admin who creates it (block B27a), or the registrant (block B28a); absent for the seed and the system. */
   actorUserId: z.uuid().optional(),
   /**
    * Create it although it looks like an existing organisation (block B27a;
-   * register DR-79 a): the reason is audited with the matches.
+   * register DR-79 a; a registrant's "different restaurant", DR-81 c): the
+   * reason is audited with the matches.
    */
   duplicateReason: z
     .string()

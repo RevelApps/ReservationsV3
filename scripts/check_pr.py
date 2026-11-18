@@ -20,7 +20,7 @@ import re
 import subprocess
 import sys
 
-BLOCK = r"B(?:22[abc]|27[ab]|0[1-9]|[12]\d|3[0-7])"
+BLOCK = r"B(?:22[abc]|27[ab]|28[ab]|0[1-9]|[12]\d|3[0-7])"
 TITLE_RE = re.compile(rf"^\[({BLOCK})\] \S.*$")
 BRANCH_RE = re.compile(rf"^feature/({BLOCK})-[a-z0-9-]+$")
 COMMIT_RE = re.compile(rf"^({BLOCK}): .{{8,}}$")

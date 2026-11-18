@@ -2,7 +2,7 @@ import { sql, type Transaction } from 'kysely';
 import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { applyTenantContext } from '../database/tenant-context.ts';
-import { mintLinkToken } from '../links/links.ts';
+import { mintLinkToken, newToken, sha256 } from '../links/links.ts';
 import { emailText, type EmailLocale, type EmailTemplate } from './texts.ts';
 import { EmailDeliveryOffError, type MailTransport } from './transport.ts';
 
@@ -42,14 +42,16 @@ export class EmailDelivery {
     return this.db.transaction().execute(async (trx) => {
       const row = await trx
         .selectFrom('email_outbox')
-        .select(['id', 'user_id', 'template', 'locale', 'membership_id', 'sent_at', 'discarded_at'])
+        .select(['id', 'user_id', 'registration_id', 'template', 'locale', 'membership_id', 'sent_at', 'discarded_at'])
         .where('id', '=', outboxId)
         .forUpdate()
         .executeTakeFirst();
       if (!row) throw new Error('outbox row not found');
       if (row.sent_at || row.discarded_at) return 'already_done';
 
-      const discard = async (reason: 'user_inactive' | 'invitation_not_pending'): Promise<DeliveryOutcome> => {
+      const discard = async (
+        reason: 'user_inactive' | 'invitation_not_pending' | 'registration_closed',
+      ): Promise<DeliveryOutcome> => {
         await trx
           .updateTable('email_outbox')
           .set({ discarded_at: now, discard_reason: reason })
@@ -58,47 +60,115 @@ export class EmailDelivery {
         return 'discarded';
       };
 
-      const user = await trx
-        .selectFrom('user_')
-        .select(['email', 'name', 'status'])
-        .where('id', '=', row.user_id)
-        .executeTakeFirstOrThrow();
-      if (user.status !== 'active') return discard('user_inactive');
-
       const locale = row.locale as EmailLocale;
       const template = row.template as EmailTemplate;
-      const values: Record<string, string> = { name: user.name };
       const base = this.options.appBaseUrl.replace(/\/+$/, '');
+      let to: string;
+      const values: Record<string, string> = {};
 
-      if (template === 'password_reset') {
-        const token = await mintLinkToken(trx, { userId: row.user_id, purpose: 'password_reset' }, now);
-        values.link = `${base}/reset-password#token=${token}`;
-      } else if (template === 'account_locked') {
-        values.link = `${base}/forgot-password`;
+      if (template === 'registration_verify') {
+        // A sign-up has no user yet (block B28a): the email goes to the registration's address.
+        const registration = await this.registration(trx, row.registration_id);
+        if (!registration || registration.status !== 'pending' || registration.expires_at <= now) {
+          return discard('registration_closed');
+        }
+        const token = newToken();
+        await trx
+          .updateTable('registration')
+          .set({ token_hash: sha256(token) })
+          .where('id', '=', registration.id)
+          .execute();
+        to = registration.email;
+        values.name = registration.name;
+        values.restaurant = registration.restaurant_name;
+        values.link = `${base}/signup/verify#id=${registration.id}&token=${token}`;
       } else {
-        const invitation = await this.invitation(trx, row.membership_id);
-        if (!invitation) return discard('invitation_not_pending');
-        const token = await mintLinkToken(
-          trx,
-          { userId: row.user_id, purpose: 'invitation', membershipId: row.membership_id },
-          now,
-        );
-        values.organisation = invitation.organisation;
-        values.role = invitation.role;
-        values.location = invitation.location
-          ? emailText(locale, 'invitation', 'location', { location: invitation.location })
-          : '';
-        values.link = `${base}/accept-invitation#token=${token}`;
+        if (!row.user_id) throw new Error(`outbox row ${row.id} has no user`);
+        const user = await trx
+          .selectFrom('user_')
+          .select(['email', 'name', 'status'])
+          .where('id', '=', row.user_id)
+          .executeTakeFirstOrThrow();
+        if (user.status !== 'active') return discard('user_inactive');
+        to = user.email;
+        values.name = user.name;
+
+        if (template === 'password_reset') {
+          const token = await mintLinkToken(trx, { userId: row.user_id, purpose: 'password_reset' }, now);
+          values.link = `${base}/reset-password#token=${token}`;
+        } else if (template === 'account_locked') {
+          values.link = `${base}/forgot-password`;
+        } else if (template === 'registration_exists') {
+          values.signin = `${base}/login`;
+          values.forgot = `${base}/forgot-password`;
+        } else if (template === 'registration_access_request') {
+          const request = await this.accessRequest(trx, row.registration_id);
+          if (!request) return discard('registration_closed');
+          Object.assign(values, request, { link: `${base}/` });
+        } else {
+          const invitation = await this.invitation(trx, row.membership_id);
+          if (!invitation) return discard('invitation_not_pending');
+          const token = await mintLinkToken(
+            trx,
+            { userId: row.user_id, purpose: 'invitation', membershipId: row.membership_id },
+            now,
+          );
+          values.organisation = invitation.organisation;
+          values.role = invitation.role;
+          values.location = invitation.location
+            ? emailText(locale, 'invitation', 'location', { location: invitation.location })
+            : '';
+          values.link = `${base}/accept-invitation#token=${token}`;
+        }
       }
 
       await transport.send({
-        to: user.email,
+        to,
         subject: emailText(locale, template, 'subject', values),
         text: emailText(locale, template, 'body', values),
       });
       await trx.updateTable('email_outbox').set({ sent_at: now }).where('id', '=', row.id).execute();
       return 'sent';
     });
+  }
+
+  private async registration(trx: Transaction<DB>, registrationId: string | null) {
+    if (!registrationId) return null;
+    return trx
+      .selectFrom('registration')
+      .select(['id', 'email', 'name', 'restaurant_name', 'status', 'expires_at'])
+      .where('id', '=', registrationId)
+      .forUpdate()
+      .executeTakeFirst();
+  }
+
+  /** Who asks for access to which organisation (block B28a; DR-81 c); null when the request is gone. */
+  private async accessRequest(
+    trx: Transaction<DB>,
+    registrationId: string | null,
+  ): Promise<{ requester: string; email: string; restaurant: string; town: string; organisation: string } | null> {
+    if (!registrationId) return null;
+    const registration = await trx
+      .selectFrom('registration')
+      .select(['name', 'email', 'restaurant_name', 'town', 'status', 'access_requested_for'])
+      .where('id', '=', registrationId)
+      .executeTakeFirst();
+    if (!registration || registration.status !== 'access_requested' || !registration.access_requested_for) return null;
+    // The organisation is a tenant row: read its name in its own tenant.
+    await applyTenantContext(trx, { organisationId: registration.access_requested_for });
+    const organisation = await trx
+      .selectFrom('organisation')
+      .select('name')
+      .where('id', '=', registration.access_requested_for)
+      .executeTakeFirst();
+    if (!organisation) return null;
+    return {
+      requester: registration.name,
+      email: registration.email,
+      restaurant: registration.restaurant_name,
+      town: registration.town,
+      organisation: organisation.name,
+    };
   }
 
   /** The pending invitation's organisation, role and location names; null when it is no longer pending. */

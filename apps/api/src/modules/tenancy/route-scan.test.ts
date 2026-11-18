@@ -74,6 +74,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /health/ready',
       'GET /manage/:token',
       'GET /me',
+      'GET /onboarding/settings',
       'GET /orgs/:orgId/audit',
       'GET /orgs/:orgId/guests',
       'GET /orgs/:orgId/guests/:guestId',
@@ -120,6 +121,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /admin/external-links/:externalLinkId/unlink',
       'POST /admin/external-links/:externalLinkId/verify',
       'POST /admin/organisations',
+      'POST /admin/organisations/:orgId/convert',
       'POST /admin/support-access',
       'POST /admin/support-access/:supportAccessId/end',
       'POST /admin/support-access/:supportAccessId/revoke',
@@ -133,6 +135,10 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/pin-switch',
       'POST /auth/step-up',
       'POST /manage/:token/cancel',
+      'POST /onboarding/registrations',
+      'POST /onboarding/registrations/:registrationId/access-request',
+      'POST /onboarding/registrations/:registrationId/provision',
+      'POST /onboarding/registrations/:registrationId/verify',
       'POST /orgs/:orgId/guest-merges/:mergeId/undo',
       'POST /orgs/:orgId/guests',
       'POST /orgs/:orgId/guests/:guestId/consent-events',
@@ -206,12 +212,13 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the sign-in routes that precede a session and the public booking and manage routes are public', async () => {
+  it('only health checks, the sign-in routes that precede a session, the public booking and manage routes and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /health',
       'GET /health/ready',
       'GET /manage/:token',
+      'GET /onboarding/settings',
       'GET /public/book/:slug',
       'GET /public/book/:slug/availability',
       'GET /public/book/:slug/availability/month',
@@ -221,6 +228,10 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/password/forgot',
       'POST /auth/password/reset',
       'POST /manage/:token/cancel',
+      'POST /onboarding/registrations',
+      'POST /onboarding/registrations/:registrationId/access-request',
+      'POST /onboarding/registrations/:registrationId/provision',
+      'POST /onboarding/registrations/:registrationId/verify',
       'POST /public/book/:slug/holds',
       'POST /public/book/:slug/reservations',
     ]);
@@ -256,9 +267,9 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('console routes (blocks B27a, B27b) are platform routes under /admin; every write demands a step-up', async () => {
+  it('console routes (blocks B27a, B27b, B28a) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    expect(admin.length).toBe(14);
+    expect(admin.length).toBe(15);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
@@ -268,6 +279,16 @@ describe('route scan (blocks B04–B16)', () => {
     )) {
       expect(r.route, r.route).toMatch(/^[A-Z]+ \/admin\//);
     }
+  });
+
+  it('only trial.convert converts a trial (block B28a)', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    expect(byRoute.get('POST /admin/organisations/:orgId/convert')).toEqual({
+      kind: 'permission',
+      permission: 'trial.convert',
+      platform: true,
+      stepUp: true,
+    });
   });
 
   it('POS connection routes (block B27b) need integration.manage; changes demand a step-up', async () => {

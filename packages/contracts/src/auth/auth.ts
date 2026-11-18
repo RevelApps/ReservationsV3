@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
 import { MeMembership } from '../authorization/permissions.ts';
+import { MeTrial } from '../onboarding/trial.ts';
 
 /**
  * Staff identity (block B05; docs/security/AUTHENTICATION.md, ADR 0013).
@@ -142,6 +143,8 @@ export const Me = z.object({
   user: z.object({ id: z.uuid(), email: z.string(), name: z.string(), locale: Locale }),
   session: SessionInfo,
   memberships: z.array(MeMembership),
+  /** Organisations of the user that are in a trial, grace or read-only period (block B28a); omitted when none. */
+  trials: z.array(MeTrial).optional(),
 });
 export type Me = z.infer<typeof Me>;
 

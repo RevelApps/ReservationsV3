@@ -1774,6 +1774,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/organisations/{orgId}/convert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert a trial into a customer: trial, grace or read-only becomes active at once (trial.convert, step-up; decisions B5; DR-11: manual, no billing). Version-checked and audited. */
+        post: operations["convertTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/support-access/mine": {
         parameters: {
             query?: never;
@@ -1976,6 +1993,91 @@ export interface paths {
         post?: never;
         /** Remove a POS connection record; the row is kept as removed (integration.manage, step-up). */
         delete: operations["removePosConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in. */
+        get: operations["getRegistrationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign a restaurant up. Always 202 for a valid request, whether or not the address has an account: a new address gets a verification link by email, an address with an account a sign-in email (no enumeration, FEAT-002 § 7). Nothing is created before verification. */
+        post: operations["createRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/registrations/{registrationId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify the address with the emailed link. Provisions the organisation, its first location, the registrant as organisation_admin and a 30-day trial in one transaction and signs them in (201 provisioned), or answers the existing restaurants it resembles (200 duplicate; DR-81 c). A verified link can be sent again until it expires; it never provisions twice. */
+        post: operations["verifyRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/registrations/{registrationId}/access-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask one of the matching restaurants for access instead: its administrators get an email with the registrant's name and address and can invite them. Nothing is created; the registration closes. */
+        post: operations["requestRegistrationAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/onboarding/registrations/{registrationId}/provision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** It is a different restaurant: provision it anyway with a written reason, shown to Guestit in the console and audited with the matches (DR-81 c). */
+        post: operations["provisionRegistration"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2242,6 +2344,16 @@ export interface components {
                     name: string;
                 };
                 permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage")[];
+            }[];
+            trials?: {
+                /** Format: uuid */
+                organisationId: string;
+                /** @enum {string} */
+                state: "trial" | "grace" | "read_only" | "active" | "deletion_scheduled" | "deleted";
+                /** Format: date-time */
+                trialEndsAt: string;
+                /** Format: date-time */
+                graceEndsAt: string;
             }[];
         };
         InviteRequest: {
@@ -5033,6 +5145,19 @@ export interface components {
                 count: number;
             }[];
         };
+        AdminTrial: {
+            /** @enum {string} */
+            state: "trial" | "grace" | "read_only" | "active" | "deletion_scheduled" | "deleted";
+            trialEndsAt: string | null;
+            graceEndsAt: string | null;
+            deletionDueAt: string | null;
+            convertedAt: string | null;
+            duplicateReason: string | null;
+            version: number;
+        };
+        ConvertTrialRequest: {
+            version: number;
+        };
         AdminOrganisation: {
             /** Format: uuid */
             id: string;
@@ -5051,6 +5176,16 @@ export interface components {
                 /** @enum {string} */
                 status: "invited" | "active";
             } | null;
+            trial: {
+                /** @enum {string} */
+                state: "trial" | "grace" | "read_only" | "active" | "deletion_scheduled" | "deleted";
+                trialEndsAt: string | null;
+                graceEndsAt: string | null;
+                deletionDueAt: string | null;
+                convertedAt: string | null;
+                duplicateReason: string | null;
+                version: number;
+            };
         };
         AdminOrganisationList: {
             items: {
@@ -5071,6 +5206,16 @@ export interface components {
                     /** @enum {string} */
                     status: "invited" | "active";
                 } | null;
+                trial: {
+                    /** @enum {string} */
+                    state: "trial" | "grace" | "read_only" | "active" | "deletion_scheduled" | "deleted";
+                    trialEndsAt: string | null;
+                    graceEndsAt: string | null;
+                    deletionDueAt: string | null;
+                    convertedAt: string | null;
+                    duplicateReason: string | null;
+                    version: number;
+                };
             }[];
         };
         CreateAdminOrganisationRequest: {
@@ -5335,6 +5480,118 @@ export interface components {
                 locationName: string;
             }[];
         };
+        MeTrial: {
+            /** Format: uuid */
+            organisationId: string;
+            /** @enum {string} */
+            state: "trial" | "grace" | "read_only" | "active" | "deletion_scheduled" | "deleted";
+            /** Format: date-time */
+            trialEndsAt: string;
+            /** Format: date-time */
+            graceEndsAt: string;
+        };
+        RegistrationSettings: {
+            captcha: {
+                /** @enum {string} */
+                provider: "unconfigured" | "test";
+            };
+            countries: ("NL" | "BE" | "DE" | "GB" | "FR")[];
+        };
+        CreateRegistrationRequest: {
+            restaurantName: string;
+            town: string;
+            /** @enum {string} */
+            country: "NL" | "BE" | "DE" | "GB" | "FR";
+            name: string;
+            /** Format: email */
+            email: string;
+            password: string;
+            /** @enum {string} */
+            locale: "nl" | "en";
+        };
+        RegistrationAccepted: {
+            /** @constant */
+            status: "accepted";
+        };
+        VerifyRegistrationRequest: {
+            token: string;
+        };
+        RegistrationMatch: {
+            /** Format: uuid */
+            organisationId: string;
+            name: string;
+            town: string | null;
+        };
+        RegistrationProvisioned: {
+            csrfToken: string;
+            session: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                authMethod: "password" | "pin";
+                activeOrganisationId: string | null;
+                activeLocationId: string | null;
+                trustedDeviceId: string | null;
+                stepUpUntil: string | null;
+                /** Format: date-time */
+                idleExpiresAt: string;
+                /** Format: date-time */
+                absoluteExpiresAt: string;
+            };
+            /** @constant */
+            outcome: "provisioned";
+            /** Format: uuid */
+            organisationId: string;
+            /** Format: uuid */
+            locationId: string;
+        };
+        RegistrationOutcome: {
+            csrfToken: string;
+            session: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                authMethod: "password" | "pin";
+                activeOrganisationId: string | null;
+                activeLocationId: string | null;
+                trustedDeviceId: string | null;
+                stepUpUntil: string | null;
+                /** Format: date-time */
+                idleExpiresAt: string;
+                /** Format: date-time */
+                absoluteExpiresAt: string;
+            };
+            /** @constant */
+            outcome: "provisioned";
+            /** Format: uuid */
+            organisationId: string;
+            /** Format: uuid */
+            locationId: string;
+        } | {
+            /** @constant */
+            outcome: "duplicate";
+            restaurantName: string;
+            town: string;
+            matches: {
+                /** Format: uuid */
+                organisationId: string;
+                name: string;
+                town: string | null;
+            }[];
+        };
+        RegistrationAccessRequest: {
+            token: string;
+            /** Format: uuid */
+            organisationId: string;
+        };
+        RegistrationAccessRequested: {
+            /** @constant */
+            outcome: "access_requested";
+        };
+        ProvisionRegistrationRequest: {
+            token: string;
+            duplicateReason: string;
+        };
     };
     responses: never;
     parameters: {
@@ -5371,6 +5628,7 @@ export interface components {
         SupportAccessId: string;
         ExternalLinkId: string;
         PosConnectionId: string;
+        RegistrationId: string;
     };
     requestBodies: never;
     headers: {
@@ -15890,6 +16148,98 @@ export interface operations {
             };
         };
     };
+    convertTrial: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConvertTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description The organisation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganisation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN, STEP_UP_REQUIRED or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No Guestit role, or the record is unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, TRIAL_NOT_CONVERTIBLE (already active or deleted) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     listMySupportAccess: {
         parameters: {
             query?: never;
@@ -17004,6 +17354,316 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getRegistrationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationSettings"];
+                };
+            };
+        };
+    };
+    createRegistration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Only when the API answered 403 CAPTCHA_REQUIRED (abuse signals); never for an ordinary booking. */
+                "X-Captcha-Token"?: components["parameters"]["CaptchaToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationAccepted"];
+                };
+            };
+            /** @description CAPTCHA_REQUIRED: a burst of sign-ups from this IP; repeat with a valid X-Captcha-Token */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED or PASSWORD_POLICY */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    verifyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Looks like an existing restaurant */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationOutcome"];
+                };
+            };
+            /** @description Provisioned; Set-Cookie __Host-guestit_session (HttpOnly) and __Host-guestit_csrf: the registrant is signed in */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationOutcome"];
+                };
+            };
+            /** @description REGISTRATION_LINK_INVALID: unknown, used or expired link */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description REGISTRATION_PROVISIONING_LIMIT: too many restaurants from this network today */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description REGISTRATION_CLOSED (already provisioned or access requested), REGISTRATION_ACCOUNT_EXISTS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    requestRegistrationAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationAccessRequested"];
+                };
+            };
+            /** @description REGISTRATION_LINK_INVALID: unknown, used or expired link */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description REGISTRATION_CLOSED (already provisioned or access requested), REGISTRATION_ACCOUNT_EXISTS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    provisionRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                registrationId: components["parameters"]["RegistrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProvisionRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Provisioned; Set-Cookie __Host-guestit_session (HttpOnly) and __Host-guestit_csrf: the registrant is signed in */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationProvisioned"];
+                };
+            };
+            /** @description REGISTRATION_LINK_INVALID: unknown, used or expired link */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description REGISTRATION_PROVISIONING_LIMIT */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description REGISTRATION_CLOSED (already provisioned or access requested), REGISTRATION_ACCOUNT_EXISTS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP); Retry-After says when to try again */
+            429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

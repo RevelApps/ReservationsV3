@@ -18,7 +18,11 @@ import type { DB } from '../../database/db.generated';
  * B07): a rolled-back change sends nothing, a committed one is sent at least
  * once by the worker (EmailDelivery, @guestit/backend).
  */
-export type EmailTemplate = 'account_locked' | 'password_reset' | 'invitation';
+export type EmailTemplate =
+  'account_locked' | 'password_reset' | 'invitation' | 'registration_exists' | 'registration_access_request';
+
+/** A sign-up's verification link goes to the registration's address: there is no user yet (block B28a). */
+export type RegistrationEmailTemplate = 'registration_verify';
 
 @Injectable()
 export class EmailOutbox {
@@ -26,17 +30,27 @@ export class EmailOutbox {
 
   async enqueue(
     trx: Transaction<DB>,
-    email: { userId: string; template: EmailTemplate; locale: 'nl' | 'en'; membershipId?: string },
+    email:
+      | {
+          userId: string;
+          template: EmailTemplate;
+          locale: 'nl' | 'en';
+          membershipId?: string;
+          /** The sign-up an access request is about (registration_access_request). */
+          registrationId?: string;
+        }
+      | { registrationId: string; template: RegistrationEmailTemplate; locale: 'nl' | 'en' },
     at: Date,
   ): Promise<void> {
     if (!this.jobs) throw new Error('the job queue is not configured (DATABASE_URL)');
     const row = await trx
       .insertInto('email_outbox')
       .values({
-        user_id: email.userId,
+        user_id: 'userId' in email ? email.userId : null,
+        registration_id: email.registrationId ?? null,
         template: email.template,
         locale: email.locale,
-        membership_id: email.membershipId ?? null,
+        membership_id: 'membershipId' in email ? (email.membershipId ?? null) : null,
         created_at: at,
         correlation_id: currentCorrelationId() ?? null,
       })

@@ -52,6 +52,7 @@ describe('contracts smoke', () => {
       '/admin/external-links/{externalLinkId}/verify',
       '/admin/locations',
       '/admin/organisations',
+      '/admin/organisations/{orgId}/convert',
       '/admin/pos-connections',
       '/admin/support-access',
       '/admin/support-access/mine',
@@ -79,6 +80,11 @@ describe('contracts smoke', () => {
       '/manage/{token}/cancel',
       '/me',
       '/memberships/{membershipId}',
+      '/onboarding/registrations',
+      '/onboarding/registrations/{registrationId}/access-request',
+      '/onboarding/registrations/{registrationId}/provision',
+      '/onboarding/registrations/{registrationId}/verify',
+      '/onboarding/settings',
       '/orgs/{orgId}/audit',
       '/orgs/{orgId}/guest-merges/{mergeId}/undo',
       '/orgs/{orgId}/guests',
@@ -197,8 +203,8 @@ describe('contracts smoke', () => {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
         const params = JSON.stringify(operation.parameters ?? []);
         const responses = operation.responses as Record<string, unknown>;
-        // Auth routes take no Idempotency-Key (register DR-42).
-        if (method !== 'get' && !path.startsWith('/auth/'))
+        // Auth routes take no Idempotency-Key (register DR-42), nor do the sign-up routes (block B28a; ADR 0017).
+        if (method !== 'get' && !path.startsWith('/auth/') && !path.startsWith('/onboarding/'))
           expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
         if (path.startsWith('/orgs/')) {
@@ -221,6 +227,11 @@ describe('contracts smoke', () => {
       '/auth/email/verify',
       '/auth/pin-switch',
       '/auth/invitations/accept',
+      // Self-registration (block B28a).
+      '/onboarding/registrations',
+      '/onboarding/registrations/{registrationId}/verify',
+      '/onboarding/registrations/{registrationId}/access-request',
+      '/onboarding/registrations/{registrationId}/provision',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {

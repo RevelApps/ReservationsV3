@@ -9,7 +9,7 @@ import { type Person, readEnvironment, ROOT, sql } from './support/environment';
 // Block B27b end to end, against the real api and database: restaurant links,
 // POS connection records and the trial frame of the Guestit Admin console
 // (ADM-002, ADM-003; decisions B6, T9; register DR-79 c, d). A platform admin
-// sees the trial panel with the conversion switched off, proposes a link
+// sees the trial panel (empty; wired in block B28a), proposes a link
 // entered by hand, compares both records side by side and verifies it after
 // the password, then records a POS connection for a restaurant and removes it.
 // Everything is audited. Desktop and 390 px, Dutch and English.
@@ -104,8 +104,9 @@ const audited = async (action: string) =>
 test('the trial panel shows; a link is proposed, compared side by side and verified', async ({ browser }) => {
   const page = await openConsole(browser);
   const trial = page.getByRole('region', { name: 'Proefperiodes' });
-  await expect(trial).toContainText('Nog geen organisatie heeft een proefperiode');
-  await expect(trial.getByRole('button', { name: 'Omzetten naar klant' })).toBeDisabled();
+  // Block B28a wired the panel: with no trial yet it says so and offers nothing to convert (signup.e2e.ts converts one).
+  await expect(trial).toContainText('Geen organisatie zit in een proefperiode.');
+  await expect(trial.getByRole('button', { name: 'Omzetten naar klant' })).toHaveCount(0);
   await shot(page, '01-organisations-trial.desktop.nl');
 
   await page

@@ -73,6 +73,7 @@ export function SignInPage() {
       <div className="auth-links">
         <Link to="/forgot-password">{t('auth.signIn.forgot')}</Link>
         {trustedDevice.get() ? <Link to="/pin">{t('auth.signIn.pinSwitch')}</Link> : null}
+        <Link to="/signup">{t('auth.signIn.signUp')}</Link>
       </div>
     </AuthLayout>
   );

@@ -97,6 +97,14 @@ import {
   NotificationTemplate,
   NotificationTemplateList,
   type UpdateNotificationTemplateRequest,
+  AdminOrganisation,
+  CAPTCHA_HEADER,
+  type CreateRegistrationRequest,
+  RegistrationAccepted,
+  RegistrationAccessRequested,
+  RegistrationOutcome,
+  RegistrationProvisioned,
+  RegistrationSettings,
 } from '@guestit/contracts';
 import { apiRequest } from './client';
 
@@ -133,10 +141,44 @@ export const api = {
     apiRequest('PUT', '/auth/password', { body: { newPassword }, schema: SessionResponse }),
   acceptInvitation: (request: AcceptInvitationRequest) =>
     apiRequest('POST', '/auth/invitations/accept', { body: request, schema: SessionResponse, anonymous: true }),
+  // Block B28a: self-registration (public routes; no session, no Idempotency-Key).
+  registrationSettings: () =>
+    apiRequest('GET', '/onboarding/settings', { schema: RegistrationSettings, anonymous: true }),
+  register: (body: CreateRegistrationRequest, captcha?: string) =>
+    apiRequest('POST', '/onboarding/registrations', {
+      body,
+      schema: RegistrationAccepted,
+      anonymous: true,
+      ...(captcha ? { headers: { [CAPTCHA_HEADER]: captcha } } : {}),
+    }),
+  verifyRegistration: (id: string, token: string) =>
+    apiRequest('POST', `/onboarding/registrations/${encodeURIComponent(id)}/verify`, {
+      body: { token },
+      schema: RegistrationOutcome,
+      anonymous: true,
+    }),
+  requestRegistrationAccess: (id: string, token: string, organisationId: string) =>
+    apiRequest('POST', `/onboarding/registrations/${encodeURIComponent(id)}/access-request`, {
+      body: { token, organisationId },
+      schema: RegistrationAccessRequested,
+      anonymous: true,
+    }),
+  provisionRegistration: (id: string, token: string, duplicateReason: string) =>
+    apiRequest('POST', `/onboarding/registrations/${encodeURIComponent(id)}/provision`, {
+      body: { token, duplicateReason },
+      schema: RegistrationProvisioned,
+      anonymous: true,
+    }),
   // Block B27a: the Guestit Admin console (platform routes; writes need step-up).
   adminOrganisations: () => apiRequest('GET', '/admin/organisations', { schema: AdminOrganisationList }),
   createAdminOrganisation: (body: CreateAdminOrganisationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations', { body, schema: CreatedAdminOrganisation, ...keyed }),
+  convertTrial: (organisationId: string, version: number, keyed: Keyed = {}) =>
+    apiRequest('POST', `/admin/organisations/${encodeURIComponent(organisationId)}/convert`, {
+      body: { version },
+      schema: AdminOrganisation,
+      ...keyed,
+    }),
   mySupportAccess: () => apiRequest('GET', '/admin/support-access/mine', { schema: SupportAccessList }),
   allSupportAccess: () => apiRequest('GET', '/admin/support-access', { schema: SupportAccessList }),
   openSupportAccess: (body: OpenSupportAccessRequest, keyed: Keyed = {}) =>

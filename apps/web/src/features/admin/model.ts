@@ -16,7 +16,7 @@ export interface ConsoleRights {
   verify: boolean;
   /** Block B27b: POS connection records for any restaurant (integration.manage on a Guestit role). */
   integrations: boolean;
-  /** Trial conversion (trial.convert): the button shows; block B28 wires it. */
+  /** Trial conversion (trial.convert, block B28a): the Convert button after the password. */
   convert: boolean;
 }
 

@@ -61,7 +61,8 @@
       "submit": "Inloggen",
       "submitting": "Bezig met inloggen…",
       "forgot": "Wachtwoord vergeten?",
-      "pinSwitch": "Wisselen met pincode"
+      "pinSwitch": "Wisselen met pincode",
+      "signUp": "Nieuw? Registreer je restaurant"
     },
     "forgot": {
       "title": "Wachtwoord vergeten",
@@ -1744,9 +1745,107 @@
     "trial": {
       "title": "Proefperiodes",
       "column": "Proefperiode",
-      "none": "Nog geen organisatie heeft een proefperiode: proefperiodes beginnen met zelfregistratie, die in een latere versie komt.",
+      "none": "Geen organisatie zit in een proefperiode.",
       "convert": "Omzetten naar klant",
-      "convertLater": "Omzetten komt beschikbaar samen met de proefperiodes."
+      "sub_one": "{{count}} organisatie in een proefperiode",
+      "sub_other": "{{count}} organisaties in een proefperiode",
+      "endsAt": "Eindigt",
+      "duplicate": "Toelichting bij registratie",
+      "converted": "{{name}} is nu klant.",
+      "changed": "Deze proefperiode is intussen gewijzigd; de lijst is ververst.",
+      "flagged": "Lijkt op bestaande",
+      "state": {
+        "trial": "Proefperiode",
+        "grace": "Respijtperiode",
+        "read_only": "Alleen lezen",
+        "active": "Klant",
+        "deletion_scheduled": "Verwijdering gepland",
+        "deleted": "Verwijderd"
+      }
+    }
+  },
+  "signup": {
+    "title": "Registreer je restaurant",
+    "intro": "Probeer Guestit Reserveringen 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
+    "restaurant": "Je restaurant",
+    "restaurantName": "Naam van het restaurant",
+    "town": "Plaats",
+    "country": "Land",
+    "you": "Jij",
+    "name": "Je naam",
+    "email": "E-mailadres",
+    "password": "Kies een wachtwoord",
+    "trialNote": "Geen betaalgegevens nodig. Na 30 dagen blijft je restaurant nog 7 dagen leesbaar, tenzij je klant wordt.",
+    "submit": "Registreren",
+    "submitting": "Bezig met registreren…",
+    "haveAccount": "Heb je al een account? Inloggen",
+    "invalid": "Vul dit in.",
+    "invalidEmail": "Vul een geldig e-mailadres in.",
+    "sent": "Kijk in je inbox: we hebben een e-mail gestuurd naar {{email}}.",
+    "sentHint": "De link werkt 24 uur. Niets ontvangen? Kijk in je spammap of registreer opnieuw.",
+    "countries": {
+      "NL": "Nederland",
+      "BE": "België",
+      "DE": "Duitsland",
+      "GB": "Verenigd Koninkrijk",
+      "FR": "Frankrijk"
+    },
+    "captcha": {
+      "title": "Bevestig dat je geen robot bent",
+      "body": "We kregen veel registraties vanaf je verbinding. Bevestig om verder te gaan.",
+      "test": "Ik ben geen robot",
+      "unconfigured": "We kunnen dit nu niet online bevestigen. Probeer het later opnieuw.",
+      "back": "Terug"
+    },
+    "verify": {
+      "title": "Bevestig je registratie",
+      "intro": "Met deze link is je e-mailadres bevestigd. Start je proefperiode om je restaurant in te richten en in te loggen.",
+      "start": "Start mijn proefperiode",
+      "starting": "Je restaurant wordt ingericht…",
+      "invalid": "Deze link werkt niet. Hij is misschien verlopen (links werken 24 uur) of niet volledig gekopieerd.",
+      "again": "Opnieuw registreren",
+      "closed": "Deze registratie is al afgerond. Log in met je e-mailadres en wachtwoord.",
+      "signIn": "Naar inloggen",
+      "limited": "Er zijn vandaag te veel restaurants geregistreerd vanaf je verbinding. Probeer het morgen opnieuw.",
+      "duplicateIntro": "We kennen al een restaurant zoals {{restaurant}} in {{town}}.",
+      "isItYours": "Is het een van deze?",
+      "matches": "Vergelijkbare restaurants",
+      "askAccess": "Vraag toegang",
+      "askAccessHint": "We mailen de beheerders van dat restaurant; zij kunnen je uitnodigen. Er wordt niets aangemaakt.",
+      "requested": "We hebben de beheerders van {{organisation}} gevraagd je uit te nodigen. Je krijgt een e-mail zodra ze dat doen.",
+      "different": "Nee, mijn restaurant is een ander",
+      "reason": "Waarin verschilt je restaurant?",
+      "reasonHint": "Minstens 5 tekens, bijvoorbeeld de straat. Guestit ziet deze toelichting.",
+      "provision": "Richt mijn restaurant in"
+    }
+  },
+  "trial": {
+    "banner": {
+      "label": "Proefperiode",
+      "trial_one": "Nog {{count}} dag in je proefperiode.",
+      "trial_other": "Nog {{count}} dagen in je proefperiode.",
+      "grace_one": "Je proefperiode is voorbij. Nog {{count}} dag om klant te worden.",
+      "grace_other": "Je proefperiode is voorbij. Nog {{count}} dagen om klant te worden.",
+      "readOnly": "Je proefperiode is voorbij. Je restaurant is alleen nog leesbaar."
+    }
+  },
+  "checklist": {
+    "title": "Aan de slag",
+    "progress": "{{done}} van {{total}} gedaan",
+    "done": "Gedaan",
+    "hide": "Verberg deze lijst",
+    "tables": {
+      "title": "Voeg je tafels en zones toe",
+      "body": "Zodat reserveringen een tafel krijgen."
+    },
+    "hours": {
+      "title": "Stel je openingstijden in",
+      "body": "Zodat gasten kunnen reserveren als je open bent."
+    },
+    "widget": {
+      "title": "Richt je reserveringswidget in",
+      "body": "Kies de stijl en de vragen die gasten beantwoorden.",
+      "markDone": "Markeer als gedaan"
     }
   }
 }

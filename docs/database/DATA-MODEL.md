@@ -110,6 +110,30 @@ read_only|active|deletion_scheduled|deleted`), `verified_at`, `trial_ends_at`
 `converted_at`, `converted_by` (a Guestit Admin). In `read_only` public booking
 is closed and staff can read but not change. Deletion follows notice and an
 export opportunity; statutory exceptions per register DR-09.
+**Built in block B28a** (`db/migrations/20261127090000_self_registration.sql`;
+register DR-81): table `trial_state` with `notices` (jsonb object) for
+`notices_json` and a `version`; `pending_verification` is not used (an
+unverified sign-up is a Registration, not an organisation). Every organisation
+has a row: the migration backfills `active`, the onboarding service writes
+`trial` for `self_registration` and `active` otherwise. Check constraints keep
+the dates in order and `converted_at`/`converted_by` together. Row-level
+security on `organisation_id`; the application role cannot delete rows. The
+state changes after the trial are block B28b.
+
+### Registration (block B28a; FEAT-002; ADR 0017)
+A sign-up before verification; global (no tenant scope — listed in
+`scripts/check_tenancy.py`). Fields: `id`, `email` (citext), `name`, `locale`,
+`password_hash` (Argon2id), `restaurant_name`, `town`, `country`, `timezone`,
+`status` (`pending|verified|provisioned|access_requested`), `token_hash`
+(SHA-256 of the emailed link token, set by the worker when it sends),
+`expires_at` (24 hours), `verified_at`, `matches` (uuid[] of look-alike
+organisations), `duplicate_reason`, `access_requested_for`,
+`organisation_id` and `user_id` (set when provisioned), `provisioned_at`, `ip`,
+`created_at`. Unique on `token_hash`. The application role cannot delete rows;
+retention arrives with block B28b (DR-09). `email_outbox` can address a
+registration (`registration_id`; `user_id` became nullable) for the templates
+`registration_verify`, `registration_exists` and
+`registration_access_request`.
 
 ### Location
 Purpose: one location; carrier of all operational configuration.

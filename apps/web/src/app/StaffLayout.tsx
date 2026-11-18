@@ -7,6 +7,8 @@ import { periodRange } from '../features/assignments/model';
 import { useWorkList } from '../features/assignments/queries';
 import { useCanChangeHq, useFirstSection } from '../features/settings/queries';
 import { HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
+import { GettingStarted } from '../features/signup/GettingStarted';
+import { TrialBanner } from '../features/signup/TrialBanner';
 import { useCan, useHqCan } from '../lib/session/permissions';
 import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
@@ -47,7 +49,10 @@ export function StaffLayout() {
   const hq = useCanChangeHq();
   const firstSection = useFirstSection();
   // In settings the navigation shows the settings menu (the prototype's second level, block B22a).
-  const inSettings = useLocation().pathname.startsWith(`${base}/settings`);
+  const pathname = useLocation().pathname;
+  const inSettings = pathname.startsWith(`${base}/settings`);
+  // The location home shows the getting-started checklist during a trial (block B28a).
+  const atHome = pathname === `${base}/reservations`;
   // Today's bookings without a table (the prototype's badge on "Nog toe te wijzen").
   const today = businessDate(new Date(), location.timezone);
   const workList = useWorkList(periodRange('today', today));
@@ -277,6 +282,8 @@ export function StaffLayout() {
         </header>
         <div className="work">
           <main className="work-main" id="main" tabIndex={-1}>
+            <TrialBanner />
+            {atHome ? <GettingStarted /> : null}
             <Outlet />
           </main>
         </div>

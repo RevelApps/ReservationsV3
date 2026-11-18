@@ -98,7 +98,10 @@ support role's ◐ for `external_link.verify` and `integration.manage` would app
 only inside an organisation during a live support access, where no link route
 exists yet. A POS record made through a Guestit role is `admin_managed`. `organisation.create`,
 `external_link.verify` and `trial.convert` belong to the Guestit Admin console
-(decisions B4, B5, B6). Feature-specific permissions (attachments, invoice details,
+(decisions B4, B5, B6). *Since block B28a (register DR-81):* `POST
+/admin/organisations/:o/convert` is a platform route with `trial.convert` and
+step-up; a self-registered restaurant's registrant becomes an active
+`organisation_admin` of the new organisation. Feature-specific permissions (attachments, invoice details,
 Booking Experiences) are defined in their feature specifications.
 
 `guest.merge` covers merging guest profiles, including when an import

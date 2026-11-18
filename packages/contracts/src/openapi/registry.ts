@@ -1,6 +1,19 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  CreateRegistrationRequest,
+  ProvisionRegistrationRequest,
+  RegistrationAccepted,
+  RegistrationAccessRequest,
+  RegistrationAccessRequested,
+  RegistrationMatch,
+  RegistrationOutcome,
+  RegistrationProvisioned,
+  RegistrationSettings,
+  VerifyRegistrationRequest,
+} from '../onboarding/registration.ts';
+import { AdminTrial, ConvertTrialRequest, MeTrial } from '../onboarding/trial.ts';
+import {
   ChangePasswordRequest,
   CSRF_COOKIE,
   CSRF_HEADER,
@@ -364,6 +377,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerHq(registry);
   registerReservationTypes(registry);
   registerAdmin(registry);
+  registerOnboarding(registry);
   return registry;
 }
 
@@ -2653,6 +2667,8 @@ function registerReservationTypes(registry: OpenAPIRegistry): void {
 /** The Guestit Admin console (block B27a; register DR-79): platform routes, writes need step-up. */
 function registerAdmin(registry: OpenAPIRegistry): void {
   for (const [name, schema] of Object.entries({
+    AdminTrial,
+    ConvertTrialRequest,
     AdminOrganisation,
     AdminOrganisationList,
     CreateAdminOrganisationRequest,
@@ -2746,6 +2762,19 @@ function registerAdmin(registry: OpenAPIRegistry): void {
       201: withRequestId('Created', 'CreatedAdminOrganisation'),
       ...write,
       409: err('ORGANISATION_POSSIBLE_DUPLICATE (with duplicates), slug taken, IDEMPOTENCY_MISMATCH'),
+    },
+  );
+  path(
+    'post',
+    '/admin/organisations/{orgId}/convert',
+    'convertTrial',
+    'Convert a trial into a customer: trial, grace or read-only becomes active at once (trial.convert, step-up; decisions B5; DR-11: manual, no billing). Version-checked and audited.',
+    change('OrgId'),
+    'ConvertTrialRequest',
+    {
+      200: withRequestId('The organisation', 'AdminOrganisation'),
+      ...write,
+      409: err('STALE_VERSION, TRIAL_NOT_CONVERTIBLE (already active or deleted)'),
     },
   );
   path(
@@ -2910,4 +2939,109 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     null,
     { 200: withRequestId('Removed', 'PosConnection'), ...write, ...posRead, 409: err('POS_CONNECTION_REMOVED') },
   );
+}
+
+/**
+ * Self-registration (block B28a; FEAT-002; ADR 0017; register DR-81). Public:
+ * no session, no CSRF and no Idempotency-Key (like the auth routes, DR-42).
+ * Limits per IP and per address; a captcha after a burst from one IP.
+ */
+function registerOnboarding(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    MeTrial,
+    RegistrationSettings,
+    CreateRegistrationRequest,
+    RegistrationAccepted,
+    VerifyRegistrationRequest,
+    RegistrationMatch,
+    RegistrationProvisioned,
+    RegistrationOutcome,
+    RegistrationAccessRequest,
+    RegistrationAccessRequested,
+    ProvisionRegistrationRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'RegistrationId', {
+    name: 'registrationId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const body = (name: string) => ({ required: true, content: json(name) }) as never;
+  const limited = { 429: err('RATE_LIMITED (per IP); Retry-After says when to try again') };
+  const link = {
+    ...limited,
+    400: err('REGISTRATION_LINK_INVALID: unknown, used or expired link'),
+    409: err('REGISTRATION_CLOSED (already provisioned or access requested), REGISTRATION_ACCOUNT_EXISTS'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const opened = `Set-Cookie ${SESSION_COOKIE} (HttpOnly) and ${CSRF_COOKIE}: the registrant is signed in`;
+  const paths: Parameters<OpenAPIRegistry['registerPath']>[0][] = [
+    {
+      method: 'get',
+      path: '/onboarding/settings',
+      operationId: 'getRegistrationSettings',
+      summary:
+        'What the sign-up page needs first: the configured captcha provider and the countries a restaurant can register in.',
+      responses: { 200: withRequestId('The settings', 'RegistrationSettings') },
+    },
+    {
+      method: 'post',
+      path: '/onboarding/registrations',
+      operationId: 'createRegistration',
+      summary:
+        'Sign a restaurant up. Always 202 for a valid request, whether or not the address has an account: a new address gets a verification link by email, an address with an account a sign-in email (no enumeration, FEAT-002 § 7). Nothing is created before verification.',
+      parameters: params('CaptchaToken'),
+      request: { body: body('CreateRegistrationRequest') },
+      responses: {
+        202: withRequestId('Accepted', 'RegistrationAccepted'),
+        403: err('CAPTCHA_REQUIRED: a burst of sign-ups from this IP; repeat with a valid X-Captcha-Token'),
+        422: err('VALIDATION_FAILED or PASSWORD_POLICY'),
+        ...limited,
+      },
+    },
+    {
+      method: 'post',
+      path: '/onboarding/registrations/{registrationId}/verify',
+      operationId: 'verifyRegistration',
+      summary:
+        'Verify the address with the emailed link. Provisions the organisation, its first location, the registrant as organisation_admin and a 30-day trial in one transaction and signs them in (201 provisioned), or answers the existing restaurants it resembles (200 duplicate; DR-81 c). A verified link can be sent again until it expires; it never provisions twice.',
+      parameters: params('RegistrationId'),
+      request: { body: body('VerifyRegistrationRequest') },
+      responses: {
+        200: withRequestId('Looks like an existing restaurant', 'RegistrationOutcome'),
+        201: withRequestId(`Provisioned; ${opened}`, 'RegistrationOutcome'),
+        403: err('REGISTRATION_PROVISIONING_LIMIT: too many restaurants from this network today'),
+        ...link,
+      },
+    },
+    {
+      method: 'post',
+      path: '/onboarding/registrations/{registrationId}/access-request',
+      operationId: 'requestRegistrationAccess',
+      summary:
+        "Ask one of the matching restaurants for access instead: its administrators get an email with the registrant's name and address and can invite them. Nothing is created; the registration closes.",
+      parameters: params('RegistrationId'),
+      request: { body: body('RegistrationAccessRequest') },
+      responses: { 202: withRequestId('Requested', 'RegistrationAccessRequested'), ...link },
+    },
+    {
+      method: 'post',
+      path: '/onboarding/registrations/{registrationId}/provision',
+      operationId: 'provisionRegistration',
+      summary:
+        'It is a different restaurant: provision it anyway with a written reason, shown to Guestit in the console and audited with the matches (DR-81 c).',
+      parameters: params('RegistrationId'),
+      request: { body: body('ProvisionRegistrationRequest') },
+      responses: {
+        201: withRequestId(`Provisioned; ${opened}`, 'RegistrationProvisioned'),
+        403: err('REGISTRATION_PROVISIONING_LIMIT'),
+        ...link,
+      },
+    },
+  ];
+  for (const path of paths) registry.registerPath({ tags: ['onboarding'], ...path });
 }

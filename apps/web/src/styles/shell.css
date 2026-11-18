@@ -442,3 +442,80 @@
 .gnav-foot .gnav-item[aria-current='page'] {
   color: #fff;
 }
+
+/* Block B28a: the trial banner and the getting-started checklist above the work area. */
+.trial-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  background: var(--signal-tint);
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-ui);
+  flex: none;
+}
+.edcard.checklist {
+  margin: 16px 16px 0;
+  flex: none;
+  height: auto;
+}
+.checklist .pbody {
+  flex: none;
+  overflow: visible;
+}
+.checklist-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.checklist-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.checklist-steps li > svg {
+  margin-top: 2px;
+}
+.checklist-steps li > button {
+  flex: none;
+}
+.checklist-steps li > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ink-3);
+}
+.checklist-steps li.done > svg {
+  color: var(--positive, var(--signal));
+}
+.checklist-steps li.done {
+  color: var(--ink-3);
+}
+.checklist-steps li.done a {
+  text-decoration: line-through;
+}
+.checklist-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .checklist-steps li {
+    flex-wrap: wrap;
+  }
+  .checklist-steps li > .checklist-text {
+    flex-basis: calc(100% - 28px);
+  }
+  .checklist-steps li > button {
+    margin-left: 20px;
+  }
+}
