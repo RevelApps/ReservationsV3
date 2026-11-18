@@ -75,7 +75,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | ADM-001..003 | Guestit Admin console | `/admin/*` | Onboarding, Integrations | Organisation, ExternalRestaurantLink, PosConnection | `organisation.create`, `external_link.verify`, `trial.convert`, `integration.manage` | new | B04, B27, B34, B35 |
 | RES-015 | Widget type step, editor type chips, list colours | per FEAT-003 | Reservations, Settings | ReservationType | `settings.modify`, `reservation.modify` | `e2e_klantwensen` (prototype) | B29 |
 | RES-016 | Paperclip in list and editor | — (derived) | Reservations | — | `reservation.read` | `e2e_klantwensen` (prototype) | B31 |
-| RES-017 | Attachments section | per FEAT-005 | Files | ReservationAttachment | per FEAT-005 P8 | `e2e_klantwensen` (prototype) | B30 |
+| RES-017 | Attachments section (reservation details, General tab; block B30) | `GET/POST /…/reservations/:r/attachments`, `/…/attachments/:a/link`, `/content`, `DELETE` | Files | ReservationAttachment | `reservation.read` (view), `reservation.modify` (add, delete) | `e2e_klantwensen` (prototype) | B30 |
 | RES-018 | Invoice details section | per FEAT-006 | Reservations, Guests | ReservationInvoiceDetails | per FEAT-006 P6 | `e2e_klantwensen` (prototype) | B31 |
 | CAP-009 | — | `POST /holds`, `POST /public/book/:slug/holds` | Capacity | CapacityHold | `reservation.create` / public | new | B12, B37 |
 | HQ-006..007 | HQ reservations, sibling links | `/orgs/:o/reservations`, `/orgs/:o/reservations/week`, `/orgs/:o/sibling-links`, `/public/book/:slug` | Reservations, Tenancy | Reservation | `reservation.group_manage` / public | new | B22 (built in block B22c: day list, week strip, group_manage rule, sibling-link settings), B37 (public display) |

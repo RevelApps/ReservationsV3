@@ -142,6 +142,36 @@ export async function apiRequest<T = void>(method: Method, path: string, options
   return options.schema.parse(await response.json());
 }
 
+/** The types the attachment upload declares; anything else travels as octet-stream (the server reads the bytes). */
+const UPLOAD_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+
+/**
+ * A file upload as its raw bytes (block B30; FEAT-005): not JSON, not
+ * multipart. CSRF and an Idempotency-Key like every other change; errors as
+ * apiRequest's.
+ */
+export async function apiUpload<T>(path: string, file: Blob, schema: { parse: (value: unknown) => T }): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': UPLOAD_TYPES.has(file.type) ? file.type : 'application/octet-stream',
+    [IDEMPOTENCY_KEY_HEADER]: newIdempotencyKey(),
+  };
+  const csrf = readCookie(CSRF_COOKIE);
+  if (csrf) headers[CSRF_HEADER] = csrf;
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, { method: 'POST', headers, credentials: 'same-origin', body: file });
+  } catch {
+    throw new NetworkError();
+  }
+  if (!response.ok) {
+    const error = await toApiError(response);
+    if (error.status === 401 && error.code === 'UNAUTHENTICATED') events.onSessionEnded?.();
+    throw error;
+  }
+  return schema.parse(await response.json());
+}
+
 /**
  * A file download (block B28b: the organisation export). Errors are read and
  * reported like apiRequest's; the file name comes from Content-Disposition.

@@ -11,7 +11,9 @@ import { withTenantContext } from '../database/tenant-context.ts';
  * notes and tags of its location data, and the contact and note its
  * reservations carry (block B15) — while visit counts, consent events (no
  * personal data), the reservations themselves and the profile row stay for
- * statistics.
+ * statistics. The attachments of those reservations are deleted, not
+ * anonymised (block B30; FEAT-005 P10): soft-deleted here, their files
+ * removed by the attachment purge job (ATTACHMENT_PURGE, DR-91 d).
  *
  * Anonymisation is OFF unless RETENTION_GUEST_ANONYMISE=on: the job then only
  * reports, per organisation, how many guests are due (product owner
@@ -133,6 +135,20 @@ async function anonymise(
         }))
         .where('organisation_id', '=', organisationId)
         .where('guest_id', 'in', ids)
+        .execute();
+      // Screenshots and documents on those bookings are deleted, never kept anonymised (FEAT-005 P10).
+      await trx
+        .updateTable('reservation_attachment')
+        .set({ deleted_at: now })
+        .where('organisation_id', '=', organisationId)
+        .where('deleted_at', 'is', null)
+        .where('reservation_id', 'in', (eb) =>
+          eb
+            .selectFrom('reservation')
+            .select('id')
+            .where('organisation_id', '=', organisationId)
+            .where('guest_id', 'in', ids),
+        )
         .execute();
     }
     return ids.length;

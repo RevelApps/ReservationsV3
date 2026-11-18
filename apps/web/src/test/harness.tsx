@@ -1,3 +1,4 @@
+import { ATTACHMENT_LIMITS } from '@guestit/contracts';
 import { render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
@@ -15,7 +16,8 @@ export function fakeApi(handlers: Record<string, Handler>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(String(input), 'http://localhost');
     const key = `${init.method ?? 'GET'} ${url.pathname.replace(/^\/api/, '')}`;
-    const body = init.body ? JSON.parse(String(init.body)) : undefined;
+    // JSON bodies are parsed; a file upload (block B30) arrives as the Blob itself.
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : (init.body ?? undefined);
     calls.push({ key, body, headers: (init.headers ?? {}) as Record<string, string> });
     const handler = handlers[key] ?? quietDefault(key);
     const answer = handler ? await handler(body) : error(404, 'NOT_FOUND');
@@ -36,6 +38,9 @@ function quietDefault(key: string): Handler | undefined {
   // Block B22a: the reservation editor reads the phases and offers; block B29 the reservation types.
   if (/^GET \/orgs\/[^/]+\/locations\/[^/]+\/(phases|offers|tags|reservation-types)$/.test(key))
     return () => ok({ items: [] });
+  // Block B30: the editor lists a reservation's attachments.
+  if (/^GET \/orgs\/[^/]+\/locations\/[^/]+\/reservations\/[^/]+\/attachments$/.test(key))
+    return () => ok({ items: [], limits: ATTACHMENT_LIMITS, locationBytes: 0 });
   const match = /^GET \/orgs\/[^/]+\/locations\/([^/]+)\/(reservations|operational-day|floor|waitlist)$/.exec(key);
   if (!match) return undefined;
   const locationId = match[1]!;

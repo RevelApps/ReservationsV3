@@ -1,3 +1,6 @@
+import type { ObjectStore } from '@guestit/backend';
+import { AttachmentLinks } from '../../src/modules/files/attachment-links';
+import { OBJECT_STORE } from '../../src/modules/files/attachments.service';
 import 'reflect-metadata';
 import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -121,6 +124,8 @@ export interface TestAppOptions {
   captcha?: CaptchaVerifier;
   /** The optimizer's time budget (block B19); default 2 s soft, 5 s hard. */
   optimizerBudget?: OptimizerBudget;
+  /** Object storage and the link secret of attachments (block B30); default: none (the routes answer 503). */
+  attachments?: { store: ObjectStore; linkSecret: string };
 }
 
 /** The agreed captcha test double (block B15; register DR-67): exactly this answer verifies. */
@@ -152,6 +157,13 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
   }
   if (options.clock) builder = builder.overrideProvider(Clock).useValue(options.clock);
   if (options.captcha) builder = builder.overrideProvider(CaptchaVerifier).useValue(options.captcha);
+  if (options.attachments) {
+    builder = builder
+      .overrideProvider(OBJECT_STORE)
+      .useValue(options.attachments.store)
+      .overrideProvider(AttachmentLinks)
+      .useValue(new AttachmentLinks(options.attachments.linkSecret));
+  }
   if (options.optimizerBudget) builder = builder.overrideProvider(OptimizerBudget).useValue(options.optimizerBudget);
   if (options.logs) {
     const sink = options.logs;

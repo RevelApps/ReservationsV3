@@ -231,6 +231,14 @@ import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLink
 import { LocationReport, OrganisationReport, ReportQuery } from '../reporting/reports.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
+import {
+  Attachment,
+  AttachmentContentQuery,
+  AttachmentLink,
+  AttachmentList,
+  AttachmentUploadQuery,
+  AttachmentUploadResult,
+} from '../attachments/attachments.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -401,6 +409,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerHq(registry);
   registerReservationTypes(registry);
   registerReporting(registry);
+  registerAttachments(registry);
   registerAdmin(registry);
   registerOnboarding(registry);
   return registry;
@@ -2991,6 +3000,144 @@ function registerReporting(registry: OpenAPIRegistry): void {
       ...read,
       403: err('In scope, but without prediction.read (FORBIDDEN)'),
       422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+}
+
+/**
+ * Reservation attachments (block B30; FEAT-005; DR-91): staff only. The upload
+ * body is the file's raw bytes; the content decides the type. A file opens
+ * only when the malware scan said clean, through a short-lived link.
+ */
+function registerAttachments(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ Attachment, AttachmentList, AttachmentUploadResult, AttachmentLink })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'AttachmentId', {
+    name: 'attachmentId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location, reservation or file outside the caller’s scope, deleted, or unknown (NOT_FOUND)'),
+    503: err('Object storage or the link secret is not configured (ATTACHMENTS_UNAVAILABLE)'),
+  };
+  const opened = {
+    ...read,
+    409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when infected or failed'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/reservations/{reservationId}/attachments`,
+    operationId: 'listAttachments',
+    tags: ['attachments'],
+    summary:
+      'The files of a reservation with their scan status, the limits and the location’s used storage ' +
+      '(reservation.read; FEAT-005 P1, P6).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The files', 'AttachmentList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/reservations/{reservationId}/attachments`,
+    operationId: 'uploadAttachment',
+    tags: ['attachments'],
+    summary:
+      'Attach a file (reservation.modify; FEAT-005 P1–P7, DR-91): the raw bytes of a JPEG, PNG, WebP or PDF ' +
+      'of at most 10 MB. The type is detected from the content, image metadata is removed, and the file stays ' +
+      'quarantined until the malware scan. The same file twice on a reservation answers 200 with `duplicate`.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId', 'IdempotencyKey', 'CsrfToken'),
+    request: {
+      query: AttachmentUploadQuery as never,
+      body: {
+        required: true,
+        content: {
+          'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
+          'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+          'image/png': { schema: { type: 'string', format: 'binary' } },
+          'image/webp': { schema: { type: 'string', format: 'binary' } },
+          'application/pdf': { schema: { type: 'string', format: 'binary' } },
+        },
+      } as never,
+    },
+    responses: {
+      201: withRequestId('Attached; quarantined until the scan', 'AttachmentUploadResult'),
+      200: withRequestId('The same file was already attached (duplicate)', 'AttachmentUploadResult'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a JPEG, PNG, WebP or PDF (ATTACHMENT_TYPE)'),
+      422: err(
+        'ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, ATTACHMENT_LIMIT_RESERVATION (10 files), ' +
+          'ATTACHMENT_LIMIT_LOCATION (2 GB)',
+      ),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/attachments/{attachmentId}/link`,
+    operationId: 'getAttachmentLink',
+    tags: ['attachments'],
+    summary:
+      'A link to open a clean file, valid for 5 minutes and only for the signed-in user (reservation.read; ' +
+      'FEAT-005 P2). Audited as a view.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'AttachmentId'),
+    responses: { 200: withRequestId('The link', 'AttachmentLink'), ...opened } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/attachments/{attachmentId}/content`,
+    operationId: 'getAttachmentContent',
+    tags: ['attachments'],
+    summary:
+      'The bytes of a clean file, inline, with nosniff, no-store and a restrictive Content-Security-Policy ' +
+      '(reservation.read and a valid link token for this user; an invalid or expired token is 404).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'AttachmentId'),
+    request: { query: AttachmentContentQuery as never },
+    responses: {
+      200: {
+        description: 'The file',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: {
+          'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+          'image/png': { schema: { type: 'string', format: 'binary' } },
+          'image/webp': { schema: { type: 'string', format: 'binary' } },
+          'application/pdf': { schema: { type: 'string', format: 'binary' } },
+        },
+      },
+      ...opened,
+      422: err('VALIDATION_FAILED (no token)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: `${base}/attachments/{attachmentId}`,
+    operationId: 'deleteAttachment',
+    tags: ['attachments'],
+    summary:
+      'Remove a file (reservation.modify; soft delete, audited). It never opens again; its stored object is ' +
+      'removed later by the purge job (DR-91 d).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'AttachmentId', 'IdempotencyKey', 'CsrfToken'),
+    responses: {
+      204: { description: 'Deleted', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     } as never,
   });
 }

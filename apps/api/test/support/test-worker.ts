@@ -21,6 +21,12 @@ import {
   NotificationSender,
   trialLifecycle,
   type TrialLifecycleConfig,
+  ATTACHMENT_SCAN_RETRY,
+  type MalwareScanner,
+  type ObjectStore,
+  purgeAttachments,
+  ScannerUnavailableError,
+  scanAttachment,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -56,7 +62,18 @@ export function linkToken(message: MailMessage): string {
  * handlers and pg-boss settings as apps/worker, a fake mail transport, a
  * captured log and a spy error reporter. Polls every half second.
  */
-export async function startTestWorker(url: string, options: { now?: () => Date; trial?: TrialLifecycleConfig } = {}) {
+export interface TestAttachmentDeps {
+  store: ObjectStore;
+  scanner?: MalwareScanner;
+  purge?: boolean;
+  /** The attempt from which a scan counts as the last one (default: the catalogue's retry limit). */
+  lastAttempt?: number;
+}
+
+export async function startTestWorker(
+  url: string,
+  options: { now?: () => Date; trial?: TrialLifecycleConfig; attachments?: TestAttachmentDeps } = {},
+) {
   const logs: string[] = [];
   const destination = new Writable({
     write(chunk, _encoding, done) {
@@ -87,7 +104,32 @@ export async function startTestWorker(url: string, options: { now?: () => Date; 
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, now(), logger),
       trialLifecycle: () =>
-        trialLifecycle(db, queue, options.trial ?? { delete: false, purgeRegistrations: false }, now(), logger),
+        trialLifecycle(
+          db,
+          queue,
+          options.trial ?? { delete: false, purgeRegistrations: false },
+          now(),
+          logger,
+          options.attachments?.store ?? null,
+        ),
+      attachmentScan: (payload, context) => {
+        const deps = options.attachments;
+        if (!deps) throw new ScannerUnavailableError('no object store in this test');
+        const scanner = deps.scanner ?? {
+          scan: () => Promise.reject(new ScannerUnavailableError('no scanner in this test')),
+        };
+        const last = deps.lastAttempt ?? ATTACHMENT_SCAN_RETRY.retryLimit;
+        return scanAttachment({ db, store: deps.store, scanner, logger, now }, context.scope!, payload.attachmentId, {
+          number: context.attempt,
+          last: context.attempt >= last,
+        });
+      },
+      attachmentPurge: () =>
+        purgeAttachments(
+          { db, store: options.attachments?.store ?? null, logger },
+          { delete: options.attachments?.purge ?? false },
+          now(),
+        ),
     },
     { logger, reporter, pollingIntervalSeconds: 0.5, schedules: false },
   );

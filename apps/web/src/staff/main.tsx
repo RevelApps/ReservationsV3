@@ -13,6 +13,7 @@ import '../styles/shell.css';
 import '../styles/reservations.css';
 import '../styles/settings.css';
 import '../styles/reports.css';
+import '../styles/attachments.css';
 import '../styles/admin.css';
 
 // Staff entry point (decision DR-30): workspace, HQ and Guestit Admin.

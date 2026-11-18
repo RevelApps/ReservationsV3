@@ -1,4 +1,7 @@
 import {
+  AttachmentLink,
+  AttachmentList,
+  AttachmentUploadResult,
   AdminLocationList,
   AdminOrganisationList,
   AdminPosConnectionList,
@@ -118,7 +121,7 @@ import {
   RegistrationProvisioned,
   RegistrationSettings,
 } from '@guestit/contracts';
-import { apiDownload, apiRequest } from './client';
+import { apiDownload, apiRequest, apiUpload } from './client';
 
 /** One location of one organisation: every reservation route lives under it. */
 export interface Scope {
@@ -444,6 +447,23 @@ export const api = {
   /** Advisory predictions for one business date (prediction.read; PRED-001..005). */
   predictions: (scope: Scope, date: string, kind?: PredictionKind) =>
     apiRequest('GET', at(scope, `/predictions${query({ date, kind })}`), { schema: Predictions }),
+  // ---- block B30: reservation attachments (FEAT-005; register DR-91) ----
+  attachments: (scope: Scope, reservationId: string) =>
+    apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(reservationId)}/attachments`), {
+      schema: AttachmentList,
+    }),
+  /** The raw bytes of a file or a pasted screenshot; the server decides the type from the content. */
+  uploadAttachment: (scope: Scope, reservationId: string, file: Blob, filename?: string) =>
+    apiUpload(
+      at(scope, `/reservations/${encodeURIComponent(reservationId)}/attachments${query({ filename })}`),
+      file,
+      AttachmentUploadResult,
+    ),
+  /** A 5-minute link to open a clean file (audited as a view). */
+  attachmentLink: (scope: Scope, attachmentId: string) =>
+    apiRequest('GET', at(scope, `/attachments/${encodeURIComponent(attachmentId)}/link`), { schema: AttachmentLink }),
+  deleteAttachment: (scope: Scope, attachmentId: string) =>
+    apiRequest('DELETE', at(scope, `/attachments/${encodeURIComponent(attachmentId)}`)),
   // ---- block B22c: HQ (register DR-75) ----
   createLocation: (organisationId: string, body: CreateLocationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', `${org(organisationId)}/locations`, { body, schema: Location, ...keyed }),

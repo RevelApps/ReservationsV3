@@ -785,6 +785,26 @@ export interface Reservation {
   zone_id: string;
 }
 
+export interface ReservationAttachment {
+  content_type: string;
+  created_at: Timestamp;
+  deleted_at: Timestamp | null;
+  deleted_by: string | null;
+  filename: string;
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  purged_at: Timestamp | null;
+  reservation_id: string;
+  scan_detail: string | null;
+  scan_status: Generated<string>;
+  scanned_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string;
+  uploaded_by: string | null;
+}
+
 export interface ReservationManageToken {
   created_at: Generated<Timestamp>;
   expires_at: Timestamp;
@@ -1183,6 +1203,7 @@ export interface DB {
   public_request: PublicRequest;
   registration: Registration;
   reservation: Reservation;
+  reservation_attachment: ReservationAttachment;
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
   reservation_type: ReservationType;

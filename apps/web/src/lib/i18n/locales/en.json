@@ -2046,5 +2046,44 @@
     "stay_one": "Predicted stay {{minutes}} min (from {{count}} measured stay; the booking keeps {{planned}} min)",
     "stay_other": "Predicted stay {{minutes}} min (from {{count}} measured stays; the booking keeps {{planned}} min)",
     "stayDefault": "Predicted stay {{minutes}} min: too few measured stays yet, so the planned length"
+  },
+  "attach": {
+    "title": "Attachments",
+    "count": "{{count}} of {{max}}",
+    "subChange": "Paste a screenshot with Ctrl/Cmd+V, or choose or drop a file. A file opens once the virus check is done.",
+    "subRead": "Screenshots and documents for this reservation. A file opens once the virus check is done.",
+    "paste": "Paste from clipboard",
+    "pasteHint": "No access to the clipboard. Use Ctrl/Cmd+V while this reservation is open.",
+    "noImage": "There is no image on the clipboard.",
+    "drop": "Drop a file here or click to choose",
+    "limits": "JPEG, PNG, WebP or PDF · max. {{mb}} MB",
+    "uploading": "Uploading…",
+    "added": "{{name}} was added and is being checked for viruses.",
+    "duplicate": "This file is already attached to this reservation.",
+    "deleted": "{{name}} was deleted.",
+    "empty": "No attachments yet.",
+    "unknownUploader": "Unknown",
+    "view": "View",
+    "hide": "Hide",
+    "newTab": "Open in a new tab",
+    "delete": "Delete {{name}}",
+    "confirmLabel": "Confirm deletion",
+    "confirmDelete": "Yes, delete",
+    "status": {
+      "quarantined": "Being checked",
+      "infected": "Blocked: virus found",
+      "failed": "Check failed"
+    },
+    "error": {
+      "ATTACHMENT_TOO_LARGE": "A file can be at most 10 MB.",
+      "ATTACHMENT_TYPE": "Only JPEG, PNG and WebP images and PDF documents can be attached.",
+      "ATTACHMENT_EMPTY": "The file is empty.",
+      "ATTACHMENT_MALFORMED": "The file is damaged or incomplete.",
+      "ATTACHMENT_LIMIT_RESERVATION": "A reservation can have at most 10 attachments.",
+      "ATTACHMENT_LIMIT_LOCATION": "This location has used its 2 GB for attachments. Delete files to make room.",
+      "ATTACHMENTS_UNAVAILABLE": "Attachments are not available at the moment.",
+      "ATTACHMENT_SCANNING": "The file is still being checked for viruses.",
+      "ATTACHMENT_BLOCKED": "The file did not pass the virus check and cannot be opened."
+    }
   }
 }

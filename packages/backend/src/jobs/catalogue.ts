@@ -38,6 +38,14 @@ export interface JobDefinition<P extends z.ZodType = z.ZodType> {
 
 const DEFAULT_RETRY: RetryPolicy = { retryLimit: 5, retryDelay: 30, retryDelayMax: 3600, expireInSeconds: 900 };
 
+/** About a day of attempts (30 s doubling to an hour) before a scan is given up as `failed` (block B30). */
+export const ATTACHMENT_SCAN_RETRY: RetryPolicy = {
+  retryLimit: 30,
+  retryDelay: 30,
+  retryDelayMax: 3600,
+  expireInSeconds: 300,
+};
+
 /** Keeps the literal scope, so enqueueing a tenant job requires a scope (queue.ts). */
 function define<P extends z.ZodType, S extends JobDefinition['scope']>(
   definition: JobDefinition<P> & { scope: S },
@@ -146,6 +154,32 @@ export const JOBS = {
     retry: DEFAULT_RETRY,
     policy: 'stately',
     schedule: '20 * * * *',
+  }),
+  /**
+   * The malware scan of one attachment (block B30; decision T12; DR-91),
+   * enqueued in the upload's transaction. Retries with back-off while the
+   * scanner is unavailable (the file stays in quarantine); after the last
+   * attempt the attachment is marked `failed`, never released.
+   */
+  attachmentScan: define({
+    name: 'attachment.scan',
+    scope: 'tenant',
+    payload: z.strictObject({ attachmentId: z.uuid() }),
+    retry: ATTACHMENT_SCAN_RETRY,
+    policy: 'stately',
+  }),
+  /**
+   * Stored objects of deleted and infected attachments (block B30; DR-91 d):
+   * reports them, and removes them only with ATTACHMENT_PURGE=on (a
+   * data-deleting job: the product owner's written approval switches it on).
+   */
+  attachmentPurge: define({
+    name: 'attachment.purge',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: DEFAULT_RETRY,
+    policy: 'stately',
+    schedule: '35 * * * *',
   }),
   /**
    * The trial lifecycle (block B28b; decisions B5, B9; DR-81 b, DR-83): moves

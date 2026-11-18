@@ -22,6 +22,16 @@ import {
   dispatchDueNotifications,
   JobQueue,
   NotificationSender,
+  ATTACHMENT_SCAN_RETRY,
+  attachmentPurgeFromEnv,
+  clamdScanner,
+  type MalwareScanner,
+  objectStoreConfigFromEnv,
+  purgeAttachments,
+  s3ObjectStore,
+  ScannerUnavailableError,
+  scanAttachment,
+  scannerUrlFromEnv,
 } from '@guestit/backend';
 import { createErrorReporter, createLogger, type Logger } from '@guestit/observability/node';
 
@@ -41,7 +51,10 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * RETENTION_GUEST_ANONYMISE (off unless `on`; DR-09, DR-52), and
  * IDEMPOTENCY_PURGE (block B15; off unless `on`: only reports), and for the
  * trial lifecycle (block B28b) TRIAL_DELETION and REGISTRATION_PURGE (off
- * unless `on`: only report; DR-81 b, DR-09).
+ * unless `on`: only report; DR-81 b, DR-09), and for attachments (block B30)
+ * OBJECT_STORAGE_* and MALWARE_SCANNER_URL — without them a scan job fails and
+ * retries, the file staying in quarantine (fail closed) — and ATTACHMENT_PURGE
+ * (off unless `on`: only reports; DR-91 d).
  */
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -60,6 +73,15 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const guestRetentionConfig = guestRetentionFromEnv(env);
     const idempotencyPurgeConfig = idempotencyPurgeFromEnv(env);
     const trialConfig = trialLifecycleFromEnv(env);
+    const storeConfig = objectStoreConfigFromEnv(env);
+    const store = storeConfig ? s3ObjectStore(storeConfig) : null;
+    const scannerUrl = scannerUrlFromEnv(env);
+    const scanner: MalwareScanner = scannerUrl
+      ? clamdScanner(scannerUrl)
+      : {
+          scan: () => Promise.reject(new ScannerUnavailableError('MALWARE_SCANNER_URL is not configured')),
+        };
+    const attachmentPurgeConfig = attachmentPurgeFromEnv(env);
     const transport =
       env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
         ? smtpTransport(env.SMTP_URL, env.EMAIL_FROM_ADDRESS || 'no-reply@localhost')
@@ -84,7 +106,17 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, new Date(), this.logger),
-      trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger),
+      trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger, store),
+      attachmentScan: (payload, context) => {
+        if (!store) throw new ScannerUnavailableError('OBJECT_STORAGE_* is not configured');
+        return scanAttachment(
+          { db, store, scanner, logger: this.logger, now: () => new Date() },
+          context.scope!,
+          payload.attachmentId,
+          { number: context.attempt, last: context.attempt >= ATTACHMENT_SCAN_RETRY.retryLimit },
+        );
+      },
+      attachmentPurge: () => purgeAttachments({ db, store, logger: this.logger }, attachmentPurgeConfig, new Date()),
     };
     this.runtime = new JobRuntime(boss, handlers, {
       logger: this.logger,

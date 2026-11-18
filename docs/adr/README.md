@@ -42,3 +42,4 @@ consequences for other modules.
 | 0015 | Inbound-only integration adapters | Accepted |
 | 0016 | Time model: UTC instants, local business date, IANA zone | Accepted |
 | 0017 | Public tenant provisioning (self-registration) | Accepted |
+| 0018 | File storage and malware scanning (block B30) | Proposed |

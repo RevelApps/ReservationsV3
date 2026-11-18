@@ -1672,6 +1672,24 @@ infected test file; scanner outage; link expiry; tenant isolation.
 
 **Definition of Done.** The common Definition of Done, plus explicit approval.
 
+*Block B30 as built (register DR-91; ADR 0018):* `apps/api/src/modules/files/`
+(`attachments.service.ts`, `attachments.controller.ts`, `raw-upload.guard.ts`
+— the raw body is read and fingerprinted before idempotency — and
+`attachment-links.ts`, HMAC links); `packages/backend/src/files/` (the
+`ObjectStore` and `MalwareScanner` adapters, content detection and metadata
+removal, and `attachment-jobs.ts` with the scan and purge jobs — not
+`apps/worker/src/jobs/file-scan/`, DR-91 interpretation 8). Migration
+`20261202090000_attachments.sql`: table `reservation_attachment`. Jobs
+`attachment.scan` (per upload, about a day of retries) and `attachment.purge`
+(hourly at :35, off unless `ATTACHMENT_PURGE=on`). Guest anonymisation and the
+trial deletion now cover attachments. Web: `apps/web/src/features/attachments/`
+in the details' General tab. HEIC/HEIF is not accepted (DR-91 a). Tests: unit
+(content rules, links, the section), integration, security, tenant-isolation and
+contract suites under `apps/api/test/files/`, `attachments.storage.integration.test.ts`
+against the real s3mock and ClamAV (needs Docker), e2e `attachments.e2e.ts`
+with the storage and scanner doubles; screenshots under
+`docs/implementation/screenshots/b30/`.
+
 ## B31 — Invoice details and paperclip (FEAT-006, FEAT-004)
 
 **Phase.** 4 · **Risk.** normal · **New** in version 2.0.
