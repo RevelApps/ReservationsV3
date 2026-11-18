@@ -72,6 +72,17 @@ export function plan(input: PlannerInput): PlannerResult {
   return planner.run();
 }
 
+/**
+ * Block B20: a scorer for the planner's items — the score with the given
+ * reservations at the given seats (by reservation id), every other item at
+ * its current seat. Lets a suggestion state the gain of its own moves, and a
+ * lock what it costs the plan. Built once; each call applies its moves to the
+ * current arrangement incrementally and reverts them. Pure.
+ */
+export function scorer(input: PlannerInput): (seats: ReadonlyMap<string, string | null>) => PlanScore {
+  return new Planner(input).scorer();
+}
+
 class Planner {
   private readonly items: PlanItem[];
   private readonly seats: Map<string, Seat>;
@@ -164,6 +175,27 @@ class Planner {
       current: current.score(),
       firstFit: firstFit.score(),
       unseated: this.unseatedOf(best),
+    };
+  }
+
+  scorer(): (seats: ReadonlyMap<string, string | null>) => PlanScore {
+    const state = new PlanState(
+      this.context,
+      this.items,
+      this.items.map((item) => item.currentSeatId),
+    );
+    const index = new Map(this.items.map((item, at) => [item.reservationId, at]));
+    return (seats) => {
+      const changed: [number, string | null][] = [];
+      for (const [reservationId, seatId] of seats) {
+        const at = index.get(reservationId);
+        if (at === undefined) continue;
+        changed.push([at, state.seatOf[at] ?? null]);
+        state.move(at, seatId);
+      }
+      const score = state.score();
+      for (const [at, seatId] of changed.reverse()) state.move(at, seatId);
+      return score;
     };
   }
 

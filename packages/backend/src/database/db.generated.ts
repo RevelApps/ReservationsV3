@@ -494,6 +494,40 @@ export interface OneTimeToken {
   user_id: string;
 }
 
+export interface OptimizerDecision {
+  actor_id: string | null;
+  actor_type: string;
+  actual_arrival_at: Timestamp | null;
+  actual_combination_id: string | null;
+  actual_departed_at: Timestamp | null;
+  actual_seated_at: Timestamp | null;
+  actual_table_id: string | null;
+  assignment_id: string | null;
+  candidates_json: Generated<Json>;
+  confidence: Numeric | null;
+  constraints_json: Generated<Json>;
+  final_status: string | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  mode: Generated<string>;
+  moves_json: Json | null;
+  occurred_at: Timestamp;
+  optimizer_version: string | null;
+  organisation_id: string;
+  origin: string | null;
+  override_reason: string | null;
+  plan_id: string | null;
+  predicted_duration_min: number | null;
+  prediction_ids: Generated<string[]>;
+  reservation_id: string;
+  reservation_version: number;
+  scores_json: Generated<Json>;
+  seat_json: Json | null;
+  staff_override: Generated<boolean>;
+  trigger: string;
+}
+
 export interface Organisation {
   archived_at: Timestamp | null;
   country: string;
@@ -1105,6 +1139,7 @@ export interface DB {
   offer: Offer;
   offer_location_off: OfferLocationOff;
   one_time_token: OneTimeToken;
+  optimizer_decision: OptimizerDecision;
   organisation: Organisation;
   organisation_optimizer_config: OrganisationOptimizerConfig;
   organisation_settings: OrganisationSettings;

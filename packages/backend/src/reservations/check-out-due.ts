@@ -2,6 +2,7 @@ import { currentCorrelationId } from '@guestit/observability/node';
 import { sql } from 'kysely';
 import type { AutoCheckoutLocation, CheckOutDue } from '../services/auto-checkout.ts';
 import type { Database } from '../database/database.ts';
+import { syncDecisionOutcome } from '../decisions/outcome.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 
 /**
@@ -14,7 +15,8 @@ import { withTenantContext } from '../database/tenant-context.ts';
  * Leaving at the planned end does not change the table occupancy, which
  * already ends there plus turn time, so the job never touches a table. It is
  * idempotent: a checked-out reservation is no longer seated, and rows another
- * transaction holds are skipped and found on the next run.
+ * transaction holds are skipped and found on the next run. The departure is
+ * written into the decision log as well (block B20).
  */
 export const checkOutDueReservations: CheckOutDue = async (
   db: Database,
@@ -37,6 +39,12 @@ export const checkOutDueReservations: CheckOutDue = async (
                 FOR UPDATE SKIP LOCKED)
       RETURNING r.id, r.left_at`.execute(trx);
     if (rows.length === 0) return 0;
+    // The departure in the decision log (block B20; DR-86 d), in the same transaction.
+    await syncDecisionOutcome(
+      trx,
+      location.locationId,
+      rows.map((row) => row.id),
+    );
     await trx
       .insertInto('audit_event')
       .values(

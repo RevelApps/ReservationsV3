@@ -2105,3 +2105,66 @@ body:has(.toast) .planbody .mx-wrap {
 .typebar .btn-text {
   flex: none;
 }
+
+/* Block B20: suggestions on the "to be assigned" screen (side column), and why this table. */
+.sidestack {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.suggestions {
+  flex: none;
+  padding: 12px 16px;
+}
+.suggestions .sughead h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  margin: 0;
+}
+.suggestions svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  fill: currentColor;
+}
+.sugservice + .sugservice {
+  border-top: 1px solid var(--hairline);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.sugservice h3 {
+  font-size: 14px;
+  margin: 8px 0 4px;
+}
+.suglist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sugitem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+}
+.sugitem + .sugitem {
+  border-top: 1px dashed var(--hairline);
+}
+.whylist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.whylist li {
+  padding: 4px 0;
+}
+.sidestack .panelstate {
+  height: auto;
+  flex: 1 0 auto;
+}

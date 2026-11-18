@@ -687,6 +687,15 @@ replan`), `reservation_id`, `candidates_json` (candidates with discard reason),
 `staff_override` (bool), `override_reason`, plus the reality afterwards:
 `actual_table_id`, `actual_arrival_at`, `actual_seated_at`,
 `actual_departed_at`, `final_status`. Append-only, like the audit.
+*Block B20 as built (register DR-86):* table `optimizer_decision` also holds
+`kind` (`assignment|ignored`), `origin`, `reservation_version`,
+`assignment_id` (instead of `chosen_assignment_id`), `seat_json`, `plan_id`,
+`moves_json` (the ignored moves), `actor_type`, `actor_id` and
+`actual_combination_id`; `final_status` is `finished|no_show|cancelled`.
+Reservation and assignment ids are not foreign keys (the log outlives an
+assignment, like `audit_event`). Row-level security on organisation and
+location; the application role may insert and select, and update only the
+`actual_*` columns and `final_status`; no delete.
 
 **OptimizerConfig** — `id`, `organisation_id`, `location_id` (null = organisation default), `weights_json`, `cutoff_minutes`,
 `walk_in_buffer`, `time_budget_ms`, `updated_by`, `updated_at`.

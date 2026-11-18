@@ -9,6 +9,7 @@ import type {
 } from '@guestit/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useMemo, useRef, useState } from 'react';
+import { WhyThisTable } from '../assignments/WhyThisTable';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
 import { ApiError } from '../../lib/api/client';
@@ -170,7 +171,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const isNew = reservation === null;
   const live = reservation ? isLive(reservation) : true;
   const editable = isNew ? can('reservation.create') : can('reservation.modify') && live;
-  const [tab, setTab] = useState<'general' | 'messages' | 'history'>('general');
+  const [tab, setTab] = useState<'general' | 'messages' | 'why' | 'history'>('general');
   const [form, setForm] = useState<Form>(() => formOf(reservation, defaults, floor, locale));
   const [baseline, setBaseline] = useState<Form>(form);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -606,6 +607,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                 'general',
                 // Block B22b: the guest's messages (reservation.read; DR-74 f).
                 ...(can('reservation.read') ? (['messages'] as const) : []),
+                // Block B20: why this table (reservation.read; OPT-008).
+                ...(can('reservation.read') && r.assignment ? (['why'] as const) : []),
                 ...(can('audit.read') ? (['history'] as const) : []),
               ] as const
             ).map((key) => (
@@ -631,6 +634,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             <p className="sub">{t('notify.reservation.sub')}</p>
             <NotificationList reservationId={r.id} />
           </div>
+        ) : tab === 'why' && r?.assignment ? (
+          <WhyThisTable assignmentId={r.assignment.id} />
         ) : tab === 'history' && r ? (
           <History
             reservationId={r.id}

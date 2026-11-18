@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import type { DecisionTrigger, OptimizerWeights } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
+import type { DecisionAnalysis } from '../optimizer/explanation';
 
 export interface AssignmentSeat {
   kind: 'table' | 'combination';
@@ -24,6 +26,23 @@ export interface NewAssignment {
    * (register DR-85). Other callers leave both out and get `stateFor`.
    */
   plan?: { id: string; optimizerVersion: string; state: 'provisional' | 'final' };
+  /**
+   * Block B20 (register DR-86 b): every table write records its decision in
+   * the decision log, in the same transaction — required, so no write path can
+   * skip it.
+   */
+  decision: AssignmentDecision;
+}
+
+/** What the decision log keeps of one table write (OPT-008, OPT-009). */
+export interface AssignmentDecision {
+  trigger: DecisionTrigger;
+  actorType: 'staff' | 'guest' | 'system' | 'import';
+  seatLabel: string;
+  analysis: DecisionAnalysis;
+  weights: OptimizerWeights;
+  overrideReason?: string | null;
+  at: Date;
 }
 
 /** The active assignment of a reservation, as the screens see it (block B18). */
@@ -144,6 +163,7 @@ export class AssignmentService {
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    await this.recordDecision(trx, scope, input, row.id);
     const occupiedUntil = new Date(input.endsAt.getTime() + input.turnMinutes * 60_000);
     await trx
       .insertInto('table_occupancy')
@@ -158,6 +178,47 @@ export class AssignmentService {
       )
       .execute();
     return row.id;
+  }
+
+  /** The decision log entry of one table write (block B20; DR-86 b). No personal data. */
+  private async recordDecision(
+    trx: Transaction<DB>,
+    scope: TenantContext & { locationId: string },
+    input: NewAssignment,
+    assignmentId: string,
+  ): Promise<void> {
+    const { decision } = input;
+    const reservation = await trx
+      .selectFrom('reservation')
+      .select('version')
+      .where('location_id', '=', scope.locationId)
+      .where('id', '=', input.reservationId)
+      .executeTakeFirstOrThrow();
+    const firstChoice = decision.analysis.firstChoice;
+    await trx
+      .insertInto('optimizer_decision')
+      .values({
+        organisation_id: scope.organisationId,
+        location_id: scope.locationId,
+        occurred_at: decision.at,
+        kind: 'assignment',
+        trigger: decision.trigger,
+        origin: input.origin,
+        reservation_id: input.reservationId,
+        reservation_version: reservation.version,
+        assignment_id: assignmentId,
+        seat_json: JSON.stringify({ type: input.seat.kind, id: input.seat.id, label: decision.seatLabel }),
+        plan_id: input.plan?.id ?? null,
+        optimizer_version: input.plan?.optimizerVersion ?? null,
+        candidates_json: JSON.stringify(decision.analysis.candidates),
+        constraints_json: JSON.stringify(decision.analysis.constraints),
+        scores_json: JSON.stringify({ weights: decision.weights, chosen: decision.analysis.chosenScore }),
+        staff_override: input.origin === 'staff' && firstChoice !== null && firstChoice !== input.seat.id,
+        override_reason: decision.overrideReason ?? null,
+        actor_type: decision.actorType,
+        actor_id: input.createdBy,
+      })
+      .execute();
   }
 
   /** Ends the active assignment of a reservation (history stays) and frees its tables in the same transaction. */

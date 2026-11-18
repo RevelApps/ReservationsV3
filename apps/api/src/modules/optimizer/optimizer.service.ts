@@ -1,10 +1,27 @@
 import { createHash } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import type { ApplyPlanRequest, PermissionKey, Plan, PlanRequest } from '@guestit/contracts';
+import type {
+  ApplyPlanRequest,
+  DecisionPage,
+  DecisionQuery,
+  DecisionTrigger,
+  Explanation,
+  IgnoreRecommendationRequest,
+  OptimizerDecision,
+  PermissionKey,
+  Plan,
+  PlanMove,
+  PlanRequest,
+  PlanScore,
+  Recommendation,
+  RecommendationList,
+  RecommendationQuery,
+  RecommendationReason,
+} from '@guestit/contracts';
 import { addDays, boundaryInstant } from '@guestit/backend';
 import type { Logger } from '@guestit/observability/node';
-import type { Transaction } from 'kysely';
+import { type Selectable, sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -22,8 +39,9 @@ import { loadReservation, loadReservations, type Reservation } from '../reservat
 import { type DayService, serviceAt, serviceKey, servicesOfDay, stayFor, wallClock } from '../services/service-rules';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import { analyse } from './explanation';
 import { effectiveConfig, type EffectiveOptimizerConfig } from './optimizer-config.service';
-import { OPTIMIZER_VERSION, OptimizerTimeout, plan as runPlanner } from './planner';
+import { OPTIMIZER_VERSION, OptimizerTimeout, type PlannerResult, plan as runPlanner, scorer } from './planner';
 import type { PlanItem } from './scoring';
 
 /** The optimizer's time budget (acceptance 5): 2 s soft (logged), 5 s hard (503). */
@@ -80,20 +98,31 @@ export class OptimizerService extends ScopedRepository {
   async plan(scope: TenantContext, body: PlanRequest, actor: AuditActor): Promise<Plan> {
     await this.authorise(scope, actor, 'table.assign');
     const started = performance.now();
-    const deadline = started + this.budget.hardMs;
     const snapshot = await this.inScope(scope, (trx) => this.read(trx, scope, body));
-    const { items, fixed } = classify(snapshot);
-    let result: ReturnType<typeof runPlanner>;
+    return this.compute(scope, body, snapshot, started).plan;
+  }
+
+  /**
+   * The plan of one service from its snapshot (block B19), with what the
+   * locks cost it (block B20, acceptance 2). Beyond the hard time budget:
+   * 503 OPTIMIZER_UNAVAILABLE. The lock cost is a second, hypothetical run in
+   * which the locked reservations may move; if the budget runs out there, the
+   * plan is still returned with `lockCost: null`.
+   */
+  private compute(scope: TenantContext, body: PlanRequest, snapshot: ServiceSnapshot, started: number): Computed {
+    const deadline = started + this.budget.hardMs;
+    const { items, fixed, locked } = classify(snapshot);
+    const input = {
+      world: snapshot.world,
+      service: { from: snapshot.from, to: snapshot.to },
+      shortestStayMinutes: shortestStay(snapshot),
+      weights: snapshot.config.weights,
+      overBudget: () => performance.now() > deadline,
+    };
+    let result: PlannerResult;
     try {
       if (performance.now() > deadline) throw new OptimizerTimeout();
-      result = runPlanner({
-        world: snapshot.world,
-        items: items.map((entry) => entry.item),
-        service: { from: snapshot.from, to: snapshot.to },
-        shortestStayMinutes: shortestStay(snapshot),
-        weights: snapshot.config.weights,
-        overBudget: () => performance.now() > deadline,
-      });
+      result = runPlanner({ ...input, items: items.map((entry) => entry.item) });
     } catch (error) {
       if (!(error instanceof OptimizerTimeout)) throw error;
       this.logger.warn('optimizer over its hard time budget', {
@@ -103,12 +132,31 @@ export class OptimizerService extends ScopedRepository {
         reservations: items.length,
         durationMs: Math.round(performance.now() - started),
       });
-      throw new ApiError(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        'server',
-        'OPTIMIZER_UNAVAILABLE',
-        'No plan within the time budget; assign tables by hand.',
-      );
+      throw unavailable();
+    }
+    const seatRef = (seatId: string) => {
+      const seat = snapshot.seats.get(seatId)!;
+      return { type: seat.kind, id: seat.seatId, label: seat.name };
+    };
+    // What the locks cost: the same search with the locked reservations free to move.
+    let lockCost: number | null = null;
+    const wouldMove = new Map<string, string>();
+    if (locked.length > 0) {
+      try {
+        const freeInput = { ...input, items: [...items, ...locked].map((entry) => entry.item) };
+        const free = runPlanner(freeInput);
+        const held = new Map(result.items.map((item, index) => [item.reservationId, result.seats[index] ?? null]));
+        lockCost = Math.max(0, round(free.score.total - scorer(freeInput)(held).total));
+        const lockedIds = new Set(locked.map((entry) => entry.item.reservationId));
+        free.items.forEach((item, index) => {
+          const seat = free.seats[index];
+          if (lockedIds.has(item.reservationId) && seat && seat !== item.currentSeatId) {
+            wouldMove.set(item.reservationId, seat);
+          }
+        });
+      } catch (error) {
+        if (!(error instanceof OptimizerTimeout)) throw error;
+      }
     }
     const durationMs = Math.round(performance.now() - started);
     this.logger.info('optimizer plan', {
@@ -119,10 +167,6 @@ export class OptimizerService extends ScopedRepository {
       durationMs,
     });
     const byId = new Map(items.map((entry) => [entry.item.reservationId, entry]));
-    const seatRef = (seatId: string) => {
-      const seat = snapshot.seats.get(seatId)!;
-      return { type: seat.kind, id: seat.seatId, label: seat.name };
-    };
     const moves: Plan['moves'] = [];
     let unchanged = 0;
     result.items.forEach((item, index) => {
@@ -141,7 +185,7 @@ export class OptimizerService extends ScopedRepository {
         partySize: item.candidate.partySize,
       });
     });
-    return {
+    const plan: Plan = {
       planId: planIdOf(scope, body, snapshot, result.items),
       optimizerVersion: OPTIMIZER_VERSION,
       date: body.date,
@@ -154,9 +198,264 @@ export class OptimizerService extends ScopedRepository {
       firstFit: result.firstFit,
       moves,
       unchanged,
-      fixed,
+      fixed: fixed.map((entry) => ({
+        ...entry,
+        wouldMoveTo: wouldMove.has(entry.reservationId) ? seatRef(wouldMove.get(entry.reservationId)!) : null,
+      })),
       unseated: result.unseated,
+      lockCost,
     };
+    const planned = { ...input, items: items.map((entry) => entry.item) };
+    let score: Computed['score'] | undefined;
+    return { plan, result, snapshot, score: (seats) => (score ??= scorer(planned))(seats) };
+  }
+
+  /**
+   * Suggestions for every service of a date (block B20; OPT-005, OPT-006;
+   * DR-86 a): the current plan of each service as moves with a reason and
+   * the gain of applying them alone, and the last event they answer. Moves
+   * that only work together (a swap, a chain) form one suggestion. Ignored
+   * suggestions stay hidden while the plan is the same (DR-86 c). Read only.
+   */
+  async recommendations(
+    scope: TenantContext,
+    query: RecommendationQuery,
+    actor: AuditActor,
+  ): Promise<RecommendationList> {
+    await this.authorise(scope, actor, 'table.assign');
+    const started = performance.now();
+    return this.inScope(scope, async (trx) => {
+      const loaded = await loadWorld(trx, scope, query.date, []);
+      const days = servicesOfDay(query.date, loaded.world.services, loaded.world.exceptions).filter(
+        (day) => !day.closed,
+      );
+      const services: RecommendationList['services'] = [];
+      for (const day of days) {
+        const body = { date: query.date, serviceId: day.service.id };
+        const snapshot = await this.read(trx, scope, body);
+        const trigger = await this.lastTrigger(trx, scope, query.date, snapshot);
+        let computed: Computed;
+        try {
+          computed = this.compute(scope, body, snapshot, started);
+        } catch (error) {
+          if (!(error instanceof ApiError) || error.code !== 'OPTIMIZER_UNAVAILABLE') throw error;
+          services.push({
+            serviceId: day.service.id,
+            name: day.service.name,
+            planId: null,
+            cutoffPassed: snapshot.cutoffPassed,
+            trigger,
+            recommendations: [],
+            ignored: 0,
+            lockCost: null,
+            unavailable: true,
+          });
+          continue;
+        }
+        const { plan, result } = computed;
+        const ignoredKeys = await this.ignoredMoves(trx, scope, plan.planId);
+        const current = new Map(snapshot.reservations.map((reservation) => [reservation.id, reservation]));
+        const recommendations: Recommendation[] = [];
+        let ignored = 0;
+        for (const group of groupsOf(snapshot, current, plan.moves)) {
+          if (group.every((move) => ignoredKeys.has(`${move.reservationId}|${move.to.id}`))) {
+            ignored++;
+            continue;
+          }
+          const score = computed.score(new Map(group.map((move) => [move.reservationId, move.to.id])));
+          const deltas = score.components.map((component, index) => ({
+            key: component.key,
+            delta: round(component.contribution - result.current.components[index]!.contribution),
+          }));
+          recommendations.push({
+            id: createHash('sha256')
+              .update(JSON.stringify([plan.planId, group.map((move) => [move.reservationId, move.to.id])]))
+              .digest('hex')
+              .slice(0, 32),
+            planId: plan.planId,
+            optimizerVersion: plan.optimizerVersion,
+            date: plan.date,
+            serviceId: plan.serviceId,
+            moves: group,
+            reason: reasonOf(group, deltas),
+            effect: {
+              total: round(score.total - result.current.total),
+              components: deltas.filter((d) => d.delta !== 0),
+            },
+          });
+        }
+        recommendations.sort(
+          (a, b) => b.effect.total - a.effect.total || compare(a.moves[0]!.reservationId, b.moves[0]!.reservationId),
+        );
+        services.push({
+          serviceId: day.service.id,
+          name: day.service.name,
+          planId: plan.planId,
+          cutoffPassed: plan.cutoffPassed,
+          trigger,
+          recommendations,
+          ignored,
+          lockCost: plan.lockCost,
+          unavailable: false,
+        });
+      }
+      return { date: query.date, services };
+    });
+  }
+
+  /**
+   * Records that staff ignored a suggestion (block B20; OPT-006; DR-86 c): one
+   * decision-log row per move and an audit event. Nothing else changes.
+   */
+  async ignore(
+    scope: TenantContext,
+    body: IgnoreRecommendationRequest,
+    actor: AuditActor,
+  ): Promise<{ ignored: number }> {
+    await this.authorise(scope, actor, 'table.assign');
+    const location = locationOf(scope);
+    const ids = [...new Set(body.moves.map((move) => move.reservationId))];
+    if (ids.length !== body.moves.length) {
+      throw ApiError.validation([{ field: 'moves', code: 'duplicate' }]);
+    }
+    return this.inScope(scope, async (trx) => {
+      const known = await loadReservations(trx, location, ids);
+      if (known.length !== ids.length) throw ApiError.notFound();
+      const now = this.clock.now();
+      const moves = body.moves.map((move) => ({ ...move }));
+      await trx
+        .insertInto('optimizer_decision')
+        .values(
+          body.moves.map((move) => ({
+            organisation_id: scope.organisationId,
+            location_id: location,
+            occurred_at: now,
+            kind: 'ignored',
+            trigger: body.trigger,
+            origin: null,
+            reservation_id: move.reservationId,
+            reservation_version: move.reservationVersion,
+            assignment_id: null,
+            seat_json: null,
+            plan_id: body.planId,
+            optimizer_version: body.optimizerVersion,
+            moves_json: JSON.stringify(moves),
+            actor_type: actor.actorType,
+            actor_id: actor.actorId,
+          })),
+        )
+        .execute();
+      await this.record(trx, scope, actor, 'optimizer.recommendation_ignored', 'optimizer_plan', body.planId, {
+        before: undefined,
+        after: { date: body.date, serviceId: body.serviceId, trigger: body.trigger, moves },
+      });
+      return { ignored: body.moves.length };
+    });
+  }
+
+  /**
+   * Why this table (block B20; OPT-008; acceptance 3): the decision recorded
+   * with the assignment, or — for an assignment from before block B20 — the
+   * same analysis computed now.
+   */
+  async explain(scope: TenantContext, assignmentId: string, actor: AuditActor): Promise<Explanation> {
+    await this.authorise(scope, actor, 'reservation.read');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const assignment = await trx
+        .selectFrom('table_assignment')
+        .select(['id', 'reservation_id', 'table_id', 'combination_id', 'origin'])
+        .where('location_id', '=', location)
+        .where('id', '=', assignmentId)
+        .executeTakeFirst();
+      if (!assignment) throw ApiError.notFound();
+      const config = await effectiveConfig(trx, scope.organisationId, location);
+      const row = await trx
+        .selectFrom('optimizer_decision')
+        .selectAll()
+        .where('location_id', '=', location)
+        .where('assignment_id', '=', assignmentId)
+        .orderBy('occurred_at', 'desc')
+        .executeTakeFirst();
+      if (row) {
+        const decision = decisionOf(row);
+        return {
+          assignmentId,
+          reservationId: assignment.reservation_id,
+          source: 'recorded' as const,
+          decision,
+          seat: decision.seat!,
+          origin: assignment.origin as Explanation['origin'],
+          candidates: decision.candidates,
+          constraints: decision.constraints,
+          weights: decision.scores.weights ?? config.weights,
+        };
+      }
+      const reservation = await loadReservation(trx, location, assignment.reservation_id);
+      if (!reservation) throw ApiError.notFound();
+      const { world } = await this.liveWorld(trx, scope, reservation.date);
+      const seatId = assignment.table_id ?? assignment.combination_id!;
+      const analysis = analyse(
+        world,
+        candidateOf(reservation),
+        seatId,
+        [...new Set([...reservation.preferredAttributes, ...reservation.requiredAttributes])],
+        config.weights,
+      );
+      const seat = seatsOf(world).find((entry) => entry.seatId === seatId);
+      return {
+        assignmentId,
+        reservationId: reservation.id,
+        source: 'now' as const,
+        decision: null,
+        seat: { type: assignment.table_id ? 'table' : 'combination', id: seatId, label: seat?.name ?? '' },
+        origin: assignment.origin as Explanation['origin'],
+        candidates: analysis.candidates,
+        constraints: analysis.constraints,
+        weights: config.weights,
+      };
+    });
+  }
+
+  /** The decision log (block B20; OPT-009): by the reservations' business dates, oldest first, paged. */
+  async decisions(scope: TenantContext, query: DecisionQuery, actor: AuditActor): Promise<DecisionPage> {
+    await this.authorise(scope, actor, 'audit.read');
+    if (query.to < query.from) throw ApiError.validation([{ field: 'to', code: 'before-from' }]);
+    const location = locationOf(scope);
+    const after = query.cursor ? cursorOf(query.cursor) : null;
+    return this.inScope(scope, async (trx) => {
+      let select = trx
+        .selectFrom('optimizer_decision as d')
+        .innerJoin('reservation as r', 'r.id', 'd.reservation_id')
+        .selectAll('d')
+        .where('d.location_id', '=', location)
+        .where('r.location_id', '=', location)
+        .where('r.business_date', '>=', sql<Date>`${query.from}::date`)
+        .where('r.business_date', '<=', sql<Date>`${query.to}::date`);
+      if (query.reservationId) select = select.where('d.reservation_id', '=', query.reservationId);
+      if (after) {
+        select = select.where((eb) =>
+          eb.or([
+            eb('d.occurred_at', '>', after.at),
+            eb.and([eb('d.occurred_at', '=', after.at), eb('d.id', '>', after.id)]),
+          ]),
+        );
+      }
+      const rows = await select
+        .orderBy('d.occurred_at')
+        .orderBy('d.id')
+        .limit(query.limit + 1)
+        .execute();
+      const page = rows.slice(0, query.limit);
+      const last = page.at(-1);
+      return {
+        items: page.map(decisionOf),
+        nextCursor:
+          rows.length > query.limit && last
+            ? Buffer.from(JSON.stringify([new Date(last.occurred_at).toISOString(), last.id])).toString('base64url')
+            : null,
+      };
+    });
   }
 
   async apply(
@@ -259,6 +558,21 @@ export class OptimizerService extends ScopedRepository {
             origin: 'optimizer',
             createdBy: actor.actorId,
             plan: { id: body.planId, optimizerVersion: OPTIMIZER_VERSION, state },
+            // The decision log (block B20; DR-86 b): the seats as the whole new arrangement left them.
+            decision: {
+              trigger: body.trigger ?? 'replan',
+              actorType: actor.actorType,
+              seatLabel: seat.name,
+              analysis: analyse(
+                world,
+                candidateOf(reservation),
+                seat.seatId,
+                [...new Set([...reservation.preferredAttributes, ...reservation.requiredAttributes])],
+                snapshot.config.weights,
+              ),
+              weights: snapshot.config.weights,
+              at: now,
+            },
           });
         } catch (error) {
           // The exclusion constraint saw an occupancy the lock did not cover: nothing is written.
@@ -302,34 +616,13 @@ export class OptimizerService extends ScopedRepository {
     const location = locationOf(scope);
     const loaded = await loadWorld(trx, scope, body.date, []);
     const day = dayOf(loaded, body);
-    const { services, exceptions } = loaded.world;
     const from = instantOf(body.date, day.from, loaded.timeZone);
     const to = instantOf(body.date, day.to, loaded.timeZone);
     const now = this.clock.now();
-    const [settings, live, config] = await Promise.all([
-      loadCapacitySettings(trx, location),
-      loadLiveBookings(
-        trx,
-        location,
-        loaded.timeZone,
-        services,
-        exceptions,
-        {
-          from: boundaryInstant(addDays(body.date, -2), '00:00', loaded.timeZone),
-          to: boundaryInstant(addDays(body.date, 3), '00:00', loaded.timeZone),
-        },
-        now,
-      ),
-      effectiveConfig(trx, scope.organisationId, location),
-    ]);
+    const { live, world, config } = await this.liveAround(trx, scope, loaded, body.date);
     const key = `${body.date}|${body.serviceId}`;
     const ids = live.bookings.filter((booking) => booking.serviceKey === key).map((booking) => booking.id);
     const reservations = await loadReservations(trx, location, ids);
-    const world: World = {
-      ...loaded.world,
-      occupancies: live.occupancies,
-      capacity: { settings: toRuleSettings(settings), bookings: live.bookings },
-    };
     const cutoffAt = new Date(from.getTime() - config.cutoffMinutes * MINUTE);
     return {
       loaded,
@@ -343,6 +636,128 @@ export class OptimizerService extends ScopedRepository {
       config,
       reservations,
     };
+  }
+
+  /** The live world of a date (every booking of the surrounding days), for an explanation computed now. */
+  private async liveWorld(trx: Transaction<DB>, scope: TenantContext, date: string): Promise<{ world: World }> {
+    const loaded = await loadWorld(trx, scope, date, []);
+    return this.liveAround(trx, scope, loaded, date);
+  }
+
+  private async liveAround(trx: Transaction<DB>, scope: TenantContext, loaded: LoadedWorld, date: string) {
+    const location = locationOf(scope);
+    const { services, exceptions } = loaded.world;
+    const now = this.clock.now();
+    const [settings, live, config] = await Promise.all([
+      loadCapacitySettings(trx, location),
+      loadLiveBookings(
+        trx,
+        location,
+        loaded.timeZone,
+        services,
+        exceptions,
+        {
+          from: boundaryInstant(addDays(date, -2), '00:00', loaded.timeZone),
+          to: boundaryInstant(addDays(date, 3), '00:00', loaded.timeZone),
+        },
+        now,
+      ),
+      effectiveConfig(trx, scope.organisationId, location),
+    ]);
+    const world: World = {
+      ...loaded.world,
+      occupancies: live.occupancies,
+      capacity: { settings: toRuleSettings(settings), bookings: live.bookings },
+    };
+    return { live, world, config };
+  }
+
+  /** Moves staff ignored under this plan (DR-86 c), as `reservationId|toSeatId`. */
+  private async ignoredMoves(trx: Transaction<DB>, scope: TenantContext, planId: string): Promise<Set<string>> {
+    const rows = await trx
+      .selectFrom('optimizer_decision')
+      .select(['reservation_id', 'moves_json'])
+      .where('location_id', '=', locationOf(scope))
+      .where('kind', '=', 'ignored')
+      .where('plan_id', '=', planId)
+      .execute();
+    const keys = new Set<string>();
+    for (const row of rows) {
+      const moves = (typeof row.moves_json === 'string' ? JSON.parse(row.moves_json) : row.moves_json) as {
+        reservationId: string;
+        toSeatId: string;
+      }[];
+      for (const move of moves ?? []) {
+        if (move.reservationId === row.reservation_id) keys.add(`${move.reservationId}|${move.toSeatId}`);
+      }
+    }
+    return keys;
+  }
+
+  /**
+   * The last event in this service that suggestions answer (OPT-005; DR-86 a):
+   * a booking, walk-in, cancellation, no-show or staff change of one of its
+   * reservations, or a table block over it — whichever came last; a guest who
+   * is past their arrival time and not here counts when nothing happened
+   * since.
+   */
+  private async lastTrigger(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    date: string,
+    snapshot: ServiceSnapshot,
+  ): Promise<ServiceTrigger> {
+    const location = locationOf(scope);
+    const event = await trx
+      .selectFrom('audit_event as a')
+      .innerJoin('reservation as r', 'r.id', 'a.entity_id')
+      .select(['a.action', 'a.occurred_at', 'a.entity_id', 'r.source'])
+      .where('a.location_id', '=', location)
+      .where('a.entity_type', '=', 'reservation')
+      .where('a.action', 'in', [...TRIGGER_ACTIONS.keys()])
+      .where('r.location_id', '=', location)
+      .where('r.business_date', '=', sql<Date>`${date}::date`)
+      .where('r.start_at', '>=', snapshot.from)
+      .where('r.start_at', '<=', snapshot.to)
+      .orderBy('a.occurred_at', 'desc')
+      .orderBy('a.id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const block = await trx
+      .selectFrom('table_block')
+      .select(['created_at'])
+      .where('location_id', '=', location)
+      .where('starts_at', '<', snapshot.to)
+      .where('ends_at', '>', snapshot.from)
+      .orderBy('created_at', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    const candidates: { kind: DecisionTrigger; at: Date; reservationId: string | null }[] = [];
+    if (event) {
+      const kind =
+        event.action === 'reservation.create'
+          ? event.source === 'walkin'
+            ? 'walk_in'
+            : 'booking'
+          : TRIGGER_ACTIONS.get(event.action)!;
+      candidates.push({ kind, at: new Date(event.occurred_at), reservationId: event.entity_id });
+    }
+    if (block) candidates.push({ kind: 'block', at: new Date(block.created_at), reservationId: null });
+    candidates.sort((a, b) => b.at.getTime() - a.at.getTime());
+    const last = candidates[0] ?? null;
+    const now = this.clock.now().getTime();
+    const late = snapshot.reservations
+      .filter(
+        (reservation) =>
+          reservation.bookingStatus === 'confirmed' &&
+          reservation.visitStatus === 'expected' &&
+          new Date(reservation.startAt).getTime() < now,
+      )
+      .sort((a, b) => compare(b.startAt, a.startAt) || compare(a.id, b.id))[0];
+    if (late && (!last || new Date(late.startAt).getTime() > last.at.getTime())) {
+      return { kind: 'late', at: null, reservationId: late.id };
+    }
+    return last ? { kind: last.kind, at: last.at.toISOString(), reservationId: last.reservationId } : null;
   }
 
   private async authorise(scope: TenantContext, actor: AuditActor, permission: PermissionKey): Promise<void> {
@@ -388,29 +803,32 @@ export class OptimizerService extends ScopedRepository {
  */
 function classify(snapshot: ServiceSnapshot): {
   items: { item: PlanItem }[];
-  fixed: Plan['fixed'];
+  fixed: Omit<Plan['fixed'][number], 'wouldMoveTo'>[];
+  /** Locked reservations that could otherwise be planned: the lock cost frees them (block B20). */
+  locked: { item: PlanItem }[];
 } {
   const items: { item: PlanItem }[] = [];
-  const fixed: Plan['fixed'] = [];
+  const fixed: Omit<Plan['fixed'][number], 'wouldMoveTo'>[] = [];
+  const locked: { item: PlanItem }[] = [];
   for (const reservation of snapshot.reservations) {
     const assignment = reservation.assignment;
     const eligible = reservation.bookingStatus === 'confirmed' && reservation.visitStatus === 'expected';
     const movable =
       eligible &&
       (assignment === null || (assignment.state === 'provisional' && !assignment.locked && !snapshot.cutoffPassed));
+    const item: PlanItem = {
+      reservationId: reservation.id,
+      version: reservation.version,
+      assignmentId: assignment?.id ?? null,
+      currentSeatId: reservation.seatId,
+      zoneId: reservation.zoneId,
+      candidate: candidateOf(reservation),
+      wanted: [...new Set([...reservation.preferredAttributes, ...reservation.requiredAttributes])],
+    };
     if (movable) {
-      items.push({
-        item: {
-          reservationId: reservation.id,
-          version: reservation.version,
-          assignmentId: assignment?.id ?? null,
-          currentSeatId: reservation.seatId,
-          zoneId: reservation.zoneId,
-          candidate: candidateOf(reservation),
-          wanted: [...new Set([...reservation.preferredAttributes, ...reservation.requiredAttributes])],
-        },
-      });
+      items.push({ item });
     } else if (reservation.seatId && assignment) {
+      if (eligible && assignment.locked) locked.push({ item });
       fixed.push({
         reservationId: reservation.id,
         seatId: reservation.seatId,
@@ -419,7 +837,145 @@ function classify(snapshot: ServiceSnapshot): {
     }
   }
   fixed.sort((a, b) => compare(a.reservationId, b.reservationId));
-  return { items, fixed };
+  return { items, fixed, locked };
+}
+
+interface Computed {
+  plan: Plan;
+  result: PlannerResult;
+  snapshot: ServiceSnapshot;
+  /** The score of the planned reservations at the given seats (the others where they are). */
+  score: (seats: ReadonlyMap<string, string | null>) => PlanScore;
+}
+
+type ServiceTrigger = RecommendationList['services'][number]['trigger'];
+
+/** Reservation audit actions that suggestions answer, and the trigger each stands for (a create is decided by its source). */
+const TRIGGER_ACTIONS = new Map<string, DecisionTrigger>([
+  ['reservation.create', 'booking'],
+  ['reservation.cancel', 'cancel'],
+  ['reservation.no_show', 'no_show'],
+  ['reservation.update', 'manual'],
+  ['reservation.restore', 'manual'],
+  ['reservation.visit', 'manual'],
+]);
+
+const round = (value: number) => Math.round(value * 10_000) / 10_000 || 0;
+
+function unavailable(): ApiError {
+  return new ApiError(
+    HttpStatus.SERVICE_UNAVAILABLE,
+    'server',
+    'OPTIMIZER_UNAVAILABLE',
+    'No plan within the time budget; assign tables by hand.',
+  );
+}
+
+/**
+ * The plan's moves as suggestions that can each be applied alone: a move is
+ * its own suggestion when the arrangement with only that move is valid;
+ * otherwise the moves whose current tables stand in its way join it (a swap,
+ * a chain), until the group is valid. If no such group exists, the remaining
+ * moves form one suggestion — the plan itself.
+ */
+function groupsOf(snapshot: ServiceSnapshot, current: Map<string, Reservation>, moves: PlanMove[]): PlanMove[][] {
+  const tablesOf = (seatId: string) => snapshot.seats.get(seatId)?.tableIds ?? [];
+  const valid = (group: PlanMove[]) => {
+    const world = arranged(snapshot, current, new Map(group.map((move) => [move.reservationId, move.to.id])));
+    return group.filter((move) => !validateSeat(world, candidateOf(current.get(move.reservationId)!), move.to.id).ok);
+  };
+  const remaining = [...moves];
+  const groups: PlanMove[][] = [];
+  while (remaining.length > 0) {
+    const group = [remaining.shift()!];
+    for (;;) {
+      const failing = valid(group);
+      if (failing.length === 0) break;
+      const wanted = new Set(failing.flatMap((move) => tablesOf(move.to.id)));
+      const needed = remaining.filter((move) => move.from && tablesOf(move.from.id).some((id) => wanted.has(id)));
+      const add = needed.length > 0 ? needed : [...remaining];
+      if (add.length === 0) break;
+      for (const move of add) remaining.splice(remaining.indexOf(move), 1);
+      group.push(...add);
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
+const REASON_BY_COMPONENT: Partial<Record<string, RecommendationReason>> = {
+  seatWaste: 'less-waste',
+  combinationCost: 'fewer-combinations',
+  fragmentation: 'less-fragmentation',
+  futureValue: 'keeps-capacity',
+  guestPreference: 'preference',
+};
+
+/** The suggestion's main reason: seating someone without a table, else the component that gains most. */
+function reasonOf(group: PlanMove[], deltas: { key: string; delta: number }[]): RecommendationReason {
+  if (group.some((move) => move.from === null)) return 'seat-unassigned';
+  const best = deltas
+    .filter((delta) => REASON_BY_COMPONENT[delta.key] && delta.delta > 0)
+    .sort((a, b) => b.delta - a.delta)[0];
+  return best ? REASON_BY_COMPONENT[best.key]! : 'less-waste';
+}
+
+function cursorOf(cursor: string): { at: Date; id: string } {
+  try {
+    const [at, id] = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as [string, string];
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime()) || typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) throw new Error();
+    return { at: date, id };
+  } catch {
+    throw ApiError.validation([{ field: 'cursor', code: 'invalid' }]);
+  }
+}
+
+type DecisionRow = Selectable<DB['optimizer_decision']>;
+
+const json = <T>(value: unknown): T => (typeof value === 'string' ? JSON.parse(value) : value) as T;
+const iso = (value: Date | string | null) => (value ? new Date(value).toISOString() : null);
+
+/** Reasons as stored; an ignored suggestion stores none. */
+function constraintsOf(value: unknown): OptimizerDecision['constraints'] {
+  const stored = json<Partial<OptimizerDecision['constraints']>>(value) ?? {};
+  return { candidateReasons: stored.candidateReasons ?? [], overridden: stored.overridden ?? [] };
+}
+
+/** A decision-log row as the API shows it. */
+function decisionOf(row: DecisionRow): OptimizerDecision {
+  const scores = json<{ weights?: OptimizerDecision['scores']['weights']; chosen?: number | null }>(row.scores_json);
+  return {
+    id: row.id,
+    occurredAt: new Date(row.occurred_at).toISOString(),
+    kind: row.kind as OptimizerDecision['kind'],
+    trigger: row.trigger as DecisionTrigger,
+    origin: (row.origin as OptimizerDecision['origin']) ?? null,
+    reservationId: row.reservation_id,
+    reservationVersion: row.reservation_version,
+    assignmentId: row.assignment_id,
+    seat: row.seat_json ? json<OptimizerDecision['seat']>(row.seat_json) : null,
+    planId: row.plan_id,
+    optimizerVersion: row.optimizer_version,
+    mode: 'advice',
+    candidates: json<OptimizerDecision['candidates']>(row.candidates_json),
+    constraints: constraintsOf(row.constraints_json),
+    scores: { weights: scores.weights ?? null, chosen: scores.chosen ?? null },
+    moves: row.moves_json ? json<NonNullable<OptimizerDecision['moves']>>(row.moves_json) : null,
+    predictedDurationMinutes: row.predicted_duration_min,
+    predictionIds: row.prediction_ids,
+    confidence: row.confidence === null ? null : Number(row.confidence),
+    staffOverride: row.staff_override,
+    overrideReason: row.override_reason,
+    actorType: row.actor_type as OptimizerDecision['actorType'],
+    outcome: {
+      actualSeatId: row.actual_table_id ?? row.actual_combination_id,
+      arrivedAt: iso(row.actual_arrival_at),
+      seatedAt: iso(row.actual_seated_at),
+      departedAt: iso(row.actual_departed_at),
+      finalStatus: (row.final_status as OptimizerDecision['outcome']['finalStatus']) ?? null,
+    },
+  };
 }
 
 function candidateOf(reservation: Reservation): PlanItem['candidate'] {

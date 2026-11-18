@@ -1403,6 +1403,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/assignments/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggestions for the services of a date (table.assign; read only): the current plan of each service as moves with a reason and the score gain, plus the last event they answer. Computed on demand; a suggestion is applied with POST …/assignments/plan/apply, so nothing changes without a staff action (decision B11). Ignored suggestions stay hidden until the situation changes. A service whose plan exceeds the time budget is marked unavailable. */
+        get: operations["listRecommendations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/assignments/recommendations/ignore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that staff ignored a suggestion (table.assign; decision log). Nothing else changes; the suggestion stays hidden while its plan is the same. */
+        post: operations["ignoreRecommendation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/assignments/{assignmentId}/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Why this table (reservation.read; acceptance 3): the candidates of the decision, why each other seat was discarded (a constraint) or ranked lower (the score), the weights and versions. An assignment from before block B20 gets the analysis computed now (source now). */
+        get: operations["explainAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/optimizer/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The decision log (audit.read; OPT-009): every table assignment and ignored suggestion between two business dates, oldest first, with candidates, constraints, scores, versions, the staff choice and the real outcome. No personal data. */
+        get: operations["listOptimizerDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/settings": {
         parameters: {
             query?: never;
@@ -4906,12 +4974,20 @@ export interface components {
                 seatId: string;
                 /** @enum {string} */
                 why: "locked" | "final" | "cutoff";
+                wouldMoveTo: {
+                    /** @enum {string} */
+                    type: "table" | "combination";
+                    /** Format: uuid */
+                    id: string;
+                    label: string;
+                } | null;
             }[];
             unseated: {
                 /** Format: uuid */
                 reservationId: string;
                 reasons: string[];
             }[];
+            lockCost: number | null;
         };
         ApplyPlanRequest: {
             /** Format: uuid */
@@ -4929,6 +5005,8 @@ export interface components {
                 /** Format: uuid */
                 toSeatId: string;
             }[];
+            /** @enum {string} */
+            trigger?: "booking" | "cancel" | "late" | "no_show" | "walk_in" | "block" | "manual" | "replan";
         };
         ApplyPlanResult: {
             /** Format: uuid */
@@ -5007,6 +5085,386 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
             }[];
+        };
+        OptimizerDecision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            /** @enum {string} */
+            kind: "assignment" | "ignored";
+            /** @enum {string} */
+            trigger: "booking" | "cancel" | "late" | "no_show" | "walk_in" | "block" | "manual" | "replan";
+            origin: ("staff" | "engine" | "optimizer" | "import" | "pos") | null;
+            /** Format: uuid */
+            reservationId: string;
+            reservationVersion: number;
+            assignmentId: string | null;
+            seat: {
+                /** @enum {string} */
+                type: "table" | "combination";
+                /** Format: uuid */
+                id: string;
+                label: string;
+            } | null;
+            planId: string | null;
+            optimizerVersion: string | null;
+            /** @constant */
+            mode: "advice";
+            candidates: {
+                seat: {
+                    /** @enum {string} */
+                    type: "table" | "combination";
+                    /** Format: uuid */
+                    id: string;
+                    label: string;
+                };
+                seats: number;
+                /** @enum {string} */
+                status: "chosen" | "feasible" | "discarded";
+                reasons: string[];
+                warnings: string[];
+                rank: number | null;
+                score: number | null;
+            }[];
+            constraints: {
+                candidateReasons: string[];
+                overridden: string[];
+            };
+            scores: {
+                weights: {
+                    seatWaste: number;
+                    combinationCost: number;
+                    moveCount: number;
+                    fragmentation: number;
+                    futureValue: number;
+                    guestPreference: number;
+                    seatUtilization: number;
+                    turnEfficiency: number;
+                    walkInBuffer: number;
+                    serviceLoad: number;
+                } | null;
+                chosen: number | null;
+            };
+            moves: {
+                /** Format: uuid */
+                reservationId: string;
+                reservationVersion: number;
+                /** Format: uuid */
+                toSeatId: string;
+            }[] | null;
+            predictedDurationMinutes: number | null;
+            predictionIds: string[];
+            confidence: number | null;
+            staffOverride: boolean;
+            overrideReason: string | null;
+            /** @enum {string} */
+            actorType: "staff" | "guest" | "system" | "import";
+            outcome: {
+                actualSeatId: string | null;
+                arrivedAt: string | null;
+                seatedAt: string | null;
+                departedAt: string | null;
+                finalStatus: ("finished" | "no_show" | "cancelled") | null;
+            };
+        };
+        DecisionPage: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                occurredAt: string;
+                /** @enum {string} */
+                kind: "assignment" | "ignored";
+                /** @enum {string} */
+                trigger: "booking" | "cancel" | "late" | "no_show" | "walk_in" | "block" | "manual" | "replan";
+                origin: ("staff" | "engine" | "optimizer" | "import" | "pos") | null;
+                /** Format: uuid */
+                reservationId: string;
+                reservationVersion: number;
+                assignmentId: string | null;
+                seat: {
+                    /** @enum {string} */
+                    type: "table" | "combination";
+                    /** Format: uuid */
+                    id: string;
+                    label: string;
+                } | null;
+                planId: string | null;
+                optimizerVersion: string | null;
+                /** @constant */
+                mode: "advice";
+                candidates: {
+                    seat: {
+                        /** @enum {string} */
+                        type: "table" | "combination";
+                        /** Format: uuid */
+                        id: string;
+                        label: string;
+                    };
+                    seats: number;
+                    /** @enum {string} */
+                    status: "chosen" | "feasible" | "discarded";
+                    reasons: string[];
+                    warnings: string[];
+                    rank: number | null;
+                    score: number | null;
+                }[];
+                constraints: {
+                    candidateReasons: string[];
+                    overridden: string[];
+                };
+                scores: {
+                    weights: {
+                        seatWaste: number;
+                        combinationCost: number;
+                        moveCount: number;
+                        fragmentation: number;
+                        futureValue: number;
+                        guestPreference: number;
+                        seatUtilization: number;
+                        turnEfficiency: number;
+                        walkInBuffer: number;
+                        serviceLoad: number;
+                    } | null;
+                    chosen: number | null;
+                };
+                moves: {
+                    /** Format: uuid */
+                    reservationId: string;
+                    reservationVersion: number;
+                    /** Format: uuid */
+                    toSeatId: string;
+                }[] | null;
+                predictedDurationMinutes: number | null;
+                predictionIds: string[];
+                confidence: number | null;
+                staffOverride: boolean;
+                overrideReason: string | null;
+                /** @enum {string} */
+                actorType: "staff" | "guest" | "system" | "import";
+                outcome: {
+                    actualSeatId: string | null;
+                    arrivedAt: string | null;
+                    seatedAt: string | null;
+                    departedAt: string | null;
+                    finalStatus: ("finished" | "no_show" | "cancelled") | null;
+                };
+            }[];
+            nextCursor: string | null;
+        };
+        Explanation: {
+            /** Format: uuid */
+            assignmentId: string;
+            /** Format: uuid */
+            reservationId: string;
+            /** @enum {string} */
+            source: "recorded" | "now";
+            decision: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                occurredAt: string;
+                /** @enum {string} */
+                kind: "assignment" | "ignored";
+                /** @enum {string} */
+                trigger: "booking" | "cancel" | "late" | "no_show" | "walk_in" | "block" | "manual" | "replan";
+                origin: ("staff" | "engine" | "optimizer" | "import" | "pos") | null;
+                /** Format: uuid */
+                reservationId: string;
+                reservationVersion: number;
+                assignmentId: string | null;
+                seat: {
+                    /** @enum {string} */
+                    type: "table" | "combination";
+                    /** Format: uuid */
+                    id: string;
+                    label: string;
+                } | null;
+                planId: string | null;
+                optimizerVersion: string | null;
+                /** @constant */
+                mode: "advice";
+                candidates: {
+                    seat: {
+                        /** @enum {string} */
+                        type: "table" | "combination";
+                        /** Format: uuid */
+                        id: string;
+                        label: string;
+                    };
+                    seats: number;
+                    /** @enum {string} */
+                    status: "chosen" | "feasible" | "discarded";
+                    reasons: string[];
+                    warnings: string[];
+                    rank: number | null;
+                    score: number | null;
+                }[];
+                constraints: {
+                    candidateReasons: string[];
+                    overridden: string[];
+                };
+                scores: {
+                    weights: {
+                        seatWaste: number;
+                        combinationCost: number;
+                        moveCount: number;
+                        fragmentation: number;
+                        futureValue: number;
+                        guestPreference: number;
+                        seatUtilization: number;
+                        turnEfficiency: number;
+                        walkInBuffer: number;
+                        serviceLoad: number;
+                    } | null;
+                    chosen: number | null;
+                };
+                moves: {
+                    /** Format: uuid */
+                    reservationId: string;
+                    reservationVersion: number;
+                    /** Format: uuid */
+                    toSeatId: string;
+                }[] | null;
+                predictedDurationMinutes: number | null;
+                predictionIds: string[];
+                confidence: number | null;
+                staffOverride: boolean;
+                overrideReason: string | null;
+                /** @enum {string} */
+                actorType: "staff" | "guest" | "system" | "import";
+                outcome: {
+                    actualSeatId: string | null;
+                    arrivedAt: string | null;
+                    seatedAt: string | null;
+                    departedAt: string | null;
+                    finalStatus: ("finished" | "no_show" | "cancelled") | null;
+                };
+            } | null;
+            seat: {
+                /** @enum {string} */
+                type: "table" | "combination";
+                /** Format: uuid */
+                id: string;
+                label: string;
+            };
+            /** @enum {string} */
+            origin: "staff" | "engine" | "optimizer" | "import" | "pos";
+            candidates: {
+                seat: {
+                    /** @enum {string} */
+                    type: "table" | "combination";
+                    /** Format: uuid */
+                    id: string;
+                    label: string;
+                };
+                seats: number;
+                /** @enum {string} */
+                status: "chosen" | "feasible" | "discarded";
+                reasons: string[];
+                warnings: string[];
+                rank: number | null;
+                score: number | null;
+            }[];
+            constraints: {
+                candidateReasons: string[];
+                overridden: string[];
+            };
+            weights: {
+                seatWaste: number;
+                combinationCost: number;
+                moveCount: number;
+                fragmentation: number;
+                futureValue: number;
+                guestPreference: number;
+                seatUtilization: number;
+                turnEfficiency: number;
+                walkInBuffer: number;
+                serviceLoad: number;
+            };
+        };
+        RecommendationList: {
+            /** Format: date */
+            date: string;
+            services: {
+                /** Format: uuid */
+                serviceId: string;
+                name: string;
+                planId: string | null;
+                cutoffPassed: boolean;
+                trigger: {
+                    /** @enum {string} */
+                    kind: "booking" | "cancel" | "late" | "no_show" | "walk_in" | "block" | "manual" | "replan";
+                    at: string | null;
+                    reservationId: string | null;
+                } | null;
+                recommendations: {
+                    id: string;
+                    /** Format: uuid */
+                    planId: string;
+                    optimizerVersion: string;
+                    /** Format: date */
+                    date: string;
+                    /** Format: uuid */
+                    serviceId: string;
+                    moves: {
+                        /** Format: uuid */
+                        reservationId: string;
+                        reservationVersion: number;
+                        assignmentId: string | null;
+                        from: {
+                            /** @enum {string} */
+                            type: "table" | "combination";
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        } | null;
+                        to: {
+                            /** @enum {string} */
+                            type: "table" | "combination";
+                            /** Format: uuid */
+                            id: string;
+                            label: string;
+                        };
+                        partySize: number;
+                    }[];
+                    /** @enum {string} */
+                    reason: "seat-unassigned" | "less-waste" | "fewer-combinations" | "less-fragmentation" | "keeps-capacity" | "preference";
+                    effect: {
+                        total: number;
+                        components: {
+                            /** @enum {string} */
+                            key: "seatWaste" | "combinationCost" | "moveCount" | "fragmentation" | "futureValue" | "guestPreference" | "seatUtilization" | "turnEfficiency" | "walkInBuffer" | "serviceLoad";
+                            delta: number;
+                        }[];
+                    };
+                }[];
+                ignored: number;
+                lockCost: number | null;
+                unavailable: boolean;
+            }[];
+        };
+        IgnoreRecommendationRequest: {
+            /** Format: uuid */
+            planId: string;
+            optimizerVersion: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            serviceId: string;
+            /** @enum {string} */
+            trigger: "booking" | "cancel" | "late" | "no_show" | "walk_in" | "block" | "manual" | "replan";
+            moves: {
+                /** Format: uuid */
+                reservationId: string;
+                reservationVersion: number;
+                /** Format: uuid */
+                toSeatId: string;
+            }[];
+        };
+        IgnoreRecommendationResult: {
+            ignored: number;
         };
         OrganisationSettings: {
             /** Format: uuid */
@@ -13714,6 +14172,290 @@ export interface operations {
             };
             /** @description STALE_PLAN, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listRecommendations: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The suggestions */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendationList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or service outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ignoreRecommendation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IgnoreRecommendationRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IgnoreRecommendationResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or service outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    explainAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                assignmentId: components["parameters"]["AssignmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Explanation"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or service outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listOptimizerDecisions: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                reservationId?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of decisions */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionPage"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or service outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
