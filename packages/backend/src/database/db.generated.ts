@@ -124,9 +124,10 @@ export interface EmailOutbox {
   id: Generated<string>;
   locale: string;
   membership_id: string | null;
+  registration_id: string | null;
   sent_at: Timestamp | null;
   template: string;
-  user_id: string;
+  user_id: string | null;
 }
 
 export interface ExternalRestaurantLink {
@@ -576,6 +577,37 @@ export interface PublicRequest {
   occurred_at: Timestamp;
 }
 
+export interface Registration {
+  access_requested_for: string | null;
+  country: string;
+  created_at: Generated<Timestamp>;
+  duplicate_reason: string | null;
+  email: string;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  /**
+   * The sign-up's IP address, for the provisioning cap per IP (ONB-007). Cleaned up with the row (block B28b).
+   */
+  ip: string | null;
+  locale: string;
+  /**
+   * Organisations the duplicate check found at verification (name and town); the registrant may ask one of them for access (DR-81 c).
+   */
+  matches: Generated<string[]>;
+  name: string;
+  organisation_id: string | null;
+  password_hash: string;
+  provisioned_at: Timestamp | null;
+  restaurant_name: string;
+  status: Generated<string>;
+  timezone: string;
+  token_hash: Buffer | null;
+  town: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string | null;
+  verified_at: Timestamp | null;
+}
+
 export interface Reservation {
   arrived_at: Timestamp | null;
   booking_status: Generated<string>;
@@ -914,6 +946,21 @@ export interface TagDefinition {
   version: Generated<number>;
 }
 
+export interface TrialState {
+  converted_at: Timestamp | null;
+  converted_by: string | null;
+  created_at: Generated<Timestamp>;
+  deletion_due_at: Timestamp | null;
+  grace_ends_at: Timestamp | null;
+  notices: Generated<Json>;
+  organisation_id: string;
+  state: string;
+  trial_ends_at: Timestamp | null;
+  updated_at: Generated<Timestamp>;
+  verified_at: Timestamp | null;
+  version: Generated<number>;
+}
+
 export interface TrustedDevice {
   device_token_hash: Buffer;
   id: Generated<string>;
@@ -1025,6 +1072,7 @@ export interface DB {
   platform_membership: PlatformMembership;
   pos_connection: PosConnection;
   public_request: PublicRequest;
+  registration: Registration;
   reservation: Reservation;
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
@@ -1045,6 +1093,7 @@ export interface DB {
   table_combination: TableCombination;
   table_occupancy: TableOccupancy;
   tag_definition: TagDefinition;
+  trial_state: TrialState;
   trusted_device: TrustedDevice;
   user_: User;
   waitlist_entry: WaitlistEntry;

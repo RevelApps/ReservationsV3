@@ -36,5 +36,7 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver } from './pub
     ManageTokenGuard,
     PublicBookingService,
   ],
+  /** Self-registration (block B28a) shares the limits and the captcha. */
+  exports: [PublicAbuseGuard, CaptchaVerifier, CAPTCHA_PROVIDER],
 })
 export class PublicBookingModule {}

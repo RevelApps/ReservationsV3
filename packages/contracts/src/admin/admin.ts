@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AdminTrial } from '../onboarding/trial.ts';
 import { CountryCode, CreateLocationRequest, Slug } from '../tenancy/location.ts';
 
 /**
@@ -35,6 +36,8 @@ export const AdminOrganisation = z.object({
   firstLocationId: z.uuid().nullable(),
   town: z.string().nullable(),
   owner: z.object({ email: z.string(), status: OwnerStatus }).nullable(),
+  /** The trial (block B28a); every organisation has one, `active` unless self-registered and not converted. */
+  trial: AdminTrial,
 });
 export type AdminOrganisation = z.infer<typeof AdminOrganisation>;
 

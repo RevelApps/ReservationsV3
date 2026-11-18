@@ -4,6 +4,8 @@ import {
   type AdminOrganisationList,
   type AdminPosConnectionList,
   CloseExternalLinkRequest,
+  ConvertTrialRequest,
+  type AdminOrganisation,
   type ExternalLink,
   type ExternalLinkList,
   ProposeExternalLinkRequest,
@@ -50,6 +52,17 @@ export class AdminController {
     @Body(new ZodBody(CreateAdminOrganisationRequest)) body: CreateAdminOrganisationRequest,
   ): Promise<CreatedAdminOrganisation> {
     return this.admin.createOrganisation(auth.userId, body);
+  }
+
+  @Post('organisations/:orgId/convert')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('trial.convert', { platform: true, stepUp: true })
+  convert(
+    @Auth() auth: AuthContext,
+    @Param('orgId') orgId: string,
+    @Body(new ZodBody(ConvertTrialRequest)) body: ConvertTrialRequest,
+  ): Promise<AdminOrganisation> {
+    return this.admin.convertTrial(auth.userId, idOf(orgId), body);
   }
 
   @Get('support-access/mine')

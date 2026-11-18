@@ -45,6 +45,8 @@ UNSCOPED_TABLES = {
     "public_request": "rate-limiter evidence of the public routes (block B15), recorded before any tenant context "
                       "exists (an unknown slug or token has no location); like auth_attempt: IPs only, no "
                       "tenant data, no update",
+    "registration": ("a public sign-up before any tenant exists (block B28a; FEAT-002 § 7): the organisation is "
+                     "created only after the address is verified; no update of the password hash, no delete"),
     "permission": "capability catalogue (block B06): global migration data, read-only for the application",
     "role": ("standard roles are global, custom roles carry a nullable organisation_id (block B06; DR-44); "
              "row-level security shows global roles and the organisation's own; read-only for the application"),

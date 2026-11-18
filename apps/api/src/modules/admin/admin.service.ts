@@ -4,6 +4,7 @@ import type {
   AdminOrganisation,
   AdminPosConnection,
   CloseExternalLinkRequest,
+  ConvertTrialRequest,
   CreateAdminOrganisationRequest,
   CreatedAdminOrganisation,
   ExternalLink,
@@ -37,6 +38,13 @@ interface OrganisationRow {
   town: string | null;
   owner_email: string | null;
   owner_status: string | null;
+  trial_state: string | null;
+  trial_ends_at: Date | null;
+  grace_ends_at: Date | null;
+  deletion_due_at: Date | null;
+  converted_at: Date | null;
+  trial_version: number | null;
+  duplicate_reason: string | null;
 }
 
 interface LocationRow {
@@ -123,6 +131,57 @@ export class AdminService {
   async organisations(): Promise<AdminOrganisation[]> {
     const { rows } = await sql<OrganisationRow>`SELECT * FROM app_admin_organisations()`.execute(this.db);
     return rows.map(organisationOf);
+  }
+
+  /**
+   * Converts a trial into a customer (block B28a; decision B5; register DR-11:
+   * manual, no billing): `trial`, `grace` or `read_only` becomes `active` at
+   * once. Version-checked and audited; the route needs `trial.convert` and
+   * step-up, so only a platform_admin converts.
+   */
+  async convertTrial(userId: string, organisationId: string, body: ConvertTrialRequest): Promise<AdminOrganisation> {
+    const now = this.clock.now();
+    await this.db.transaction().execute(async (trx) => {
+      await applyTenantContext(trx, { organisationId });
+      const current = await trx
+        .selectFrom('trial_state')
+        .select(['state', 'version'])
+        .where('organisation_id', '=', organisationId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) throw ApiError.notFound();
+      if (current.version !== body.version) {
+        throw ApiError.conflict('STALE_VERSION', 'The trial was changed by someone else; reload and try again.');
+      }
+      if (!['trial', 'grace', 'read_only'].includes(current.state)) {
+        throw ApiError.conflict(
+          'TRIAL_NOT_CONVERTIBLE',
+          'Only an organisation in a trial, grace or read-only period can be converted.',
+        );
+      }
+      await trx
+        .updateTable('trial_state')
+        .set((eb) => ({ state: 'active', converted_at: now, converted_by: userId, version: eb('version', '+', 1) }))
+        .where('organisation_id', '=', organisationId)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'trial.converted',
+          entityType: 'organisation',
+          entityId: organisationId,
+          before: { state: current.state },
+          after: { state: 'active' },
+        },
+        now,
+      );
+    });
+    const organisation = (await this.organisations()).find((o) => o.id === organisationId);
+    if (!organisation) throw ApiError.notFound();
+    return organisation;
   }
 
   async createOrganisation(userId: string, body: CreateAdminOrganisationRequest): Promise<CreatedAdminOrganisation> {
@@ -425,11 +484,21 @@ function organisationOf(row: OrganisationRow): AdminOrganisation {
       row.owner_email && (row.owner_status === 'invited' || row.owner_status === 'active')
         ? { email: row.owner_email, status: row.owner_status }
         : null,
+    trial: {
+      state: (row.trial_state ?? 'active') as AdminOrganisation['trial']['state'],
+      trialEndsAt: iso(row.trial_ends_at),
+      graceEndsAt: iso(row.grace_ends_at),
+      deletionDueAt: iso(row.deletion_due_at),
+      convertedAt: iso(row.converted_at),
+      duplicateReason: row.duplicate_reason,
+      version: row.trial_version ?? 1,
+    },
   };
 }
 
+const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
+
 function linkOf(row: LinkRow): ExternalLink {
-  const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
   return {
     id: row.id,
     organisationId: row.organisation_id,

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Locale, Me } from '@guestit/contracts';
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import type { Database } from '../../database/database';
@@ -486,13 +486,18 @@ export class AuthService {
   }
 
   async me(auth: AuthContext): Promise<Me> {
-    const [user, grants] = await Promise.all([
+    const [user, grants, trials] = await Promise.all([
       this.db
         .selectFrom('user_')
         .select(['id', 'email', 'name', 'locale'])
         .where('id', '=', auth.userId)
         .executeTakeFirstOrThrow(),
       this.grants.grants(auth.userId),
+      // Organisations in a trial, grace or read-only period, for the staff app's banner (block B28a).
+      sql<{ organisation_id: string; state: string; trial_ends_at: Date; grace_ends_at: Date }>`
+        SELECT organisation_id, state, trial_ends_at, grace_ends_at FROM app_user_trials(${auth.userId})`.execute(
+        this.db,
+      ),
     ]);
     return {
       user: { id: user.id, email: user.email, name: user.name, locale: user.locale as 'nl' | 'en' },
@@ -506,6 +511,16 @@ export class AuthService {
         role: grant.role,
         permissions: [...grant.permissions].sort(),
       })),
+      ...(trials.rows.length > 0
+        ? {
+            trials: trials.rows.map((row) => ({
+              organisationId: row.organisation_id,
+              state: row.state as NonNullable<Me['trials']>[number]['state'],
+              trialEndsAt: new Date(row.trial_ends_at).toISOString(),
+              graceEndsAt: new Date(row.grace_ends_at).toISOString(),
+            })),
+          }
+        : {}),
     };
   }
 

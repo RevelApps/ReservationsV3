@@ -19,19 +19,34 @@ import type { Database } from '../../database/database';
  * An ordinary guest (a hold and a booking) never meets either.
  */
 
-export type PublicKind = 'availability' | 'hold' | 'reservation' | 'manage_view' | 'manage_cancel';
+export type PublicKind =
+  | 'availability'
+  | 'hold'
+  | 'reservation'
+  | 'manage_view'
+  | 'manage_cancel'
+  /** Self-registration (block B28a; ONB-007): signing up, and using an emailed link. */
+  | 'signup'
+  | 'signup_verify';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
-  perIp: { availability: 300, hold: 30, reservation: 20, manage_view: 60, manage_cancel: 10 } as Record<
-    PublicKind,
-    number
-  >,
+  perIp: {
+    availability: 300,
+    hold: 30,
+    reservation: 20,
+    manage_view: 60,
+    manage_cancel: 10,
+    signup: 20,
+    signup_verify: 30,
+  } as Record<PublicKind, number>,
   perLocation: { hold: 600, reservation: 300 } as Partial<Record<PublicKind, number>>,
   /** Holds and bookings from one IP in the window before a captcha is asked. */
   captchaAfter: 5,
   /** Bookings at one location in the window before every booker there is asked. */
   locationCaptchaAfter: 150,
+  /** Sign-ups from one IP in the window before a captcha is asked (block B28a; register DR-81). */
+  signupCaptchaAfter: 3,
 } as const;
 
 const WRITES: readonly PublicKind[] = ['hold', 'reservation'];
@@ -115,10 +130,15 @@ export class PublicAbuseGuard {
     ) {
       throw rateLimited();
     }
-    if (!WRITES.includes(kind)) return;
-    const fromIp = await this.count(WRITES, since, { ip });
-    const atLocation = locationId ? await this.count(['reservation'], since, { locationId }) : 0;
-    const suspicious = fromIp > PUBLIC_LIMITS.captchaAfter || atLocation > PUBLIC_LIMITS.locationCaptchaAfter;
+    let suspicious: boolean;
+    if (kind === 'signup') {
+      suspicious = (await this.count(['signup'], since, { ip })) > PUBLIC_LIMITS.signupCaptchaAfter;
+    } else {
+      if (!WRITES.includes(kind)) return;
+      const fromIp = await this.count(WRITES, since, { ip });
+      const atLocation = locationId ? await this.count(['reservation'], since, { locationId }) : 0;
+      suspicious = fromIp > PUBLIC_LIMITS.captchaAfter || atLocation > PUBLIC_LIMITS.locationCaptchaAfter;
+    }
     if (!suspicious) return;
     if (!captchaToken || captchaToken.length > 4096 || !(await this.captcha.verify(captchaToken, ip))) {
       throw new ApiError(
