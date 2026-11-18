@@ -124,6 +124,10 @@ export interface EmailOutbox {
   id: Generated<string>;
   locale: string;
   membership_id: string | null;
+  /**
+   * The organisation a trial notice is about (block B28b); NULL for every other email.
+   */
+  organisation_id: string | null;
   registration_id: string | null;
   sent_at: Timestamp | null;
   template: string;

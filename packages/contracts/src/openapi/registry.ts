@@ -406,6 +406,28 @@ function registerAudit(registry: OpenAPIRegistry): void {
       422: err('VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor)'),
     },
   });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/export',
+    operationId: 'exportOrganisation',
+    tags: ['audit'],
+    summary:
+      'Download the organisation’s data as a ZIP of CSV files (block B28b; decision B9; DR-83 c): locations, zones, ' +
+      'tables, services, guests, reservations and the waitlist. Organisation-wide guest.export with step-up; ' +
+      'generated on request, nothing is stored; audited as organisation.exported. Allowed in read-only.',
+    security: [{ session: [] }],
+    parameters: [{ $ref: '#/components/parameters/OrgId' }] as never,
+    responses: {
+      200: {
+        description: 'The ZIP file (Content-Disposition: attachment)',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'application/zip': { schema: { type: 'string', format: 'binary' } } },
+      },
+      401: err('No valid session (UNAUTHENTICATED)'),
+      403: err('Without organisation-wide guest.export (FORBIDDEN), or STEP_UP_REQUIRED'),
+      404: err('Organisation outside the caller’s scope (NOT_FOUND)'),
+    },
+  });
 }
 
 /**
@@ -1710,7 +1732,9 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     ...limited,
     ...unknown,
     400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
-    403: err('CAPTCHA_REQUIRED: abuse signals fired; repeat with a valid X-Captcha-Token'),
+    403: err(
+      'CAPTCHA_REQUIRED: abuse signals fired; repeat with a valid X-Captcha-Token. PUBLIC_BOOKING_CLOSED: the restaurant’s trial has ended (block B28b)',
+    ),
     422: err('VALIDATION_FAILED with details (lead, horizon, maxpax, outside-service, no-table …); time errors'),
   };
   const base = '/public/book/{slug}';
@@ -2768,7 +2792,7 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     'post',
     '/admin/organisations/{orgId}/convert',
     'convertTrial',
-    'Convert a trial into a customer: trial, grace or read-only becomes active at once (trial.convert, step-up; decisions B5; DR-11: manual, no billing). Version-checked and audited.',
+    'Convert a trial into a customer: trial, grace, read-only or deletion-scheduled becomes active at once (trial.convert, step-up; decisions B5; DR-11: manual, no billing). Version-checked and audited.',
     change('OrgId'),
     'ConvertTrialRequest',
     {

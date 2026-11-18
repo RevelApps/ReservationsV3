@@ -15,6 +15,8 @@ const KNOWN = new Set([
   'NOT_FOUND',
   'VALIDATION_FAILED',
   'SERVER_ERROR',
+  // Block B28b: the trial has ended its grace period.
+  'TRIAL_READ_ONLY',
 ]);
 
 /** The locale key of the message for an error (stable API codes → translated text). */

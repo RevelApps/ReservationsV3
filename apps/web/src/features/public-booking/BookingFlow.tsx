@@ -138,6 +138,11 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
           requestCaptcha((token) => chooseTime(option, token));
           return;
         }
+        if (isCode(error, 'PUBLIC_BOOKING_CLOSED')) {
+          // Block B28b: the trial ended meanwhile; the page reloads its facts and shows itself closed.
+          await queryClient.invalidateQueries({ queryKey: ['pub', 'location', slug] });
+          return;
+        }
         setNotice(error instanceof ApiError && (error.status === 409 || error.status === 422) ? 'taken' : 'failed');
         await queryClient.invalidateQueries({ queryKey: ['pub', 'day', slug] });
       } finally {

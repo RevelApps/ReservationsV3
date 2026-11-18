@@ -147,6 +147,22 @@ export const JOBS = {
     policy: 'stately',
     schedule: '20 * * * *',
   }),
+  /**
+   * The trial lifecycle (block B28b; decisions B5, B9; DR-81 b, DR-83): moves
+   * trials to grace, read-only and deletion-due, sends the administrators'
+   * notices, and reports what is due for deletion. It deletes only with
+   * TRIAL_DELETION=on (stale sign-ups only with REGISTRATION_PURGE=on): a
+   * data-deleting job, switched on by the product owner's written approval
+   * after the legal review (DR-09; CLAUDE.md § 5).
+   */
+  trialLifecycle: define({
+    name: 'trial.lifecycle',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: DEFAULT_RETRY,
+    policy: 'stately',
+    schedule: '7 * * * *',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

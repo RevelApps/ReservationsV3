@@ -42,7 +42,17 @@ export class EmailDelivery {
     return this.db.transaction().execute(async (trx) => {
       const row = await trx
         .selectFrom('email_outbox')
-        .select(['id', 'user_id', 'registration_id', 'template', 'locale', 'membership_id', 'sent_at', 'discarded_at'])
+        .select([
+          'id',
+          'user_id',
+          'registration_id',
+          'organisation_id',
+          'template',
+          'locale',
+          'membership_id',
+          'sent_at',
+          'discarded_at',
+        ])
         .where('id', '=', outboxId)
         .forUpdate()
         .executeTakeFirst();
@@ -50,7 +60,7 @@ export class EmailDelivery {
       if (row.sent_at || row.discarded_at) return 'already_done';
 
       const discard = async (
-        reason: 'user_inactive' | 'invitation_not_pending' | 'registration_closed',
+        reason: 'user_inactive' | 'invitation_not_pending' | 'registration_closed' | 'trial_converted',
       ): Promise<DeliveryOutcome> => {
         await trx
           .updateTable('email_outbox')
@@ -101,6 +111,11 @@ export class EmailDelivery {
         } else if (template === 'registration_exists') {
           values.signin = `${base}/login`;
           values.forgot = `${base}/forgot-password`;
+        } else if (template.startsWith('trial_')) {
+          // Block B28b: a trial notice, with the dates of the trial as it is now.
+          const trial = await this.trialNotice(trx, row.organisation_id, locale, now);
+          if (!trial) return discard('trial_converted');
+          Object.assign(values, trial, { link: `${base}/` });
         } else if (template === 'registration_access_request') {
           const request = await this.accessRequest(trx, row.registration_id);
           if (!request) return discard('registration_closed');
@@ -140,6 +155,48 @@ export class EmailDelivery {
       .where('id', '=', registrationId)
       .forUpdate()
       .executeTakeFirst();
+  }
+
+  /**
+   * The organisation, the date the notice is about and the days left (block
+   * B28b; DR-83 b), in the recipient's language and the first location's time
+   * zone; null once the trial was converted (the notice is discarded).
+   */
+  private async trialNotice(
+    trx: Transaction<DB>,
+    organisationId: string | null,
+    locale: EmailLocale,
+    now: Date,
+  ): Promise<{ organisation: string; ends: string; graceends: string; deletion: string; days: string } | null> {
+    if (!organisationId) return null;
+    await applyTenantContext(trx, { organisationId });
+    const found = await trx
+      .selectFrom('organisation as o')
+      .innerJoin('trial_state as t', 't.organisation_id', 'o.id')
+      .select(['o.name', 't.state', 't.trial_ends_at', 't.grace_ends_at', 't.deletion_due_at'])
+      .where('o.id', '=', organisationId)
+      .executeTakeFirst();
+    if (!found || found.state === 'active' || found.state === 'deleted') return null;
+    if (!found.trial_ends_at || !found.grace_ends_at || !found.deletion_due_at) return null;
+    const zone = await trx
+      .selectFrom('location')
+      .select('timezone')
+      .where('organisation_id', '=', organisationId)
+      .orderBy('created_at')
+      .orderBy('id')
+      .executeTakeFirst();
+    const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'nl-NL', {
+      dateStyle: 'long',
+      timeZone: zone?.timezone ?? 'Europe/Amsterdam',
+    });
+    const deletion = new Date(found.deletion_due_at);
+    return {
+      organisation: found.name,
+      ends: format.format(new Date(found.trial_ends_at)),
+      graceends: format.format(new Date(found.grace_ends_at)),
+      deletion: format.format(deletion),
+      days: String(Math.max(0, Math.ceil((deletion.getTime() - now.getTime()) / 86_400_000))),
+    };
   }
 
   /** Who asks for access to which organisation (block B28a; DR-81 c); null when the request is gone. */

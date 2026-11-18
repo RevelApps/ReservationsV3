@@ -119,6 +119,20 @@ has a row: the migration backfills `active`, the onboarding service writes
 the dates in order and `converted_at`/`converted_by` together. Row-level
 security on `organisation_id`; the application role cannot delete rows. The
 state changes after the trial are block B28b.
+**Lifecycle built in block B28b** (`db/migrations/20261128090000_trial_lifecycle.sql`;
+register DR-83): the hourly job `trial.lifecycle` moves the state at the three
+dates and records each notice in `notices` (`trial_ending`, `grace_started`,
+`read_only_started`, `deletion_30`, `deletion_7`, with the time sent or
+`skipped:<time>`); `deleted` only with `TRIAL_DELETION=on`. A partial index
+serves the sweep. `SECURITY DEFINER` functions: `app_trials_open()` (the
+running trials), `app_trial_read_only(org)` (the access guard's check) and
+`app_trial_delete(org, now, execute)` — refuses any organisation not
+`deletion_scheduled` past its date; counts per table, or removes every row with
+that `organisation_id`, the accounts that belong to no other organisation and no
+Guestit role, and the sessions, device records and invitation tokens pointing
+into it; keeps the organisation as a tombstone (name `Deleted organisation`,
+slug `deleted-<id>`, archived) and writes `trial.deleted` to the platform audit
+with counts only.
 
 ### Registration (block B28a; FEAT-002; ADR 0017)
 A sign-up before verification; global (no tenant scope — listed in
@@ -130,7 +144,9 @@ A sign-up before verification; global (no tenant scope — listed in
 organisations), `duplicate_reason`, `access_requested_for`,
 `organisation_id` and `user_id` (set when provisioned), `provisioned_at`, `ip`,
 `created_at`. Unique on `token_hash`. The application role cannot delete rows;
-retention arrives with block B28b (DR-09). `email_outbox` can address a
+since block B28b `app_registrations_stale(before, delete)` counts the sign-ups
+that never became a restaurant after 30 days and deletes them only with
+`REGISTRATION_PURGE=on` (DR-09, DR-83 interpretation 8). `email_outbox` can address a
 registration (`registration_id`; `user_id` became nullable) for the templates
 `registration_verify`, `registration_exists` and
 `registration_access_request`.
@@ -187,7 +203,11 @@ and `platform_audit_event` (DR-32). The identity tables, `auth_attempt`,
 DR-43); the application role never deletes from them. Since block B07 the
 application role reads `email_outbox` and updates only its delivery state
 (`sent_at`, or `discarded_at` with `discard_reason` `user_inactive` |
-`invitation_not_pending`); the worker delivers it (DR-48). The pg-boss job
+`invitation_not_pending`); the worker delivers it (DR-48). Since block B28b
+`email_outbox.organisation_id` names the organisation of the trial notices
+(`trial_ending`, `trial_grace`, `trial_read_only`, `trial_deletion_notice`;
+required for them), discarded as `trial_converted` when the trial was
+converted before sending. The pg-boss job
 tables live in schema `pgboss`, created by a dbmate migration; job data holds
 ids only. Two `SECURITY DEFINER`
 functions return scope ids only: `app_resolve_trusted_device(token_hash)` and

@@ -19,6 +19,7 @@ import {
   type ScopeSource,
   type ScopeTarget,
   type SessionPrincipal,
+  TrialStatus,
 } from './access';
 import { attachAuthContext, attachDeviceContext, attachRequestContext } from './request-context';
 
@@ -42,7 +43,11 @@ const SCOPE_PARAM: Record<ScopeSource, string> = { membership: 'membershipId' };
  *    memberships and roles; perLocation routes also admit location grants and
  *    record the reach); step-up where the route asks for it; mutations need a
  *    valid Idempotency-Key → 400; platform routes (block B27a) count only
- *    platform grants: none → 404, without the permission → 403;
+ *    platform grants: none → 404, without the permission → 403; a mutation
+ *    in an organisation whose trial has ended its grace period → 403
+ *    TRIAL_READ_ONLY (block B28b; DR-83 a — reads, exports and the
+ *    session's own routes stay open; platform routes such as the conversion
+ *    are not tenant routes);
  * 7. the request context is built, once.
  * Only then does the handler load anything.
  */
@@ -55,6 +60,7 @@ export class AccessGuard implements CanActivate {
     @Inject(DeviceResolver) private readonly devices: DeviceResolver,
     @Inject(ScopeResolver) private readonly scopes: ScopeResolver,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(TrialStatus) private readonly trials: TrialStatus,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -118,6 +124,9 @@ export class AccessGuard implements CanActivate {
       if (decision !== 'granted') throw ApiError.forbidden();
     }
     if (rule.stepUp && !(identity.session && this.steppedUp(identity.session))) throw stepUpRequired();
+    if (MUTATIONS.has(request.method) && !rule.allowReadOnly && (await this.trials.readOnly(scope.organisationId))) {
+      throw trialReadOnly();
+    }
 
     if (MUTATIONS.has(request.method) && !IdempotencyKey.safeParse(request.header(IDEMPOTENCY_KEY_HEADER)).success) {
       throw idempotencyKeyRequired();
@@ -168,6 +177,15 @@ function idempotencyKeyRequired(): ApiError {
     'validation',
     'IDEMPOTENCY_KEY_REQUIRED',
     `Send an ${IDEMPOTENCY_KEY_HEADER} header (8–128 characters) with every change.`,
+  );
+}
+
+function trialReadOnly(): ApiError {
+  return new ApiError(
+    HttpStatus.FORBIDDEN,
+    'auth',
+    'TRIAL_READ_ONLY',
+    'The trial has ended: you can read and download the data, not change it. Contact Guestit to become a customer.',
   );
 }
 

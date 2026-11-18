@@ -1368,7 +1368,14 @@ trial start, getting-started checklist, duplicate handling, trial data in the
 console and the conversion endpoint (acceptance 1, 3, 5; ADR 0017); **B28b** —
 the lifecycle job: grace, read-only, closing public booking, notices, export
 and deletion, the deletion built switched off (acceptance 2, 4; DR-81 b).
-Human review #3 follows B28b.
+Human review #3 follows B28b. *B28b as built (register DR-83):* the platform
+job `trial.lifecycle` in `packages/backend/src/trials/` (not
+`apps/worker/src/jobs/trial-lifecycle/`, following the other jobs), the
+read-only lock in the access guard, `bookingClosed` on the public page, the
+export `GET /orgs/:o/export`, deletion and stale sign-up cleanup behind
+`TRIAL_DELETION` and `REGISTRATION_PURGE` (both off). Object storage holds no
+tenant files before block B30, which must extend the deletion (DR-83
+interpretation 11).
 
 **Modules and files.** `apps/api/src/modules/onboarding/` (registration,
 verification, trial state machine) · `apps/worker/src/jobs/trial-lifecycle/`

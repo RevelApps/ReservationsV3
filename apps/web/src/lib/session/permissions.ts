@@ -1,4 +1,4 @@
-import type { Location, Me, PermissionKey } from '@guestit/contracts';
+import { type Location, type Me, type PermissionKey, READ_ONLY_TRIAL_STATES } from '@guestit/contracts';
 import { useMemo } from 'react';
 import { useCurrent } from '../../app/LocationContext';
 
@@ -24,7 +24,30 @@ export function permissionsAt(me: Me, location: Pick<Location, 'id' | 'organisat
   }
   // Block B22c (register DR-75 a): a reservation write through HQ also needs reservation.group_manage.
   for (const key of throughHq) if (groupManage || !RESERVATION_WRITES.has(key)) granted.add(key);
-  return granted;
+  return readOnlyFilter(me, location.organisationId, granted);
+}
+
+/** What stays usable while an organisation's trial is read-only (block B28b; DR-83 a): reading and exporting. */
+const READ_ONLY_KEEPS: ReadonlySet<PermissionKey> = new Set<PermissionKey>([
+  'reservation.read',
+  'location.read',
+  'guest.read',
+  'guest.export',
+  'prediction.read',
+  'report.read',
+  'audit.read',
+  'organisation.read',
+]);
+
+/** True when the organisation's trial ended its grace period (the server answers changes 403 TRIAL_READ_ONLY). */
+export function isReadOnly(me: Me, organisationId: string): boolean {
+  const state = me.trials?.find((trial) => trial.organisationId === organisationId)?.state;
+  return state !== undefined && (READ_ONLY_TRIAL_STATES as readonly string[]).includes(state);
+}
+
+function readOnlyFilter(me: Me, organisationId: string, granted: Set<PermissionKey>): Set<PermissionKey> {
+  if (!isReadOnly(me, organisationId)) return granted;
+  return new Set([...granted].filter((key) => READ_ONLY_KEEPS.has(key)));
 }
 
 /** The writes an organisation-wide membership makes only with reservation.group_manage (as on the server). */
@@ -49,7 +72,7 @@ export function hqPermissions(me: Me, organisationId: string): Set<PermissionKey
       for (const key of membership.permissions) granted.add(key);
     }
   }
-  return granted;
+  return readOnlyFilter(me, organisationId, granted);
 }
 
 export type Can = (key: PermissionKey) => boolean;

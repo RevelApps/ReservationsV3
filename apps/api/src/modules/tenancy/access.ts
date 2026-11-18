@@ -46,6 +46,12 @@ export interface PermissionRuleOptions {
    * the permission 403.
    */
   platform?: boolean;
+  /**
+   * A mutation that stays open when the organisation's trial is read-only
+   * (block B28b; DR-83 a): only exports, which copy data out and change nothing
+   * but the audit log.
+   */
+  allowReadOnly?: boolean;
 }
 
 /** Records whose scope the guard can look up by id (authorization before lookup). */
@@ -158,6 +164,22 @@ export abstract class PermissionChecker {
 /** Looks up the scope of a record named by id (scopeFrom routes); null = unknown. */
 export abstract class ScopeResolver {
   abstract resolve(source: ScopeSource, id: string): Promise<ScopeTarget | null>;
+}
+
+/**
+ * Whether an organisation is read-only because its trial ended (block B28b;
+ * decision B5; register DR-83 a): staff may read but not change. Asked by the
+ * access guard before every tenant mutation, once the permission is granted.
+ */
+export abstract class TrialStatus {
+  abstract readOnly(organisationId: string): Promise<boolean>;
+}
+
+/** No organisation is read-only (unit tests of the guard that do not concern trials). */
+export class NoTrialStatus extends TrialStatus {
+  readOnly(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
 }
 
 /** Nothing is in anyone's scope (the seam's fail-closed default; tests). */

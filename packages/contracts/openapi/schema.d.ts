@@ -415,6 +415,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the organisation’s data as a ZIP of CSV files (block B28b; decision B9; DR-83 c): locations, zones, tables, services, guests, reservations and the waitlist. Organisation-wide guest.export with step-up; generated on request, nothing is stored; audited as organisation.exported. Allowed in read-only. */
+        get: operations["exportOrganisation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/guests": {
         parameters: {
             query?: never;
@@ -1783,7 +1800,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Convert a trial into a customer: trial, grace or read-only becomes active at once (trial.convert, step-up; decisions B5; DR-11: manual, no billing). Version-checked and audited. */
+        /** Convert a trial into a customer: trial, grace, read-only or deletion-scheduled becomes active at once (trial.convert, step-up; decisions B5; DR-11: manual, no billing). Version-checked and audited. */
         post: operations["convertTrial"];
         delete?: never;
         options?: never;
@@ -4100,6 +4117,7 @@ export interface components {
         };
         PublicLocation: {
             name: string;
+            bookingClosed: boolean;
             town: string;
             phone: string | null;
             timeZone: string;
@@ -7139,6 +7157,59 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor) */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    exportOrganisation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ZIP file (Content-Disposition: attachment) */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Without organisation-wide guest.export (FORBIDDEN), or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation outside the caller’s scope (NOT_FOUND) */
+            404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;
@@ -11452,7 +11523,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CAPTCHA_REQUIRED: abuse signals fired; repeat with a valid X-Captcha-Token */
+            /** @description CAPTCHA_REQUIRED: abuse signals fired; repeat with a valid X-Captcha-Token. PUBLIC_BOOKING_CLOSED: the restaurant’s trial has ended (block B28b) */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -11544,7 +11615,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CAPTCHA_REQUIRED: abuse signals fired; repeat with a valid X-Captcha-Token */
+            /** @description CAPTCHA_REQUIRED: abuse signals fired; repeat with a valid X-Captcha-Token. PUBLIC_BOOKING_CLOSED: the restaurant’s trial has ended (block B28b) */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

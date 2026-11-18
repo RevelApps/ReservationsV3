@@ -76,6 +76,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /me',
       'GET /onboarding/settings',
       'GET /orgs/:orgId/audit',
+      'GET /orgs/:orgId/export',
       'GET /orgs/:orgId/guests',
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
@@ -287,6 +288,19 @@ describe('route scan (blocks B04–B16)', () => {
       kind: 'permission',
       permission: 'trial.convert',
       platform: true,
+      stepUp: true,
+    });
+  });
+
+  it('in a read-only trial only the exports stay open; the organisation export needs guest.export and a step-up (block B28b)', async () => {
+    const all = await routes();
+    const open = all
+      .filter((r) => r.rule?.kind === 'permission' && 'allowReadOnly' in r.rule && r.rule.allowReadOnly)
+      .map((r) => r.route);
+    expect(open).toEqual(['POST /orgs/:orgId/guests/:guestId/export']);
+    expect(new Map(all.map((r) => [r.route, r.rule])).get('GET /orgs/:orgId/export')).toEqual({
+      kind: 'permission',
+      permission: 'guest.export',
       stepUp: true,
     });
   });

@@ -105,7 +105,7 @@ export class GuestsController {
 
   @Post('guests/:guestId/export')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('guest.export', { perLocation: true })
+  @RequirePermission('guest.export', { perLocation: true, allowReadOnly: true })
   export(
     @Ctx() ctx: RequestContext,
     @Param('guestId') guestId: string,

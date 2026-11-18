@@ -17,7 +17,9 @@ import {
   PermissionChecker,
   type ReachDecision,
   type ScopeResolver,
+  NoTrialStatus,
   type SessionPrincipal,
+  type TrialStatus,
 } from './access';
 import { AccessGuard } from './access.guard';
 import { requestContextOf } from './request-context';
@@ -80,7 +82,8 @@ const guard = (
   devices: DeviceResolver = noDevice,
   clock: Clock = new FixedClock(),
   scopes: ScopeResolver = noScopes,
-) => new AccessGuard(new Reflector(), identities, permissions, devices, scopes, clock);
+  trials: TrialStatus = new NoTrialStatus(),
+) => new AccessGuard(new Reflector(), identities, permissions, devices, scopes, clock, trials);
 
 const CSRF = 'csrf-token-of-the-session';
 function session(overrides: Partial<SessionPrincipal> = {}): SessionPrincipal {
@@ -187,6 +190,43 @@ describe('AccessGuard (block B04)', () => {
       MANAGE,
     );
     await expect(guard(user('u'), decides('granted')).canActivate(ok)).resolves.toBe(true);
+  });
+
+  it('refuses every mutation of a read-only trial organisation after authorization, never a read (block B28b)', async () => {
+    const readOnly = { readOnly: vi.fn(() => Promise.resolve(true)) };
+    const key = { 'Idempotency-Key': 'key-12345678' };
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const { ctx } = contextFor({ method, params: { orgId: ORG, locationId: LOC }, headers: key }, MANAGE);
+      expect(
+        await failure(
+          guard(user('u'), decides('granted'), noDevice, new FixedClock(), noScopes, readOnly).canActivate(ctx),
+        ),
+      ).toMatchObject({ status: 403, code: 'TRIAL_READ_ONLY' });
+    }
+    expect(readOnly.readOnly).toHaveBeenCalledWith(ORG);
+    // An export route declared allowReadOnly stays open.
+    const { ctx: exported } = contextFor(
+      { method: 'POST', params: { orgId: ORG }, headers: key },
+      { kind: 'permission', permission: 'guest.export', allowReadOnly: true },
+    );
+    await expect(
+      guard(user('u'), decides('granted'), noDevice, new FixedClock(), noScopes, readOnly).canActivate(exported),
+    ).resolves.toBe(true);
+    // A read passes without asking.
+    readOnly.readOnly.mockClear();
+    const { ctx: read } = contextFor({ params: { orgId: ORG } }, READ);
+    await expect(
+      guard(user('u'), decides('granted'), noDevice, new FixedClock(), noScopes, readOnly).canActivate(read),
+    ).resolves.toBe(true);
+    expect(readOnly.readOnly).not.toHaveBeenCalled();
+    // Out of scope stays 404 and without the permission 403: the trial is never revealed first.
+    const { ctx: outside } = contextFor({ method: 'POST', params: { orgId: ORG }, headers: key }, MANAGE);
+    expect(
+      await failure(
+        guard(user('u'), decides('out_of_scope'), noDevice, new FixedClock(), noScopes, readOnly).canActivate(outside),
+      ),
+    ).toMatchObject({ status: 404 });
+    expect(readOnly.readOnly).not.toHaveBeenCalled();
   });
 
   it('freezes the request context and builds it only once', async () => {

@@ -41,7 +41,8 @@
     "CONFLICT": "Someone else changed this in the meantime. We refreshed the data; check it and try again.",
     "SERVER_ERROR": "The server could not handle this right now. Try again shortly.",
     "UNKNOWN": "Something went wrong. Try again.",
-    "NETWORK": "No connection to the server. Check your internet connection."
+    "NETWORK": "No connection to the server. Check your internet connection.",
+    "TRIAL_READ_ONLY": "Your trial has ended: you can view everything and download your data, but not make changes. Contact Guestit to become a customer."
   },
   "passwordPolicy": {
     "too_short": "At least 12 characters.",
@@ -1497,7 +1498,8 @@
         "DUPLICATE_RESERVATION": "You already have a reservation at this time.",
         "RATE_LIMITED": "Too many attempts. Please try again later.",
         "NETWORK": "No connection. Check your internet connection and try again.",
-        "failed": "The booking could not be completed. Please try again."
+        "failed": "The booking could not be completed. Please try again.",
+        "PUBLIC_BOOKING_CLOSED": "This restaurant is not taking online bookings at the moment."
       }
     },
     "captcha": {
@@ -1847,5 +1849,12 @@
       "body": "Choose the look and the questions guests answer.",
       "markDone": "Mark as done"
     }
+  },
+  "export": {
+    "title": "Download data",
+    "body": "Download all data of your organisation as a ZIP file of CSV files: locations, zones, tables, services, guests, reservations and the waitlist. You confirm with your password first.",
+    "download": "Download data",
+    "preparing": "Preparing the file…",
+    "done": "Your data has been downloaded."
   }
 }

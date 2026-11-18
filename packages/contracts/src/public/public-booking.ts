@@ -54,6 +54,12 @@ export type CaptchaProvider = z.infer<typeof CaptchaProvider>;
 
 export const PublicLocation = z.object({
   name: z.string(),
+  /**
+   * Block B28b (DR-83 a): the restaurant's trial has ended and it is not a
+   * customer yet — the page says so and holds and bookings are refused
+   * (403 PUBLIC_BOOKING_CLOSED). Existing bookings can still be cancelled.
+   */
+  bookingClosed: z.boolean(),
   town: z.string(),
   phone: z.string().nullable(),
   timeZone: z.string(),
