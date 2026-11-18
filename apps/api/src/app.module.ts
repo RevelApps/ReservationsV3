@@ -22,6 +22,7 @@ import { AssignmentWorkflowModule } from './modules/assignment-workflow/assignme
 import { OptimizerModule } from './modules/optimizer/optimizer.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { HqModule } from './modules/hq/hq.module';
+import { PredictionsModule } from './modules/predictions/predictions.module';
 import { ReportingModule } from './modules/reporting/reporting.module';
 import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
 import { AdminModule } from './modules/admin/admin.module';
@@ -55,6 +56,7 @@ import { ServicesModule } from './modules/services/services.module';
     SettingsModule,
     HqModule,
     ReportingModule,
+    PredictionsModule,
     ReservationTypesModule,
     AdminModule,
     IntegrationsModule,

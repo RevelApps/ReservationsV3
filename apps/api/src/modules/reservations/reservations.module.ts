@@ -3,6 +3,7 @@ import { AssignmentsModule } from '../assignments/assignments.module';
 import { AuthorizationModule } from '../authorization/authorization.module';
 import { CapacityModule } from '../capacity/capacity.module';
 import { GuestsModule } from '../guests/guests.module';
+import { PredictionsModule } from '../predictions/predictions.module';
 import { ReservationsController } from './reservations.controller';
 import { ReservationsService } from './reservations.service';
 
@@ -12,7 +13,7 @@ import { ReservationsService } from './reservations.service';
  * reservation API (ReservationsController).
  */
 @Module({
-  imports: [AssignmentsModule, AuthorizationModule, CapacityModule, GuestsModule],
+  imports: [AssignmentsModule, AuthorizationModule, CapacityModule, GuestsModule, PredictionsModule],
   controllers: [ReservationsController],
   providers: [ReservationsService],
   exports: [ReservationsService],

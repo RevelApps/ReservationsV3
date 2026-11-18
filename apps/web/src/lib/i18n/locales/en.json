@@ -1992,6 +1992,59 @@
     "locationsTitle": "Per location",
     "locationsSub": "The total adds up the locations; a guest who visits several locations counts once.",
     "total": "Total",
-    "revenue": "Revenue per guest, RevPASH and spend per table appear only once till data is linked. Without it Guestit does not estimate them."
+    "revenue": "Revenue per guest, RevPASH and spend per table appear only once till data is linked. Without it Guestit does not estimate them.",
+    "opt": {
+      "title": "Table planner",
+      "sub": "How well the tables were used and how the planner's suggestions were received. Estimates are named as such; no amounts in money.",
+      "seatUtilization": "Seat use",
+      "seatUtilizationDetail": "{{guests}} guests on {{seats}} seats",
+      "capacity": "Capacity used",
+      "capacityDetail": "planned seat hours ÷ available seat hours",
+      "fragmentation": "Idle gaps",
+      "hours": "{{value}} h",
+      "fragmentationDetail_one": "per service, over {{count}} service",
+      "fragmentationDetail_other": "per service, over {{count}} services",
+      "turnEfficiency": "Turn efficiency",
+      "turnEfficiencyDetail_one": "measured ÷ planned, {{count}} stay",
+      "turnEfficiencyDetail_other": "measured ÷ planned, {{count}} stays",
+      "rejected": "Demand turned away",
+      "rejectedDetail": "{{count}} of {{of}} online searches found a full day",
+      "acceptance": "Suggestions applied",
+      "acceptanceDetail": "{{count}} of {{of}} suggested moves",
+      "overrides": "Staff overrides",
+      "overridesDetail": "{{count}} of {{of}} staff assignments",
+      "unlocked": "Seats freed",
+      "unlockedDetail_one": "by {{count}} applied move",
+      "unlockedDetail_other": "by {{count}} applied moves",
+      "durationError": "Stay prediction error",
+      "durationErrorDetail_one": "mean, over {{count}} stay",
+      "durationErrorDetail_other": "mean, over {{count}} stays",
+      "calibrationTitle": "No-show predictions against what happened",
+      "calibrationSub_one": "{{count}} prediction made before the arrival",
+      "calibrationSub_other": "{{count}} predictions made before the arrival",
+      "calibrationNone": "No predictions to compare yet.",
+      "col": {
+        "bucket": "Predicted chance",
+        "predictions": "Predictions",
+        "predicted": "Mean predicted",
+        "actual": "Became a no-show"
+      },
+      "models": "Models: {{versions}}"
+    },
+    "demand": {
+      "title": "Expected guests today",
+      "sub": "An estimate per half hour from the same weekday over the last eight weeks. Shown only; it changes no availability.",
+      "none": "Not enough history for an estimate yet.",
+      "slot": "{{time}}: about {{value}} guests"
+    }
+  },
+  "predict": {
+    "expected": "Expected: {{parts}}",
+    "noShows": "~{{value}} no-shows",
+    "cancellations": "~{{value}} cancellations",
+    "dayHint": "An estimate from the last 90 days at this location. It changes nothing: availability and tables stay as they are.",
+    "stay_one": "Predicted stay {{minutes}} min (from {{count}} measured stay; the booking keeps {{planned}} min)",
+    "stay_other": "Predicted stay {{minutes}} min (from {{count}} measured stays; the booking keeps {{planned}} min)",
+    "stayDefault": "Predicted stay {{minutes}} min: too few measured stays yet, so the planned length"
   }
 }

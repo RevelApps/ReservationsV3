@@ -22,6 +22,7 @@ import { useToast } from '../../ui/Toast';
 import { BOOKING_PILL, describeProblem, type Problem } from './labels';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
+import { PredictedStay } from '../predictions/PredictionHints';
 import { useOffers, usePhases, useReservationTypes } from '../settings/queries';
 import { TypePill } from '../settings/ReservationTypesPanel';
 import {
@@ -713,6 +714,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                 {t('res.editor.section.booking')} <span className="pill sig">{t('res.editor.required')}</span>
               </h3>
               <p className="sub">{t('res.editor.section.bookingSub')}</p>
+              {reservation ? <PredictedStay reservation={reservation} /> : null}
               <div className="fgrid3">
                 <div className="field">
                   <label htmlFor={`${id}-date`}>

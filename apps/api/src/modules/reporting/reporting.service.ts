@@ -110,12 +110,8 @@ export class ReportingService extends ScopedRepository {
     });
   }
 
-  /** The period's reservations per location, with the tables of the active assignment. */
-  private async rows(
-    trx: Transaction<DB>,
-    locationIds: string[],
-    query: ReportQuery,
-  ): Promise<Map<string, ReportRow[]>> {
+  /** The period's reservations per location, with the tables of the active assignment (also block B21b). */
+  async rows(trx: Transaction<DB>, locationIds: string[], query: ReportQuery): Promise<Map<string, ReportRow[]>> {
     const byLocation = new Map<string, ReportRow[]>();
     if (locationIds.length === 0) return byLocation;
     const result = await sql<{
@@ -123,13 +119,13 @@ export class ReportingService extends ScopedRepository {
       business_date: string;
       local_date: string;
       local_time: string;
-      start_at: Date;
+      start_ms: number;
       party_size: number;
       duration_min: number;
       booking_status: string;
       visit_status: string;
-      seated_at: Date | null;
-      left_at: Date | null;
+      seated_ms: number | null;
+      left_ms: number | null;
       source: string;
       guest_id: string | null;
       table_ids: string[];
@@ -137,8 +133,11 @@ export class ReportingService extends ScopedRepository {
       SELECT r.location_id, r.business_date::text AS business_date,
              to_char(r.start_at AT TIME ZONE r.time_zone, 'YYYY-MM-DD') AS local_date,
              to_char(r.start_at AT TIME ZONE r.time_zone, 'HH24:MI') AS local_time,
-             r.start_at, r.party_size, r.duration_min, r.booking_status, r.visit_status,
-             r.seated_at, r.left_at, r.source, r.guest_id,
+             -- Instants as epoch milliseconds: a year has 160,000 of them, and parsing numbers is far cheaper.
+             (extract(epoch FROM r.start_at) * 1000)::float8 AS start_ms, r.party_size, r.duration_min,
+             r.booking_status, r.visit_status,
+             (extract(epoch FROM r.seated_at) * 1000)::float8 AS seated_ms,
+             (extract(epoch FROM r.left_at) * 1000)::float8 AS left_ms, r.source, r.guest_id,
              CASE WHEN a.table_id IS NOT NULL THEN ARRAY[a.table_id::text]
                   WHEN a.combination_id IS NOT NULL THEN
                     ARRAY(SELECT ct.table_id::text FROM combination_table ct
@@ -154,13 +153,13 @@ export class ReportingService extends ScopedRepository {
         businessDate: row.business_date,
         localDate: row.local_date,
         localTime: row.local_time,
-        startAt: row.start_at,
+        startAt: new Date(row.start_ms),
         partySize: row.party_size,
         durationMinutes: row.duration_min,
         bookingStatus: row.booking_status,
         visitStatus: row.visit_status,
-        seatedAt: row.seated_at,
-        leftAt: row.left_at,
+        seatedAt: row.seated_ms === null ? null : new Date(row.seated_ms),
+        leftAt: row.left_ms === null ? null : new Date(row.left_ms),
         source: row.source,
         guestId: row.guest_id,
         tableIds: row.table_ids,
@@ -170,8 +169,8 @@ export class ReportingService extends ScopedRepository {
     return byLocation;
   }
 
-  /** Services, exceptions, seats and the default stay of one location. */
-  private async setup(trx: Transaction<DB>, locationId: string, query: ReportQuery): Promise<LocationSetup> {
+  /** Services, exceptions, seats and the default stay of one location (also block B21b). */
+  async setup(trx: Transaction<DB>, locationId: string, query: ReportQuery): Promise<LocationSetup> {
     const [services, exceptions, settings, seats] = await Promise.all([
       loadServices(trx, locationId, { includeArchived: true }),
       loadExceptions(trx, locationId, { from: addDays(query.from, -1), to: query.to, includeArchived: false }),

@@ -304,3 +304,17 @@ export function stayRule(settings: StaySettings, partySize: number, date?: strin
 /** The duration the system assigns: the maximum of the rule in force. */
 export const stayFor = (settings: StaySettings, partySize: number, date?: string, time?: string): number =>
   stayRule(settings, partySize, date, time).maxMinutes;
+
+/**
+ * The shortest stay a new booking would get at this date and time, over
+ * party sizes 1 to the largest table (at least 2): free gaps shorter than
+ * this plus the turn time can take no booking (optimizer block B19,
+ * fragmentation KPI block B21b).
+ */
+export function shortestStay(settings: StaySettings, largestTable: number, date: string, time: string): number {
+  let shortest = Number.POSITIVE_INFINITY;
+  for (let party = 1; party <= Math.max(2, largestTable); party++) {
+    shortest = Math.min(shortest, stayFor(settings, party, date, time));
+  }
+  return shortest;
+}

@@ -74,6 +74,9 @@ import {
   Explanation,
   FeasibleList,
   LocationReport,
+  OptimizerKpis,
+  Predictions,
+  type PredictionKind,
   OrganisationReport,
   ReservationTypeCounts,
   IgnoreRecommendationResult,
@@ -434,6 +437,13 @@ export const api = {
   /** Bookings per reservation type (block B29; at most 90 days). */
   reservationTypeCounts: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/reports/reservation-types${query({ from, to })}`), { schema: ReservationTypeCounts }),
+  // ---- block B21b: optimizer KPIs and predictions (register DR-88 c, DR-89) ----
+  /** The table planner's figures over business dates from–to (report.read; OPT-010). */
+  optimizerKpis: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/optimizer${query({ from, to })}`), { schema: OptimizerKpis }),
+  /** Advisory predictions for one business date (prediction.read; PRED-001..005). */
+  predictions: (scope: Scope, date: string, kind?: PredictionKind) =>
+    apiRequest('GET', at(scope, `/predictions${query({ date, kind })}`), { schema: Predictions }),
   // ---- block B22c: HQ (register DR-75) ----
   createLocation: (organisationId: string, body: CreateLocationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', `${org(organisationId)}/locations`, { body, schema: Location, ...keyed }),

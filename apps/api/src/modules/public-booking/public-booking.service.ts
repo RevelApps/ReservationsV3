@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type {
   CaptchaProvider,
   DayAvailability,
@@ -50,6 +50,7 @@ export const PUBLIC_RESERVATION_REPLAY = 'public.reservation';
  */
 @Injectable()
 export class PublicBookingService extends ScopedRepository implements OnModuleInit, IdempotencyReplayer {
+  private readonly logger = new Logger(PublicBookingService.name);
   constructor(
     @Inject(DATABASE) database: Database | null,
     @Inject(Clock) private readonly clock: Clock,
@@ -127,8 +128,47 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     });
   }
 
-  day(scope: PublicScope, query: PublicAvailabilityQuery): Promise<DayAvailability> {
-    return this.availability.day(scope, { ...query, channel: 'online' });
+  async day(scope: PublicScope, query: PublicAvailabilityQuery): Promise<DayAvailability> {
+    const day = await this.availability.day(scope, { ...query, channel: 'online' });
+    await this.countDemand(scope, day);
+    return day;
+  }
+
+  /**
+   * Rejected demand (block B21b; OPT-010; DR-88 c): every online request for
+   * an open date counts, and one that finds no time counts as rejected. A
+   * closed date or one outside the booking window is no demand. Counting
+   * never fails the request: it is a separate small transaction, and a
+   * failure is only logged.
+   */
+  private async countDemand(scope: PublicScope, day: DayAvailability): Promise<void> {
+    if (day.status !== 'bookable' && day.status !== 'full') return;
+    const rejected = day.slots.length === 0 ? 1 : 0;
+    try {
+      await this.inScope(scope, (trx) =>
+        trx
+          .insertInto('availability_demand')
+          .values({
+            organisation_id: scope.organisationId,
+            location_id: scope.locationId,
+            business_date: day.date as never,
+            party_size: day.partySize,
+            requests: 1,
+            rejected,
+            updated_at: this.clock.now(),
+          })
+          .onConflict((conflict) =>
+            conflict.columns(['location_id', 'business_date', 'party_size']).doUpdateSet((eb) => ({
+              requests: eb('availability_demand.requests', '+', 1),
+              rejected: eb('availability_demand.rejected', '+', rejected),
+              updated_at: this.clock.now(),
+            })),
+          )
+          .execute(),
+      );
+    } catch (error) {
+      this.logger.warn(`demand not counted: ${(error as Error).name}`);
+    }
   }
 
   month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {

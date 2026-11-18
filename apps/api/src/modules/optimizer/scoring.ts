@@ -219,26 +219,41 @@ export class PlanState {
     const { window, usableMs } = this.context;
     const intervals: Interval[] = [...(this.context.fixedByTable.get(tableId) ?? [])];
     for (const index of this.onTable.get(tableId) ?? []) intervals.push(this.interval(index));
-    const busy = intervals
-      .map((interval) => ({ from: Math.max(interval.from, window.from), to: Math.min(interval.to, window.to) }))
-      .filter((interval) => interval.to > interval.from)
-      .sort((a, b) => a.from - b.from || a.to - b.to);
-    let fragmented = 0;
-    let usable = 0;
-    let cursor = window.from;
-    const gap = (length: number) => {
-      if (length <= 0) return;
-      if (length < usableMs) fragmented += length;
-      else usable += length;
-    };
-    for (const interval of busy) {
-      gap(interval.from - cursor);
-      cursor = Math.max(cursor, interval.to);
-    }
-    gap(window.to - cursor);
+    const { fragmented, usable } = splitGaps(intervals, window, usableMs);
     return {
       fragmentation: fragmented / HOUR,
       futureValue: ((this.context.scarcity.get(tableId) ?? 0) * usable) / HOUR,
     };
   }
+}
+
+/**
+ * The free time of one table inside a window, split into gaps too short for
+ * a new stay (`fragmented`) and gaps that can still take one (`usable`), in
+ * the unit of the input. The fragmentation component (block B19) and the
+ * fragmentation KPI (block B21b) both use it.
+ */
+export function splitGaps(
+  intervals: readonly Interval[],
+  window: Interval,
+  usableLength: number,
+): { fragmented: number; usable: number } {
+  const busy = intervals
+    .map((interval) => ({ from: Math.max(interval.from, window.from), to: Math.min(interval.to, window.to) }))
+    .filter((interval) => interval.to > interval.from)
+    .sort((a, b) => a.from - b.from || a.to - b.to);
+  let fragmented = 0;
+  let usable = 0;
+  let cursor = window.from;
+  const gap = (length: number) => {
+    if (length <= 0) return;
+    if (length < usableLength) fragmented += length;
+    else usable += length;
+  };
+  for (const interval of busy) {
+    gap(interval.from - cursor);
+    cursor = Math.max(cursor, interval.to);
+  }
+  gap(window.to - cursor);
+  return { fragmented, usable };
 }

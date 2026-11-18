@@ -67,7 +67,7 @@ export const OptimizerDecision = z.object({
   scores: z.object({ weights: OptimizerWeights.nullable(), chosen: z.number().nullable() }),
   /** The moves staff ignored (kind `ignored`); null otherwise. */
   moves: z.array(z.object({ reservationId: z.uuid(), reservationVersion: z.int(), toSeatId: z.uuid() })).nullable(),
-  /** Predictions arrive with block B21; until then null and empty. */
+  /** The stay prediction and the ids of the predictions recorded with the reservation (block B21b; DR-89); null and empty before B21b. */
   predictedDurationMinutes: z.int().nullable(),
   predictionIds: z.array(z.uuid()),
   confidence: z.number().nullable(),
