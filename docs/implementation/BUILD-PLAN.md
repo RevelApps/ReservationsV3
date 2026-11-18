@@ -1362,6 +1362,14 @@ opportunity (decisions B4, B5, B9).
 deletion job runs in production only after the legal review (DR-09) and with
 explicit approval. Conversion stays manual (DR-11).
 
+**Delivery (register DR-81 a).** Two parts, each with its own branch, pull
+request and written approval: **B28a** — sign-up, verification, password,
+trial start, getting-started checklist, duplicate handling, trial data in the
+console and the conversion endpoint (acceptance 1, 3, 5; ADR 0017); **B28b** —
+the lifecycle job: grace, read-only, closing public booking, notices, export
+and deletion, the deletion built switched off (acceptance 2, 4; DR-81 b).
+Human review #3 follows B28b.
+
 **Modules and files.** `apps/api/src/modules/onboarding/` (registration,
 verification, trial state machine) · `apps/worker/src/jobs/trial-lifecycle/`
 (state changes, notices, export, deletion) · `apps/web/src/features/signup/` ·

@@ -563,8 +563,8 @@ decision update at the top — and are not repeated here.
 
 | ID | Feature | Source | Status | Block |
 |---|---|---|---|---|
-| ONB-001…ONB-007 | Self-registration: public sign-up, organisation and location created, email verified by link, password set, duplicate handling, getting-started checklist, abuse controls | FEAT-002, B4, B5 | NEW IN V2.0 | B04, B28 |
-| ONB-008 | Trial lifecycle: 30 days from verification, 7-day grace, then read-only with public booking closed; manual conversion; deletion 90 days after grace with notice and export | FEAT-002, B5, B9 | NEW IN V2.0 | B28 |
+| ONB-001…ONB-007 | Self-registration: public sign-up, organisation and location created, email verified by link, password set, duplicate handling, getting-started checklist, abuse controls | FEAT-002, B4, B5 | NEW IN V2.0 | B04, B28 (built in B28a; DR-81) |
+| ONB-008 | Trial lifecycle: 30 days from verification, 7-day grace, then read-only with public booking closed; manual conversion; deletion 90 days after grace with notice and export | FEAT-002, B5, B9 | NEW IN V2.0 | B28 (trial start and conversion in B28a; the lifecycle in B28b) |
 | ADM-001 | Guestit Admin console: create organisations and locations, support access, trial conversion | B4, B5 | NEW IN V2.0 | B04, B27 |
 | ADM-002 | Verify a link between a location and its third-party restaurant record | B6 | NEW IN V2.0 | B27, B34 |
 | ADM-003 | Manage POS connections where the provider has no self-service | T9 | NEW IN V2.0 | B27, B35 |
