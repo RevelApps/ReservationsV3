@@ -1,0 +1,33 @@
+import { Controller, Get, Inject, Query } from '@nestjs/common';
+import { type LocationReport, type OrganisationReport, ReportQuery } from '@guestit/contracts';
+import { ZodBody } from '../../common/zod-body';
+import { RequirePermission } from '../tenancy/access';
+import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { ReportingService } from './reporting.service';
+
+/**
+ * Reporting (block B21a; REP-001..004; register DR-88). The location report
+ * needs report.read at the location; the cross-location report sits on the
+ * organisation route, where report.read needs an organisation-wide (or
+ * platform) grant — a location membership answers 403 (REP-004 acceptance:
+ * organisation scope only).
+ */
+@Controller('orgs/:orgId')
+export class ReportingController {
+  constructor(@Inject(ReportingService) private readonly reports: ReportingService) {}
+
+  @Get('locations/:locationId/reports/summary')
+  @RequirePermission('report.read')
+  location(@Ctx() ctx: RequestContext, @Query(new ZodBody(ReportQuery)) query: ReportQuery): Promise<LocationReport> {
+    return this.reports.location(ctx.scope, query);
+  }
+
+  @Get('reports/summary')
+  @RequirePermission('report.read')
+  organisation(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(ReportQuery)) query: ReportQuery,
+  ): Promise<OrganisationReport> {
+    return this.reports.organisation(ctx.scope, query);
+  }
+}

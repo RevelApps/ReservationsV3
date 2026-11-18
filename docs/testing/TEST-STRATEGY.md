@@ -251,6 +251,24 @@ time in English, Floor Staff, "why this table"); end to end
 `e2e/recommendations.e2e.ts`; `E2E_SCREENSHOTS=1` writes
 `e2e/screens-b20.e2e.ts` to `docs/implementation/screenshots/b20/`.
 
+**Block B21a — reports (register DR-88).** Unit
+(`apps/api/src/modules/reporting/report-rules.test.ts`): every definition on a
+fixed dataset — settled no-shows, cancellations over all bookings, measured
+against planned stay, planned occupancy without cancelled and no-show
+bookings, turns per service, repeat visits, weekdays, arrival slots, sources,
+empty periods without rates, locations added before rates. API
+(`apps/api/test/reporting/`): integration — a cancellation leaves occupancy
+(acceptance 1), the day and its service, arrivals, a no-show and a measured
+stay today, a repeat guest, no revenue figure (acceptance 2), the period
+limits, the cross-location report with a guest counted across locations;
+security — Floor Staff refused, a location membership refused the
+organisation report (acceptance 5), an organisation-wide grant allowed, no
+session; tenant isolation; contract; performance — 54,750 reservations over
+365 days within 1 s p95 for the location and the organisation (acceptance 6).
+Web: `features/reports/reports.test.tsx`; end to end `e2e/reports.e2e.ts`;
+`E2E_SCREENSHOTS=1` writes `e2e/screens-b21a.e2e.ts` to
+`docs/implementation/screenshots/b21a/`.
+
 **Block B22a — settings and configuration inheritance (register DR-72,
 DR-73).** API (`apps/api/test/settings/`): integration — an inherited value
 answers its source and HQ's value, a location override wins, reverting

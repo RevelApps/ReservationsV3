@@ -228,6 +228,7 @@ import {
   UpdateGuestRequest,
 } from '../guests/guest.ts';
 import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
+import { LocationReport, OrganisationReport, ReportQuery } from '../reporting/reports.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -397,6 +398,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerNotifications(registry);
   registerHq(registry);
   registerReservationTypes(registry);
+  registerReporting(registry);
   registerAdmin(registry);
   registerOnboarding(registry);
   return registry;
@@ -2914,6 +2916,48 @@ function registerReservationTypes(registry: OpenAPIRegistry): void {
     { query: ReservationTypeCountsQuery },
     { 200: withRequestId('The counts', 'ReservationTypeCounts'), ...read, 422: err('VALIDATION_FAILED') },
   );
+}
+
+/** Reporting (block B21a; REP-001..004; register DR-88). */
+function registerReporting(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ LocationReport, OrganisationReport })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without report.read (FORBIDDEN)'),
+    404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED: from after to, or more than 366 days'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reports/summary',
+    operationId: 'getLocationReport',
+    tags: ['reporting'],
+    summary:
+      'The location’s report over business dates `from`–`to` (report.read; REP-001..003, DR-88 b): headline figures ' +
+      'with their denominators, guests per weekday and arrival slot, sources, and every day with its services.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The report', 'LocationReport'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/reports/summary',
+    operationId: 'getOrganisationReport',
+    tags: ['reporting'],
+    summary:
+      'Every location of the organisation side by side and the organisation as a whole (report.read at ' +
+      'organisation scope; REP-004, DR-88).',
+    security,
+    parameters: params('OrgId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The report', 'OrganisationReport'), ...read } as never,
+  });
 }
 
 /** The Guestit Admin console (block B27a; register DR-79): platform routes, writes need step-up. */

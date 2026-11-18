@@ -24,6 +24,7 @@ export * from './optimizer/optimizer.ts';
 export * from './optimizer/decisions.ts';
 export * from './health/health.ts';
 export * from './services/service.ts';
+export * from './reporting/reports.ts';
 export * from './settings/settings.ts';
 export * from './settings/offer-rules.ts';
 export * from './tenancy/location.ts';

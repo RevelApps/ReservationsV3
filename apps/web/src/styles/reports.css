@@ -1,0 +1,139 @@
+/* Block B21a: reports (the prototype's Rapportage screen: tiles, bars, source rows). */
+.reportgrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.reportgrid > *,
+.reportpair > * {
+  min-width: 0;
+}
+.reportpair {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .reportpair {
+    grid-template-columns: 1fr;
+  }
+}
+.reportstack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tile {
+  padding: 14px 16px;
+}
+.tile .tl {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--ink-3);
+}
+.tile .tv {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+}
+.tile .pill {
+  margin-top: 6px;
+}
+.reportcard {
+  padding: 14px 16px;
+}
+.reportcard h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 146px;
+  padding-top: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.bars .b {
+  flex: 1 0 26px;
+  min-width: 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+}
+.bars .b i {
+  width: 100%;
+  background: var(--color-brand-primary-light);
+  opacity: 0.42;
+  border-radius: 5px 5px 0 0;
+  display: block;
+}
+.bars .b.hi i {
+  background: var(--color-brand-primary);
+  opacity: 1;
+}
+.bars .b span {
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.bars .b b {
+  font-size: var(--fs-cap);
+  font-weight: 600;
+}
+.srcrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--divider);
+  font-size: 13.5px;
+}
+.srcrow:last-child {
+  border-bottom: none;
+}
+.srcrow .sl {
+  width: 170px;
+  flex: none;
+}
+.srcbar {
+  flex: 1;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--surface-0);
+  overflow: hidden;
+}
+.srcbar i {
+  display: block;
+  height: 100%;
+  background: var(--signal);
+  border-radius: 99px;
+}
+.reporttable {
+  overflow-x: auto;
+}
+.reporttable .svc td:first-child {
+  padding-left: 28px;
+  color: var(--ink-3);
+}
+.reportstack .card + .card,
+.reportgrid .card + .card,
+.reportpair .card + .card {
+  margin-top: 0;
+}
+.tile .pill {
+  white-space: normal;
+  max-width: 100%;
+}
+.reportperiods {
+  flex-wrap: wrap;
+}
+.reportperiods .chip {
+  white-space: nowrap;
+}

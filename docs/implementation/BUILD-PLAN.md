@@ -1587,6 +1587,17 @@ calibration test; scope tests for organisation reporting.
 6. Reporting queries answer within 1 s (p95) on a year of data; a prediction
    within 200 ms.
 
+*Delivery (register DR-88 a):* in two parts with their own pull requests — **B21a** reports REP-001 to REP-004 (with the reservation-types card of block B29) and **B21b** optimizer KPIs OPT-010 and predictions PRED-001 to PRED-005. The report and KPI definitions are in DR-88 (b) and (c).
+
+*Block B21a as built (register DR-88):* `apps/api/src/modules/reporting/`
+(`report-rules.ts` holds the definitions, pure; `reporting.service.ts` reads
+the period's reservations with the tables of their active assignment);
+endpoints `GET /…/:l/reports/summary` and `GET /orgs/:o/reports/summary`; no
+database change (a year of data answers in about 0.55 s, so no read model).
+Screens: `apps/web/src/features/reports/` — the Reports page (last 7, 30, 90
+or 365 days: figures, weekdays, arrivals, sources, reservation types, each day
+with its services) and the cross-location report in the HQ area.
+
 **Definition of Done.** The common Definition of Done.
 
 ## B30 — Reservation attachments (FEAT-005)

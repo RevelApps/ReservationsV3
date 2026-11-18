@@ -6,6 +6,8 @@ import { OrganisationsPage } from '../features/admin/OrganisationsPage';
 import { PosPage } from '../features/admin/PosPage';
 import { SupportAccessPage } from '../features/admin/SupportAccessPage';
 import { AssignPage } from '../features/assignments/AssignPage';
+import { HqReportsPage } from '../features/reports/HqReportsPage';
+import { ReportsPage } from '../features/reports/ReportsPage';
 import { FloorPage } from '../features/assignments/FloorPage';
 import { HqLocationsPage } from '../features/hq/HqLocationsPage';
 import { HqOverviewPage } from '../features/hq/HqOverviewPage';
@@ -65,6 +67,8 @@ export const routes: RouteObject[] = [
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },
           { path: 'waitlist', element: <WaitlistPage /> },
+          // Block B21a: reports (register DR-88); the server decides who may read them.
+          { path: 'reports', element: <ReportsPage /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'settings/:section', element: <SettingsPage /> },
           { path: 'account', element: <AccountPage /> },
@@ -72,6 +76,7 @@ export const routes: RouteObject[] = [
           { path: 'hq', element: <HqOverviewPage /> },
           { path: 'hq/locations', element: <HqLocationsPage /> },
           { path: 'hq/siblings', element: <HqSiblingsPage /> },
+          { path: 'hq/reports', element: <HqReportsPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

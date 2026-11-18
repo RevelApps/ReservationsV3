@@ -73,6 +73,9 @@ import {
   type IgnoreRecommendationRequest,
   Explanation,
   FeasibleList,
+  LocationReport,
+  OrganisationReport,
+  ReservationTypeCounts,
   IgnoreRecommendationResult,
   RecommendationList,
   Floor,
@@ -421,6 +424,16 @@ export const api = {
     apiRequest('GET', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
       schema: Location,
     }),
+  // ---- block B21a: reports (register DR-88) ----
+  /** The location's report over business dates from–to (report.read). */
+  locationReport: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/summary${query({ from, to })}`), { schema: LocationReport }),
+  /** Every location side by side (report.read at organisation scope). */
+  organisationReport: (organisationId: string, from: string, to: string) =>
+    apiRequest('GET', `${org(organisationId)}/reports/summary${query({ from, to })}`, { schema: OrganisationReport }),
+  /** Bookings per reservation type (block B29; at most 90 days). */
+  reservationTypeCounts: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/reservation-types${query({ from, to })}`), { schema: ReservationTypeCounts }),
   // ---- block B22c: HQ (register DR-75) ----
   createLocation: (organisationId: string, body: CreateLocationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', `${org(organisationId)}/locations`, { body, schema: Location, ...keyed }),

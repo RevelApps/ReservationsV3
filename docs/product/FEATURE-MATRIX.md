@@ -48,7 +48,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | GUEST-001..004 | Guests | `CRUD /guests` | Guests | Guest, GuestTag | `guest.*` | `t_ids`, `acc` | B08 |
 | SET-001..007 | Settings | `GET/PUT /orgs/:o/locations/:l/settings`, `CRUD …/offers`, `…/phases`, `…/tags` | Settings | LocationReservationSettings, LocationWidgetSettings, Offer, ReservationPhase, TagDefinition, NotificationTemplate (B22b: `…/notification-templates`) | `settings.modify` | `t_inst`, `t_aanbod`, `t_widget8` | B13, B22, B37 |
 | REP-001..003 | Reporting | `GET /reports/*` | Reporting | — (queries) | `report.read` | `t_rap` | B21 |
-| REP-004 | HQ reporting | `GET /reports/*?scope=org` | Reporting | — | `report.read` (org) | new | B21 |
+| REP-004 | HQ reporting | `GET /orgs/:o/reports/summary` (DR-88) | Reporting | — | `report.read` (org) | new | B21 |
 | AUTH-001..010 | Sign-in with password, PIN switch, step-up, user management | `/auth/*`, `/users/*` | Identity | User, PasswordCredential, StaffPin, TrustedDevice, Membership, Session, OneTimeToken | `user.manage`, `device.trust` | new | B05, B06, B16 |
 | HQ-001..005 | HQ environment | `/orgs/:o/settings`, `/orgs/:o/offers`, `/orgs/:o/locations/*` | Tenancy | Organisation, Location, OrganisationSettings, OfferLocationOff | `location.manage` | new | B04, B08, B22 (block B22c: HQ → Locations screen, list, create, edit) |
 | IMPORT-001..010 | Settings → Data Import (IMPORT-010 deferred, decision B15) | `/imports/*` | Imports | ImportJob, ImportRecord | `import.execute` | new | B23, B24, B25 |

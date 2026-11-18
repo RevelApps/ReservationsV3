@@ -1,0 +1,257 @@
+import type { Locale, LocationReport, ReservationTypeCounts } from '@guestit/contracts';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
+import { useCurrent } from '../../app/LocationContext';
+import { api } from '../../lib/api/endpoints';
+import { addDays, businessDate, formatBusinessDate } from '../../lib/i18n';
+import { ErrorState, LoadingState } from '../../ui/States';
+import { useScope } from '../reservations/queries';
+import { FigureTiles } from './FigureTiles';
+import { number, PERIODS, type Period, percent } from './format';
+
+/** The reservation-type counts of block B29 cover at most 90 days. */
+const TYPE_REPORT_DAYS = 90;
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+
+/**
+ * Reports (block B21a; REP-001..003; the prototype's Rapportage; register
+ * DR-88): the last 7, 30, 90 or 365 business dates up to today, computed by
+ * the server from the location's own reservations. Every figure shows what
+ * it counts; revenue figures are never shown or estimated (no till data).
+ */
+export function ReportsPage() {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const { location } = useCurrent();
+  const scope = useScope();
+  const [params, setParams] = useSearchParams();
+  const days = (PERIODS as readonly number[]).includes(Number(params.get('days')))
+    ? (Number(params.get('days')) as Period)
+    : 7;
+  const to = businessDate(new Date(), location.timezone);
+  const from = addDays(to, -(days - 1));
+  const report = useQuery({
+    queryKey: ['reports', scope.locationId, from, to],
+    queryFn: () => api.locationReport(scope, from, to),
+  });
+  const types = useQuery({
+    queryKey: ['reports', scope.locationId, 'types', from, to],
+    queryFn: () => api.reservationTypeCounts(scope, from, to),
+    enabled: days <= TYPE_REPORT_DAYS,
+  });
+
+  return (
+    <div className="resscreen">
+      <div className="screenhead">
+        <div>
+          <h1>{t('reports.title')}</h1>
+          <p className="sub">
+            {t('reports.sub', {
+              count: days,
+              from: formatBusinessDate(from, locale),
+              to: formatBusinessDate(to, locale),
+            })}
+          </p>
+        </div>
+        <div className="rowflex reportperiods" role="group" aria-label={t('reports.periodLabel')}>
+          {PERIODS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={`chip${days === p ? ' on' : ''}`}
+              aria-pressed={days === p}
+              onClick={() => setParams(p === 7 ? {} : { days: String(p) })}
+            >
+              {t('reports.period', { count: p })}
+            </button>
+          ))}
+        </div>
+      </div>
+      {report.isPending ? (
+        <LoadingState />
+      ) : report.isError ? (
+        <ErrorState error={report.error} onRetry={() => void report.refetch()} />
+      ) : (
+        <div className="reportstack listscroll">
+          <FigureTiles figures={report.data.figures} locale={locale} />
+          <div className="reportpair">
+            <WeekdayCard report={report.data} />
+            <ArrivalsCard report={report.data} />
+          </div>
+          <div className="reportpair">
+            <SourcesCard report={report.data} locale={locale} />
+            <TypesCard days={days} counts={types.data} pending={types.isPending && days <= TYPE_REPORT_DAYS} />
+          </div>
+          <DaysCard report={report.data} locale={locale} />
+          <div className="secguide" role="note">
+            {t('reports.revenue')}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Bars({ items, empty, label }: { items: [string, number][]; empty: string; label: string }) {
+  const max = Math.max(1, ...items.map(([, v]) => v));
+  if (items.every(([, v]) => v === 0)) return <p className="t-sm ink3">{empty}</p>;
+  return (
+    <div className="bars" role="list" aria-label={label}>
+      {items.map(([name, value]) => (
+        <div key={name} role="listitem" className={`b${value === max ? ' hi' : ''}`} aria-label={`${name}: ${value}`}>
+          <b>{value || '—'}</b>
+          <i style={{ height: `${(value / max) * 100}%` }} />
+          <span>{name}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WeekdayCard({ report }: { report: LocationReport }) {
+  const { t } = useTranslation();
+  const items = WEEKDAYS.map(
+    (d, i) => [t(`reports.weekday.${d}`), report.guestsPerWeekday[i] ?? 0] as [string, number],
+  );
+  const total = items.reduce((a, [, v]) => a + v, 0);
+  const [busiest, value] = items.reduce((best, x) => (x[1] > best[1] ? x : best), ['', 0] as [string, number]);
+  return (
+    <section className="card reportcard" aria-labelledby="rep-weekday">
+      <h2 id="rep-weekday">{t('reports.weekdayTitle')}</h2>
+      <p className="t-sm ink3">
+        {total
+          ? t('reports.busiest', { day: busiest, share: Math.round((value / total) * 100) })
+          : t('reports.noGuests')}
+      </p>
+      <Bars items={items} empty={t('reports.noGuests')} label={t('reports.weekdayTitle')} />
+    </section>
+  );
+}
+
+function ArrivalsCard({ report }: { report: LocationReport }) {
+  const { t } = useTranslation();
+  const items = report.arrivals.map((slot) => [slot.time, slot.guests] as [string, number]);
+  const total = items.reduce((a, [, v]) => a + v, 0);
+  const [peak, value] = items.reduce((best, x) => (x[1] > best[1] ? x : best), ['', 0] as [string, number]);
+  return (
+    <section className="card reportcard" aria-labelledby="rep-arrivals">
+      <h2 id="rep-arrivals">{t('reports.arrivalsTitle')}</h2>
+      <p className="t-sm ink3">
+        {total ? t('reports.peak', { time: peak, share: Math.round((value / total) * 100) }) : t('reports.noArrivals')}
+      </p>
+      <Bars items={items} empty={t('reports.noArrivals')} label={t('reports.arrivalsTitle')} />
+    </section>
+  );
+}
+
+function SourcesCard({ report, locale }: { report: LocationReport; locale: Locale }) {
+  const { t } = useTranslation();
+  const total = report.sources.reduce((a, s) => a + s.reservations, 0);
+  return (
+    <section className="card reportcard" aria-labelledby="rep-sources">
+      <h2 id="rep-sources">{t('reports.sourcesTitle')}</h2>
+      <p className="t-sm ink3">{t('reports.sourcesSub')}</p>
+      {total === 0 ? (
+        <p className="t-sm ink3">{t('reports.noArrivals')}</p>
+      ) : (
+        report.sources.map((s) => {
+          const share = s.reservations / total;
+          return (
+            <div key={s.source} className="srcrow">
+              <span className="sl">{t(`res.source.${s.source}`)}</span>
+              <span className="srcbar" aria-hidden="true">
+                <i style={{ width: `${share * 100}%` }} />
+              </span>
+              <span className="mono ink2">{percent(share, locale, 0)}</span>
+            </div>
+          );
+        })
+      )}
+    </section>
+  );
+}
+
+function TypesCard({ days, counts, pending }: { days: number; counts?: ReservationTypeCounts; pending: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <section className="card reportcard" aria-labelledby="rep-types">
+      <h2 id="rep-types">{t('reports.typesTitle')}</h2>
+      {days > TYPE_REPORT_DAYS ? (
+        <p className="t-sm ink3">{t('reports.typesLimit', { count: TYPE_REPORT_DAYS })}</p>
+      ) : pending || !counts ? (
+        <p className="t-sm ink3">{t('common.loading')}</p>
+      ) : (
+        <>
+          <p className="t-sm ink3">{t('reports.typesSub', { count: counts.total })}</p>
+          {counts.items
+            .filter((item) => item.count > 0 || item.reservationTypeId !== null)
+            .map((item) => (
+              <div key={item.reservationTypeId ?? 'none'} className="srcrow">
+                <span className="sl">{item.name ?? t('reports.noType')}</span>
+                <span className="srcbar" aria-hidden="true">
+                  <i style={{ width: `${counts.total ? (item.count / counts.total) * 100 : 0}%` }} />
+                </span>
+                <span className="mono ink2">{item.count}</span>
+              </div>
+            ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+function DaysCard({ report, locale }: { report: LocationReport; locale: Locale }) {
+  const { t } = useTranslation();
+  const days = [...report.days].reverse().filter((day) => day.booked > 0 || day.services.length > 0);
+  const rate = (r: { rate: number | null }) => (r.rate === null ? '—' : percent(r.rate, locale, 0));
+  return (
+    <section className="card reportcard" aria-labelledby="rep-days">
+      <h2 id="rep-days">{t('reports.daysTitle')}</h2>
+      <p className="t-sm ink3">{t('reports.daysSub')}</p>
+      <div className="reporttable">
+        <table className="tbl" aria-labelledby="rep-days">
+          <thead>
+            <tr>
+              <th scope="col">{t('reports.col.day')}</th>
+              <th scope="col">{t('reports.col.booked')}</th>
+              <th scope="col">{t('reports.col.guests')}</th>
+              <th scope="col">{t('reports.col.noShows')}</th>
+              <th scope="col">{t('reports.col.cancelled')}</th>
+              <th scope="col">{t('reports.col.occupancy')}</th>
+              <th scope="col">{t('reports.col.turns')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {days.map((day) => [
+              <tr key={day.date}>
+                <td>
+                  <b>{formatBusinessDate(day.date, locale)}</b>
+                </td>
+                <td className="mono">{day.booked}</td>
+                <td className="mono">
+                  {day.guests} / {day.expectedGuests}
+                </td>
+                <td className="mono">{day.noShows}</td>
+                <td className="mono">{day.cancellations}</td>
+                <td className="mono">{rate(day.occupancy)}</td>
+                <td />
+              </tr>,
+              ...day.services.map((service) => (
+                <tr key={`${day.date}-${service.serviceId}`} className="svc">
+                  <td>{service.name}</td>
+                  <td className="mono">{service.reservations}</td>
+                  <td className="mono">{service.guests}</td>
+                  <td />
+                  <td />
+                  <td className="mono">{rate(service.occupancy)}</td>
+                  <td className="mono">{service.turns === null ? '—' : number(service.turns, locale, 2)}</td>
+                </tr>
+              )),
+            ])}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
