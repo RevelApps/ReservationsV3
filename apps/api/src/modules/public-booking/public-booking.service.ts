@@ -118,8 +118,10 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
           await sql<{ name: string; public_slug: string; town: string }>`
             SELECT name, public_slug, town FROM app_public_siblings(${scope.locationId}::uuid)`.execute(trx)
         ).rows.map((row) => ({ name: row.name, publicSlug: row.public_slug, town: row.town })),
-        // Block B37 (register DR-77): always open here; block B28 closes a location whose trial ended.
+        // Block B37 (register DR-77): always open here.
         publicBooking: 'open',
+        // Block B28b (DR-83 a): the trial ended its grace period; the page says so, holds and bookings are refused.
+        bookingClosed: await bookingClosed(trx, scope.organisationId),
         captcha: { provider: this.captchaProvider },
       };
     });
@@ -135,7 +137,10 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
 
   /** A hold for a party that books a table; large-party requests book without one (RES-014). */
   async hold(scope: PublicScope, body: PublicHoldRequest): Promise<PublicHold> {
-    const settings = await this.inScope(scope, (trx) => loadReservationSettings(trx, scope.locationId));
+    const settings = await this.inScope(scope, async (trx) => {
+      if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
+      return loadReservationSettings(trx, scope.locationId);
+    });
     if (body.partySize > settings.onlineMaxParty) {
       throw ApiError.validation([
         { field: 'partySize', code: settings.groupRequestsEnabled ? 'request-only' : 'maxpax' },
@@ -185,6 +190,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       manageTokenHash: sha256(token),
     };
     await this.inScope(scope, async (trx) => {
+      if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
       // The widget's requested fields (block B22a; SET-003): a required phone, offers only when shown.
       const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
       if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
@@ -385,4 +391,20 @@ function toPublic(reservation: Reservation, url: string): PublicReservationResul
     language: reservation.language,
     manageUrl: url,
   };
+}
+
+/** Block B28b (DR-83 a): a restaurant whose trial ended its grace period takes no new online bookings. */
+async function bookingClosed(trx: Transaction<DB>, organisationId: string): Promise<boolean> {
+  const { rows } = await sql<{ closed: boolean }>`
+    SELECT app_trial_read_only(${organisationId}::uuid) AS closed`.execute(trx);
+  return rows[0]?.closed === true;
+}
+
+function publicBookingClosed(): ApiError {
+  return new ApiError(
+    HttpStatus.FORBIDDEN,
+    'auth',
+    'PUBLIC_BOOKING_CLOSED',
+    'This restaurant does not take online bookings at the moment.',
+  );
 }

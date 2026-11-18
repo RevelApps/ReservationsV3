@@ -19,6 +19,8 @@ import {
   dispatchDueNotifications,
   JobQueue,
   NotificationSender,
+  trialLifecycle,
+  type TrialLifecycleConfig,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -54,7 +56,7 @@ export function linkToken(message: MailMessage): string {
  * handlers and pg-boss settings as apps/worker, a fake mail transport, a
  * captured log and a spy error reporter. Polls every half second.
  */
-export async function startTestWorker(url: string, options: { now?: () => Date } = {}) {
+export async function startTestWorker(url: string, options: { now?: () => Date; trial?: TrialLifecycleConfig } = {}) {
   const logs: string[] = [];
   const destination = new Writable({
     write(chunk, _encoding, done) {
@@ -84,6 +86,8 @@ export async function startTestWorker(url: string, options: { now?: () => Date }
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, now(), logger),
+      trialLifecycle: () =>
+        trialLifecycle(db, queue, options.trial ?? { delete: false, purgeRegistrations: false }, now(), logger),
     },
     { logger, reporter, pollingIntervalSeconds: 0.5, schedules: false },
   );

@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
-import { PermissionChecker, ScopeResolver } from '../tenancy/access';
+import { PermissionChecker, ScopeResolver, TrialStatus } from '../tenancy/access';
 import { DatabasePermissionChecker } from './database-permission-checker';
 import { DatabaseScopeResolver } from './database-scope-resolver';
+import { DatabaseTrialStatus } from './database-trial-status';
 import { GrantReader } from './grants';
 import { DatabaseMembershipLookup, MembershipLookup } from './membership-lookup';
 import { MembershipWriter } from './membership-writer';
@@ -20,7 +21,8 @@ import { MembershipWriter } from './membership-writer';
     { provide: PermissionChecker, useClass: DatabasePermissionChecker },
     { provide: MembershipLookup, useClass: DatabaseMembershipLookup },
     { provide: ScopeResolver, useClass: DatabaseScopeResolver },
+    { provide: TrialStatus, useClass: DatabaseTrialStatus },
   ],
-  exports: [GrantReader, MembershipWriter, PermissionChecker, MembershipLookup, ScopeResolver],
+  exports: [GrantReader, MembershipWriter, PermissionChecker, MembershipLookup, ScopeResolver, TrialStatus],
 })
 export class AuthorizationModule {}

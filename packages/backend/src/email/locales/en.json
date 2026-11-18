@@ -23,5 +23,21 @@
   "registration_access_request": {
     "subject": "{requester} asks for access to {organisation}",
     "body": "Hello {name},\n\n{requester} ({email}) signed up \"{restaurant}\" in {town} for Guestit Reservations and says it is {organisation}. No new restaurant was created.\n\nIf you know this person, invite them to {organisation} as a colleague. If you do not know them, you can ignore this email.\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_ending": {
+    "subject": "Your Guestit Reservations trial for {organisation} ends on {ends}",
+    "body": "Hello {name},\n\nThe free trial of Guestit Reservations for {organisation} ends on {ends}. After that you keep full access for a 7-day grace period, until {graceends}.\n\nWant to keep working? Contact Guestit to become a customer; nothing changes for you or your guests.\n\nSign in:\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_grace": {
+    "subject": "Your trial for {organisation} has ended: 7 days of grace",
+    "body": "Hello {name},\n\nThe free trial of Guestit Reservations for {organisation} has ended. Until {graceends} you keep full access.\n\nAfter that your restaurant becomes read-only: you can still see everything and download your data, but you cannot make changes, and guests can no longer book online. Existing bookings are kept.\n\nContact Guestit to become a customer.\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_read_only": {
+    "subject": "{organisation} is now read-only in Guestit Reservations",
+    "body": "Hello {name},\n\nThe grace period for {organisation} has ended. Your restaurant is now read-only: you can see everything and download your data (the “Download data” button at the top of the screen), but you cannot make changes, and online booking is closed. Existing bookings are kept and guests can still cancel them.\n\nContact Guestit to become a customer; full access returns at once. If you do not, your data will be deleted later; we will email you before that happens.\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_deletion_notice": {
+    "subject": "The data of {organisation} will be deleted on {deletion}",
+    "body": "Hello {name},\n\nThe trial of {organisation} ended without becoming a customer. In {days} days, on {deletion}, all data of {organisation} is deleted from Guestit Reservations: guests, reservations, tables and settings.\n\nDownload your data before then (the “Download data” button at the top of the screen), or contact Guestit to become a customer.\n\n{link}\n\nGuestit Reservations"
   }
 }

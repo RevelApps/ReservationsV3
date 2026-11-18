@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Put, Query, Res, StreamableFile } from '@nestjs/common';
 import {
   type HqDay,
   HqDayQuery,
@@ -7,10 +7,12 @@ import {
   type SiblingLinks,
   UpdateSiblingLinksRequest,
 } from '@guestit/contracts';
+import type { Response } from 'express';
 import { ZodBody } from '../../common/zod-body';
 import type { AuditActor } from '../audit/audit-writer';
 import { RequirePermission } from '../tenancy/access';
 import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { DataExportService } from './data-export.service';
 import { HqService } from './hq.service';
 
 const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorId: ctx.userId });
@@ -22,7 +24,26 @@ const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorI
  */
 @Controller('orgs/:orgId')
 export class HqController {
-  constructor(@Inject(HqService) private readonly hq: HqService) {}
+  constructor(
+    @Inject(HqService) private readonly hq: HqService,
+    @Inject(DataExportService) private readonly exports: DataExportService,
+  ) {}
+
+  /**
+   * The organisation's data as a ZIP of CSV files (block B28b; DR-83 c):
+   * organisation-wide guest.export with step-up; open in read-only (a GET).
+   */
+  @Get('export')
+  @RequirePermission('guest.export', { stepUp: true })
+  async export(@Ctx() ctx: RequestContext, @Res({ passthrough: true }) response: Response): Promise<StreamableFile> {
+    const { file, filename } = await this.exports.export(ctx);
+    response.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(file, {
+      type: 'application/zip',
+      disposition: `attachment; filename="${filename}"`,
+      length: file.length,
+    });
+  }
 
   @Get('reservations')
   @RequirePermission('reservation.read')

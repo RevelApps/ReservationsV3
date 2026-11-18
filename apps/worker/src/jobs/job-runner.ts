@@ -12,6 +12,8 @@ import {
   guestRetentionFromEnv,
   idempotencyPurgeFromEnv,
   purgeIdempotency,
+  trialLifecycle,
+  trialLifecycleFromEnv,
   type JobHandlers,
   JobRuntime,
   retentionFromEnv,
@@ -37,7 +39,9 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * RETENTION_AUDIT_MONTHS, RETENTION_PLATFORM_AUDIT_MONTHS, and for guests
  * (block B08) RETENTION_GUEST_MONTHS, RETENTION_GUEST_START and
  * RETENTION_GUEST_ANONYMISE (off unless `on`; DR-09, DR-52), and
- * IDEMPOTENCY_PURGE (block B15; off unless `on`: only reports).
+ * IDEMPOTENCY_PURGE (block B15; off unless `on`: only reports), and for the
+ * trial lifecycle (block B28b) TRIAL_DELETION and REGISTRATION_PURGE (off
+ * unless `on`: only report; DR-81 b, DR-09).
  */
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -55,6 +59,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const retention = retentionFromEnv(env);
     const guestRetentionConfig = guestRetentionFromEnv(env);
     const idempotencyPurgeConfig = idempotencyPurgeFromEnv(env);
+    const trialConfig = trialLifecycleFromEnv(env);
     const transport =
       env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
         ? smtpTransport(env.SMTP_URL, env.EMAIL_FROM_ADDRESS || 'no-reply@localhost')
@@ -79,6 +84,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, new Date(), this.logger),
+      trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger),
     };
     this.runtime = new JobRuntime(boss, handlers, {
       logger: this.logger,

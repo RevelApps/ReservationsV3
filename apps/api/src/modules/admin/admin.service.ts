@@ -1,3 +1,4 @@
+import { CONVERTIBLE_TRIAL_STATES } from '@guestit/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   AdminLocation,
@@ -135,8 +136,8 @@ export class AdminService {
 
   /**
    * Converts a trial into a customer (block B28a; decision B5; register DR-11:
-   * manual, no billing): `trial`, `grace` or `read_only` becomes `active` at
-   * once. Version-checked and audited; the route needs `trial.convert` and
+   * manual, no billing): `trial`, `grace`, `read_only` or (block B28b)
+   * `deletion_scheduled` becomes `active` at once. Version-checked and audited; the route needs `trial.convert` and
    * step-up, so only a platform_admin converts.
    */
   async convertTrial(userId: string, organisationId: string, body: ConvertTrialRequest): Promise<AdminOrganisation> {
@@ -153,10 +154,10 @@ export class AdminService {
       if (current.version !== body.version) {
         throw ApiError.conflict('STALE_VERSION', 'The trial was changed by someone else; reload and try again.');
       }
-      if (!['trial', 'grace', 'read_only'].includes(current.state)) {
+      if (!(CONVERTIBLE_TRIAL_STATES as readonly string[]).includes(current.state)) {
         throw ApiError.conflict(
           'TRIAL_NOT_CONVERTIBLE',
-          'Only an organisation in a trial, grace or read-only period can be converted.',
+          'Only an organisation in a trial, grace, read-only or deletion-scheduled period can be converted.',
         );
       }
       await trx

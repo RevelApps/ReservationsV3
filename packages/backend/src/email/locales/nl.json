@@ -23,5 +23,21 @@
   "registration_access_request": {
     "subject": "{requester} vraagt toegang tot {organisation}",
     "body": "Hallo {name},\n\n{requester} ({email}) heeft \"{restaurant}\" in {town} aangemeld bij Guestit Reservations en geeft aan dat het om {organisation} gaat. Er is geen nieuw restaurant aangemaakt.\n\nKen je deze persoon? Nodig hem of haar dan uit als collega bij {organisation}. Ken je deze persoon niet? Dan kun je deze e-mail negeren.\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_ending": {
+    "subject": "Je proefperiode van Guestit Reservations voor {organisation} eindigt op {ends}",
+    "body": "Hallo {name},\n\nDe gratis proefperiode van Guestit Reservations voor {organisation} eindigt op {ends}. Daarna houd je nog 7 dagen volledige toegang, tot {graceends}.\n\nWil je blijven werken? Neem contact op met Guestit om klant te worden; voor jou en je gasten verandert er niets.\n\nInloggen:\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_grace": {
+    "subject": "Je proefperiode voor {organisation} is voorbij: nog 7 dagen",
+    "body": "Hallo {name},\n\nDe gratis proefperiode van Guestit Reservations voor {organisation} is voorbij. Tot {graceends} houd je volledige toegang.\n\nDaarna is je restaurant alleen nog leesbaar: je ziet alles en kunt je gegevens downloaden, maar je kunt niets meer wijzigen en gasten kunnen niet meer online reserveren. Bestaande reserveringen blijven staan.\n\nNeem contact op met Guestit om klant te worden.\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_read_only": {
+    "subject": "{organisation} is nu alleen leesbaar in Guestit Reservations",
+    "body": "Hallo {name},\n\nDe extra week voor {organisation} is voorbij. Je restaurant is nu alleen nog leesbaar: je ziet alles en kunt je gegevens downloaden (de knop ‘Gegevens downloaden’ bovenaan het scherm), maar je kunt niets wijzigen en online reserveren is gesloten. Bestaande reserveringen blijven staan en gasten kunnen ze nog annuleren.\n\nNeem contact op met Guestit om klant te worden; je volledige toegang komt dan direct terug. Word je geen klant, dan worden je gegevens later verwijderd; we sturen je vooraf een e-mail.\n\n{link}\n\nGuestit Reservations"
+  },
+  "trial_deletion_notice": {
+    "subject": "De gegevens van {organisation} worden op {deletion} verwijderd",
+    "body": "Hallo {name},\n\nDe proefperiode van {organisation} is afgelopen zonder dat je klant bent geworden. Over {days} dagen, op {deletion}, worden alle gegevens van {organisation} uit Guestit Reservations verwijderd: gasten, reserveringen, tafels en instellingen.\n\nDownload je gegevens vóór die datum (de knop ‘Gegevens downloaden’ bovenaan het scherm), of neem contact op met Guestit om klant te worden.\n\n{link}\n\nGuestit Reservations"
   }
 }
