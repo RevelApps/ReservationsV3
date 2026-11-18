@@ -229,6 +229,8 @@ import {
 } from '../guests/guest.ts';
 import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
 import { LocationReport, OrganisationReport, ReportQuery } from '../reporting/reports.ts';
+import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
+import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -2920,7 +2922,7 @@ function registerReservationTypes(registry: OpenAPIRegistry): void {
 
 /** Reporting (block B21a; REP-001..004; register DR-88). */
 function registerReporting(registry: OpenAPIRegistry): void {
-  for (const [name, schema] of Object.entries({ LocationReport, OrganisationReport })) {
+  for (const [name, schema] of Object.entries({ LocationReport, OrganisationReport, OptimizerKpis, Predictions })) {
     registry.registerComponent('schemas', name, component(schema));
   }
   const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
@@ -2957,6 +2959,39 @@ function registerReporting(registry: OpenAPIRegistry): void {
     parameters: params('OrgId'),
     request: { query: ReportQuery as never },
     responses: { 200: withRequestId('The report', 'OrganisationReport'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reports/optimizer',
+    operationId: 'getOptimizerKpis',
+    tags: ['reporting'],
+    summary:
+      'Optimizer KPIs over business dates `from`–`to` (report.read; OPT-010, DR-88 c): seat utilization, ' +
+      'fragmentation, turn efficiency, rejected demand, capacity utilization, predicted against measured stay, ' +
+      'acceptance and override rates, capacity unlocked, and the no-show calibration (PRED-005). No RevPASH (DR-02).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The KPIs', 'OptimizerKpis'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/predictions',
+    operationId: 'getPredictions',
+    tags: ['reporting'],
+    summary:
+      'Advisory predictions for one business date (prediction.read; PRED-001..004, DR-21, DR-89): expected stay, ' +
+      'no-show and cancellation probability per live reservation, and expected guests per 30-minute slot. ' +
+      'Historical baselines of the location; without history the configured duration. Never changes a booking.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: PredictionQuery as never },
+    responses: {
+      200: withRequestId('The predictions', 'Predictions'),
+      ...read,
+      403: err('In scope, but without prediction.read (FORBIDDEN)'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
   });
 }
 

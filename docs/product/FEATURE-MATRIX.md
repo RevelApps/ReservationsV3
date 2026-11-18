@@ -64,10 +64,10 @@ build block. A gap in a column is visible work. Feature descriptions:
 | OPT-005..006 | Recommendations panel | `GET /assignments/recommendations`, `POST /apply` | Optimizer | OptimizerDecision | `table.assign` | new | B20 |
 | OPT-007 | Floor map, editor | `POST /assignments/:id/lock\|unlock` | Optimizer | TableAssignment | `table.lock` | new | B20 |
 | OPT-008..009 | Explanation view, reporting | `GET /assignments/:id/explain`, `GET /optimizer/decisions` | Optimizer + Audit | OptimizerDecision | `reservation.read`, `audit.read` | new | B20 |
-| OPT-010 | Reporting | `GET /reports/optimizer` | Reporting | OptimizerDecision | `report.read` | new | B21 |
+| OPT-010 | Reports → Table planner | `GET /reports/optimizer` | Reporting | OptimizerDecision, Prediction, AvailabilityDemand | `report.read` | new | B21b |
 | OPT-011 | Settings → optimization | `PUT /optimizer/config` | Optimizer | OptimizerConfig | `optimizer.configure` | new | B19 |
 | OPT-012 | Tables & zones | `CRUD /table-blocks` | Tables | TableBlock | `settings.modify` | new | B10 |
-| PRED-001..005 | Duration and demand hints in the UI | `GET /predictions/*` | Prediction Service | Prediction | `prediction.read` | new | B21 |
+| PRED-001..005 | Duration and demand hints in the UI (editor, day view, reports; advisory, DR-89) | `GET /predictions?date&kind` | Prediction Service | Prediction | `prediction.read` | new | B21b |
 | CAP-008 | — | server-side | Capacity | Reservation | — | `t_capaciteit` → unit | B12 |
 | TABLE-007..009 | Floor overview, table editor | `CRUD /tables`, `/table-blocks` | Tables | Table, TableBlock | `table.assign`, `settings.modify` | new | B10, B18, B22 |
 | SYS-001..003 | Message log, reservation → Messages (block B22b) | internal; `GET /orgs/:o/locations/:l/notifications` | Notifications, Platform | Notification, ReservationManageToken, JobRun | system; `reservation.read` (log) | new | B01, B02, B07, B22, B26, B36 |

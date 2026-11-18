@@ -1992,6 +1992,59 @@
     "locationsTitle": "Per vestiging",
     "locationsSub": "Het totaal telt de vestigingen op; een gast die meerdere vestigingen bezoekt telt één keer.",
     "total": "Totaal",
-    "revenue": "Omzet per gast, RevPASH en besteding per tafel verschijnen pas zodra kassadata gekoppeld is. Zonder die data rekent Guestit ze niet uit."
+    "revenue": "Omzet per gast, RevPASH en besteding per tafel verschijnen pas zodra kassadata gekoppeld is. Zonder die data rekent Guestit ze niet uit.",
+    "opt": {
+      "title": "Tafelplanner",
+      "sub": "Hoe goed de tafels zijn benut en hoe de voorstellen van de planner zijn ontvangen. Schattingen heten ook zo; geen bedragen in geld.",
+      "seatUtilization": "Stoelbenutting",
+      "seatUtilizationDetail": "{{guests}} gasten op {{seats}} stoelen",
+      "capacity": "Capaciteit benut",
+      "capacityDetail": "geplande stoeluren ÷ beschikbare stoeluren",
+      "fragmentation": "Losse gaten",
+      "hours": "{{value}} u",
+      "fragmentationDetail_one": "per dienst, over {{count}} dienst",
+      "fragmentationDetail_other": "per dienst, over {{count}} diensten",
+      "turnEfficiency": "Doorloopefficiëntie",
+      "turnEfficiencyDetail_one": "gemeten ÷ gepland, {{count}} verblijf",
+      "turnEfficiencyDetail_other": "gemeten ÷ gepland, {{count}} verblijven",
+      "rejected": "Gemiste vraag",
+      "rejectedDetail": "{{count}} van {{of}} online zoekacties vonden een volle dag",
+      "acceptance": "Voorstellen toegepast",
+      "acceptanceDetail": "{{count}} van {{of}} voorgestelde verplaatsingen",
+      "overrides": "Afwijkingen door personeel",
+      "overridesDetail": "{{count}} van {{of}} toewijzingen door personeel",
+      "unlocked": "Stoelen vrijgespeeld",
+      "unlockedDetail_one": "door {{count}} toegepaste verplaatsing",
+      "unlockedDetail_other": "door {{count}} toegepaste verplaatsingen",
+      "durationError": "Afwijking verblijfsvoorspelling",
+      "durationErrorDetail_one": "gemiddeld, over {{count}} verblijf",
+      "durationErrorDetail_other": "gemiddeld, over {{count}} verblijven",
+      "calibrationTitle": "No-showvoorspellingen tegenover de werkelijkheid",
+      "calibrationSub_one": "{{count}} voorspelling gedaan vóór de aankomst",
+      "calibrationSub_other": "{{count}} voorspellingen gedaan vóór de aankomst",
+      "calibrationNone": "Nog geen voorspellingen om te vergelijken.",
+      "col": {
+        "bucket": "Voorspelde kans",
+        "predictions": "Voorspellingen",
+        "predicted": "Gemiddeld voorspeld",
+        "actual": "Werd no-show"
+      },
+      "models": "Modellen: {{versions}}"
+    },
+    "demand": {
+      "title": "Verwachte gasten vandaag",
+      "sub": "Een schatting per half uur uit dezelfde weekdag van de laatste acht weken. Alleen ter informatie; de beschikbaarheid verandert niet.",
+      "none": "Nog te weinig historie voor een schatting.",
+      "slot": "{{time}}: ongeveer {{value}} gasten"
+    }
+  },
+  "predict": {
+    "expected": "Verwacht: {{parts}}",
+    "noShows": "~{{value}} no-shows",
+    "cancellations": "~{{value}} annuleringen",
+    "dayHint": "Een schatting uit de laatste 90 dagen van deze locatie. Er verandert niets: beschikbaarheid en tafels blijven zoals ze zijn.",
+    "stay_one": "Verwachte verblijfsduur {{minutes}} min (uit {{count}} gemeten verblijf; de reservering houdt {{planned}} min)",
+    "stay_other": "Verwachte verblijfsduur {{minutes}} min (uit {{count}} gemeten verblijven; de reservering houdt {{planned}} min)",
+    "stayDefault": "Verwachte verblijfsduur {{minutes}} min: nog te weinig gemeten verblijven, dus de geplande duur"
   }
 }

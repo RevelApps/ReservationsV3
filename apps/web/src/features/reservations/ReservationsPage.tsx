@@ -24,6 +24,7 @@ import {
   wallClock,
 } from './model';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
+import { DayForecast } from '../predictions/PredictionHints';
 import { useReservationTypes } from '../settings/queries';
 import { ReservationList, type RowActions, type TypeInfo } from './ReservationList';
 import { TypeBar } from './TypeBar';
@@ -296,6 +297,7 @@ export function ReservationsPage() {
           <span className="ph-tel" aria-live="polite">
             {t('day.reservations', { count: count.reservations })} · {t('res.guests', { count: count.guests })}
           </span>
+          <DayForecast date={date} />
           {count.unassigned ? (
             <button
               type="button"

@@ -269,6 +269,28 @@ Web: `features/reports/reports.test.tsx`; end to end `e2e/reports.e2e.ts`;
 `E2E_SCREENSHOTS=1` writes `e2e/screens-b21a.e2e.ts` to
 `docs/implementation/screenshots/b21a/`.
 
+**Block B21b — optimizer KPIs and predictions (register DR-88 c, DR-89).**
+Unit (`apps/api/src/modules/predictions/prediction-rules.test.ts`,
+`apps/api/src/modules/reporting/optimizer-kpi-rules.test.ts`): party bands,
+the median with at least 20 stays, the default source, rates and demand
+slots; seat utilization, turn efficiency, fragmentation inside the service
+window, the acceptance and override rates, calibration buckets, null instead
+of 0 % without data. API (`apps/api/test/predictions/`): integration —
+recording in the booking (default only without history, the ids in the
+decision log), a change of party size records again, the baseline median of
+24 stays, the rates, availability and bookings unchanged by predictions
+(acceptance 4), demand slots, the cache refresh, the KPIs (rejected demand,
+turn efficiency, calibration, the decision-log counts, no revenue), `422`;
+security and tenant isolation (permissions, another organisation `404`);
+contract; performance (acceptance 6, in
+`test/reporting/reporting.performance.test.ts` on the same seeded year as the
+B21a report, `test/reporting/year-of-data.ts`, so the suite seeds one year). The performance suite runs its files one at a time (register DR-90:
+`suiteFileParallelism()` in `scripts/vitest-suites.mjs`); its timings are
+meaningless under the load of other files. The block B20 decision test now expects
+the recorded stay prediction. Web: `apps/web/src/features/predictions/predictions.test.tsx`;
+E2E `apps/web/e2e/predictions.e2e.ts`; screenshots
+`docs/implementation/screenshots/b21b/`.
+
 **Block B22a — settings and configuration inheritance (register DR-72,
 DR-73).** API (`apps/api/test/settings/`): integration — an inherited value
 answers its source and HQ's value, a location override wins, reverting

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { classify, isGreen, parseBlockStatuses, suiteRequirements } from '../suite-activation.mjs';
-import { VITEST_SUITES } from '../vitest-suites.mjs';
+import { suiteFileParallelism, VITEST_SUITES } from '../vitest-suites.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const ACTIVATION = JSON.parse(readFileSync(join(ROOT, 'scripts/test-suite-activation.json'), 'utf8'));
@@ -121,4 +121,8 @@ test('runner: without a readable status file an empty suite fails', () => {
   const out = runSuite(suite, {}, join(tmpdir(), 'does-not-exist', 'STATUS.md'));
   assert.equal(out.status, 1, out.stdout + out.stderr);
   assert.match(out.stderr, /status file unreadable/);
+});
+
+test('only the performance suite runs its files one at a time (DR-90)', () => {
+  for (const suite of VITEST_SUITES) assert.equal(suiteFileParallelism(suite), suite !== 'performance', suite);
 });

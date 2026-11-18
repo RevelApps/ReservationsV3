@@ -1598,6 +1598,24 @@ Screens: `apps/web/src/features/reports/` — the Reports page (last 7, 30, 90
 or 365 days: figures, weekdays, arrivals, sources, reservation types, each day
 with its services) and the cross-location report in the HQ area.
 
+*Block B21b as built (register DR-88 c, DR-89):* `apps/api/src/modules/predictions/`
+(`prediction-rules.ts`, pure: baselines, the stay median per service and
+party band, chances, demand; `predictions.service.ts` records in the booking
+transaction with a 10-minute baseline cache) and
+`apps/api/src/modules/reporting/optimizer-kpi-rules.ts` with
+`optimizer-kpis.service.ts` (the decision log and prediction comparisons are
+counted in SQL). Endpoints `GET /…/:l/predictions` and
+`GET /…/:l/reports/optimizer`. Migration `20261201090000_predictions.sql`:
+tables `prediction` (append-only) and `availability_demand`. The decision log
+now carries `predicted_duration_min` and `prediction_ids`; the B21a report
+classifier is memoised and shared (`classifier` in `report-rules.ts`), and the
+block B19 gap rule (`splitGaps`) and shortest stay (`shortestStay`) are exported for
+the KPIs. Screens: the Table planner card and today's expected guests on the
+Reports page, expected no-shows and cancellations in the day view, the
+predicted stay in the reservation editor — advisory, with `prediction.read`.
+Acceptance 6 measured: predictions p95 about 120 ms (budget 200 ms), a year
+of KPIs about 780 ms (budget 1 s), the B21a report about 360 ms.
+
 **Definition of Done.** The common Definition of Done.
 
 ## B30 — Reservation attachments (FEAT-005)

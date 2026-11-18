@@ -123,6 +123,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/phases/{phaseId}',
       '/orgs/{orgId}/locations/{locationId}/pos-connections',
       '/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}',
+      '/orgs/{orgId}/locations/{locationId}/predictions',
+      '/orgs/{orgId}/locations/{locationId}/reports/optimizer',
       '/orgs/{orgId}/locations/{locationId}/reports/reservation-types',
       '/orgs/{orgId}/locations/{locationId}/reports/summary',
       '/orgs/{orgId}/locations/{locationId}/reservation-types',

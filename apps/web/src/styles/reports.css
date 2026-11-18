@@ -48,6 +48,14 @@
   font-size: 16px;
   margin: 0;
 }
+/* Block B21b: a sub-heading inside a report card (the no-show calibration). */
+.reportcard h3 {
+  font-size: 14px;
+  margin: 18px 0 0;
+}
+.reportcard .reportgrid {
+  margin-top: 10px;
+}
 .bars {
   display: flex;
   align-items: flex-end;

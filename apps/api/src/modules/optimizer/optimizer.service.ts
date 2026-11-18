@@ -36,7 +36,14 @@ import { CapacityService, type LockKey, lockKeys } from '../capacity/capacity.se
 import { type Seat, seatsOf, validateSeat, type World } from '../constraints/constraint-engine';
 import { type LoadedWorld, loadWorld } from '../constraints/constraints.service';
 import { loadReservation, loadReservations, type Reservation } from '../reservations/reservation-records';
-import { type DayService, serviceAt, serviceKey, servicesOfDay, stayFor, wallClock } from '../services/service-rules';
+import {
+  type DayService,
+  serviceAt,
+  serviceKey,
+  servicesOfDay,
+  shortestStay,
+  wallClock,
+} from '../services/service-rules';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { analyse } from './explanation';
@@ -115,7 +122,7 @@ export class OptimizerService extends ScopedRepository {
     const input = {
       world: snapshot.world,
       service: { from: snapshot.from, to: snapshot.to },
-      shortestStayMinutes: shortestStay(snapshot),
+      shortestStayMinutes: shortestStayOf(snapshot),
       weights: snapshot.config.weights,
       overBudget: () => performance.now() > deadline,
     };
@@ -1013,15 +1020,10 @@ function arranged(snapshot: ServiceSnapshot, current: Map<string, Reservation>, 
 }
 
 /** The shortest stay a new booking at this service would get: shorter free gaps are fragmentation. */
-function shortestStay(snapshot: ServiceSnapshot): number {
-  const { stay, world } = { stay: snapshot.loaded.stay, world: snapshot.world };
+function shortestStayOf(snapshot: ServiceSnapshot): number {
   const start = wallClock(snapshot.day.serviceDay, snapshot.day.from);
-  const largest = Math.max(2, ...world.tables.map((table) => table.seats));
-  let shortest = Number.POSITIVE_INFINITY;
-  for (let party = 1; party <= largest; party++) {
-    shortest = Math.min(shortest, stayFor(stay, party, start.date, start.time));
-  }
-  return shortest;
+  const largest = Math.max(2, ...snapshot.world.tables.map((table) => table.seats));
+  return shortestStay(snapshot.loaded.stay, largest, start.date, start.time);
 }
 
 function dayOf(loaded: LoadedWorld, body: PlanRequest): DayService {

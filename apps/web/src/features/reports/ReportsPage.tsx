@@ -7,7 +7,9 @@ import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate } from '../../lib/i18n';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
+import { usePredictions } from '../predictions/queries';
 import { FigureTiles } from './FigureTiles';
+import { DemandCard, OptimizerCard } from './OptimizerCard';
 import { number, PERIODS, type Period, percent } from './format';
 
 /** The reservation-type counts of block B29 cover at most 90 days. */
@@ -40,6 +42,12 @@ export function ReportsPage() {
     queryFn: () => api.reservationTypeCounts(scope, from, to),
     enabled: days <= TYPE_REPORT_DAYS,
   });
+  // Block B21b: the table planner's figures (OPT-010) and today's expected demand (PRED-002, advisory).
+  const optimizer = useQuery({
+    queryKey: ['reports', scope.locationId, 'optimizer', from, to],
+    queryFn: () => api.optimizerKpis(scope, from, to),
+  });
+  const predictions = usePredictions(to);
 
   return (
     <div className="resscreen">
@@ -84,6 +92,8 @@ export function ReportsPage() {
             <TypesCard days={days} counts={types.data} pending={types.isPending && days <= TYPE_REPORT_DAYS} />
           </div>
           <DaysCard report={report.data} locale={locale} />
+          {optimizer.data ? <OptimizerCard kpis={optimizer.data} locale={locale} /> : null}
+          {predictions.data ? <DemandCard predictions={predictions.data} locale={locale} /> : null}
           <div className="secguide" role="note">
             {t('reports.revenue')}
           </div>

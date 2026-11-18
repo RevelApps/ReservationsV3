@@ -714,6 +714,22 @@ block B21; the time budget is fixed by PERFORMANCE-BUDGETS).
 (`duration|demand|no_show|cancellation`), `subject_type`, `subject_id`,
 `horizon`, `value`, `interval_low`, `interval_high`, `model_version`,
 `source` (`model|baseline`), `created_at`. Advisory; never a hard block.
+*Block B21b as built (register DR-89):* table `prediction` has
+`subject_type` (`reservation`), `subject_id`, `party_size`, `start_at`,
+`horizon_minutes` (minutes from recording to the arrival) instead of
+`horizon`, `value` numeric(10,4), `interval_low`/`interval_high` (null in
+`baseline-1`), `samples`, `model_version`, and `source` gains `default` (no
+history: the planned length). Indexes on (`subject_id`, `kind`, `created_at`)
+and (`location_id`, `start_at`); row-level security on organisation and
+location; append-only (UPDATE and DELETE revoked). Without history no
+no-show or cancellation row is recorded.
+
+**AvailabilityDemand** (block B21b; OPT-010 rejected demand; DR-89
+interpretation 5) — table `availability_demand`: `organisation_id`,
+`location_id`, `business_date`, `party_size`, `requests`, `rejected`
+(≤ `requests`), `updated_at`; primary key (`location_id`, `business_date`,
+`party_size`). Counted from the public day availability; row-level security;
+no DELETE.
 
 `Table` gains `attributes` (the fixed catalogue `window`, `wheelchair`,
 `quiet`; built in block B10 as `floor_table.attributes`, register DR-56) —

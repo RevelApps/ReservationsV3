@@ -1,6 +1,12 @@
 import type { DayReport, Occupancy, Rate, ReportFigures, ServiceReport } from '@guestit/contracts';
 import { addDays, daysBetween, weekdayOf } from '@guestit/backend';
-import { type DateException, serviceAt, servicesOfDay, type WeekService } from '../services/service-rules';
+import {
+  type Classification,
+  type DateException,
+  serviceAt,
+  servicesOfDay,
+  type WeekService,
+} from '../services/service-rules';
 
 /**
  * Report definitions (block B21a; REP-001..004; register DR-88 b) — the
@@ -154,6 +160,7 @@ export function computeLocation(
   to: string,
   now: Date,
 ): LocationComputation {
+  const classify = classifier(setup);
   const acc = emptyAccumulator();
   const weekday = [0, 0, 0, 0, 0, 0, 0];
   const slots = new Map<number, number>();
@@ -246,8 +253,8 @@ export function computeLocation(
     if (!day) continue;
     day.report.expectedGuests += row.partySize;
     day.planned += seatHours(row);
-    const hit = serviceAt(row.localDate, row.localTime, setup.services, setup.exceptions);
-    const cell = hit && hit.businessDate === row.businessDate ? day.services.get(hit.day.service.id) : undefined;
+    const hit = classify(row);
+    const cell = hit ? day.services.get(hit.day.service.id) : undefined;
     if (!cell) continue;
     cell.report.reservations += 1;
     cell.report.guests += row.partySize;
@@ -285,5 +292,27 @@ export function computeLocation(
     sources: [...sources.entries()]
       .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))
       .map(([source, reservations]) => ({ source, reservations })),
+  };
+}
+
+/**
+ * The service of a reservation: its arrival classified on its own business
+ * date, null outside every service (DR-88 interpretation 4). Memoised per
+ * date and time — a year has about 3,650 distinct arrivals for 54,750
+ * reservations (block B21b; also used by predictions and the KPIs).
+ */
+export function classifier(
+  setup: Pick<LocationSetup, 'services' | 'exceptions'>,
+): (row: { businessDate: string; localDate: string; localTime: string }) => Classification | null {
+  const memo = new Map<string, Classification | null>();
+  return (row) => {
+    const key = `${row.businessDate}|${row.localDate}|${row.localTime}`;
+    let hit = memo.get(key);
+    if (hit === undefined) {
+      const found = serviceAt(row.localDate, row.localTime, setup.services, setup.exceptions);
+      hit = found && found.businessDate === row.businessDate ? found : null;
+      memo.set(key, hit);
+    }
+    return hit;
   };
 }

@@ -50,6 +50,7 @@ import {
   visitMoments,
   visitTransition,
 } from './reservation-transitions';
+import { PredictionService, type RecordInput } from '../predictions/predictions.service';
 
 export interface CreateReservationInput extends CapacityRequest {
   /** Default `confirmed`; an online party above the online maximum always becomes a request (RES-014). */
@@ -182,6 +183,7 @@ export class ReservationsService extends ScopedRepository {
     @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
     @Inject(GuestLinker) private readonly guests: GuestLinker,
     @Inject(NotificationPlanner) private readonly notifications: NotificationPlanner,
+    @Inject(PredictionService) private readonly predictions: PredictionService,
   ) {
     super(database);
   }
@@ -337,6 +339,8 @@ export class ReservationsService extends ScopedRepository {
 
   async create(scope: TenantContext, input: CreateReservationInput, actor: AuditActor): Promise<CreatedReservation> {
     await this.authoriseCreate(scope, input, actor);
+    // Advisory baselines read before the capacity lock is taken (block B21b); never fails the booking.
+    await this.predictions.warm(scope);
     try {
       return await this.inScope(scope, (trx) => this.createIn(trx, scope, input, actor));
     } catch (error) {
@@ -469,6 +473,8 @@ export class ReservationsService extends ScopedRepository {
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    // The advisory stay, no-show and cancellation prediction, before the table so the decision log has it (B21b).
+    await this.predictions.record(trx, scope, predictionInput(row.id, checked, input.date, input.time), now);
     if (checked.seat) {
       await this.seat(
         trx,
@@ -540,9 +546,11 @@ export class ReservationsService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const touchesCapacity = capacityFieldsChange(current, patch) || seatChanges;
       let checked: Checked | null = null;
+      let arrival = { date: '', time: '' };
       if (touchesCapacity) {
         if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
         const request = this.requestFor(current, patch);
+        arrival = { date: request.date, time: request.time };
         const settings = await loadReservationSettings(trx, location);
         const groupRequest =
           current.bookingStatus === 'request' &&
@@ -627,6 +635,8 @@ export class ReservationsService extends ScopedRepository {
         .where('id', '=', id)
         .execute();
       if (checked) {
+        // A new party size or arrival gets a new advisory prediction (block B21b); otherwise none is recorded.
+        await this.predictions.record(trx, scope, predictionInput(id, checked, arrival.date, arrival.time), now);
         // The table moves only through the assignment service, in this transaction (acceptance 4).
         await this.assignments.release(trx, withLocation(scope), id, now);
         if (checked.seat) await this.seat(trx, scope, id, checked, actor, 'manual', patch.override);
@@ -1247,4 +1257,17 @@ function assignmentLocked(): ApiError {
     'ASSIGNMENT_LOCKED',
     'The table is locked; unlock it before changing the table or the stay.',
   );
+}
+
+/** What the prediction is made for: the checked party, arrival and duration (block B21b). */
+function predictionInput(reservationId: string, checked: Checked, date: string, time: string): RecordInput {
+  return {
+    reservationId,
+    partySize: checked.candidate.partySize,
+    startAt: checked.candidate.startsAt,
+    plannedMinutes: checked.candidate.durationMinutes,
+    businessDate: checked.businessDate,
+    date,
+    time,
+  };
 }

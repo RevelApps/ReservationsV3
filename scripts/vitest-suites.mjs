@@ -46,3 +46,12 @@ export function fileInSuite(name, suite) {
   const tagged = SUFFIXED.find((s) => name.endsWith(`.${s}.test.ts`) || name.endsWith(`.${s}.test.tsx`));
   return suite === 'unit' ? !tagged : tagged === suite;
 }
+
+/**
+ * Whether the suite's test files may run in parallel. The performance suite
+ * runs one file at a time: its budgets are timings, which mean nothing while
+ * other files seed and query the same machine (block B21b; register DR-90).
+ */
+export function suiteFileParallelism(suite = currentSuite()) {
+  return suite !== 'performance';
+}

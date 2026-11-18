@@ -1,8 +1,9 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { type LocationReport, type OrganisationReport, ReportQuery } from '@guestit/contracts';
+import { type LocationReport, type OptimizerKpis, type OrganisationReport, ReportQuery } from '@guestit/contracts';
 import { ZodBody } from '../../common/zod-body';
 import { RequirePermission } from '../tenancy/access';
 import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { OptimizerKpiService } from './optimizer-kpis.service';
 import { ReportingService } from './reporting.service';
 
 /**
@@ -14,12 +15,22 @@ import { ReportingService } from './reporting.service';
  */
 @Controller('orgs/:orgId')
 export class ReportingController {
-  constructor(@Inject(ReportingService) private readonly reports: ReportingService) {}
+  constructor(
+    @Inject(ReportingService) private readonly reports: ReportingService,
+    @Inject(OptimizerKpiService) private readonly kpis: OptimizerKpiService,
+  ) {}
 
   @Get('locations/:locationId/reports/summary')
   @RequirePermission('report.read')
   location(@Ctx() ctx: RequestContext, @Query(new ZodBody(ReportQuery)) query: ReportQuery): Promise<LocationReport> {
     return this.reports.location(ctx.scope, query);
+  }
+
+  /** Optimizer KPIs and the prediction calibration of the location (block B21b; OPT-010, PRED-005). */
+  @Get('locations/:locationId/reports/optimizer')
+  @RequirePermission('report.read')
+  optimizer(@Ctx() ctx: RequestContext, @Query(new ZodBody(ReportQuery)) query: ReportQuery): Promise<OptimizerKpis> {
+    return this.kpis.location(ctx.scope, query);
   }
 
   @Get('reports/summary')

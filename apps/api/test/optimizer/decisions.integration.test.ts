@@ -80,9 +80,12 @@ describe('every table write leaves a decision (DR-86 b; acceptance 3, 4)', () =>
       mode: 'advice',
       staffOverride: false,
       planId: null,
-      predictedDurationMinutes: null,
+      // Block B21b (register DR-89 a): the stay prediction recorded with the booking — without history the
+      // planned 90 minutes (source default) — and the ids of the predictions recorded with it.
+      predictedDurationMinutes: 90,
       outcome: { actualSeatId: null, finalStatus: null },
     });
+    expect(decision!.predictionIds).toHaveLength(1);
     const byLabel = new Map(decision!.candidates.map((candidate) => [candidate.seat.label, candidate]));
     expect(byLabel.get('K1')).toMatchObject({ status: 'chosen', rank: 1 });
     expect(byLabel.get('K2')).toMatchObject({ status: 'feasible', rank: 2, reasons: [] });

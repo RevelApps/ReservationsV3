@@ -4,6 +4,7 @@ import { sql, type Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import type { DecisionAnalysis } from '../optimizer/explanation';
+import { latestPredictions } from '../predictions/prediction-records';
 
 export interface AssignmentSeat {
   kind: 'table' | 'combination';
@@ -195,6 +196,8 @@ export class AssignmentService {
       .where('id', '=', input.reservationId)
       .executeTakeFirstOrThrow();
     const firstChoice = decision.analysis.firstChoice;
+    // The stay predicted for this reservation when it was booked or last changed (block B21b; DR-89).
+    const predicted = await latestPredictions(trx, scope.locationId, input.reservationId);
     await trx
       .insertInto('optimizer_decision')
       .values({
@@ -213,6 +216,8 @@ export class AssignmentService {
         candidates_json: JSON.stringify(decision.analysis.candidates),
         constraints_json: JSON.stringify(decision.analysis.constraints),
         scores_json: JSON.stringify({ weights: decision.weights, chosen: decision.analysis.chosenScore }),
+        predicted_duration_min: predicted.durationMinutes,
+        prediction_ids: predicted.ids,
         staff_override: input.origin === 'staff' && firstChoice !== null && firstChoice !== input.seat.id,
         override_reason: decision.overrideReason ?? null,
         actor_type: decision.actorType,

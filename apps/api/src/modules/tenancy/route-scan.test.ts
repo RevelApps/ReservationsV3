@@ -95,6 +95,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/optimizer/decisions',
       'GET /orgs/:orgId/locations/:locationId/phases',
       'GET /orgs/:orgId/locations/:locationId/pos-connections',
+      'GET /orgs/:orgId/locations/:locationId/predictions',
+      'GET /orgs/:orgId/locations/:locationId/reports/optimizer',
       'GET /orgs/:orgId/locations/:locationId/reports/reservation-types',
       'GET /orgs/:orgId/locations/:locationId/reports/summary',
       'GET /orgs/:orgId/locations/:locationId/reservation-types',

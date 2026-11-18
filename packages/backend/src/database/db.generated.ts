@@ -67,6 +67,16 @@ export interface AuthAttempt {
   user_id: string | null;
 }
 
+export interface AvailabilityDemand {
+  business_date: Timestamp;
+  location_id: string;
+  organisation_id: string;
+  party_size: number;
+  rejected: Generated<number>;
+  requests: Generated<number>;
+  updated_at: Timestamp;
+}
+
 export interface CapacityHold {
   business_date: Timestamp;
   channel: string;
@@ -628,6 +638,25 @@ export interface PosConnection {
   version: Generated<number>;
 }
 
+export interface Prediction {
+  created_at: Timestamp;
+  horizon_minutes: number;
+  id: Generated<string>;
+  interval_high: Numeric | null;
+  interval_low: Numeric | null;
+  kind: string;
+  location_id: string;
+  model_version: string;
+  organisation_id: string;
+  party_size: number;
+  samples: Generated<number>;
+  source: string;
+  start_at: Timestamp;
+  subject_id: string;
+  subject_type: Generated<string>;
+  value: Numeric;
+}
+
 export interface PublicRequest {
   id: Generated<string>;
   ip: string | null;
@@ -1116,6 +1145,7 @@ export interface DB {
   arrival_window: ArrivalWindow;
   audit_event: AuditEvent;
   auth_attempt: AuthAttempt;
+  availability_demand: AvailabilityDemand;
   capacity_hold: CapacityHold;
   capacity_lock: CapacityLock;
   combination_table: CombinationTable;
@@ -1149,6 +1179,7 @@ export interface DB {
   platform_audit_event: PlatformAuditEvent;
   platform_membership: PlatformMembership;
   pos_connection: PosConnection;
+  prediction: Prediction;
   public_request: PublicRequest;
   registration: Registration;
   reservation: Reservation;

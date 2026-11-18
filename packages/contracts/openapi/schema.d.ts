@@ -1945,6 +1945,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/reports/optimizer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Optimizer KPIs over business dates `from`–`to` (report.read; OPT-010, DR-88 c): seat utilization, fragmentation, turn efficiency, rejected demand, capacity utilization, predicted against measured stay, acceptance and override rates, capacity unlocked, and the no-show calibration (PRED-005). No RevPASH (DR-02). */
+        get: operations["getOptimizerKpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/predictions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Advisory predictions for one business date (prediction.read; PRED-001..004, DR-21, DR-89): expected stay, no-show and cancellation probability per live reservation, and expected guests per 30-minute slot. Historical baselines of the location; without history the configured duration. Never changes a booking. */
+        get: operations["getPredictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/organisations": {
         parameters: {
             query?: never;
@@ -6204,6 +6238,131 @@ export interface components {
                     rate: number | null;
                 };
                 withoutTable: number;
+            };
+        };
+        OptimizerKpis: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            seatUtilization: {
+                guests: number;
+                seats: number;
+                rate: number | null;
+                stays: number;
+            };
+            fragmentation: {
+                hours: number;
+                services: number;
+                perService: number | null;
+            };
+            turnEfficiency: {
+                measuredMinutes: number;
+                plannedMinutes: number;
+                ratio: number | null;
+                stays: number;
+            };
+            rejectedDemand: {
+                count: number;
+                of: number;
+                rate: number | null;
+            };
+            capacityUtilization: {
+                plannedSeatHours: number;
+                availableSeatHours: number;
+                rate: number | null;
+            };
+            durationError: {
+                meanAbsoluteMinutes: number | null;
+                stays: number;
+            };
+            acceptance: {
+                count: number;
+                of: number;
+                rate: number | null;
+            };
+            overrides: {
+                count: number;
+                of: number;
+                rate: number | null;
+            };
+            capacityUnlocked: {
+                seats: number;
+                moves: number;
+            };
+            noShowCalibration: {
+                predictions: number;
+                buckets: {
+                    from: number;
+                    to: number;
+                    predictions: number;
+                    predicted: number | null;
+                    actual: number | null;
+                }[];
+            };
+            modelVersions: string[];
+        };
+        Predictions: {
+            /** Format: uuid */
+            locationId: string;
+            /** Format: date */
+            date: string;
+            modelVersion: string;
+            reservations: {
+                /** Format: uuid */
+                reservationId: string;
+                partySize: number;
+                duration: {
+                    minutes: number;
+                    /** @enum {string} */
+                    source: "model" | "baseline" | "default";
+                    samples: number;
+                    plannedMinutes: number;
+                };
+                noShow: {
+                    probability: number | null;
+                    /** @enum {string} */
+                    source: "model" | "baseline" | "default";
+                };
+                cancellation: {
+                    probability: number | null;
+                    /** @enum {string} */
+                    source: "model" | "baseline" | "default";
+                };
+            }[];
+            demand: {
+                time: string;
+                guests: number;
+            }[];
+            expected: {
+                reservations: number;
+                noShows: number | null;
+                cancellations: number | null;
+            };
+            baseline: {
+                /** Format: date */
+                historyFrom: string;
+                /** Format: date */
+                historyTo: string;
+                noShow: {
+                    rate: number | null;
+                    settled: number;
+                };
+                cancellation: {
+                    rate: number | null;
+                    booked: number;
+                };
+                durations: {
+                    /** Format: uuid */
+                    serviceId: string;
+                    name: string;
+                    /** @enum {string} */
+                    band: "1-2" | "3-4" | "5-6" | "7+";
+                    minutes: number;
+                    samples: number;
+                }[];
             };
         };
         AdminTrial: {
@@ -18005,6 +18164,140 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED: from after to, or more than 366 days */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getOptimizerKpis: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The KPIs */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptimizerKpis"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPredictions: {
+        parameters: {
+            query: {
+                date: string;
+                kind?: "duration" | "demand" | "no_show" | "cancellation";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The predictions */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Predictions"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without prediction.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
