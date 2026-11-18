@@ -2021,6 +2021,70 @@
               "null"
             ]
           },
+          "invoiceDetails": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "attn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kvkNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "address",
+                  "email",
+                  "attn",
+                  "vatNumber",
+                  "kvkNumber",
+                  "description"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -2152,6 +2216,7 @@
           "organisationId",
           "language",
           "notes",
+          "invoiceDetails",
           "status",
           "mergedIntoId",
           "consent",
@@ -2522,6 +2587,70 @@
                   "null"
                 ]
               },
+              "invoiceDetails": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "attn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "vatNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "kvkNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "email",
+                      "attn",
+                      "vatNumber",
+                      "kvkNumber",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -2653,6 +2782,7 @@
               "organisationId",
               "language",
               "notes",
+              "invoiceDetails",
               "status",
               "mergedIntoId",
               "consent",
@@ -2751,6 +2881,70 @@
                   "null"
                 ]
               },
+              "invoiceDetails": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "attn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "vatNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "kvkNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "email",
+                      "attn",
+                      "vatNumber",
+                      "kvkNumber",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -2882,6 +3076,7 @@
               "organisationId",
               "language",
               "notes",
+              "invoiceDetails",
               "status",
               "mergedIntoId",
               "consent",
@@ -2956,6 +3151,70 @@
                   "null"
                 ]
               },
+              "invoiceDetails": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "attn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "vatNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "kvkNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "email",
+                      "attn",
+                      "vatNumber",
+                      "kvkNumber",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -3087,6 +3346,7 @@
               "organisationId",
               "language",
               "notes",
+              "invoiceDetails",
               "status",
               "mergedIntoId",
               "consent",
@@ -3176,6 +3436,70 @@
                   "null"
                 ]
               },
+              "invoiceDetails": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "attn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "vatNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "kvkNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "email",
+                      "attn",
+                      "vatNumber",
+                      "kvkNumber",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -3307,6 +3631,7 @@
               "organisationId",
               "language",
               "notes",
+              "invoiceDetails",
               "status",
               "mergedIntoId",
               "consent",
@@ -3381,6 +3706,70 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "invoiceDetails": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "attn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kvkNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "address",
+                        "email",
+                        "attn",
+                        "vatNumber",
+                        "kvkNumber",
+                        "description"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "status": {
@@ -3514,6 +3903,7 @@
                 "organisationId",
                 "language",
                 "notes",
+                "invoiceDetails",
                 "status",
                 "mergedIntoId",
                 "consent",
@@ -3577,6 +3967,271 @@
           "guest",
           "mergedProfiles",
           "consentHistory"
+        ],
+        "additionalProperties": false
+      },
+      "InvoiceDetails": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vatNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kvkNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "email",
+          "attn",
+          "vatNumber",
+          "kvkNumber",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "InvoiceDetailsInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": ""
+                  },
+                  {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vatNumber": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kvkNumber": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "GuestInvoiceDetailsRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "invoiceDetails": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "address": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 254,
+                            "format": "email",
+                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "attn": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "vatNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kvkNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "invoiceDetails"
         ],
         "additionalProperties": false
       },
@@ -8506,6 +9161,78 @@
               }
             ]
           },
+          "invoiceDetails": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "attn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "vatNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kvkNumber": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "address",
+                  "email",
+                  "attn",
+                  "vatNumber",
+                  "kvkNumber",
+                  "description"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasInvoiceDetails": {
+            "type": "boolean"
+          },
+          "attachmentCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "version": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -8569,6 +9296,9 @@
           "deposit",
           "noShowAt",
           "noShowFee",
+          "invoiceDetails",
+          "hasInvoiceDetails",
+          "attachmentCount",
           "version",
           "createdAt",
           "updatedAt",
@@ -8959,6 +9689,78 @@
                     }
                   ]
                 },
+                "invoiceDetails": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "attn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kvkNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "address",
+                        "email",
+                        "attn",
+                        "vatNumber",
+                        "kvkNumber",
+                        "description"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hasInvoiceDetails": {
+                  "type": "boolean"
+                },
+                "attachmentCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
                 "version": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -9022,6 +9824,9 @@
                 "deposit",
                 "noShowAt",
                 "noShowFee",
+                "invoiceDetails",
+                "hasInvoiceDetails",
+                "attachmentCount",
                 "version",
                 "createdAt",
                 "updatedAt",
@@ -9417,6 +10222,78 @@
                   }
                 ]
               },
+              "invoiceDetails": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "attn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "vatNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "kvkNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "email",
+                      "attn",
+                      "vatNumber",
+                      "kvkNumber",
+                      "description"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hasInvoiceDetails": {
+                "type": "boolean"
+              },
+              "attachmentCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
               "version": {
                 "type": "integer",
                 "minimum": -9007199254740991,
@@ -9480,6 +10357,9 @@
               "deposit",
               "noShowAt",
               "noShowFee",
+              "invoiceDetails",
+              "hasInvoiceDetails",
+              "attachmentCount",
               "version",
               "createdAt",
               "updatedAt",
@@ -9848,6 +10728,106 @@
               "reason"
             ],
             "additionalProperties": false
+          },
+          "invoiceDetails": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "address": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 254,
+                            "format": "email",
+                            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "attn": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "vatNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "kvkNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -10174,6 +11154,106 @@
                   "reason"
                 ],
                 "additionalProperties": false
+              },
+              "invoiceDetails": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "address": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "email": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "const": ""
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 254,
+                                "format": "email",
+                                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "attn": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "vatNumber": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "kvkNumber": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "description": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 1000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "additionalProperties": false
@@ -12067,6 +13147,78 @@
                       }
                     ]
                   },
+                  "invoiceDetails": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "email": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "attn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "vatNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "kvkNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "description": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "address",
+                          "email",
+                          "attn",
+                          "vatNumber",
+                          "kvkNumber",
+                          "description"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hasInvoiceDetails": {
+                    "type": "boolean"
+                  },
+                  "attachmentCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
                   "version": {
                     "type": "integer",
                     "minimum": -9007199254740991,
@@ -12130,6 +13282,9 @@
                   "deposit",
                   "noShowAt",
                   "noShowFee",
+                  "invoiceDetails",
+                  "hasInvoiceDetails",
+                  "attachmentCount",
                   "version",
                   "createdAt",
                   "updatedAt",
@@ -14569,6 +15724,78 @@
                     }
                   ]
                 },
+                "invoiceDetails": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "email": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "attn": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "vatNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "kvkNumber": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "address",
+                        "email",
+                        "attn",
+                        "vatNumber",
+                        "kvkNumber",
+                        "description"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "hasInvoiceDetails": {
+                  "type": "boolean"
+                },
+                "attachmentCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
                 "version": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -14632,6 +15859,9 @@
                 "deposit",
                 "noShowAt",
                 "noShowFee",
+                "invoiceDetails",
+                "hasInvoiceDetails",
+                "attachmentCount",
                 "version",
                 "createdAt",
                 "updatedAt",
@@ -19630,6 +20860,17 @@
                           "null"
                         ]
                       },
+                      "hasRemark": {
+                        "type": "boolean"
+                      },
+                      "attachmentCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "hasInvoiceDetails": {
+                        "type": "boolean"
+                      },
                       "bookingStatus": {
                         "type": "string",
                         "enum": [
@@ -19662,6 +20903,9 @@
                       "startAt",
                       "partySize",
                       "guestName",
+                      "hasRemark",
+                      "attachmentCount",
+                      "hasInvoiceDetails",
                       "bookingStatus",
                       "visitStatus",
                       "seat"
@@ -27414,6 +28658,151 @@
         }
       }
     },
+    "/orgs/{orgId}/guests/{guestId}/invoice-details": {
+      "put": {
+        "operationId": "saveGuestInvoiceDetails",
+        "tags": [
+          "guests"
+        ],
+        "summary": "Save to guest profile (block B31; FEAT-006 P4; register DR-93; permission guest.modify; version required): the seven invoice fields on the guest, one copy for the whole organisation, offered as a one-tap fill on this guest’s later reservations; null or a set without any value removes them. Audited as guest.invoice_details_changed with field names only.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/GuestId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestInvoiceDetailsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; the guest",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Guest"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (without the permission) or CSRF_INVALID",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organisation or guest outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION or GUEST_NOT_LIVE (merged or anonymised)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED, with details (for example phone: invalid_phone)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/orgs/{orgId}/guests/{guestId}/consent-events": {
       "post": {
         "operationId": "recordGuestConsent",
@@ -32225,7 +33614,7 @@
         "tags": [
           "reservations"
         ],
-        "summary": "The reservations of one business date (reservation.read), by arrival; filter on booking status, zone, contact (name, email or phone) and unassigned (active bookings without a table).",
+        "summary": "The reservations of one business date (reservation.read), by arrival; filter on booking status, zone, contact (name, email or phone) and unassigned (active bookings without a table). Block B31: q also matches the invoice name and description, and invoice=true|false keeps only reservations with or without invoice details; each reservation carries its invoice details, hasInvoiceDetails and attachmentCount.",
         "security": [
           {
             "session": []
@@ -32336,6 +33725,18 @@
             },
             "required": false,
             "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "required": false,
+            "name": "invoice",
             "in": "query"
           }
         ],

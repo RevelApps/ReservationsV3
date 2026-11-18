@@ -138,6 +138,28 @@ afterAll(async () => {
 });
 
 describe('the confirmation (acceptance 5)', () => {
+  it('never carries invoice details (block B31; FEAT-006 acceptance 8)', async () => {
+    const to = address();
+    const invoiceDetails = {
+      name: 'Panningenevents',
+      address: 'Kerkstraat 1, 5981 AA Panningen',
+      email: 'facturen@panningen.example',
+      attn: 'Mevrouw Haton',
+      vatNumber: 'NL123456789B01',
+      kvkNumber: '12345678',
+      description: 'Kerstborrel Haton',
+    };
+    await book({ guest: { name: 'Jan Factuur', email: to }, language: 'nl', invoiceDetails, time: '20:00' });
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    for (const value of Object.values(invoiceDetails)) {
+      expect(mail!.subject + mail!.text + mail!.html).not.toContain(value);
+    }
+  });
+
   it('is queued in the transaction of the booking and sent in the guest’s language with its own manage link', async () => {
     const to = address();
     const booked = await book({ guest: { name: 'Jane Doe', email: to }, language: 'en' });

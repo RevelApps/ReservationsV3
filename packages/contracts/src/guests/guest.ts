@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { InvoiceDetails } from '../reservations/invoice-details.ts';
 
 /**
  * Guests (block B08; GUEST-001..004, HQ-005; docs/database/DATA-MODEL.md
@@ -11,6 +12,7 @@ import { z } from 'zod';
  *   GET  /orgs/{orgId}/guests/{guestId}                    guest.read
  *   POST /orgs/{orgId}/guests                              guest.modify
  *   PUT  /orgs/{orgId}/guests/{guestId}                    guest.modify (with version)
+ *   PUT  /orgs/{orgId}/guests/{guestId}/invoice-details    guest.modify (with version; block B31)
  *   POST /orgs/{orgId}/guests/{guestId}/consent-events     guest.modify (append-only)
  *   POST /orgs/{orgId}/guests/{guestId}/merge              guest.merge (reason required)
  *   POST /orgs/{orgId}/guest-merges/{mergeId}/undo         guest.merge (reason required)
@@ -103,6 +105,12 @@ export const Guest = GuestSummary.extend({
   organisationId: z.uuid(),
   language: GuestLanguage.nullable(),
   notes: z.string().nullable(),
+  /**
+   * Block B31 (FEAT-006 P4; DR-93): invoice details saved on the profile for a
+   * one-tap fill on this guest's later reservations; changed only through
+   * PUT /guests/{guestId}/invoice-details.
+   */
+  invoiceDetails: InvoiceDetails.nullable(),
   status: GuestStatus,
   mergedIntoId: z.uuid().nullable(),
   consent: z.array(ConsentState),

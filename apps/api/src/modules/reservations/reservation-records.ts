@@ -2,7 +2,7 @@ import { resolveLocal, toLocal, type Occurrence } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
-import type { TableAttribute } from '@guestit/contracts';
+import type { InvoiceDetails, TableAttribute } from '@guestit/contracts';
 import { BUILT_IN_DEFAULTS, resolve } from '../settings/settings-records';
 import type { BookingStatus, VisitStatus } from './reservation-transitions';
 
@@ -72,6 +72,11 @@ export interface Reservation {
   deposit: Deposit;
   noShowAt: string | null;
   noShowFee: { amount: string; currency: string } | null;
+  /** Block B31 (FEAT-006): the invoice details, or null; never shown on public pages or in e-mails. */
+  invoiceDetails: InvoiceDetails | null;
+  hasInvoiceDetails: boolean;
+  /** Block B31 (FEAT-004): the attachments that are neither deleted nor purged. */
+  attachmentCount: number;
   requestId: string | null;
   version: number;
   createdAt: string;
@@ -118,11 +123,27 @@ export async function loadReservations(
 }
 
 function reservationRows(trx: Transaction<DB>, locationId: string) {
-  return trx
-    .selectFrom('reservation as r')
-    .selectAll('r')
-    .select(sql<string>`to_char(r.business_date, 'YYYY-MM-DD')`.as('business_day'))
-    .where('r.location_id', '=', locationId);
+  return (
+    trx
+      .selectFrom('reservation as r')
+      .selectAll('r')
+      .select(sql<string>`to_char(r.business_date, 'YYYY-MM-DD')`.as('business_day'))
+      // Block B31: scalar subqueries rather than joins, so FOR UPDATE still locks only the reservation.
+      .select(
+        sql<InvoiceDetails | null>`(SELECT jsonb_build_object(
+        'name', i.name, 'address', i.address, 'email', i.email, 'attn', i.attn,
+        'vatNumber', i.vat_number, 'kvkNumber', i.kvk_number, 'description', i.description)
+        FROM reservation_invoice_details i WHERE i.reservation_id = r.id AND i.location_id = r.location_id)`.as(
+          'invoice',
+        ),
+      )
+      .select(
+        sql<number>`(SELECT count(*)::int FROM reservation_attachment a
+        WHERE a.reservation_id = r.id AND a.location_id = r.location_id
+          AND a.deleted_at IS NULL AND a.purged_at IS NULL)`.as('attachment_count'),
+      )
+      .where('r.location_id', '=', locationId)
+  );
 }
 
 function activeAssignments(trx: Transaction<DB>, locationId: string) {
@@ -186,6 +207,9 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     noShowAt: iso(row.no_show_at),
     noShowFee:
       row.no_show_fee === null ? null : { amount: String(row.no_show_fee), currency: row.no_show_fee_currency! },
+    invoiceDetails: row.invoice,
+    hasInvoiceDetails: row.invoice !== null,
+    attachmentCount: row.attachment_count,
     requestId: row.request_id,
     version: row.version,
     createdAt: iso(row.created_at)!,

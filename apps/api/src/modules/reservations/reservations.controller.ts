@@ -59,6 +59,7 @@ export class ReservationsController {
       q: query.q,
       unassigned: query.unassigned === 'true',
       ...(query.type !== undefined ? { type: query.type } : {}),
+      ...(query.invoice !== undefined ? { invoice: query.invoice === 'true' } : {}),
     });
     return { items: items.map(toDto) };
   }
@@ -95,6 +96,7 @@ export class ReservationsController {
       ...(body.offerId ? { offerId: body.offerId } : {}),
       ...(body.reservationTypeId ? { reservationTypeId: body.reservationTypeId } : {}),
       ...(body.override ? { override: body.override } : {}),
+      ...(body.invoiceDetails ? { invoiceDetails: body.invoiceDetails } : {}),
     };
     return toResult(await this.reservations.create(ctx.scope, input, staff(ctx)));
   }
@@ -249,6 +251,9 @@ export function toDto(r: Reservation): ReservationDto {
     deposit: r.deposit,
     noShowAt: r.noShowAt,
     noShowFee: r.noShowFee,
+    invoiceDetails: r.invoiceDetails,
+    hasInvoiceDetails: r.hasInvoiceDetails,
+    attachmentCount: r.attachmentCount,
     version: r.version,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,

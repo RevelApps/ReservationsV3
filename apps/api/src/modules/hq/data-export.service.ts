@@ -37,6 +37,8 @@ export const EXPORT_TABLES = [
   'guest_location_data',
   'consent_event',
   'reservation',
+  // Block B31 (FEAT-006 § 6): invoice details are part of the reservation data.
+  'reservation_invoice_details',
   'waitlist_entry',
 ] as const;
 

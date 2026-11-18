@@ -13,6 +13,7 @@ import {
   VerifyRegistrationRequest,
 } from '../onboarding/registration.ts';
 import { AdminTrial, ConvertTrialRequest, MeTrial } from '../onboarding/trial.ts';
+import { GuestInvoiceDetailsRequest, InvoiceDetails, InvoiceDetailsInput } from '../reservations/invoice-details.ts';
 import {
   ChangePasswordRequest,
   CSRF_COOKIE,
@@ -483,6 +484,9 @@ function registerGuests(registry: OpenAPIRegistry): void {
     ReasonRequest,
     UndoMergeResult,
     GuestExport,
+    InvoiceDetails,
+    InvoiceDetailsInput,
+    GuestInvoiceDetailsRequest,
   };
   for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
   for (const name of ['guestId', 'mergeId']) {
@@ -570,6 +574,25 @@ function registerGuests(registry: OpenAPIRegistry): void {
       200: withRequestId('Updated', 'Guest'),
       ...write,
       409: err('STALE_VERSION, GUEST_EMAIL_EXISTS or GUEST_NOT_LIVE (merged or anonymised)'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/guests/{guestId}/invoice-details',
+    operationId: 'saveGuestInvoiceDetails',
+    tags: ['guests'],
+    summary:
+      'Save to guest profile (block B31; FEAT-006 P4; register DR-93; permission guest.modify; version required): ' +
+      'the seven invoice fields on the guest, one copy for the whole organisation, offered as a one-tap fill on ' +
+      'this guest’s later reservations; null or a set without any value removes them. Audited as ' +
+      'guest.invoice_details_changed with field names only.',
+    security,
+    parameters: change('GuestId'),
+    request: { body: body('GuestInvoiceDetailsRequest') },
+    responses: {
+      200: withRequestId('Saved; the guest', 'Guest'),
+      ...write,
+      409: err('STALE_VERSION or GUEST_NOT_LIVE (merged or anonymised)'),
     },
   });
   registry.registerPath({
@@ -1576,7 +1599,9 @@ function registerReservations(registry: OpenAPIRegistry): void {
     tags: ['reservations'],
     summary:
       'The reservations of one business date (reservation.read), by arrival; filter on booking status, zone, ' +
-      'contact (name, email or phone) and unassigned (active bookings without a table).',
+      'contact (name, email or phone) and unassigned (active bookings without a table). Block B31: q also ' +
+      'matches the invoice name and description, and invoice=true|false keeps only reservations with or without ' +
+      'invoice details; each reservation carries its invoice details, hasInvoiceDetails and attachmentCount.',
     security,
     parameters: params('OrgId', 'LocationId'),
     request: { query: ReservationQuery },

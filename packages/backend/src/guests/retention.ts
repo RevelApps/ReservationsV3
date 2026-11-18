@@ -105,6 +105,8 @@ async function anonymise(
         phone: null,
         notes: null,
         tags: [],
+        // Saved invoice details are personal data too (block B31; FEAT-006 P7).
+        invoice_details: null,
         external_system: null,
         external_id: null,
         anonymised_at: now,
@@ -135,6 +137,18 @@ async function anonymise(
         }))
         .where('organisation_id', '=', organisationId)
         .where('guest_id', 'in', ids)
+        .execute();
+      // Invoice details on those bookings are deleted with the anonymisation (block B31; FEAT-006 P7).
+      await trx
+        .deleteFrom('reservation_invoice_details')
+        .where('organisation_id', '=', organisationId)
+        .where('reservation_id', 'in', (eb) =>
+          eb
+            .selectFrom('reservation')
+            .select('id')
+            .where('organisation_id', '=', organisationId)
+            .where('guest_id', 'in', ids),
+        )
         .execute();
       // Screenshots and documents on those bookings are deleted, never kept anonymised (FEAT-005 P10).
       await trx

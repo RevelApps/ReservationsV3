@@ -468,6 +468,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/guests/{guestId}/invoice-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save to guest profile (block B31; FEAT-006 P4; register DR-93; permission guest.modify; version required): the seven invoice fields on the guest, one copy for the whole organisation, offered as a one-tap fill on this guest’s later reservations; null or a set without any value removes them. Audited as guest.invoice_details_changed with field names only. */
+        put: operations["saveGuestInvoiceDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/guests/{guestId}/consent-events": {
         parameters: {
             query?: never;
@@ -912,7 +929,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The reservations of one business date (reservation.read), by arrival; filter on booking status, zone, contact (name, email or phone) and unassigned (active bookings without a table). */
+        /** The reservations of one business date (reservation.read), by arrival; filter on booking status, zone, contact (name, email or phone) and unassigned (active bookings without a table). Block B31: q also matches the invoice name and description, and invoice=true|false keeps only reservations with or without invoice details; each reservation carries its invoice details, hasInvoiceDetails and attachmentCount. */
         get: operations["listReservations"];
         put?: never;
         /** Create a reservation (reservation.create; table.assign with a table; reservation.overbook with an override of outside-service, arrival-cap or service-cap and a reason). AUTHORITATIVE: the full capacity check runs under the capacity lock. The contact is linked to a guest profile on email or phone, never on the name; conflicting evidence leaves it unlinked for a person (guestLink). */
@@ -2753,6 +2770,15 @@ export interface components {
             organisationId: string;
             language: ("nl" | "en") | null;
             notes: string | null;
+            invoiceDetails: {
+                name: string | null;
+                address: string | null;
+                email: string | null;
+                attn: string | null;
+                vatNumber: string | null;
+                kvkNumber: string | null;
+                description: string | null;
+            } | null;
             /** @enum {string} */
             status: "live" | "merged" | "anonymised";
             mergedIntoId: string | null;
@@ -2840,6 +2866,15 @@ export interface components {
                 organisationId: string;
                 language: ("nl" | "en") | null;
                 notes: string | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
                 /** @enum {string} */
                 status: "live" | "merged" | "anonymised";
                 mergedIntoId: string | null;
@@ -2883,6 +2918,15 @@ export interface components {
                 organisationId: string;
                 language: ("nl" | "en") | null;
                 notes: string | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
                 /** @enum {string} */
                 status: "live" | "merged" | "anonymised";
                 mergedIntoId: string | null;
@@ -2921,6 +2965,15 @@ export interface components {
                 organisationId: string;
                 language: ("nl" | "en") | null;
                 notes: string | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
                 /** @enum {string} */
                 status: "live" | "merged" | "anonymised";
                 mergedIntoId: string | null;
@@ -2963,6 +3016,15 @@ export interface components {
                 organisationId: string;
                 language: ("nl" | "en") | null;
                 notes: string | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
                 /** @enum {string} */
                 status: "live" | "merged" | "anonymised";
                 mergedIntoId: string | null;
@@ -3001,6 +3063,15 @@ export interface components {
                 organisationId: string;
                 language: ("nl" | "en") | null;
                 notes: string | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
                 /** @enum {string} */
                 status: "live" | "merged" | "anonymised";
                 mergedIntoId: string | null;
@@ -3037,6 +3108,36 @@ export interface components {
                 /** Format: uuid */
                 guestId: string;
             }[];
+        };
+        InvoiceDetails: {
+            name: string | null;
+            address: string | null;
+            email: string | null;
+            attn: string | null;
+            vatNumber: string | null;
+            kvkNumber: string | null;
+            description: string | null;
+        };
+        InvoiceDetailsInput: {
+            name?: string | null;
+            address?: string | null;
+            email?: ("" | string) | null;
+            attn?: string | null;
+            vatNumber?: string | null;
+            kvkNumber?: string | null;
+            description?: string | null;
+        };
+        GuestInvoiceDetailsRequest: {
+            version: number;
+            invoiceDetails: {
+                name?: string | null;
+                address?: string | null;
+                email?: ("" | string) | null;
+                attn?: string | null;
+                vatNumber?: string | null;
+                kvkNumber?: string | null;
+                description?: string | null;
+            } | null;
         };
         Service: {
             /** Format: uuid */
@@ -4078,6 +4179,17 @@ export interface components {
                 amount: string;
                 currency: string;
             } | null;
+            invoiceDetails: {
+                name: string | null;
+                address: string | null;
+                email: string | null;
+                attn: string | null;
+                vatNumber: string | null;
+                kvkNumber: string | null;
+                description: string | null;
+            } | null;
+            hasInvoiceDetails: boolean;
+            attachmentCount: number;
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -4152,6 +4264,17 @@ export interface components {
                     amount: string;
                     currency: string;
                 } | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
+                hasInvoiceDetails: boolean;
+                attachmentCount: number;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -4227,6 +4350,17 @@ export interface components {
                     amount: string;
                     currency: string;
                 } | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
+                hasInvoiceDetails: boolean;
+                attachmentCount: number;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -4301,6 +4435,15 @@ export interface components {
                 codes: ("outside-service" | "arrival-cap" | "service-cap")[];
                 reason: string;
             };
+            invoiceDetails?: {
+                name?: string | null;
+                address?: string | null;
+                email?: ("" | string) | null;
+                attn?: string | null;
+                vatNumber?: string | null;
+                kvkNumber?: string | null;
+                description?: string | null;
+            } | null;
         };
         UpdateReservationRequest: {
             requestId?: string;
@@ -4359,6 +4502,15 @@ export interface components {
                     codes: ("outside-service" | "arrival-cap" | "service-cap")[];
                     reason: string;
                 };
+                invoiceDetails?: {
+                    name?: string | null;
+                    address?: string | null;
+                    email?: ("" | string) | null;
+                    attn?: string | null;
+                    vatNumber?: string | null;
+                    kvkNumber?: string | null;
+                    description?: string | null;
+                } | null;
             };
         };
         CancelReservationRequest: {
@@ -4727,6 +4879,17 @@ export interface components {
                     amount: string;
                     currency: string;
                 } | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
+                hasInvoiceDetails: boolean;
+                attachmentCount: number;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -5215,6 +5378,17 @@ export interface components {
                     amount: string;
                     currency: string;
                 } | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
+                hasInvoiceDetails: boolean;
+                attachmentCount: number;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -6055,6 +6229,9 @@ export interface components {
                     startAt: string;
                     partySize: number;
                     guestName: string | null;
+                    hasRemark: boolean;
+                    attachmentCount: number;
+                    hasInvoiceDetails: boolean;
                     /** @enum {string} */
                     bookingStatus: "confirmed" | "request" | "cancelled" | "no_show";
                     /** @enum {string} */
@@ -8853,6 +9030,99 @@ export interface operations {
                 };
             };
             /** @description STALE_VERSION, GUEST_EMAIL_EXISTS or GUEST_NOT_LIVE (merged or anonymised) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details (for example phone: invalid_phone) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveGuestInvoiceDetails: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                guestId: components["parameters"]["GuestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestInvoiceDetailsRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; the guest */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guest"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or guest outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION or GUEST_NOT_LIVE (merged or anonymised) */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -11892,6 +12162,7 @@ export interface operations {
                 q?: string;
                 unassigned?: "true" | "false";
                 type?: string | "none";
+                invoice?: "true" | "false";
             };
             header?: never;
             path: {
