@@ -288,7 +288,7 @@ describe('SMS (acceptance 6; decision B18)', () => {
     expect((await rowsOf(booked.id)).filter((n) => n.channel === 'sms')).toEqual([]);
   });
 
-  it('switched on, an SMS is logged as skipped until sending arrives (block B36); none is ever sent', async () => {
+  it('switched on without an SMS provider (block B36: MESSAGING_PROVIDER unset), an SMS is logged as skipped; none is ever sent', async () => {
     await putSettings({ smsEnabled: true });
     try {
       const booked = await book({

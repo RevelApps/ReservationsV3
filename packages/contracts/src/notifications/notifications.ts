@@ -100,13 +100,18 @@ export const UpdateNotificationTemplateRequest = z.strictObject({
 export type UpdateNotificationTemplateRequest = z.infer<typeof UpdateNotificationTemplateRequest>;
 
 export const NotificationChannel = z.enum(['email', 'sms']);
-export const NotificationStatus = z.enum(['queued', 'sent', 'delivered', 'failed', 'skipped']);
+/**
+ * `failed`: Guestit could not hand it to the provider (after the retries);
+ * `delivered` / `undelivered`: the provider's report after sending (block B36).
+ */
+export const NotificationStatus = z.enum(['queued', 'sent', 'delivered', 'undelivered', 'failed', 'skipped']);
 export type NotificationStatus = z.infer<typeof NotificationStatus>;
 
 /**
  * Why nothing was sent: no address, the message or channel is off, SMS
- * sending is not available yet (block B36), a later message replaced it, the
- * reservation was cancelled, or it was no longer current when due.
+ * sending is not available (switched off or no provider), a later message
+ * replaced it, the reservation was cancelled, it was no longer current when
+ * due, or the guest opted out of SMS (block B36; DR-100 b).
  */
 export const NotificationSkipReason = z.enum([
   'no_address',
@@ -115,6 +120,7 @@ export const NotificationSkipReason = z.enum([
   'replaced',
   'cancelled',
   'stale',
+  'opted_out',
 ]);
 export type NotificationSkipReason = z.infer<typeof NotificationSkipReason>;
 
@@ -130,9 +136,14 @@ export const NotificationLogEntry = z.object({
   status: NotificationStatus,
   skipReason: NotificationSkipReason.nullable(),
   attempts: z.int().min(0),
-  /** A short error class of the last failed attempt (`provider_rejected`, `provider_unavailable`). */
+  /**
+   * A short error class: of the last failed attempt (`provider_rejected`, `provider_unavailable`) or,
+   * when undelivered, the provider's failure class (block B36).
+   */
   errorCode: z.string().nullable(),
   sentAt: z.iso.datetime({ offset: true }).nullable(),
+  /** When the provider reported it delivered or undelivered (block B36). */
+  deliveredAt: z.iso.datetime({ offset: true }).nullable(),
   reservationId: z.uuid().nullable(),
   waitlistEntryId: z.uuid().nullable(),
   guestName: z.string().nullable(),

@@ -1,6 +1,13 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  MESSAGING_SIGNATURE_HEADER,
+  MESSAGING_TIMESTAMP_HEADER,
+  MessagingWebhookResult,
+  SmsUsageQuery,
+  SmsUsageReport,
+} from '../integrations/messaging.ts';
+import {
   IssuedPosSecret,
   IssuePosSecretRequest,
   POS_SIGNATURE_HEADER,
@@ -3541,6 +3548,29 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     PosEventList,
     IssuePosSecretRequest,
     IssuedPosSecret,
+    MessagingWebhookResult,
+    SmsUsageReport,
+    // Block B36: the messaging webhook's body as documented (the normalised model of the simulated provider).
+    MessagingWebhookEventBody: z.union([
+      z.object({
+        id: z.string().min(1).max(200),
+        type: z.literal('delivery'),
+        channel: z.enum(['email', 'sms']),
+        messageId: z.string().min(1).max(300),
+        status: z.enum(['delivered', 'failed']),
+        occurredAt: z.iso.datetime({ offset: true }),
+        segments: z.int().min(1).max(50).optional(),
+        errorCode: z.string().max(40).optional(),
+      }),
+      z.object({
+        id: z.string().min(1).max(200),
+        type: z.literal('inbound'),
+        channel: z.literal('sms'),
+        from: z.string(),
+        text: z.string().max(1600),
+        occurredAt: z.iso.datetime({ offset: true }),
+      }),
+    ]),
     // The intake's request body as documented (the server's PosWalkInEvent also trims and drops unknown fields).
     PosWalkInEventBody: z.object({
       eventId: z.string().min(1).max(100),
@@ -3898,6 +3928,56 @@ function registerAdmin(registry: OpenAPIRegistry): void {
       409: err('POS_EVENT_IN_PROGRESS: the same event is still being processed; send it again shortly'),
       422: err('VALIDATION_FAILED: no usable eventId'),
       ...unavailable,
+    } as never,
+  });
+  // Block B36 (SYS-001, SYS-005; DR-06, DR-100): the messaging providers' webhook and the SMS usage report.
+  registry.registerComponent('parameters', 'MessagingProvider', {
+    name: 'provider',
+    in: 'path',
+    required: true,
+    description: 'The messaging provider; `simulated` until register DR-06 chooses real ones.',
+    schema: { type: 'string', enum: ['simulated'] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/integrations/messaging/{provider}/webhook',
+    operationId: 'receiveMessagingEvent',
+    tags: ['integrations'],
+    summary:
+      'A delivery report or an SMS reply from the email or SMS provider (block B36; DR-100): no session; the ' +
+      'webhook secret signs it (headers ' +
+      MESSAGING_TIMESTAMP_HEADER +
+      ' and ' +
+      MESSAGING_SIGNATURE_HEADER +
+      ", as the POS intake). A report sets the message delivered or undelivered when newer and adds an SMS's " +
+      "segments to the usage ledger once; an opt-out reply (STOP) withdraws SMS consent for the number's guest " +
+      'profiles. A repeated event id changes nothing again. Never touches a reservation.',
+    security: [],
+    parameters: params('MessagingProvider', 'PosTimestamp', 'PosSignature'),
+    request: { body: { required: true, content: json('MessagingWebhookEventBody') } as never },
+    responses: {
+      200: withRequestId('What became of the event: applied, duplicate or ignored', 'MessagingWebhookResult'),
+      401: err('MESSAGING_SIGNATURE_INVALID: missing, expired or wrong signature (logged)'),
+      404: err('Not the configured provider (NOT_FOUND)'),
+      422: err('VALIDATION_FAILED: not a valid event'),
+      503: err('MESSAGING_UNAVAILABLE: no provider or webhook secret configured'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/admin/sms-usage',
+    operationId: 'getSmsUsageReport',
+    tags: ['admin'],
+    summary:
+      'The SMS usage of every location in one UTC month for manual invoicing (block B36; SYS-005): messages and ' +
+      'provider-reported segments; closed from the 5th of the next month, then it never changes (trial.convert, ' +
+      'a Guestit role).',
+    security,
+    request: { query: SmsUsageQuery as never },
+    responses: {
+      200: withRequestId('The month', 'SmsUsageReport'),
+      ...read,
+      422: err('VALIDATION_FAILED: month is not YYYY-MM'),
     } as never,
   });
 }

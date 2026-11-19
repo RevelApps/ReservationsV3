@@ -119,6 +119,12 @@ describe('JobRuntime', () => {
     expect(raw.schedule).toHaveBeenCalledWith('audit.partitions', '15 2 * * *', { payload: {} }, { tz: 'UTC' });
     expect(raw.schedule).toHaveBeenCalledWith('retention.report', '30 2 * * *', { payload: {} }, { tz: 'UTC' });
     expect(raw.schedule).toHaveBeenCalledWith('guest.retention', '45 2 * * *', { payload: {} }, { tz: 'UTC' });
+    // Block B36 (DR-100 c): the SMS usage months are closed daily; a missed run closes them the next day.
+    expect(raw.schedule).toHaveBeenCalledWith('sms.usage-close', '20 2 * * *', { payload: {} }, { tz: 'UTC' });
+    expect(raw.createQueue).toHaveBeenCalledWith(
+      'sms.usage-close',
+      expect.objectContaining({ deadLetter: 'dead.sms.usage-close' }),
+    );
   });
 
   it('runs a job under its correlation id and logs one line without the payload', async () => {

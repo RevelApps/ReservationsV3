@@ -15,21 +15,36 @@ import { JOBS } from '../jobs/catalogue.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { sha256 } from '../links/links.ts';
 import { toLocal } from '../time/time.ts';
-import { EmailDeliveryOffError, type MailMessage, type MailTransport } from '../email/transport.ts';
+import {
+  EmailDeliveryOffError,
+  type MailMessage,
+  type MailTransport,
+  noSmsTransport,
+  type SmsTransport,
+} from '../email/transport.ts';
 import { REMINDER_LEAD_MS } from './intents.ts';
-import { renderMessage, type MessageValues } from './render.ts';
+import { hasSms, renderMessage, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
 
 export interface NotificationSenderOptions {
   /** PUBLIC_BOOKING_BASE_URL: where the guest's manage link leads. */
   publicBaseUrl: string;
   now: () => Date;
+  /** Block B36: the SMS provider; without one every SMS is logged as `sms_unavailable`. */
+  sms?: SmsTransport;
 }
 
 export type SendOutcome = 'sent' | 'skipped' | 'already_done';
 
 type Skip = { skip: 'no_address' | 'stale' };
-type Ready = { to: string; replyTo: string | null; values: MessageValues & { restaurant: string }; link?: LinkPlan };
+type Ready = {
+  to: string | null;
+  phone: string | null;
+  guestId: string | null;
+  replyTo: string | null;
+  values: MessageValues & { restaurant: string };
+  link?: LinkPlan;
+};
 interface LinkPlan {
   reservationId: string;
   expiresAt: Date;
@@ -105,8 +120,9 @@ export class NotificationSender {
       .executeTakeFirst();
     if (!row) throw new Error('notification not found');
     if (row.status !== 'queued') return 'already_done';
-    if (row.channel !== 'email') {
-      // SMS rows are logged as skipped when queued; sending arrives with block B36.
+    const sms = row.channel === 'sms';
+    const smsTransport = this.options.sms ?? noSmsTransport;
+    if (sms && !smsTransport.available) {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'sms_unavailable' });
       return 'skipped';
     }
@@ -127,24 +143,17 @@ export class NotificationSender {
       await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: prepared.skip });
       return 'skipped';
     }
+    if (sms) return this.sendSms(trx, tenant, id, template, locale, prepared, smsTransport, now);
+    if (!prepared.to) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
     if (!this.transport) throw new EmailDeliveryOffError();
 
     const text = await effectiveTemplate(trx, tenant.organisationId, tenant.locationId, template, locale);
     const values = { ...prepared.values };
     if (prepared.link && text.body.includes('{link}')) {
-      const token = randomBytes(16).toString('base64url');
-      await trx
-        .insertInto('reservation_manage_token')
-        .values({
-          token_hash: sha256(token),
-          organisation_id: tenant.organisationId,
-          location_id: tenant.locationId,
-          reservation_id: prepared.link.reservationId,
-          expires_at: prepared.link.expiresAt,
-          created_at: now,
-        })
-        .execute();
-      values.link = `${this.options.publicBaseUrl.replace(/\/+$/, '')}/manage/${token}`;
+      values.link = await this.manageLink(trx, tenant, prepared.link, now);
     }
     const rendered = renderMessage(locale, text, values);
     const message: MailMessage = {
@@ -155,7 +164,80 @@ export class NotificationSender {
       fromName: rendered.fromName,
       ...(prepared.replyTo ? { replyTo: prepared.replyTo } : {}),
     };
-    await this.transport.send(message);
+    const sent = await this.transport.send(message);
+    await this.markSent(trx, tenant.locationId, id, now, this.transport.provider ?? 'smtp', sent?.messageId ?? null);
+    return 'sent';
+  }
+
+  /**
+   * Block B36 (DR-100): one SMS. Sent only while the location's switch is on
+   * and the guest has not opted out (b); the built-in short text with the
+   * manage link where the message has one.
+   */
+  private async sendSms(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    template: NotificationTemplateKey,
+    locale: NotificationLocale,
+    prepared: Ready,
+    transport: SmsTransport,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const location = await trx
+      .selectFrom('location')
+      .select('sms_enabled')
+      .where('id', '=', tenant.locationId)
+      .executeTakeFirstOrThrow();
+    if (!location.sms_enabled || !hasSms(template)) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'turned_off' });
+      return 'skipped';
+    }
+    if (!prepared.phone) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'no_address' });
+      return 'skipped';
+    }
+    if (await smsOptedOut(trx, tenant.organisationId, prepared.phone, prepared.guestId)) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
+      return 'skipped';
+    }
+    const values = { ...prepared.values };
+    if (prepared.link) values.link = await this.manageLink(trx, tenant, prepared.link, now);
+    const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values) });
+    await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    return 'sent';
+  }
+
+  /** A manage link of its own for this message (DR-74 b): only the token's hash is stored. */
+  private async manageLink(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    link: LinkPlan,
+    now: Date,
+  ): Promise<string> {
+    const token = randomBytes(16).toString('base64url');
+    await trx
+      .insertInto('reservation_manage_token')
+      .values({
+        token_hash: sha256(token),
+        organisation_id: tenant.organisationId,
+        location_id: tenant.locationId,
+        reservation_id: link.reservationId,
+        expires_at: link.expiresAt,
+        created_at: now,
+      })
+      .execute();
+    return `${this.options.publicBaseUrl.replace(/\/+$/, '')}/manage/${token}`;
+  }
+
+  private async markSent(
+    trx: Transaction<DB>,
+    locationId: string,
+    id: string,
+    now: Date,
+    provider: string,
+    messageId: string | null,
+  ): Promise<void> {
     await trx
       .updateTable('notification')
       .set((eb) => ({
@@ -164,12 +246,12 @@ export class NotificationSender {
         attempts: eb('attempts', '+', 1),
         last_attempt_at: now,
         error_code: null,
-        provider: 'smtp',
+        provider,
+        provider_message_id: messageId,
       }))
-      .where('location_id', '=', tenant.locationId)
+      .where('location_id', '=', locationId)
       .where('id', '=', id)
       .execute();
-    return 'sent';
   }
 
   private async mark(
@@ -206,8 +288,11 @@ export class NotificationSender {
         'r.party_size',
         'r.guest_name',
         'r.guest_email',
+        'r.guest_phone',
+        'r.guest_id',
         'g.name as profile_name',
         'g.email as profile_email',
+        'g.phone as profile_phone',
         'l.name as restaurant',
         'l.email as restaurant_email',
         't.name as type_name',
@@ -244,10 +329,10 @@ export class NotificationSender {
       waitlist_offer: false,
     };
     if (!current[template]) return { skip: 'stale' };
-    const to = r.guest_email ?? r.profile_email;
-    if (!to) return { skip: 'no_address' };
     return {
-      to,
+      to: r.guest_email ?? r.profile_email,
+      phone: r.guest_phone ?? r.profile_phone,
+      guestId: r.guest_id,
       replyTo: r.restaurant_email,
       values: {
         name: r.guest_name ?? r.profile_name ?? '',
@@ -280,6 +365,7 @@ export class NotificationSender {
         'w.status',
         'w.name',
         'w.email',
+        'w.phone',
         'w.party_size',
         'w.offered_at',
         'w.offer_expires_at',
@@ -294,9 +380,10 @@ export class NotificationSender {
     const offeredAt = new Date(e.offered_at);
     const expiresAt = new Date(e.offer_expires_at);
     if (expiresAt.getTime() <= now.getTime()) return { skip: 'stale' };
-    if (!e.email) return { skip: 'no_address' };
     return {
       to: e.email,
+      phone: e.phone,
+      guestId: null,
       replyTo: e.restaurant_email,
       values: {
         name: e.name,
@@ -308,6 +395,34 @@ export class NotificationSender {
       },
     };
   }
+}
+
+/**
+ * Block B36 (DR-100 b): has this number opted out of SMS in the organisation?
+ * The latest SMS consent event of the reservation's guest and of every
+ * profile with this number decides; no event = not opted out (an SMS is a
+ * service message of a booking, sent while the location has SMS on).
+ */
+export async function smsOptedOut(
+  trx: Transaction<DB>,
+  organisationId: string,
+  phone: string,
+  guestId: string | null,
+): Promise<boolean> {
+  const latest = await trx
+    .selectFrom('consent_event as c')
+    .innerJoin('guest as g', (join) =>
+      join.onRef('g.id', '=', 'c.guest_id').onRef('g.organisation_id', '=', 'c.organisation_id'),
+    )
+    .select('c.granted')
+    .where('c.organisation_id', '=', organisationId)
+    .where('c.kind', '=', 'sms')
+    .where((eb) => (guestId ? eb.or([eb('g.phone', '=', phone), eb('g.id', '=', guestId)]) : eb('g.phone', '=', phone)))
+    .orderBy('c.occurred_at', 'desc')
+    .orderBy('c.id', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  return latest?.granted === false;
 }
 
 /** "vrijdag 20 november" / "Friday 20 November", on the location's calendar (ADR 0016). */

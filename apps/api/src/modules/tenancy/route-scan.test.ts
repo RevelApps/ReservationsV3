@@ -69,6 +69,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /admin/locations',
       'GET /admin/organisations',
       'GET /admin/pos-connections',
+      'GET /admin/sms-usage',
       'GET /admin/support-access',
       'GET /admin/support-access/mine',
       'GET /auth/devices/:deviceId/staff',
@@ -159,6 +160,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/password/reset',
       'POST /auth/pin-switch',
       'POST /auth/step-up',
+      'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
       'POST /onboarding/registrations',
@@ -270,6 +272,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/login',
       'POST /auth/password/forgot',
       'POST /auth/password/reset',
+      'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
       'POST /onboarding/registrations',
@@ -312,9 +315,9 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('console routes (blocks B27a, B27b, B28a, B34) are platform routes under /admin; every write demands a step-up', async () => {
+  it('console routes (blocks B27a, B27b, B28a, B34, B36) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    expect(admin.length).toBe(17);
+    expect(admin.length).toBe(18);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });
@@ -324,6 +327,15 @@ describe('route scan (blocks B04–B16)', () => {
     )) {
       expect(r.route, r.route).toMatch(/^[A-Z]+ \/admin\//);
     }
+  });
+
+  it('the SMS usage report (block B36) is a platform read with trial.convert, held only by platform_admin', async () => {
+    const byRoute = new Map((await routes()).map((r) => [r.route, r.rule]));
+    expect(byRoute.get('GET /admin/sms-usage')).toEqual({
+      kind: 'permission',
+      permission: 'trial.convert',
+      platform: true,
+    });
   });
 
   it('only trial.convert converts a trial (block B28a)', async () => {

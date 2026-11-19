@@ -19,6 +19,9 @@ import {
   retentionFromEnv,
   retentionReport,
   smtpTransport,
+  messagingFromEnv,
+  smsTransportFor,
+  closeSmsUsage,
   dispatchDueNotifications,
   JobQueue,
   NotificationSender,
@@ -98,9 +101,12 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const db = createDatabase(env.DATABASE_URL, { maxConnections: 5 });
     this.db = db;
     const delivery = new EmailDelivery(db, transport, { appBaseUrl: env.APP_BASE_URL, now: () => new Date() });
+    // Block B36 (DR-100 a): the simulated SMS provider, refused in production; none = nothing is sent.
+    const messaging = messagingFromEnv(env);
     const notifications = new NotificationSender(db, transport, {
       publicBaseUrl: env.PUBLIC_BOOKING_BASE_URL ?? '',
       now: () => new Date(),
+      sms: smsTransportFor(messaging),
     });
     const boss = createBoss({ connectionString: env.DATABASE_URL, role: 'consumer' });
     const queue = new JobQueue(boss);
@@ -115,6 +121,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, new Date(), this.logger),
+      smsUsageClose: () => closeSmsUsage(db, new Date(), this.logger),
       trialLifecycle: () => trialLifecycle(db, queue, trialConfig, new Date(), this.logger, store),
       attachmentScan: (payload, context) => {
         if (!store) throw new ScannerUnavailableError('OBJECT_STORAGE_* is not configured');

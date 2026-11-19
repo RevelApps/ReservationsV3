@@ -56,6 +56,7 @@ describe('contracts smoke', () => {
       '/admin/organisations/from-external',
       '/admin/organisations/{orgId}/convert',
       '/admin/pos-connections',
+      '/admin/sms-usage',
       '/admin/support-access',
       '/admin/support-access/mine',
       '/admin/support-access/{supportAccessId}/end',
@@ -78,6 +79,7 @@ describe('contracts smoke', () => {
       '/auth/step-up',
       '/health',
       '/health/ready',
+      '/integrations/messaging/{provider}/webhook',
       '/integrations/pos/{posConnectionId}/events',
       '/manage/{token}',
       '/manage/{token}/cancel',
@@ -239,12 +241,12 @@ describe('contracts smoke', () => {
         const params = JSON.stringify(operation.parameters ?? []);
         const responses = operation.responses as Record<string, unknown>;
         // Auth routes take no Idempotency-Key (register DR-42), nor do the sign-up routes (block B28a; ADR 0017).
-        // The POS intake neither (block B35): the event id makes a repeated delivery return the first result.
+        // Nor the signed intakes (blocks B35, B36): the event id makes a repeated delivery harmless.
         if (
           method !== 'get' &&
           !path.startsWith('/auth/') &&
           !path.startsWith('/onboarding/') &&
-          !path.startsWith('/integrations/pos/')
+          !path.startsWith('/integrations/')
         )
           expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
@@ -274,8 +276,9 @@ describe('contracts smoke', () => {
       '/onboarding/registrations/{registrationId}/verify',
       '/onboarding/registrations/{registrationId}/access-request',
       '/onboarding/registrations/{registrationId}/provision',
-      // The signed POS intake (block B35).
+      // The signed intakes (blocks B35, B36).
       '/integrations/pos/{posConnectionId}/events',
+      '/integrations/messaging/{provider}/webhook',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {
