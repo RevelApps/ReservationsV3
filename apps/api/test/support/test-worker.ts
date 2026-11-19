@@ -33,6 +33,8 @@ import {
   closeSmsUsage,
   type SmsMessage,
   type SmsTransport,
+  analyzeImport,
+  type ImportAiProvider,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -114,6 +116,8 @@ export async function startTestWorker(
     external?: { enabled: boolean; provider: ExternalRestaurantProvider | null };
     /** Block B36: an SMS provider (default none: every SMS is logged as unavailable). */
     sms?: SmsTransport;
+    /** Block B23: the import file store and the AI provider (default: none, AI off). */
+    imports?: { store: ObjectStore; ai?: ImportAiProvider | null };
   } = {},
 ) {
   const logs: string[] = [];
@@ -176,6 +180,12 @@ export async function startTestWorker(
           { db, store: options.attachments?.store ?? null, logger },
           { delete: options.attachments?.purge ?? false },
           now(),
+        ),
+      importAnalyze: (payload, context) =>
+        analyzeImport(
+          { db, store: options.imports?.store ?? null, ai: options.imports?.ai ?? null, logger, now },
+          context.scope!,
+          payload.importJobId,
         ),
       externalSyncSweep: () => externalSyncSweep(db, queue, { enabled: options.external?.enabled ?? false }, logger),
       externalSyncLink: (payload, context) =>

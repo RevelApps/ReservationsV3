@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<export system="voorbeeld">
+  <reserveringen>
+    <reservering id="R-1001">
+      <datum>14-03-2026</datum>
+      <tijd>19:00</tijd>
+      <personen>4</personen>
+      <naam>Anna de Vries</naam>
+      <email>anna.devries@example.test</email>
+      <telefoon>06 12345678</telefoon>
+      <status>Bevestigd</status>
+      <opmerking>Raam graag</opmerking>
+    </reservering>
+    <reservering id="R-1002">
+      <datum>14-03-2026</datum>
+      <tijd>19:30</tijd>
+      <personen>2</personen>
+      <naam>Bram Jansen</naam>
+      <email>bram@example.test</email>
+      <telefoon>+31 6 23456789</telefoon>
+      <status>Bevestigd</status>
+      <opmerking></opmerking>
+    </reservering>
+    <reservering id="R-1003">
+      <datum>15-03-2026</datum>
+      <tijd>18:00</tijd>
+      <personen>6</personen>
+      <naam>Chloé Martin</naam>
+      <email>chloe.martin@example.test</email>
+      <telefoon>0031634567890</telefoon>
+      <status>Geannuleerd</status>
+      <opmerking>Verjaardag; taart mee</opmerking>
+    </reservering>
+    <reservering id="R-1004">
+      <datum>15-03-2026</datum>
+      <tijd>20:15</tijd>
+      <personen>3</personen>
+      <naam>Daan Bakker</naam>
+      <email>daan.bakker@example.test</email>
+      <telefoon>0645678901</telefoon>
+      <status>Aanvraag</status>
+      <opmerking></opmerking>
+    </reservering>
+    <reservering id="R-1005">
+      <datum>16-03-2026</datum>
+      <tijd>12:30</tijd>
+      <personen>2</personen>
+      <naam>Eva Smit</naam>
+      <email>eva@example.test</email>
+      <telefoon>06-56789012</telefoon>
+      <status>No-show</status>
+      <opmerking>Glutenvrij</opmerking>
+    </reservering>
+    <reservering id="R-1006">
+      <datum>16-03-2026</datum>
+      <tijd>13:00</tijd>
+      <personen>5</personen>
+      <naam>Finn Visser</naam>
+      <email>finn.visser@example.test</email>
+      <telefoon>0667890123</telefoon>
+      <status>Bevestigd</status>
+      <opmerking></opmerking>
+    </reservering>
+  </reserveringen>
+</export>

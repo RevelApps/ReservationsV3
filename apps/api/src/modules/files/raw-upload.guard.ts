@@ -31,7 +31,7 @@ export class RawUploadGuard implements CanActivate {
         [{ field: 'file', code: 'ATTACHMENT_TYPE' }],
       );
     }
-    const bytes = await readBody(request, ATTACHMENT_LIMITS.fileBytes);
+    const bytes = await readBody(request, ATTACHMENT_LIMITS.fileBytes, tooLarge);
     request[RAW_UPLOAD] = bytes;
     request.body = {
       sha256: createHash('sha256').update(bytes).digest('hex'),
@@ -48,10 +48,13 @@ export function uploadedBytes(request: Request & { [RAW_UPLOAD]?: Buffer }): Buf
   return bytes;
 }
 
-/** Reads the raw body, refusing anything over `max` bytes before and while reading. */
-function readBody(request: Request, max: number): Promise<Buffer> {
+/**
+ * Reads the raw body, refusing anything over `max` bytes before and while
+ * reading (also the import upload, block B23, with its own error).
+ */
+export function readBody(request: Request, max: number, onTooLarge: () => Error): Promise<Buffer> {
   const declared = Number(request.headers['content-length'] ?? NaN);
-  if (Number.isFinite(declared) && declared > max) return Promise.reject(tooLarge());
+  if (Number.isFinite(declared) && declared > max) return Promise.reject(onTooLarge());
   return new Promise((resolve, reject) => {
     const parts: Buffer[] = [];
     let size = 0;
@@ -63,7 +66,7 @@ function readBody(request: Request, max: number): Promise<Buffer> {
         done = true;
         request.removeAllListeners('data');
         request.resume();
-        reject(tooLarge());
+        reject(onTooLarge());
         return;
       }
       parts.push(chunk);

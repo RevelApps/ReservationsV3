@@ -1,6 +1,7 @@
 import type { ObjectStore } from '@guestit/backend';
 import { AttachmentLinks } from '../../src/modules/files/attachment-links';
 import { OBJECT_STORE } from '../../src/modules/files/attachments.service';
+import { IMPORT_STORE } from '../../src/modules/import/import.service';
 import 'reflect-metadata';
 import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -126,6 +127,8 @@ export interface TestAppOptions {
   optimizerBudget?: OptimizerBudget;
   /** Object storage and the link secret of attachments (block B30); default: none (the routes answer 503). */
   attachments?: { store: ObjectStore; linkSecret: string };
+  /** The import file store (block B23); default: none (the upload answers 503). */
+  imports?: { store: ObjectStore };
 }
 
 /** The agreed captcha test double (block B15; register DR-67): exactly this answer verifies. */
@@ -164,6 +167,7 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
       .overrideProvider(AttachmentLinks)
       .useValue(new AttachmentLinks(options.attachments.linkSecret));
   }
+  if (options.imports) builder = builder.overrideProvider(IMPORT_STORE).useValue(options.imports.store);
   if (options.optimizerBudget) builder = builder.overrideProvider(OptimizerBudget).useValue(options.optimizerBudget);
   if (options.logs) {
     const sink = options.logs;

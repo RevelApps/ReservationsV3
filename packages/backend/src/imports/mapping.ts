@@ -1,0 +1,182 @@
+import {
+  AiMappingProposal,
+  type ImportAiRejection,
+  IMPORT_LIMITS,
+  IMPORT_THRESHOLDS,
+  type ImportMapping,
+  type MappingEntry,
+  type MappingIssue,
+  type MappingOrigin,
+  mappingLevel,
+  missingFields,
+  type SourceSchema,
+  TARGET_FIELD_KEYS,
+  type TargetField,
+  targetSpec,
+  type VALUE_MAPPED_FIELDS,
+  type ValueMapping,
+  GUEST_LANGUAGES,
+  RESERVATION_STATUSES,
+} from '@guestit/contracts';
+import { normaliseField, valueMapsOf } from './normalise.ts';
+import type { SourceDocument } from './source.ts';
+
+/**
+ * Deterministic validation (block B23; AI-MIGRATION-ARCHITECTURE § 4–5;
+ * threats T17, T19). The AI answer is data: parsed against a strict schema,
+ * every field against the allowlist, every column against the file. One
+ * violation rejects the whole answer — nothing of it is used and the
+ * mapping is manual. What passes is still only a proposal: each entry is
+ * checked on the sample, and its level comes from those checks.
+ */
+
+export interface ColumnChoice {
+  sourceColumn: string;
+  targetField: TargetField | null;
+  confidence: number | null;
+  rationale: string | null;
+}
+
+export type ProposalResult =
+  { ok: true; choices: ColumnChoice[]; valueMappings: ValueMapping[] } | { ok: false; rejection: ImportAiRejection };
+
+const ALLOWED = new Set<string>(TARGET_FIELD_KEYS);
+const VALUE_TARGETS: Record<(typeof VALUE_MAPPED_FIELDS)[number], readonly string[]> = {
+  'reservation.status': RESERVATION_STATUSES,
+  'guest.language': GUEST_LANGUAGES,
+};
+
+/**
+ * Validates an AI answer against the columns as they were sent (`sentNames`)
+ * and translates them back to the file's columns.
+ */
+export function validateProposal(
+  raw: unknown,
+  sentNames: readonly string[],
+  columns: readonly string[],
+): ProposalResult {
+  const parsed = AiMappingProposal.safeParse(raw);
+  if (!parsed.success) return { ok: false, rejection: 'invalid_answer' };
+  const proposal = parsed.data;
+  const byName = new Map(sentNames.map((name, index) => [name, columns[index]!]));
+  const choices = new Map<string, ColumnChoice>();
+  const targets = new Set<string>();
+  for (const mapping of proposal.mappings) {
+    const column = byName.get(mapping.sourceColumn);
+    if (column === undefined) return { ok: false, rejection: 'unknown_column' };
+    if (!ALLOWED.has(mapping.targetField)) return { ok: false, rejection: 'unknown_field' };
+    if (targets.has(mapping.targetField)) return { ok: false, rejection: 'duplicate_target' };
+    if (choices.has(column)) return { ok: false, rejection: 'invalid_answer' };
+    targets.add(mapping.targetField);
+    choices.set(column, {
+      sourceColumn: column,
+      targetField: mapping.targetField as TargetField,
+      confidence: mapping.confidence,
+      rationale: mapping.rationale?.trim().slice(0, 300) || null,
+    });
+  }
+  for (const name of proposal.unmapped) {
+    if (!byName.has(name)) return { ok: false, rejection: 'unknown_column' };
+  }
+  const valueMappings: ValueMapping[] = [];
+  for (const mapping of proposal.valueMappings) {
+    const column = byName.get(mapping.sourceColumn);
+    const field = column === undefined ? undefined : choices.get(column)?.targetField;
+    const allowed = field ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS] : undefined;
+    if (!allowed || !allowed.includes(mapping.targetValue)) return { ok: false, rejection: 'invalid_value_mapping' };
+    if (mapping.confidence < IMPORT_THRESHOLDS.medium) continue;
+    valueMappings.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: mapping.targetValue });
+  }
+  return {
+    ok: true,
+    choices: columns.map(
+      (column) => choices.get(column) ?? { sourceColumn: column, targetField: null, confidence: null, rationale: null },
+    ),
+    valueMappings,
+  };
+}
+
+/** Manual value mappings: only for a value-mapped field of a mapped column, only to an allowed value. */
+export function checkValueMappings(choices: readonly ColumnChoice[], valueMappings: readonly ValueMapping[]): boolean {
+  const fieldOf = new Map(choices.map((choice) => [choice.sourceColumn, choice.targetField]));
+  return valueMappings.every((mapping) => {
+    const field = fieldOf.get(mapping.sourceColumn);
+    const allowed = field ? VALUE_TARGETS[field as keyof typeof VALUE_TARGETS] : undefined;
+    return Boolean(allowed?.includes(mapping.targetValue));
+  });
+}
+
+/**
+ * The mapping with its checks: type fit and the sample (the first
+ * IMPORT_LIMITS.sampleRows rows) for every mapped column. An AI-unmapped
+ * column is LOW (to be reviewed); a column a person chose not to import is not.
+ */
+export function evaluateMapping(
+  document: SourceDocument,
+  schema: SourceSchema,
+  choices: readonly ColumnChoice[],
+  valueMappings: readonly ValueMapping[],
+  origin: MappingOrigin,
+  options: { country: string; version: number },
+): ImportMapping {
+  const sample = document.rows.slice(0, IMPORT_LIMITS.sampleRows);
+  const maps = valueMapsOf(valueMappings);
+  const entries: MappingEntry[] = choices.map((choice) => {
+    const index = document.header.indexOf(choice.sourceColumn);
+    const column = schema.columns[index];
+    if (!choice.targetField || !column) {
+      return {
+        sourceColumn: choice.sourceColumn,
+        targetField: null,
+        confidence: null,
+        level: origin === 'ai' ? 'low' : 'high',
+        origin,
+        rationale: choice.rationale,
+        sampleValid: null,
+        issues: [],
+      };
+    }
+    const spec = targetSpec(choice.targetField);
+    const issues: MappingIssue[] = [];
+    if (column.inferredType !== 'empty' && !(spec.fits as readonly string[]).includes(column.inferredType)) {
+      issues.push('type_mismatch');
+    }
+    const context = { country: options.country, values: maps.get(choice.sourceColumn) };
+    let checked = 0;
+    let valid = 0;
+    let unmapped = false;
+    for (const row of sample) {
+      const value = (row[index] ?? '').trim();
+      if (value === '') continue;
+      const result = normaliseField(choice.targetField, value, context);
+      if ('unmapped' in result) {
+        unmapped = true;
+        continue;
+      }
+      checked += 1;
+      if (result.ok) valid += 1;
+    }
+    const sampleValid = checked === 0 ? (unmapped ? null : 1) : Math.round((valid / checked) * 1000) / 1000;
+    if (sampleValid !== null && sampleValid < IMPORT_THRESHOLDS.mediumSample) issues.push('sample_invalid');
+    if (unmapped) issues.push('unmapped_value');
+    if (choice.confidence !== null && choice.confidence < IMPORT_THRESHOLDS.medium) issues.push('low_confidence');
+    return {
+      sourceColumn: choice.sourceColumn,
+      targetField: choice.targetField,
+      confidence: choice.confidence,
+      level: mappingLevel(choice.confidence, sampleValid, issues),
+      origin,
+      rationale: choice.rationale,
+      sampleValid,
+      issues,
+    };
+  });
+  const mapped = entries.flatMap((entry) => (entry.targetField ? [entry.targetField] : []));
+  return {
+    version: options.version,
+    origin,
+    entries,
+    valueMappings: [...valueMappings],
+    missing: missingFields(mapped),
+  };
+}

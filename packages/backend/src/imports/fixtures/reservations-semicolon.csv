@@ -1,0 +1,7 @@
+﻿Reserveringsnummer;Datum;Tijd;Personen;Naam;E-mail;Telefoon;Status;Opmerking;Taal
+R-1001;14-03-2026;19:00;4;Anna de Vries;anna.devries@example.test;06 12345678;Bevestigd;Raam graag;Nederlands
+R-1002;14-03-2026;19:30;2;Bram Jansen;bram@example.test;+31 6 23456789;Bevestigd;;Nederlands
+R-1003;15-03-2026;18:00;6;Chloé Martin;chloe.martin@example.test;0031634567890;Geannuleerd;"Verjaardag; taart mee";Engels
+R-1004;15-03-2026;20:15;3;Daan Bakker;daan.bakker@example.test;0645678901;Aanvraag;;Nederlands
+R-1005;16-03-2026;12:30;2;Eva Smit;eva@example.test;06-56789012;No-show;Glutenvrij;Engels
+R-1006;16-03-2026;13:00;5;Finn Visser;finn.visser@example.test;0667890123;Bevestigd;;Nederlands

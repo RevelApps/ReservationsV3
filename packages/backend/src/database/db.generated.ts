@@ -435,6 +435,65 @@ export interface IdempotencyRecord {
   status_code: number | null;
 }
 
+export interface ImportJob {
+  ai_enabled: Generated<boolean>;
+  ai_outcome: Generated<string>;
+  ai_provider: string | null;
+  ai_rejection: string | null;
+  analyzed_at: Timestamp | null;
+  created_at: Timestamp;
+  created_by: string | null;
+  failure: string | null;
+  filename: string | null;
+  id: Generated<string>;
+  location_id: string;
+  mapping_version: Generated<number>;
+  model_version: string | null;
+  organisation_id: string;
+  source_type: string;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  version: Generated<number>;
+}
+
+export interface ImportMapping {
+  accepted_at: Timestamp | null;
+  accepted_by: string | null;
+  confidence: Numeric | null;
+  created_at: Timestamp;
+  id: Generated<string>;
+  import_job_id: string;
+  issues: Generated<string[]>;
+  level: string;
+  location_id: string;
+  mapping_version: number;
+  model_version: string | null;
+  organisation_id: string;
+  origin: string;
+  position: number;
+  rationale: string | null;
+  sample_valid: Numeric | null;
+  source_column: string;
+  target_field: string | null;
+  value_mappings_json: Generated<Json>;
+}
+
+export interface ImportSource {
+  created_at: Timestamp;
+  encoding: string | null;
+  file_hash: string;
+  file_ref: string;
+  id: Generated<string>;
+  import_job_id: string;
+  location_id: string;
+  organisation_id: string;
+  record_count: number | null;
+  schema_json: Json | null;
+  sheet: string | null;
+  size_bytes: number;
+  source_type: string;
+}
+
 export interface Location {
   address_line: string | null;
   archived_at: Timestamp | null;
@@ -1473,6 +1532,9 @@ export interface DB {
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   idempotency_record: IdempotencyRecord;
+  import_job: ImportJob;
+  import_mapping: ImportMapping;
+  import_source: ImportSource;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
   location_optimizer_config: LocationOptimizerConfig;
