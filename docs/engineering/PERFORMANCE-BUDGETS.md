@@ -48,4 +48,5 @@ the budget; the performance suite runs its files one at a time (DR-90).
 | Day view, 1,000 reservations | 1 s to interactive | `e2e/reservations.e2e.ts` › the day view with 1,000 reservations is interactive within 1 s (acceptance 8) | PASS in Chromium, Chrome, Firefox and WebKit |
 | "To be assigned" list | 800 ms | `assignments.performance` › the work list of 1,000 reservations loads in under 800 ms | PASS |
 | Also asserted | — | floor 100 ms, operational day 200 ms, status change 200 ms, assignment 300 ms, settings 300 ms, reports 1 s, feasible set 50 ms / 500 ms | PASS |
+| Predictions for a day / KPIs for a year | 200 ms / 1000 ms p95 | `reporting.performance` › a day's predictions within 200 ms and a year of KPIs within 1000 ms (p95) | **Not reliable**: failed in 2 of 4 runs (217 ms; 1149 ms under the full `ci:local` load). DR-111 (j) |
 

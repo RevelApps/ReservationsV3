@@ -14,7 +14,8 @@ code in B26 may settle.
 
 Suite results of 2026-11-19 (development machine, local PostgreSQL):
 unit (`npm run verify`), integration, tenant isolation (123), security (231),
-concurrency (42, including the lock/move deadlock fixed in B26, DR-111 i), contract (70), migration (22), performance (26) green; the
+concurrency (42, including the lock/move deadlock fixed in B26, DR-111 i), contract (70), migration (22) green; performance 25 of 26 green (the reporting budget
+failed in 2 of 4 runs, DR-111 j); the
 end-to-end suite 101/101 (now 102 with the drag test) in Chromium, Chrome,
 Firefox and WebKit. Not run: `attachments.storage.integration` needs Docker
 (register DR-91 c), Edge is not installed on the machine.
@@ -92,6 +93,9 @@ Firefox and WebKit. Not run: `attachments.storage.integration` needs Docker
 - **PASS / LAUNCH STEP A8** Performance: day view < 1 s at 1,000
   reservations; availability month < 300 ms (p95); every budget in
   `../engineering/PERFORMANCE-BUDGETS.md` § Measured together in block B26.
+- **OPEN (DR-111 j)** Predictions and KPIs (200 ms / 1000 ms, p95): failed
+  in 2 of 4 local runs on 2026-11-19 (217 ms; 1149 ms under the full CI
+  load); to measure on staging.
 - **PASS / LAUNCH STEP D3** Accessibility: keyboard sign-in, focus
   restoration and labels are tested; contrast and the screen reader are on
   the device checklist.
