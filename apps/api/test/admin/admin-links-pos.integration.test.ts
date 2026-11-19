@@ -281,8 +281,11 @@ describe('POS connection records (ADM-003; decision T9)', () => {
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const connection = PosConnection.parse(created.body);
     expect(connection).toMatchObject({ provider: 'Guestit POS', mode: 'self_service', status: 'pending' });
-    // No credential field exists anywhere in the answer (DR-79 c).
-    expect(JSON.stringify(created.body)).not.toMatch(/credential|secret|token/i);
+    // No credential field exists anywhere in the answer (DR-79 c). Block B35 adds only when a signing
+    // secret was issued — a timestamp, null until then; the secret itself is never in this answer.
+    const { secretIssuedAt, ...fields } = created.body as Record<string, unknown>;
+    expect(secretIssuedAt).toBeNull();
+    expect(JSON.stringify(fields)).not.toMatch(/credential|secret|token/i);
 
     const dup = await manager.browser.send(
       'post',

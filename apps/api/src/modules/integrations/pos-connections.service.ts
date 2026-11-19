@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CreatePosConnectionRequest, PosConnection } from '@guestit/contracts';
+import type { CreatePosConnectionRequest, IssuedPosSecret, PosConnection } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -9,6 +9,14 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import {
+  newPosSecret,
+  POS_WALKINS,
+  posAvailable,
+  posUnavailable,
+  type PosWalkInsSetup,
+  sealSecret,
+} from './pos/pos-walkins.config';
 
 export interface PosConnectionRow {
   id: string;
@@ -21,15 +29,18 @@ export interface PosConnectionRow {
   created_at: Date | string;
   removed_at: Date | string | null;
   last_event_at: Date | string | null;
+  secret_issued_at: Date | string | null;
 }
 
 /**
  * A location's POS connection records (block B27b; ADM-003; decision T9;
  * register DR-79 c, DR-03). A record holds the provider's name, who set it up
  * (the restaurant itself, or a Guestit Admin through a platform role) and its
- * status — no credentials and no provider call: the status stays `pending`
- * until block B35 verifies a provider. Removing keeps the row. Every change is
- * audited; the routes require integration.manage and step-up.
+ * status. Block B35 (DR-99 b): issuing a signing secret makes it `active`, so
+ * the POS can post walk-in events; the secret is shown once and stored
+ * encrypted. Removing keeps the row and drops the secret. Every change is
+ * audited; the routes require integration.manage and step-up. No call to a
+ * POS is ever made.
  */
 @Injectable()
 export class PosConnectionsService extends ScopedRepository {
@@ -37,8 +48,62 @@ export class PosConnectionsService extends ScopedRepository {
     @Inject(DATABASE) database: Database | null,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(POS_WALKINS) private readonly setup: PosWalkInsSetup,
   ) {
     super(database);
+  }
+
+  /**
+   * A new signing secret (block B35; DR-99 b), returned this once; issuing
+   * again replaces it at once (rotation). Needs the import switched on.
+   */
+  issueSecret(scope: TenantContext, userId: string, id: string, version: number): Promise<IssuedPosSecret> {
+    const setup = this.setup;
+    if (!posAvailable(setup)) throw posUnavailable();
+    const location = locationOf(scope);
+    const now = this.clock.now();
+    return this.inScope(scope, async (trx) => {
+      await this.checkLocation(trx, scope);
+      const found = await trx
+        .selectFrom('pos_connection')
+        .selectAll()
+        .where(this.organisationFilter('pos_connection', scope))
+        .where('location_id', '=', location)
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!found) throw ApiError.notFound();
+      if (found.status === 'removed') {
+        throw ApiError.conflict('POS_CONNECTION_REMOVED', 'This connection has already been removed.');
+      }
+      if (found.version !== version) {
+        throw ApiError.conflict('STALE_VERSION', 'Someone else changed this connection first.');
+      }
+      const secret = newPosSecret();
+      const row = await trx
+        .updateTable('pos_connection')
+        .set((eb) => ({
+          status: 'active',
+          secret_ciphertext: sealSecret(setup.key, id, secret),
+          secret_issued_at: now,
+          secret_issued_by: userId,
+          version: eb('version', '+', 1),
+        }))
+        .where('id', '=', id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      const issued = posConnectionOf(row);
+      await this.write(
+        trx,
+        scope,
+        userId,
+        found.secret_issued_at ? 'integration.pos_secret_rotated' : 'integration.pos_secret_issued',
+        id,
+        { status: found.status },
+        { status: issued.status, secretIssuedAt: issued.secretIssuedAt },
+      );
+      return { connection: issued, secret, endpoint: `/api/integrations/pos/${id}/events` };
+    });
   }
 
   list(scope: TenantContext): Promise<PosConnection[]> {
@@ -117,7 +182,16 @@ export class PosConnectionsService extends ScopedRepository {
       }
       const row = await trx
         .updateTable('pos_connection')
-        .set((eb) => ({ status: 'removed', removed_at: now, removed_by: userId, version: eb('version', '+', 1) }))
+        // Block B35: the secret goes with it, so the POS can no longer post events.
+        .set((eb) => ({
+          status: 'removed',
+          removed_at: now,
+          removed_by: userId,
+          secret_ciphertext: null,
+          secret_issued_at: null,
+          secret_issued_by: null,
+          version: eb('version', '+', 1),
+        }))
         .where('id', '=', id)
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -187,10 +261,11 @@ export function posConnectionOf(row: PosConnectionRow): PosConnection {
     locationId: row.location_id,
     provider: row.provider,
     mode: row.mode === 'admin_managed' ? 'admin_managed' : 'self_service',
-    status: row.status === 'removed' ? 'removed' : 'pending',
+    status: row.status === 'removed' ? 'removed' : row.status === 'active' ? 'active' : 'pending',
     version: row.version,
     createdAt: iso(row.created_at),
     removedAt: row.removed_at ? iso(row.removed_at) : null,
     lastEventAt: row.last_event_at ? iso(row.last_event_at) : null,
+    secretIssuedAt: row.secret_issued_at ? iso(row.secret_issued_at) : null,
   };
 }

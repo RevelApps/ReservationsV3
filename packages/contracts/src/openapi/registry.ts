@@ -1,6 +1,17 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  IssuedPosSecret,
+  IssuePosSecretRequest,
+  POS_SIGNATURE_HEADER,
+  POS_TIMESTAMP_HEADER,
+  PosEvent,
+  PosEventList,
+  PosEventReason,
+  PosEventResult,
+  PosEventStatus,
+} from '../integrations/pos.ts';
+import {
   CreateRegistrationRequest,
   ProvisionRegistrationRequest,
   RegistrationAccepted,
@@ -3523,6 +3534,21 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     PosConnectionList,
     AdminPosConnection,
     AdminPosConnectionList,
+    PosEventStatus,
+    PosEventReason,
+    PosEventResult,
+    PosEvent,
+    PosEventList,
+    IssuePosSecretRequest,
+    IssuedPosSecret,
+    // The intake's request body as documented (the server's PosWalkInEvent also trims and drops unknown fields).
+    PosWalkInEventBody: z.object({
+      eventId: z.string().min(1).max(100),
+      type: z.literal('walk_in'),
+      occurredAt: z.iso.datetime({ offset: true }),
+      partySize: z.int().min(1).max(100),
+      tableRef: z.string().max(50).nullable().optional(),
+    }),
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -3809,6 +3835,71 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     null,
     { 200: withRequestId('Removed', 'PosConnection'), ...write, ...posRead, 409: err('POS_CONNECTION_REMOVED') },
   );
+  // Block B35 (POS-001; DR-03, DR-99): the signing secret, the event log and the signed intake.
+  const unavailable = { 503: err('POS_WALKINS_UNAVAILABLE: the import is switched off or not configured') };
+  path(
+    'post',
+    '/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}/secret',
+    'issuePosSecret',
+    'Issue (or rotate) the connection’s signing secret, shown this once; the connection becomes active and an ' +
+      'earlier secret stops working (integration.manage, step-up; DR-99 b).',
+    tenantChange('PosConnectionId'),
+    'IssuePosSecretRequest',
+    {
+      200: withRequestId('The secret, once', 'IssuedPosSecret'),
+      ...write,
+      ...posRead,
+      409: err('STALE_VERSION, POS_CONNECTION_REMOVED'),
+      ...unavailable,
+    },
+  );
+  path(
+    'get',
+    '/orgs/{orgId}/locations/{locationId}/pos-events',
+    'listPosEvents',
+    'The location’s last 100 POS walk-in events, newest first, with what became of each (integration.manage).',
+    tenant(),
+    null,
+    { 200: withRequestId('The events', 'PosEventList'), ...posRead },
+  );
+  for (const [component_, name, description] of [
+    ['PosTimestamp', POS_TIMESTAMP_HEADER, 'Unix seconds when the POS signed the request; at most 5 minutes off.'],
+    [
+      'PosSignature',
+      POS_SIGNATURE_HEADER,
+      '`v1=<hex>`: HMAC-SHA256 with the connection secret over `<timestamp>.<raw body>`.',
+    ],
+  ] as const) {
+    registry.registerComponent('parameters', component_, {
+      name,
+      in: 'header',
+      required: true,
+      description,
+      schema: { type: 'string' },
+    });
+  }
+  registry.registerPath({
+    method: 'post',
+    path: '/integrations/pos/{posConnectionId}/events',
+    operationId: 'receivePosEvent',
+    tags: ['integrations'],
+    summary:
+      'A walk-in event from a connected POS (block B35; DR-99): no session; the signature authenticates it and the ' +
+      'connection decides the location. Every processed event answers 200 with its result — seated, unassigned, ' +
+      'refused or rejected — and a repeated delivery of the same event id gets the first result. Nothing is sent ' +
+      'to the POS.',
+    security: [],
+    parameters: params('PosConnectionId', 'PosTimestamp', 'PosSignature'),
+    request: { body: { required: true, content: json('PosWalkInEventBody') } as never },
+    responses: {
+      200: withRequestId('What became of the event', 'PosEventResult'),
+      401: err('POS_SIGNATURE_INVALID: missing, expired or wrong signature (logged)'),
+      404: err('Unknown, inactive or removed connection (NOT_FOUND)'),
+      409: err('POS_EVENT_IN_PROGRESS: the same event is still being processed; send it again shortly'),
+      422: err('VALIDATION_FAILED: no usable eventId'),
+      ...unavailable,
+    } as never,
+  });
 }
 
 /**

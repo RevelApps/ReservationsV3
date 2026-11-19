@@ -78,6 +78,7 @@ describe('contracts smoke', () => {
       '/auth/step-up',
       '/health',
       '/health/ready',
+      '/integrations/pos/{posConnectionId}/events',
       '/manage/{token}',
       '/manage/{token}/cancel',
       '/me',
@@ -135,6 +136,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/phases/{phaseId}',
       '/orgs/{orgId}/locations/{locationId}/pos-connections',
       '/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}',
+      '/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}/secret',
+      '/orgs/{orgId}/locations/{locationId}/pos-events',
       '/orgs/{orgId}/locations/{locationId}/predictions',
       '/orgs/{orgId}/locations/{locationId}/reports/booking-experiences',
       '/orgs/{orgId}/locations/{locationId}/reports/channels',
@@ -236,7 +239,13 @@ describe('contracts smoke', () => {
         const params = JSON.stringify(operation.parameters ?? []);
         const responses = operation.responses as Record<string, unknown>;
         // Auth routes take no Idempotency-Key (register DR-42), nor do the sign-up routes (block B28a; ADR 0017).
-        if (method !== 'get' && !path.startsWith('/auth/') && !path.startsWith('/onboarding/'))
+        // The POS intake neither (block B35): the event id makes a repeated delivery return the first result.
+        if (
+          method !== 'get' &&
+          !path.startsWith('/auth/') &&
+          !path.startsWith('/onboarding/') &&
+          !path.startsWith('/integrations/pos/')
+        )
           expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
         if (path.startsWith('/orgs/')) {
@@ -265,6 +274,8 @@ describe('contracts smoke', () => {
       '/onboarding/registrations/{registrationId}/verify',
       '/onboarding/registrations/{registrationId}/access-request',
       '/onboarding/registrations/{registrationId}/provision',
+      // The signed POS intake (block B35).
+      '/integrations/pos/{posConnectionId}/events',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {

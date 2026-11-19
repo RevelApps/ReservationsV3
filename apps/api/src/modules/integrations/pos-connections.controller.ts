@@ -1,5 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, Post } from '@nestjs/common';
-import { CreatePosConnectionRequest, type PosConnection, type PosConnectionList } from '@guestit/contracts';
+import {
+  CreatePosConnectionRequest,
+  IssuePosSecretRequest,
+  type IssuedPosSecret,
+  type PosConnection,
+  type PosConnectionList,
+} from '@guestit/contracts';
 import { z } from 'zod';
 import { ApiError } from '../../common/api-error';
 import { ZodBody } from '../../common/zod-body';
@@ -37,6 +43,18 @@ export class PosConnectionsController {
     @Body(new ZodBody(CreatePosConnectionRequest)) body: CreatePosConnectionRequest,
   ): Promise<PosConnection> {
     return this.connections.create(ctx.scope, ctx.userId, body);
+  }
+
+  /** Block B35: a new signing secret for the POS, shown once (DR-99 b). */
+  @Post(':posConnectionId/secret')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('integration.manage', { stepUp: true })
+  issueSecret(
+    @Ctx() ctx: RequestContext,
+    @Param('posConnectionId') id: string,
+    @Body(new ZodBody(IssuePosSecretRequest)) body: IssuePosSecretRequest,
+  ): Promise<IssuedPosSecret> {
+    return this.connections.issueSecret(ctx.scope, ctx.userId, idOf(id), body.version);
   }
 
   @Delete(':posConnectionId')

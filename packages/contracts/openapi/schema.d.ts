@@ -2549,6 +2549,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/pos-connections/{posConnectionId}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue (or rotate) the connection’s signing secret, shown this once; the connection becomes active and an earlier secret stops working (integration.manage, step-up; DR-99 b). */
+        post: operations["issuePosSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/pos-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s last 100 POS walk-in events, newest first, with what became of each (integration.manage). */
+        get: operations["listPosEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/pos/{posConnectionId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A walk-in event from a connected POS (block B35; DR-99): no session; the signature authenticates it and the connection decides the location. Every processed event answers 200 with its result — seated, unassigned, refused or rejected — and a repeated delivery of the same event id gets the first result. Nothing is sent to the POS. */
+        post: operations["receivePosEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/onboarding/settings": {
         parameters: {
             query?: never;
@@ -7878,12 +7929,13 @@ export interface components {
             /** @enum {string} */
             mode: "self_service" | "admin_managed";
             /** @enum {string} */
-            status: "pending" | "removed";
+            status: "pending" | "active" | "removed";
             version: number;
             /** Format: date-time */
             createdAt: string;
             removedAt: string | null;
             lastEventAt: string | null;
+            secretIssuedAt: string | null;
         };
         PosConnectionList: {
             items: {
@@ -7897,12 +7949,13 @@ export interface components {
                 /** @enum {string} */
                 mode: "self_service" | "admin_managed";
                 /** @enum {string} */
-                status: "pending" | "removed";
+                status: "pending" | "active" | "removed";
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
                 removedAt: string | null;
                 lastEventAt: string | null;
+                secretIssuedAt: string | null;
             }[];
         };
         AdminPosConnection: {
@@ -7916,12 +7969,13 @@ export interface components {
             /** @enum {string} */
             mode: "self_service" | "admin_managed";
             /** @enum {string} */
-            status: "pending" | "removed";
+            status: "pending" | "active" | "removed";
             version: number;
             /** Format: date-time */
             createdAt: string;
             removedAt: string | null;
             lastEventAt: string | null;
+            secretIssuedAt: string | null;
             organisationName: string;
             locationName: string;
         };
@@ -7937,15 +7991,111 @@ export interface components {
                 /** @enum {string} */
                 mode: "self_service" | "admin_managed";
                 /** @enum {string} */
-                status: "pending" | "removed";
+                status: "pending" | "active" | "removed";
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
                 removedAt: string | null;
                 lastEventAt: string | null;
+                secretIssuedAt: string | null;
                 organisationName: string;
                 locationName: string;
             }[];
+        };
+        /** @enum {string} */
+        PosEventStatus: "seated" | "unassigned" | "refused" | "rejected" | "processing";
+        /** @enum {string} */
+        PosEventReason: "table_taken" | "table_unknown" | "no_table" | "capacity" | "invalid" | "too_old" | "in_future" | "walkins_off";
+        PosEventResult: {
+            eventId: string;
+            /** @enum {string} */
+            status: "seated" | "unassigned" | "refused" | "rejected" | "processing";
+            reason: ("table_taken" | "table_unknown" | "no_table" | "capacity" | "invalid" | "too_old" | "in_future" | "walkins_off") | null;
+            code: string | null;
+            reservationId: string | null;
+        };
+        PosEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connectionId: string;
+            provider: string;
+            eventId: string;
+            occurredAt: string | null;
+            /** Format: date-time */
+            receivedAt: string;
+            partySize: number | null;
+            tableRef: string | null;
+            /** @enum {string} */
+            status: "seated" | "unassigned" | "refused" | "rejected" | "processing";
+            reason: ("table_taken" | "table_unknown" | "no_table" | "capacity" | "invalid" | "too_old" | "in_future" | "walkins_off") | null;
+            code: string | null;
+            issues: {
+                field: string;
+                code: string;
+            }[];
+            reservationId: string | null;
+            seatLabel: string | null;
+        };
+        PosEventList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                connectionId: string;
+                provider: string;
+                eventId: string;
+                occurredAt: string | null;
+                /** Format: date-time */
+                receivedAt: string;
+                partySize: number | null;
+                tableRef: string | null;
+                /** @enum {string} */
+                status: "seated" | "unassigned" | "refused" | "rejected" | "processing";
+                reason: ("table_taken" | "table_unknown" | "no_table" | "capacity" | "invalid" | "too_old" | "in_future" | "walkins_off") | null;
+                code: string | null;
+                issues: {
+                    field: string;
+                    code: string;
+                }[];
+                reservationId: string | null;
+                seatLabel: string | null;
+            }[];
+        };
+        IssuePosSecretRequest: {
+            version: number;
+        };
+        IssuedPosSecret: {
+            connection: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                organisationId: string;
+                /** Format: uuid */
+                locationId: string;
+                provider: string;
+                /** @enum {string} */
+                mode: "self_service" | "admin_managed";
+                /** @enum {string} */
+                status: "pending" | "active" | "removed";
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+                removedAt: string | null;
+                lastEventAt: string | null;
+                secretIssuedAt: string | null;
+            };
+            secret: string;
+            endpoint: string;
+        };
+        PosWalkInEventBody: {
+            eventId: string;
+            /** @constant */
+            type: "walk_in";
+            /** Format: date-time */
+            occurredAt: string;
+            partySize: number;
+            tableRef?: string | null;
         };
         MeTrial: {
             /** Format: uuid */
@@ -8098,6 +8248,10 @@ export interface components {
         SupportAccessId: string;
         ExternalLinkId: string;
         PosConnectionId: string;
+        /** @description Unix seconds when the POS signed the request; at most 5 minutes off. */
+        PosTimestamp: string;
+        /** @description `v1=<hex>`: HMAC-SHA256 with the connection secret over `<timestamp>.<raw body>`. */
+        PosSignature: string;
         RegistrationId: string;
     };
     requestBodies: never;
@@ -22888,6 +23042,246 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    issuePosSecret: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                posConnectionId: components["parameters"]["PosConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssuePosSecretRequest"];
+            };
+        };
+        responses: {
+            /** @description The secret, once */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedPosSecret"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No integration.manage (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Out of scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, POS_CONNECTION_REMOVED */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description POS_WALKINS_UNAVAILABLE: the import is switched off or not configured */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listPosEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The events */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosEventList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No integration.manage (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Out of scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    receivePosEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unix seconds when the POS signed the request; at most 5 minutes off. */
+                "x-guestit-timestamp": components["parameters"]["PosTimestamp"];
+                /** @description `v1=<hex>`: HMAC-SHA256 with the connection secret over `<timestamp>.<raw body>`. */
+                "x-guestit-signature": components["parameters"]["PosSignature"];
+            };
+            path: {
+                posConnectionId: components["parameters"]["PosConnectionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosWalkInEventBody"];
+            };
+        };
+        responses: {
+            /** @description What became of the event */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosEventResult"];
+                };
+            };
+            /** @description POS_SIGNATURE_INVALID: missing, expired or wrong signature (logged) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unknown, inactive or removed connection (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description POS_EVENT_IN_PROGRESS: the same event is still being processed; send it again shortly */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: no usable eventId */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description POS_WALKINS_UNAVAILABLE: the import is switched off or not configured */
+            503: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

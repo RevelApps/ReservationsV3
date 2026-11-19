@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Transaction } from 'kysely';
 import type { FeasibleSeat, WalkInRequest } from '@guestit/contracts';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import type { AuditActor } from '../audit/audit-writer';
 import { arrivalNow } from '../capacity/capacity-records';
@@ -85,6 +87,40 @@ export class WalkInsService extends ScopedRepository {
         actor,
       );
     });
+  }
+
+  /**
+   * A walk-in imported from the POS (block B35; DR-99 c, e), inside the
+   * caller's transaction: the arrival is the event's time rounded down to the
+   * arrival slot in the location's time zone; with a table it is seated
+   * there (full capacity check under the lock), otherwise it waits in a
+   * floor zone without a table for staff to seat. The request id makes a
+   * repeated import return the same
+   * reservation. The caller checks that walk-ins are on.
+   */
+  async importWithin(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    input: { at: Date; partySize: number; requestId: string } & ({ seatId: string } | { zoneId: string }),
+    actor: AuditActor,
+  ): Promise<CreatedReservation> {
+    const location = locationOf(scope);
+    const { timeZone: _zone, ...when } = await arrivalNow(trx, location, input.at);
+    return this.reservations.createWithin(
+      trx,
+      scope,
+      {
+        ...when,
+        partySize: input.partySize,
+        channel: 'counter',
+        source: 'walkin',
+        sourceDetail: 'pos',
+        requestId: input.requestId,
+        ...('seatId' in input ? { seatId: input.seatId, seatedNow: true } : { zoneId: input.zoneId }),
+        note: null,
+      },
+      actor,
+    );
   }
 
   private async checkEnabled(trx: Parameters<typeof loadReservationSettings>[0], location: string): Promise<void> {
