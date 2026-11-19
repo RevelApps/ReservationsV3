@@ -37,3 +37,15 @@ export const ClientConfig = z.object({
     .nullable(),
 });
 export type ClientConfig = z.infer<typeof ClientConfig>;
+
+/**
+ * POST /monitoring/envelope — the browser's error reports, relayed by the api
+ * to the configured DSN (block B26; register DR-108 c), so the pages' policy
+ * keeps `connect-src 'self'`. The browser SDK's `tunnel` path.
+ */
+export const MONITORING_TUNNEL_PATH = '/monitoring/envelope';
+/** Larger envelopes are refused (413): one scrubbed error report is a few kilobytes. */
+export const MONITORING_ENVELOPE_MAX_BYTES = 256 * 1024;
+
+export const MonitoringRelayResponse = z.object({ status: z.literal('accepted') });
+export type MonitoringRelayResponse = z.infer<typeof MonitoringRelayResponse>;

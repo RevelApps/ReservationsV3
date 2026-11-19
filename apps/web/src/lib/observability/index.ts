@@ -1,4 +1,4 @@
-import { ClientConfig } from '@guestit/contracts';
+import { ClientConfig, MONITORING_TUNNEL_PATH } from '@guestit/contracts';
 import { redact, scrubMonitoringEvent, type ErrorContext, type ErrorReporter } from '@guestit/observability';
 import { API_BASE } from '../api/client';
 
@@ -94,8 +94,9 @@ export class MonitoringErrorReporter implements ErrorReporter {
  * SDK (only then: it is not in the start bundle) and enables the reporter
  * with a dedicated client — no default integrations (no breadcrumbs, no
  * fetch or console hooks, no session replay), no tracing, and every event
- * scrubbed by the shared rules before it leaves. Any failure leaves the
- * reporter on the console only.
+ * scrubbed by the shared rules before it leaves. Reports go through the api's
+ * relay (`tunnel`), so the pages' policy keeps `connect-src 'self'` (DR-108 c).
+ * Any failure leaves the reporter on the console only.
  */
 export async function startErrorMonitoring(
   reporter: MonitoringErrorReporter,
@@ -118,6 +119,7 @@ export async function startErrorMonitoring(
       maxBreadcrumbs: 0,
       stackParser: sentry.defaultStackParser,
       transport: sentry.makeFetchTransport,
+      tunnel: `${API_BASE}${MONITORING_TUNNEL_PATH}`,
       beforeSend: (event) => scrubMonitoringEvent(event),
     });
     client.init();

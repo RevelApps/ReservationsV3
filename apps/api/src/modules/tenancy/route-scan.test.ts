@@ -168,6 +168,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
+      'POST /monitoring/envelope',
       'POST /onboarding/registrations',
       'POST /onboarding/registrations/:registrationId/access-request',
       'POST /onboarding/registrations/:registrationId/provision',
@@ -269,7 +270,7 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the browser configuration (block B26), the sign-in routes that precede a session, the public booking and manage routes and the sign-up routes are public', async () => {
+  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /client-config',
@@ -289,6 +290,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
+      'POST /monitoring/envelope',
       'POST /onboarding/registrations',
       'POST /onboarding/registrations/:registrationId/access-request',
       'POST /onboarding/registrations/:registrationId/provision',

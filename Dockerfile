@@ -105,5 +105,6 @@ FROM ${NGINX_IMAGE} AS web
 ARG COMMIT_SHA
 LABEL org.opencontainers.image.title="guestit-web" org.opencontainers.image.revision="${COMMIT_SHA}"
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/security-headers.conf /etc/nginx/guestit/security-headers.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

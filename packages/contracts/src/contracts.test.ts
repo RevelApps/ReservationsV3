@@ -77,6 +77,7 @@ describe('contracts smoke', () => {
       '/auth/sessions',
       '/auth/sessions/{sessionId}',
       '/auth/step-up',
+      '/client-config',
       '/health',
       '/health/ready',
       '/integrations/messaging/{provider}/webhook',
@@ -85,6 +86,7 @@ describe('contracts smoke', () => {
       '/manage/{token}/cancel',
       '/me',
       '/memberships/{membershipId}',
+      '/monitoring/envelope',
       '/onboarding/registrations',
       '/onboarding/registrations/{registrationId}/access-request',
       '/onboarding/registrations/{registrationId}/provision',
@@ -253,11 +255,13 @@ describe('contracts smoke', () => {
         const responses = operation.responses as Record<string, unknown>;
         // Auth routes take no Idempotency-Key (register DR-42), nor do the sign-up routes (block B28a; ADR 0017).
         // Nor the signed intakes (blocks B35, B36): the event id makes a repeated delivery harmless.
+        // Nor the browser's error relay (block B26, DR-108 c): it changes no data.
         if (
           method !== 'get' &&
           !path.startsWith('/auth/') &&
           !path.startsWith('/onboarding/') &&
-          !path.startsWith('/integrations/')
+          !path.startsWith('/integrations/') &&
+          path !== '/monitoring/envelope'
         )
           expect(params, `${method} ${path}`).toContain('IdempotencyKey');
         else expect(params, `${method} ${path}`).not.toContain('IdempotencyKey');
@@ -290,6 +294,8 @@ describe('contracts smoke', () => {
       // The signed intakes (blocks B35, B36).
       '/integrations/pos/{posConnectionId}/events',
       '/integrations/messaging/{provider}/webhook',
+      // The browser's error relay (block B26, DR-108 c): public, changes no data.
+      '/monitoring/envelope',
     ];
     for (const [path, item] of Object.entries(doc.paths ?? {})) {
       for (const [method, operation] of Object.entries(item as Record<string, Record<string, unknown>>)) {

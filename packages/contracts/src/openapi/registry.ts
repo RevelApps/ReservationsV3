@@ -217,7 +217,7 @@ import {
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
-import { ClientConfig, HealthResponse, ReadinessResponse } from '../health/health.ts';
+import { ClientConfig, HealthResponse, MonitoringRelayResponse, ReadinessResponse } from '../health/health.ts';
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
@@ -334,6 +334,7 @@ export function buildRegistry(): OpenAPIRegistry {
 
   registry.registerComponent('schemas', 'HealthResponse', component(HealthResponse));
   registry.registerComponent('schemas', 'ClientConfig', component(ClientConfig));
+  registry.registerComponent('schemas', 'MonitoringRelayResponse', component(MonitoringRelayResponse));
   registry.registerComponent('schemas', 'ReadinessResponse', component(ReadinessResponse));
   registry.registerComponent('schemas', 'ErrorEnvelope', component(ErrorEnvelope));
   registry.registerComponent('schemas', 'Location', component(Location));
@@ -401,6 +402,34 @@ export function buildRegistry(): OpenAPIRegistry {
     summary: 'Run-time configuration for the browser apps (block B26): error monitoring on or off',
     responses: {
       200: withRequestId('The browser configuration', 'ClientConfig'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'post',
+    path: '/monitoring/envelope',
+    operationId: 'relayMonitoringEnvelope',
+    tags: ['health'],
+    summary:
+      'Relay one Sentry-protocol envelope of the browser apps to the configured error monitoring (block B26; DR-108 c). ' +
+      'At most 256 kB; its header must name exactly the configured DSN. Changes no data.',
+    request: {
+      body: {
+        required: true,
+        content: {
+          'text/plain': { schema: { type: 'string' } },
+          'application/x-sentry-envelope': { schema: { type: 'string' } },
+        },
+      },
+    },
+    responses: {
+      200: withRequestId('Accepted by the monitoring service', 'MonitoringRelayResponse'),
+      400: withRequestId('Not an envelope for the configured DSN', 'ErrorEnvelope'),
+      404: withRequestId('Error monitoring is off', 'ErrorEnvelope'),
+      413: withRequestId('Envelope too large', 'ErrorEnvelope'),
+      415: withRequestId('Not an envelope', 'ErrorEnvelope'),
+      429: withRequestId('The monitoring service asks to slow down', 'ErrorEnvelope'),
+      502: withRequestId('The monitoring service did not accept it', 'ErrorEnvelope'),
     },
   });
 

@@ -109,5 +109,8 @@ describe('browser error monitoring (block B26; register DR-107 c)', () => {
     expect(await startErrorMonitoring(reporter, fetcher as unknown as typeof fetch)).toBe(true);
     expect(fetcher).toHaveBeenCalledWith('/api/client-config', { credentials: 'same-origin' });
     expect(enable).toHaveBeenCalledTimes(1);
+    // Reports leave through the api's relay, never straight to the vendor (DR-108 c).
+    const scope = enable.mock.calls[0]![0] as unknown as { getClient(): { getOptions(): { tunnel?: string } } };
+    expect(scope.getClient().getOptions().tunnel).toBe('/api/monitoring/envelope');
   });
 });
