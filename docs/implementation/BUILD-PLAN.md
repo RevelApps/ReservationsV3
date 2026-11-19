@@ -2010,6 +2010,20 @@ signature failures; isolation; a static check that no code sends data to a POS.
 
 **Definition of Done.** The common Definition of Done.
 
+*Block B35 as built (register DR-99 with its interpretations):* built against
+a simulated POS, refused in production. Events are processed in the api
+(`apps/api/src/modules/integrations/pos/`: switch and secret box, signed
+intake, event service), not in a worker job (DR-99 interpretation 1); the walk-in
+goes through `WalkInsService.importWithin` and the one reservation write path
+and capacity check. Contract: `packages/contracts/src/integrations/pos.ts`.
+Migration `20261207090000_pos_walkins` adds the encrypted secret to
+`pos_connection` (status `active`), the `pos_event` log and the intake lookup
+function. New routes: `POST /integrations/pos/:connectionId/events` (signed,
+no session), `POST /…/pos-connections/:id/secret`, `GET /…/pos-events`.
+Screens: Settings → Integrations → POS (`apps/web/src/features/settings/PosPanel.tsx`),
+the console's status, the origin "Walk-in · kassa". `POS_WALKINS` stays off in
+production until DR-03.
+
 ## B36 — Messaging providers: delivery webhooks and SMS usage
 
 **Phase.** 5 · **Risk.** normal · **New** in version 2.0.

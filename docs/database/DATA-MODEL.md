@@ -957,15 +957,26 @@ only by the import. While the location's link is verified, `name`,
 (enforced in the location repository: `409 EXTERNALLY_OWNED`).
 PosConnection (table `pos_connection`, block B27b): `id`, `organisation_id`,
 `location_id`, `provider`, `mode` (`self_service|admin_managed`), `status`
-(`pending|removed`; block B35 adds the verified states), `created_by`,
-`removed_by`, `removed_at`, `last_event_at`, `version`. `credential_ref`
-(encrypted secret) is **not** created in block B27b: no credentials are stored
-before block B35 (DR-79 c, DR-03). One open connection per provider per
-location; removed, never deleted. Row-level security on organisation and
-location.
-PosEvent: `id`, `connection_id`, `external_event_id` (unique per connection),
-`kind` (`walk_in`), `received_at`, `payload_ref`, `result`
-(`created|duplicate|rejected|error`), `reservation_id`.
+(`pending|active|removed`), `created_by`,
+`removed_by`, `removed_at`, `last_event_at`, `version`. No credentials were
+stored in block B27b (DR-79 c). *Since block B35 (register DR-99):*
+`secret_ciphertext` (the signing secret, AES-256-GCM under `ENCRYPTION_KEY`,
+bound to the connection id; never returned), `secret_issued_at`,
+`secret_issued_by`; issuing a secret makes the connection `active`, removing it
+wipes the secret (check: an active connection has a secret, a removed one has
+none). The intake reads a connection only through the SECURITY DEFINER function
+`app_pos_connection_for_intake(id)`, before any tenant context exists. One open
+connection per provider per location; removed, never deleted. Row-level
+security on organisation and location.
+PosEvent (table `pos_event`, block B35; register DR-99): `id`,
+`organisation_id`, `location_id`, `connection_id`, `external_event_id` (unique
+per connection), `occurred_at`, `received_at`, `party_size`, `table_ref`,
+`status` (`processing|seated|unassigned|refused|rejected`), `reason`
+(`table_taken|table_unknown|no_table|capacity|invalid|too_old|in_future|walkins_off`),
+`code` (the capacity code), `issues` (field and code, at most 20, never
+values), `reservation_id` (set exactly when seated or unassigned),
+`processed_at`. No guest data. Row-level security; the application cannot
+delete events.
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
