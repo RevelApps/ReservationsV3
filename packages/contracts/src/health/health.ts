@@ -18,3 +18,22 @@ export const ReadinessResponse = z.object({
   }),
 });
 export type ReadinessResponse = z.infer<typeof ReadinessResponse>;
+
+/**
+ * GET /client-config — what the browser apps need from the server's
+ * configuration at start (block B26; register DR-107 c). Public: the
+ * error-monitoring DSN of the Sentry protocol is meant to be public (it only
+ * allows sending events). `errorMonitoring` is null while monitoring is off.
+ * The same image runs in staging and production, so this is read at run time,
+ * never built into the web bundle.
+ */
+export const ClientConfig = z.object({
+  errorMonitoring: z
+    .object({
+      dsn: z.string().min(1),
+      environment: z.string().nullable(),
+      release: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type ClientConfig = z.infer<typeof ClientConfig>;

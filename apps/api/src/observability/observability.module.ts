@@ -22,9 +22,9 @@ export function apiLogger(): Logger {
     },
     {
       provide: ERROR_REPORTER,
-      // A configured ERROR_MONITORING_DSN without a vendor adapter stops start-up (register DR-08).
+      // Logs every report; with ERROR_MONITORING_DSN also sends it (block B26, DR-107 c). An invalid DSN stops start-up.
       useFactory: (logger: Logger): ErrorReporter =>
-        createErrorReporter({ dsn: process.env.ERROR_MONITORING_DSN, logger }),
+        createErrorReporter({ dsn: process.env.ERROR_MONITORING_DSN, logger, service: 'api' }),
       inject: [LOGGER],
     },
   ],

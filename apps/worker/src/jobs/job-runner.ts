@@ -164,7 +164,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     };
     this.runtime = new JobRuntime(boss, handlers, {
       logger: this.logger,
-      reporter: createErrorReporter({ dsn: env.ERROR_MONITORING_DSN, logger: this.logger }),
+      reporter: createErrorReporter({ dsn: env.ERROR_MONITORING_DSN, logger: this.logger, service: 'worker' }),
     });
     await this.runtime.start();
   }

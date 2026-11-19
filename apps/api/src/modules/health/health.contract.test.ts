@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { HealthResponse, ReadinessResponse, RequestId } from '@guestit/contracts';
+import { ClientConfig, HealthResponse, ReadinessResponse, RequestId } from '@guestit/contracts';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module';
@@ -48,6 +48,48 @@ describe('GET /health', () => {
     await request((await start(false)).getHttpServer())
       .get('/health')
       .expect(200);
+  });
+});
+
+describe('GET /client-config (block B26; register DR-107 c)', () => {
+  it('without ERROR_MONITORING_DSN error monitoring is off; no session is needed and nothing is cached', async () => {
+    const saved = process.env.ERROR_MONITORING_DSN;
+    try {
+      const server = (await start(true)).getHttpServer();
+      delete process.env.ERROR_MONITORING_DSN;
+      const res = await request(server).get('/client-config').expect(200);
+      expect(ClientConfig.parse(res.body)).toEqual({ errorMonitoring: null });
+      expect(res.headers['cache-control']).toBe('no-store');
+    } finally {
+      if (saved === undefined) delete process.env.ERROR_MONITORING_DSN;
+      else process.env.ERROR_MONITORING_DSN = saved;
+    }
+  });
+
+  it('with a DSN the browser gets the DSN, the environment and the release — nothing else', async () => {
+    const saved = { dsn: process.env.ERROR_MONITORING_DSN, sha: process.env.COMMIT_SHA };
+    try {
+      process.env.COMMIT_SHA = 'abc1234';
+      const server = (await start(true)).getHttpServer();
+      // Set after start-up, so the api's own reporter stays log-only in this test.
+      process.env.ERROR_MONITORING_DSN = 'https://publickey@errors.example.eu/3';
+      const res = await request(server).get('/client-config').expect(200);
+      expect(ClientConfig.parse(res.body)).toEqual({
+        errorMonitoring: {
+          dsn: 'https://publickey@errors.example.eu/3',
+          environment: process.env.NODE_ENV ?? null,
+          release: 'abc1234',
+        },
+      });
+    } finally {
+      for (const [key, value] of [
+        ['ERROR_MONITORING_DSN', saved.dsn],
+        ['COMMIT_SHA', saved.sha],
+      ] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 });
 

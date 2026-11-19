@@ -30,6 +30,49 @@
         ],
         "additionalProperties": false
       },
+      "ClientConfig": {
+        "type": "object",
+        "properties": {
+          "errorMonitoring": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "dsn": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "environment": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "release": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "dsn",
+                  "environment",
+                  "release"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "errorMonitoring"
+        ],
+        "additionalProperties": false
+      },
       "ReadinessResponse": {
         "type": "object",
         "properties": {
@@ -33976,6 +34019,32 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/client-config": {
+      "get": {
+        "operationId": "getClientConfig",
+        "tags": [
+          "health"
+        ],
+        "summary": "Run-time configuration for the browser apps (block B26): error monitoring on or off",
+        "responses": {
+          "200": {
+            "description": "The browser configuration",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientConfig"
                 }
               }
             }

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { AppProviders, createQueryClient } from '../app/providers';
 import { routes } from '../app/routes';
-import { ConsoleErrorReporter, installGlobalErrorHandlers } from '../lib/observability';
+import { installGlobalErrorHandlers, MonitoringErrorReporter, startErrorMonitoring } from '../lib/observability';
 import { createI18n } from '../lib/i18n';
 import { uiLocale } from '../lib/session/browser-memory';
 import '../styles/tokens.css';
@@ -17,7 +17,10 @@ import '../styles/attachments.css';
 import '../styles/admin.css';
 
 // Staff entry point (decision DR-30): workspace, HQ and Guestit Admin.
-installGlobalErrorHandlers(new ConsoleErrorReporter('staff'));
+// Errors go to the console and, when the server switches it on, to error monitoring (block B26, DR-107 c).
+const reporter = new MonitoringErrorReporter('staff');
+installGlobalErrorHandlers(reporter);
+void startErrorMonitoring(reporter);
 const router = createBrowserRouter(routes);
 const queryClient = createQueryClient();
 // The language last chosen in this browser; after sign-in the user's own setting applies.

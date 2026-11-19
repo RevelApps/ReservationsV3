@@ -39,6 +39,7 @@
   },
   "dependencies": {
     "@guestit/contracts": "0.1.0",
+    "@sentry/node": "11.11.0",
     "pino": "10.4.0"
   },
   "devDependencies": {

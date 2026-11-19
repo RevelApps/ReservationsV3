@@ -217,7 +217,7 @@ import {
 import { ErrorEnvelope } from '../common/error.ts';
 import { IDEMPOTENCY_KEY_HEADER, IdempotencyKey } from '../common/idempotency.ts';
 import { REQUEST_ID_HEADER, RequestId } from '../common/request-id.ts';
-import { HealthResponse, ReadinessResponse } from '../health/health.ts';
+import { ClientConfig, HealthResponse, ReadinessResponse } from '../health/health.ts';
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
@@ -333,6 +333,7 @@ export function buildRegistry(): OpenAPIRegistry {
   const registry = new OpenAPIRegistry();
 
   registry.registerComponent('schemas', 'HealthResponse', component(HealthResponse));
+  registry.registerComponent('schemas', 'ClientConfig', component(ClientConfig));
   registry.registerComponent('schemas', 'ReadinessResponse', component(ReadinessResponse));
   registry.registerComponent('schemas', 'ErrorEnvelope', component(ErrorEnvelope));
   registry.registerComponent('schemas', 'Location', component(Location));
@@ -389,6 +390,17 @@ export function buildRegistry(): OpenAPIRegistry {
     responses: {
       200: withRequestId('All dependencies reachable', 'ReadinessResponse'),
       503: withRequestId('At least one dependency unreachable', 'ReadinessResponse'),
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/client-config',
+    operationId: 'getClientConfig',
+    tags: ['health'],
+    summary: 'Run-time configuration for the browser apps (block B26): error monitoring on or off',
+    responses: {
+      200: withRequestId('The browser configuration', 'ClientConfig'),
     },
   });
 

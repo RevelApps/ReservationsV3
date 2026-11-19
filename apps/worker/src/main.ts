@@ -13,8 +13,10 @@ async function bootstrap(): Promise<void> {
   // JSON logs with a correlation id on every line (block B02); each job run
   // carries the correlation id of the change that enqueued it (block B07).
   const logger = createLogger({ service: 'worker', level: process.env.LOG_LEVEL });
-  // A configured ERROR_MONITORING_DSN without a vendor adapter stops start-up (register DR-08).
-  installProcessErrorHandlers(createErrorReporter({ dsn: process.env.ERROR_MONITORING_DSN, logger }));
+  // Logs every report; with ERROR_MONITORING_DSN also sends it (block B26, DR-107 c). An invalid DSN stops start-up.
+  installProcessErrorHandlers(
+    createErrorReporter({ dsn: process.env.ERROR_MONITORING_DSN, logger, service: 'worker' }),
+  );
   const app = await NestFactory.createApplicationContext(WorkerModule, {
     logger: new NestJsonLogger(logger),
     abortOnError: false,
