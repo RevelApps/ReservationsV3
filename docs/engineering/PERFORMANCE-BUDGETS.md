@@ -26,3 +26,26 @@ realistic, not aspirational.
 - The optimizer has a **hard** time limit; after that it falls back to simple
   assignment (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md` §11).
 - Budgets may be changed through an ADR, not quietly.
+
+## Measured together in block B26
+
+All budgets ran together on 2026-11-19 on the development machine (local
+PostgreSQL, built packages; not staging — staging is a launch step,
+`../operations/GO-NO-GO.md` A8). Every row is a passing test that asserts
+the budget; the performance suite runs its files one at a time (DR-90).
+
+| Operation | Budget | Test | Result |
+|---|---|---|---|
+| `GET /availability` (one day) | 200 ms p95 | `availability.performance` › a day query under 200 ms (p95), without the cache | PASS |
+| `GET /availability/month` | 300 ms p95 | `availability.performance` › a month query with 1,000 reservations under 300 ms (p95), without the cache | PASS |
+| `POST /reservations` | 400 ms p95 | `reservation-api.performance` › staff and public bookings under 400 ms (p95), including the capacity check | PASS |
+| Guest search, 50,000 guests | 300 ms p95 | `guests.performance` › answers within 300 ms at the 95th percentile | PASS |
+| Capacity check | 50 ms p95 | `capacity.performance` › the full check under 50 ms (p95, lock and database reads included) | PASS |
+| Table optimization, 150 reservations | 2 s soft | `optimizer.performance` › a plan for a whole service of 150 reservations is ready within 2000 ms | PASS |
+| Suggestions for one service of 150 (review #4 finding 2) | 500 ms | `planner.test` / `optimizer.performance` (worst of three) | PASS, about 325 ms (was 770 ms) |
+| Suggestions for a busy day | 500 ms p95 | `decisions.performance` › suggestions for a busy day load within 500 ms (p95) | PASS |
+| Import processing | 1,000 rows per 30 s | `commit.performance` › 1,000 rows commit within 30 seconds and roll back within 30 seconds; `imports.performance`, `resolution.performance` (10,000 rows) | PASS |
+| Day view, 1,000 reservations | 1 s to interactive | `e2e/reservations.e2e.ts` › the day view with 1,000 reservations is interactive within 1 s (acceptance 8) | PASS in Chromium, Chrome, Firefox and WebKit |
+| "To be assigned" list | 800 ms | `assignments.performance` › the work list of 1,000 reservations loads in under 800 ms | PASS |
+| Also asserted | — | floor 100 ms, operational day 200 ms, status change 200 ms, assignment 300 ms, settings 300 ms, reports 1 s, feasible set 50 ms / 500 ms | PASS |
+
