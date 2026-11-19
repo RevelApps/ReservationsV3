@@ -5,6 +5,14 @@
 
 import type { ColumnType } from "kysely";
 
+export type ArrayType<T> = ArrayTypeImpl<T> extends (infer U)[]
+  ? U[]
+  : ArrayTypeImpl<T>;
+
+export type ArrayTypeImpl<T> = T extends ColumnType<infer S, infer I, infer U>
+  ? ColumnType<S[], I[], U[]>
+  : T[];
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
@@ -75,6 +83,83 @@ export interface AvailabilityDemand {
   rejected: Generated<number>;
   requests: Generated<number>;
   updated_at: Timestamp;
+}
+
+export interface BenefitRedemption {
+  applied_at: Timestamp;
+  applied_by_user_id: string | null;
+  benefit_ref: Generated<string>;
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  quantity: number;
+  reservation_id: string;
+  reversal_reason: string | null;
+  reversed_at: Timestamp | null;
+  reversed_by_user_id: string | null;
+  source: Generated<string>;
+  status: Generated<string>;
+}
+
+export interface BookingExperience {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  daily_cap: number;
+  duration_min: number | null;
+  excluded_dates: Generated<ArrayType<Timestamp>>;
+  fixed_times: Generated<string[]>;
+  guest_conditions: string | null;
+  guest_text: string;
+  guest_title: string;
+  id: Generated<string>;
+  internal_description: string | null;
+  location_id: string;
+  max_party: number;
+  min_lead_min: Generated<number>;
+  min_party: number;
+  mode: Generated<string>;
+  /**
+   * For the team only; never sent to a guest (FEAT-007 P14).
+   */
+  name: string;
+  organisation_id: string;
+  reward_basis: string;
+  reward_kind: string;
+  reward_label: string;
+  reward_quantity: number;
+  /**
+   * An estimate for the report only (P12); nothing is ever charged.
+   */
+  reward_unit_cost: Generated<Numeric>;
+  /**
+   * Only inside a service of this name (lunch/dinner, S7), compared without regard to case; null = every service.
+   */
+  service_name: string | null;
+  shift_earlier_min: Generated<number[]>;
+  shift_later_min: Generated<number[]>;
+  status: Generated<string>;
+  total_cap: number | null;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  valid_from: Timestamp | null;
+  valid_until: Timestamp | null;
+  version: Generated<number>;
+  weekdays: Generated<number[]>;
+  window_end: string;
+  window_start: string;
+}
+
+export interface BookingExperienceEvent {
+  alternative_time: string;
+  chosen_time: string;
+  created_at: Timestamp;
+  experience_id: string;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+  party_size: number;
+  session_id: string;
+  stat_date: Timestamp;
 }
 
 export interface CapacityHold {
@@ -393,6 +478,10 @@ export interface LocationWidgetSettings {
   ask_note: Generated<boolean>;
   ask_occasion: Generated<boolean>;
   ask_phone: Generated<boolean>;
+  /**
+   * Booking Experiences on the booking page (FEAT-007 P18; DR-95 d): on by default; offers appear only once an experience is published. Off: no offers and the booking flow as without the feature; existing agreements stay.
+   */
+  booking_experiences_enabled: Generated<boolean>;
   corners: number | null;
   created_at: Generated<Timestamp>;
   fuller_times_hint: Generated<boolean>;
@@ -809,6 +898,31 @@ export interface ReservationAttachment {
   uploaded_by: string | null;
 }
 
+export interface ReservationExperience {
+  booked_date: Timestamp;
+  booked_time: string;
+  committed_at: Timestamp;
+  dropped_at: Timestamp | null;
+  dropped_by: string | null;
+  experience_id: string;
+  experience_name: string;
+  guest_conditions: string | null;
+  guest_title: string;
+  location_id: string;
+  organisation_id: string;
+  original_time: string;
+  reservation_id: string;
+  reward_basis: string;
+  reward_kind: string;
+  reward_label: string;
+  reward_quantity: number;
+  reward_unit_cost: Numeric;
+  /**
+   * active, or dropped: staff decided after a move that the reward does not survive (FEAT-007 O2); a dropped agreement holds no cap place and cannot be redeemed.
+   */
+  status: Generated<string>;
+}
+
 export interface ReservationInvoiceDetails {
   address: string | null;
   attn: string | null;
@@ -1185,6 +1299,9 @@ export interface DB {
   audit_event: AuditEvent;
   auth_attempt: AuthAttempt;
   availability_demand: AvailabilityDemand;
+  benefit_redemption: BenefitRedemption;
+  booking_experience: BookingExperience;
+  booking_experience_event: BookingExperienceEvent;
   capacity_hold: CapacityHold;
   capacity_lock: CapacityLock;
   combination_table: CombinationTable;
@@ -1223,6 +1340,7 @@ export interface DB {
   registration: Registration;
   reservation: Reservation;
   reservation_attachment: ReservationAttachment;
+  reservation_experience: ReservationExperience;
   reservation_invoice_details: ReservationInvoiceDetails;
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;

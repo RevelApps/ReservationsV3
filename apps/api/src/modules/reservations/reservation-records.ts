@@ -2,7 +2,8 @@ import { resolveLocal, toLocal, type Occurrence } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
-import type { InvoiceDetails, TableAttribute } from '@guestit/contracts';
+import type { InvoiceDetails, ReservationExperience, TableAttribute } from '@guestit/contracts';
+import { agreementJson, toAgreement } from '../experiences/experience-records';
 import { BUILT_IN_DEFAULTS, resolve } from '../settings/settings-records';
 import type { BookingStatus, VisitStatus } from './reservation-transitions';
 
@@ -77,6 +78,12 @@ export interface Reservation {
   hasInvoiceDetails: boolean;
   /** Block B31 (FEAT-004): the attachments that are neither deleted nor purged. */
   attachmentCount: number;
+  /** Block B32 (FEAT-007 P2): the frozen Booking Experience agreement with its redemptions, or null. */
+  experience: ReservationExperience | null;
+  /** A live (not dropped) agreement: the gift icon. */
+  hasExperience: boolean;
+  /** A live agreement with nothing left to issue: the muted icon. */
+  experienceIssued: boolean;
   requestId: string | null;
   version: number;
   createdAt: string;
@@ -142,6 +149,8 @@ function reservationRows(trx: Transaction<DB>, locationId: string) {
         WHERE a.reservation_id = r.id AND a.location_id = r.location_id
           AND a.deleted_at IS NULL AND a.purged_at IS NULL)`.as('attachment_count'),
       )
+      // Block B32: the frozen agreement and its redemptions.
+      .select(agreementJson.as('agreement'))
       .where('r.location_id', '=', locationId)
   );
 }
@@ -160,6 +169,7 @@ type AssignmentRow = Awaited<ReturnType<ReturnType<typeof activeAssignments>['ex
 function toReservation(row: ReservationRow, locationId: string, seat: AssignmentRow | undefined): Reservation {
   const start = new Date(row.start_at);
   const local = toLocal(start, row.time_zone);
+  const experience = toAgreement(row.agreement, row.party_size);
   return {
     id: row.id,
     locationId,
@@ -210,6 +220,9 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     invoiceDetails: row.invoice,
     hasInvoiceDetails: row.invoice !== null,
     attachmentCount: row.attachment_count,
+    experience,
+    hasExperience: experience?.status === 'active',
+    experienceIssued: experience?.status === 'active' && experience.open === 0,
     requestId: row.request_id,
     version: row.version,
     createdAt: iso(row.created_at)!,

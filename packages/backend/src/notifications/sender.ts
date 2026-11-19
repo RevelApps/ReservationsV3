@@ -1,4 +1,10 @@
-import type { JobScope, NotificationLocale, NotificationTemplateKey } from '@guestit/contracts';
+import {
+  rewardCount,
+  rewardTotal,
+  type JobScope,
+  type NotificationLocale,
+  type NotificationTemplateKey,
+} from '@guestit/contracts';
 import type { Logger } from '@guestit/observability/node';
 import { sql, type Transaction } from 'kysely';
 import { randomBytes } from 'node:crypto';
@@ -205,6 +211,20 @@ export class NotificationSender {
         'l.name as restaurant',
         'l.email as restaurant_email',
         't.name as type_name',
+        // Block B32 (FEAT-007 P14): the frozen agreement, never the experience's internal name.
+        sql<{
+          label: string;
+          basis: 'per_person' | 'per_reservation';
+          quantity: number;
+          conditions: string | null;
+          used: number;
+        } | null>`(SELECT jsonb_build_object('label', x.reward_label, 'basis', x.reward_basis,
+            'quantity', x.reward_quantity, 'conditions', x.guest_conditions,
+            'used', (SELECT coalesce(sum(b.quantity), 0)::int FROM benefit_redemption b
+                     WHERE b.reservation_id = x.reservation_id AND b.location_id = x.location_id
+                       AND b.status = 'applied'))
+          FROM reservation_experience x
+          WHERE x.reservation_id = r.id AND x.location_id = r.location_id AND x.status = 'active')`.as('experience'),
       ])
       .where('r.location_id', '=', locationId)
       .where('r.id', '=', reservationId)
@@ -237,6 +257,8 @@ export class NotificationSender {
         restaurant: r.restaurant,
         // Block B29 (decision B13; DR-78 b): the type's name, never its colour; empty leaves its line out.
         type: r.type_name ?? '',
+        // Block B32 (FEAT-007 P14): "2× free welcome drink — conditions"; empty leaves its line out.
+        experience: r.experience ? experienceLine(r.experience, r.party_size) : '',
       },
       ...(template === 'cancellation'
         ? {}
@@ -333,4 +355,19 @@ export async function dispatchDueNotifications(
     });
   }
   return claimed;
+}
+
+/** The `{experience}` value (block B32; FEAT-007 P14): the pieces for this party and the conditions. */
+function experienceLine(
+  agreement: {
+    label: string;
+    basis: 'per_person' | 'per_reservation';
+    quantity: number;
+    conditions: string | null;
+    used: number;
+  },
+  partySize: number,
+): string {
+  const count = rewardCount(agreement.label, rewardTotal(agreement, partySize, agreement.used));
+  return agreement.conditions ? `${count} — ${agreement.conditions}` : count;
 }

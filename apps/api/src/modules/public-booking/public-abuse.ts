@@ -27,7 +27,9 @@ export type PublicKind =
   | 'manage_cancel'
   /** Self-registration (block B28a; ONB-007): signing up, and using an emailed link. */
   | 'signup'
-  | 'signup_verify';
+  | 'signup_verify'
+  /** Block B32 (FEAT-007 P13): the booking page's "shown" and "selected" signals. */
+  | 'experience_event';
 
 export const PUBLIC_LIMITS = {
   windowMs: 10 * 60_000,
@@ -39,6 +41,7 @@ export const PUBLIC_LIMITS = {
     manage_cancel: 10,
     signup: 20,
     signup_verify: 30,
+    experience_event: 120,
   } as Record<PublicKind, number>,
   perLocation: { hold: 600, reservation: 300 } as Partial<Record<PublicKind, number>>,
   /** Holds and bookings from one IP in the window before a captcha is asked. */

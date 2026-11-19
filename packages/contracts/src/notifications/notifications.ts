@@ -30,6 +30,7 @@ export const NOTIFICATION_PLACEHOLDERS = [
   'link',
   'minutes',
   'type',
+  'experience',
 ] as const;
 export type NotificationPlaceholder = (typeof NOTIFICATION_PLACEHOLDERS)[number];
 
@@ -38,13 +39,16 @@ const BASE: NotificationPlaceholder[] = ['name', 'party', 'date', 'time', 'resta
 /**
  * The placeholders each message may use; `{link}` (the manage link) only in the
  * body. `{type}` (block B29; DR-78 b): the reservation type's name — a line
- * that holds it is left out when the reservation has no type.
+ * that holds it is left out when the reservation has no type. `{experience}`
+ * (block B32; FEAT-007 P14): the agreed Booking Experience from the frozen
+ * agreement ("2× free welcome drink — conditions"); a line that holds it is
+ * left out without one. The internal name never reaches a guest.
  */
 export const TEMPLATE_PLACEHOLDERS: Record<NotificationTemplateKey, readonly NotificationPlaceholder[]> = {
-  confirmation: [...BASE, 'link', 'type'],
-  request_received: [...BASE, 'link', 'type'],
-  request_confirmed: [...BASE, 'link', 'type'],
-  reminder: [...BASE, 'link', 'type'],
+  confirmation: [...BASE, 'link', 'type', 'experience'],
+  request_received: [...BASE, 'link', 'type', 'experience'],
+  request_confirmed: [...BASE, 'link', 'type', 'experience'],
+  reminder: [...BASE, 'link', 'type', 'experience'],
   cancellation: BASE,
   waitlist_offer: ['name', 'party', 'time', 'restaurant', 'minutes'],
 };

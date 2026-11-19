@@ -4,6 +4,8 @@ import {
   filledInvoiceFields,
   normaliseInvoiceDetails,
   type DecisionTrigger,
+  type ExperienceChoice,
+  type ExperienceDecision,
   type InvoiceDetailsInput,
   type PermissionKey,
   type TableAttribute,
@@ -59,6 +61,7 @@ import {
   visitTransition,
 } from './reservation-transitions';
 import { saveInvoiceDetails } from './invoice-records';
+import { commitExperience, experienceUnavailable, recheckRestoredAgreement } from '../experiences/experience-gate';
 import { PredictionService, type RecordInput } from '../predictions/predictions.service';
 
 export interface CreateReservationInput extends CapacityRequest {
@@ -93,6 +96,12 @@ export interface CreateReservationInput extends CapacityRequest {
   deposit?: DepositInput;
   /** Block B31 (FEAT-006): optional invoice details; staff only (never from the booking page). */
   invoiceDetails?: InvoiceDetailsInput | null;
+  /**
+   * Block B32 (FEAT-007 P5; ADR 0008): the Booking Experience a guest took on
+   * the booking page (never staff: O3). Checked under the experience row lock
+   * after the capacity check; the agreement is written in this transaction.
+   */
+  experience?: ExperienceChoice;
   /** The SHA-256 of a new manage-link token (public booking, block B15): valid until the planned end. */
   manageTokenHash?: Buffer;
   /** The server chooses the seat or zone under the capacity lock (public booking, block B15). */
@@ -156,6 +165,8 @@ export interface UpdateReservationInput {
   deposit?: DepositInput;
   /** Block B31: the whole set replaces the stored one; null or no value removes it. */
   invoiceDetails?: InvoiceDetailsInput | null;
+  /** Block B32 (FEAT-007 O2): keep or drop a live Booking Experience when the change moves the date or time. */
+  experienceDecision?: ExperienceDecision;
 }
 
 export interface StatusOptions {
@@ -461,6 +472,10 @@ export class ReservationsService extends ScopedRepository {
       // The same request committed while this one waited for the capacity lock: it is that reservation.
       const existing = input.requestId ? await this.byRequestId(trx, scope, input.requestId) : null;
       if (existing) return { ...existing, overridden: [] };
+      // Block B32 (FEAT-007 P5): the offer's time is gone — the guest goes back to their own time.
+      if (input.experience && error instanceof ApiError && (error.status === 409 || error.status === 422)) {
+        throw experienceUnavailable(error.details?.some((d) => d.code === 'lead') ? 'lead_time' : 'capacity');
+      }
       throw error;
     }
     if (input.holdId) await this.capacity.claimHold(trx, scope, input.holdId);
@@ -513,6 +528,26 @@ export class ReservationsService extends ScopedRepository {
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    // Block B32 (ADR 0008): the experience row lock after the capacity locks, then the frozen agreement.
+    const experience = input.experience
+      ? await commitExperience(
+          trx,
+          withLocation(scope),
+          {
+            choice: input.experience,
+            reservationId: row.id,
+            date: input.date,
+            time: input.time,
+            partySize: checked.candidate.partySize,
+            groupRequest,
+            startsAt: checked.candidate.startsAt,
+            durationMinutes: checked.candidate.durationMinutes,
+            services: checked.loaded.world.services,
+            exceptions: checked.loaded.world.exceptions,
+          },
+          now,
+        )
+      : null;
     // The advisory stay, no-show and cancellation prediction, before the table so the decision log has it (B21b).
     await this.predictions.record(trx, scope, predictionInput(row.id, checked, input.date, input.time), now);
     if (checked.seat) {
@@ -546,6 +581,18 @@ export class ReservationsService extends ScopedRepository {
     const created = (await loadReservation(trx, location, row.id))!;
     await this.record(trx, scope, actor, 'reservation.create', row.id, undefined, snapshot(created));
     if (invoice) await this.recordInvoice(trx, scope, actor, row.id, [], filledInvoiceFields(invoice));
+    if (experience) {
+      // P11: the guest's own time before, the booked time and the experience after.
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.experience_attached',
+        row.id,
+        { time: input.experience!.originalTime },
+        { time: input.time, experienceId: experience.id, experienceName: experience.name },
+      );
+    }
     await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
     await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
     return { ...created, overridden: checked.overridden, guestLink };
@@ -583,6 +630,7 @@ export class ReservationsService extends ScopedRepository {
     if (current.version !== patch.version) {
       throw ApiError.conflict('STALE_VERSION', 'The reservation was changed by someone else; reload and try again.');
     }
+    const decision = experienceDecisionFor(current, patch);
     const seatChanges = this.seatChange(current, patch);
     if (seatChanges) await this.authorise(scope, actor, 'table.assign');
     if (patch.override) await this.capacity.authoriseOverride(scope, patch.override, actor);
@@ -614,6 +662,8 @@ export class ReservationsService extends ScopedRepository {
         throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->changed`);
       }
       if (touchesCapacity && before.assignment?.locked) throw assignmentLocked();
+      // Block B32: the agreement may have changed while this request waited for the locks.
+      if (decision && experienceDecisionFor(before, patch) !== decision) throw staleReservation();
       // The offer is checked when the change gives one, or moves a booking that keeps one (block B22a).
       const offerId = patch.offerId !== undefined ? patch.offerId : before.offerId;
       if (offerId && (patch.offerId !== undefined || touchesCapacity)) {
@@ -685,6 +735,15 @@ export class ReservationsService extends ScopedRepository {
       if (invoice !== undefined && invoiceFields.length > 0) {
         await saveInvoiceDetails(trx, withLocation(scope), id, invoice, staffId(actor), now);
       }
+      // Block B32 (FEAT-007 O2): staff decided the reward does not survive the move.
+      if (decision === 'drop') {
+        await trx
+          .updateTable('reservation_experience')
+          .set({ status: 'dropped', dropped_at: now, dropped_by: staffId(actor) })
+          .where('location_id', '=', location)
+          .where('reservation_id', '=', id)
+          .execute();
+      }
       if (checked) {
         // A new party size or arrival gets a new advisory prediction (block B21b); otherwise none is recorded.
         await this.predictions.record(trx, scope, predictionInput(id, checked, arrival.date, arrival.time), now);
@@ -720,6 +779,18 @@ export class ReservationsService extends ScopedRepository {
           id,
           { reservationTypeId: before.reservationTypeId },
           { reservationTypeId: after.reservationTypeId },
+        );
+      }
+      if (decision) {
+        // Acceptance 5: the staff choice after the warning, with the moment agreed and the new one.
+        await this.record(
+          trx,
+          scope,
+          actor,
+          decision === 'drop' ? 'reservation.experience_dropped' : 'reservation.experience_kept',
+          id,
+          { date: before.date, time: before.time, bookedTime: before.experience!.bookedTime },
+          { date: after.date, time: after.time, status: after.experience!.status },
         );
       }
       if (checked) await this.recordOverride(trx, scope, actor, id, checked, patch.override);
@@ -908,6 +979,10 @@ export class ReservationsService extends ScopedRepository {
         { reservationId: id, overrides: choice.override?.codes },
       );
       const before = await this.locked(trx, scope, id, options.version, true);
+      // Block B32 (ADR 0008): a restored agreement takes a cap place again — after the capacity lock.
+      if (command === 'restore' && before.experience) {
+        await recheckRestoredAgreement(trx, location, id, before.experience);
+      }
       const verdict = bookingTransition(before.bookingStatus, before.visitStatus, command);
       if (verdict.kind === 'noop') return { ...before, overridden: [] };
       if (verdict.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', verdict.code);
@@ -1077,6 +1152,128 @@ export class ReservationsService extends ScopedRepository {
       );
       return after;
     });
+  }
+
+  // ---- Booking Experience rewards (block B32; FEAT-007 P7; DR-95 b) ----
+
+  /**
+   * Records everything still open of the reward as one redemption (`Beloning
+   * verstrekt`). Floor Staff may (`reservation.service`; decision B3, O7).
+   * Never beyond the quantity: with nothing open, 409
+   * EXPERIENCE_ALREADY_ISSUED; never on a cancelled or no-show reservation
+   * (409 RESERVATION_NOT_LIVE) or a dropped agreement (409 EXPERIENCE_DROPPED).
+   */
+  async redeem(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    options: { version: number },
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.service');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const before = await this.locked(trx, scope, id, options.version);
+      const agreement = before.experience;
+      if (!agreement) throw ApiError.notFound();
+      if (before.bookingStatus === 'cancelled' || before.bookingStatus === 'no_show') {
+        throw ApiError.conflict('RESERVATION_NOT_LIVE', 'Nothing is issued on a cancelled or no-show reservation.');
+      }
+      if (agreement.status === 'dropped') {
+        throw ApiError.conflict('EXPERIENCE_DROPPED', 'The reward of this reservation was dropped after a change.');
+      }
+      if (agreement.open <= 0) {
+        throw ApiError.conflict('EXPERIENCE_ALREADY_ISSUED', 'The whole reward has been given already.');
+      }
+      const now = this.clock.now();
+      const redemption = await trx
+        .insertInto('benefit_redemption')
+        .values({
+          organisation_id: scope.organisationId,
+          location_id: location,
+          reservation_id: id,
+          quantity: agreement.open,
+          applied_by_user_id: staffId(actor),
+          applied_at: now,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await this.bumpVersion(trx, location, id);
+      const after = (await loadReservation(trx, location, id))!;
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.experience_reward_issued',
+        id,
+        { used: agreement.used, total: agreement.total },
+        {
+          used: after.experience!.used,
+          total: after.experience!.total,
+          redemptionId: redemption.id,
+          quantity: agreement.open,
+        },
+      );
+      return after;
+    });
+  }
+
+  /**
+   * A correction (`Corrigeren`, `reservation.modify`): the redemption is set
+   * to `reversed` with who, when and why — never deleted. Reversing a reversed
+   * one changes nothing. A use recorded in the POS is corrected there
+   * (409 REDEMPTION_IN_POS; FEAT-008).
+   */
+  async reverseRedemption(
+    scope: TenantContext,
+    id: string,
+    redemptionId: string,
+    actor: AuditActor,
+    options: { version: number; reason: string },
+  ): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const before = await this.locked(trx, scope, id, options.version);
+      const redemption = before.experience?.redemptions.find((r) => r.id === redemptionId);
+      if (!redemption) throw ApiError.notFound();
+      if (redemption.status === 'reversed') return before;
+      if (redemption.source !== 'back_office') {
+        throw ApiError.conflict('REDEMPTION_IN_POS', 'This use was recorded in the POS; correct it there.');
+      }
+      await trx
+        .updateTable('benefit_redemption')
+        .set({
+          status: 'reversed',
+          reversed_by_user_id: staffId(actor),
+          reversed_at: this.clock.now(),
+          reversal_reason: options.reason.trim(),
+        })
+        .where('location_id', '=', location)
+        .where('id', '=', redemptionId)
+        .execute();
+      await this.bumpVersion(trx, location, id);
+      const after = (await loadReservation(trx, location, id))!;
+      // The previous value is kept; the reason is free text and stays on the redemption only.
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.experience_reward_corrected',
+        id,
+        { redemptionId, status: 'applied', quantity: redemption.quantity, used: before.experience!.used },
+        { redemptionId, status: 'reversed', used: after.experience!.used },
+      );
+      return after;
+    });
+  }
+
+  private async bumpVersion(trx: Transaction<DB>, location: string, id: string): Promise<void> {
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({ version: eb('version', '+', 1) }))
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .execute();
   }
 
   // ---- helpers ----
@@ -1361,4 +1558,37 @@ function predictionInput(reservationId: string, checked: Checked, date: string, 
     date,
     time,
   };
+}
+
+function staleReservation(): ApiError {
+  return ApiError.conflict('STALE_VERSION', 'The reservation was changed by someone else; reload and try again.');
+}
+
+/**
+ * Block B32 (FEAT-007 O2; acceptance 5): a change that moves a reservation
+ * with a live Booking Experience to another date or time needs the staff
+ * decision — keep the reward or drop it; a decision without such a move is
+ * refused. A reward already partly used cannot be dropped (reverse it first).
+ */
+function experienceDecisionFor(current: Reservation, patch: UpdateReservationInput): ExperienceDecision | null {
+  const moves =
+    (patch.date !== undefined && patch.date !== current.date) ||
+    (patch.time !== undefined && patch.time !== current.time);
+  const live = current.experience?.status === 'active';
+  if (!(moves && live)) {
+    if (patch.experienceDecision !== undefined) {
+      throw ApiError.validation([{ field: 'experienceDecision', code: 'not_applicable' }]);
+    }
+    return null;
+  }
+  if (patch.experienceDecision === undefined) {
+    throw ApiError.validation([{ field: 'experienceDecision', code: 'required' }]);
+  }
+  if (patch.experienceDecision === 'drop' && current.experience!.used > 0) {
+    throw ApiError.conflict(
+      'EXPERIENCE_REDEEMED',
+      'Part of the reward was already given; correct the redemption before dropping it.',
+    );
+  }
+  return patch.experienceDecision;
 }

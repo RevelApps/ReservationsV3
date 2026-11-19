@@ -20,6 +20,7 @@ export * from './public/public-booking.ts';
 export * from './reservations/reservation.ts';
 export * from './reservations/reservation-types.ts';
 export * from './reservations/invoice-details.ts';
+export * from './experiences/experiences.ts';
 export * from './assignments/assignment.ts';
 export * from './optimizer/optimizer.ts';
 export * from './optimizer/decisions.ts';

@@ -1928,6 +1928,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/booking-experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The location’s Booking Experiences with today’s and total usage, the master switch and Smart availability (settings.modify). */
+        get: operations["listBookingExperiences"];
+        put?: never;
+        /** Add a Booking Experience; it starts paused (settings.modify; audited settings.update). */
+        post: operations["createBookingExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/booking-experiences/{experienceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One Booking Experience (settings.modify). */
+        get: operations["getBookingExperience"];
+        /** Change a Booking Experience (settings.modify; version-checked). Existing agreements keep what was promised. */
+        put: operations["updateBookingExperience"];
+        post?: never;
+        /** Delete an experience no reservation ever carried (409 EXPERIENCE_IN_USE otherwise: pause it). */
+        delete: operations["deleteBookingExperience"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/booking-experiences/{experienceId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish: offered from now on (422 EXPERIENCE_INCOMPLETE without a name or an alternative time). */
+        post: operations["activateBookingExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/booking-experiences/{experienceId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause: no new offers, at once and for bookings waiting on the experience lock; agreements stay. */
+        post: operations["pauseBookingExperience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/reports/booking-experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shown, selected, booked, issued and estimated cost per experience, and per evening the first round and table rounds, over at most 92 dates (report.read). A correlation, not proof; no revenue. */
+        get: operations["getBookingExperienceReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record the open quantity of the agreed reward as issued (reservation.service; audited; version-checked). */
+        post: operations["createRedemption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions/{redemptionId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct an issued reward: the redemption is reversed with a reason, never deleted (reservation.modify). */
+        post: operations["reverseRedemption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/book/{slug}/experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** INDICATIVE: up to two Booking Experience offers for a chosen time and party. Empty when the switch is off, nothing is published, the party is a request, or no alternative passes the normal availability check. */
+        get: operations["getPublicExperienceOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/book/{slug}/experience-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The booking page saw or selected an offer; counted once per widget session and offer (DR-19). */
+        post: operations["createPublicExperienceEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reports/summary": {
         parameters: {
             query?: never;
@@ -4190,6 +4346,49 @@ export interface components {
             } | null;
             hasInvoiceDetails: boolean;
             attachmentCount: number;
+            experience: {
+                /** Format: uuid */
+                experienceId: string;
+                experienceName: string;
+                guestTitle: string;
+                /** Format: date */
+                bookedDate: string;
+                bookedTime: string;
+                originalTime: string;
+                /** @enum {string} */
+                rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                rewardLabel: string;
+                /** @enum {string} */
+                rewardBasis: "per_person" | "per_reservation";
+                rewardQuantity: number;
+                rewardUnitCost: string;
+                guestConditions: string | null;
+                /** Format: date-time */
+                committedAt: string;
+                /** @enum {string} */
+                status: "active" | "dropped";
+                droppedAt: string | null;
+                total: number;
+                used: number;
+                open: number;
+                redemptions: {
+                    /** Format: uuid */
+                    id: string;
+                    quantity: number;
+                    /** @enum {string} */
+                    source: "back_office";
+                    appliedBy: string | null;
+                    /** Format: date-time */
+                    appliedAt: string;
+                    /** @enum {string} */
+                    status: "applied" | "reversed";
+                    reversedBy: string | null;
+                    reversedAt: string | null;
+                    reversalReason: string | null;
+                }[];
+            } | null;
+            hasExperience: boolean;
+            experienceIssued: boolean;
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -4275,6 +4474,49 @@ export interface components {
                 } | null;
                 hasInvoiceDetails: boolean;
                 attachmentCount: number;
+                experience: {
+                    /** Format: uuid */
+                    experienceId: string;
+                    experienceName: string;
+                    guestTitle: string;
+                    /** Format: date */
+                    bookedDate: string;
+                    bookedTime: string;
+                    originalTime: string;
+                    /** @enum {string} */
+                    rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    rewardUnitCost: string;
+                    guestConditions: string | null;
+                    /** Format: date-time */
+                    committedAt: string;
+                    /** @enum {string} */
+                    status: "active" | "dropped";
+                    droppedAt: string | null;
+                    total: number;
+                    used: number;
+                    open: number;
+                    redemptions: {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        /** @enum {string} */
+                        source: "back_office";
+                        appliedBy: string | null;
+                        /** Format: date-time */
+                        appliedAt: string;
+                        /** @enum {string} */
+                        status: "applied" | "reversed";
+                        reversedBy: string | null;
+                        reversedAt: string | null;
+                        reversalReason: string | null;
+                    }[];
+                } | null;
+                hasExperience: boolean;
+                experienceIssued: boolean;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -4361,6 +4603,49 @@ export interface components {
                 } | null;
                 hasInvoiceDetails: boolean;
                 attachmentCount: number;
+                experience: {
+                    /** Format: uuid */
+                    experienceId: string;
+                    experienceName: string;
+                    guestTitle: string;
+                    /** Format: date */
+                    bookedDate: string;
+                    bookedTime: string;
+                    originalTime: string;
+                    /** @enum {string} */
+                    rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    rewardUnitCost: string;
+                    guestConditions: string | null;
+                    /** Format: date-time */
+                    committedAt: string;
+                    /** @enum {string} */
+                    status: "active" | "dropped";
+                    droppedAt: string | null;
+                    total: number;
+                    used: number;
+                    open: number;
+                    redemptions: {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        /** @enum {string} */
+                        source: "back_office";
+                        appliedBy: string | null;
+                        /** Format: date-time */
+                        appliedAt: string;
+                        /** @enum {string} */
+                        status: "applied" | "reversed";
+                        reversedBy: string | null;
+                        reversedAt: string | null;
+                        reversalReason: string | null;
+                    }[];
+                } | null;
+                hasExperience: boolean;
+                experienceIssued: boolean;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -4511,6 +4796,8 @@ export interface components {
                     kvkNumber?: string | null;
                     description?: string | null;
                 } | null;
+                /** @enum {string} */
+                experienceDecision?: "keep" | "drop";
             };
         };
         CancelReservationRequest: {
@@ -4606,6 +4893,7 @@ export interface components {
                 id: string;
                 name: string;
             }[];
+            bookingExperiences: boolean;
             /** @enum {string} */
             publicBooking: "open" | "closed";
             captcha: {
@@ -4619,6 +4907,8 @@ export interface components {
             time: string;
             occurrence?: ("first" | "second") | null;
             partySize: number;
+            /** Format: uuid */
+            experienceId?: string;
         };
         PublicHold: {
             /** Format: uuid */
@@ -4655,6 +4945,11 @@ export interface components {
             offerId?: string | null;
             /** Format: uuid */
             reservationTypeId?: string;
+            experience?: {
+                /** Format: uuid */
+                id: string;
+                originalTime: string;
+            };
         };
         PublicReservationResult: {
             reservation: {
@@ -4672,6 +4967,17 @@ export interface components {
                 /** @enum {string} */
                 language: "nl" | "en";
                 manageUrl: string;
+                experience: {
+                    title: string;
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    total: number;
+                    conditions: string | null;
+                    originalTime: string;
+                    active: boolean;
+                } | null;
             };
         };
         ManageView: {
@@ -4691,6 +4997,17 @@ export interface components {
                 language: "nl" | "en";
                 guestName: string | null;
                 reservationType: string | null;
+                experience: {
+                    title: string;
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    total: number;
+                    conditions: string | null;
+                    originalTime: string;
+                    active: boolean;
+                } | null;
             };
             location: {
                 name: string;
@@ -4890,6 +5207,49 @@ export interface components {
                 } | null;
                 hasInvoiceDetails: boolean;
                 attachmentCount: number;
+                experience: {
+                    /** Format: uuid */
+                    experienceId: string;
+                    experienceName: string;
+                    guestTitle: string;
+                    /** Format: date */
+                    bookedDate: string;
+                    bookedTime: string;
+                    originalTime: string;
+                    /** @enum {string} */
+                    rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    rewardUnitCost: string;
+                    guestConditions: string | null;
+                    /** Format: date-time */
+                    committedAt: string;
+                    /** @enum {string} */
+                    status: "active" | "dropped";
+                    droppedAt: string | null;
+                    total: number;
+                    used: number;
+                    open: number;
+                    redemptions: {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        /** @enum {string} */
+                        source: "back_office";
+                        appliedBy: string | null;
+                        /** Format: date-time */
+                        appliedAt: string;
+                        /** @enum {string} */
+                        status: "applied" | "reversed";
+                        reversedBy: string | null;
+                        reversedAt: string | null;
+                        reversalReason: string | null;
+                    }[];
+                } | null;
+                hasExperience: boolean;
+                experienceIssued: boolean;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -5389,6 +5749,49 @@ export interface components {
                 } | null;
                 hasInvoiceDetails: boolean;
                 attachmentCount: number;
+                experience: {
+                    /** Format: uuid */
+                    experienceId: string;
+                    experienceName: string;
+                    guestTitle: string;
+                    /** Format: date */
+                    bookedDate: string;
+                    bookedTime: string;
+                    originalTime: string;
+                    /** @enum {string} */
+                    rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    rewardUnitCost: string;
+                    guestConditions: string | null;
+                    /** Format: date-time */
+                    committedAt: string;
+                    /** @enum {string} */
+                    status: "active" | "dropped";
+                    droppedAt: string | null;
+                    total: number;
+                    used: number;
+                    open: number;
+                    redemptions: {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        /** @enum {string} */
+                        source: "back_office";
+                        appliedBy: string | null;
+                        /** Format: date-time */
+                        appliedAt: string;
+                        /** @enum {string} */
+                        status: "applied" | "reversed";
+                        reversedBy: string | null;
+                        reversedAt: string | null;
+                        reversalReason: string | null;
+                    }[];
+                } | null;
+                hasExperience: boolean;
+                experienceIssued: boolean;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -5883,6 +6286,7 @@ export interface components {
             widgetFullerTimesHint: boolean;
             widgetShowOffers: boolean;
             widgetAskReservationType: boolean;
+            widgetBookingExperiences: boolean;
             smsEnabled: boolean;
             reminderEnabled: boolean;
             reminderMinDays: 1 | 2 | 3 | 7;
@@ -5922,6 +6326,7 @@ export interface components {
             widgetFullerTimesHint: boolean;
             widgetShowOffers: boolean;
             widgetAskReservationType: boolean;
+            widgetBookingExperiences: boolean;
             smsEnabled: boolean;
             reminderEnabled: boolean;
             reminderMinDays: 1 | 2 | 3 | 7;
@@ -6122,7 +6527,7 @@ export interface components {
                 subject: string;
                 body: string;
             };
-            placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type")[];
+            placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience")[];
             version: number;
         };
         NotificationTemplateList: {
@@ -6139,7 +6544,7 @@ export interface components {
                     subject: string;
                     body: string;
                 };
-                placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type")[];
+                placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience")[];
                 version: number;
             }[];
         };
@@ -6319,6 +6724,250 @@ export interface components {
                 active: boolean;
                 count: number;
             }[];
+        };
+        BookingExperience: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            internalDescription: string | null;
+            guestTitle: string;
+            guestText: string;
+            /** @enum {string} */
+            mode: "manual" | "smart";
+            weekdays: number[];
+            validFrom: string | null;
+            validUntil: string | null;
+            windowStart: string;
+            windowEnd: string;
+            excludedDates: string[];
+            serviceName: string | null;
+            minParty: number;
+            maxParty: number;
+            fixedTimes: string[];
+            shiftEarlier: (30 | 60)[];
+            shiftLater: (30 | 60)[];
+            dailyCap: number;
+            totalCap: number | null;
+            durationMinutes: (60 | 75 | 90 | 105 | 120 | 150) | null;
+            /** @enum {number} */
+            minLeadMinutes: 0 | 30 | 60 | 120 | 240 | 1440;
+            /** @enum {string} */
+            rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+            rewardLabel: string;
+            /** @enum {string} */
+            rewardBasis: "per_person" | "per_reservation";
+            rewardQuantity: number;
+            rewardUnitCost: string;
+            guestConditions: string | null;
+            /** @enum {string} */
+            status: "active" | "paused";
+            usage: {
+                today: number;
+                total: number;
+                ever: number;
+            };
+            smart: {
+                available: boolean;
+                limitation: "no_tables" | null;
+            };
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BookingExperienceList: {
+            enabled: boolean;
+            /** Format: date */
+            today: string;
+            items: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                internalDescription: string | null;
+                guestTitle: string;
+                guestText: string;
+                /** @enum {string} */
+                mode: "manual" | "smart";
+                weekdays: number[];
+                validFrom: string | null;
+                validUntil: string | null;
+                windowStart: string;
+                windowEnd: string;
+                excludedDates: string[];
+                serviceName: string | null;
+                minParty: number;
+                maxParty: number;
+                fixedTimes: string[];
+                shiftEarlier: (30 | 60)[];
+                shiftLater: (30 | 60)[];
+                dailyCap: number;
+                totalCap: number | null;
+                durationMinutes: (60 | 75 | 90 | 105 | 120 | 150) | null;
+                /** @enum {number} */
+                minLeadMinutes: 0 | 30 | 60 | 120 | 240 | 1440;
+                /** @enum {string} */
+                rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                rewardLabel: string;
+                /** @enum {string} */
+                rewardBasis: "per_person" | "per_reservation";
+                rewardQuantity: number;
+                rewardUnitCost: string;
+                guestConditions: string | null;
+                /** @enum {string} */
+                status: "active" | "paused";
+                usage: {
+                    today: number;
+                    total: number;
+                    ever: number;
+                };
+                smart: {
+                    available: boolean;
+                    limitation: "no_tables" | null;
+                };
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
+        };
+        CreateBookingExperienceRequest: {
+            name: string;
+            internalDescription: string | null;
+            guestTitle: string;
+            guestText: string;
+            /** @enum {string} */
+            mode: "manual" | "smart";
+            weekdays: number[];
+            validFrom: string | null;
+            validUntil: string | null;
+            windowStart: string;
+            windowEnd: string;
+            excludedDates: string[];
+            serviceName: string | null;
+            minParty: number;
+            maxParty: number;
+            fixedTimes: string[];
+            shiftEarlier: (30 | 60)[];
+            shiftLater: (30 | 60)[];
+            dailyCap: number;
+            totalCap: number | null;
+            durationMinutes: (60 | 75 | 90 | 105 | 120 | 150) | null;
+            /** @enum {number} */
+            minLeadMinutes: 0 | 30 | 60 | 120 | 240 | 1440;
+            /** @enum {string} */
+            rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+            rewardLabel: string;
+            /** @enum {string} */
+            rewardBasis: "per_person" | "per_reservation";
+            rewardQuantity: number;
+            rewardUnitCost: string;
+            guestConditions: string | null;
+        };
+        UpdateBookingExperienceRequest: {
+            name: string;
+            internalDescription: string | null;
+            guestTitle: string;
+            guestText: string;
+            /** @enum {string} */
+            mode: "manual" | "smart";
+            weekdays: number[];
+            validFrom: string | null;
+            validUntil: string | null;
+            windowStart: string;
+            windowEnd: string;
+            excludedDates: string[];
+            serviceName: string | null;
+            minParty: number;
+            maxParty: number;
+            fixedTimes: string[];
+            shiftEarlier: (30 | 60)[];
+            shiftLater: (30 | 60)[];
+            dailyCap: number;
+            totalCap: number | null;
+            durationMinutes: (60 | 75 | 90 | 105 | 120 | 150) | null;
+            /** @enum {number} */
+            minLeadMinutes: 0 | 30 | 60 | 120 | 240 | 1440;
+            /** @enum {string} */
+            rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+            rewardLabel: string;
+            /** @enum {string} */
+            rewardBasis: "per_person" | "per_reservation";
+            rewardQuantity: number;
+            rewardUnitCost: string;
+            guestConditions: string | null;
+            version: number;
+        };
+        ExperienceStatusRequest: {
+            version: number;
+        };
+        ExperienceOffers: {
+            chosenTime: string;
+            offers: {
+                /** Format: uuid */
+                experienceId: string;
+                alternativeTime: string;
+                occurrence: ("first" | "second") | null;
+                durationMinutes: number;
+                title: string;
+                text: string;
+                reward: {
+                    label: string;
+                    /** @enum {string} */
+                    basis: "per_person" | "per_reservation";
+                    quantity: number;
+                };
+                conditions: string | null;
+            }[];
+        };
+        ExperienceEventRequest: {
+            /** Format: uuid */
+            sessionId: string;
+            /** Format: uuid */
+            experienceId: string;
+            /** Format: date */
+            date: string;
+            chosenTime: string;
+            alternativeTime: string;
+            partySize: number;
+            /** @enum {string} */
+            kind: "shown" | "selected";
+        };
+        ExperienceReport: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            items: {
+                /** Format: uuid */
+                experienceId: string;
+                name: string;
+                /** @enum {string} */
+                status: "active" | "paused";
+                shown: number;
+                selected: number;
+                booked: number;
+                bookedOtherTime: number;
+                issued: number;
+                estimatedCost: string;
+            }[];
+            evenings: {
+                /** Format: date */
+                date: string;
+                windowStart: string;
+                windowEnd: string;
+                firstRound: number;
+                withExperience: number;
+                turns: number | null;
+            }[];
+        };
+        CreateRedemptionRequest: {
+            version: number;
+        };
+        ReverseRedemptionRequest: {
+            version: number;
+            reason: string;
         };
         LocationReport: {
             /** Format: uuid */
@@ -7167,6 +7816,8 @@ export interface components {
         TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
         TemplateLocale: "nl" | "en";
         ReservationTypeId: string;
+        ExperienceId: string;
+        RedemptionId: string;
         AttachmentId: string;
         SupportAccessId: string;
         ExternalLinkId: string;
@@ -13254,7 +13905,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description HOLD_EXPIRED (with fresh offers), HOLD_CONSUMED, CAPACITY_CHANGED, DUPLICATE_RESERVATION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            /** @description HOLD_EXPIRED (with fresh offers), HOLD_CONSUMED, CAPACITY_CHANGED, DUPLICATE_RESERVATION, EXPERIENCE_UNAVAILABLE (block B32: the chosen offer is gone; nothing booked), IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -18449,6 +19100,959 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listBookingExperiences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The experiences */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingExperienceList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createBookingExperience: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookingExperienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingExperience"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, EXPERIENCE_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getBookingExperience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                experienceId: components["parameters"]["ExperienceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The experience */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingExperience"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateBookingExperience: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                experienceId: components["parameters"]["ExperienceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBookingExperienceRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingExperience"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, EXPERIENCE_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    deleteBookingExperience: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                experienceId: components["parameters"]["ExperienceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, EXPERIENCE_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    activateBookingExperience: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                experienceId: components["parameters"]["ExperienceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperienceStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Active */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingExperience"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, EXPERIENCE_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    pauseBookingExperience: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                experienceId: components["parameters"]["ExperienceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperienceStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Paused */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingExperience"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, EXPERIENCE_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getBookingExperienceReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceReport"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createRedemption: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                reservationId: components["parameters"]["ReservationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRedemptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Issued */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reservation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, EXPERIENCE_ALREADY_ISSUED, EXPERIENCE_DROPPED, RESERVATION_NOT_LIVE, REDEMPTION_IN_POS, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reverseRedemption: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                reservationId: components["parameters"]["ReservationId"];
+                redemptionId: components["parameters"]["RedemptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseRedemptionRequest"];
+            };
+        };
+        responses: {
+            /** @description Corrected */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reservation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, EXPERIENCE_ALREADY_ISSUED, EXPERIENCE_DROPPED, RESERVATION_NOT_LIVE, REDEMPTION_IN_POS, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicExperienceOffers: {
+        parameters: {
+            query: {
+                date: string;
+                time: string;
+                pax: number;
+            };
+            header?: never;
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The offers */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceOffers"];
+                };
+            };
+            /** @description Unknown or archived public address (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createPublicExperienceEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperienceEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Counted (a repeat changes nothing) */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unknown or archived public address (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED; `experienceId` `unknown` */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP); Retry-After says when to try again */
+            429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

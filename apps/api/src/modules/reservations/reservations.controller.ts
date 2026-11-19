@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post
 import {
   CancelReservationRequest,
   ConfirmRequestRequest,
+  CreateRedemptionRequest,
+  ReverseRedemptionRequest,
   CreateReservationRequest,
   NoShowRequest,
   type Reservation as ReservationDto,
@@ -201,6 +203,39 @@ export class ReservationsController {
       await this.reservations.setPhase(ctx.scope, idOf(id), body.phaseId, staff(ctx), { version: body.version }),
     );
   }
+
+  /**
+   * Block B32 (FEAT-007 P7; DR-95 b): records the open quantity of the reward
+   * as one redemption. Floor Staff may (`reservation.service`).
+   */
+  @Post(':reservationId/redemptions')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission('reservation.service')
+  async redeem(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(CreateRedemptionRequest)) body: CreateRedemptionRequest,
+  ): Promise<ReservationDto> {
+    return toDto(await this.reservations.redeem(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  /** Block B32 (DR-95 b): a correction — the redemption is reversed, never deleted (`reservation.modify`). */
+  @Post(':reservationId/redemptions/:redemptionId/reverse')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async reverse(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Param('redemptionId') redemptionId: string,
+    @Body(new ZodBody(ReverseRedemptionRequest)) body: ReverseRedemptionRequest,
+  ): Promise<ReservationDto> {
+    return toDto(
+      await this.reservations.reverseRedemption(ctx.scope, idOf(id), idOf(redemptionId), staff(ctx), {
+        version: body.version,
+        reason: body.reason,
+      }),
+    );
+  }
 }
 
 function seatOf(seat: SeatChoice): { seatId: string } | { zoneId: string } {
@@ -254,6 +289,9 @@ export function toDto(r: Reservation): ReservationDto {
     invoiceDetails: r.invoiceDetails,
     hasInvoiceDetails: r.hasInvoiceDetails,
     attachmentCount: r.attachmentCount,
+    experience: r.experience,
+    hasExperience: r.hasExperience,
+    experienceIssued: r.experienceIssued,
     version: r.version,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,

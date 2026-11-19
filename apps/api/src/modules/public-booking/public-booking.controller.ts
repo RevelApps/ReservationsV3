@@ -1,6 +1,9 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, Query, UseGuards } from '@nestjs/common';
 import {
   type DayAvailability,
+  ExperienceEventRequest,
+  ExperienceOfferQuery,
+  type ExperienceOffers,
   ManageCancelRequest,
   type ManageView,
   type MonthAvailability,
@@ -58,6 +61,27 @@ export class PublicBookingController {
     @Query(new ZodBody(PublicAvailabilityMonthQuery)) query: PublicAvailabilityMonthQuery,
   ): Promise<MonthAvailability> {
     return this.booking.month(scope, query);
+  }
+
+  /** Block B32 (FEAT-007 P3): up to two Booking Experience offers for the chosen time; indicative. */
+  @Get('experiences')
+  @PublicKindOf('availability')
+  experiences(
+    @PublicScoped() scope: PublicScope,
+    @Query(new ZodBody(ExperienceOfferQuery)) query: ExperienceOfferQuery,
+  ): Promise<ExperienceOffers> {
+    return this.booking.experienceOffers(scope, query);
+  }
+
+  /** Block B32 (FEAT-007 P13; DR-19): "shown" and "selected", once per widget session; no personal data. */
+  @Post('experience-events')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @PublicKindOf('experience_event')
+  async experienceEvent(
+    @PublicScoped() scope: PublicScope,
+    @Body(new ZodBody(ExperienceEventRequest)) body: ExperienceEventRequest,
+  ): Promise<void> {
+    await this.booking.experienceEvent(scope, body);
   }
 
   @Post('holds')

@@ -2,10 +2,14 @@ import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nest
 import type {
   CaptchaProvider,
   DayAvailability,
+  ExperienceEventRequest,
+  ExperienceOfferQuery,
+  ExperienceOffers,
   ManageView,
   MonthAvailability,
   PublicAvailabilityMonthQuery,
   PublicAvailabilityQuery,
+  PublicExperience,
   PublicHold,
   PublicHoldRequest,
   PublicLocation,
@@ -23,6 +27,8 @@ import type { DB } from '../../database/db.generated';
 import { GUEST_ACTOR } from '../audit/audit-writer';
 import { AvailabilityService } from '../availability/availability.service';
 import { CapacityService } from '../capacity/capacity.service';
+import { chosenExperience } from '../experiences/experience-gate';
+import { ExperienceOffersService } from '../experiences/experience-offers.service';
 import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
 import { loadReservation, loadReservationSettings, type Reservation } from '../reservations/reservation-records';
 import { type CreateReservationInput, ReservationsService } from '../reservations/reservations.service';
@@ -59,6 +65,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     @Inject(ReservationsService) private readonly reservations: ReservationsService,
     @Inject(IdempotencyReplayers) private readonly replayers: IdempotencyReplayers,
     @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
+    @Inject(ExperienceOffersService) private readonly experiences: ExperienceOffersService,
   ) {
     super(database);
   }
@@ -115,6 +122,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         })),
         // Block B22c (HQ-007; DR-75 d): the group's other suggested locations.
         ...(types ? { reservationTypes: types } : {}),
+        // Block B32 (FEAT-007 P18): only then does the page ask for offers.
+        bookingExperiences: await this.experiences.showsOffers(trx, scope.locationId),
         siblings: (
           await sql<{ name: string; public_slug: string; town: string }>`
             SELECT name, public_slug, town FROM app_public_siblings(${scope.locationId}::uuid)`.execute(trx)
@@ -171,6 +180,17 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     }
   }
 
+  /** Block B32 (FEAT-007 P3): the offers for a chosen time; never for a trial that stopped taking bookings. */
+  async experienceOffers(scope: PublicScope, query: ExperienceOfferQuery): Promise<ExperienceOffers> {
+    const closed = await this.inScope(scope, (trx) => bookingClosed(trx, scope.organisationId));
+    if (closed) return { chosenTime: query.time, offers: [] };
+    return this.experiences.offers(scope, query);
+  }
+
+  experienceEvent(scope: PublicScope, body: ExperienceEventRequest): Promise<void> {
+    return this.experiences.event(scope, body);
+  }
+
   month(scope: PublicScope, query: PublicAvailabilityMonthQuery): Promise<MonthAvailability> {
     return this.availability.month(scope, { ...query, channel: 'online' });
   }
@@ -186,6 +206,10 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         { field: 'partySize', code: settings.groupRequestsEnabled ? 'request-only' : 'maxpax' },
       ]);
     }
+    // Block B32 (FEAT-007 P8): a hold for an experience's offer lasts its table duration.
+    const durationMinutes = body.experienceId
+      ? await this.experiences.holdMinutes(scope, body.experienceId)
+      : undefined;
     const hold = await this.capacity.createHold(
       scope,
       {
@@ -194,6 +218,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         ...(body.occurrence ? { occurrence: body.occurrence } : {}),
         partySize: body.partySize,
         channel: 'online',
+        ...(durationMinutes !== undefined ? { durationMinutes } : {}),
       },
       GUEST_ACTOR,
       { autoSeat: true },
@@ -248,6 +273,12 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       await this.refuseDuplicate(trx, scope, body);
       if (body.holdId) Object.assign(input, await this.fromHold(trx, scope, body, body.holdId));
       else input.autoSeat = true;
+      // Block B32 (FEAT-007 P5, P8): the offer is decided under the lock in the write path; its stay is needed first.
+      if (body.experience) {
+        const experience = await chosenExperience(trx, scope.locationId, body.experience.id);
+        input.experience = body.experience;
+        if (!body.holdId && experience.durationMinutes !== null) input.durationMinutes = experience.durationMinutes;
+      }
     }).catch((error: unknown) => this.withOffers(error, scope, body));
     let created: Reservation;
     try {
@@ -327,6 +358,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         language: reservation.language,
         guestName: reservation.guest?.name ?? null,
         reservationType: await reservationTypeName(trx, scope.locationId, reservation.reservationTypeId),
+        experience: publicExperience(reservation),
       },
       location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
       cancelUntil: cancelUntil.toISOString(),
@@ -430,6 +462,23 @@ function toPublic(reservation: Reservation, url: string): PublicReservationResul
     bookingStatus: reservation.bookingStatus,
     language: reservation.language,
     manageUrl: url,
+    experience: publicExperience(reservation),
+  };
+}
+
+/** Block B32 (FEAT-007 P4, P14): what the guest was promised — never the internal name or the cost. */
+function publicExperience(reservation: Reservation): PublicExperience | null {
+  const agreement = reservation.experience;
+  if (!agreement) return null;
+  return {
+    title: agreement.guestTitle,
+    rewardLabel: agreement.rewardLabel,
+    rewardBasis: agreement.rewardBasis,
+    rewardQuantity: agreement.rewardQuantity,
+    total: agreement.total,
+    conditions: agreement.guestConditions,
+    originalTime: agreement.originalTime,
+    active: agreement.status === 'active',
   };
 }
 

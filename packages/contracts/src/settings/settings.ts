@@ -89,6 +89,12 @@ const LocalFields = {
    * `reservation_type_needed`).
    */
   widgetAskReservationType: z.boolean(),
+  /**
+   * Block B32 (FEAT-007 P18; DR-95 d): the Booking Experiences master switch.
+   * On by default; offers appear only once an experience is published. Off:
+   * no offers and the booking flow as without the feature; agreements stay.
+   */
+  widgetBookingExperiences: z.boolean(),
   /** Messages to guests (block B22b; DR-74 d, e). SMS is off for every new location (decision B18). */
   smsEnabled: z.boolean(),
   /** The reminder: 24 hours before arrival, only for a booking made at least `reminderMinDays` ahead. */
