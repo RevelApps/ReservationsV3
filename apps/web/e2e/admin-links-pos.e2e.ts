@@ -155,7 +155,8 @@ test('a POS connection is recorded for a restaurant and removed; no credentials'
     .getByRole('link', { name: 'Kassakoppelingen' })
     .click();
   await expect(page.getByRole('heading', { name: 'Kassakoppelingen', level: 1 })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('geen inloggegevens');
+  // Since block B35 the restaurant issues the secret; the console never shows one (DR-99 b).
+  await expect(page.getByRole('note')).toContainText('de console toont nooit een geheim');
   await page.getByLabel(/^Vestiging/).selectOption(target.locationId);
   await page.getByLabel(/^Kassaleverancier/).fill(`Kassa ${run}`);
   await page.getByRole('button', { name: 'Koppeling vastleggen' }).click();
