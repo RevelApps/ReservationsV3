@@ -2312,6 +2312,17 @@ a launch condition; (2) the reservations header at 1024 px wraps its pills
 `MESSAGING_PROVIDER`, `CAPTCHA_PROVIDER` and `API_JOBS` with their safe
 defaults.
 
+**Definition of Ready settled** (register DR-106, product owner 2026-11-19):
+DR-07, DR-08 and DR-09 are deferred and DR-25 is split. B26 does what works
+locally (hardening, performance, runbooks, vendor-ready monitoring, storage and
+scanner adapters, drills as scripts, Playwright on Chromium, Firefox and
+WebKit, the pentest scope and a device checklist; no deletion switch on). The
+**launch steps** that block go-live until they pass: hosting and staging with
+the restore drill, the daylight-saving test and staging performance (DR-07);
+vendor choice and review (DR-08); the legal review, privacy notice and consent
+texts (DR-09); the external security test and the physical-device check
+(DR-25).
+
 **Modules and files.** Hardening across the system; `docs/operations/runbooks/`
 (deploy, rollback, database restore, file restore, incident response, provider
 outage, secret rotation, onboarding a Guestit Admin, trial deletion run);
