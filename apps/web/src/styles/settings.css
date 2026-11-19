@@ -610,3 +610,40 @@ button.phic {
     justify-self: start;
   }
 }
+
+/* Settings → Integrations → POS (block B35). */
+.poslist {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.posrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.posmain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.posmain > div {
+  flex-basis: 100%;
+}
+.posadd .rowflex {
+  align-items: flex-end;
+  gap: 12px;
+}
+.posadd .field {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.possecret {
+  border-color: var(--signal);
+}

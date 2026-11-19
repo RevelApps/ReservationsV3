@@ -15,6 +15,9 @@ import {
   ExternalRecordList,
   type CreateOrganisationFromExternalRequest,
   PosConnection,
+  PosConnectionList,
+  IssuedPosSecret,
+  PosEventList,
   type ProposeExternalLinkRequest,
   type VerifyExternalLinkRequest,
   CreatedAdminOrganisation,
@@ -254,6 +257,25 @@ export const api = {
       `/orgs/${scope.organisationId}/locations/${scope.locationId}/pos-connections/${encodeURIComponent(id)}`,
       { schema: PosConnection },
     ),
+  posConnections: (scope: { organisationId: string; locationId: string }) =>
+    apiRequest('GET', `/orgs/${scope.organisationId}/locations/${scope.locationId}/pos-connections`, {
+      schema: PosConnectionList,
+    }),
+  issuePosSecret: (
+    scope: { organisationId: string; locationId: string },
+    id: string,
+    version: number,
+    keyed: Keyed = {},
+  ) =>
+    apiRequest(
+      'POST',
+      `/orgs/${scope.organisationId}/locations/${scope.locationId}/pos-connections/${encodeURIComponent(id)}/secret`,
+      { body: { version }, schema: IssuedPosSecret, ...keyed },
+    ),
+  posEvents: (scope: { organisationId: string; locationId: string }) =>
+    apiRequest('GET', `/orgs/${scope.organisationId}/locations/${scope.locationId}/pos-events`, {
+      schema: PosEventList,
+    }),
   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
   setPin: (pin: string) => apiRequest('PUT', '/auth/pin', { body: { pin } }),
   sessions: () => apiRequest('GET', '/auth/sessions', { schema: SessionList }),

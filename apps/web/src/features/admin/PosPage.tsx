@@ -31,8 +31,10 @@ function usePosError() {
  * DR-79 c, DR-03): every restaurant's POS connection records, and a new one
  * for a restaurant whose POS provider has no self-service. A record holds the
  * provider's name and status only — no credentials, no connection to the POS
- * yet; it stays "waiting for provider" until block B35. Every change asks for
- * the password and is audited.
+ * yet. Since block B35 the restaurant issues a signing secret in Settings →
+ * Integrations → POS, which makes the connection active (DR-99 b); the
+ * console shows the status only, never a secret. Every change asks for the
+ * password and is audited.
  */
 export function PosPage() {
   const { t, i18n } = useTranslation();
@@ -113,7 +115,9 @@ function PosRow({ connection: c, date }: { connection: AdminPosConnection; date:
       <td>{c.provider}</td>
       <td className="t-sm admhide">{t(`admin.pos.modes.${c.mode}`)}</td>
       <td>
-        <span className={`pill ${c.status === 'removed' ? 'neu' : 'cau'}`}>{t(`admin.pos.status.${c.status}`)}</span>
+        <span className={`pill ${c.status === 'removed' ? 'neu' : c.status === 'active' ? 'pos' : 'cau'}`}>
+          {t(`admin.pos.status.${c.status}`)}
+        </span>
       </td>
       <td className="t-sm admhide">{date.format(new Date(c.createdAt))}</td>
       <td>

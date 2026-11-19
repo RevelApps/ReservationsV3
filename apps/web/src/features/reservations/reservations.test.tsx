@@ -102,6 +102,19 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     expect(await screen.findByTestId('origin-google')).toHaveTextContent('Google · reserveringslink');
   });
 
+  it('a walk-in the POS reported says so; a staff walk-in stays a walk-in (block B35; DR-99 c)', async () => {
+    const rows = [
+      reservation(4, { time: '18:00', source: 'walkin', sourceDetail: 'pos', channel: 'counter' }),
+      reservation(5, { time: '18:30', source: 'walkin', sourceDetail: null, channel: 'counter' }),
+    ];
+    setup({ rows });
+    renderApp(page());
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    expect(within(lines[0]!).getByText('Walk-in · kassa')).toBeInTheDocument();
+    expect(within(lines[1]!).getByText('Walk-in')).toBeInTheDocument();
+  });
+
   it('the Occasion is shown and editable in the editor', async () => {
     const api = setup({
       rows,

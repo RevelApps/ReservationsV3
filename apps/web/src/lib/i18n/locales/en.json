@@ -534,7 +534,8 @@
     },
     "origin": {
       "googleLink": "Google · reservation link",
-      "googleUnknown": "Google · channel unknown"
+      "googleUnknown": "Google · channel unknown",
+      "walkinPos": "Walk-in · POS"
     }
   },
   "wait": {
@@ -773,7 +774,8 @@
       "messages": "Message log",
       "rtypes": "Reservation types",
       "bx": "Booking Experiences",
-      "google": "Google Reservations"
+      "google": "Google Reservations",
+      "pos": "POS"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -787,7 +789,8 @@
       "messages": "Which messages went to guests, and what went wrong.",
       "rtypes": "What guests come for, with a colour for the team.",
       "bx": "A reward for a quieter time.",
-      "google": "Bookings from Google Search and Maps."
+      "google": "Bookings from Google Search and Maps.",
+      "pos": "Walk-ins from your POS."
     },
     "inherit": {
       "own": "Own value",
@@ -1561,6 +1564,74 @@
         "on": "Switch on again",
         "partnerNote": "Partner functions (Business Link, end-to-end) come only when Google accepts Guestit as a partner."
       }
+    },
+    "pos": {
+      "title": "POS walk-ins",
+      "sub": "Walk-ins your POS reports appear in the reservation book by themselves.",
+      "note": "Your POS only sends to Guestit; Guestit never changes anything in your POS. A walk-in is seated on the table the POS names if it is free; otherwise it waits without a table. When the restaurant is full, nothing is created and the event shows as refused below.",
+      "connections": "Connections",
+      "connectionsMeta": "Each connection gets its own secret, with which your POS signs what it sends.",
+      "empty": "No POS connection yet.",
+      "status": {
+        "pending": "No secret yet",
+        "active": "Active",
+        "removed": "Removed"
+      },
+      "secretSince": "Secret issued {{when}}",
+      "noSecret": "No secret issued",
+      "lastEvent": "last event {{when}}",
+      "noEvents": "no events yet",
+      "issue": "Issue secret",
+      "rotate": "New secret",
+      "remove": "Remove",
+      "removeLabel": "Remove the connection with {{provider}}",
+      "removedDone": "Connection with {{provider}} removed.",
+      "add": "Add a connection",
+      "provider": "POS provider",
+      "addButton": "Add",
+      "addedDone": "Connection with {{provider}} added. Issue its secret to start.",
+      "secretTitle": "Secret for {{provider}}",
+      "secretMeta": "Shown this once. Enter both in your POS now; an earlier secret no longer works.",
+      "endpoint": "Address for your POS",
+      "secret": "Secret",
+      "signing": "The POS signs each event with HMAC-SHA256 over the timestamp and the body (headers x-guestit-timestamp and x-guestit-signature).",
+      "saved": "I have saved it",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "copyFailed": "Copying did not work; select the text and copy it yourself.",
+      "events": "Event log",
+      "eventsMeta": "The last 100 events and what became of each.",
+      "noEventsYet": "No events received yet.",
+      "col": {
+        "when": "Received",
+        "party": "Guests",
+        "table": "Table",
+        "result": "Result",
+        "provider": "POS"
+      },
+      "result": {
+        "seated": "Seated",
+        "unassigned": "Without table",
+        "refused": "Refused",
+        "rejected": "Rejected",
+        "processing": "Processing"
+      },
+      "reason": {
+        "table_taken": "The table was taken.",
+        "table_unknown": "The POS named a table Guestit does not know.",
+        "no_table": "The POS named no table.",
+        "capacity": "The restaurant is full at this time.",
+        "invalid": "The event was incomplete or wrong.",
+        "too_old": "The event was more than 2 hours old.",
+        "in_future": "The event lay in the future.",
+        "walkins_off": "Walk-ins are switched off for this location."
+      },
+      "errors": {
+        "POS_CONNECTION_EXISTS": "This location already has a connection with this provider.",
+        "POS_CONNECTION_REMOVED": "This connection has already been removed.",
+        "POS_WALKINS_UNAVAILABLE": "The POS import is not switched on yet.",
+        "STALE_VERSION": "Someone else changed this connection; the list has been refreshed."
+      }
     }
   },
   "notify": {
@@ -2023,7 +2094,7 @@
     "pos": {
       "title": "POS connections",
       "sub": "Every restaurant's POS connections, and a new one where the provider has no self-service.",
-      "pending": "No POS is connected yet: a connection is recorded with the provider's name and waits for the provider. No credentials are stored.",
+      "pending": "A connection becomes active once the restaurant issues its signing secret in Settings → Integrations → POS; the POS then sends walk-ins to Guestit. Guestit never writes to a POS, and the console never shows a secret.",
       "noAccess": "Only a Guestit Admin manages POS connections here.",
       "empty": "No POS connections yet.",
       "new": "Record a POS connection",
@@ -2039,7 +2110,8 @@
       },
       "status": {
         "pending": "Waiting for provider",
-        "removed": "Removed"
+        "removed": "Removed",
+        "active": "Active"
       },
       "create": "Record connection",
       "createdDone": "Connection with {{provider}} recorded.",

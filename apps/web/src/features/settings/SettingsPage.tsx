@@ -13,6 +13,7 @@ import { HoursPanel } from './HoursPanel';
 import { HqPanel } from './HqPanel';
 import { OffersPanel } from './OffersPanel';
 import { PhasesPanel } from './PhasesPanel';
+import { PosPanel } from './PosPanel';
 import { ReservationTypesPanel } from './ReservationTypesPanel';
 import { useCanChangeHq, useFirstSection } from './queries';
 import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
@@ -31,6 +32,7 @@ const OWN_HEADING = new Set<SectionKey>([
   'offers',
   'bx',
   'google',
+  'pos',
 ]);
 
 /**
@@ -106,6 +108,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <MessagesPanel />;
     case 'google':
       return <GooglePanel readOnly={readOnly} />;
+    case 'pos':
+      return <PosPanel readOnly={readOnly} />;
     case 'hq':
       return <HqPanel />;
   }
