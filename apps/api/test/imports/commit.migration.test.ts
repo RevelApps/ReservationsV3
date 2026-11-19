@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ImportCommitService } from '../../src/modules/import/import-commit.service';
@@ -18,6 +20,14 @@ import { getJob, readyJob, requestCommit, seedResolutionGuests } from './imports
 //     check rejects them) and changes nothing: it never deletes data.
 
 const VERSION = '20261211090000';
+// Migrations added after this one (block B26 added an index) step down first and come back after,
+// as in the other migration tests: the down step tested here is always this migration's own.
+const LATER = readdirSync(resolve(__dirname, '../../../../db/migrations')).filter(
+  (f) => f.endsWith('.sql') && f.slice(0, 14) > VERSION,
+).length;
+const laterDown = () => {
+  for (let step = 0; step < LATER; step++) dbmate(tdb.migrationUrl, 'rollback');
+};
 
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -51,6 +61,8 @@ afterAll(async () => {
 const applied = async () =>
   (await owner.query<{ version: string }>('SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1'))
     .rows[0]!.version;
+const isApplied = async () =>
+  (await owner.query('SELECT 1 FROM schema_migrations WHERE version = $1', [VERSION])).rowCount === 1;
 const exists = async (table: string) =>
   (await owner.query<{ t: string | null }>('SELECT to_regclass($1)::text AS t', [table])).rows[0]!.t !== null;
 
@@ -90,14 +102,16 @@ describe('migration 20261211090000_import_commit (block B25)', () => {
   it('steps down while nothing was written: a started job goes back to its preview; then applies again', async () => {
     const job = await readyJob(deps(), r, guests);
     expect((await requestCommit(r, job)).status).toBe('committing');
+    expect(await isApplied()).toBe(true);
+    await withServerLock(laterDown);
     expect(await applied()).toBe(VERSION);
     await withServerLock(() => dbmate(tdb.migrationUrl, 'rollback'));
-    expect(await applied()).not.toBe(VERSION);
+    expect(await isApplied()).toBe(false);
     expect(await exists('provenance')).toBe(false);
     const { rows } = await owner.query(`SELECT status FROM import_job WHERE id = $1`, [job.id]);
     expect(rows[0].status).toBe('validated');
     await withServerLock(() => dbmate(tdb.migrationUrl, 'up'));
-    expect(await applied()).toBe(VERSION);
+    expect(await isApplied()).toBe(true);
     expect(await exists('provenance')).toBe(true);
     expect((await getJob(r, job.id)).status).toBe('validated');
   }, 120_000);
@@ -110,10 +124,13 @@ describe('migration 20261211090000_import_commit (block B25)', () => {
     expect(await commits.runCommit(r.scope, job.id)).toBe('committed');
     const before = await owner.query(`SELECT count(*)::int AS n FROM provenance WHERE import_job_id = $1`, [job.id]);
     expect(before.rows[0].n).toBeGreaterThan(0);
+    await withServerLock(laterDown);
+    expect(await applied()).toBe(VERSION);
     await expect(withServerLock(() => dbmate(tdb.migrationUrl, 'rollback'))).rejects.toThrow(
       /reservation_source_check/,
     );
     expect(await applied()).toBe(VERSION);
+    await withServerLock(() => dbmate(tdb.migrationUrl, 'up'));
     const after = await owner.query(`SELECT count(*)::int AS n FROM provenance WHERE import_job_id = $1`, [job.id]);
     expect(after.rows[0].n).toBe(before.rows[0].n);
     expect((await getJob(r, job.id)).status).toBe('committed');
