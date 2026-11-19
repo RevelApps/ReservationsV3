@@ -2070,6 +2070,25 @@ provider reports; opt-out; outage with retries.
 
 **Definition of Done.** The common Definition of Done.
 
+*Block B36 as built (register DR-100 with its interpretations):* built against
+a simulated messaging provider (`MESSAGING_PROVIDER=simulated`, refused in
+production); SMS stays off in production until DR-06. The webhook is processed
+in the api (`apps/api/src/modules/notifications/messaging/`: switch and
+signature, webhook service, SMS usage report), not in a worker job; the worker
+gains the daily job `sms.usage-close` (logic in
+`packages/backend/src/notifications/sms-usage.ts`, no
+`apps/worker/src/jobs/sms-usage/`). Contract:
+`packages/contracts/src/integrations/messaging.ts`. Migration
+`20261208090000_messaging_providers` adds the delivery status and segments to
+`notification`, `delivery_event`, `sms_usage_ledger` and the lookup and report
+functions. New routes: `POST /integrations/messaging/:provider/webhook`
+(signed, no session) and `GET /admin/sms-usage`. The sender sends SMS with
+built-in short texts after the switch and opt-out checks
+(`packages/backend/src/notifications/sender.ts`). Screens: the message log
+shows delivered / undelivered and the opt-out; Guestit Admin → SMS usage
+(`apps/web/src/features/admin/SmsUsagePage.tsx`). Acceptance 5 is deferred to
+staging (DR-07).
+
 ## B23 — Import: source, parsing and AI mapping
 
 **Phase.** 5 · **Risk.** normal

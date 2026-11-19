@@ -878,18 +878,21 @@ Notification (built in block B22b; register DR-74): `id`, `organisation_id`,
 `channel` (`email|sms`), `template` (`confirmation`, `request_received`,
 `request_confirmed`, `reminder`, `cancellation`, `waitlist_offer`), `language`
 (`nl|en`), `to_masked` (never the address), `status`
-(`queued|sent|delivered|failed|skipped`), `skip_reason` (set exactly when
-`skipped`: `no_address`, `turned_off`, `sms_unavailable`, `replaced`,
-`cancelled`, `stale`), `due_at`, `enqueued_at` (when the send job was queued),
+(`queued|sent|delivered|undelivered|failed|skipped`), `skip_reason` (set
+exactly when `skipped`: `no_address`, `turned_off`, `sms_unavailable`,
+`opted_out`, `replaced`, `cancelled`, `stale`), `due_at`, `enqueued_at` (when the send job was queued),
 `provider`, `provider_message_id`, `attempts`, `last_attempt_at`, `error_code`
-(a short class, never the provider's text), `sent_at` (set exactly when sent or
-delivered), `created_at`, `updated_at`. Created in the same transaction as the
+(a short class, never the provider's text), `sent_at` (set exactly when sent,
+delivered or undelivered), `delivered_at` (block B36: the time of the
+provider's latest report, set exactly when `delivered` or `undelivered`),
+`segments` (block B36: SMS only, 1–50, the provider-reported billable
+segments), `created_at`, `updated_at`. `(provider, provider_message_id)` is
+unique when the id is set. Created in the same transaction as the
 change that causes it; a confirmation's send job is queued in that transaction,
 a reminder waits as a row until the platform job `notification.dispatch`
 claims it (`app_claim_due_notifications`, SECURITY DEFINER) — pg-boss drops a
 job that waits longer than 14 days. A failure never changes the reservation.
-`segments` (SMS) arrives with block B36. Row-level security per organisation
-and location.
+Row-level security per organisation and location.
 NotificationTemplate (block B22b; SET-005; DR-74 c, g): `organisation_id`,
 `location_id` (null = HQ's text for the organisation), `key`, `locale`,
 `subject` (one line, at most 200), `body` (plain text, at most 5,000),
@@ -903,13 +906,35 @@ reservation's end), `created_at`. One token per message that carries the
 manage link, minted when the message is sent; `app_resolve_manage_token`
 checks this table as well as the booking's own token
 (`reservation.manage_token_hash`).
-NotificationDeliveryEvent: `id`, `notification_id`, `provider_event_id`
-(unique per provider), `status`, `occurred_at`, `raw_ref`.
-SmsUsageLedger: `id`, `location_id`, `month`, `segments`, `messages`,
-`billable_units`, `closed_at` — the basis for the monthly manual invoice.
-SMS is off by default per location (`location.sms_enabled`, block B22b);
-while sending is not built (block B36) every SMS row is `skipped` with
-`sms_unavailable`. The message switches live on
+DeliveryEvent (stored as `delivery_event`, built in block B36; register
+DR-100): `id`, `organisation_id`, `location_id` (null for an SMS reply, which
+belongs to no location), `provider`, `provider_event_id` (unique per
+organisation and provider: a repeated event changes nothing), `kind`
+(`delivery|inbound`), `channel`, `notification_id` (a delivery report),
+`status` (`delivered|failed|opt_out`), `segments`, `error_code` (the
+provider's short class), `outcome` (`applied|ignored`), `reason`
+(`not_newer|already_opted_out`), `occurred_at`, `received_at`. Never the
+reply's text or a phone number. Append-only: the application cannot update or
+delete it. Row-level security per organisation.
+SmsUsageLedger (stored as `sms_usage_ledger`, block B36; SYS-005; DR-100 c):
+`id`, `organisation_id`, `location_id`, `month` (the first day of the UTC
+month), `messages` (messages with a segment report), `segments`
+(provider-reported, at least `messages`), `closed_at`, `created_at`,
+`updated_at`; unique per location and month. The basis for the monthly manual
+invoice; no separate `billable_units` — the segments are what is billed. The
+job `sms.usage-close` closes every month up to the previous one from the 5th
+on (`app_close_sms_usage`); a trigger refuses any change to a closed row, for
+every login. The application cannot delete rows. Row-level security per
+organisation.
+Functions (SECURITY DEFINER, block B36): `app_notification_by_provider_message`
+finds a report's message across tenants; `app_guests_with_phone` finds the
+guest profiles of an SMS reply's number; `app_admin_sms_usage` serves the
+console report.
+SMS is off by default per location (`location.sms_enabled`, block B22b).
+Since block B36 an SMS row is queued when a provider is configured
+(`MESSAGING_PROVIDER`), otherwise `skipped` with `sms_unavailable`; when it is
+sent the switch is checked again and the guest's SMS opt-out (a `sms` consent
+event) skips it with `opted_out`. The message switches live on
 `location_reservation_settings` (block B22b): `reminder_enabled`,
 `reminder_min_days` (1, 2, 3 or 7; default 2), `cancellation_email_enabled`,
 `waitlist_offer_email_enabled`.
