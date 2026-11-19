@@ -2266,6 +2266,24 @@ resume; isolation; idempotency; duplicate file.
 **Definition of Done.** The common Definition of Done, plus explicit approval.
 **Then human review #4 (integrations).**
 
+*Block B25 as built (register DR-103 with its interpretations):* the commit
+and the rollback are pg-boss jobs (`import.commit`, `import.rollback`)
+processed by the api itself (`apps/api/src/modules/import/import-jobs.runner.ts`)
+so that they write through the real guest and reservation services — not in
+`apps/worker/`. `ImportCommitService` writes in batches of 200 rows, a
+transaction per batch and a savepoint per row; the per-row result and the
+provenance are the markers that make resume and repeated jobs safe. The
+reservation service gained an import mode (`importWithin`, `voidImported`);
+the guest service `createImported`, `fillImported`, `revertImportedFill`,
+`archiveImported`; the merge service `mergeWithin`, `undoWithin`. Migration
+`20261211090000_import_commit` adds `provenance` and the commit and rollback
+columns of `import_job` (`resume_cursor`, `reconciliation_json` among them; the
+file hash stays on `import_source`), `guest_id`, `reservation_id` and the
+result codes of `import_record`, the reservation source `import`, and takes
+archived guests out of the live keys. Screen: the import section below the dry
+run (`apps/web/src/features/import/Commit.tsx`). Acceptance 6 measured by
+`apps/api/test/imports/commit.performance.test.ts`.
+
 ---
 
 # Phase 6 — Hardening and launch

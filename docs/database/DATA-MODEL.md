@@ -805,6 +805,29 @@ Both are tenant-scoped with row-level security and the application role cannot
 delete them; a new dry run adds rows with the next `run`, earlier runs stay.
 Permission `import.dietary` is granted to `organisation_admin` only.
 
+*Built in block B25 (migration `20261211090000_import_commit`; register
+DR-103; ADR 0006):* `import_job` gains the statuses `committing`, `committed`,
+`interrupted`, `rolling_back`, `rolled_back`, `rollback_incomplete` and
+`commit_run` (the dry run committed; set exactly in those statuses),
+`resume_cursor`, `duplicate_confirmed_by`, `committed_by`,
+`commit_started_at`, `commit_finished_at`, `reconciliation_json`,
+`rolled_back_by`, `rollback_reason` (1–500 characters, set with
+`rollback_started_at`), `rollback_started_at`, `rollback_finished_at` and
+`stop_reason` (a code). The file hash stays on `import_source`.
+`import_record` gains `guest_id`, `reservation_id`, `result_code`,
+`rollback_result` (`reverted|skipped|unchanged|error`) and `rollback_code`
+(codes, never values); `entity_type`/`entity_id` stay unused. **Provenance**
+as built — `id`, `organisation_id`, `location_id`, `import_job_id`,
+`import_record_id`, `source_row`, `entity_type` (`guest|reservation`),
+`entity_id`, `action` (`created|updated|merged`), `external_system`,
+`external_id`, `mapping_version`, `before_json`, `after_json` (only the
+fields the import filled), `version_after` (the version the import left; the
+rollback reverts only while it still matches), `merge_id` (with `merged`),
+`rolled_back_at`, `rollback_result`, `rollback_code`, `created_at`;
+tenant-scoped with row-level security, the application role cannot delete it.
+`reservation.source` gains `import`. `guest.archived_at` marks a guest archived
+by a rollback: the live email and external-id keys ignore archived guests.
+
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 
 **TableBlock** — `id`, `organisation_id`, `location_id`, `table_id`,
