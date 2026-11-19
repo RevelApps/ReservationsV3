@@ -1567,6 +1567,20 @@
       "required": "(verplicht)",
       "choose": "Kies waarvoor je komt om verder te gaan.",
       "summary": "Waarvoor"
+    },
+    "experience": {
+      "label": "Booking Experience",
+      "including": "Inclusief {{reward}}",
+      "regular": "Gewone reservering",
+      "perPerson": "per persoon",
+      "continue": "Verder",
+      "checking": "Even kijken…",
+      "summary": "Inclusief {{reward}}.",
+      "gone": "Het aanbod om {{alternative}} is net niet meer beschikbaar. Je eigen tijd {{own}} is weer gekozen; je gegevens staan er nog.",
+      "goneTaken": "Het aanbod om {{alternative}} is net niet meer beschikbaar.",
+      "agreed": "Booking Experience",
+      "conditions": "Voorwaarden: {{conditions}}",
+      "dropped": "Het restaurant heeft deze reservering verplaatst; de beloning geldt niet meer."
     }
   },
   "admin": {

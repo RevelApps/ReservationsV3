@@ -1,6 +1,7 @@
 import type {
   AvailabilitySlot,
   DayStatus,
+  ExperienceOffer,
   Locale,
   PublicHold,
   PublicLocation,
@@ -9,7 +10,7 @@ import type {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, NetworkError } from '../../lib/api/client';
+import { ApiError, NetworkError, newIdempotencyKey } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
 import { addDays, formatBusinessDate, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
@@ -17,6 +18,7 @@ import { publicApi } from './api';
 import { Calendar, selectable } from './Calendar';
 import { CaptchaChallenge } from './CaptchaChallenge';
 import { DetailsForm, type GuestDetails } from './DetailsForm';
+import { AgreedExperience, ExperienceCard, useRewardPhrase } from './ExperienceCard';
 
 export interface FlowStart {
   pax: number;
@@ -42,6 +44,13 @@ const isCode = (error: unknown, code: string) => error instanceof ApiError && er
  * consumes it, and an expired hold brings the guest back to fresh times with
  * nothing booked. A party above the online maximum sends a request without a
  * hold (RES-014). A captcha appears only when the server asks for one.
+ *
+ * Block B32 (FEAT-007 P3–P5): while the location offers Booking Experiences,
+ * choosing a time first asks for offers; with none the flow is exactly the
+ * one above. With offers a card appears below the times, the guest's own time
+ * pre-selected; an alternative is held with the experience's duration. When
+ * the server refuses the offer at confirmation, the guest is returned to
+ * their own time with their details kept, and told so.
  */
 export function BookingFlow({ slug, location, start }: { slug: string; location: PublicLocation; start: FlowStart }) {
   const { t, i18n } = useTranslation();
@@ -67,6 +76,14 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   const [challenge, setChallenge] = useState<((token: string) => void) | null>(null);
   const holdKey = useSubmitKey();
   const heading = useRef<HTMLHeadingElement>(null);
+  // Block B32: the offers for the time the guest chose, what they picked, and the choice being booked.
+  const [offers, setOffers] = useState<{ chosen: AvailabilitySlot; list: ExperienceOffer[] } | null>(null);
+  const [picked, setPicked] = useState<ExperienceOffer | null>(null);
+  const [experience, setExperience] = useState<{ offer: ExperienceOffer; own: AvailabilitySlot } | null>(null);
+  const [experienceNotice, setExperienceNotice] = useState<{ alternative: string; own: string | null } | null>(null);
+  const session = useRef<string | null>(null);
+  const counted = useRef(new Set<string>());
+  const phrase = useRewardPhrase();
 
   const monthQuery = useQuery({
     queryKey: ['pub', 'month', slug, month, pax],
@@ -111,8 +128,77 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       retry(token);
     });
 
-  const chooseTime = (option: AvailabilitySlot, captchaToken?: string) => {
+  /** P13 (DR-19): "shown" and "selected", once per widget session and offer; a lost signal is no error. */
+  const signal = (kind: 'shown' | 'selected', chosen: AvailabilitySlot, offer: ExperienceOffer) => {
+    const key = [kind, date, chosen.time, pax, offer.experienceId, offer.alternativeTime].join('|');
+    if (counted.current.has(key)) return;
+    counted.current.add(key);
+    session.current ??= crypto.randomUUID();
+    publicApi
+      .experienceEvent(
+        slug,
+        {
+          sessionId: session.current,
+          experienceId: offer.experienceId,
+          date: date!,
+          chosenTime: chosen.time,
+          alternativeTime: offer.alternativeTime,
+          partySize: pax,
+          kind,
+        },
+        newIdempotencyKey(),
+      )
+      .catch(() => undefined);
+  };
+
+  const chooseTime = (option: AvailabilitySlot) => {
     setNotice(null);
+    setExperienceNotice(null);
+    setOffers(null);
+    setPicked(null);
+    setExperience(null);
+    if (option.route === 'book' && location.bookingExperiences) {
+      void lookForOffers(option);
+      return;
+    }
+    takeHold(option);
+  };
+
+  /** Block B32: the offers for this time; without any (or when asking fails) the guest books as always. */
+  const lookForOffers = async (option: AvailabilitySlot) => {
+    setBusy(true);
+    let list: ExperienceOffer[] = [];
+    try {
+      list = (await publicApi.experiences(slug, date!, option.time, pax)).offers;
+    } catch {
+      // The offer is extra: when asking fails the guest books as always.
+    } finally {
+      setBusy(false);
+    }
+    if (!list.length) {
+      takeHold(option);
+      return;
+    }
+    setOffers({ chosen: option, list });
+    for (const offer of list) signal('shown', option, offer);
+  };
+
+  const holdAt = async (
+    time: string,
+    occurrence: AvailabilitySlot['occurrence'],
+    extra: object,
+    captchaToken?: string,
+  ) => {
+    const taken = await publicApi.hold(
+      slug,
+      { date: date!, time, occurrence, partySize: pax, ...extra },
+      { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
+    );
+    holdKey.renew();
+    return taken;
+  };
+
+  const takeHold = (option: AvailabilitySlot, offer?: ExperienceOffer, captchaToken?: string) => {
     if (option.route === 'request') {
       // A request books without a table, so it holds nothing (RES-014; DR-67 interpretation 2).
       setSlot(option);
@@ -123,19 +209,43 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
     holdKey.once(async () => {
       setBusy(true);
       try {
-        const taken = await publicApi.hold(
-          slug,
-          { date: date!, time: option.time, occurrence: option.occurrence, partySize: pax },
-          { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
-        );
-        holdKey.renew();
+        if (offer) {
+          try {
+            const taken = await holdAt(
+              offer.alternativeTime,
+              offer.occurrence,
+              { experienceId: offer.experienceId },
+              captchaToken,
+            );
+            setSlot({
+              time: offer.alternativeTime,
+              occurrence: offer.occurrence,
+              startAt: taken.startAt,
+              durationMinutes: taken.durationMinutes,
+              shortened: false,
+              route: 'book',
+            });
+            setHold(taken);
+            setExperience({ offer, own: option });
+            setOffers(null);
+            go('details');
+            return;
+          } catch (error) {
+            if (!(error instanceof ApiError && (error.status === 409 || error.status === 422))) throw error;
+            // P5: the alternative went meanwhile — the guest's own time instead, said plainly.
+            holdKey.renew();
+            setExperienceNotice({ alternative: offer.alternativeTime, own: option.time });
+          }
+        }
+        const taken = await holdAt(option.time, option.occurrence, {}, captchaToken);
         setSlot(option);
         setHold(taken);
+        setOffers(null);
         go('details');
       } catch (error) {
         if (!(error instanceof NetworkError)) holdKey.renew();
         if (isCode(error, 'CAPTCHA_REQUIRED')) {
-          requestCaptcha((token) => chooseTime(option, token));
+          requestCaptcha((token) => takeHold(option, offer, token));
           return;
         }
         if (isCode(error, 'PUBLIC_BOOKING_CLOSED')) {
@@ -143,12 +253,37 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
           await queryClient.invalidateQueries({ queryKey: ['pub', 'location', slug] });
           return;
         }
+        setOffers(null);
         setNotice(error instanceof ApiError && (error.status === 409 || error.status === 422) ? 'taken' : 'failed');
         await queryClient.invalidateQueries({ queryKey: ['pub', 'day', slug] });
       } finally {
         setBusy(false);
       }
     });
+  };
+
+  /**
+   * P5: the server refused the offer at confirmation and booked nothing. The
+   * guest's own time is held again; the form stays, with what they typed.
+   */
+  const experienceGone = async () => {
+    if (!experience || !slot) return;
+    const { own } = experience;
+    const alternative = slot.time;
+    setExperience(null);
+    setExperienceNotice({ alternative, own: own.time });
+    try {
+      const taken = await publicApi.hold(
+        slug,
+        { date: date!, time: own.time, occurrence: own.occurrence, partySize: pax },
+        { idempotencyKey: newIdempotencyKey() },
+      );
+      setSlot(own);
+      setHold(taken);
+    } catch {
+      setExperienceNotice({ alternative, own: null });
+      backToTimes('taken');
+    }
   };
 
   /** The hold ran out (or the time was taken meanwhile): back to fresh times of the same date, nothing booked. */
@@ -162,6 +297,10 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
 
   const reset = () => {
     setResult(null);
+    setOffers(null);
+    setPicked(null);
+    setExperience(null);
+    setExperienceNotice(null);
     setHold(null);
     setSlot(null);
     setNotice(null);
@@ -284,6 +423,11 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
           {formatBusinessDate(date!, locale)}
         </h1>
         <p className="pub-intro">{guests}</p>
+        {experienceNotice ? (
+          <p className="pub-note pub-warn" role="alert">
+            {t('pub.experience.goneTaken', { alternative: experienceNotice.alternative })}
+          </p>
+        ) : null}
         {notice ? (
           <p className="pub-note pub-warn" role="alert">
             {t(`pub.notice.${notice}`)}
@@ -307,7 +451,8 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                   <button
                     key={`${option.time}-${option.occurrence ?? ''}`}
                     type="button"
-                    className="pub-opt"
+                    className={`pub-opt${offers?.chosen === option ? ' on' : ''}`}
+                    {...(offers ? { 'aria-pressed': offers.chosen === option } : {})}
                     onClick={() => chooseTime(option)}
                   >
                     {option.time}
@@ -321,6 +466,19 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
             {busy ? <p role="status">{t('pub.time.holding')}</p> : null}
           </fieldset>
         )}
+        {offers && !challenge ? (
+          <ExperienceCard
+            offers={offers.list}
+            chosenTime={offers.chosen.time}
+            picked={picked}
+            busy={busy}
+            onPick={(offer) => {
+              setPicked(offer);
+              if (offer) signal('selected', offers.chosen, offer);
+            }}
+            onContinue={() => takeHold(offers.chosen, picked ?? undefined)}
+          />
+        ) : null}
         <button type="button" className="pub-back" onClick={() => go('party')}>
           ← {t('pub.time.back')}
         </button>
@@ -348,8 +506,17 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
             pax={pax}
             slot={slot!}
             hold={hold}
+            reward={experience ? phrase(experience.offer.reward) : null}
+            notice={
+              experienceNotice?.own
+                ? t('pub.experience.gone', { alternative: experienceNotice.alternative, own: experienceNotice.own })
+                : null
+            }
+            onExperienceGone={() => void experienceGone()}
             onBack={() => {
               setHold(null);
+              setExperience(null);
+              setExperienceNotice(null);
               go('time');
             }}
             submit={async (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => {
@@ -367,6 +534,9 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                   ...(details.note ? { note: details.note } : {}),
                   ...(details.offerId ? { offerId: details.offerId } : {}),
                   ...(typeId ? { reservationTypeId: typeId } : {}),
+                  ...(experience
+                    ? { experience: { id: experience.offer.experienceId, originalTime: experience.own.time } }
+                    : {}),
                   ...(start.ref ? { ref: start.ref } : {}),
                 },
                 { idempotencyKey, ...(captchaToken ? { captchaToken } : {}) },
@@ -505,6 +675,7 @@ function Done({
             <dd>{typeName}</dd>
           </div>
         ) : null}
+        {result.experience ? <AgreedExperience experience={result.experience} /> : null}
         {request ? null : (
           <div>
             <dt>{t('pub.done.stay')}</dt>

@@ -1567,6 +1567,20 @@
       "required": "(required)",
       "choose": "Choose what you come for to continue.",
       "summary": "Booked for"
+    },
+    "experience": {
+      "label": "Booking Experience",
+      "including": "Including {{reward}}",
+      "regular": "Regular reservation",
+      "perPerson": "per person",
+      "continue": "Continue",
+      "checking": "One moment…",
+      "summary": "Including {{reward}}.",
+      "gone": "The offer at {{alternative}} has just become unavailable. Your own time {{own}} is selected again; your details are kept.",
+      "goneTaken": "The offer at {{alternative}} has just become unavailable.",
+      "agreed": "Booking Experience",
+      "conditions": "Conditions: {{conditions}}",
+      "dropped": "The restaurant moved this reservation; the reward no longer applies."
     }
   },
   "admin": {

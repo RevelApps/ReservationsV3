@@ -9,6 +9,7 @@ import { formatBusinessDate, formatDateTime } from '../../lib/i18n';
 import { uiLocale } from '../../lib/session/browser-memory';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from '../public-booking/api';
+import { AgreedExperience } from '../public-booking/ExperienceCard';
 import { PublicShell } from '../public-booking/PublicShell';
 
 /**
@@ -201,6 +202,8 @@ function ManageDetails({
             <dd>{reservation.reservationType}</dd>
           </div>
         ) : null}
+        {/* Block B32 (FEAT-007 P4): what the guest was promised. */}
+        {reservation.experience ? <AgreedExperience experience={reservation.experience} /> : null}
         <div>
           <dt>{t('pub.manage.where')}</dt>
           <dd>
