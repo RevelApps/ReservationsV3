@@ -397,8 +397,12 @@ describe('the worker synchronises a newly verified link at once', () => {
       const { locationId } = CreatedAdminOrganisation.parse(created.body);
       const link = await linkOf(locationId);
       await expect
-        .poll(async () => (await linkStatus(admin.browser, link.id)).sync.state, { timeout: 20_000, interval: 250 })
-        .toBe('ok');
+        // Every kind finished: `ok` alone also covers a run still going.
+        .poll(async () => (await linkStatus(admin.browser, link.id)).sync.kinds.map((k) => k.lastStatus), {
+          timeout: 20_000,
+          interval: 250,
+        })
+        .toEqual(['succeeded', 'succeeded', 'succeeded']);
       expect((await linkStatus(admin.browser, link.id)).sync).toMatchObject({ products: 3, revenueRecords: 70 });
     } finally {
       await worker.stop();
