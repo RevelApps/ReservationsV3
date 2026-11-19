@@ -13,6 +13,10 @@ import {
 } from '@nestjs/common';
 import {
   AnalyzeImportRequest,
+  DryRunImportRequest,
+  type ImportExceptions,
+  ImportExceptionsQuery,
+  ResolveImportRequest,
   type ImportJob,
   type ImportJobList,
   ImportUploadQuery,
@@ -34,8 +38,11 @@ const idOf = (value: string) => {
 
 /**
  * Import: upload, analysis and mapping (block B23; AIMIG-001..004;
- * IMPORT-001, IMPORT-002; DR-101). Every route needs `import.execute` in
- * the location. The upload body is the file's raw bytes (no multipart).
+ * IMPORT-001, IMPORT-002; DR-101); dry run, exceptions and decisions (block
+ * B24; AIMIG-005..009, IMPORT-003..005; DR-102). Every route needs
+ * `import.execute` in the location; dietary data in a dry run needs
+ * `import.dietary` as well, a merge decision `guest.merge`. The upload body
+ * is the file's raw bytes (no multipart).
  */
 @Controller('orgs/:orgId/locations/:locationId/imports')
 export class ImportController {
@@ -85,5 +92,37 @@ export class ImportController {
     @Body(new ZodBody(MapImportRequest)) body: MapImportRequest,
   ): Promise<ImportJob> {
     return this.imports.map(ctx.scope, idOf(importId), body, ctx.userId);
+  }
+
+  @Post(':importId/dry-run')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermission('import.execute')
+  dryRun(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(DryRunImportRequest)) body: DryRunImportRequest,
+  ): Promise<ImportJob> {
+    return this.imports.dryRun(ctx.scope, idOf(importId), body, ctx.userId);
+  }
+
+  @Get(':importId/exceptions')
+  @RequirePermission('import.execute')
+  exceptions(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Query(new ZodBody(ImportExceptionsQuery)) query: ImportExceptionsQuery,
+  ): Promise<ImportExceptions> {
+    return this.imports.exceptions(ctx.scope, idOf(importId), query);
+  }
+
+  @Post(':importId/resolve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('import.execute')
+  resolve(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(ResolveImportRequest)) body: ResolveImportRequest,
+  ): Promise<ImportJob> {
+    return this.imports.resolve(ctx.scope, idOf(importId), body, ctx.userId);
   }
 }

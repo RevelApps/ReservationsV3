@@ -32,6 +32,8 @@ const STATUS_TONE: Record<ImportJobStatus, string> = {
   analyzing: 'neu',
   analyzed: 'cau',
   mapped: 'pos',
+  validating: 'neu',
+  validated: 'pos',
   failed: 'neg',
 };
 const LEVEL_TONE: Record<MappingLevel, string> = { high: 'pos', medium: 'cau', low: 'neg' };

@@ -34,6 +34,7 @@ import {
   type SmsMessage,
   type SmsTransport,
   analyzeImport,
+  dryRunImport,
   type ImportAiProvider,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
@@ -117,7 +118,7 @@ export async function startTestWorker(
     /** Block B36: an SMS provider (default none: every SMS is logged as unavailable). */
     sms?: SmsTransport;
     /** Block B23: the import file store and the AI provider (default: none, AI off). */
-    imports?: { store: ObjectStore; ai?: ImportAiProvider | null };
+    imports?: { store: ObjectStore; ai?: ImportAiProvider | null; sharedPhoneThreshold?: number };
   } = {},
 ) {
   const logs: string[] = [];
@@ -184,6 +185,18 @@ export async function startTestWorker(
       importAnalyze: (payload, context) =>
         analyzeImport(
           { db, store: options.imports?.store ?? null, ai: options.imports?.ai ?? null, logger, now },
+          context.scope!,
+          payload.importJobId,
+        ),
+      importDryRun: (payload, context) =>
+        dryRunImport(
+          {
+            db,
+            store: options.imports?.store ?? null,
+            logger,
+            now,
+            sharedPhoneThreshold: options.imports?.sharedPhoneThreshold ?? 3,
+          },
           context.scope!,
           payload.importJobId,
         ),

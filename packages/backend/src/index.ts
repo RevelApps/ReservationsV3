@@ -35,6 +35,10 @@ export * from './files/object-store.ts';
 export * from './files/malware-scanner.ts';
 export * from './files/attachment-jobs.ts';
 export * from './guests/identity-keys.ts';
+export * from './guests/matching.ts';
+// Block B24: the service rules and their readers, shared by the api and the import dry run (worker).
+export * from './services/service-rules.ts';
+export * from './services/service-records.ts';
 export * from './imports/errors.ts';
 export * from './imports/source.ts';
 export * from './imports/schema.ts';
@@ -43,3 +47,6 @@ export * from './imports/masking.ts';
 export * from './imports/ai.ts';
 export * from './imports/mapping.ts';
 export * from './imports/analyze.ts';
+export * from './imports/rows.ts';
+export * from './imports/plan.ts';
+export * from './imports/dry-run.ts';

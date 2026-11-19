@@ -44,7 +44,16 @@ export const ImportSourceType = z.enum(['csv', 'xlsx', 'json', 'xml']);
 export type ImportSourceType = z.infer<typeof ImportSourceType>;
 
 /** B23's part of the job's life; validation, dry run and the write follow in B24 and B25. */
-export const ImportJobStatus = z.enum(['uploaded', 'analyzing', 'analyzed', 'mapped', 'failed']);
+export const ImportJobStatus = z.enum([
+  'uploaded',
+  'analyzing',
+  'analyzed',
+  'mapped',
+  // Block B24: the dry run is running / its preview and exceptions are ready.
+  'validating',
+  'validated',
+  'failed',
+]);
 export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
 
 /** Why an analysis failed: the file itself, never a retry. */
@@ -259,6 +268,216 @@ export const ImportAiRejection = z.enum([
   'invalid_value_mapping',
 ]);
 export type ImportAiRejection = z.infer<typeof ImportAiRejection>;
+// ---------------------------------------------------------------------------
+// Block B24: identity resolution, validation and the dry run
+// (AIMIG-005..009, IMPORT-003..005; AI-MIGRATION-ARCHITECTURE § 6–8;
+// IMPORT-PIPELINE "Validation and duplicates"; register DR-102).
+// The dry run reads the file with the mapping in force, validates every row,
+// groups the rows that belong to one guest, matches each group with the guest
+// matching of block B08 and plans every row. It writes only import records
+// and resolution candidates — never a domain row. The commit (block B25)
+// carries out exactly the stored plan.
+// ---------------------------------------------------------------------------
+
+/** What happens with a reservation that would land on a table already taken: chosen per job. */
+export const OccupancyChoice = z.enum(['without_table', 'skip']);
+export type OccupancyChoice = z.infer<typeof OccupancyChoice>;
+
+/** The lawful basis for importing allergy and dietary data (decision B12; DR-102 b). */
+export const LawfulBasis = z.enum(['consent', 'other']);
+export type LawfulBasis = z.infer<typeof LawfulBasis>;
+
+/** The explicit permission to import allergy and dietary data, given with a dry run (`import.dietary`). */
+export const DietaryPermission = z
+  .strictObject({
+    lawfulBasis: LawfulBasis,
+    /** Which basis, in the restaurant's words; required for `other`. */
+    note: z.string().trim().min(1).max(500).nullable().default(null),
+  })
+  .refine((value) => value.lawfulBasis !== 'other' || value.note !== null, {
+    message: 'note: name the lawful basis',
+    path: ['note'],
+  });
+export type DietaryPermission = z.infer<typeof DietaryPermission>;
+
+export const DryRunImportRequest = z.strictObject({
+  version: z.int().min(0),
+  occupancy: OccupancyChoice.default('without_table'),
+  /** Null: the dietary column is skipped. */
+  dietary: DietaryPermission.nullable().default(null),
+});
+export type DryRunImportRequest = z.infer<typeof DryRunImportRequest>;
+
+/** Why a row cannot be imported as it is. */
+export const RowIssueCode = z.enum(['required_field', 'invalid_value', 'unmapped_value', 'nonexistent_time']);
+export type RowIssueCode = z.infer<typeof RowIssueCode>;
+
+export const RowIssue = z.object({ field: TargetField.nullable(), code: RowIssueCode });
+export type RowIssue = z.infer<typeof RowIssue>;
+
+/** The causes the exception review groups rows by. */
+export const EXCEPTION_CAUSES = [
+  // Need a decision before the import can be committed.
+  'identity_conflict',
+  'identity_ambiguous',
+  'ambiguous_time',
+  // Will not be imported.
+  'invalid',
+  'duplicate',
+  'occupancy_clash',
+  // Imported, with a notice.
+  'table_not_found',
+  'service_time_conflict',
+  'dietary_skipped',
+] as const;
+export const ExceptionCause = z.enum(EXCEPTION_CAUSES);
+export type ExceptionCause = z.infer<typeof ExceptionCause>;
+/** The causes that block the commit until a person decides. */
+export const BLOCKING_CAUSES: readonly ExceptionCause[] = ['identity_conflict', 'identity_ambiguous', 'ambiguous_time'];
+
+/** What the commit will do with the row's guest. */
+export const GuestAction = z.enum([
+  'new', // a new profile (the first row of its group creates it)
+  'existing', // linked to an existing profile, nothing to fill
+  'update', // linked, and empty fields of the profile are filled
+  'merge', // two existing profiles are merged by a person's decision, then linked
+  'contact_only', // no email or phone: the contact stays on the reservation only
+  'pending', // conflicting or ambiguous evidence: a person decides
+  'skip',
+  'none', // the row has no guest data
+]);
+export type GuestAction = z.infer<typeof GuestAction>;
+
+/** What the commit will do with the row's reservation. */
+export const ReservationAction = z.enum([
+  'create',
+  'create_without_table',
+  'duplicate', // the same external id earlier in the file
+  'skip',
+  'pending',
+  'error',
+  'none', // the row has no reservation data
+]);
+export type ReservationAction = z.infer<typeof ReservationAction>;
+
+export const ImportPreview = z.object({
+  /** The dry run's number; every dry run of a job gets the next one. */
+  run: z.int().min(1),
+  ranAt: z.iso.datetime(),
+  occupancy: OccupancyChoice,
+  dietary: z.object({
+    /** Whether dietary values are imported (a column is mapped and the permission given). */
+    included: z.boolean(),
+    lawfulBasis: LawfulBasis.nullable(),
+    note: z.string().nullable(),
+    grantedBy: z.uuid().nullable(),
+    grantedAt: z.iso.datetime().nullable(),
+  }),
+  records: z.int().min(0),
+  guests: z.object({
+    new: z.int().min(0),
+    existing: z.int().min(0),
+    updated: z.int().min(0),
+    merged: z.int().min(0),
+    contactOnly: z.int().min(0),
+    /** Rows folded into another row's guest within the file. */
+    possibleDuplicates: z.int().min(0),
+  }),
+  reservations: z.object({
+    importable: z.int().min(0),
+    withoutTable: z.int().min(0),
+    /** Of the importable ones: before the location's current business date. */
+    history: z.int().min(0),
+    duplicate: z.int().min(0),
+    skipped: z.int().min(0),
+  }),
+  /** Rows that need a decision. */
+  pending: z.int().min(0),
+  invalid: z.int().min(0),
+  /** Share of the mapping (columns) accepted from the AI proposal unchanged; 0 when mapped by hand. */
+  mappedAutomatically: z.number().min(0).max(1),
+  causes: z.array(z.object({ cause: ExceptionCause, count: z.int().min(1) })),
+  statusConversions: z.array(z.object({ from: z.string(), to: z.enum(RESERVATION_STATUSES), count: z.int().min(1) })),
+  /** Status and language values without a value mapping (map them, then run the dry run again). */
+  unmappedValues: z.array(z.object({ field: z.enum(VALUE_MAPPED_FIELDS), value: z.string(), count: z.int().min(1) })),
+  /** True when nothing is pending: the commit (block B25) may run. */
+  ready: z.boolean(),
+});
+export type ImportPreview = z.infer<typeof ImportPreview>;
+
+export const MatchSignalKey = z.enum(['email', 'phone']);
+export const ResolutionDecision = z.enum(['auto_merged', 'merged_by_user', 'rejected', 'pending']);
+export type ResolutionDecision = z.infer<typeof ResolutionDecision>;
+export const IdentityResolution = z.enum(['link', 'new', 'skip', 'merge']);
+export type IdentityResolution = z.infer<typeof IdentityResolution>;
+/** Which reading of a local time that occurs twice (ADR 0016; the time module's names). */
+export const Occurrence = z.enum(['first', 'second']);
+
+const Contact = z.object({ name: z.string().nullable(), email: z.string().nullable(), phone: z.string().nullable() });
+
+export const ExceptionItem = z.object({
+  recordId: z.uuid(),
+  rowNumber: z.int().min(1),
+  cause: ExceptionCause,
+  issues: z.array(RowIssue),
+  /** The row's guest group (rows of one guest share it). */
+  group: z.string().nullable(),
+  contact: Contact.nullable(),
+  reservation: z
+    .object({
+      date: z.string().nullable(),
+      time: z.string().nullable(),
+      partySize: z.int().nullable(),
+      areaOrTable: z.string().nullable(),
+    })
+    .nullable(),
+  /** Existing profiles the evidence points at (identity causes). */
+  candidates: z.array(
+    Contact.extend({ guestId: z.uuid(), signals: z.array(MatchSignalKey), decision: ResolutionDecision }),
+  ),
+  /** The decision taken so far. */
+  resolution: IdentityResolution.nullable(),
+  /** The two readings of an ambiguous time, and the one chosen. */
+  occurrences: z.array(z.object({ occurrence: Occurrence, at: z.iso.datetime() })),
+  occurrence: Occurrence.nullable(),
+});
+export type ExceptionItem = z.infer<typeof ExceptionItem>;
+
+export const ImportExceptionsQuery = z.strictObject({
+  cause: ExceptionCause.optional(),
+  /** Rows after this row number (paging). */
+  after: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+export type ImportExceptionsQuery = z.infer<typeof ImportExceptionsQuery>;
+
+export const ImportExceptions = z.object({
+  run: z.int().min(1),
+  items: z.array(ExceptionItem),
+  /** The `after` of the next page, or null. */
+  next: z.int().nullable(),
+});
+export type ImportExceptions = z.infer<typeof ImportExceptions>;
+
+export const ResolveDecision = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('identity'),
+    group: z.string().min(1).max(100),
+    resolution: IdentityResolution,
+    /** link: the chosen profile; merge: the profile that remains. */
+    guestId: z.uuid().nullable().default(null),
+    /** merge: the other profile, merged into `guestId` at commit (`guest.merge`). */
+    mergeGuestId: z.uuid().nullable().default(null),
+  }),
+  z.strictObject({ kind: z.literal('time'), recordId: z.uuid(), occurrence: Occurrence }),
+]);
+export type ResolveDecision = z.infer<typeof ResolveDecision>;
+
+export const ResolveImportRequest = z.strictObject({
+  version: z.int().min(0),
+  decisions: z.array(ResolveDecision).min(1).max(500),
+});
+export type ResolveImportRequest = z.infer<typeof ResolveImportRequest>;
 
 export const ImportJob = z.object({
   id: z.uuid(),
@@ -281,13 +500,15 @@ export const ImportJob = z.object({
   }),
   schema: SourceSchema.nullable(),
   mapping: ImportMapping.nullable(),
+  /** The latest dry run's figures (block B24); null before the first one. Current only while `validated`. */
+  preview: ImportPreview.nullable(),
   createdAt: z.iso.datetime(),
   analyzedAt: z.iso.datetime().nullable(),
   version: z.int().min(0),
 });
 export type ImportJob = z.infer<typeof ImportJob>;
 
-export const ImportJobSummary = ImportJob.omit({ schema: true, mapping: true });
+export const ImportJobSummary = ImportJob.omit({ schema: true, mapping: true, preview: true });
 export type ImportJobSummary = z.infer<typeof ImportJobSummary>;
 
 export const ImportJobList = z.object({ items: z.array(ImportJobSummary) });

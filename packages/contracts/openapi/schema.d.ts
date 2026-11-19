@@ -2342,6 +2342,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Queue the dry run (import.execute; AIMIG-005..009, IMPORT-003..005; block B24): every row validated, the rows of one guest grouped and matched with the guest matching rules, times read in the location’s zone, tables matched and clashes found, and every row planned. Writes only import records — never a guest or a reservation. `dietary` permits allergy and dietary values and needs import.dietary (DR-102). Poll the import for `validated` and its `preview`. */
+        post: operations["dryRunImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rows of the latest dry run that have a cause, by row number (import.execute; AIMIG-007): a cause to filter on, `after` and `limit` for paging. Identity causes list the existing profiles the row points at; an ambiguous time lists both readings. */
+        get: operations["importExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decisions on the latest dry run (import.execute; AIMIG-006): per guest group link to one of the profiles it points at, a new profile, skip, or merge two of them (guest.merge; carried out by the commit, never here); per ambiguous time its occurrence. The rows concerned are planned again and the preview follows. */
+        post: operations["resolveImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/organisations": {
         parameters: {
             query?: never;
@@ -3054,7 +3105,7 @@ export interface components {
                     key: string;
                     name: string;
                 };
-                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage")[];
+                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary")[];
             }[];
             trials?: {
                 /** Format: uuid */
@@ -3110,7 +3161,7 @@ export interface components {
                 key: string;
                 name: string;
             };
-            permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage")[];
+            permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary")[];
         };
         AuditEvent: {
             /** Format: uuid */
@@ -7657,7 +7708,7 @@ export interface components {
             /** Format: uuid */
             locationId: string;
             /** @enum {string} */
-            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "failed";
+            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "failed";
             filename: string | null;
             /** @enum {string} */
             sourceType: "csv" | "xlsx" | "json" | "xml";
@@ -7710,6 +7761,57 @@ export interface components {
                 }[];
                 missing: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt")[];
             } | null;
+            preview: {
+                run: number;
+                /** Format: date-time */
+                ranAt: string;
+                /** @enum {string} */
+                occupancy: "without_table" | "skip";
+                dietary: {
+                    included: boolean;
+                    lawfulBasis: ("consent" | "other") | null;
+                    note: string | null;
+                    grantedBy: string | null;
+                    grantedAt: string | null;
+                };
+                records: number;
+                guests: {
+                    new: number;
+                    existing: number;
+                    updated: number;
+                    merged: number;
+                    contactOnly: number;
+                    possibleDuplicates: number;
+                };
+                reservations: {
+                    importable: number;
+                    withoutTable: number;
+                    history: number;
+                    duplicate: number;
+                    skipped: number;
+                };
+                pending: number;
+                invalid: number;
+                mappedAutomatically: number;
+                causes: {
+                    /** @enum {string} */
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                    count: number;
+                }[];
+                statusConversions: {
+                    from: string;
+                    /** @enum {string} */
+                    to: "confirmed" | "request" | "cancelled" | "no_show";
+                    count: number;
+                }[];
+                unmappedValues: {
+                    /** @enum {string} */
+                    field: "reservation.status" | "guest.language";
+                    value: string;
+                    count: number;
+                }[];
+                ready: boolean;
+            } | null;
             /** Format: date-time */
             createdAt: string;
             analyzedAt: string | null;
@@ -7724,7 +7826,7 @@ export interface components {
                 /** Format: uuid */
                 locationId: string;
                 /** @enum {string} */
-                status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "failed";
+                status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "failed";
                 filename: string | null;
                 /** @enum {string} */
                 sourceType: "csv" | "xlsx" | "json" | "xml";
@@ -7760,6 +7862,88 @@ export interface components {
                 sourceValue: string;
                 targetValue: string;
             }[];
+        };
+        DryRunImportRequest: {
+            version: number;
+            /**
+             * @default without_table
+             * @enum {string}
+             */
+            occupancy: "without_table" | "skip";
+            /** @default null */
+            dietary: {
+                /** @enum {string} */
+                lawfulBasis: "consent" | "other";
+                /** @default null */
+                note: string | null;
+            } | null;
+        };
+        ImportExceptions: {
+            run: number;
+            items: {
+                /** Format: uuid */
+                recordId: string;
+                rowNumber: number;
+                /** @enum {string} */
+                cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                issues: {
+                    field: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                    /** @enum {string} */
+                    code: "required_field" | "invalid_value" | "unmapped_value" | "nonexistent_time";
+                }[];
+                group: string | null;
+                contact: {
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                } | null;
+                reservation: {
+                    date: string | null;
+                    time: string | null;
+                    partySize: number | null;
+                    areaOrTable: string | null;
+                } | null;
+                candidates: {
+                    name: string | null;
+                    email: string | null;
+                    phone: string | null;
+                    /** Format: uuid */
+                    guestId: string;
+                    signals: ("email" | "phone")[];
+                    /** @enum {string} */
+                    decision: "auto_merged" | "merged_by_user" | "rejected" | "pending";
+                }[];
+                resolution: ("link" | "new" | "skip" | "merge") | null;
+                occurrences: {
+                    /** @enum {string} */
+                    occurrence: "first" | "second";
+                    /** Format: date-time */
+                    at: string;
+                }[];
+                occurrence: ("first" | "second") | null;
+            }[];
+            next: number | null;
+        };
+        ResolveImportRequest: {
+            version: number;
+            decisions: ({
+                /** @constant */
+                kind: "identity";
+                group: string;
+                /** @enum {string} */
+                resolution: "link" | "new" | "skip" | "merge";
+                /** @default null */
+                guestId: string | null;
+                /** @default null */
+                mergeGuestId: string | null;
+            } | {
+                /** @constant */
+                kind: "time";
+                /** Format: uuid */
+                recordId: string;
+                /** @enum {string} */
+                occurrence: "first" | "second";
+            })[];
         };
         AdminTrial: {
             /** @enum {string} */
@@ -22217,6 +22401,273 @@ export interface operations {
             };
             /** @description Object storage is not configured (IMPORT_UNAVAILABLE) */
             503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    dryRunImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DryRunImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Queued */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (also: dietary without import.dietary) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_BUSY, IMPORT_FAILED, IMPORT_NOT_MAPPED (save the mapping first), IMPORT_MAPPING_INCOMPLETE (mandatory fields missing) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    importExceptions: {
+        parameters: {
+            query?: {
+                cause?: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                after?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rows */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportExceptions"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without import.execute (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description IMPORT_NO_DRY_RUN (no current dry run), IMPORT_BUSY */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    resolveImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (also: merge without guest.merge) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_NO_DRY_RUN, IMPORT_BUSY */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, IMPORT_UNKNOWN_GROUP, IMPORT_UNKNOWN_ROW, IMPORT_INVALID_DECISION, IMPORT_DUPLICATE_DECISION */
+            422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

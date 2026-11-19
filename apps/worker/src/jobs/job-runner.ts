@@ -42,6 +42,8 @@ import {
   analyzeImport,
   importAiFromEnv,
   importAiProvider,
+  dryRunImport,
+  sharedPhoneThresholdFromEnv,
 } from '@guestit/backend';
 import { createErrorReporter, createLogger, type Logger } from '@guestit/observability/node';
 
@@ -99,6 +101,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     const externalProvider = externalProviderFromEnv(env);
     // Block B23 (DR-101 a): no AI provider until DR-23; `simulated` outside production only.
     const importAi = importAiProvider(importAiFromEnv(env));
+    const sharedPhoneThreshold = sharedPhoneThresholdFromEnv(env);
     const transport =
       env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
         ? smtpTransport(env.SMTP_URL, env.EMAIL_FROM_ADDRESS || 'no-reply@localhost')
@@ -141,6 +144,12 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       importAnalyze: (payload, context) =>
         analyzeImport(
           { db, store, ai: importAi, logger: this.logger, now: () => new Date() },
+          context.scope!,
+          payload.importJobId,
+        ),
+      importDryRun: (payload, context) =>
+        dryRunImport(
+          { db, store, logger: this.logger, now: () => new Date(), sharedPhoneThreshold },
           context.scope!,
           payload.importJobId,
         ),

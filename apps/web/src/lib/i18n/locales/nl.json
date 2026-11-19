@@ -1663,6 +1663,8 @@
         "analyzing": "Wordt geanalyseerd",
         "analyzed": "Koppeling nakijken",
         "mapped": "Gekoppeld",
+        "validating": "Wordt gecontroleerd",
+        "validated": "Proefimport klaar",
         "failed": "Niet leesbaar"
       },
       "found": "{{count}} rijen en {{columns}} kolommen gevonden ({{type}})",

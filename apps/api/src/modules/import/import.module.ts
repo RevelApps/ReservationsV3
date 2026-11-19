@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { objectStoreConfigFromEnv, type ObjectStore, s3ObjectStore } from '@guestit/backend';
 import { AuditModule } from '../audit/audit.module';
+import { AuthorizationModule } from '../authorization/authorization.module';
 import { ImportController } from './import.controller';
 import { IMPORT_STORE, ImportService } from './import.service';
 
@@ -11,7 +12,7 @@ import { IMPORT_STORE, ImportService } from './import.service';
  * (`import.analyze`), the AI layer only there.
  */
 @Module({
-  imports: [AuditModule],
+  imports: [AuditModule, AuthorizationModule],
   controllers: [ImportController],
   providers: [
     ImportService,

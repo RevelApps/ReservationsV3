@@ -292,6 +292,10 @@ import {
   ImportJobList,
   ImportUploadQuery,
   MapImportRequest,
+  DryRunImportRequest,
+  ImportExceptions,
+  ImportExceptionsQuery,
+  ResolveImportRequest,
 } from '../imports/imports.ts';
 
 /**
@@ -3525,7 +3529,15 @@ function registerAttachments(registry: OpenAPIRegistry): void {
  * format. The analysis runs in the worker; the AI layer only proposes.
  */
 function registerImports(registry: OpenAPIRegistry): void {
-  for (const [name, schema] of Object.entries({ ImportJob, ImportJobList, AnalyzeImportRequest, MapImportRequest })) {
+  for (const [name, schema] of Object.entries({
+    ImportJob,
+    ImportJobList,
+    AnalyzeImportRequest,
+    MapImportRequest,
+    DryRunImportRequest,
+    ImportExceptions,
+    ResolveImportRequest,
+  })) {
     registry.registerComponent('schemas', name, component(schema));
   }
   registry.registerComponent('parameters', 'ImportId', {
@@ -3644,6 +3656,73 @@ function registerImports(registry: OpenAPIRegistry): void {
           'IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING',
       ),
       503: err('Object storage is not configured (IMPORT_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/dry-run`,
+    operationId: 'dryRunImport',
+    tags: ['imports'],
+    summary:
+      'Queue the dry run (import.execute; AIMIG-005..009, IMPORT-003..005; block B24): every row validated, the ' +
+      'rows of one guest grouped and matched with the guest matching rules, times read in the location’s zone, ' +
+      'tables matched and clashes found, and every row planned. Writes only import records — never a guest or a ' +
+      'reservation. `dietary` permits allergy and dietary values and needs import.dietary (DR-102). Poll the ' +
+      'import for `validated` and its `preview`.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('DryRunImportRequest') } as never },
+    responses: {
+      202: withRequestId('Queued', 'ImportJob'),
+      ...write,
+      403: err('FORBIDDEN (also: dietary without import.dietary) or CSRF_INVALID'),
+      409: err(
+        'STALE_VERSION, IMPORT_BUSY, IMPORT_FAILED, IMPORT_NOT_MAPPED (save the mapping first), ' +
+          'IMPORT_MAPPING_INCOMPLETE (mandatory fields missing)',
+      ),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{importId}/exceptions`,
+    operationId: 'importExceptions',
+    tags: ['imports'],
+    summary:
+      'The rows of the latest dry run that have a cause, by row number (import.execute; AIMIG-007): a cause to ' +
+      'filter on, `after` and `limit` for paging. Identity causes list the existing profiles the row points at; ' +
+      'an ambiguous time lists both readings.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId'),
+    request: { query: ImportExceptionsQuery as never },
+    responses: {
+      200: withRequestId('The rows', 'ImportExceptions'),
+      ...read,
+      409: err('IMPORT_NO_DRY_RUN (no current dry run), IMPORT_BUSY'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/resolve`,
+    operationId: 'resolveImport',
+    tags: ['imports'],
+    summary:
+      'Decisions on the latest dry run (import.execute; AIMIG-006): per guest group link to one of the profiles ' +
+      'it points at, a new profile, skip, or merge two of them (guest.merge; carried out by the commit, never ' +
+      'here); per ambiguous time its occurrence. The rows concerned are planned again and the preview follows.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('ResolveImportRequest') } as never },
+    responses: {
+      200: withRequestId('Decided', 'ImportJob'),
+      ...write,
+      403: err('FORBIDDEN (also: merge without guest.merge) or CSRF_INVALID'),
+      409: err('STALE_VERSION, IMPORT_NO_DRY_RUN, IMPORT_BUSY'),
+      422: err(
+        'VALIDATION_FAILED, IMPORT_UNKNOWN_GROUP, IMPORT_UNKNOWN_ROW, IMPORT_INVALID_DECISION, ' +
+          'IMPORT_DUPLICATE_DECISION',
+      ),
     } as never,
   });
 }

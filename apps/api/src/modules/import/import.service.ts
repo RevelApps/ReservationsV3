@@ -1,6 +1,17 @@
 import { createHash } from 'node:crypto';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
+  type DryRunImportRequest,
+  EXCEPTION_CAUSES,
+  type ExceptionCause,
+  type ExceptionItem,
+  type IdentityResolution,
+  type ImportExceptions,
+  type ImportExceptionsQuery,
+  type ImportPreview,
+  type OccupancyChoice,
+  type ResolveImportRequest,
+  type RowIssue,
   type ImportAiOutcome,
   type ImportAiRejection,
   type ImportFailure,
@@ -21,6 +32,11 @@ import {
 import {
   checkValueMappings,
   type ColumnChoice,
+  computePreview,
+  type GroupDecision,
+  planRow,
+  type RecordFacts,
+  type RowValues,
   detectFormat,
   evaluateMapping,
   ImportFileError,
@@ -37,6 +53,7 @@ import type { Database } from '../../database/database';
 import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
+import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 
 export const IMPORT_STORE = Symbol('IMPORT_STORE');
@@ -61,6 +78,7 @@ export class ImportService extends ScopedRepository {
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(JobQueue) private readonly jobs: JobQueue | null,
     @Inject(IMPORT_STORE) private readonly store: ObjectStore | null,
+    @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
   ) {
     super(database);
   }
@@ -178,7 +196,8 @@ export class ImportService extends ScopedRepository {
       if (row.status === 'failed') {
         throw ApiError.conflict('IMPORT_FAILED', 'This file could not be read; upload a corrected file.');
       }
-      if (!['uploaded', 'analyzed', 'mapped'].includes(row.status)) {
+      if (row.status === 'validating') throw ApiError.conflict('IMPORT_BUSY', 'The dry run is running.');
+      if (!['uploaded', 'analyzed', 'mapped', 'validated'].includes(row.status)) {
         throw ApiError.conflict('IMPORT_STATUS', 'This import can no longer be analysed.');
       }
       await trx
@@ -217,7 +236,7 @@ export class ImportService extends ScopedRepository {
     const before = await this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id);
       checkVersion(row.version, body.version);
-      if (row.status !== 'analyzed' && row.status !== 'mapped') {
+      if (!MAPPABLE.has(row.status)) {
         throw ApiError.conflict('IMPORT_NOT_ANALYZED', 'Map the columns once the file has been analysed.');
       }
       return row;
@@ -295,7 +314,7 @@ export class ImportService extends ScopedRepository {
       const row = await this.row(trx, scope, id, true);
       // Checked again under the row lock: another save or an analysis may have finished in between.
       checkVersion(row.version, body.version);
-      if (row.mapping_version !== before.mapping_version || (row.status !== 'analyzed' && row.status !== 'mapped')) {
+      if (row.mapping_version !== before.mapping_version || !MAPPABLE.has(row.status)) {
         throw stale();
       }
       await insertMapping(
@@ -336,6 +355,386 @@ export class ImportService extends ScopedRepository {
     });
   }
 
+  // ------------------------------------------------------ dry run (block B24)
+
+  /**
+   * Queues the dry run (AIMIG-005..009; DR-102): validation, identity
+   * resolution and the plan of every row, in the worker. Allergy and dietary
+   * values are included only with `dietary`, which needs `import.dietary`
+   * (Organisation Admin) and is recorded on the job with who, when and the
+   * lawful basis; without it the column is skipped.
+   */
+  async dryRun(scope: TenantContext, id: string, body: DryRunImportRequest, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    if (body.dietary) {
+      const decision = await this.permissions.decide(userId, 'import.dietary', {
+        organisationId: scope.organisationId,
+        locationId,
+      });
+      if (decision === 'out_of_scope') throw ApiError.notFound();
+      if (decision !== 'granted') throw ApiError.forbidden();
+    }
+    const now = this.clock.now();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id, true);
+      checkVersion(row.version, body.version);
+      if (row.status === 'analyzing' || row.status === 'validating') {
+        throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
+      }
+      if (row.status === 'failed') {
+        throw ApiError.conflict('IMPORT_FAILED', 'This file could not be read; upload a corrected file.');
+      }
+      if (row.status !== 'mapped' && row.status !== 'validated') {
+        throw ApiError.conflict('IMPORT_NOT_MAPPED', 'Save the mapping before the dry run.');
+      }
+      const mapping = await this.mappingRows(trx, id, row.mapping_version);
+      const mapped = mapping.flatMap((m) => (m.target_field ? [m.target_field as TargetField] : []));
+      if (mapped.length === 0 || missingFields(mapped).length > 0) {
+        throw ApiError.conflict('IMPORT_MAPPING_INCOMPLETE', 'Map the mandatory fields before the dry run.');
+      }
+      await trx
+        .updateTable('import_job')
+        .set({
+          status: 'validating',
+          occupancy_choice: body.occupancy,
+          dietary_lawful_basis: body.dietary?.lawfulBasis ?? null,
+          dietary_note: body.dietary?.note ?? null,
+          dietary_granted_by: body.dietary ? userId : null,
+          dietary_granted_at: body.dietary ? now : null,
+          updated_at: now,
+          version: row.version + 1,
+        })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.dry_run_requested',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: row.status },
+          after: {
+            status: 'validating',
+            occupancy: body.occupancy,
+            // The permission for special-category data: who gives it is the actor; the basis, never a value.
+            dietaryLawfulBasis: body.dietary?.lawfulBasis ?? null,
+          },
+        },
+        now,
+      );
+      if (!this.jobs) throw new Error('the job queue is not configured');
+      await this.jobs.enqueue(trx, 'importDryRun', {
+        scope: { organisationId: scope.organisationId, locationId },
+        payload: { importJobId: id },
+        singletonKey: id,
+      });
+      return this.detail(trx, await this.row(trx, scope, id));
+    });
+  }
+
+  /** The rows of the latest dry run that have a cause, grouped by cause (AIMIG-007). */
+  async exceptions(scope: TenantContext, id: string, query: ImportExceptionsQuery): Promise<ImportExceptions> {
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id);
+      const run = await this.currentRun(trx, id, row.status);
+      let records = trx
+        .selectFrom('import_record')
+        .select(['id', 'row_number', 'causes', 'group_key', 'normalised_json', 'facts_json', 'plan_json', 'occurrence'])
+        .where('import_job_id', '=', id)
+        .where('run', '=', run)
+        .where('row_number', '>', query.after ?? 0)
+        .orderBy('row_number')
+        .limit(query.limit + 1);
+      const cause = query.cause;
+      records = cause
+        ? records.where((eb) => eb('causes', '@>', eb.val([cause])))
+        : records.where((eb) => eb(eb.fn<number>('cardinality', ['causes']), '>', 0));
+      const found = await records.execute();
+      const page = found.slice(0, query.limit);
+      const groups = [...new Set(page.map((r) => r.group_key).filter((g): g is string => g !== null))];
+      const candidates =
+        groups.length === 0
+          ? []
+          : await trx
+              .selectFrom('entity_resolution_candidate as c')
+              .innerJoin('guest as g', 'g.id', 'c.candidate_guest_id')
+              .select([
+                'c.group_key',
+                'c.candidate_guest_id',
+                'c.signals',
+                'c.decision',
+                'c.resolution',
+                'g.name',
+                'g.email',
+                'g.phone',
+              ])
+              .where('c.import_job_id', '=', id)
+              .where('c.run', '=', run)
+              .where('c.group_key', 'in', groups)
+              .orderBy('c.candidate_guest_id')
+              .execute();
+      const items: ExceptionItem[] = page.map((record) => {
+        const causes = record.causes as ExceptionCause[];
+        const cause = query.cause ?? EXCEPTION_CAUSES.find((c) => causes.includes(c))!;
+        const values = record.normalised_json as unknown as RowValues;
+        const facts = record.facts_json as unknown as RecordFacts;
+        const plan = record.plan_json as unknown as { issues?: RowIssue[] };
+        const identity = cause === 'identity_conflict' || cause === 'identity_ambiguous';
+        const own = identity ? candidates.filter((c) => c.group_key === record.group_key) : [];
+        return {
+          recordId: record.id,
+          rowNumber: record.row_number,
+          cause,
+          issues: plan.issues ?? [],
+          group: record.group_key,
+          contact:
+            values.name || values.email || values.phone
+              ? { name: values.name, email: values.email, phone: values.phone }
+              : null,
+          reservation:
+            values.date || values.time || values.partySize !== null
+              ? { date: values.date, time: values.time, partySize: values.partySize, areaOrTable: values.areaOrTable }
+              : null,
+          candidates: own.map((c) => ({
+            guestId: c.candidate_guest_id,
+            name: c.name,
+            email: c.email,
+            phone: c.phone,
+            signals: c.signals as ('email' | 'phone')[],
+            decision: c.decision as ExceptionItem['candidates'][number]['decision'],
+          })),
+          resolution: (own[0]?.resolution as IdentityResolution | null | undefined) ?? null,
+          occurrences:
+            facts.readings.length === 2 ? facts.readings.map((r) => ({ occurrence: r.occurrence!, at: r.at })) : [],
+          occurrence: (record.occurrence as 'first' | 'second' | null) ?? null,
+        };
+      });
+      return { run, items, next: found.length > query.limit ? page[page.length - 1]!.row_number : null };
+    });
+  }
+
+  /**
+   * A person's decisions on the latest dry run (AIMIG-006): which profile a
+   * group belongs to, a new profile, skipping it, or merging two existing
+   * profiles (`guest.merge`; carried out by the commit, never here), and the
+   * occurrence of an ambiguous time. The rows concerned are planned again
+   * with the same planning step as the dry run; nothing outside the import
+   * changes.
+   */
+  async resolve(scope: TenantContext, id: string, body: ResolveImportRequest, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    if (body.decisions.some((d) => d.kind === 'identity' && d.resolution === 'merge')) {
+      const decision = await this.permissions.decide(userId, 'guest.merge', {
+        organisationId: scope.organisationId,
+        locationId,
+      });
+      if (decision === 'out_of_scope') throw ApiError.notFound();
+      if (decision !== 'granted') throw ApiError.forbidden();
+    }
+    const now = this.clock.now();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id, true);
+      checkVersion(row.version, body.version);
+      const run = await this.currentRun(trx, id, row.status);
+      const job = await trx
+        .selectFrom('import_job')
+        .select(['occupancy_choice', 'dietary_lawful_basis', 'counts_json'])
+        .where('id', '=', id)
+        .executeTakeFirstOrThrow();
+      const options = {
+        occupancy: (job.occupancy_choice ?? 'without_table') as OccupancyChoice,
+        dietary: job.dietary_lawful_basis !== null,
+      };
+      const groups = new Map<string, GroupDecision>();
+      const times = new Map<string, 'first' | 'second'>();
+      for (const decision of body.decisions) {
+        if (decision.kind === 'identity') {
+          if (groups.has(decision.group))
+            throw invalid('IMPORT_DUPLICATE_DECISION', 'decisions', 'One decision per group.');
+          groups.set(decision.group, {
+            resolution: decision.resolution,
+            guestId: decision.guestId,
+            mergeGuestId: decision.mergeGuestId,
+          });
+        } else {
+          if (times.has(decision.recordId))
+            throw invalid('IMPORT_DUPLICATE_DECISION', 'decisions', 'One decision per row.');
+          times.set(decision.recordId, decision.occurrence);
+        }
+      }
+
+      for (const [group, decision] of groups) {
+        const candidates = await trx
+          .selectFrom('entity_resolution_candidate')
+          .select(['id', 'candidate_guest_id', 'decision'])
+          .where('import_job_id', '=', id)
+          .where('run', '=', run)
+          .where('group_key', '=', group)
+          .execute();
+        const open = candidates.length > 0 && candidates.every((c) => c.decision !== 'auto_merged');
+        if (!open) throw invalid('IMPORT_UNKNOWN_GROUP', 'decisions', 'This group needs no decision.');
+        const ids = new Set(candidates.map((c) => c.candidate_guest_id));
+        const wantsOne = decision.resolution === 'link' || decision.resolution === 'merge';
+        const valid =
+          (wantsOne ? decision.guestId !== null && ids.has(decision.guestId) : decision.guestId === null) &&
+          (decision.resolution === 'merge'
+            ? decision.mergeGuestId !== null &&
+              ids.has(decision.mergeGuestId) &&
+              decision.mergeGuestId !== decision.guestId
+            : decision.mergeGuestId === null);
+        if (!valid)
+          throw invalid('IMPORT_INVALID_DECISION', 'decisions', 'Choose one of the profiles this row points at.');
+        const chosen = new Set([decision.guestId, decision.mergeGuestId].filter(Boolean));
+        for (const candidate of candidates) {
+          await trx
+            .updateTable('entity_resolution_candidate')
+            .set({
+              decision: chosen.has(candidate.candidate_guest_id) ? 'merged_by_user' : 'rejected',
+              resolution: decision.resolution,
+              decided_by: userId,
+              decided_at: now,
+            })
+            .where('id', '=', candidate.id)
+            .execute();
+        }
+      }
+
+      const recordIds = [...times.keys()];
+      const affected = await trx
+        .selectFrom('import_record')
+        .select([
+          'id',
+          'row_number',
+          'group_key',
+          'normalised_json',
+          'facts_json',
+          'plan_json',
+          'occurrence',
+          'version',
+        ])
+        .where('import_job_id', '=', id)
+        .where('run', '=', run)
+        .where((eb) => {
+          const ors = [];
+          if (groups.size > 0) ors.push(eb('group_key', 'in', [...groups.keys()]));
+          if (recordIds.length > 0) ors.push(eb('id', 'in', recordIds));
+          return eb.or(ors);
+        })
+        .execute();
+      const found = new Set(affected.map((r) => r.id));
+      if (recordIds.some((r) => !found.has(r)))
+        throw invalid('IMPORT_UNKNOWN_ROW', 'decisions', 'No such row in this dry run.');
+      for (const record of affected) {
+        const facts = record.facts_json as unknown as RecordFacts;
+        const occurrence = times.get(record.id) ?? (record.occurrence as 'first' | 'second' | null);
+        if (times.has(record.id) && facts.readings.length !== 2) {
+          throw invalid('IMPORT_INVALID_DECISION', 'decisions', 'This row has one reading of its time.');
+        }
+        const previous = record.plan_json as unknown as {
+          issues?: RowIssue[];
+          entities: { guest: boolean; reservation: boolean };
+          guest: { action: string; guestId: string | null; mergeGuestId: string | null };
+        };
+        const decision =
+          (record.group_key ? groups.get(record.group_key) : undefined) ??
+          (await this.storedDecision(trx, id, run, record.group_key, previous.guest));
+        const values = record.normalised_json as unknown as RowValues;
+        const planned = planRow(
+          {
+            rowNumber: record.row_number,
+            values,
+            issues: previous.issues ?? [],
+            hasGuest: previous.entities.guest,
+            hasReservation: previous.entities.reservation,
+            group: record.group_key,
+            facts,
+            decision,
+            occurrence,
+          },
+          options,
+        );
+        await trx
+          .updateTable('import_record')
+          .set({
+            occurrence,
+            guest_action: planned.guestAction,
+            reservation_action: planned.reservationAction,
+            causes: planned.causes,
+            plan_json: JSON.stringify({ ...planned.plan, issues: previous.issues ?? [], entities: previous.entities }),
+            updated_at: now,
+            version: record.version + 1,
+          })
+          .where('id', '=', record.id)
+          .execute();
+      }
+
+      const preview = await computePreview(trx, id, run, job.counts_json as unknown as ImportPreview);
+      await trx
+        .updateTable('import_job')
+        .set({ counts_json: JSON.stringify(preview), updated_at: now, version: row.version + 1 })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.resolved',
+          entityType: 'import_job',
+          entityId: id,
+          after: {
+            run,
+            identity: groups.size,
+            merges: [...groups.values()].filter((d) => d.resolution === 'merge').length,
+            times: times.size,
+            pending: preview.pending,
+          },
+        },
+        now,
+      );
+      return this.detail(trx, await this.row(trx, scope, id));
+    });
+  }
+
+  /** The latest dry run, while its preview is current. */
+  private async currentRun(trx: Transaction<DB>, id: string, status: string): Promise<number> {
+    if (status === 'validating') throw ApiError.conflict('IMPORT_BUSY', 'The dry run is running.');
+    if (status !== 'validated') throw ApiError.conflict('IMPORT_NO_DRY_RUN', 'Run the dry run first.');
+    const job = await trx.selectFrom('import_job').select('dry_run').where('id', '=', id).executeTakeFirstOrThrow();
+    return job.dry_run;
+  }
+
+  /** A group's decision taken earlier, from its candidates and the row's plan. */
+  private async storedDecision(
+    trx: Transaction<DB>,
+    id: string,
+    run: number,
+    group: string | null,
+    guest: { guestId: string | null; mergeGuestId: string | null },
+  ): Promise<GroupDecision | null> {
+    if (!group) return null;
+    const candidate = await trx
+      .selectFrom('entity_resolution_candidate')
+      .select('resolution')
+      .where('import_job_id', '=', id)
+      .where('run', '=', run)
+      .where('group_key', '=', group)
+      .limit(1)
+      .executeTakeFirst();
+    if (!candidate?.resolution) return null;
+    return {
+      resolution: candidate.resolution as IdentityResolution,
+      guestId: guest.guestId,
+      mergeGuestId: guest.mergeGuestId,
+    };
+  }
+
   // ---------------------------------------------------------------- reading
 
   private rows(trx: Transaction<DB>, scope: TenantContext) {
@@ -357,6 +756,8 @@ export class ImportService extends ScopedRepository {
         'j.ai_rejection',
         'j.mapping_version',
         'j.analyzed_at',
+        'j.dry_run',
+        'j.counts_json',
         'j.created_at',
         'j.version',
         's.size_bytes',
@@ -426,7 +827,8 @@ export class ImportService extends ScopedRepository {
         missing: missingFields(entries.flatMap((entry) => (entry.targetField ? [entry.targetField] : []))),
       };
     }
-    return { ...summary, schema, mapping };
+    const preview = row.dry_run > 0 && row.counts_json ? (row.counts_json as unknown as ImportPreview) : null;
+    return { ...summary, schema, mapping, preview };
   }
 
   private storeOrOff(): ObjectStore {
@@ -441,6 +843,9 @@ export class ImportService extends ScopedRepository {
     return this.store;
   }
 }
+
+/** States in which the mapping can be saved: after analysis, and again after a dry run (to correct it). */
+const MAPPABLE = new Set(['analyzed', 'mapped', 'validated']);
 
 type JobRow = Awaited<ReturnType<ReturnType<ImportService['rows']>['executeTakeFirstOrThrow']>>;
 

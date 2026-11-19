@@ -1,0 +1,745 @@
+import {
+  type ImportPreview,
+  type ImportSourceType,
+  type JobScope,
+  type OccupancyChoice,
+  type RESERVATION_STATUSES,
+  type TargetField,
+  type ValueMapping,
+} from '@guestit/contracts';
+import type { Logger } from '@guestit/observability/node';
+import { sql, type Transaction } from 'kysely';
+import type { Database } from '../database/database.ts';
+import type { DB } from '../database/db.generated.ts';
+import { withTenantContext } from '../database/tenant-context.ts';
+import type { ObjectStore } from '../files/object-store.ts';
+import { matchGuests, type MatchOutcome } from '../guests/matching.ts';
+import {
+  currentBusinessDate,
+  loadExceptions,
+  loadServices,
+  loadSettings,
+  toDateException,
+  toStaySettings,
+  toWeekService,
+} from '../services/service-records.ts';
+import { serviceAt, stayFor } from '../services/service-rules.ts';
+import { addDays, resolveLocal } from '../time/time.ts';
+import { auditImport } from './analyze.ts';
+import { ImportFileError } from './errors.ts';
+import {
+  type CandidateProfile,
+  type GroupFacts,
+  planRow,
+  type Reading,
+  type RecordFacts,
+  type RowPlan,
+} from './plan.ts';
+import { groupRows, type MappedColumn, type ParsedRow, parseRows } from './rows.ts';
+import { readSource } from './source.ts';
+
+/**
+ * The dry run of one import job (block B24; worker job `import.dry-run`;
+ * AIMIG-005..009, IMPORT-003..005): read the stored file with the mapping in
+ * force, validate every row, group the rows of one guest, match each group
+ * with the guest matching of block B08, read the time in the location's zone,
+ * match the table, look for clashes, plan every row and store the plans as
+ * import records of the next run, with the resolution candidates and the
+ * preview figures.
+ *
+ * It reads guests, services, tables and occupancy and writes ONLY
+ * import_record, entity_resolution_candidate, import_job and one audit event —
+ * never a domain row (acceptance 3). Never logs a value from the file.
+ */
+
+export interface ImportDryRunDeps {
+  db: Database;
+  store: ObjectStore | null;
+  logger: Logger;
+  now: () => Date;
+  /** GUEST_SHARED_PHONE_THRESHOLD (DR-26). */
+  sharedPhoneThreshold: number;
+}
+
+export type ImportDryRunOutcome = 'validated' | 'failed' | 'skipped';
+
+const INSERT_CHUNK = 500;
+const UNMAPPED_LIMIT = 50;
+/** Arrivals that hold a table (cancelled and no-show reservations do not). */
+const HOLDS_TABLE = new Set(['confirmed', 'request']);
+
+interface JobRow {
+  id: string;
+  location_id: string;
+  status: string;
+  version: number;
+  mapping_version: number;
+  dry_run: number;
+  occupancy_choice: string | null;
+  dietary_lawful_basis: string | null;
+  file_ref: string;
+  source_type: string;
+  country: string;
+  timezone: string;
+}
+
+export async function dryRunImport(
+  deps: ImportDryRunDeps,
+  scope: JobScope,
+  importJobId: string,
+): Promise<ImportDryRunOutcome> {
+  const { db, logger } = deps;
+  const fields = { importJobId, organisationId: scope.organisationId };
+  const job: JobRow | undefined = await withTenantContext(db, scope, (trx) =>
+    trx
+      .selectFrom('import_job as j')
+      .innerJoin('import_source as s', 's.import_job_id', 'j.id')
+      .innerJoin('organisation as o', 'o.id', 'j.organisation_id')
+      .innerJoin('location as l', 'l.id', 'j.location_id')
+      .select([
+        'j.id',
+        'j.location_id',
+        'j.status',
+        'j.version',
+        'j.mapping_version',
+        'j.dry_run',
+        'j.occupancy_choice',
+        'j.dietary_lawful_basis',
+        's.file_ref',
+        's.source_type',
+        'o.country',
+        'l.timezone',
+      ])
+      .where('j.id', '=', importJobId)
+      .executeTakeFirst(),
+  );
+  if (!job || job.status !== 'validating') {
+    logger.info('import dry run skipped: the job is not waiting for one', { ...fields, status: job?.status ?? null });
+    return 'skipped';
+  }
+  if (!deps.store) throw new Error('the import dry run needs object storage (OBJECT_STORAGE_*)');
+  const bytes = await deps.store.get('quarantine', job.file_ref);
+  if (!bytes) return fail(deps, scope, job);
+  let document;
+  try {
+    document = readSource(bytes, job.source_type as ImportSourceType);
+  } catch (error) {
+    if (error instanceof ImportFileError) return fail(deps, scope, job);
+    throw error;
+  }
+
+  const located = { ...scope, locationId: job.location_id };
+  const now = deps.now();
+  const run = job.dry_run + 1;
+  const options = {
+    occupancy: (job.occupancy_choice ?? 'without_table') as OccupancyChoice,
+    dietary: job.dietary_lawful_basis !== null,
+  };
+
+  const prepared = await withTenantContext(db, located, async (trx) => {
+    const mapping = await trx
+      .selectFrom('import_mapping')
+      .select(['source_column', 'target_field', 'value_mappings_json', 'origin'])
+      .where('import_job_id', '=', job.id)
+      .where('mapping_version', '=', job.mapping_version)
+      .orderBy('position')
+      .execute();
+    const columns: MappedColumn[] = mapping
+      .filter((m) => m.target_field !== null)
+      .map((m) => ({ sourceColumn: m.source_column, targetField: m.target_field as TargetField }));
+    const valueMappings = mapping.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
+    const rows = parseRows(document, columns, valueMappings, job.country);
+    const readings = await readTimes(trx, job, rows, now);
+    const groups = groupRows(rows, deps.sharedPhoneThreshold);
+    const groupFacts = await matchGroups(trx, scope.organisationId, rows, groups, deps.sharedPhoneThreshold);
+    const dietaryMapped = columns.some((c) => c.targetField === 'guest.dietary');
+    const automatic = mapping.length === 0 ? 0 : mapping.filter((m) => m.origin === 'ai').length / mapping.length;
+    return { rows, readings, groups, groupFacts, dietaryMapped, automatic };
+  });
+
+  const { rows, readings, groups, groupFacts } = prepared;
+  const firstByExternalId = new Map<string, number>();
+  const records = rows.map((row, i) => {
+    let duplicateOf: number | null = null;
+    if (row.issues.length === 0 && row.values.externalId) {
+      const first = firstByExternalId.get(row.values.externalId);
+      if (first === undefined) firstByExternalId.set(row.values.externalId, row.rowNumber);
+      else duplicateOf = first;
+    }
+    const group = groups[i] ?? null;
+    const facts: RecordFacts = {
+      group: group ? groupFacts.get(group)! : null,
+      readings: readings[i]!.readings,
+      tableNamed: row.values.areaOrTable !== null,
+      tableId: readings[i]!.tableId,
+      zoneId: readings[i]!.zoneId,
+      duplicateOf,
+    };
+    const plan = planRow({ ...row, group, facts, decision: null, occurrence: null }, options);
+    return { row, group, facts, plan };
+  });
+
+  const staticPreview = {
+    run,
+    ranAt: now.toISOString(),
+    occupancy: options.occupancy,
+    mappedAutomatically: Math.round(prepared.automatic * 1000) / 1000,
+    statusConversions: statusConversions(rows),
+    unmappedValues: unmappedValues(rows),
+    dietaryIncluded: options.dietary && prepared.dietaryMapped,
+  };
+
+  const stored = await withTenantContext(db, located, async (trx) => {
+    const current = await trx
+      .selectFrom('import_job')
+      .select(['version', 'status'])
+      .where('id', '=', job.id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!current || current.status !== 'validating' || current.version !== job.version) return null;
+    const ids = await insertRecords(trx, located, job.id, run, records, now);
+    await insertCandidates(trx, located, job.id, run, records, ids, now);
+    const preview = await computePreview(trx, job.id, run, await staticOf(trx, job.id, staticPreview));
+    await trx
+      .updateTable('import_job')
+      .set({
+        status: 'validated',
+        dry_run: run,
+        dry_run_at: now,
+        counts_json: JSON.stringify(preview),
+        updated_at: now,
+        version: job.version + 1,
+      })
+      .where('id', '=', job.id)
+      .execute();
+    await auditImport(
+      trx,
+      scope,
+      job,
+      'import.dry_run',
+      {
+        run,
+        records: preview.records,
+        pending: preview.pending,
+        invalid: preview.invalid,
+        guestsNew: preview.guests.new,
+        reservationsImportable: preview.reservations.importable,
+        dietaryIncluded: preview.dietary.included,
+      },
+      now,
+    );
+    return preview;
+  });
+  if (!stored) {
+    logger.info('import dry run discarded: the job changed meanwhile', fields);
+    return 'skipped';
+  }
+  logger.info('import dry run finished', { ...fields, run, records: stored.records, pending: stored.pending });
+  return 'validated';
+}
+
+/** The dry run's own figures, which later decisions do not change. */
+export interface StaticPreview {
+  run: number;
+  ranAt: string;
+  occupancy: OccupancyChoice;
+  dietary: ImportPreview['dietary'];
+  mappedAutomatically: number;
+  statusConversions: ImportPreview['statusConversions'];
+  unmappedValues: ImportPreview['unmappedValues'];
+}
+
+async function staticOf(
+  trx: Transaction<DB>,
+  jobId: string,
+  input: {
+    run: number;
+    ranAt: string;
+    occupancy: OccupancyChoice;
+    mappedAutomatically: number;
+    statusConversions: ImportPreview['statusConversions'];
+    unmappedValues: ImportPreview['unmappedValues'];
+    dietaryIncluded: boolean;
+  },
+): Promise<StaticPreview> {
+  const permission = await trx
+    .selectFrom('import_job')
+    .select(['dietary_lawful_basis', 'dietary_note', 'dietary_granted_by', 'dietary_granted_at'])
+    .where('id', '=', jobId)
+    .executeTakeFirstOrThrow();
+  return {
+    run: input.run,
+    ranAt: input.ranAt,
+    occupancy: input.occupancy,
+    mappedAutomatically: input.mappedAutomatically,
+    statusConversions: input.statusConversions,
+    unmappedValues: input.unmappedValues,
+    dietary: {
+      included: input.dietaryIncluded,
+      lawfulBasis: (permission.dietary_lawful_basis as 'consent' | 'other' | null) ?? null,
+      note: permission.dietary_note,
+      grantedBy: permission.dietary_granted_by,
+      grantedAt: permission.dietary_granted_at ? new Date(permission.dietary_granted_at).toISOString() : null,
+    },
+  };
+}
+
+/**
+ * The preview: the dry run's own figures plus counts over the stored plans of
+ * the run — one source, so the figures always match what the commit will do.
+ */
+export async function computePreview(
+  trx: Transaction<DB>,
+  jobId: string,
+  run: number,
+  fixed: StaticPreview,
+): Promise<ImportPreview> {
+  const counts = await sql<Record<string, string | number>>`
+    SELECT
+      count(*) AS records,
+      count(DISTINCT group_key) FILTER (WHERE guest_action = 'new') AS guests_new,
+      count(DISTINCT plan_json->'guest'->>'guestId') FILTER (WHERE guest_action IN ('existing', 'update')) AS guests_existing,
+      count(DISTINCT plan_json->'guest'->>'guestId') FILTER (WHERE guest_action = 'update') AS guests_updated,
+      count(DISTINCT group_key) FILTER (WHERE guest_action = 'merge') AS guests_merged,
+      count(*) FILTER (WHERE guest_action = 'contact_only') AS contact_only,
+      count(*) FILTER (WHERE group_key IS NOT NULL AND group_key <> 'g' || row_number
+                         AND guest_action NOT IN ('skip', 'pending')) AS possible_duplicates,
+      count(*) FILTER (WHERE reservation_action IN ('create', 'create_without_table')) AS importable,
+      count(*) FILTER (WHERE reservation_action = 'create_without_table') AS without_table,
+      count(*) FILTER (WHERE reservation_action IN ('create', 'create_without_table')
+                         AND (plan_json->'reservation'->>'history')::boolean) AS history,
+      count(*) FILTER (WHERE reservation_action = 'duplicate') AS duplicate,
+      count(*) FILTER (WHERE reservation_action = 'skip') AS skipped,
+      count(*) FILTER (WHERE guest_action = 'pending' OR reservation_action = 'pending') AS pending,
+      count(*) FILTER (WHERE 'invalid' = ANY (causes)) AS invalid
+    FROM import_record
+    WHERE import_job_id = ${jobId} AND run = ${run}
+  `.execute(trx);
+  const causes = await sql<{ cause: string; count: string }>`
+    SELECT cause, count(*) AS count
+    FROM import_record, unnest(causes) AS cause
+    WHERE import_job_id = ${jobId} AND run = ${run}
+    GROUP BY cause
+  `.execute(trx);
+  const c = counts.rows[0]!;
+  const n = (key: string) => Number(c[key] ?? 0);
+  const order = [
+    'identity_conflict',
+    'identity_ambiguous',
+    'ambiguous_time',
+    'invalid',
+    'duplicate',
+    'occupancy_clash',
+    'table_not_found',
+    'service_time_conflict',
+    'dietary_skipped',
+  ];
+  return {
+    ...fixed,
+    records: n('records'),
+    guests: {
+      new: n('guests_new'),
+      existing: n('guests_existing'),
+      updated: n('guests_updated'),
+      merged: n('guests_merged'),
+      contactOnly: n('contact_only'),
+      possibleDuplicates: n('possible_duplicates'),
+    },
+    reservations: {
+      importable: n('importable'),
+      withoutTable: n('without_table'),
+      history: n('history'),
+      duplicate: n('duplicate'),
+      skipped: n('skipped'),
+    },
+    pending: n('pending'),
+    invalid: n('invalid'),
+    causes: causes.rows
+      .map((row) => ({ cause: row.cause as ImportPreview['causes'][number]['cause'], count: Number(row.count) }))
+      .sort((a, b) => order.indexOf(a.cause) - order.indexOf(b.cause)),
+    ready: n('pending') === 0,
+  };
+}
+
+interface TimeFacts {
+  readings: Reading[];
+  tableId: string | null;
+  zoneId: string | null;
+}
+
+/**
+ * The time of each reservation row in the location's zone (ADR 0016): a time
+ * that does not exist makes the row invalid; one that occurs twice gives two
+ * readings for a person to choose from. Also the table or zone the source
+ * names and whether that table is free.
+ */
+async function readTimes(trx: Transaction<DB>, job: JobRow, rows: ParsedRow[], now: Date): Promise<TimeFacts[]> {
+  const result: TimeFacts[] = rows.map(() => ({ readings: [], tableId: null, zoneId: null }));
+  if (!rows.some((row) => row.hasReservation)) return result;
+  const dates = rows
+    .map((row) => row.values.date)
+    .filter((d): d is string => d !== null)
+    .sort();
+  const [services, exceptions, settings, tables, zones, today] = await Promise.all([
+    loadServices(trx, job.location_id, { includeArchived: true }),
+    dates.length > 0
+      ? loadExceptions(trx, job.location_id, {
+          from: addDays(dates[0]!, -1),
+          to: addDays(dates[dates.length - 1]!, 1),
+          includeArchived: false,
+        })
+      : Promise.resolve([]),
+    loadSettings(trx, job.location_id),
+    trx
+      .selectFrom('floor_table')
+      .select(['id', 'label', 'zone_id', 'seats', 'min_party'])
+      .where('location_id', '=', job.location_id)
+      .where('archived_at', 'is', null)
+      .execute(),
+    trx
+      .selectFrom('zone')
+      .select(['id', 'name'])
+      .where('location_id', '=', job.location_id)
+      .where('archived_at', 'is', null)
+      .execute(),
+    currentBusinessDate(trx, job.location_id, job.timezone, now),
+  ]);
+  const week = services.map(toWeekService);
+  const dated = exceptions.map(toDateException);
+  const stay = toStaySettings(settings);
+  const tableByName = new Map(tables.map((t) => [t.label.trim().toLowerCase(), t]));
+  const zoneByName = new Map(zones.map((z) => [z.name.trim().toLowerCase(), z.id]));
+
+  for (const [i, row] of rows.entries()) {
+    const v = row.values;
+    if (!row.hasReservation || row.issues.length > 0 || !v.date || !v.time || v.partySize === null) continue;
+    const resolution = resolveLocal(v.date, v.time, job.timezone);
+    if (resolution.kind === 'nonexistent') {
+      row.issues.push({ field: 'reservation.time', code: 'nonexistent_time' });
+      continue;
+    }
+    const instants =
+      resolution.kind === 'ok'
+        ? [{ occurrence: null, instant: resolution.instant }]
+        : resolution.options.map((o) => ({ occurrence: o.occurrence, instant: o.instant }));
+    const service = serviceAt(v.date, v.time, week, dated);
+    const businessDate = service?.businessDate ?? v.date;
+    const history = businessDate < today;
+    const minutes = v.durationMin ?? stayFor(stay, v.partySize, v.date, v.time);
+    result[i]!.readings = instants.map(({ occurrence, instant }) => ({
+      occurrence,
+      at: instant.toISOString(),
+      endsAt: new Date(instant.getTime() + minutes * 60_000).toISOString(),
+      businessDate,
+      history,
+      serviceConflict: !history && service === null,
+      clash: false,
+    }));
+    if (v.areaOrTable) {
+      const key = v.areaOrTable.trim().toLowerCase();
+      const table = tableByName.get(key);
+      if (table) {
+        result[i]!.tableId = table.id;
+        result[i]!.zoneId = table.zone_id;
+      } else {
+        result[i]!.zoneId = zoneByName.get(key) ?? null;
+      }
+    }
+  }
+  await markClashes(trx, job.location_id, rows, result, tables, settings.turnMinutes);
+  return result;
+}
+
+/**
+ * A future arrival on a named table clashes when the table does not fit the
+ * party, is blocked, is occupied by an existing reservation, or is taken by
+ * an earlier row of the same file (the table is held for the stay plus the
+ * turn time).
+ */
+async function markClashes(
+  trx: Transaction<DB>,
+  locationId: string,
+  rows: ParsedRow[],
+  facts: TimeFacts[],
+  tables: { id: string; seats: number; min_party: number }[],
+  turnMinutes: number,
+): Promise<void> {
+  // A repeated external id is a duplicate: never imported, so it neither tests nor holds a table.
+  const seen = new Set<string>();
+  const duplicate = rows.map((row) => {
+    const id = row.issues.length === 0 ? row.values.externalId : null;
+    if (!id) return false;
+    if (seen.has(id)) return true;
+    seen.add(id);
+    return false;
+  });
+  const wanted = rows
+    .map((row, i) => ({ row, fact: facts[i]!, i }))
+    .filter(
+      ({ row, fact, i }) =>
+        !duplicate[i] &&
+        fact.tableId !== null &&
+        fact.readings.some((r) => !r.history) &&
+        HOLDS_TABLE.has(row.values.status ?? 'confirmed'),
+    );
+  if (wanted.length === 0) return;
+  const tableIds = [...new Set(wanted.map((w) => w.fact.tableId!))];
+  const all = wanted.flatMap((w) => w.fact.readings);
+  const from = all.reduce((min, r) => (r.at < min ? r.at : min), all[0]!.at);
+  const until = new Date(
+    new Date(all.reduce((max, r) => (r.endsAt > max ? r.endsAt : max), all[0]!.endsAt)).getTime() +
+      turnMinutes * 60_000,
+  ).toISOString();
+  const taken = await sql<{ table_id: string; lower: Date; upper: Date }>`
+    SELECT table_id, lower(occupied) AS lower, upper(occupied) AS upper
+    FROM table_occupancy
+    WHERE location_id = ${locationId}
+      AND table_id = ANY (${tableIds}::uuid[])
+      AND occupied && tstzrange(${from}::timestamptz, ${until}::timestamptz, '[)')
+    UNION ALL
+    SELECT table_id, starts_at, ends_at
+    FROM table_block
+    WHERE location_id = ${locationId}
+      AND table_id = ANY (${tableIds}::uuid[])
+      AND starts_at < ${until}::timestamptz AND ends_at > ${from}::timestamptz
+  `.execute(trx);
+  const busy = new Map<string, { from: number; until: number }[]>();
+  for (const t of taken.rows) {
+    const list = busy.get(t.table_id) ?? [];
+    list.push({ from: new Date(t.lower).getTime(), until: new Date(t.upper).getTime() });
+    busy.set(t.table_id, list);
+  }
+  const size = new Map(tables.map((t) => [t.id, t]));
+  for (const { row, fact } of wanted) {
+    const table = size.get(fact.tableId!)!;
+    const party = row.values.partySize ?? 0;
+    const fits = party >= table.min_party && party <= table.seats;
+    const list = busy.get(fact.tableId!) ?? [];
+    for (const reading of fact.readings) {
+      if (reading.history) continue;
+      const start = new Date(reading.at).getTime();
+      const end = new Date(reading.endsAt).getTime() + turnMinutes * 60_000;
+      reading.clash = !fits || list.some((b) => b.from < end && b.until > start);
+      // A row with one reading holds the table for the rows after it.
+      if (!reading.clash && fact.readings.length === 1 && row.issues.length === 0) {
+        list.push({ from: start, until: end });
+        busy.set(fact.tableId!, list);
+      }
+    }
+  }
+}
+
+/** Each group's match against the organisation's live profiles (block B08 rules). */
+async function matchGroups(
+  trx: Transaction<DB>,
+  organisationId: string,
+  rows: ParsedRow[],
+  groups: (string | null)[],
+  threshold: number,
+): Promise<Map<string, GroupFacts>> {
+  const keys = new Map<string, { email: string | null; phone: string | null }>();
+  rows.forEach((row, i) => {
+    const group = groups[i];
+    if (!group) return;
+    const k = keys.get(group) ?? { email: null, phone: null };
+    k.email ??= row.values.email;
+    k.phone ??= row.values.phone;
+    keys.set(group, k);
+  });
+  const list = [...keys];
+  const outcomes: MatchOutcome[] = await matchGuests(
+    trx,
+    organisationId,
+    list.map(([, k]) => k),
+    threshold,
+  );
+  const ids = new Set<string>();
+  for (const outcome of outcomes) {
+    if (outcome.kind === 'match') ids.add(outcome.guestId);
+    if (outcome.kind === 'conflict' || outcome.kind === 'ambiguous') outcome.candidateIds.forEach((id) => ids.add(id));
+  }
+  const profiles = new Map<string, Omit<CandidateProfile, 'signals'>>();
+  const keysOf = new Map<string, { email: string | null; phone: string | null }>();
+  const idList = [...ids];
+  for (let i = 0; i < idList.length; i += 1000) {
+    const found = await trx
+      .selectFrom('guest')
+      .select(['id', 'email', 'email_key', 'phone', 'language', 'notes', 'tags'])
+      .where('organisation_id', '=', organisationId)
+      .where('id', 'in', idList.slice(i, i + 1000))
+      .execute();
+    for (const g of found) {
+      keysOf.set(g.id, { email: g.email_key, phone: g.phone });
+      profiles.set(g.id, {
+        guestId: g.id,
+        hasEmail: g.email !== null,
+        hasPhone: g.phone !== null,
+        hasLanguage: g.language !== null,
+        hasNotes: g.notes !== null && g.notes !== '',
+        tags: g.tags,
+      });
+    }
+  }
+  // Which of the group's keys each profile shares — the signals, never the values.
+  const candidate = (id: string, k: { email: string | null; phone: string | null }): CandidateProfile => {
+    const own = keysOf.get(id);
+    const signals: ('email' | 'phone')[] = [];
+    if (k.email && own?.email === k.email) signals.push('email');
+    if (k.phone && own?.phone === k.phone) signals.push('phone');
+    return { ...profiles.get(id)!, signals };
+  };
+  const result = new Map<string, GroupFacts>();
+  list.forEach(([group, k], i) => {
+    const outcome = outcomes[i]!;
+    if (outcome.kind === 'none') {
+      result.set(group, { outcome: 'new', guestId: null, signals: [], candidates: [] });
+    } else if (outcome.kind === 'match') {
+      result.set(group, {
+        outcome: 'match',
+        guestId: outcome.guestId,
+        signals: outcome.signals,
+        candidates: [candidate(outcome.guestId, k)],
+      });
+    } else {
+      result.set(group, {
+        outcome: outcome.kind,
+        guestId: null,
+        signals: [],
+        candidates: outcome.candidateIds.map((id) => candidate(id, k)),
+      });
+    }
+  });
+  return result;
+}
+
+interface PlannedRecord {
+  row: ParsedRow;
+  group: string | null;
+  facts: RecordFacts;
+  plan: RowPlan;
+}
+
+async function insertRecords(
+  trx: Transaction<DB>,
+  scope: { organisationId: string; locationId: string },
+  jobId: string,
+  run: number,
+  records: PlannedRecord[],
+  now: Date,
+): Promise<Map<number, string>> {
+  const ids = new Map<number, string>();
+  for (let i = 0; i < records.length; i += INSERT_CHUNK) {
+    const inserted = await trx
+      .insertInto('import_record')
+      .values(
+        records.slice(i, i + INSERT_CHUNK).map(({ row, group, facts, plan }) => ({
+          organisation_id: scope.organisationId,
+          location_id: scope.locationId,
+          import_job_id: jobId,
+          run,
+          row_number: row.rowNumber,
+          normalised_json: JSON.stringify(row.values),
+          facts_json: JSON.stringify(facts),
+          group_key: group,
+          issues: row.issues.map((issue) => issue.code),
+          causes: plan.causes,
+          guest_action: plan.guestAction,
+          reservation_action: plan.reservationAction,
+          plan_json: JSON.stringify({
+            ...plan.plan,
+            issues: row.issues,
+            entities: { guest: row.hasGuest, reservation: row.hasReservation },
+          }),
+          created_at: now,
+          updated_at: now,
+        })),
+      )
+      .returning(['id', 'row_number'])
+      .execute();
+    for (const r of inserted) ids.set(r.row_number, r.id);
+  }
+  return ids;
+}
+
+async function insertCandidates(
+  trx: Transaction<DB>,
+  scope: { organisationId: string; locationId: string },
+  jobId: string,
+  run: number,
+  records: PlannedRecord[],
+  ids: Map<number, string>,
+  now: Date,
+): Promise<void> {
+  const seen = new Set<string>();
+  const values = [];
+  for (const { row, group, facts } of records) {
+    if (!group || seen.has(group) || !facts.group || facts.group.outcome === 'new') continue;
+    seen.add(group);
+    const g = facts.group;
+    for (const candidate of g.candidates) {
+      const auto = g.outcome === 'match';
+      values.push({
+        organisation_id: scope.organisationId,
+        location_id: scope.locationId,
+        import_job_id: jobId,
+        run,
+        group_key: group,
+        import_record_id: ids.get(row.rowNumber)!,
+        candidate_guest_id: candidate.guestId,
+        signals: candidate.signals,
+        score: auto ? (g.signals.includes('email') ? 1 : 0.95) : 0.5,
+        level: auto ? 'high' : 'medium',
+        decision: auto ? 'auto_merged' : 'pending',
+        created_at: now,
+      });
+    }
+  }
+  for (let i = 0; i < values.length; i += INSERT_CHUNK) {
+    await trx
+      .insertInto('entity_resolution_candidate')
+      .values(values.slice(i, i + INSERT_CHUNK))
+      .execute();
+  }
+}
+
+function statusConversions(rows: ParsedRow[]): ImportPreview['statusConversions'] {
+  const counts = new Map<string, { from: string; to: (typeof RESERVATION_STATUSES)[number]; count: number }>();
+  for (const row of rows) {
+    if (!row.statusFrom || !row.values.status) continue;
+    const key = `${row.statusFrom.toLowerCase()}\u0000${row.values.status}`;
+    const entry = counts.get(key) ?? { from: row.statusFrom, to: row.values.status, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count);
+}
+
+function unmappedValues(rows: ParsedRow[]): ImportPreview['unmappedValues'] {
+  const counts = new Map<string, ImportPreview['unmappedValues'][number]>();
+  for (const row of rows) {
+    for (const u of row.unmapped) {
+      const key = `${u.field}\u0000${u.value.toLowerCase()}`;
+      const entry = counts.get(key) ?? { field: u.field, value: u.value, count: 0 };
+      entry.count += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, UNMAPPED_LIMIT);
+}
+
+async function fail(deps: ImportDryRunDeps, scope: JobScope, job: JobRow): Promise<ImportDryRunOutcome> {
+  const now = deps.now();
+  await withTenantContext(deps.db, scope, async (trx) => {
+    const updated = await trx
+      .updateTable('import_job')
+      .set({ status: 'failed', failure: 'file_missing', updated_at: now, version: job.version + 1 })
+      .where('id', '=', job.id)
+      .where('version', '=', job.version)
+      .executeTakeFirst();
+    if (Number(updated.numUpdatedRows) === 1) {
+      await auditImport(trx, scope, job, 'import.dry_run_failed', { failure: 'file_missing' }, now);
+    }
+  });
+  deps.logger.info('import dry run failed: the stored file is missing or unreadable', { importJobId: job.id });
+  return 'failed';
+}

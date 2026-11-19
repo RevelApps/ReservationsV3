@@ -1663,6 +1663,8 @@
         "analyzing": "Being analysed",
         "analyzed": "Review the mapping",
         "mapped": "Mapped",
+        "validating": "Being checked",
+        "validated": "Dry run ready",
         "failed": "Unreadable"
       },
       "found": "{{count}} rows and {{columns}} columns found ({{type}})",

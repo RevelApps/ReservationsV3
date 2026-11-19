@@ -249,6 +249,25 @@ export interface EmailOutbox {
   user_id: string | null;
 }
 
+export interface EntityResolutionCandidate {
+  candidate_guest_id: string;
+  created_at: Timestamp;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  decision: string;
+  group_key: string;
+  id: Generated<string>;
+  import_job_id: string;
+  import_record_id: string;
+  level: string;
+  location_id: string;
+  organisation_id: string;
+  resolution: string | null;
+  run: number;
+  score: Numeric;
+  signals: string[];
+}
+
 export interface ExternalProduct {
   active: boolean;
   created_at: Generated<Timestamp>;
@@ -441,14 +460,22 @@ export interface ImportJob {
   ai_provider: string | null;
   ai_rejection: string | null;
   analyzed_at: Timestamp | null;
+  counts_json: Json | null;
   created_at: Timestamp;
   created_by: string | null;
+  dietary_granted_at: Timestamp | null;
+  dietary_granted_by: string | null;
+  dietary_lawful_basis: string | null;
+  dietary_note: string | null;
+  dry_run: Generated<number>;
+  dry_run_at: Timestamp | null;
   failure: string | null;
   filename: string | null;
   id: Generated<string>;
   location_id: string;
   mapping_version: Generated<number>;
   model_version: string | null;
+  occupancy_choice: string | null;
   organisation_id: string;
   source_type: string;
   status: Generated<string>;
@@ -476,6 +503,30 @@ export interface ImportMapping {
   source_column: string;
   target_field: string | null;
   value_mappings_json: Generated<Json>;
+}
+
+export interface ImportRecord {
+  causes: Generated<string[]>;
+  created_at: Timestamp;
+  entity_id: string | null;
+  entity_type: string | null;
+  facts_json: Json;
+  group_key: string | null;
+  guest_action: string;
+  id: Generated<string>;
+  import_job_id: string;
+  issues: Generated<string[]>;
+  location_id: string;
+  normalised_json: Json;
+  occurrence: string | null;
+  organisation_id: string;
+  plan_json: Json;
+  reservation_action: string;
+  result: string | null;
+  row_number: number;
+  run: number;
+  updated_at: Timestamp;
+  version: Generated<number>;
 }
 
 export interface ImportSource {
@@ -1523,6 +1574,7 @@ export interface DB {
   consent_event: ConsentEvent;
   delivery_event: DeliveryEvent;
   email_outbox: EmailOutbox;
+  entity_resolution_candidate: EntityResolutionCandidate;
   external_product: ExternalProduct;
   external_restaurant_link: ExternalRestaurantLink;
   external_sync_run: ExternalSyncRun;
@@ -1534,6 +1586,7 @@ export interface DB {
   idempotency_record: IdempotencyRecord;
   import_job: ImportJob;
   import_mapping: ImportMapping;
+  import_record: ImportRecord;
   import_source: ImportSource;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
