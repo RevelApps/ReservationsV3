@@ -3,3 +3,4 @@
 export * from './redaction.ts';
 export * from './correlation.ts';
 export * from './error-reporter.ts';
+export * from './alert-rules.ts';

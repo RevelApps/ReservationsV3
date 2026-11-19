@@ -11,6 +11,7 @@ import { grant, idempotency, signIn } from '../support/authz';
 import { FakeClock, onboardingCommand, services, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { APP_BASE_URL, eventually, linkToken, startTestWorker } from '../support/test-worker';
+import { alertSignal, probeSql } from '../support/alerts';
 
 // Block B07: transactional enqueue, the job runtime and email delivery from
 // the outbox (registers DR-40, DR-48), against a real database with the
@@ -239,6 +240,9 @@ describe('retries and the dead-letter queue', () => {
         (line) => line.includes('"job failed"') && line.includes('job.email.deliver'),
       );
       expect(attempts.length).toBeGreaterThanOrEqual(3);
+      // Block B26 (DR-109): the dead-letter alert fires; each failed attempt is the job-failures signal.
+      expect(alertSignal('job-dead-lettered', worker.logs).fires).toBe(true);
+      expect(alertSignal('job-failures', worker.logs).matching).toBeGreaterThanOrEqual(3);
       expect(await outboxRow(id)).toMatchObject({ sent_at: null, discarded_at: null });
     } finally {
       const { JOBS } = await import('@guestit/backend');
@@ -247,6 +251,25 @@ describe('retries and the dead-letter queue', () => {
         retryDelay: JOBS.emailDeliver.retry.retryDelay,
         retryBackoff: true,
       });
+    }
+  });
+});
+
+describe('the stuck-jobs alert (block B26; register DR-109)', () => {
+  it('a job waiting more than 15 minutes past its start time is counted by the probe', async () => {
+    const queue = 'b26.alert-probe';
+    await worker.boss.createQueue(queue);
+    const stuck = async () => (await owner.query<{ n: number }>(probeSql('jobs-stuck'))).rows[0]!.n;
+    const before = await stuck();
+    const id = await worker.boss.send(queue, { correlationId: 'probe' });
+    try {
+      expect(await stuck()).toBe(before); // just queued: not stuck
+      // No worker serves this queue; its start time lies 16 minutes back.
+      await owner.query("UPDATE pgboss.job SET start_after = now() - interval '16 minutes' WHERE id = $1", [id]);
+      expect(await stuck()).toBe(before + 1);
+    } finally {
+      await owner.query('DELETE FROM pgboss.job WHERE id = $1', [id]);
+      await worker.boss.deleteQueue(queue);
     }
   });
 });

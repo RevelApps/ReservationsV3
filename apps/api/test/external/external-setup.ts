@@ -74,9 +74,16 @@ export async function linkStatus(browser: Browser, linkId: string): Promise<Exte
 
 export function syncer(url: string) {
   const db: Database = createDatabase(url, { maxConnections: 2 });
-  const logger = createLogger({ service: 'worker', level: 'fatal' });
+  // The lines are kept so the alert rules can be checked against them (block B26, DR-109).
+  const logs: string[] = [];
+  const logger = createLogger({
+    service: 'worker',
+    level: 'info',
+    destination: { write: (line: string) => void logs.push(line) },
+  });
   return {
     db,
+    logs,
     run(
       provider: ExternalRestaurantProvider,
       scope: { organisationId: string; locationId: string },

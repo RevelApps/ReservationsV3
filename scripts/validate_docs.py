@@ -442,6 +442,16 @@ _documented = {name for line in _config.splitlines() if line.startswith("| `")
 _template = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]+)=", read(".env.example"), re.M))
 check(".env.example lists every variable of the operations guide", _documented <= _template,
       sorted(_documented - _template))
+# Block B26 (register DR-109): the alerts page names every alert rule; every runbook a rule names exists.
+_rules_src = read("packages/observability/src/alert-rules.ts")
+_rule_ids = set(re.findall(r"^\s+id: '([a-z-]+)',", _rules_src, re.M))
+_alerts_doc = read("docs/operations/ALERTS.md")
+_listed = set(re.findall(r"^\| `([a-z-]+)` \|", _alerts_doc, re.M))
+check("ALERTS.md lists exactly the alert rules of alert-rules.ts", bool(_rule_ids) and _rule_ids == _listed,
+      sorted(_rule_ids ^ _listed))
+_runbooks = set(re.findall(r"runbook: '([a-z-]+\.md)'", _rules_src))
+_missing_runbooks = sorted(r for r in _runbooks if not os.path.exists(os.path.join(ROOT, "docs/operations/runbooks", r)))
+check("every runbook an alert rule names exists", bool(_runbooks) and not _missing_runbooks, _missing_runbooks)
 workflow_files = [os.path.join(".github/workflows", f) for f in os.listdir(os.path.join(ROOT, ".github/workflows"))]
 dutch_yml = [p for p in workflow_files if len(DUTCH.findall(read(p))) > 2]
 check("workflows are in English", not dutch_yml, dutch_yml)

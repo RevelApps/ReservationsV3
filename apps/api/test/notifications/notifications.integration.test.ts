@@ -17,6 +17,7 @@ import { grant, idempotency, signIn } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, PUBLIC_BASE_URL, startTestWorker } from '../support/test-worker';
+import { alertSignal } from '../support/alerts';
 
 // Block B22b — notifications (SYS-001, SYS-002, SET-005; decisions B7, B18;
 // register DR-72, DR-74), against the real api, worker runtime and database
@@ -250,6 +251,8 @@ describe('a failing provider (acceptance 5)', () => {
       return row!;
     });
     expect(first).toMatchObject({ status: 'queued', error_code: 'provider_rejected' });
+    // Block B26 (DR-109): the failed send through the job runtime is the notification-failure alert's signal.
+    expect(alertSignal('notification-send-failures', worker.logs).matching).toBeGreaterThanOrEqual(1);
     const reloaded = Reservation.parse((await send('get', r.path(`/reservations/${booked.id}`))).body);
     expect(reloaded.bookingStatus).toBe('confirmed');
     // A failed send keeps no manage token.
