@@ -27,7 +27,8 @@ import type { Experience } from './experience-rules';
  * never deleted (409 EXPERIENCE_IN_USE; the foreign key is the second lock).
  * Every change is version-checked, takes the experience row lock — so a pause
  * that commits first is seen by every booking waiting for that row (ADR
- * 0008) — and is audited as `settings.update`. Editing never touches an
+ * 0008) — and is audited as `bookingexperience.<change>`
+ * (the B29 precedent `reservationtype.*`). Editing never touches an
  * existing agreement (P2).
  */
 @Injectable()
@@ -172,7 +173,7 @@ export class ExperiencesService extends ScopedRepository {
     return row.timezone;
   }
 
-  /** `settings.update` (P11) with the experience as before and after; no personal data in it. */
+  /** `bookingexperience.<change>` (P11) with the experience as before and after; no personal data in it. */
   private async write(
     trx: Transaction<DB>,
     scope: TenantContext,
@@ -188,11 +189,11 @@ export class ExperiencesService extends ScopedRepository {
         organisationId: scope.organisationId,
         locationId: locationOf(scope),
         ...actor,
-        action: 'settings.update',
+        action: `bookingexperience.${change}`,
         entityType: 'booking_experience',
         entityId: id,
-        before: (before ? { change, ...before } : null) as never,
-        after: (after ? { change, ...after } : { change }) as never,
+        before: before as never,
+        after: after as never,
       },
       this.clock.now(),
     );

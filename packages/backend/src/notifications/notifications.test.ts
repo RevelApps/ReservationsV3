@@ -2,7 +2,7 @@ import { NotificationLocale, NotificationTemplateKey, unknownPlaceholders } from
 import { describe, expect, it } from 'vitest';
 import { reminderDue } from './intents.ts';
 import { defaultTemplate, maskEmail, maskPhone, NOTIFICATION_LOCALES, renderMessage } from './render.ts';
-import { longDate, sendErrorCode } from './sender.ts';
+import { experienceLine, longDate, sendErrorCode } from './sender.ts';
 import { EmailDeliveryOffError } from '../email/transport.ts';
 
 // Block B22b (DR-74): the built-in texts, the renderer, masking and the
@@ -163,6 +163,47 @@ describe('the reservation type in a message (block B29; decision B13; DR-78 b)',
     expect(unknownPlaceholders('cancellation', 'Je kwam voor {type}', 'body')).toEqual(['type']);
     const out = renderMessage('nl', { subject: 's', body: 'Voor {type}' }, { ...values, type: '<i>Borrel</i>' });
     expect(out.html).toContain('&lt;i&gt;Borrel&lt;/i&gt;');
+  });
+});
+
+describe('the Booking Experience in a message (block B32; FEAT-007 P4, P14)', () => {
+  const values = {
+    name: 'Sanne',
+    party: '4',
+    date: 'vrijdag 2 oktober',
+    time: '17:30',
+    restaurant: 'Noord',
+    link: 'https://r.test/m/x',
+    type: '',
+  };
+
+  it('the confirmation, request and reminder texts name the agreed reward in both languages', () => {
+    for (const key of ['confirmation', 'request_received', 'request_confirmed', 'reminder'] as const) {
+      const nl = renderMessage('nl', defaultTemplate('nl', key), { ...values, experience: '4× gratis drankje' });
+      expect(nl.text, key).toContain('Booking Experience: 4× gratis drankje');
+      expect(nl.html, key).toContain('Booking Experience: 4× gratis drankje');
+    }
+    expect(defaultTemplate('en', 'cancellation').body).not.toContain('{experience}');
+  });
+
+  it('without an experience the line is left out', () => {
+    const out = renderMessage('nl', defaultTemplate('nl', 'confirmation'), { ...values, experience: '' });
+    expect(out.text).not.toContain('Booking Experience');
+  });
+
+  it('the line counts the reward for the party, never below what was issued, with the conditions', () => {
+    const agreement = {
+      label: 'een gratis drankje',
+      basis: 'per_person' as const,
+      quantity: 1,
+      conditions: null,
+      used: 0,
+    };
+    expect(experienceLine(agreement, 4)).toBe('4× gratis drankje');
+    expect(experienceLine({ ...agreement, used: 5 }, 4)).toBe('5× gratis drankje');
+    expect(experienceLine({ ...agreement, basis: 'per_reservation', conditions: 'Vóór 18:00' }, 4)).toBe(
+      '1× gratis drankje — Vóór 18:00',
+    );
   });
 });
 

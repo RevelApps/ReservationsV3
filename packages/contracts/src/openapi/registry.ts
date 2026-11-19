@@ -3057,7 +3057,7 @@ function registerExperiences(registry: OpenAPIRegistry): void {
     'post',
     `${base}/booking-experiences`,
     'createBookingExperience',
-    'Add a Booking Experience; it starts paused (settings.modify; audited settings.update).',
+    'Add a Booking Experience; it starts paused (settings.modify; audited bookingexperience.create).',
     change(),
     { name: 'CreateBookingExperienceRequest' },
     { 201: withRequestId('Created', 'BookingExperience'), ...write },

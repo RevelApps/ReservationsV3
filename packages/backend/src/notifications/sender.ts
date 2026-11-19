@@ -358,7 +358,8 @@ export async function dispatchDueNotifications(
 }
 
 /** The `{experience}` value (block B32; FEAT-007 P14): the pieces for this party and the conditions. */
-function experienceLine(
+/** Block B32: the reward line of a message (FEAT-007 P4): "2× gratis welkomstdrankje — conditions". */
+export function experienceLine(
   agreement: {
     label: string;
     basis: 'per_person' | 'per_reservation';
