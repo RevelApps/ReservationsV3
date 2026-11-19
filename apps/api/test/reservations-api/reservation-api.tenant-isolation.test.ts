@@ -2,8 +2,10 @@ import type { INestApplication } from '@nestjs/common';
 import { ReservationResult } from '@guestit/contracts';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { idempotency } from '../support/authz';
-import { FakeClock, startTestApp } from '../support/test-app';
+import { ReservationList } from '@guestit/contracts';
+import { createStaff } from '../support/auth-client';
+import { grant, idempotency, signIn } from '../support/authz';
+import { FakeClock, onboardingCommand, services, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 
@@ -86,5 +88,49 @@ describe('reservations across tenants', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     expect((await a.admin.send('get', a.path('/reservations?businessDate=2026-09-25'))).body.items).toEqual([]);
     expect((await b.admin.send('get', b.path('/reservations?businessDate=2026-09-25'))).body.items).toHaveLength(1);
+  });
+});
+
+describe('search stays in the user’s own location (block B26; RES-010)', () => {
+  it('a location manager finds their location’s bookings; another location of the same organisation is 404', async () => {
+    const date = '2026-09-25';
+    for (const name of ['Zoekbaar Eerste', 'Zoekbaar Tweede']) {
+      const res = await a.admin.send(
+        'post',
+        a.path('/reservations'),
+        {
+          date,
+          time: '19:00',
+          partySize: 2,
+          channel: 'counter',
+          seat: { type: 'zone', id: a.kamer.id },
+          guest: { name },
+        },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+    }
+    const second = await services(app).locations.create(
+      { organisationId: a.scope.organisationId },
+      { ...onboardingCommand('res-iso-a2').firstLocation, slug: 'tweede', publicSlug: 'res-iso-tweede' },
+      { actorType: 'staff', actorId: a.adminId },
+    );
+    const user = await createStaff(app);
+    await grant(app, user.id, a.scope, 'location_manager');
+    const manager = await signIn(app, user.email);
+
+    const own = await manager.send('get', a.path(`/reservations?businessDate=${date}&q=Zoekbaar`));
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    const items = ReservationList.parse(own.body).items;
+    expect(items.map((r) => r.guest?.name).sort()).toEqual(['Zoekbaar Eerste', 'Zoekbaar Tweede']);
+    expect(items.every((r) => r.locationId === a.scope.locationId)).toBe(true);
+
+    const elsewhere = `/orgs/${a.scope.organisationId}/locations/${second.id}/reservations?businessDate=${date}&q=Zoekbaar`;
+    expect((await manager.send('get', elsewhere)).status).toBe(404);
+    // Another organisation's search never finds them either.
+    const theirs = ReservationList.parse(
+      (await b.admin.send('get', b.path(`/reservations?businessDate=${date}&q=Zoekbaar`))).body,
+    );
+    expect(theirs.items).toEqual([]);
   });
 });

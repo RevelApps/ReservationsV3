@@ -185,6 +185,49 @@ test.describe('the reservation workflow (Dutch)', () => {
     await block.click();
     await expect(editor(page).getByRole('heading', { level: 2, name: 'E2E Bakker' })).toBeVisible();
   });
+
+  test('dragging in the time matrix respects capacity: onto a taken table refused, a shorter stay saved (block B26; RES-011)', async ({
+    page,
+  }) => {
+    await signedIn(page, env.people.manager);
+    await page.goto(day(UTRECHT, DATE));
+    await create(page, { name: 'E2E Sleep', time: '17:00', seat: 'K1 ', party: 2 });
+    await create(page, { name: 'E2E Bezet', time: '17:00', seat: 'K2 ', party: 2 });
+    await page.goto(day(UTRECHT, DATE, '&view=matrix'));
+    const k1 = page.getByLabel(/^Tafel K1,/);
+    const k2 = page.getByLabel(/^Tafel K2,/);
+    const sleep = () => page.getByRole('button', { name: /^E2E Sleep, 17:00/ });
+    await expect(k1).toContainText('E2E Sleep');
+
+    // Move onto K2, where E2E Bezet sits at the same time: the server refuses, the block stays on K1.
+    const from = (await sleep().boundingBox())!;
+    const lane = (await k2.boundingBox())!;
+    await page.mouse.move(from.x + 10, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 14, from.y + from.height / 2 + 4);
+    await page.mouse.move(from.x + 10, lane.y + lane.height / 2, { steps: 5 });
+    await page.mouse.up();
+    // The refusal names the reason; nothing is reported saved.
+    await expect(page.locator('.toast', { hasText: 'Deze tafel is op dit tijdstip al bezet.' })).toBeVisible();
+    await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
+    await expect(k1).toContainText('E2E Sleep');
+    await expect(k2).not.toContainText('E2E Sleep');
+    await page.reload();
+    await expect(k1).toContainText('E2E Sleep');
+    await expect(k2).not.toContainText('E2E Sleep');
+
+    // Drag the right edge two columns back: a shorter stay fits and is saved.
+    const grip = sleep().locator('[data-grip]');
+    const edge = (await grip.boundingBox())!;
+    const before = (await sleep().boundingBox())!.width;
+    await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(edge.x + edge.width / 2 - 130, edge.y + edge.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('.toast', { hasText: 'Wijzigingen opgeslagen.' })).toBeVisible();
+    await page.reload();
+    await expect.poll(async () => (await sleep().boundingBox())!.width).toBeLessThan(before);
+  });
 });
 
 test('an ambiguous autumn time shows both occurrences inline; the chosen one is stored (acceptance 7)', async ({

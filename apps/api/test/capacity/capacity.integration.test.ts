@@ -417,6 +417,98 @@ describe('holds (CAP-009; acceptance 7; DR-04)', () => {
   });
 });
 
+describe('the capacity and stay settings change behaviour through the settings API (block B26; SET-001)', () => {
+  async function stay(changes: Record<string, unknown>) {
+    const current = (await r.admin.send('get', r.path('/service-settings'))).body as Record<string, unknown>;
+    const { locationId: _l, ...body } = current;
+    const res = await r.admin.send(
+      'put',
+      r.path('/service-settings'),
+      { ...body, ...changes },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+  }
+  const make = (extra: Parameters<typeof booking>[0]) => r.reservations.create(r.scope, on(extra), staff());
+
+  it('hold length: a hold lasts the configured minutes', async () => {
+    await settings({ holdMinutes: 3 });
+    try {
+      const res = await r.admin.send(
+        'post',
+        r.path('/holds'),
+        { date, time: '19:00', partySize: 2, durationMinutes: 90, seatId: r.s1.id },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect(Date.parse(Hold.parse(res.body).expiresAt) - clock.now().getTime()).toBe(3 * 60_000);
+    } finally {
+      await settings({ holdMinutes: 10 });
+    }
+  });
+
+  it('arrival pacing: the slot length and the maximum decide which arrivals share a slot', async () => {
+    await settings({ arrivalSlotMinutes: 30, arrivalMaxPerSlot: 4 });
+    try {
+      await make({ seatId: r.k1.id, time: '19:00', partySize: 4 });
+      // 19:20 is in the same half hour: the slot is full.
+      const full = await refused(make({ seatId: r.s1.id, time: '19:20', partySize: 2 }));
+      expect(full.details).toContainEqual(expect.objectContaining({ code: 'arrival-cap' }));
+      // With quarters, 19:20 is another slot and fits.
+      await settings({ arrivalSlotMinutes: 15 });
+      expect((await make({ seatId: r.s1.id, time: '19:20', partySize: 2 })).partySize).toBe(2);
+    } finally {
+      await settings({ arrivalSlotMinutes: 15, arrivalMaxPerSlot: null });
+    }
+  });
+
+  it('an arrival window replaces the slot: its maximum counts every arrival inside it', async () => {
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+    await settings({ arrivalWindows: [{ weekday, from: '19:00', to: '19:29', maxGuests: 4 }] });
+    try {
+      await make({ seatId: r.k1.id, time: '19:00', partySize: 4 });
+      const full = await refused(make({ seatId: r.s1.id, time: '19:15', partySize: 2 }));
+      expect(full.details).toContainEqual(expect.objectContaining({ code: 'arrival-cap' }));
+      // After the window the slot rule (off) applies again.
+      expect((await make({ seatId: r.s1.id, time: '19:30', partySize: 2 })).partySize).toBe(2);
+    } finally {
+      await settings({ arrivalWindows: [] });
+    }
+  });
+
+  it('turn time keeps the table after a stay, for stays booked after the change; the default and party-size stays set the planned length', async () => {
+    await stay({
+      turnMinutes: 30,
+      defaultStayMinutes: 75,
+      partySizeRules: [{ partySize: 4, minMinutes: 120, maxMinutes: 150 }],
+    });
+    try {
+      const first = await make({ seatId: r.k1.id, time: '17:00', durationMinutes: undefined, partySize: 2 });
+      expect(first.durationMinutes).toBe(75); // 17:00–18:15
+      // 18:30 is inside the 30 minutes of turn time after 18:15.
+      const turn = await refused(make({ seatId: r.k1.id, time: '18:30', partySize: 2 }));
+      expect(turn.code).toBe('CAPACITY_CHANGED');
+      // A shorter turn time counts for stays booked after the change: K2 from 17:00 is free again at 18:25.
+      await stay({ turnMinutes: 10 });
+      await make({ seatId: r.k2.id, time: '17:00', durationMinutes: undefined, partySize: 2 });
+      expect((await make({ seatId: r.k2.id, time: '18:30', partySize: 2, durationMinutes: 60 })).time).toBe('18:30');
+      // The change does not touch the stay booked before it (no silent change): K1 stays held until 18:45.
+      expect((await refused(make({ seatId: r.k1.id, time: '18:30', partySize: 2 }))).code).toBe('CAPACITY_CHANGED');
+      const four = await make({
+        zoneId: r.kamer.id,
+        seatId: undefined,
+        time: '20:00',
+        durationMinutes: undefined,
+        partySize: 4,
+      });
+      expect(four.durationMinutes).toBeGreaterThanOrEqual(120);
+      expect(four.durationMinutes).toBeLessThanOrEqual(150);
+    } finally {
+      await stay({ turnMinutes: 15, defaultStayMinutes: 90, partySizeRules: [] });
+    }
+  });
+});
+
 describe('audit', () => {
   it('records creation, cancellation and holds with the staff actor and no personal data', async () => {
     const { rows } = await owner.query(

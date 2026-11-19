@@ -3,6 +3,7 @@ import {
   LocationSettings,
   NotificationLog,
   NotificationTemplate,
+  NotificationTemplateKey,
   NotificationTemplateList,
   Reservation,
   ReservationResult,
@@ -159,6 +160,36 @@ describe('the confirmation (acceptance 5)', () => {
     for (const value of Object.values(invoiceDetails)) {
       expect(mail!.subject + mail!.text + mail!.html).not.toContain(value);
     }
+  });
+
+  it('no invoice is ever generated or sent: no invoice message exists (block B26; RES-018)', async () => {
+    expect(NotificationTemplateKey.options.filter((key) => /invoice|factuur/i.test(key))).toEqual([]);
+    const { rows } = await owner.query(`SELECT DISTINCT template FROM notification WHERE template ILIKE '%invoice%'`);
+    expect(rows).toEqual([]);
+  });
+
+  it('names the reservation type, never its colour (block B26; RES-015; decision B13)', async () => {
+    const created = await send('post', r.path('/reservation-types'), {
+      name: 'High Wine',
+      colour: '#7A2E8C',
+      active: true,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const to = address();
+    await book({
+      guest: { name: 'Kleur Gast', email: to },
+      language: 'en',
+      reservationTypeId: created.body.id,
+      time: '18:00',
+    });
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    const all = (mail!.subject + mail!.text + mail!.html).toLowerCase();
+    expect(mail!.text).toContain('Booked for: High Wine');
+    expect(all).not.toContain('7a2e8c');
   });
 
   it('is queued in the transaction of the booking and sent in the guest’s language with its own manage link', async () => {
@@ -482,6 +513,37 @@ describe('requests, cancellation and the waitlist (DR-74 a, i)', () => {
       expect(mail!.text).toContain('a table is free for 2 guests at 19:32');
       expect(mail!.text).toContain('Reply within 15 minutes');
     } finally {
+      setClock(START);
+    }
+  });
+
+  it('switched off, the waitlist offer is logged as turned off and no e-mail goes out (block B26; SET-005)', async () => {
+    setClock(new Date('2026-09-24T17:40:00.000Z'));
+    await putSettings({ waitlistOfferEmailEnabled: false });
+    try {
+      const to = address();
+      const created = await send('post', r.path('/waitlist'), {
+        name: 'Stil Wachten',
+        phone: '+31612345670',
+        email: to,
+        language: 'nl',
+        partySize: 2,
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const offered = await send('post', r.path(`/waitlist/${created.body.id}/offer`), {
+        version: created.body.version,
+      });
+      expect(offered.status, JSON.stringify(offered.body)).toBe(200);
+      await eventually(async () => {
+        const { rows } = await owner.query(
+          `SELECT status, skip_reason FROM notification WHERE template = 'waitlist_offer' AND waitlist_entry_id = $1 AND channel = 'email'`,
+          [created.body.id],
+        );
+        expect(rows).toEqual([{ status: 'skipped', skip_reason: 'turned_off' }]);
+      });
+      expect(mailsTo(to)).toEqual([]);
+    } finally {
+      await putSettings({ waitlistOfferEmailEnabled: true });
       setClock(START);
     }
   });

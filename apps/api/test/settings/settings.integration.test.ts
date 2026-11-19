@@ -311,6 +311,94 @@ describe('each setting changes behaviour (acceptance 3)', () => {
   });
 });
 
+describe('the visible settings that had no behaviour test (block B26; SET-001..007)', () => {
+  it('the location’s name and phone are what the booking page shows', async () => {
+    const loc = await send('get', org(`/locations/${second.id}`));
+    expect(loc.status, JSON.stringify(loc.body)).toBe(200);
+    const {
+      name: _n,
+      phone: _p,
+      id: _i,
+      organisationId: _o,
+      version,
+      createdAt: _c,
+      updatedAt: _u,
+      ...rest
+    } = loc.body as Record<string, unknown> & { version: number };
+    const fields = Object.fromEntries(
+      Object.entries(rest).filter(([key]) => ['slug', 'publicSlug', 'timezone', 'address', 'email'].includes(key)),
+    );
+    const saved = await send('put', org(`/locations/${second.id}`), {
+      ...fields,
+      name: 'De Nieuwe Naam',
+      phone: '+31 30 123 4567',
+      version,
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const page = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-b')).body);
+    expect(page).toMatchObject({ name: 'De Nieuwe Naam', phone: '+31 30 123 4567' });
+  });
+
+  it('show offers: off, the page lists none and an online booking with an offer is refused; on, it books', async () => {
+    const offer = Offer.parse(
+      (
+        await send(
+          'post',
+          r.path('/offers'),
+          offerBody({ name: 'Zichtbaar', weekdays: [], fromTime: null, toTime: null }),
+        )
+      ).body,
+    );
+    const body = {
+      date: '2026-10-01',
+      time: '19:00',
+      partySize: 2,
+      language: 'nl',
+      offerId: offer.id,
+      guest: { name: 'Aanbod', email: 'aanbod@example.nl', phone: '+31 6 1111 2222' },
+    };
+    await putSettings({ widgetShowOffers: false });
+    const hidden = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    expect(hidden.widget.showOffers).toBe(false);
+    expect(hidden.offers).toEqual([]);
+    const refused = await publicClient().post('/public/book/pub-settings-a/reservations', body);
+    expect(refused.status).toBe(422);
+    expect(errorOf(refused).details).toEqual([{ field: 'offerId', code: 'unknown' }]);
+    await putSettings({ widgetShowOffers: true });
+    const shown = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    expect(shown.offers.map((o) => o.id)).toContain(offer.id);
+    const ok = await publicClient().post('/public/book/pub-settings-a/reservations', body);
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    await send('delete', r.path(`/offers/${offer.id}`)).catch(() => undefined);
+  });
+
+  it('a paused offer and an offer outside its validity dates are refused, and leave the booking page', async () => {
+    const make = async (extra: Record<string, unknown>) =>
+      Offer.parse(
+        (await send('post', r.path('/offers'), offerBody({ weekdays: [], fromTime: null, toTime: null, ...extra })))
+          .body,
+      );
+    const paused = await make({ name: 'Gepauzeerd', active: false });
+    const later = await make({ name: 'Vanaf december', validFrom: '2026-12-01', validTo: null });
+    const ended = await make({ name: 'Tot 1 september', validFrom: null, validTo: '2026-09-01' });
+    for (const [offer, code] of [
+      [paused, 'inactive'],
+      [later, 'dates'],
+      [ended, 'dates'],
+    ] as const) {
+      const res = await book({ date: '2026-10-01', time: '19:00', offerId: offer.id });
+      expect(res.status, offer.name).toBe(422);
+      expect(errorOf(res).details, offer.name).toEqual([{ field: 'offerId', code }]);
+    }
+    // Inside its dates the same offer applies.
+    expect((await booked({ date: '2026-12-03', time: '19:00', offerId: later.id })).offerId).toBe(later.id);
+    const page = PublicLocation.parse((await publicClient().get('/public/book/pub-settings-a')).body);
+    const listed = page.offers.map((o) => o.id);
+    expect(listed).not.toContain(paused.id);
+    expect(listed).not.toContain(ended.id);
+  });
+});
+
 describe('offers (SET-004)', () => {
   let early: Offer;
 

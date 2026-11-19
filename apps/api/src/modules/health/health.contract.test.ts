@@ -60,6 +60,22 @@ describe('GET /health', () => {
   });
 });
 
+describe('no CORS (block B26; THREAT-MODEL T6; register DR-51)', () => {
+  it('a request from another origin gets no Access-Control header: browsers keep its answer from that site', async () => {
+    const server = (await start(true)).getHttpServer();
+    for (const res of [
+      await request(server).get('/health').set('Origin', 'https://attacker.example'),
+      await request(server)
+        .options('/auth/login')
+        .set('Origin', 'https://attacker.example')
+        .set('Access-Control-Request-Method', 'POST'),
+    ]) {
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+      expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+    }
+  });
+});
+
 describe('GET /client-config (block B26; register DR-107 c)', () => {
   it('without ERROR_MONITORING_DSN error monitoring is off; no session is needed and nothing is cached', async () => {
     const saved = process.env.ERROR_MONITORING_DSN;

@@ -402,6 +402,41 @@ describe('guest self-service — translation of e2e_annuleren (RES-013)', () => 
     expect(await guestCancels(two.id)).toBe(0);
   });
 
+  it('the cancellation window follows the setting: 2 hours instead of 24 (block B26; SET-001)', async () => {
+    const put = async (cancelHours: number | null) => {
+      const current = (await r.admin.send('get', r.path('/settings'))).body as {
+        locationId: string;
+        inherited: Record<string, { source: string; value: unknown }>;
+      } & Record<string, unknown>;
+      const { locationId: _l, inherited, ...local } = current;
+      const overrides = Object.fromEntries(
+        Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+      );
+      const res = await r.admin.send(
+        'put',
+        r.path('/settings'),
+        { ...local, overrides: { ...overrides, cancelHours } },
+        { headers: idempotency() },
+      );
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    };
+    await put(2);
+    try {
+      expect((await publicClient().get(book(''))).body.cancelHours).toBe(2);
+      const made = PublicReservationResult.parse(
+        (await reserve(publicClient(), { date: '2026-10-06', time: '20:00', partySize: 2, email: 'twee-uur@test.nl' }))
+          .body,
+      ).reservation;
+      // 20:00 CEST = 18:00 UTC; two hours before.
+      expect(await view(tokenOf(made.manageUrl))).toMatchObject({
+        canCancel: true,
+        cancelUntil: '2026-10-06T16:00:00.000Z',
+      });
+    } finally {
+      await put(null);
+    }
+  });
+
   it('the link expires at the planned end of the visit: 410 MANAGE_LINK_EXPIRED', async () => {
     const booked = PublicReservationResult.parse(
       (await reserve(publicClient(), { date: '2026-09-24', time: '17:00', partySize: 2, email: 'expiry@test.nl' }))
