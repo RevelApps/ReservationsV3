@@ -482,6 +482,23 @@ Playwright on Chromium in every pull request; Chrome, Edge, Firefox and Safari
 (macOS and iPadOS) plus physical iPads and phones before launch (block B26,
 register DR-25). The prototype was tested in Chromium only.
 
+**Release run (block B26).** `npm run test:e2e:browsers` runs the whole
+end-to-end suite once per browser — Chromium, Firefox, WebKit (Safari's
+engine), and the installed Chrome and Edge — and prints PASS, FAIL or
+NOT RUN per browser. `E2E_BROWSERS=<name>` picks one browser for a single
+run; the configuration refuses two at once, because the specs share one
+throwaway database per run. WebKit runs the preview over HTTPS with a
+throwaway self-signed certificate (`playwright.config.ts`): the session
+cookies are `__Host-` and `Secure`, and WebKit, like Safari, refuses a Secure
+cookie on plain HTTP — the cookies stay as in production rather than being
+weakened for the test. `E2E_HTTPS=1` does the same for any browser.
+
+What a desktop engine cannot show is checked by hand on devices
+(`../implementation/DEVICE-CHECKLIST.md`): iPadOS Safari and phones, touch
+and the on-screen keyboard, a real clipboard paste (the Firefox test pins
+the data of a synthetic paste event, which Firefox would otherwise replace),
+and Edge where it is not installed on the build machine.
+
 ## Non-deterministic components
 
 AI mapping and predictions are not reproducible bit for bit. Test the

@@ -2364,6 +2364,26 @@ phones (DR-25); DST on staging; restore and rollback drills.
 release tag `v1.0.0`. **Then human review #5 (prelaunch).** Launch happens after
 the product owner signs the go/no-go document.
 
+*Block B26 as built (registers DR-106 to DR-111):* optimizer suggestions for
+one service of 150 reservations in about 325 ms (review #4 finding 2); the
+1024 px header (DR-104) and `.env.example` (finding 4); error monitoring
+through the Sentry protocol behind `ErrorReporter` (DR-107 c); security
+headers from one file for nginx and the preview, browser error reports through
+`POST /monitoring/envelope` (DR-108); one index for the assignment history
+(`20261219090000_assignment_history_index`, reversible), no partitioning of the
+decision log (DR-107 b, residual risk); alert rules as code with owner,
+severity and runbook, each log and probe rule shown firing (DR-109,
+`docs/operations/ALERTS.md`); the nine runbooks; `npm run admin:grant` and
+`admin:revoke` (DR-110); drills as scripts (`scripts/drills/`: database
+restore, file restore, rollback — run locally, PASS); the end-to-end suite
+once per browser (`npm run test:e2e:browsers`; WebKit over HTTPS, DR-111 f);
+a test per threat and per traceability row (DR-111; its findings decided by the product owner on 2026-11-19), plus a static test that
+all SQL is parameterised and a test that every dependency is pinned; the
+pentest scope, device checklist, legal-review questions and the go/no-go
+document. Acceptance 3, 4 (on staging images), 5 (provider alerts), 6, 7, 8
+and the device, Edge and staging parts of the browser tests are launch steps
+in `../operations/GO-NO-GO.md` (DR-106).
+
 ---
 
 ## Changes from version 1.0 of this plan

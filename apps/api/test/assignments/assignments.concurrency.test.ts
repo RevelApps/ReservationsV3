@@ -143,4 +143,27 @@ describe('a lock racing a move', () => {
       else expect(rows[0]).toEqual({ table_id: r.k1.id, locked: true });
     }
   });
+
+  it('never a deadlock: 60 races answer 200 and 409, never 500 (block B26; DR-111 i)', async () => {
+    for (let round = 0; round < 60; round += 1) {
+      const date = new Date(Date.UTC(2026, 10, 1 + (round % 30))).toISOString().slice(0, 10);
+      const created = await send('post', '/reservations', {
+        date,
+        time: round < 30 ? '17:00' : '21:00',
+        partySize: 2,
+        channel: 'counter',
+        seat: { type: 'table', id: r.k1.id },
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const res = ReservationResult.parse(created.body).reservation;
+      const [lock, move] = await Promise.all([
+        send('post', `/assignments/${res.assignment!.id}/lock`, { version: res.version }),
+        send('patch', `/reservations/${res.id}`, {
+          version: res.version,
+          patch: { seat: { type: 'table', id: r.k2.id } },
+        }),
+      ]);
+      expect([lock.status, move.status].sort(), `round ${round}`).toEqual([200, 409]);
+    }
+  }, 120_000);
 });

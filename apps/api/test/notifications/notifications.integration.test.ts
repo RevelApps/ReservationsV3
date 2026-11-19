@@ -3,6 +3,7 @@ import {
   LocationSettings,
   NotificationLog,
   NotificationTemplate,
+  NotificationTemplateKey,
   NotificationTemplateList,
   Reservation,
   ReservationResult,
@@ -17,6 +18,7 @@ import { grant, idempotency, signIn } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { eventually, PUBLIC_BASE_URL, startTestWorker } from '../support/test-worker';
+import { alertSignal } from '../support/alerts';
 
 // Block B22b — notifications (SYS-001, SYS-002, SET-005; decisions B7, B18;
 // register DR-72, DR-74), against the real api, worker runtime and database
@@ -160,6 +162,36 @@ describe('the confirmation (acceptance 5)', () => {
     }
   });
 
+  it('no invoice is ever generated or sent: no invoice message exists (block B26; RES-018)', async () => {
+    expect(NotificationTemplateKey.options.filter((key) => /invoice|factuur/i.test(key))).toEqual([]);
+    const { rows } = await owner.query(`SELECT DISTINCT template FROM notification WHERE template ILIKE '%invoice%'`);
+    expect(rows).toEqual([]);
+  });
+
+  it('names the reservation type, never its colour (block B26; RES-015; decision B13)', async () => {
+    const created = await send('post', r.path('/reservation-types'), {
+      name: 'High Wine',
+      colour: '#7A2E8C',
+      active: true,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const to = address();
+    await book({
+      guest: { name: 'Kleur Gast', email: to },
+      language: 'en',
+      reservationTypeId: created.body.id,
+      time: '18:00',
+    });
+    const [mail] = await eventually(() => {
+      const sent = mailsTo(to);
+      expect(sent).toHaveLength(1);
+      return sent;
+    });
+    const all = (mail!.subject + mail!.text + mail!.html).toLowerCase();
+    expect(mail!.text).toContain('Booked for: High Wine');
+    expect(all).not.toContain('7a2e8c');
+  });
+
   it('is queued in the transaction of the booking and sent in the guest’s language with its own manage link', async () => {
     const to = address();
     const booked = await book({ guest: { name: 'Jane Doe', email: to }, language: 'en' });
@@ -250,6 +282,8 @@ describe('a failing provider (acceptance 5)', () => {
       return row!;
     });
     expect(first).toMatchObject({ status: 'queued', error_code: 'provider_rejected' });
+    // Block B26 (DR-109): the failed send through the job runtime is the notification-failure alert's signal.
+    expect(alertSignal('notification-send-failures', worker.logs).matching).toBeGreaterThanOrEqual(1);
     const reloaded = Reservation.parse((await send('get', r.path(`/reservations/${booked.id}`))).body);
     expect(reloaded.bookingStatus).toBe('confirmed');
     // A failed send keeps no manage token.
@@ -479,6 +513,37 @@ describe('requests, cancellation and the waitlist (DR-74 a, i)', () => {
       expect(mail!.text).toContain('a table is free for 2 guests at 19:32');
       expect(mail!.text).toContain('Reply within 15 minutes');
     } finally {
+      setClock(START);
+    }
+  });
+
+  it('switched off, the waitlist offer is logged as turned off and no e-mail goes out (block B26; SET-005)', async () => {
+    setClock(new Date('2026-09-24T17:40:00.000Z'));
+    await putSettings({ waitlistOfferEmailEnabled: false });
+    try {
+      const to = address();
+      const created = await send('post', r.path('/waitlist'), {
+        name: 'Stil Wachten',
+        phone: '+31612345670',
+        email: to,
+        language: 'nl',
+        partySize: 2,
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(201);
+      const offered = await send('post', r.path(`/waitlist/${created.body.id}/offer`), {
+        version: created.body.version,
+      });
+      expect(offered.status, JSON.stringify(offered.body)).toBe(200);
+      await eventually(async () => {
+        const { rows } = await owner.query(
+          `SELECT status, skip_reason FROM notification WHERE template = 'waitlist_offer' AND waitlist_entry_id = $1 AND channel = 'email'`,
+          [created.body.id],
+        );
+        expect(rows).toEqual([{ status: 'skipped', skip_reason: 'turned_off' }]);
+      });
+      expect(mailsTo(to)).toEqual([]);
+    } finally {
+      await putSettings({ waitlistOfferEmailEnabled: true });
       setClock(START);
     }
   });

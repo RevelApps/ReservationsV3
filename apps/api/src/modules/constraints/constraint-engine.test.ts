@@ -321,6 +321,35 @@ describe('failure leaves nothing to assign (acceptance 4)', () => {
   });
 });
 
+describe('the floor plan is checked once per set of arrays (block B26)', () => {
+  it('a broken floor plan is refused even after a valid one with the same tables was checked', () => {
+    const valid = world();
+    expect(ids(valid, candidate())).toContain('tk');
+    const spanning = { ...valid, combinations: [combo('cc', 'zc', ['tc1', 'tk'], 4)] };
+    expect(() => feasibleSet(spanning, candidate())).toThrow(ConstraintEngineError);
+    const unknownZone = { ...valid, zones: valid.zones.filter((zone) => zone.id !== 'zk') };
+    expect(() => validateSeat(unknownZone, candidate(), 'tk')).toThrow(ConstraintEngineError);
+    // Bookings and occupancies are checked on every call, whatever the floor plan.
+    const ghost = { ...valid, occupancies: [occupancy('r1', 'ghost', D, '19:00', 60)] };
+    expect(() => feasibleSet(ghost, candidate())).toThrow(ConstraintEngineError);
+    expect(ids(valid, candidate())).toContain('tk');
+  });
+
+  it('over generated situations a world with fresh arrays gets exactly the same answers', () => {
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const { world: w, candidates } = generate(seed);
+      for (const c of candidates) {
+        const cached = feasibleSet(w, c);
+        const fresh = feasibleSet(
+          { ...w, zones: [...w.zones], tables: [...w.tables], combinations: [...w.combinations] },
+          c,
+        );
+        expect(fresh, `seed ${seed}`).toEqual(cached);
+      }
+    }
+  });
+});
+
 // ---- acceptance 1: engine and validation agree, over generated situations ----
 
 /** A small seeded generator (mulberry32), so a failure can be replayed from its seed. */

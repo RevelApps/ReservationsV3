@@ -190,7 +190,10 @@ test('at 390 px the link and POS pages fit; in English too', async ({ browser })
   await page.goto('/admin/pos');
   await expect(page.getByRole('heading', { name: 'Kassakoppelingen', level: 1 })).toBeVisible();
   expect(await overflow()).toBeLessThanOrEqual(0);
+  // Wait for the choice to be saved before reloading (block B26, DR-111 k): a reload during the save came back Dutch.
+  const saved = page.waitForResponse((res) => res.url().endsWith('/auth/locale') && res.request().method() === 'PUT');
   await page.getByRole('button', { name: 'English' }).click();
+  expect((await saved).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'POS connections', level: 1 })).toBeVisible();
   await shot(page, '06-pos.phone.en');
   await page.goto('/admin/links');

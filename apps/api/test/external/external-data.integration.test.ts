@@ -17,6 +17,7 @@ import { FakeClock, onboardingCommand, services, startTestApp } from '../support
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
 import { startTestWorker } from '../support/test-worker';
 import { externalEnv, linkStatus, platformAdmin, restaurantRecord, send, syncer, verifiedLink } from './external-setup';
+import { alertSignal } from '../support/alerts';
 
 // Block B34 over HTTP and against the real database: the external restaurant
 // data adapter with the simulated provider (EXT-001..003, ADM-002; decisions
@@ -356,6 +357,8 @@ describe('read-only reference fields (acceptance 5; DR-98 b)', () => {
     expect(before).not.toBeNull();
     const down = simulatedProvider({ fail: () => true });
     await expect(sync.run(down, r.scope, linkId)).rejects.toBeInstanceOf(ProviderUnavailableError);
+    // Block B26 (DR-109): the failed synchronisation is the external-sync alert's signal.
+    expect(alertSignal('external-sync-failed', sync.logs).matching).toBeGreaterThanOrEqual(1);
     const booked = await staffApi(r)('post', r.path('/reservations'), {
       date: '2026-09-26',
       time: '19:00',

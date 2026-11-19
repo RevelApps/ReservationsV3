@@ -2,9 +2,15 @@
 // correlation id on every line, the Nest logger adapter, the log-backed error
 // reporter and process-level error handlers. Used by api and worker.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { NodeClient, Scope, defaultStackParser, makeNodeTransport } from '@sentry/node';
 import { pino, stdTimeFunctions, type DestinationStream } from 'pino';
 import { newCorrelationId } from './correlation.ts';
-import { assertErrorMonitoringConfig, type ErrorContext, type ErrorReporter } from './error-reporter.ts';
+import {
+  type ErrorContext,
+  type ErrorReporter,
+  parseErrorMonitoringDsn,
+  scrubMonitoringEvent,
+} from './error-reporter.ts';
 import { redact, scrubText } from './redaction.ts';
 
 export * from './index.ts';
@@ -168,7 +174,7 @@ export class NestJsonLogger {
 
 // ---------------------------------------------------------------- errors
 
-/** Writes a redacted error record to the log (no vendor until DR-08). */
+/** Writes a redacted error record to the log; always on, with or without monitoring. */
 export class LogErrorReporter implements ErrorReporter {
   constructor(private readonly logger: Logger) {}
 
@@ -180,10 +186,75 @@ export class LogErrorReporter implements ErrorReporter {
   }
 }
 
-/** The reporter for api and worker; a DSN without an adapter stops start-up. */
-export function createErrorReporter(options: { dsn: string | undefined; logger: Logger }): ErrorReporter {
-  assertErrorMonitoringConfig(options.dsn);
-  return new LogErrorReporter(options.logger);
+/** What the Sentry client needs besides the DSN (block B26; register DR-107 c). */
+export interface MonitoringOptions {
+  /** `api` or `worker`; sent as a tag. */
+  service: string;
+  /** NODE_ENV: development, test, staging or production. */
+  environment?: string;
+  /** COMMIT_SHA of the image. */
+  release?: string;
+  /** Tests replace the network transport. */
+  transport?: ConstructorParameters<typeof NodeClient>[0]['transport'];
+}
+
+/**
+ * Sends each report through a dedicated Sentry client (block B26; register
+ * DR-107 c) after writing it to the log. Nothing is instrumented: no default
+ * integrations (no HTTP, database or console hooks, no breadcrumbs), no
+ * tracing, no request or user data, and every event passes
+ * `scrubMonitoringEvent` before it leaves.
+ */
+export class MonitoringErrorReporter implements ErrorReporter {
+  private readonly scope: Scope;
+
+  constructor(
+    private readonly log: ErrorReporter,
+    private readonly client: NodeClient,
+    service: string,
+  ) {
+    this.scope = new Scope();
+    this.scope.setClient(client);
+    this.scope.setTag('service', service);
+  }
+
+  captureException(error: unknown, context: ErrorContext = {}): void {
+    this.log.captureException(error, context);
+    const scope = this.scope.clone();
+    if (context.operation) scope.setTag('operation', context.operation);
+    const correlationId = context.correlationId ?? currentCorrelationId();
+    if (correlationId) scope.setTag('correlationId', correlationId);
+    scope.captureException(error);
+  }
+
+  async flush(timeoutMs: number): Promise<boolean> {
+    return this.client.flush(timeoutMs);
+  }
+}
+
+/**
+ * The reporter for api and worker: the log reporter, plus monitoring when
+ * ERROR_MONITORING_DSN is set. An invalid DSN stops start-up.
+ */
+export function createErrorReporter(
+  options: { dsn: string | undefined; logger: Logger } & Partial<MonitoringOptions>,
+): ErrorReporter {
+  const dsn = parseErrorMonitoringDsn(options.dsn);
+  const log = new LogErrorReporter(options.logger);
+  if (!dsn) return log;
+  const client = new NodeClient({
+    dsn,
+    environment: options.environment ?? process.env.NODE_ENV,
+    release: options.release ?? (process.env.COMMIT_SHA || undefined),
+    integrations: [],
+    maxBreadcrumbs: 0,
+    stackParser: defaultStackParser,
+    transport: options.transport ?? makeNodeTransport,
+    beforeSend: (event) => scrubMonitoringEvent(event),
+  });
+  client.init();
+  options.logger.info('error monitoring on', { operation: 'monitoring.start', outcome: 'ok' });
+  return new MonitoringErrorReporter(log, client, options.service ?? 'unknown');
 }
 
 /**
@@ -199,6 +270,8 @@ export function installProcessErrorHandlers(
   });
   process.on('uncaughtException', (error) => {
     reporter.captureException(error, { operation: 'process.uncaughtException' });
-    exit(1);
+    // Give the monitoring report up to two seconds to leave before the process ends.
+    if (reporter.flush) void reporter.flush(2_000).finally(() => exit(1));
+    else exit(1);
   });
 }

@@ -170,6 +170,18 @@ describe('offering a table (acc §20)', () => {
     await bookTable(r.s1.id);
   });
 
+  it('the answer time follows the setting: 5 minutes instead of 15 (block B26; SET-001)', async () => {
+    nextDay();
+    await settings({ answer: 5 });
+    try {
+      const entry = await add();
+      const offered = WaitlistEntry.parse((await send('post', `/waitlist/${entry.id}/offer`, { version: 1 })).body);
+      expect(new Date(offered.offer!.expiresAt).getTime() - clock.now().getTime()).toBe(5 * 60_000);
+    } finally {
+      await settings({ answer: 15 });
+    }
+  });
+
   it('staff may name the table; a zone is not an offer; the deadline passing shows as expired', async () => {
     nextDay();
     const entry = await add();

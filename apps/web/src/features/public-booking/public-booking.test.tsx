@@ -284,6 +284,58 @@ describe('the booking page', () => {
     expect(calls.count(RESERVE)).toBe(0);
   });
 
+  it('the note and marketing questions follow the widget: shown and sent when on, absent and not sent when off (block B26; SET-003)', async () => {
+    const on = api();
+    const view = renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fillGuest();
+    fireEvent.change(screen.getByLabelText('Allergie of voorkeur (optioneel)'), { target: { value: 'Notenallergie' } });
+    fireEvent.click(screen.getByLabelText('Houd me op de hoogte van nieuws en aanbiedingen'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    await waitFor(() => expect(on.count(RESERVE)).toBe(1));
+    const sent = on.calls.find((c) => c.key === RESERVE)!.body as {
+      note?: string;
+      guest: { marketingConsent?: boolean };
+    };
+    expect(sent.note).toBe('Notenallergie');
+    expect(sent.guest.marketingConsent).toBe(true);
+    view.unmount();
+
+    const off = api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ widget: { ...publicLocation().widget, askNote: false, askMarketing: false } })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    expect(screen.queryByLabelText('Allergie of voorkeur (optioneel)')).toBeNull();
+    expect(screen.queryByLabelText('Houd me op de hoogte van nieuws en aanbiedingen')).toBeNull();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    await waitFor(() => expect(off.count(RESERVE)).toBe(1));
+    const quiet = off.calls.find((c) => c.key === RESERVE)!.body as Record<string, unknown> & {
+      guest: Record<string, unknown>;
+    };
+    expect(quiet).not.toHaveProperty('note');
+    expect(quiet.guest).not.toHaveProperty('marketingConsent');
+  });
+
+  it('the look settings reach the page: accent colour, corners and heading font (block B26; SET-003)', async () => {
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            widget: { ...publicLocation().widget, accent: '#1F5F4A', corners: 16, headings: 'serif' },
+          }),
+        ),
+    });
+    const { container } = renderPublic(`/book/${SLUG}`);
+    await cta('Kies een tijd');
+    const shell = container.querySelector<HTMLElement>('.pub')!;
+    expect(shell.style.getPropertyValue('--pub-accent')).toBe('#1F5F4A');
+    expect(shell.style.getPropertyValue('--pub-radius')).toBe('16px');
+    expect(shell.dataset.headings).toBe('serif');
+  });
+
   it('a duplicate booking is explained; the marketing source of the link is passed on', async () => {
     const calls = api({ [RESERVE]: () => error(409, 'DUPLICATE_RESERVATION') });
     renderPublic(`/book/${SLUG}?ref=google`);

@@ -187,7 +187,10 @@ test('at 390 px the console fits; in English too', async ({ browser }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await shot(page, '07-support.phone.nl');
+  // Wait for the choice to be saved before reloading (block B26, DR-111 k): a reload during the save came back Dutch.
+  const saved = page.waitForResponse((res) => res.url().endsWith('/auth/locale') && res.request().method() === 'PUT');
   await page.getByRole('button', { name: 'English' }).click();
+  expect((await saved).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Support access', level: 1 })).toBeVisible();
   await shot(page, '08-support.phone.en');
   await page.goto('/admin');

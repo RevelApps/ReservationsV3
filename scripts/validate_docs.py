@@ -434,6 +434,24 @@ DUTCH = re.compile(r"\b(de|het|een|wordt|niet|voor|van|naar|zonder|altijd|nooit|
 prose = {p: without_code(read(p)) for p in markdown_files()}
 dutch = [p for p, t in prose.items() if len(DUTCH.findall(t)) > 5 and p != "prototype/README-EN.md"]
 check("documentation is in English", not dutch, dutch[:5])
+# Block B26 (human review #4 finding 4): the local template names every documented variable.
+_config = read("docs/operations/DEPLOYMENT-AND-OPERATIONS.md").split("## Configuration and environment variables")[1]
+_config = _config.split("\n## ")[0]
+_documented = {name for line in _config.splitlines() if line.startswith("| `")
+               for name in re.findall(r"`([A-Z][A-Z0-9_]+)`", line.split("|")[1])}
+_template = set(re.findall(r"^#?\s*([A-Z][A-Z0-9_]+)=", read(".env.example"), re.M))
+check(".env.example lists every variable of the operations guide", _documented <= _template,
+      sorted(_documented - _template))
+# Block B26 (register DR-109): the alerts page names every alert rule; every runbook a rule names exists.
+_rules_src = read("packages/observability/src/alert-rules.ts")
+_rule_ids = set(re.findall(r"^\s+id: '([a-z-]+)',", _rules_src, re.M))
+_alerts_doc = read("docs/operations/ALERTS.md")
+_listed = set(re.findall(r"^\| `([a-z-]+)` \|", _alerts_doc, re.M))
+check("ALERTS.md lists exactly the alert rules of alert-rules.ts", bool(_rule_ids) and _rule_ids == _listed,
+      sorted(_rule_ids ^ _listed))
+_runbooks = set(re.findall(r"runbook: '([a-z-]+\.md)'", _rules_src))
+_missing_runbooks = sorted(r for r in _runbooks if not os.path.exists(os.path.join(ROOT, "docs/operations/runbooks", r)))
+check("every runbook an alert rule names exists", bool(_runbooks) and not _missing_runbooks, _missing_runbooks)
 workflow_files = [os.path.join(".github/workflows", f) for f in os.listdir(os.path.join(ROOT, ".github/workflows"))]
 dutch_yml = [p for p in workflow_files if len(DUTCH.findall(read(p))) > 2]
 check("workflows are in English", not dutch_yml, dutch_yml)

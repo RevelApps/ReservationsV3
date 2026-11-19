@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { acceptCorrelationId, newCorrelationId } from './correlation.ts';
-import { assertErrorMonitoringConfig, ErrorMonitoringNotConfiguredError } from './error-reporter.ts';
+import {
+  assertErrorMonitoringConfig,
+  InvalidErrorMonitoringDsnError,
+  parseErrorMonitoringDsn,
+  scrubMonitoringEvent,
+} from './error-reporter.ts';
 import { isRedactedKey, redact, REDACTED, scrubText } from './redaction.ts';
 
 // Assembled at run time so the repository's secret scanner does not flag the fixture.
@@ -112,15 +117,51 @@ describe('correlation ids', () => {
   });
 });
 
-describe('error-monitoring configuration (register DR-08)', () => {
-  it('fails loudly when a DSN is set but no adapter exists', () => {
-    expect(() => assertErrorMonitoringConfig('https://key@monitoring.example.eu/1')).toThrow(
-      ErrorMonitoringNotConfiguredError,
-    );
+describe('error-monitoring configuration (register DR-08; block B26, DR-107 c)', () => {
+  it('a Sentry-protocol DSN switches monitoring on; unset or empty leaves it off', () => {
+    expect(parseErrorMonitoringDsn('https://key@monitoring.example.eu/1')).toBe('https://key@monitoring.example.eu/1');
+    expect(parseErrorMonitoringDsn('https://key@glitchtip.example.eu/errors/42')).not.toBeNull();
+    expect(parseErrorMonitoringDsn(undefined)).toBeNull();
+    expect(parseErrorMonitoringDsn('  ')).toBeNull();
+    expect(() => assertErrorMonitoringConfig(undefined)).not.toThrow();
   });
 
-  it('accepts an unset or empty DSN', () => {
-    expect(() => assertErrorMonitoringConfig(undefined)).not.toThrow();
-    expect(() => assertErrorMonitoringConfig('  ')).not.toThrow();
+  it('fails loudly on a DSN that is not one, and never echoes it', () => {
+    for (const dsn of [
+      'not a url',
+      'ftp://key@host.example/1',
+      'https://host.example/1',
+      'https://key@host.example/abc',
+    ]) {
+      expect(() => assertErrorMonitoringConfig(dsn), dsn).toThrow(InvalidErrorMonitoringDsnError);
+      try {
+        parseErrorMonitoringDsn(dsn);
+      } catch (error) {
+        expect((error as Error).message).not.toContain(dsn);
+      }
+    }
+  });
+});
+
+describe('what is sent to error monitoring (block B26, DR-107 c)', () => {
+  it('scrubs messages, redacts extra data and drops request, user, breadcrumbs and host name', () => {
+    const event = scrubMonitoringEvent({
+      message: 'mail to ann@example.nl failed',
+      exception: { values: [{ type: 'Error', value: 'guest +31 6 1234 5678 not found' }] },
+      request: { url: '/manage/abc', cookies: { session: 'x' } },
+      user: { email: 'ann@example.nl' },
+      breadcrumbs: [{ message: 'GET /guests?q=ann' }],
+      server_name: 'api-7f9c',
+      extra: { guestEmail: 'ann@example.nl', attempts: 3 },
+      tags: { operation: 'job notification.send', correlationId: 'c-1' },
+    });
+    expect(event.message).toBe('mail to [email] failed');
+    expect(event.exception?.values?.[0]?.value).toBe('guest [phone] not found');
+    expect(event).not.toHaveProperty('request');
+    expect(event).not.toHaveProperty('user');
+    expect(event).not.toHaveProperty('breadcrumbs');
+    expect(event).not.toHaveProperty('server_name');
+    expect(event.extra).toEqual({ guestEmail: REDACTED, attempts: 3 });
+    expect(event.tags).toEqual({ operation: 'job notification.send', correlationId: 'c-1' });
   });
 });

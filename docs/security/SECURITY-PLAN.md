@@ -36,12 +36,18 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   authenticated endpoints; per IP **and** per account.
 - CSRF: `SameSite=Lax` plus a double-submit token on every state-changing
   request from the browser.
-- CORS: own origins only; the public widget gets an explicit allowlist per
-  location.
-- Security headers: `Content-Security-Policy` (no inline scripts),
-  `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`,
-  `Permissions-Policy`, `X-Frame-Options`/`frame-ancestors` (the widget is
-  embeddable only on allowed domains).
+- CORS: own origins only (the browser reaches the api under `/api` on its
+  own origin, register DR-51).
+- Security headers (block B26; `apps/web/security-headers.conf`, sent by the
+  web image and by the preview server the end-to-end tests run against):
+  `Content-Security-Policy` (`default-src 'self'`, no inline scripts or
+  styles, no `eval`, `connect-src 'self'` — browser error reports go through
+  the api's relay), `Strict-Transport-Security`, `X-Content-Type-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`,
+  `X-Frame-Options: DENY` and `frame-ancestors 'none'`: no page — staff app
+  or booking page — may be framed by another site (register DR-108).
+  Embedding the booking page with a per-location list of allowed domains is
+  a later feature, not V1. Test: `apps/web/e2e/security-headers.e2e.ts`.
 
 ## Injection and output
 - Parameterised queries or an ORM only; no string concatenation.

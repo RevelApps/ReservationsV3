@@ -522,6 +522,69 @@ describe('auto-checkout (RES-007; the job of block B09)', () => {
       await db.destroy();
     }
   });
+
+  it('across midnight: a late-service guest is checked out once, with one audit event (block B26; RES-007)', async () => {
+    const current = (await r.admin.send('get', r.path('/service-settings'))).body;
+    const { locationId: _l, ...body } = current;
+    expect(
+      (
+        await r.admin.send(
+          'put',
+          r.path('/service-settings'),
+          { ...body, autoCheckoutMinutes: 15 },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(200);
+    const date = tuesday();
+    const next = new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    // 23:30 in the late service (21:30–01:00) for 60 minutes: planned end 00:30 the next day.
+    const late = await create({ date, seatId: r.k1.id, time: '23:30', durationMinutes: 60 });
+    await r.reservations.setVisit(r.scope, late.id, 'seated', staff());
+    const db = createDatabase(tdb.appUrl, { maxConnections: 1 });
+    const logger = createLogger({ service: 'test', level: 'silent' });
+    const mine = async (now: Date) => {
+      await autoCheckout(db, now, logger, checkOutDueReservations);
+      return r.reservations.get(r.scope, late.id);
+    };
+    try {
+      // Before the margin has passed (00:44): still seated.
+      expect((await mine(at(next, '00:44'))).visitStatus).toBe('seated');
+      // 00:45 the next calendar day: checked out at the planned end.
+      const done: Reservation = await mine(at(next, '00:45'));
+      expect(done).toMatchObject({ visitStatus: 'done', leftAt: at(next, '00:30').toISOString(), version: 3 });
+      expect(done.date).toBe(date); // the business date stays the evening's
+      // A later run changes nothing more.
+      expect((await mine(at(next, '01:30'))).version).toBe(3);
+      expect(await auditCount(late.id, 'reservation.auto_checkout')).toBe(1);
+    } finally {
+      await db.destroy();
+    }
+  });
+});
+
+describe('a table taken out of service (block B26; OPT-012)', () => {
+  it('a block over a booked table moves nothing; a new booking on it is refused as blocked', async () => {
+    const date = tuesday();
+    const booked = await create({ date, seatId: r.k2.id, time: '19:00', durationMinutes: 90 });
+    const before = await r.reservations.get(r.scope, booked.id);
+    const block = await r.admin.send(
+      'post',
+      r.path('/table-blocks'),
+      { tableId: r.k2.id, from: { date, time: '18:00' }, until: { date, time: '22:00' }, reason: 'maintenance' },
+      { headers: idempotency() },
+    );
+    expect(block.status, JSON.stringify(block.body)).toBe(201);
+    // The reservation keeps its table, assignment and version (no silent change).
+    const after = await r.reservations.get(r.scope, booked.id);
+    expect(after).toMatchObject({ seatId: r.k2.id, version: before.version });
+    expect(after.assignment).toEqual(before.assignment);
+    expect(await auditCount(booked.id, 'reservation.update')).toBe(0);
+    // The blocked table is no longer a valid seat.
+    const refusal = await refused(create({ date, seatId: r.k2.id, time: '20:00', durationMinutes: 60 }));
+    expect(refusal.code).toBe('VALIDATION_FAILED');
+    expect(refusal.details).toContainEqual({ field: 'seatId', code: 'blocked' });
+  });
 });
 
 describe('audit and the correlation id', () => {

@@ -5,20 +5,11 @@ import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
-import { invalidFields, Switch, TextInput } from './controls';
+import { invalidFields, TextInput } from './controls';
 import { useSettingsMutation, useTags } from './queries';
 
-/** The prototype's attribute colours (TAGCOLS), without its duplicates. */
+/** The prototype's attribute colours (TAGCOLS), without its duplicates; the first is a new tag's stored colour. */
 export const TAG_COLOURS = ['#7D7B57', '#3E8E5A', '#C84B4B', '#4D8A8C', '#A8761F', '#8A7B5A', '#4A5A4E', '#6F6F69'];
-
-export function TagPill({ name, colour }: { name: string; colour: string }) {
-  return (
-    <span className="tagpill" style={{ color: colour, borderColor: `${colour}44`, background: `${colour}14` }}>
-      <i className="tagdot" style={{ background: colour }} />
-      {name}
-    </span>
-  );
-}
 
 interface Draft {
   id?: string;
@@ -33,7 +24,11 @@ interface Draft {
  * Guest characteristics and reservation attributes (block B22a; SET-006;
  * register DR-73 interpretation 1): one catalogue per kind and location.
  * Reservations and guests keep the names; renaming rewrites them at this
- * location in one go, and a name in use cannot be deleted (switch it off).
+ * location in one go, and a name in use cannot be deleted.
+ *
+ * Only the name is shown (block B26, DR-111 c): colour, description and the
+ * active switch have no effect until the editors offer catalogue tags, so
+ * they are hidden; their stored values are kept and sent back unchanged.
  */
 export function TagsPanel({ kind, readOnly }: { kind: TagKind; readOnly: boolean }) {
   const { t } = useTranslation();
@@ -49,9 +44,7 @@ export function TagsPanel({ kind, readOnly }: { kind: TagKind; readOnly: boolean
       <div className="screenhead">
         <div>
           <h1>{t(`settings.${k}.title`)}</h1>
-          <p className="sub">
-            {t('settings.tags.count', { total: tags.length, active: tags.filter((x) => x.active).length })}
-          </p>
+          <p className="sub">{t('settings.tags.total', { count: tags.length })}</p>
         </div>
         {readOnly ? null : (
           <button type="button" className="btn-primary" onClick={() => setSelected('new')}>
@@ -68,9 +61,7 @@ export function TagsPanel({ kind, readOnly }: { kind: TagKind; readOnly: boolean
               <thead>
                 <tr>
                   <th>{t('settings.tags.name')}</th>
-                  <th>{t('settings.tags.description')}</th>
                   <th>{t('settings.tags.used')}</th>
-                  <th>{t('settings.tags.on')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -78,12 +69,10 @@ export function TagsPanel({ kind, readOnly }: { kind: TagKind; readOnly: boolean
                   <tr key={tag.id} className={selected === tag.id ? 'on' : undefined}>
                     <td>
                       <button type="button" className="btn-link rowname" onClick={() => setSelected(tag.id)}>
-                        <TagPill name={tag.name} colour={tag.colour} />
+                        {tag.name}
                       </button>
                     </td>
-                    <td className="ink3 t-sm clip">{tag.description}</td>
                     <td className="mono">{tag.usage}</td>
-                    <td>{tag.active ? t('settings.yes') : t('settings.no')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -160,7 +149,7 @@ function TagEditor({
         </button>
       </div>
       <div className="edtitle">
-        <TagPill name={draft.name || t('settings.tags.unnamed')} colour={draft.colour} />
+        <h2>{draft.name || t('settings.tags.unnamed')}</h2>
         {tag ? <p className="meta">{t('settings.usage', { count: tag.usage })}</p> : null}
       </div>
       <div className="pbody">
@@ -176,42 +165,6 @@ function TagEditor({
           />
           {bad.has('name') ? <p className="field-error">{t('settings.nameTaken')}</p> : null}
           {renamed ? <div className="secguide">{t('settings.tags.renameWarn', { count: tag.usage })}</div> : null}
-          <TextInput
-            label={t('settings.tags.description')}
-            maxLength={200}
-            value={draft.description ?? ''}
-            disabled={readOnly}
-            onChange={(v) => setDraft({ ...draft, description: v })}
-          />
-          <div className="field">
-            <span className="flabel">{t('settings.tags.colour')}</span>
-            <div className="rowflex wrap" role="group" aria-label={t('settings.tags.colour')}>
-              {TAG_COLOURS.map((colour) => (
-                <button
-                  key={colour}
-                  type="button"
-                  className={`swatch${draft.colour === colour ? ' on' : ''}`}
-                  style={{ background: colour }}
-                  aria-pressed={draft.colour === colour}
-                  aria-label={colour}
-                  disabled={readOnly}
-                  onClick={() => setDraft({ ...draft, colour })}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="linkrow">
-            <span className="tx">
-              <b>{t('settings.tags.inUse')}</b>
-              <span>{t('settings.tags.inUseHint')}</span>
-            </span>
-            <Switch
-              label={t('settings.tags.inUse')}
-              checked={draft.active}
-              disabled={readOnly}
-              onChange={(v) => setDraft({ ...draft, active: v })}
-            />
-          </div>
         </div>
       </div>
       {readOnly ? null : (

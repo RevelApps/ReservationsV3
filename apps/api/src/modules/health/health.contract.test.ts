@@ -1,12 +1,21 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { HealthResponse, ReadinessResponse, RequestId } from '@guestit/contracts';
+import {
+  ClientConfig,
+  ErrorEnvelope,
+  HealthResponse,
+  MONITORING_ENVELOPE_MAX_BYTES,
+  MonitoringRelayResponse,
+  ReadinessResponse,
+  RequestId,
+} from '@guestit/contracts';
 import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../../app.module';
 import { configureApp } from '../../configure-app';
 import { DatabaseProbe } from './database-probe';
+import { EnvelopeForwarder, envelopeUrl } from './monitoring-relay.controller';
 
 class FakeProbe extends DatabaseProbe {
   constructor(private readonly up: boolean) {
@@ -48,6 +57,161 @@ describe('GET /health', () => {
     await request((await start(false)).getHttpServer())
       .get('/health')
       .expect(200);
+  });
+});
+
+describe('no CORS (block B26; THREAT-MODEL T6; register DR-51)', () => {
+  it('a request from another origin gets no Access-Control header: browsers keep its answer from that site', async () => {
+    const server = (await start(true)).getHttpServer();
+    for (const res of [
+      await request(server).get('/health').set('Origin', 'https://attacker.example'),
+      await request(server)
+        .options('/auth/login')
+        .set('Origin', 'https://attacker.example')
+        .set('Access-Control-Request-Method', 'POST'),
+    ]) {
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+      expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+    }
+  });
+});
+
+describe('GET /client-config (block B26; register DR-107 c)', () => {
+  it('without ERROR_MONITORING_DSN error monitoring is off; no session is needed and nothing is cached', async () => {
+    const saved = process.env.ERROR_MONITORING_DSN;
+    try {
+      const server = (await start(true)).getHttpServer();
+      delete process.env.ERROR_MONITORING_DSN;
+      const res = await request(server).get('/client-config').expect(200);
+      expect(ClientConfig.parse(res.body)).toEqual({ errorMonitoring: null });
+      expect(res.headers['cache-control']).toBe('no-store');
+    } finally {
+      if (saved === undefined) delete process.env.ERROR_MONITORING_DSN;
+      else process.env.ERROR_MONITORING_DSN = saved;
+    }
+  });
+
+  it('with a DSN the browser gets the DSN, the environment and the release — nothing else', async () => {
+    const saved = { dsn: process.env.ERROR_MONITORING_DSN, sha: process.env.COMMIT_SHA };
+    try {
+      process.env.COMMIT_SHA = 'abc1234';
+      const server = (await start(true)).getHttpServer();
+      // Set after start-up, so the api's own reporter stays log-only in this test.
+      process.env.ERROR_MONITORING_DSN = 'https://publickey@errors.example.eu/3';
+      const res = await request(server).get('/client-config').expect(200);
+      expect(ClientConfig.parse(res.body)).toEqual({
+        errorMonitoring: {
+          dsn: 'https://publickey@errors.example.eu/3',
+          environment: process.env.NODE_ENV ?? null,
+          release: 'abc1234',
+        },
+      });
+    } finally {
+      for (const [key, value] of [
+        ['ERROR_MONITORING_DSN', saved.dsn],
+        ['COMMIT_SHA', saved.sha],
+      ] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+});
+
+describe('POST /monitoring/envelope (block B26; register DR-108 c)', () => {
+  const DSN = 'https://publickey@errors.example.eu/3';
+  const envelope = (dsn: string, extra = '') =>
+    `${JSON.stringify({ event_id: 'a'.repeat(32), dsn })}\n{"type":"event"}\n{"message":"x"}${extra}`;
+
+  async function relay(upstream: number | Error) {
+    const forwarded: { url: string; body: string }[] = [];
+    const forwarder = {
+      forward: (url: string, body: Buffer) => {
+        forwarded.push({ url, body: body.toString('utf8') });
+        return upstream instanceof Error ? Promise.reject(upstream) : Promise.resolve(upstream);
+      },
+    };
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(DatabaseProbe)
+      .useValue(new FakeProbe(true))
+      .overrideProvider(EnvelopeForwarder)
+      .useValue(forwarder)
+      .compile();
+    app = configureApp(moduleRef.createNestApplication());
+    await app.init();
+    return { server: app.getHttpServer(), forwarded };
+  }
+
+  async function withDsn<T>(dsn: string | undefined, body: () => Promise<T>): Promise<T> {
+    const saved = process.env.ERROR_MONITORING_DSN;
+    if (dsn === undefined) delete process.env.ERROR_MONITORING_DSN;
+    else process.env.ERROR_MONITORING_DSN = dsn;
+    try {
+      return await body();
+    } finally {
+      if (saved === undefined) delete process.env.ERROR_MONITORING_DSN;
+      else process.env.ERROR_MONITORING_DSN = saved;
+    }
+  }
+
+  it('forwards an envelope for the configured DSN to its envelope endpoint, unchanged and without a session', async () => {
+    const { server, forwarded } = await relay(200);
+    await withDsn(DSN, async () => {
+      const res = await request(server)
+        .post('/monitoring/envelope')
+        .set('Content-Type', 'text/plain;charset=UTF-8')
+        .send(envelope(DSN))
+        .expect(200);
+      expect(MonitoringRelayResponse.parse(res.body)).toEqual({ status: 'accepted' });
+    });
+    expect(forwarded).toEqual([{ url: 'https://errors.example.eu/api/3/envelope/', body: envelope(DSN) }]);
+  });
+
+  it('refuses: monitoring off (404), another DSN or no envelope (400), another type (415), too large (413) — nothing forwarded', async () => {
+    const { server, forwarded } = await relay(200);
+    await withDsn(undefined, () =>
+      request(server).post('/monitoring/envelope').set('Content-Type', 'text/plain').send(envelope(DSN)).expect(404),
+    );
+    await withDsn(DSN, async () => {
+      for (const body of [envelope('https://publickey@attacker.example/3'), 'not an envelope', '']) {
+        const res = await request(server).post('/monitoring/envelope').set('Content-Type', 'text/plain').send(body);
+        expect(res.status).toBe(400);
+        expect(ErrorEnvelope.parse(res.body).error.code).toBe('MONITORING_ENVELOPE_DSN');
+      }
+      await request(server).post('/monitoring/envelope').send({ dsn: DSN }).expect(415);
+      const big = await request(server)
+        .post('/monitoring/envelope')
+        .set('Content-Type', 'text/plain')
+        .send(envelope(DSN, 'x'.repeat(MONITORING_ENVELOPE_MAX_BYTES)));
+      expect(big.status).toBe(413);
+    });
+    expect(forwarded).toEqual([]);
+  });
+
+  it('passes a slow-down on as 429 and any other upstream failure as 502', async () => {
+    for (const [upstream, status] of [
+      [429, 429],
+      [500, 502],
+      [new Error('connect ECONNREFUSED'), 502],
+    ] as const) {
+      const { server } = await relay(upstream);
+      await withDsn(DSN, () =>
+        request(server)
+          .post('/monitoring/envelope')
+          .set('Content-Type', 'text/plain')
+          .send(envelope(DSN))
+          .expect(status),
+      );
+      await app?.close();
+      app = undefined;
+    }
+  });
+
+  it('builds the envelope endpoint from the DSN, keeping a path prefix', () => {
+    expect(envelopeUrl('https://k@o1.ingest.de.sentry.io/42')).toBe('https://o1.ingest.de.sentry.io/api/42/envelope/');
+    expect(envelopeUrl('https://k@glitchtip.example.eu:8443/errors/7')).toBe(
+      'https://glitchtip.example.eu:8443/errors/api/7/envelope/',
+    );
   });
 });
 

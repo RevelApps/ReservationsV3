@@ -317,11 +317,80 @@ interface Context {
   to: Date;
   /** Tables held by other bookings in a way that collides with the candidate (turn time included). */
   taken: Set<string>;
+  /**
+   * Zone capacity with a table per zone, computed once per check: it depends
+   * only on the world, the candidate and the zone, never on the seat (block
+   * B26: a check judged it again for every seat of the zone).
+   */
+  zoneFit: Map<string, boolean>;
+}
+
+/**
+ * The floor plan of a world — zones, tables and combinations, checked, with
+ * its seats and look-ups (block B26). It is the same for every check against
+ * the same arrays, so it is built once per `world.tables` array and rebuilt
+ * whenever the zones, tables or combinations arrays are different ones; the
+ * planner checks one floor plan hundreds of times. Worlds are never changed
+ * in place (every caller builds a new world per request).
+ */
+interface FloorPlan {
+  zonesArray: World['zones'];
+  combinationsArray: World['combinations'];
+  zoneIds: Set<string>;
+  seatIds: Set<string>;
+  seats: Seat[];
+  seatById: Map<string, Seat>;
+  zones: Map<string, EngineZone>;
+  tables: Map<string, EngineTable>;
+  combinations: Map<string, EngineCombination>;
+}
+
+const floorPlans = new WeakMap<World['tables'], FloorPlan>();
+
+function floorPlanOf(world: World): FloorPlan {
+  const cached = floorPlans.get(world.tables);
+  if (cached && cached.zonesArray === world.zones && cached.combinationsArray === world.combinations) return cached;
+  const fail = (message: string): never => {
+    throw new ConstraintEngineError(message);
+  };
+  const zoneIds = new Set(world.zones.map((zone) => zone.id));
+  const tables = new Map(world.tables.map((table) => [table.id, table]));
+  const seatIds = new Set<string>();
+  for (const table of world.tables) {
+    if (seatIds.has(table.id)) fail(`seat ${table.id} appears twice`);
+    seatIds.add(table.id);
+    if (!zoneIds.has(table.zoneId)) fail(`table ${table.id} is in an unknown zone`);
+  }
+  for (const combination of world.combinations) {
+    if (seatIds.has(combination.id)) fail(`seat ${combination.id} appears twice`);
+    seatIds.add(combination.id);
+    if (!zoneIds.has(combination.zoneId)) fail(`combination ${combination.id} is in an unknown zone`);
+    if (new Set(combination.tableIds).size < 2) fail(`combination ${combination.id} has fewer than two tables`);
+    for (const tableId of combination.tableIds) {
+      const table = tables.get(tableId);
+      if (!table) fail(`combination ${combination.id} names an unknown table`);
+      else if (table.zoneId !== combination.zoneId) fail(`combination ${combination.id} spans zones`);
+    }
+  }
+  const seats = seatsOf(world);
+  const plan: FloorPlan = {
+    zonesArray: world.zones,
+    combinationsArray: world.combinations,
+    zoneIds,
+    seatIds,
+    seats,
+    seatById: new Map(seats.map((seat) => [seat.seatId, seat])),
+    zones: new Map(world.zones.map((zone) => [zone.id, zone])),
+    tables,
+    combinations: new Map(world.combinations.map((combination) => [combination.id, combination])),
+  };
+  floorPlans.set(world.tables, plan);
+  return plan;
 }
 
 function prepare(world: World, candidate: Candidate): Context {
-  check(world, candidate);
-  const seats = seatsOf(world);
+  const plan = check(world, candidate);
+  const seats = plan.seats;
   const from = candidate.startsAt;
   const to = new Date(from.getTime() + candidate.durationMinutes * MINUTE);
   const found: CandidateReason[] = [];
@@ -345,15 +414,16 @@ function prepare(world: World, candidate: Candidate): Context {
     world,
     candidate,
     seats,
-    seatById: new Map(seats.map((seat) => [seat.seatId, seat])),
-    zones: new Map(world.zones.map((zone) => [zone.id, zone])),
-    tables: new Map(world.tables.map((table) => [table.id, table])),
-    combinations: new Map(world.combinations.map((combination) => [combination.id, combination])),
+    seatById: plan.seatById,
+    zones: plan.zones,
+    tables: plan.tables,
+    combinations: plan.combinations,
     candidateReasons,
     overridden,
     from,
     to,
     taken: takenTables(world, candidate, from, to),
+    zoneFit: new Map(),
   };
 }
 
@@ -408,14 +478,21 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
   // Table occupancy, through combinations, with duration and turn time.
   if (seat.tableIds.some((id) => context.taken.has(id))) reasons.push('occupied');
   // Zone capacity with a table: the zone's seats, never the margin (CAP-002, CAP-004).
-  if (world.capacity && !zoneFits(world, world.capacity, candidate, seat.zoneId, true)) reasons.push('zone-cap');
+  if (world.capacity) {
+    let fits = context.zoneFit.get(seat.zoneId);
+    if (fits === undefined) {
+      fits = zoneFits(world, world.capacity, candidate, seat.zoneId, true);
+      context.zoneFit.set(seat.zoneId, fits);
+    }
+    if (!fits) reasons.push('zone-cap');
+  }
   // Not proposed automatically: valid, flagged.
   if (members.some((table) => table.excluded)) warnings.push('excluded');
   return { reasons, warnings };
 }
 
 /** Refuse input that contradicts itself instead of guessing (acceptance 4). */
-function check(world: World, candidate: Candidate): void {
+function check(world: World, candidate: Candidate): FloorPlan {
   const fail = (message: string): never => {
     throw new ConstraintEngineError(message);
   };
@@ -425,25 +502,9 @@ function check(world: World, candidate: Candidate): void {
   }
   if (Number.isNaN(candidate.startsAt.getTime())) fail('the arrival instant is invalid');
   if (!Number.isInteger(world.turnMinutes) || world.turnMinutes < 0) fail('turn time must be ≥ 0');
-  const zones = new Set(world.zones.map((zone) => zone.id));
-  const tables = new Map(world.tables.map((table) => [table.id, table]));
-  const ids = new Set<string>();
-  for (const table of world.tables) {
-    if (ids.has(table.id)) fail(`seat ${table.id} appears twice`);
-    ids.add(table.id);
-    if (!zones.has(table.zoneId)) fail(`table ${table.id} is in an unknown zone`);
-  }
-  for (const combination of world.combinations) {
-    if (ids.has(combination.id)) fail(`seat ${combination.id} appears twice`);
-    ids.add(combination.id);
-    if (!zones.has(combination.zoneId)) fail(`combination ${combination.id} is in an unknown zone`);
-    if (new Set(combination.tableIds).size < 2) fail(`combination ${combination.id} has fewer than two tables`);
-    for (const tableId of combination.tableIds) {
-      const table = tables.get(tableId);
-      if (!table) fail(`combination ${combination.id} names an unknown table`);
-      else if (table.zoneId !== combination.zoneId) fail(`combination ${combination.id} spans zones`);
-    }
-  }
+  const plan = floorPlanOf(world);
+  const zones = plan.zoneIds;
+  const ids = plan.seatIds;
   for (const code of candidate.overrides ?? []) {
     if (!(OVERRIDABLE as readonly string[]).includes(code)) fail(`${String(code)} cannot be overridden`);
   }
@@ -456,4 +517,5 @@ function check(world: World, candidate: Candidate): void {
     if (!ids.has(occupancy.seatId)) fail(`an occupancy holds an unknown seat`);
     if (!(occupancy.endsAt.getTime() > occupancy.startsAt.getTime())) fail('an occupancy ends before it starts');
   }
+  return plan;
 }

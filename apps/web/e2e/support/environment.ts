@@ -31,8 +31,8 @@ const STORAGE_ENV = {
   OBJECT_STORAGE_ACCESS_KEY: 'e2e',
   OBJECT_STORAGE_SECRET_KEY: 'e2e',
 };
-/** The web preview the public links lead to (playwright.config.ts). */
-export const WEB_BASE_URL = 'http://localhost:4173';
+/** The web preview the public links lead to (playwright.config.ts; HTTPS for WebKit, block B26). */
+export const WEB_BASE_URL = `${process.env.E2E_HTTPS === '1' ? 'https' : 'http'}://localhost:4173`;
 /**
  * Block B36: the simulated messaging provider (never in production; register
  * DR-06, DR-100 a) for the api and the worker, and the secret its webhook is

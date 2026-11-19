@@ -23,6 +23,7 @@ import { startTestJobs } from '../support/test-jobs';
 import { APP_BASE_URL, FakeMailTransport } from '../support/test-worker';
 import { newReservation } from '../files/attachments-setup';
 import { png } from '../../src/modules/files/test-files';
+import { alertSignal } from '../support/alerts';
 
 // Block B28b against a real database (FEAT-002 ONB-008; decisions B5, B9;
 // register DR-81 b, DR-83): the hourly sweep moves a trial to grace,
@@ -460,6 +461,7 @@ describe('deletion of attachment files (block B30; DR-83 interpretation 11)', ()
 
     // Without object storage the organisation is not deleted: the job fails, and is retried.
     await expect(sweep(410, { delete: true, purgeRegistrations: false })).rejects.toThrow(/failed for 1/);
+    expect(alertSignal('trial-lifecycle-failed', logs).fires).toBe(true); // block B26 (DR-109)
     expect(await rows('reservation_attachment')).toBe(2);
     expect((await trialOf(doomed.scope.organisationId)).state).toBe('deletion_scheduled');
 

@@ -58,6 +58,21 @@ describe('apiRequest', () => {
     expect(onConflict).toHaveBeenCalledTimes(1);
   });
 
+  it('a 409 the caller answers itself raises no generic conflict; any other code still does (block B26; DR-111 e)', async () => {
+    const onConflict = vi.fn();
+    setApiEvents({ onConflict });
+    answer(409, error(409, 'CAPACITY_CHANGED').body);
+    await expect(apiRequest('PATCH', '/x', { body: {}, answers: ['CAPACITY_CHANGED'] })).rejects.toMatchObject({
+      code: 'CAPACITY_CHANGED',
+    });
+    expect(onConflict).not.toHaveBeenCalled();
+    answer(409, error(409, 'STALE_VERSION').body);
+    await expect(apiRequest('PATCH', '/x', { body: {}, answers: ['CAPACITY_CHANGED'] })).rejects.toMatchObject({
+      code: 'STALE_VERSION',
+    });
+    expect(onConflict).toHaveBeenCalledTimes(1);
+  });
+
   it('a non-JSON error page and a lost connection become stable errors', async () => {
     vi.stubGlobal(
       'fetch',

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   createErrorReporter,
   createLogger,
-  ErrorMonitoringNotConfiguredError,
+  installProcessErrorHandlers,
+  InvalidErrorMonitoringDsnError,
   NestJsonLogger,
   resolveLogLevel,
   runWithCorrelationId,
@@ -99,10 +100,84 @@ describe('error reporter', () => {
     });
   });
 
-  it('refuses to start with a DSN while no adapter exists (register DR-08)', () => {
+  it('refuses to start with a DSN that is not one (block B26, DR-107 c)', () => {
     const { logger } = memoryLogger();
-    expect(() => createErrorReporter({ dsn: 'https://k@errors.example.eu/2', logger })).toThrow(
-      ErrorMonitoringNotConfiguredError,
+    expect(() => createErrorReporter({ dsn: 'errors.example.eu', logger })).toThrow(InvalidErrorMonitoringDsnError);
+  });
+
+  it('with a DSN it still logs, and sends one scrubbed event with service, operation and correlation id', async () => {
+    const { logger, lines } = memoryLogger();
+    const sent: unknown[] = [];
+    const transport = () => ({
+      send: (envelope: unknown) => {
+        sent.push(envelope);
+        return Promise.resolve({});
+      },
+      flush: () => Promise.resolve(true),
+    });
+    const reporter = createErrorReporter({
+      dsn: 'https://publickey@errors.example.eu/7',
+      logger,
+      service: 'worker',
+      environment: 'staging',
+      release: 'abc123',
+      transport,
+    });
+    expect(lines.some((line) => line.operation === 'monitoring.start')).toBe(true);
+    runWithCorrelationId('job-42', () =>
+      reporter.captureException(new Error('send to ann@example.nl failed'), { operation: 'job notification.send' }),
     );
+    expect(await reporter.flush!(1_000)).toBe(true);
+    expect(lines.find((line) => line.errorReport)).toMatchObject({ msg: 'send to [email] failed' });
+    type Item = [unknown, Record<string, unknown> & { exception?: { values: { value: string }[] } }];
+    const items = (sent as [unknown, Item[]][]).flatMap(([, entries]) => entries);
+    const event = items.map(([, payload]) => payload).find((payload) => payload?.exception);
+    expect(event).toBeDefined();
+    expect(event!.exception!.values[0]!.value).toBe('send to [email] failed');
+    expect(event!.tags).toMatchObject({
+      service: 'worker',
+      operation: 'job notification.send',
+      correlationId: 'job-42',
+    });
+    expect(event!.environment).toBe('staging');
+    expect(event!.release).toBe('abc123');
+    expect(event).not.toHaveProperty('request');
+    expect(event).not.toHaveProperty('user');
+    expect(event).not.toHaveProperty('server_name');
+    expect(JSON.stringify(sent)).not.toContain('ann@example.nl');
+  });
+
+  it('an uncaught exception waits for the report to leave, then ends the process', async () => {
+    const before = {
+      exception: new Set(process.listeners('uncaughtException')),
+      rejection: new Set(process.listeners('unhandledRejection')),
+    };
+    const order: string[] = [];
+    const reporter = {
+      captureException: () => {
+        order.push('captured');
+      },
+      flush: async () => {
+        order.push('flushed');
+        return true;
+      },
+    };
+    const exited = new Promise<number>((resolve) =>
+      installProcessErrorHandlers(reporter, (code) => {
+        order.push('exit');
+        resolve(code);
+      }),
+    );
+    const added = process.listeners('uncaughtException').filter((listener) => !before.exception.has(listener));
+    try {
+      for (const listener of added) (listener as (error: Error) => void)(new Error('boom'));
+      expect(await exited).toBe(1);
+      expect(order).toEqual(['captured', 'flushed', 'exit']);
+    } finally {
+      for (const listener of added) process.removeListener('uncaughtException', listener);
+      for (const listener of process.listeners('unhandledRejection')) {
+        if (!before.rejection.has(listener)) process.removeListener('unhandledRejection', listener);
+      }
+    }
   });
 });

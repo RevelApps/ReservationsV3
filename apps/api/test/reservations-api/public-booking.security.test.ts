@@ -107,6 +107,18 @@ describe('abuse protection (acceptance 6)', () => {
     }
     expect(last).toBe(429);
   });
+
+  it('availability queries are rate limited per IP (block B26; T14): 300 in ten minutes, then 429', async () => {
+    const reader = client();
+    const other = client();
+    for (let i = 0; i < 300; i += 1) {
+      const res = await reader.get(`/public/book/pub-pubsec-a/availability?date=${day(20)}&pax=2`);
+      expect(res.status, `query ${i}`).toBe(200);
+    }
+    expect((await reader.get(`/public/book/pub-pubsec-a/availability?date=${day(20)}&pax=2`)).status).toBe(429);
+    // Another source is unaffected.
+    expect((await other.get(`/public/book/pub-pubsec-a/availability?date=${day(20)}&pax=2`)).status).toBe(200);
+  });
 });
 
 describe('secrets and tenants', () => {

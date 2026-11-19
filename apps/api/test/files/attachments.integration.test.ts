@@ -38,6 +38,7 @@ import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { idempotency } from '../support/authz';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { alertSignal, probeSql } from '../support/alerts';
 
 // Block B30 — reservation attachments (FEAT-005; decisions B13, T12; register
 // DR-91) against a real database with an in-memory object store and a
@@ -352,6 +353,15 @@ describe('quarantine and the malware scan (acceptance 3; decision T12)', () => {
     const down = { scan: () => Promise.reject(new ScannerUnavailableError('connection refused')) };
     await expect(scan(attachment.id, { number: 1, last: false }, down as never)).rejects.toThrow(/connection refused/);
     expect((await status(attachment.id)).scan_status).toBe('quarantined');
+    // Block B26 (DR-109): a file waiting over 30 minutes for its scan is the scanner-backlog alert.
+    const backlog = async () => (await owner.query<{ n: number }>(probeSql('scanner-backlog'))).rows[0]!.n;
+    // The test clock lies in the past, so first make the file fresh by the database's clock, then 31 minutes old.
+    await owner.query('UPDATE reservation_attachment SET created_at = now() WHERE id = $1', [attachment.id]);
+    const waitingBefore = await backlog();
+    await owner.query("UPDATE reservation_attachment SET created_at = now() - interval '31 minutes' WHERE id = $1", [
+      attachment.id,
+    ]);
+    expect(await backlog()).toBe(waitingBefore + 1);
     const res = await link(attachment.id);
     expect(res.status).toBe(409);
     expect(err(res).code).toBe('ATTACHMENT_SCANNING');
@@ -359,6 +369,7 @@ describe('quarantine and the malware scan (acceptance 3; decision T12)', () => {
     expect((await status(attachment.id)).scan_status).toBe('failed');
     expect(store.objects.has(`clean:${key(attachment)}`)).toBe(false);
     expect(await audits('attachment.scan_failed', attachment.id)).toHaveLength(1);
+    expect(alertSignal('attachment-scan-failed', logs).fires).toBe(true);
     expect((await link(attachment.id)).status).toBe(409);
   });
 });
