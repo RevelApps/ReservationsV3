@@ -1,0 +1,503 @@
+import { createHash } from 'node:crypto';
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  type ImportAiOutcome,
+  type ImportAiRejection,
+  type ImportFailure,
+  type ImportJob,
+  type ImportJobList,
+  type ImportJobStatus,
+  type ImportJobSummary,
+  type ImportMapping,
+  type ImportSourceType,
+  type MapImportRequest,
+  type MappingEntry,
+  type MappingIssue,
+  missingFields,
+  SourceSchema,
+  type TargetField,
+  type ValueMapping,
+} from '@guestit/contracts';
+import {
+  checkValueMappings,
+  type ColumnChoice,
+  detectFormat,
+  evaluateMapping,
+  ImportFileError,
+  insertMapping,
+  JobQueue,
+  type ObjectStore,
+  readSource,
+} from '@guestit/backend';
+import { sql, type Transaction } from 'kysely';
+import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { DATABASE } from '../../database/database.module';
+import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
+import type { TenantContext } from '../../database/tenant-context';
+import { AuditWriter } from '../audit/audit-writer';
+import { ScopedRepository } from '../tenancy/scoped-repository';
+
+export const IMPORT_STORE = Symbol('IMPORT_STORE');
+
+/** The jobs listed on the import screen. */
+const LIST_LIMIT = 50;
+
+/**
+ * Import jobs (block B23; AIMIG-001..004; DR-101). Upload: the bytes decide
+ * the format (old .xls is refused), the file goes to private storage and the
+ * job and its source are written in one transaction. Analyze: queues the
+ * worker job; the AI layer runs only there. Map: a person's mapping, checked
+ * against the allowlist and the file's columns and on the sample, stored as
+ * a new append-only mapping version. Every mutation is version-checked and
+ * audited; out of scope is 404. Nothing here creates a guest or a reservation.
+ */
+@Injectable()
+export class ImportService extends ScopedRepository {
+  constructor(
+    @Inject(DATABASE) database: Database | null,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(JobQueue) private readonly jobs: JobQueue | null,
+    @Inject(IMPORT_STORE) private readonly store: ObjectStore | null,
+  ) {
+    super(database);
+  }
+
+  async upload(scope: TenantContext, bytes: Buffer, filename: string | null, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    const store = this.storeOrOff();
+    if (bytes.length === 0) throw problem(HttpStatus.UNPROCESSABLE_ENTITY, 'IMPORT_EMPTY', 'The file is empty.');
+    const name = cleanFilename(filename);
+    const format = detectFormat(bytes, name);
+    if (format === 'xls') {
+      throw problem(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        'IMPORT_XLS',
+        'Old Excel files (.xls) cannot be read; save the file as .xlsx or CSV and upload it again.',
+      );
+    }
+    if (format === 'unknown') {
+      throw problem(
+        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+        'IMPORT_TYPE',
+        'Only CSV, Excel (.xlsx), JSON and XML files can be imported.',
+      );
+    }
+    const sourceType: ImportSourceType = format;
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const now = this.clock.now();
+    const id = await this.inScope(scope, async (trx) => {
+      const { rows } = await sql<{ id: string }>`SELECT app_uuid_v7() AS id`.execute(trx);
+      return rows[0]!.id;
+    });
+    const key = `imports/org/${scope.organisationId}/loc/${locationId}/${id}`;
+    await store.put('quarantine', key, bytes, 'application/octet-stream');
+    try {
+      await this.inScope(scope, async (trx) => {
+        await trx
+          .insertInto('import_job')
+          .values({
+            id,
+            organisation_id: scope.organisationId,
+            location_id: locationId,
+            created_by: userId,
+            source_type: sourceType,
+            filename: name,
+            status: 'uploaded',
+            created_at: now,
+            updated_at: now,
+          })
+          .execute();
+        await trx
+          .insertInto('import_source')
+          .values({
+            organisation_id: scope.organisationId,
+            location_id: locationId,
+            import_job_id: id,
+            source_type: sourceType,
+            file_ref: key,
+            file_hash: hash,
+            size_bytes: bytes.length,
+            created_at: now,
+          })
+          .execute();
+        await this.audit.tenant(
+          trx,
+          {
+            organisationId: scope.organisationId,
+            locationId,
+            actorType: 'staff',
+            actorId: userId,
+            action: 'import.uploaded',
+            entityType: 'import_job',
+            entityId: id,
+            after: { sourceType, sizeBytes: bytes.length, sha256: hash, filename: name },
+          },
+          now,
+        );
+      });
+    } catch (error) {
+      // Never leave a stored file without its job.
+      await store.remove('quarantine', key).catch(() => undefined);
+      throw error;
+    }
+    return this.get(scope, id);
+  }
+
+  async list(scope: TenantContext): Promise<ImportJobList> {
+    const locationId = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const rows = await this.rows(trx, scope)
+        .where('j.location_id', '=', locationId)
+        .orderBy('j.created_at', 'desc')
+        .orderBy('j.id', 'desc')
+        .limit(LIST_LIMIT)
+        .execute();
+      const items: ImportJobSummary[] = [];
+      for (const row of rows) items.push(summaryOf(row, await this.sameFileAs(trx, row)));
+      return { items };
+    });
+  }
+
+  async get(scope: TenantContext, id: string): Promise<ImportJob> {
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id);
+      return this.detail(trx, row);
+    });
+  }
+
+  async analyze(scope: TenantContext, id: string, version: number, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    const now = this.clock.now();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id, true);
+      checkVersion(row.version, version);
+      if (row.status === 'analyzing') throw ApiError.conflict('IMPORT_BUSY', 'The file is being analysed.');
+      if (row.status === 'failed') {
+        throw ApiError.conflict('IMPORT_FAILED', 'This file could not be read; upload a corrected file.');
+      }
+      if (!['uploaded', 'analyzed', 'mapped'].includes(row.status)) {
+        throw ApiError.conflict('IMPORT_STATUS', 'This import can no longer be analysed.');
+      }
+      await trx
+        .updateTable('import_job')
+        .set({ status: 'analyzing', updated_at: now, version: row.version + 1 })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.analysis_requested',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: row.status },
+          after: { status: 'analyzing' },
+        },
+        now,
+      );
+      if (!this.jobs) throw new Error('the job queue is not configured');
+      await this.jobs.enqueue(trx, 'importAnalyze', {
+        scope: { organisationId: scope.organisationId, locationId },
+        payload: { importJobId: id },
+        singletonKey: id,
+      });
+      return this.detail(trx, await this.row(trx, scope, id));
+    });
+  }
+
+  async map(scope: TenantContext, id: string, body: MapImportRequest, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    const store = this.storeOrOff();
+    const before = await this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id);
+      checkVersion(row.version, body.version);
+      if (row.status !== 'analyzed' && row.status !== 'mapped') {
+        throw ApiError.conflict('IMPORT_NOT_ANALYZED', 'Map the columns once the file has been analysed.');
+      }
+      return row;
+    });
+    const schema = SourceSchema.parse(before.schema_json);
+    const columns = schema.columns.map((column) => column.name);
+
+    // The person's choices: known columns, each once; a target field at most once; value mappings that fit.
+    const chosen = new Map<string, TargetField | null>();
+    const targets = new Set<string>();
+    for (const mapping of body.mappings) {
+      if (!columns.includes(mapping.sourceColumn)) {
+        throw invalid('IMPORT_UNKNOWN_COLUMN', 'mappings', 'The file has no such column.');
+      }
+      if (chosen.has(mapping.sourceColumn)) {
+        throw invalid('IMPORT_DUPLICATE_COLUMN', 'mappings', 'Each column can be mapped once.');
+      }
+      if (mapping.targetField) {
+        if (targets.has(mapping.targetField)) {
+          throw invalid('IMPORT_DUPLICATE_TARGET', 'mappings', 'Each field can be the target of one column only.');
+        }
+        targets.add(mapping.targetField);
+      }
+      chosen.set(mapping.sourceColumn, mapping.targetField);
+    }
+    const current = await this.inScope(scope, (trx) => this.mappingRows(trx, id, before.mapping_version));
+    const proposed = new Map(current.map((row) => [row.source_column, row]));
+    const choices: (ColumnChoice & { keptAi: boolean })[] = columns.map((column) => {
+      const target = chosen.get(column) ?? null;
+      const ai = proposed.get(column);
+      const keptAi = Boolean(ai && ai.origin === 'ai' && ai.target_field === target && target !== null);
+      return {
+        sourceColumn: column,
+        targetField: target,
+        confidence: keptAi ? Number(ai!.confidence) : null,
+        rationale: keptAi ? ai!.rationale : null,
+        keptAi,
+      };
+    });
+    if (!checkValueMappings(choices, body.valueMappings)) {
+      throw invalid(
+        'IMPORT_VALUE_MAPPING',
+        'valueMappings',
+        'A value can only be mapped onto an allowed value of a status or language column.',
+      );
+    }
+
+    // The checks on the sample read the stored file again: the same readers as the analysis.
+    const bytes = await store.get('quarantine', before.file_ref);
+    if (!bytes)
+      throw ApiError.conflict('IMPORT_FILE_MISSING', 'The uploaded file is no longer available; upload it again.');
+    let document;
+    try {
+      document = readSource(bytes, before.source_type as ImportSourceType);
+    } catch (error) {
+      if (error instanceof ImportFileError) {
+        throw ApiError.conflict('IMPORT_FILE_MISSING', 'The uploaded file is no longer available; upload it again.');
+      }
+      throw error;
+    }
+    const nextVersion = before.mapping_version + 1;
+    const evaluated = evaluateMapping(document, schema, choices, body.valueMappings, 'manual', {
+      country: before.country,
+      version: nextVersion,
+    });
+    const mapping: ImportMapping = {
+      ...evaluated,
+      entries: evaluated.entries.map((entry, index) =>
+        choices[index]!.keptAi ? { ...entry, origin: 'ai' as const } : entry,
+      ),
+    };
+
+    const now = this.clock.now();
+    return this.inScope(scope, async (trx) => {
+      const row = await this.row(trx, scope, id, true);
+      // Checked again under the row lock: another save or an analysis may have finished in between.
+      checkVersion(row.version, body.version);
+      if (row.mapping_version !== before.mapping_version || (row.status !== 'analyzed' && row.status !== 'mapped')) {
+        throw stale();
+      }
+      await insertMapping(
+        trx,
+        { organisationId: scope.organisationId, locationId },
+        id,
+        mapping,
+        row.model_version,
+        userId,
+        now,
+      );
+      await trx
+        .updateTable('import_job')
+        .set({ status: 'mapped', mapping_version: nextVersion, updated_at: now, version: row.version + 1 })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.mapped',
+          entityType: 'import_job',
+          entityId: id,
+          before: { mappingVersion: row.mapping_version },
+          after: {
+            mappingVersion: nextVersion,
+            mapped: mapping.entries.filter((entry) => entry.targetField).length,
+            valueMappings: mapping.valueMappings.length,
+            missing: mapping.missing,
+          },
+        },
+        now,
+      );
+      return this.detail(trx, await this.row(trx, scope, id));
+    });
+  }
+
+  // ---------------------------------------------------------------- reading
+
+  private rows(trx: Transaction<DB>, scope: TenantContext) {
+    return trx
+      .selectFrom('import_job as j')
+      .innerJoin('import_source as s', 's.import_job_id', 'j.id')
+      .innerJoin('organisation as o', 'o.id', 'j.organisation_id')
+      .select([
+        'j.id',
+        'j.organisation_id',
+        'j.location_id',
+        'j.status',
+        'j.filename',
+        'j.source_type',
+        'j.failure',
+        'j.ai_outcome',
+        'j.ai_provider',
+        'j.model_version',
+        'j.ai_rejection',
+        'j.mapping_version',
+        'j.analyzed_at',
+        'j.created_at',
+        'j.version',
+        's.size_bytes',
+        's.file_hash',
+        's.file_ref',
+        's.schema_json',
+        'o.country',
+      ])
+      .where('j.organisation_id', '=', scope.organisationId);
+  }
+
+  private async row(trx: Transaction<DB>, scope: TenantContext, id: string, forUpdate = false) {
+    let query = this.rows(trx, scope).where('j.id', '=', id).where('j.location_id', '=', locationOf(scope));
+    if (forUpdate) query = query.forUpdate('j');
+    const row = await query.executeTakeFirst();
+    if (!row) throw ApiError.notFound();
+    return row;
+  }
+
+  private mappingRows(trx: Transaction<DB>, id: string, version: number) {
+    return trx
+      .selectFrom('import_mapping')
+      .selectAll()
+      .where('import_job_id', '=', id)
+      .where('mapping_version', '=', version)
+      .orderBy('position')
+      .execute();
+  }
+
+  /** The newest earlier job of the location with the same file (AI-MIGRATION-ARCHITECTURE § 10). */
+  private async sameFileAs(trx: Transaction<DB>, row: JobRow): Promise<string | null> {
+    const earlier = await trx
+      .selectFrom('import_source as s')
+      .innerJoin('import_job as j', 'j.id', 's.import_job_id')
+      .select('j.id')
+      .where('s.location_id', '=', row.location_id)
+      .where('s.file_hash', '=', row.file_hash)
+      .where('j.created_at', '<', row.created_at)
+      .orderBy('j.created_at', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return earlier?.id ?? null;
+  }
+
+  private async detail(trx: Transaction<DB>, row: JobRow): Promise<ImportJob> {
+    const summary = summaryOf(row, await this.sameFileAs(trx, row));
+    const schema = row.schema_json ? SourceSchema.parse(row.schema_json) : null;
+    let mapping: ImportMapping | null = null;
+    if (row.mapping_version > 0) {
+      const rows = await this.mappingRows(trx, row.id, row.mapping_version);
+      const entries: MappingEntry[] = rows.map((m) => ({
+        sourceColumn: m.source_column,
+        targetField: m.target_field as TargetField | null,
+        confidence: m.confidence === null ? null : Number(m.confidence),
+        level: m.level as MappingEntry['level'],
+        origin: m.origin === 'manual' ? 'manual' : 'ai',
+        rationale: m.rationale,
+        sampleValid: m.sample_valid === null ? null : Number(m.sample_valid),
+        issues: m.issues as MappingIssue[],
+      }));
+      const valueMappings = rows.flatMap((m) => m.value_mappings_json as unknown as ValueMapping[]);
+      mapping = {
+        version: row.mapping_version,
+        origin: rows.some((m) => m.accepted_by !== null) ? 'manual' : 'ai',
+        entries,
+        valueMappings,
+        missing: missingFields(entries.flatMap((entry) => (entry.targetField ? [entry.targetField] : []))),
+      };
+    }
+    return { ...summary, schema, mapping };
+  }
+
+  private storeOrOff(): ObjectStore {
+    if (!this.store) {
+      throw new ApiError(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'server',
+        'IMPORT_UNAVAILABLE',
+        'Import is not available: file storage is not configured.',
+      );
+    }
+    return this.store;
+  }
+}
+
+type JobRow = Awaited<ReturnType<ReturnType<ImportService['rows']>['executeTakeFirstOrThrow']>>;
+
+function summaryOf(row: JobRow, sameFileAs: string | null): ImportJobSummary {
+  return {
+    id: row.id,
+    organisationId: row.organisation_id,
+    locationId: row.location_id,
+    status: row.status as ImportJobStatus,
+    filename: row.filename,
+    sourceType: row.source_type as ImportSourceType,
+    fileSize: row.size_bytes,
+    fileHash: row.file_hash,
+    sameFileAs,
+    failure: row.failure as ImportFailure | null,
+    ai: {
+      outcome: row.ai_outcome as ImportAiOutcome,
+      provider: row.ai_provider,
+      modelVersion: row.model_version,
+      rejection: row.ai_rejection as ImportAiRejection | null,
+    },
+    createdAt: row.created_at.toISOString(),
+    analyzedAt: row.analyzed_at?.toISOString() ?? null,
+    version: row.version,
+  };
+}
+
+/** The file's own name without a path, without control characters, at most 200 characters. */
+export function cleanFilename(raw: string | null): string | null {
+  if (!raw) return null;
+  const name = raw
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .split(/[\\/]/)
+    .pop()!
+    .trim()
+    .slice(0, 200);
+  return name === '' ? null : name;
+}
+
+function locationOf(scope: TenantContext): string {
+  if (!scope.locationId) throw new Error('imports need a location scope');
+  return scope.locationId;
+}
+
+function checkVersion(actual: number, given: number): void {
+  if (actual !== given) throw stale();
+}
+
+function stale(): ApiError {
+  return ApiError.conflict('STALE_VERSION', 'The import was changed meanwhile; reload and try again.');
+}
+
+function problem(status: HttpStatus, code: string, message: string): ApiError {
+  return new ApiError(status, 'validation', code, message, [{ field: 'file', code }]);
+}
+
+function invalid(code: string, field: string, message: string): ApiError {
+  return new ApiError(HttpStatus.UNPROCESSABLE_ENTITY, 'validation', code, message, [{ field, code }]);
+}

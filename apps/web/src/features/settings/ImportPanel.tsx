@@ -1,0 +1,419 @@
+import {
+  GUEST_LANGUAGES,
+  IMPORT_LIMITS,
+  type ImportJob,
+  type ImportJobStatus,
+  type MappingEntry,
+  type MappingLevel,
+  missingFields,
+  RESERVATION_STATUSES,
+  TARGET_FIELD_KEYS,
+  type TargetField,
+} from '@guestit/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCurrent } from '../../app/LocationContext';
+import { api } from '../../lib/api/endpoints';
+import { errorKey, isCode } from '../../lib/api/messages';
+import { useSubmitKey } from '../../lib/api/submit-key';
+import { formatDateTime } from '../../lib/i18n';
+import { Icon } from '../../ui/Icon';
+import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
+import { useToast } from '../../ui/Toast';
+import { useScope } from '../reservations/queries';
+import { useSettingsKey } from './queries';
+
+const MB = 1024 * 1024;
+const ACCEPT = '.csv,.tsv,.txt,.xlsx,.json,.xml';
+
+const STATUS_TONE: Record<ImportJobStatus, string> = {
+  uploaded: 'neu',
+  analyzing: 'neu',
+  analyzed: 'cau',
+  mapped: 'pos',
+  failed: 'neg',
+};
+const LEVEL_TONE: Record<MappingLevel, string> = { high: 'pos', medium: 'cau', low: 'neg' };
+
+const UPLOAD_ERRORS = ['IMPORT_XLS', 'IMPORT_TYPE', 'IMPORT_TOO_LARGE', 'IMPORT_EMPTY', 'IMPORT_UNAVAILABLE'] as const;
+const MAP_ERRORS = [
+  'STALE_VERSION',
+  'IMPORT_DUPLICATE_TARGET',
+  'IMPORT_UNKNOWN_COLUMN',
+  'IMPORT_VALUE_MAPPING',
+  'IMPORT_NOT_ANALYZED',
+  'IMPORT_FILE_MISSING',
+  'IMPORT_BUSY',
+  'IMPORT_FAILED',
+] as const;
+
+const GUEST_FIELDS = TARGET_FIELD_KEYS.filter((field) => field.startsWith('guest.'));
+const RESERVATION_FIELDS = TARGET_FIELD_KEYS.filter((field) => field.startsWith('reservation.'));
+const fieldKey = (field: TargetField) => field.replace('.', '_');
+
+function useImportError(codes: readonly string[]) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  return (error: unknown) => {
+    const known = codes.find((code) => isCode(error, code));
+    toast.show(known ? t(`settings.import.errors.${known}`) : t(errorKey(error)));
+  };
+}
+
+/**
+ * Settings → Data → Import (block B23; AIMIG-001..004, IMPORT-001,
+ * IMPORT-002; DR-101): upload an export file, see what was found in it and
+ * map its columns onto Guestit's fields — the AI proposal when one is
+ * configured, otherwise by hand. Nothing is imported yet: validation, the
+ * dry run and the import itself follow (blocks B24, B25). The server checks
+ * every choice against the allowlist and the file's sample.
+ */
+export function ImportPanel() {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const listKey = useSettingsKey('imports');
+  const list = useQuery({ queryKey: listKey, queryFn: () => api.imports(scope) });
+  const [selected, setSelected] = useState<string | null>(null);
+  return (
+    <div className="setstack imppage">
+      <div className="screenhead">
+        <div>
+          <h1>{t('settings.import.title')}</h1>
+          <p className="sub">{t('settings.import.sub')}</p>
+        </div>
+      </div>
+      <div className="secguide" role="note">
+        {t('settings.import.note')}
+      </div>
+      <UploadCard onAnalyzing={setSelected} />
+      {selected ? <JobDetail id={selected} onClose={() => setSelected(null)} /> : null}
+      <section className="edcard setcard" aria-labelledby="import-history">
+        <div className="edtitle">
+          <h2 id="import-history">{t('settings.import.history')}</h2>
+        </div>
+        <div className="pbody">
+          {list.isPending ? (
+            <LoadingState />
+          ) : list.error || !list.data ? (
+            <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+          ) : list.data.items.length === 0 ? (
+            <EmptyState title={t('settings.import.empty')} />
+          ) : (
+            <HistoryTable jobs={list.data.items} selected={selected} onOpen={setSelected} />
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function UploadCard({ onAnalyzing }: { onAnalyzing: (id: string) => void }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const queryClient = useQueryClient();
+  const listKey = useSettingsKey('imports');
+  const inputId = useId();
+  const onError = useImportError(UPLOAD_ERRORS);
+  const submit = useSubmitKey();
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const job = await api.uploadImport(scope, file, file.name);
+      return api.analyzeImport(scope, job.id, job.version, { idempotencyKey: submit.current() });
+    },
+    onSuccess: async (job) => {
+      submit.renew();
+      onAnalyzing(job.id);
+      await queryClient.invalidateQueries({ queryKey: listKey });
+    },
+    onError: (error) => {
+      submit.renew();
+      onError(error);
+    },
+  });
+  return (
+    <section className="edcard setcard" aria-labelledby="import-upload">
+      <div className="edtitle">
+        <h2 id="import-upload">{t('settings.import.upload')}</h2>
+        <p className="meta">{t('settings.import.formats', { mb: IMPORT_LIMITS.fileBytes / MB })}</p>
+      </div>
+      <div className="pbody">
+        <label htmlFor={inputId} className="impdrop">
+          <Icon name="file" />
+          <span>{upload.isPending ? t('settings.import.uploading') : t('settings.import.choose')}</span>
+          <span className="hint">{t('settings.import.xlsHint')}</span>
+        </label>
+        <input
+          id={inputId}
+          type="file"
+          className="sr-only"
+          accept={ACCEPT}
+          disabled={upload.isPending}
+          data-testid="import-file"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) upload.mutate(file);
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
+function HistoryTable({
+  jobs,
+  selected,
+  onOpen,
+}: {
+  jobs: { id: string; filename: string | null; createdAt: string; status: ImportJobStatus; sourceType: string }[];
+  selected: string | null;
+  onOpen: (id: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { location } = useCurrent();
+  const locale = i18n.language === 'en' ? 'en' : 'nl';
+  return (
+    <table className="tbl" aria-label={t('settings.import.history')}>
+      <thead>
+        <tr>
+          <th>{t('settings.import.col.file')}</th>
+          <th>{t('settings.import.col.when')}</th>
+          <th>{t('settings.import.col.status')}</th>
+          <th aria-label={t('settings.import.open')} />
+        </tr>
+      </thead>
+      <tbody>
+        {jobs.map((job) => (
+          <tr key={job.id} data-testid="import-row" className={job.id === selected ? 'impsel' : undefined}>
+            <td>
+              <b>{job.filename ?? t('settings.import.noName')}</b>
+              <div className="t-sm ink3">{job.sourceType.toUpperCase()}</div>
+            </td>
+            <td className="t-sm">{formatDateTime(job.createdAt, locale, location.timezone)}</td>
+            <td>
+              <span className={`pill ${STATUS_TONE[job.status]}`}>{t(`settings.import.status.${job.status}`)}</span>
+            </td>
+            <td>
+              <button type="button" className="btn-secondary" onClick={() => onOpen(job.id)}>
+                {t('settings.import.open')}
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const queryClient = useQueryClient();
+  const listKey = useSettingsKey('imports');
+  const key = [...useSettingsKey('imports'), id];
+  const job = useQuery({
+    queryKey: key,
+    queryFn: () => api.importJob(scope, id),
+    // The analysis runs in the background: look again every second until it is done.
+    refetchInterval: (query) => (query.state.data?.status === 'analyzing' ? 1000 : false),
+  });
+  const status = job.data?.status;
+  useEffect(() => {
+    if (status && status !== 'analyzing') void queryClient.invalidateQueries({ queryKey: listKey, exact: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+  if (job.isPending) return <LoadingState />;
+  if (job.error || !job.data) return <ErrorState error={job.error} onRetry={() => void job.refetch()} />;
+  const data = job.data;
+  return (
+    <section className="edcard setcard" aria-labelledby="import-detail" data-testid="import-detail">
+      <div className="edtitle impdetailhead">
+        <div>
+          <h2 id="import-detail">{data.filename ?? t('settings.import.noName')}</h2>
+          <p className="meta">
+            {data.schema
+              ? t('settings.import.found', {
+                  count: data.schema.recordCount,
+                  columns: data.schema.columns.length,
+                  type: data.sourceType.toUpperCase(),
+                })
+              : data.sourceType.toUpperCase()}
+          </p>
+        </div>
+        <span className={`pill ${STATUS_TONE[data.status]}`}>{t(`settings.import.status.${data.status}`)}</span>
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          {t('settings.import.close')}
+        </button>
+      </div>
+      <div className="pbody">
+        {data.sameFileAs ? (
+          <div className="vmsg waar" role="status">
+            <Icon name="help" />
+            <span>{t('settings.import.sameFile')}</span>
+          </div>
+        ) : null}
+        {data.status === 'analyzing' || data.status === 'uploaded' ? (
+          <p className="t-sm ink3" role="status">
+            {t('settings.import.analyzing')}
+          </p>
+        ) : data.status === 'failed' ? (
+          <div className="vmsg fout" role="alert">
+            <Icon name="x" />
+            <span>{t(`settings.import.failure.${data.failure ?? 'unreadable'}`)}</span>
+          </div>
+        ) : (
+          <>
+            <p className="t-sm ink2" data-testid="import-ai">
+              {t(`settings.import.ai.${data.ai.outcome}`)}
+            </p>
+            <MappingEditor key={`${data.id}-${data.version}`} job={data} />
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function MappingEditor({ job }: { job: ImportJob }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const listKey = useSettingsKey('imports');
+  const submit = useSubmitKey();
+  const onError = useImportError(MAP_ERRORS);
+  const columns = job.schema?.columns ?? [];
+  const saved = new Map<string, MappingEntry>((job.mapping?.entries ?? []).map((entry) => [entry.sourceColumn, entry]));
+  const [draft, setDraft] = useState<Record<string, TargetField | null>>(() =>
+    Object.fromEntries(columns.map((column) => [column.name, saved.get(column.name)?.targetField ?? null])),
+  );
+  const chosen = Object.values(draft).filter((field): field is TargetField => field !== null);
+  const missing = missingFields(chosen);
+  const save = useMutation({
+    mutationFn: () => {
+      // Value mappings stay for columns still mapped to their field (they are edited in the validation step, B24).
+      const valueMappings = (job.mapping?.valueMappings ?? []).filter((mapping) => {
+        const field = draft[mapping.sourceColumn];
+        const allowed: readonly string[] =
+          field === 'reservation.status' ? RESERVATION_STATUSES : field === 'guest.language' ? GUEST_LANGUAGES : [];
+        return allowed.includes(mapping.targetValue);
+      });
+      return api.mapImport(
+        scope,
+        job.id,
+        {
+          version: job.version,
+          mappings: columns.map((column) => ({ sourceColumn: column.name, targetField: draft[column.name] ?? null })),
+          valueMappings,
+        },
+        { idempotencyKey: submit.current() },
+      );
+    },
+    onSuccess: async (updated) => {
+      submit.renew();
+      queryClient.setQueryData([...listKey, job.id], updated);
+      await queryClient.invalidateQueries({ queryKey: listKey, exact: true });
+      toast.show(t('settings.import.saved'));
+    },
+    onError: (error) => {
+      submit.renew();
+      onError(error);
+    },
+  });
+  const option = (field: TargetField, column: string) => (
+    <option key={field} value={field} disabled={chosen.includes(field) && draft[column] !== field}>
+      {t(`settings.import.fields.${fieldKey(field)}`)}
+    </option>
+  );
+  return (
+    <>
+      <div className="impscroll">
+        <table className="tbl impmap" aria-label={t('settings.import.mapping')}>
+          <thead>
+            <tr>
+              <th>{t('settings.import.col.column')}</th>
+              <th>{t('settings.import.col.field')}</th>
+              <th>{t('settings.import.col.confidence')}</th>
+              <th>{t('settings.import.col.check')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {columns.map((column) => {
+              const entry = saved.get(column.name);
+              const changed = (entry?.targetField ?? null) !== (draft[column.name] ?? null);
+              return (
+                <tr key={column.name} data-testid="import-column">
+                  <td>
+                    <b>{column.name}</b>
+                    <div className="t-sm ink3">
+                      {t(`settings.import.type.${column.inferredType}`)}
+                      {column.samples.length > 0 ? ` · ${column.samples.slice(0, 3).join(' · ')}` : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <select
+                      className="selin"
+                      aria-label={t('settings.import.fieldFor', { column: column.name })}
+                      value={draft[column.name] ?? ''}
+                      onChange={(event) =>
+                        setDraft({ ...draft, [column.name]: (event.target.value || null) as TargetField | null })
+                      }
+                    >
+                      <option value="">{t('settings.import.skip')}</option>
+                      <optgroup label={t('settings.import.guestFields')}>
+                        {GUEST_FIELDS.map((field) => option(field, column.name))}
+                      </optgroup>
+                      <optgroup label={t('settings.import.reservationFields')}>
+                        {RESERVATION_FIELDS.map((field) => option(field, column.name))}
+                      </optgroup>
+                    </select>
+                  </td>
+                  <td className="num">
+                    {entry?.confidence != null && !changed ? `${Math.round(entry.confidence * 100)}%` : '–'}
+                  </td>
+                  <td>
+                    {changed ? (
+                      <span className="pill neu">{t('settings.import.changed')}</span>
+                    ) : entry && entry.targetField ? (
+                      <>
+                        <span className={`pill ${LEVEL_TONE[entry.level]}`}>
+                          {t(`settings.import.level.${entry.level}`)}
+                        </span>
+                        {entry.issues.length > 0 ? (
+                          <div className="t-sm ink3">
+                            {entry.issues.map((issue) => t(`settings.import.issue.${issue}`)).join(' · ')}
+                          </div>
+                        ) : null}
+                      </>
+                    ) : entry && entry.origin === 'ai' ? (
+                      <span className="pill cau">{t('settings.import.review')}</span>
+                    ) : (
+                      <span className="t-sm ink3">–</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {missing.length > 0 ? (
+        <div className="vmsg waar" role="status" data-testid="import-missing">
+          <Icon name="help" />
+          <span>
+            {t('settings.import.missing', {
+              fields: missing.map((field) => t(`settings.import.fields.${fieldKey(field)}`)).join(', '),
+            })}
+          </span>
+        </div>
+      ) : null}
+      <div className="rowflex impactions">
+        <button type="button" className="btn-primary" disabled={save.isPending} onClick={() => save.mutate()}>
+          {t('settings.import.save')}
+        </button>
+        <span className="t-sm ink3">{t('settings.import.nextStep')}</span>
+      </div>
+    </>
+  );
+}

@@ -136,6 +136,9 @@ import {
   RegistrationOutcome,
   RegistrationProvisioned,
   RegistrationSettings,
+  ImportJob,
+  ImportJobList,
+  type MapImportRequest,
 } from '@guestit/contracts';
 import { apiDownload, apiRequest, apiUpload } from './client';
 
@@ -618,4 +621,20 @@ export const api = {
     apiRequest('POST', at(scope, `/waitlist/${encodeURIComponent(id)}/convert`), { body, schema: WaitlistResult }),
   removeFromWaitlist: (scope: Scope, id: string) =>
     apiRequest('POST', at(scope, `/waitlist/${encodeURIComponent(id)}/remove`), { body: {}, schema: WaitlistEntry }),
+
+  // ---- block B23: import — upload, analysis and mapping (AIMIG-001..004; DR-101) ----
+  imports: (scope: Scope) => apiRequest('GET', at(scope, '/imports'), { schema: ImportJobList }),
+  importJob: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/imports/${encodeURIComponent(id)}`), { schema: ImportJob }),
+  /** Every file goes as octet-stream: the server decides the format by its bytes. */
+  uploadImport: (scope: Scope, file: Blob, filename?: string) =>
+    apiUpload(at(scope, `/imports${query({ filename })}`), file, ImportJob),
+  analyzeImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/analyze`), {
+      body: { version },
+      schema: ImportJob,
+      ...keyed,
+    }),
+  mapImport: (scope: Scope, id: string, body: MapImportRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/map`), { body, schema: ImportJob, ...keyed }),
 };

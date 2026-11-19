@@ -1,0 +1,43 @@
+{
+  "export": {
+    "generated": "2026-03-01",
+    "guests": [
+      {
+        "id": "G-1",
+        "voornaam": "Anna",
+        "achternaam": "de Vries",
+        "email": "anna.devries@example.test",
+        "telefoon": "0612345678",
+        "nieuwsbrief": true,
+        "tags": ["vip", "wijn"],
+        "adres": {
+          "plaats": "Utrecht"
+        }
+      },
+      {
+        "id": "G-2",
+        "voornaam": "Bram",
+        "achternaam": "Jansen",
+        "email": "bram@example.test",
+        "telefoon": "+31623456789",
+        "nieuwsbrief": false,
+        "tags": [],
+        "adres": {
+          "plaats": "Amersfoort"
+        }
+      },
+      {
+        "id": "G-3",
+        "voornaam": "Chloé",
+        "achternaam": "Martin",
+        "email": null,
+        "telefoon": "0031634567890",
+        "nieuwsbrief": true,
+        "tags": ["allergie"],
+        "adres": {
+          "plaats": "Zeist"
+        }
+      }
+    ]
+  }
+}

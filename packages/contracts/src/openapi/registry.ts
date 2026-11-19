@@ -286,6 +286,13 @@ import {
   AttachmentUploadQuery,
   AttachmentUploadResult,
 } from '../attachments/attachments.ts';
+import {
+  AnalyzeImportRequest,
+  ImportJob,
+  ImportJobList,
+  ImportUploadQuery,
+  MapImportRequest,
+} from '../imports/imports.ts';
 
 /**
  * Every route is registered here from its Zod schemas; the OpenAPI document
@@ -459,6 +466,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerGoogle(registry);
   registerReporting(registry);
   registerAttachments(registry);
+  registerImports(registry);
   registerAdmin(registry);
   registerOnboarding(registry);
   return registry;
@@ -3507,6 +3515,135 @@ function registerAttachments(registry: OpenAPIRegistry): void {
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
       403: err('FORBIDDEN or CSRF_INVALID'),
       409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+}
+
+/**
+ * Import: source, parsing and AI-assisted mapping (block B23; AIMIG-001..004;
+ * DR-101). The upload body is the file's raw bytes; the bytes decide the
+ * format. The analysis runs in the worker; the AI layer only proposes.
+ */
+function registerImports(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ ImportJob, ImportJobList, AnalyzeImportRequest, MapImportRequest })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'ImportId', {
+    name: 'importId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/imports';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without import.execute (FORBIDDEN)'),
+    404: err('Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+  };
+  const binary = { schema: { type: 'string', format: 'binary' } };
+  registry.registerPath({
+    method: 'post',
+    path: base,
+    operationId: 'uploadImport',
+    tags: ['imports'],
+    summary:
+      'Upload an export file (import.execute; AIMIG-001, IMPORT-001): the raw bytes of a CSV, XLSX, JSON or XML ' +
+      'file of at most 10 MB, 100,000 rows and 200 columns. The format is detected from the content; an old ' +
+      'binary .xls is refused (DR-101 c). The same file as an earlier import is accepted and named in `sameFileAs`.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: {
+      query: ImportUploadQuery as never,
+      body: {
+        required: true,
+        content: {
+          'application/octet-stream': binary,
+          'text/csv': binary,
+          'application/xml': binary,
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': binary,
+        },
+      } as never,
+    },
+    responses: {
+      201: withRequestId('Uploaded; not analysed yet', 'ImportJob'),
+      ...write,
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (IMPORT_TOO_LARGE)'),
+      415: err('IMPORT_TYPE (not CSV, XLSX, JSON or XML), IMPORT_XLS (old Excel format: save as .xlsx or CSV)'),
+      422: err('IMPORT_EMPTY'),
+      503: err('Object storage is not configured (IMPORT_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listImports',
+    tags: ['imports'],
+    summary: 'The location’s latest 50 imports, newest first (import.execute).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The imports', 'ImportJobList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{importId}`,
+    operationId: 'getImport',
+    tags: ['imports'],
+    summary:
+      'One import with the discovered columns (type, samples, fill and uniqueness) and the mapping in force: per ' +
+      'column the target field, confidence, level, origin and issues (import.execute; AIMIG-002, AIMIG-003).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId'),
+    responses: { 200: withRequestId('The import', 'ImportJob'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/analyze`,
+    operationId: 'analyzeImport',
+    tags: ['imports'],
+    summary:
+      'Queue the analysis (import.execute; AIMIG-001, AIMIG-002): schema discovery and, when an AI provider is ' +
+      'configured, a masked mapping proposal checked against the allowlist and the sample. Poll the import for ' +
+      '`analyzed` or `failed`.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('AnalyzeImportRequest') } as never },
+    responses: {
+      202: withRequestId('Queued', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_BUSY (being analysed), IMPORT_FAILED (the file cannot be read), IMPORT_STATUS'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/map`,
+    operationId: 'mapImport',
+    tags: ['imports'],
+    summary:
+      'Save the mapping (import.execute; AIMIG-003, IMPORT-002): per column a target field from the allowlist or ' +
+      'null (not imported), and value mappings for status and language. Checked on the sample and stored as a new ' +
+      'mapping version; earlier versions are kept.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('MapImportRequest') } as never },
+    responses: {
+      200: withRequestId('Mapped', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_NOT_ANALYZED, IMPORT_FILE_MISSING'),
+      422: err(
+        'VALIDATION_FAILED (a field outside the allowlist), IMPORT_UNKNOWN_COLUMN, IMPORT_DUPLICATE_COLUMN, ' +
+          'IMPORT_DUPLICATE_TARGET, IMPORT_VALUE_MAPPING',
+      ),
+      503: err('Object storage is not configured (IMPORT_UNAVAILABLE)'),
     } as never,
   });
 }

@@ -114,6 +114,17 @@ console, and a static test keeps every other file away from the provider.
 normalised walk-in model and processed at once through the assignment
 workflow's walk-in service (one reservation write path, one capacity check);
 the POS code makes no outgoing call (static test).
+*Since block B23 (register DR-101):* the import module lives in
+`apps/api/src/modules/import/` (upload, list, analyze request, manual
+mapping); the readers (CSV, XLSX, JSON, XML — strict, no DTD, zip-bomb caps),
+schema discovery, masking, the AI interpretation port, the deterministic
+validation and the worker job `import.analyze` are in
+`packages/backend/src/imports/`, shared by the api and the worker. The AI layer
+only proposes: its answer is parsed and checked against the allowlist before
+anything is stored, and the modules that read files or AI answers cannot reach
+the database (a static test guards this). The guest identity keys (one phone
+rule) moved to `packages/backend/src/guests/identity-keys.ts`.
+
 *Since block B36 (register DR-100):* the messaging providers' webhook lives in
 `apps/api/src/modules/notifications/messaging/` (signature, webhook service,
 SMS usage report); it updates only a message's delivery status, the SMS usage

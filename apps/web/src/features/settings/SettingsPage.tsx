@@ -13,6 +13,7 @@ import { HoursPanel } from './HoursPanel';
 import { HqPanel } from './HqPanel';
 import { OffersPanel } from './OffersPanel';
 import { PhasesPanel } from './PhasesPanel';
+import { ImportPanel } from './ImportPanel';
 import { PosPanel } from './PosPanel';
 import { ReservationTypesPanel } from './ReservationTypesPanel';
 import { useCanChangeHq, useFirstSection } from './queries';
@@ -33,6 +34,7 @@ const OWN_HEADING = new Set<SectionKey>([
   'bx',
   'google',
   'pos',
+  'import',
 ]);
 
 /**
@@ -110,6 +112,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <GooglePanel readOnly={readOnly} />;
     case 'pos':
       return <PosPanel readOnly={readOnly} />;
+    case 'import':
+      return <ImportPanel />;
     case 'hq':
       return <HqPanel />;
   }

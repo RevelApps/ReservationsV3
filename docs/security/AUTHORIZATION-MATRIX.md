@@ -101,6 +101,11 @@ exists yet. A POS record made through a Guestit role is `admin_managed`.
 the POS event log need `integration.manage` (issuing also step-up). The POS
 intake has no session: the connection's signature authenticates it and the
 connection decides the scope.
+*Since block B23 (register DR-101):* every import route (upload, list, read,
+analyze, map under `/…/:l/imports`) needs `import.execute` for the location —
+so Location Manager, Organisation Admin and Owner; Host, Floor Staff and Read
+Only get `403`, another tenant's import `404`. The AI proposal is written only
+by the worker job, never through a route.
 *Since block B36 (register DR-100):* the monthly SMS usage report
 (`GET /admin/sms-usage`) is a platform route with `trial.convert`, so only
 `platform_admin`; support gets `403`, a restaurant role `404`. The messaging

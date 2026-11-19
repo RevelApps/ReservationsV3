@@ -754,7 +754,8 @@
       "guest": "Guest & reservation",
       "communication": "Communication",
       "organisation": "Organisation",
-      "integrations": "Integrations"
+      "integrations": "Integrations",
+      "data": "Data"
     },
     "nav": {
       "general": "Restaurant details",
@@ -775,7 +776,8 @@
       "rtypes": "Reservation types",
       "bx": "Booking Experiences",
       "google": "Google Reservations",
-      "pos": "POS"
+      "pos": "POS",
+      "import": "Import"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -1631,6 +1633,133 @@
         "POS_CONNECTION_REMOVED": "This connection has already been removed.",
         "POS_WALKINS_UNAVAILABLE": "The POS import is not switched on yet.",
         "STALE_VERSION": "Someone else changed this connection; the list has been refreshed."
+      }
+    },
+    "import": {
+      "title": "Import data",
+      "sub": "Bring guests and bookings over from your previous system.",
+      "note": "Step 1 of the import: upload an export and map its columns onto Guestit’s fields. Nothing is imported yet; checking, a trial import and the import itself follow in the next steps.",
+      "upload": "Upload a file",
+      "formats": "CSV, Excel (.xlsx), JSON or XML, up to {{mb}} MB.",
+      "choose": "Choose an export file or drop it here",
+      "uploading": "Uploading and analysing…",
+      "xlsHint": "An old Excel file (.xls)? Save it as .xlsx or CSV first.",
+      "history": "Earlier imports",
+      "empty": "No imports yet.",
+      "noName": "Unnamed file",
+      "open": "Open",
+      "close": "Close",
+      "col": {
+        "file": "File",
+        "when": "Uploaded",
+        "status": "Status",
+        "column": "Column in the file",
+        "field": "Field in Guestit",
+        "confidence": "Confidence",
+        "check": "Check"
+      },
+      "status": {
+        "uploaded": "Uploaded",
+        "analyzing": "Being analysed",
+        "analyzed": "Review the mapping",
+        "mapped": "Mapped",
+        "failed": "Unreadable"
+      },
+      "found": "{{count}} rows and {{columns}} columns found ({{type}})",
+      "analyzing": "The file is being analysed. This usually takes a few seconds.",
+      "sameFile": "This file was uploaded before. Make sure you do not import it twice.",
+      "failure": {
+        "unreadable": "This file could not be read. Check that it is a valid CSV, Excel, JSON or XML export.",
+        "empty": "The file is empty.",
+        "too_many_rows": "The file has more than 100,000 rows. Split it into smaller files.",
+        "too_many_columns": "The file has more than 200 columns.",
+        "no_records": "The file has no data rows.",
+        "xml_unsafe": "This XML file contains parts that are not read for security reasons (a DTD or entities).",
+        "zip_unsafe": "This Excel file is unusually large once unpacked and is not read for security reasons.",
+        "file_missing": "The uploaded file is no longer available. Upload it again."
+      },
+      "ai": {
+        "off": "There is no AI proposal: map the columns yourself. You can also skip a column.",
+        "proposed": "Guestit proposes a mapping. Check the orange and red lines in particular.",
+        "rejected": "The automatic proposal failed the checks and was ignored. Map the columns yourself.",
+        "unavailable": "The automatic proposal was not available. Map the columns yourself."
+      },
+      "mapping": "Column mapping",
+      "fieldFor": "Field for column {{column}}",
+      "skip": "Do not import",
+      "guestFields": "Guest",
+      "reservationFields": "Booking",
+      "changed": "Changed",
+      "review": "Review",
+      "level": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "issue": {
+        "type_mismatch": "kind of value does not fit",
+        "sample_invalid": "sample rows do not match",
+        "unmapped_value": "values not mapped yet",
+        "low_confidence": "uncertain proposal"
+      },
+      "type": {
+        "empty": "empty",
+        "integer": "number",
+        "decimal": "decimal",
+        "boolean": "yes/no",
+        "date": "date",
+        "time": "time",
+        "datetime": "date and time",
+        "email": "email",
+        "phone": "phone",
+        "text": "text"
+      },
+      "missing": "Still needed for an import: {{fields}}.",
+      "save": "Save mapping",
+      "saved": "Mapping saved.",
+      "nextStep": "Checking and importing follow in the next step.",
+      "errors": {
+        "IMPORT_XLS": "Old Excel files (.xls) cannot be read. Save the file as .xlsx or CSV and upload it again.",
+        "IMPORT_TYPE": "Only CSV, Excel (.xlsx), JSON and XML files can be imported.",
+        "IMPORT_TOO_LARGE": "The file is larger than 10 MB.",
+        "IMPORT_EMPTY": "The file is empty.",
+        "IMPORT_UNAVAILABLE": "Importing is not available right now.",
+        "STALE_VERSION": "The import was changed meanwhile. Reload and try again.",
+        "IMPORT_DUPLICATE_TARGET": "A field can be mapped from one column only.",
+        "IMPORT_UNKNOWN_COLUMN": "A column does not exist in this file.",
+        "IMPORT_VALUE_MAPPING": "A value mapping does not fit the chosen fields.",
+        "IMPORT_NOT_ANALYZED": "The file has not been analysed yet.",
+        "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again.",
+        "IMPORT_BUSY": "The file is still being analysed.",
+        "IMPORT_FAILED": "This file could not be read. Upload a corrected file."
+      },
+      "fields": {
+        "guest_externalId": "Guest ID from the old system",
+        "guest_name": "Guest name",
+        "guest_firstName": "First name",
+        "guest_lastName": "Last name",
+        "guest_email": "Email address",
+        "guest_phone": "Phone number",
+        "guest_language": "Language",
+        "guest_tags": "Guest tags",
+        "guest_notes": "Notes about the guest",
+        "guest_marketingConsent": "Newsletter consent",
+        "guest_dietary": "Dietary needs and allergies",
+        "guest_blocked": "Blocked",
+        "reservation_externalId": "Booking number from the old system",
+        "reservation_guestRef": "Reference to the guest",
+        "reservation_date": "Date",
+        "reservation_time": "Time",
+        "reservation_partySize": "Party size",
+        "reservation_status": "Status",
+        "reservation_source": "Source",
+        "reservation_areaOrTable": "Area or table",
+        "reservation_durationMin": "Duration (minutes)",
+        "reservation_note": "Booking note",
+        "reservation_tags": "Booking tags",
+        "reservation_cancelledAt": "Cancelled at",
+        "reservation_noShow": "No-show",
+        "reservation_createdAt": "Booked at"
       }
     }
   },

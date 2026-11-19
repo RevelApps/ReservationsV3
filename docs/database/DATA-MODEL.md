@@ -760,6 +760,30 @@ back to its source row.
 `ImportJob` (from `../ai/IMPORT-PIPELINE.md`) gains: `ai_enabled`, `model_version`,
 `resume_cursor`, `reconciliation_json` (no personal-data sharing option: identifiers are always masked, decision B12).
 
+*Built in block B23 (migration `20261209090000_import_analysis`; register
+DR-101):* `import_job` — `id`, `organisation_id`, `location_id`, `created_by`,
+`source_type` (`csv|xlsx|json|xml`), `filename`, `status`
+(`uploaded|analyzing|analyzed|mapped`, later `validated|dry_run|importing|
+completed|failed|rolled_back`), `failure` (why a file could not be read; set
+exactly when `failed`), `ai_enabled`, `ai_outcome`
+(`off|proposed|rejected|unavailable`), `ai_provider`, `model_version`,
+`ai_rejection`, `mapping_version` (the version in force, 0 before analysis),
+`analyzed_at`, `version`, `created_at`, `updated_at`. `import_source` — one per
+job: `source_type`, `file_ref` (the private object-store key), `file_hash`
+(SHA-256; index per location for "the same file again"), `size_bytes`,
+`encoding`, `sheet` (the XLSX sheet or the JSON/XML records path),
+`record_count`, `schema_json` (the columns with type, samples, empty and unique
+ratios). `import_mapping` — append-only, one row per column per
+`mapping_version`: `position`, `source_column`, `target_field` (null = not
+imported; the allowlist is enforced in code), `value_mappings_json`,
+`confidence`, `level`, `origin` (`ai|adapter|manual`), `rationale`,
+`sample_valid`, `issues` (`type_mismatch|sample_invalid|unmapped_value|
+low_confidence`), `model_version`, `accepted_by`, `accepted_at` (required for
+`manual`). All three are tenant-scoped with row-level security; the
+application role cannot delete them, nor update `import_mapping`.
+`counts_json`, `external_system`, `resume_cursor` and `reconciliation_json`
+follow with blocks B24 and B25.
+
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 
 **TableBlock** — `id`, `organisation_id`, `location_id`, `table_id`,

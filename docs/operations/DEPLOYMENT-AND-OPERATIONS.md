@@ -122,7 +122,8 @@ in the database, not as environment variables.
 | `ERROR_MONITORING_DSN` | all | EU-hosted error monitoring (T13). Leave empty until the vendor adapter exists (DR-08): a set value stops api and worker start-up with a clear message (decision DR-34) |
 | `LOG_LEVEL` | api, worker | `fatal`, `error`, `warn`, `info` (default; production), `debug`, `trace` or `silent`; any other value stops start-up. Health-probe request lines are `debug` |
 | `EXTERNAL_RESTAURANT_API_BASE_URL`, `EXTERNAL_RESTAURANT_API_CREDENTIALS` | worker | third-party .NET API (unverified, DR-02) |
-| `AI_PROVIDER`, `AI_PROVIDER_API_KEY`, `AI_PROVIDER_REGION` | worker | import column matching (DR-23); masked data only |
+| `AI_PROVIDER` | worker | import column matching (block B23; register DR-23, DR-101): unset or `off` (default; production until DR-23) = no AI call — the analysis discovers the columns and the mapping is manual; `simulated` = the simulated provider (a fixed dictionary of column names; nothing leaves the machine), for local development and the end-to-end tests, refused when `NODE_ENV=production`; any other value stops the worker. Only masked column descriptions are ever sent. Unsetting it is the kill switch of `reservations.import.ai_mapping` |
+| `AI_PROVIDER_API_KEY`, `AI_PROVIDER_REGION` | worker | reserved for the real AI provider once DR-23 is verified (EU processing, no retention); masked data only |
 | `TZ` | all | always `UTC`; restaurant logic uses each location's IANA zone |
 | `PORT` | api | HTTP port of the API (default 3000) |
 | `API_PROXY_TARGET` | web (dev and preview only) | where the Vite dev and preview servers forward `/api` (default `http://localhost:3000`); the end-to-end tests point it at their own api (block B16) |

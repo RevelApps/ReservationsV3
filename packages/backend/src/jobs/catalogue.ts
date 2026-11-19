@@ -236,6 +236,20 @@ export const JOBS = {
     retry: { retryLimit: 6, retryDelay: 60, retryDelayMax: 3600, expireInSeconds: 900 },
     policy: 'stately',
   }),
+  /**
+   * The analysis of one uploaded import file (block B23; AIMIG-001..003):
+   * schema discovery, the masked AI proposal when a provider is configured,
+   * deterministic validation. A file that cannot be read fails the import
+   * job without a retry; storage and database errors are retried. One per
+   * import job at a time.
+   */
+  importAnalyze: define({
+    name: 'import.analyze',
+    scope: 'tenant',
+    payload: z.strictObject({ importJobId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 600, expireInSeconds: 300 },
+    policy: 'stately',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

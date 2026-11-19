@@ -53,7 +53,7 @@ build block. A gap in a column is visible work. Feature descriptions:
 | HQ-001..005 | HQ environment | `/orgs/:o/settings`, `/orgs/:o/offers`, `/orgs/:o/locations/*` | Tenancy | Organisation, Location, OrganisationSettings, OfferLocationOff | `location.manage` | new | B04, B08, B22 (block B22c: HQ → Locations screen, list, create, edit) |
 | IMPORT-001..010 | Settings → Data Import (IMPORT-010 deferred, decision B15) | `/imports/*` | Imports | ImportJob, ImportRecord | `import.execute` | new | B23, B24, B25 |
 | AUDIT-001..003 | History in editor, audit search | `GET /audit` | Audit | AuditEvent | `audit.read` | `t_audit` | B07, B17 |
-| AIMIG-001..004 | Settings → Data Import | `POST /imports`, `/imports/:id/analyze\|map` | Imports + AI Interpretation | ImportJob, ImportSource, ImportMapping | `import.execute` | new (B23) | B23 |
+| AIMIG-001..004 | Settings → Data → Import (built B23: upload, analysis, AI proposal with the simulated provider, manual mapping; real AI off until DR-23, real files DR-24; DR-101) | `POST /imports`, `GET /imports[/:id]`, `/imports/:id/analyze\|map` | Imports + AI Interpretation | ImportJob, ImportSource, ImportMapping | `import.execute` | new (B23) | B23 |
 | AIMIG-005..007 | Import → review | `/imports/:id/resolve\|validate` | Imports | EntityResolutionCandidate, ImportRecord | `import.execute`, `guest.merge` | new (B24) | B24 |
 | AIMIG-008..009 | Import → preview | `/imports/:id/dry-run` | Imports | ImportRecord | `import.execute` | new (B24) | B24 |
 | AIMIG-010..013 | Import → commit, report | `/imports/:id/commit\|rollback\|report` | Migration Service | ImportJob, Provenance, AuditEvent | `import.execute` | new (B25) | B25 |
