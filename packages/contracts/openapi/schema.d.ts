@@ -1938,7 +1938,7 @@ export interface paths {
         /** The location’s Booking Experiences with today’s and total usage, the master switch and Smart availability (settings.modify). */
         get: operations["listBookingExperiences"];
         put?: never;
-        /** Add a Booking Experience; it starts paused (settings.modify; audited settings.update). */
+        /** Add a Booking Experience; it starts paused (settings.modify; audited bookingexperience.create). */
         post: operations["createBookingExperience"];
         delete?: never;
         options?: never;

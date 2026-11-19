@@ -46578,7 +46578,7 @@
         "tags": [
           "booking-experiences"
         ],
-        "summary": "Add a Booking Experience; it starts paused (settings.modify; audited settings.update).",
+        "summary": "Add a Booking Experience; it starts paused (settings.modify; audited bookingexperience.create).",
         "security": [
           {
             "session": []
