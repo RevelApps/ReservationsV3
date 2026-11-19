@@ -1,0 +1,247 @@
+import type { ImportJob, MappingEntry, SourceSchema } from '@guestit/contracts';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
+
+// Block B23 component tests: Settings → Data → Import (AIMIG-001..004;
+// DR-101). The server reads the file, proposes and checks the mapping; these
+// tests check what the screen sends (the raw file, the version read, every
+// column once), that it waits for the analysis, explains the AI outcome and
+// each level, and keeps a field to one column.
+
+const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
+const MANAGER = [...ALL_PERMISSIONS, 'import.execute'];
+const JOB = '0192f0a0-0000-7000-8000-00000000a001';
+
+beforeEach(() => {
+  localStorage.clear();
+  document.cookie = '__Host-guestit_csrf=csrf-token-1; Secure; Path=/';
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const schema: SourceSchema = {
+  sourceType: 'csv',
+  encoding: 'utf-8',
+  sheet: null,
+  recordCount: 6,
+  columns: [
+    { name: 'Datum', inferredType: 'date', samples: ['14-03-2026'], nullRatio: 0, uniqueRatio: 0.5 },
+    { name: 'Personen', inferredType: 'phone', samples: ['0612345678'], nullRatio: 0, uniqueRatio: 1 },
+    { name: 'Naam', inferredType: 'text', samples: ['Anna de Vries'], nullRatio: 0, uniqueRatio: 1 },
+  ],
+};
+
+function entry(overrides: Partial<MappingEntry>): MappingEntry {
+  return {
+    sourceColumn: 'Datum',
+    targetField: 'reservation.date',
+    confidence: 0.95,
+    level: 'high',
+    origin: 'ai',
+    rationale: null,
+    sampleValid: 1,
+    issues: [],
+    ...overrides,
+  };
+}
+
+function job(overrides: Partial<ImportJob> = {}): ImportJob {
+  return {
+    id: JOB,
+    organisationId: ORG,
+    locationId: LOC_A,
+    status: 'analyzed',
+    filename: 'export.csv',
+    sourceType: 'csv',
+    fileSize: 700,
+    fileHash: 'a'.repeat(64),
+    sameFileAs: null,
+    failure: null,
+    ai: { outcome: 'proposed', provider: 'simulated', modelVersion: 'simulated-1', rejection: null },
+    schema,
+    mapping: {
+      version: 1,
+      origin: 'ai',
+      entries: [
+        entry({}),
+        entry({
+          sourceColumn: 'Personen',
+          targetField: 'reservation.partySize',
+          level: 'low',
+          sampleValid: 0,
+          issues: ['type_mismatch', 'sample_invalid'],
+        }),
+        entry({ sourceColumn: 'Naam', targetField: null, confidence: null, level: 'low', sampleValid: null }),
+      ],
+      valueMappings: [],
+      missing: [],
+    },
+    createdAt: '2026-11-19T09:00:00.000Z',
+    analyzedAt: '2026-11-19T09:00:05.000Z',
+    version: 2,
+    ...overrides,
+  };
+}
+
+const summary = (j: ImportJob) => {
+  const { schema: _schema, mapping: _mapping, ...rest } = j;
+  return rest;
+};
+
+function setup(handlers: Record<string, Handler> = {}, permissions = MANAGER) {
+  return fakeApi({
+    'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
+    [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+    [`GET ${BASE}/imports`]: () => ok({ items: [summary(job())] }),
+    [`GET ${BASE}/imports/${JOB}`]: () => ok(job()),
+    ...handlers,
+  });
+}
+
+const open = async () => {
+  renderApp(`/l/${LOC_A}/settings/import`);
+  return screen.findByRole('heading', { name: 'Gegevens importeren', level: 1 });
+};
+
+const openJob = async () => {
+  const row = await screen.findByTestId('import-row');
+  fireEvent.click(within(row).getByRole('button', { name: 'Openen' }));
+  return screen.findByTestId('import-detail');
+};
+
+function choose(file: File) {
+  const input = screen.getByTestId('import-file') as HTMLInputElement;
+  fireEvent.change(input, { target: { files: [file] } });
+}
+
+describe('data import (block B23; AIMIG-001..004)', () => {
+  it('says nothing is imported yet and lists earlier imports', async () => {
+    setup();
+    expect(await open()).toBeVisible();
+    expect(screen.getByRole('note')).toHaveTextContent('Er wordt nu nog niets geïmporteerd');
+    const row = await screen.findByTestId('import-row');
+    expect(within(row).getByText('export.csv')).toBeVisible();
+    expect(within(row).getByText('Koppeling nakijken')).toBeVisible();
+  });
+
+  it('the menu shows Import only with import.execute', async () => {
+    setup({}, ALL_PERMISSIONS);
+    renderApp(`/l/${LOC_A}/settings/general`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('link', { name: 'Importeren' })).toBeNull();
+  });
+
+  it('uploads the raw file, then asks for the analysis with the version it got, and waits for it', async () => {
+    let polls = 0;
+    const api = setup({
+      [`POST ${BASE}/imports`]: () => ok(job({ status: 'uploaded', version: 0, schema: null, mapping: null })),
+      [`POST ${BASE}/imports/${JOB}/analyze`]: () =>
+        ok(job({ status: 'analyzing', version: 1, schema: null, mapping: null })),
+      [`GET ${BASE}/imports/${JOB}`]: () => {
+        polls += 1;
+        return ok(polls < 2 ? job({ status: 'analyzing', version: 1, schema: null, mapping: null }) : job());
+      },
+    });
+    await open();
+    const file = new File(['Datum;Personen\n14-03-2026;4\n'], 'export.csv', { type: 'text/csv' });
+    choose(file);
+    expect(await screen.findByText(/wordt geanalyseerd/)).toBeVisible();
+    const upload = api.calls.find((c) => c.key === `POST ${BASE}/imports`)!;
+    expect(upload.body).toBe(file);
+    expect(upload.headers['Content-Type']).toBe('application/octet-stream');
+    const fetchMock = vi.mocked(fetch);
+    expect(String(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')![0])).toContain(
+      'filename=export.csv',
+    );
+    const analyze = api.calls.find((c) => c.key === `POST ${BASE}/imports/${JOB}/analyze`)!;
+    expect(analyze.body).toEqual({ version: 0 });
+    expect(analyze.headers['Idempotency-Key']).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByTestId('import-column')).toHaveLength(3), { timeout: 4000 });
+  });
+
+  it('explains a refused old Excel file', async () => {
+    setup({ [`POST ${BASE}/imports`]: () => error(415, 'IMPORT_XLS') });
+    await open();
+    choose(new File(['x'], 'oud.xls', { type: 'application/vnd.ms-excel' }));
+    expect(await screen.findByText(/Sla het bestand op als \.xlsx of CSV/)).toBeVisible();
+  });
+
+  it('shows each column with its proposal, confidence and level; nonsense is Low with the reason', async () => {
+    setup();
+    await open();
+    const detail = await openJob();
+    expect(within(detail).getByTestId('import-ai')).toHaveTextContent('Guestit stelt een koppeling voor');
+    expect(within(detail).getByText('6 rijen en 3 kolommen gevonden (CSV)')).toBeVisible();
+    const [datum, personen, naam] = within(detail).getAllByTestId('import-column');
+    expect(within(datum!).getByRole('combobox')).toHaveValue('reservation.date');
+    expect(within(datum!).getByText('95%')).toBeVisible();
+    expect(within(datum!).getByText('Hoog')).toBeVisible();
+    expect(within(personen!).getByText('Laag')).toBeVisible();
+    expect(within(personen!).getByText('soort waarde past niet · voorbeeldrijen kloppen niet')).toBeVisible();
+    expect(within(naam!).getByRole('combobox')).toHaveValue('');
+    expect(within(naam!).getByText('Nakijken')).toBeVisible();
+  });
+
+  it('with the AI off, every column starts unmapped; saving sends every column once with the version read', async () => {
+    const api = setup({
+      [`GET ${BASE}/imports/${JOB}`]: () =>
+        ok(job({ ai: { outcome: 'off', provider: null, modelVersion: null, rejection: null }, mapping: null })),
+      [`POST ${BASE}/imports/${JOB}/map`]: () => ok(job({ status: 'mapped', version: 3 })),
+    });
+    await open();
+    const detail = await openJob();
+    expect(within(detail).getByTestId('import-ai')).toHaveTextContent('koppel de kolommen zelf');
+    const selects = within(detail).getAllByRole('combobox');
+    expect(selects.map((s) => (s as HTMLSelectElement).value)).toEqual(['', '', '']);
+    fireEvent.change(within(detail).getByRole('combobox', { name: 'Veld voor kolom Datum' }), {
+      target: { value: 'reservation.date' },
+    });
+    expect(within(detail).getByTestId('import-missing')).toHaveTextContent('Aantal personen');
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/imports/${JOB}/map`)).toBe(1));
+    const body = api.calls.find((c) => c.key === `POST ${BASE}/imports/${JOB}/map`)!.body;
+    expect(body).toEqual({
+      version: 2,
+      mappings: [
+        { sourceColumn: 'Datum', targetField: 'reservation.date' },
+        { sourceColumn: 'Personen', targetField: null },
+        { sourceColumn: 'Naam', targetField: null },
+      ],
+      valueMappings: [],
+    });
+    expect(await screen.findByText('Koppeling opgeslagen.')).toBeVisible();
+  });
+
+  it('a field taken by one column cannot be chosen for another; a change is marked', async () => {
+    setup();
+    await open();
+    const detail = await openJob();
+    const naam = within(detail).getByRole('combobox', { name: 'Veld voor kolom Naam' });
+    const taken = within(naam).getByRole('option', { name: 'Datum' }) as HTMLOptionElement;
+    expect(taken.disabled).toBe(true);
+    fireEvent.change(naam, { target: { value: 'guest.name' } });
+    const row = within(detail).getAllByTestId('import-column')[2]!;
+    expect(within(row).getByText('Gewijzigd')).toBeVisible();
+  });
+
+  it('a stale save says so', async () => {
+    setup({ [`POST ${BASE}/imports/${JOB}/map`]: () => error(409, 'STALE_VERSION') });
+    await open();
+    const detail = await openJob();
+    fireEvent.click(within(detail).getByRole('button', { name: 'Koppeling opslaan' }));
+    expect(await screen.findByText(/De import is intussen gewijzigd/)).toBeVisible();
+  });
+
+  it('a file that cannot be read shows why; the same file again is pointed out', async () => {
+    setup({
+      [`GET ${BASE}/imports/${JOB}`]: () =>
+        ok(job({ status: 'failed', failure: 'xml_unsafe', schema: null, mapping: null, sameFileAs: JOB })),
+    });
+    await open();
+    const detail = await openJob();
+    expect(within(detail).getByRole('alert')).toHaveTextContent('om veiligheidsredenen niet gelezen');
+    expect(within(detail).getByText(/eerder geüpload/)).toBeVisible();
+    expect(within(detail).queryByRole('button', { name: 'Koppeling opslaan' })).toBeNull();
+  });
+});

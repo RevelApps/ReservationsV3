@@ -754,7 +754,8 @@
       "guest": "Gast & reservering",
       "communication": "Communicatie",
       "organisation": "Organisatie",
-      "integrations": "Koppelingen"
+      "integrations": "Koppelingen",
+      "data": "Gegevens"
     },
     "nav": {
       "general": "Restaurantgegevens",
@@ -775,7 +776,8 @@
       "rtypes": "Reserveringstypes",
       "bx": "Booking Experiences",
       "google": "Google Reservations",
-      "pos": "Kassa"
+      "pos": "Kassa",
+      "import": "Importeren"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -1631,6 +1633,133 @@
         "POS_CONNECTION_REMOVED": "Deze koppeling is al verwijderd.",
         "POS_WALKINS_UNAVAILABLE": "De kassakoppeling staat nog niet aan.",
         "STALE_VERSION": "Iemand anders wijzigde deze koppeling; de lijst is ververst."
+      }
+    },
+    "import": {
+      "title": "Gegevens importeren",
+      "sub": "Haal gasten en reserveringen uit je vorige systeem.",
+      "note": "Stap 1 van de import: upload een export en koppel de kolommen aan de velden van Guestit. Er wordt nu nog niets geïmporteerd; controleren, een proefimport en de import zelf volgen in de volgende stappen.",
+      "upload": "Bestand uploaden",
+      "formats": "CSV, Excel (.xlsx), JSON of XML, tot {{mb}} MB.",
+      "choose": "Kies een exportbestand of sleep het hierheen",
+      "uploading": "Uploaden en analyseren…",
+      "xlsHint": "Een oud Excel-bestand (.xls)? Sla het eerst op als .xlsx of CSV.",
+      "history": "Eerdere imports",
+      "empty": "Nog geen imports.",
+      "noName": "Bestand zonder naam",
+      "open": "Openen",
+      "close": "Sluiten",
+      "col": {
+        "file": "Bestand",
+        "when": "Geüpload",
+        "status": "Status",
+        "column": "Kolom in het bestand",
+        "field": "Veld in Guestit",
+        "confidence": "Zekerheid",
+        "check": "Controle"
+      },
+      "status": {
+        "uploaded": "Geüpload",
+        "analyzing": "Wordt geanalyseerd",
+        "analyzed": "Koppeling nakijken",
+        "mapped": "Gekoppeld",
+        "failed": "Niet leesbaar"
+      },
+      "found": "{{count}} rijen en {{columns}} kolommen gevonden ({{type}})",
+      "analyzing": "Het bestand wordt geanalyseerd. Dit duurt meestal enkele seconden.",
+      "sameFile": "Dit bestand is eerder geüpload. Controleer of je het niet dubbel importeert.",
+      "failure": {
+        "unreadable": "Dit bestand kon niet gelezen worden. Controleer of het een geldige CSV-, Excel-, JSON- of XML-export is.",
+        "empty": "Het bestand is leeg.",
+        "too_many_rows": "Het bestand heeft meer dan 100.000 rijen. Splits het in kleinere bestanden.",
+        "too_many_columns": "Het bestand heeft meer dan 200 kolommen.",
+        "no_records": "Er staan geen gegevensrijen in het bestand.",
+        "xml_unsafe": "Dit XML-bestand bevat onderdelen die om veiligheidsredenen niet gelezen worden (een DTD of entiteiten).",
+        "zip_unsafe": "Dit Excel-bestand is ongewoon groot na uitpakken en wordt om veiligheidsredenen niet gelezen.",
+        "file_missing": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
+      },
+      "ai": {
+        "off": "Er is geen AI-voorstel: koppel de kolommen zelf. Je kunt een kolom ook overslaan.",
+        "proposed": "Guestit stelt een koppeling voor. Kijk vooral de oranje en rode regels na.",
+        "rejected": "Het automatische voorstel voldeed niet aan de controles en is genegeerd. Koppel de kolommen zelf.",
+        "unavailable": "Het automatische voorstel was niet beschikbaar. Koppel de kolommen zelf."
+      },
+      "mapping": "Koppeling van de kolommen",
+      "fieldFor": "Veld voor kolom {{column}}",
+      "skip": "Niet importeren",
+      "guestFields": "Gast",
+      "reservationFields": "Reservering",
+      "changed": "Gewijzigd",
+      "review": "Nakijken",
+      "level": {
+        "high": "Hoog",
+        "medium": "Midden",
+        "low": "Laag"
+      },
+      "issue": {
+        "type_mismatch": "soort waarde past niet",
+        "sample_invalid": "voorbeeldrijen kloppen niet",
+        "unmapped_value": "waarden nog niet gekoppeld",
+        "low_confidence": "onzeker voorstel"
+      },
+      "type": {
+        "empty": "leeg",
+        "integer": "getal",
+        "decimal": "decimaal getal",
+        "boolean": "ja/nee",
+        "date": "datum",
+        "time": "tijd",
+        "datetime": "datum en tijd",
+        "email": "e-mail",
+        "phone": "telefoon",
+        "text": "tekst"
+      },
+      "missing": "Nog nodig voor een import: {{fields}}.",
+      "save": "Koppeling opslaan",
+      "saved": "Koppeling opgeslagen.",
+      "nextStep": "Controleren en importeren volgen in de volgende stap.",
+      "errors": {
+        "IMPORT_XLS": "Oude Excel-bestanden (.xls) kunnen niet gelezen worden. Sla het bestand op als .xlsx of CSV en upload het opnieuw.",
+        "IMPORT_TYPE": "Alleen CSV-, Excel- (.xlsx), JSON- en XML-bestanden kunnen geïmporteerd worden.",
+        "IMPORT_TOO_LARGE": "Het bestand is groter dan 10 MB.",
+        "IMPORT_EMPTY": "Het bestand is leeg.",
+        "IMPORT_UNAVAILABLE": "Importeren is nu niet beschikbaar.",
+        "STALE_VERSION": "De import is intussen gewijzigd. Laad opnieuw en probeer het nog eens.",
+        "IMPORT_DUPLICATE_TARGET": "Een veld kan maar aan één kolom gekoppeld worden.",
+        "IMPORT_UNKNOWN_COLUMN": "Een kolom bestaat niet in dit bestand.",
+        "IMPORT_VALUE_MAPPING": "Een waardekoppeling past niet bij de gekozen velden.",
+        "IMPORT_NOT_ANALYZED": "Het bestand is nog niet geanalyseerd.",
+        "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw.",
+        "IMPORT_BUSY": "Het bestand wordt nog geanalyseerd.",
+        "IMPORT_FAILED": "Dit bestand kon niet gelezen worden. Upload een verbeterd bestand."
+      },
+      "fields": {
+        "guest_externalId": "Gast-ID uit het oude systeem",
+        "guest_name": "Naam gast",
+        "guest_firstName": "Voornaam",
+        "guest_lastName": "Achternaam",
+        "guest_email": "E-mailadres",
+        "guest_phone": "Telefoonnummer",
+        "guest_language": "Taal",
+        "guest_tags": "Gastlabels",
+        "guest_notes": "Notities over de gast",
+        "guest_marketingConsent": "Toestemming nieuwsbrief",
+        "guest_dietary": "Dieetwensen en allergieën",
+        "guest_blocked": "Geblokkeerd",
+        "reservation_externalId": "Reserveringsnummer uit het oude systeem",
+        "reservation_guestRef": "Verwijzing naar de gast",
+        "reservation_date": "Datum",
+        "reservation_time": "Tijd",
+        "reservation_partySize": "Aantal personen",
+        "reservation_status": "Status",
+        "reservation_source": "Bron",
+        "reservation_areaOrTable": "Ruimte of tafel",
+        "reservation_durationMin": "Duur (minuten)",
+        "reservation_note": "Opmerking bij de reservering",
+        "reservation_tags": "Reserveringslabels",
+        "reservation_cancelledAt": "Geannuleerd op",
+        "reservation_noShow": "No-show",
+        "reservation_createdAt": "Geboekt op"
       }
     }
   },

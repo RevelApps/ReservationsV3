@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { PERMISSION_KEYS } from '@guestit/contracts';
+import { PERMISSION_KEYS, TARGET_FIELD_KEYS } from '@guestit/contracts';
 import { describe, expect, it } from 'vitest';
 import en from './locales/en.json';
 import nl from './locales/nl.json';
@@ -136,6 +136,42 @@ const DYNAMIC = [
   ...['DUPLICATE_RESERVATION', 'RATE_LIMITED'].map((k) => `pub.details.errors.${k}`),
   ...['confirmed', 'request', 'cancelled', 'no_show'].map((k) => `pub.manage.status.${k}`),
   ...['invalid', 'expired'].flatMap((k) => [`pub.manage.${k}.title`, `pub.manage.${k}.body`]),
+  // block B23: the data import (AIMIG-001..004; DR-101)
+  'settings.nav.import',
+  'settings.groups.data',
+  ...['uploaded', 'analyzing', 'analyzed', 'mapped', 'failed'].map((k) => `settings.import.status.${k}`),
+  ...[
+    'unreadable',
+    'empty',
+    'too_many_rows',
+    'too_many_columns',
+    'no_records',
+    'xml_unsafe',
+    'zip_unsafe',
+    'file_missing',
+  ].map((k) => `settings.import.failure.${k}`),
+  ...['off', 'proposed', 'rejected', 'unavailable'].map((k) => `settings.import.ai.${k}`),
+  ...['high', 'medium', 'low'].map((k) => `settings.import.level.${k}`),
+  ...['type_mismatch', 'sample_invalid', 'unmapped_value', 'low_confidence'].map((k) => `settings.import.issue.${k}`),
+  ...['empty', 'integer', 'decimal', 'boolean', 'date', 'time', 'datetime', 'email', 'phone', 'text'].map(
+    (k) => `settings.import.type.${k}`,
+  ),
+  ...[
+    'IMPORT_XLS',
+    'IMPORT_TYPE',
+    'IMPORT_TOO_LARGE',
+    'IMPORT_EMPTY',
+    'IMPORT_UNAVAILABLE',
+    'STALE_VERSION',
+    'IMPORT_DUPLICATE_TARGET',
+    'IMPORT_UNKNOWN_COLUMN',
+    'IMPORT_VALUE_MAPPING',
+    'IMPORT_NOT_ANALYZED',
+    'IMPORT_FILE_MISSING',
+    'IMPORT_BUSY',
+    'IMPORT_FAILED',
+  ].map((k) => `settings.import.errors.${k}`),
+  ...TARGET_FIELD_KEYS.map((k) => `settings.import.fields.${k.replace('.', '_')}`),
   // block B33: Google Reservations (FEAT-009)
   'settings.nav.google',
   'settings.sub.google',
