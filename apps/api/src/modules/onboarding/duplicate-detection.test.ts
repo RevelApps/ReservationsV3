@@ -6,7 +6,7 @@ import {
   detectDuplicates,
   type DuplicateSignal,
   type DuplicateSignalSource,
-  PendingExternalRecordSource,
+  ExternalRecordSource,
   PossibleDuplicateOrganisationError,
 } from './duplicate-detection';
 
@@ -75,8 +75,18 @@ describe('detectDuplicates (block B04)', () => {
     expect(seen).toEqual(['name_and_town:De Haven', 'owner_email:De Haven', 'external_record:De Haven']);
   });
 
-  it('the external-record source matches nothing until block B34 plugs in a lookup (owner email: B27a)', async () => {
-    expect(await new PendingExternalRecordSource().find()).toEqual([]);
+  it('the external-record source (block B34) only looks up a command that names an external record', async () => {
+    // Without an external reference there is nothing to compare: no query at all (the transaction is never used).
+    const untouched = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error('queried');
+        },
+      },
+    ) as unknown as Transaction<DB>;
+    const { externalReference: _none, ...withoutRecord } = command;
+    expect(await new ExternalRecordSource().find(untouched, withoutRecord)).toEqual([]);
   });
 
   it('the error carries a stable code and the matches, no personal data', () => {

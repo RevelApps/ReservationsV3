@@ -12,6 +12,8 @@ import {
   type CreatePosConnectionRequest,
   ExternalLink,
   ExternalLinkList,
+  ExternalRecordList,
+  type CreateOrganisationFromExternalRequest,
   PosConnection,
   type ProposeExternalLinkRequest,
   type VerifyExternalLinkRequest,
@@ -230,6 +232,11 @@ export const api = {
       schema: ExternalLink,
       ...keyed,
     }),
+  // Block B34: the external restaurant data adapter (DR-98).
+  searchExternalRecords: (q: string) =>
+    apiRequest('GET', `/admin/external-records?q=${encodeURIComponent(q)}`, { schema: ExternalRecordList }),
+  createOrganisationFromExternal: (body: CreateOrganisationFromExternalRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', '/admin/organisations/from-external', { body, schema: CreatedAdminOrganisation, ...keyed }),
   adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
   createPosConnection: (
     scope: { organisationId: string; locationId: string },

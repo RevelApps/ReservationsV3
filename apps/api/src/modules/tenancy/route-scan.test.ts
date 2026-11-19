@@ -65,6 +65,7 @@ describe('route scan (blocks B04–B16)', () => {
       'DELETE /orgs/:orgId/notification-templates/:key/:locale',
       'DELETE /orgs/:orgId/offers/:offerId',
       'GET /admin/external-links',
+      'GET /admin/external-records',
       'GET /admin/locations',
       'GET /admin/organisations',
       'GET /admin/pos-connections',
@@ -144,6 +145,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /admin/external-links/:externalLinkId/verify',
       'POST /admin/organisations',
       'POST /admin/organisations/:orgId/convert',
+      'POST /admin/organisations/from-external',
       'POST /admin/support-access',
       'POST /admin/support-access/:supportAccessId/end',
       'POST /admin/support-access/:supportAccessId/revoke',
@@ -306,9 +308,9 @@ describe('route scan (blocks B04–B16)', () => {
     }
   });
 
-  it('console routes (blocks B27a, B27b, B28a) are platform routes under /admin; every write demands a step-up', async () => {
+  it('console routes (blocks B27a, B27b, B28a, B34) are platform routes under /admin; every write demands a step-up', async () => {
     const admin = (await routes()).filter((r) => r.route.includes(' /admin/'));
-    expect(admin.length).toBe(15);
+    expect(admin.length).toBe(17);
     for (const r of admin) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', platform: true });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });

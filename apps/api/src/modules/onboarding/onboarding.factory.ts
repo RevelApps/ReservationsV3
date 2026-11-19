@@ -8,7 +8,7 @@ import { LocationRepository } from '../tenancy/location.repository';
 import {
   type DuplicateSignalSource,
   NameAndTownSource,
-  PendingExternalRecordSource,
+  ExternalRecordSource,
   OwnerEmailSource,
 } from './duplicate-detection';
 import { OnboardingService } from './onboarding.service';
@@ -26,7 +26,7 @@ export function onboardingWithoutNest(
   return new OnboardingService(
     db,
     new LocationRepository(db, audit, clock),
-    options.sources ?? [new NameAndTownSource(), new OwnerEmailSource(), new PendingExternalRecordSource()],
+    options.sources ?? [new NameAndTownSource(), new OwnerEmailSource(), new ExternalRecordSource()],
     new MembershipWriter(audit, new EmailOutbox(options.jobs)),
     clock,
     audit,

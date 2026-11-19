@@ -8,7 +8,10 @@ import type {
   ConvertTrialRequest,
   CreateAdminOrganisationRequest,
   CreatedAdminOrganisation,
+  CreateOrganisationFromExternalRequest,
   ExternalLink,
+  ExternalRecord,
+  ExternalSyncStatus,
   OpenSupportAccessRequest,
   ProposeExternalLinkRequest,
   SupportAccess,
@@ -25,6 +28,7 @@ import { AuditWriter } from '../audit/audit-writer';
 import { PossibleDuplicateOrganisationError } from '../onboarding/duplicate-detection';
 import { OnboardingService } from '../onboarding/onboarding.service';
 import { posConnectionOf, type PosConnectionRow } from '../integrations/pos-connections.service';
+import { ExternalDataService } from '../integrations/external-restaurant/external-data.service';
 
 interface OrganisationRow {
   id: string;
@@ -122,6 +126,7 @@ export class AdminService {
     @Inject(OnboardingService) private readonly onboarding: OnboardingService,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(ExternalDataService) private readonly external: ExternalDataService,
   ) {}
 
   private get db(): Database {
@@ -196,18 +201,116 @@ export class AdminService {
         ...(body.duplicateReason ? { duplicateReason: body.duplicateReason } : {}),
       });
     } catch (error) {
-      if (!(error instanceof PossibleDuplicateOrganisationError)) throw error;
-      // The admin sees which organisations match, to invite or link instead, or to give a reason (DR-79 a).
-      const known = new Map((await this.organisations()).map((o) => [o.id, o]));
-      throw ApiError.possibleDuplicate(
-        error.matches.map((match) => ({
-          organisationId: match.organisationId,
-          name: known.get(match.organisationId)?.name ?? '',
-          town: known.get(match.organisationId)?.town ?? null,
-          signal: match.signal,
-        })),
-      );
+      throw await this.duplicateError(error);
     }
+  }
+
+  /**
+   * Creates an organisation and its first location from an external record
+   * (block B34; decision B4, third channel; DR-98 c). The record is read again
+   * from the provider; the one onboarding service runs its duplicate check
+   * (including the external record) and creates organisation, location and
+   * owner invitation; in the same transaction the location gets the VAT and
+   * Chamber of Commerce numbers, the link is created `verified` (audited) and
+   * its first synchronisation is queued.
+   */
+  async createOrganisationFromExternal(
+    userId: string,
+    body: CreateOrganisationFromExternalRequest,
+  ): Promise<CreatedAdminOrganisation> {
+    const record = await this.external.record(body.externalRestaurantId);
+    const now = this.clock.now();
+    try {
+      return await this.db.transaction().execute(async (trx) => {
+        const created = await this.onboarding.createOrganisation(
+          {
+            channel: 'external_import',
+            organisation: { name: record.name, slug: body.slug, country: record.country },
+            firstLocation: {
+              name: record.name,
+              slug: body.slug,
+              publicSlug: body.publicSlug,
+              timezone: body.timezone,
+              address: { line: record.street, postalCode: record.postcode, town: record.town, country: record.country },
+              phone: record.phone,
+              email: body.email ?? null,
+            },
+            ownerEmail: body.ownerEmail,
+            externalReference: { system: 'external_restaurant', recordId: record.externalId },
+            actorUserId: userId,
+            ...(body.duplicateReason ? { duplicateReason: body.duplicateReason } : {}),
+          },
+          trx,
+        );
+        await trx
+          .updateTable('location')
+          .set({ vat_number: record.vatNumber, coc_number: record.cocNumber })
+          .where('organisation_id', '=', created.organisationId)
+          .where('id', '=', created.locationId)
+          .execute();
+        const link = await trx
+          .insertInto('external_restaurant_link')
+          .values({
+            organisation_id: created.organisationId,
+            location_id: created.locationId,
+            external_restaurant_id: record.externalId,
+            external_name: record.name,
+            external_town: record.town,
+            external_address: [record.street, record.postcode].filter(Boolean).join(', ') || null,
+            status: 'verified',
+            proposed_by: userId,
+            verified_by: userId,
+            verified_at: now,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        await this.audit.tenant(
+          trx,
+          {
+            organisationId: created.organisationId,
+            locationId: created.locationId,
+            actorType: 'staff',
+            actorId: userId,
+            action: 'externallink.verified',
+            entityType: 'external_restaurant_link',
+            entityId: link.id,
+            after: { status: 'verified', externalRestaurantId: record.externalId, channel: 'external_import' },
+          },
+          now,
+        );
+        await this.external.enqueueSync(trx, { id: link.id, ...created });
+        return created;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'external_restaurant_link_verified_key')) throw recordLinked();
+      throw await this.duplicateError(error);
+    }
+  }
+
+  /** Records matching the query in the third-party system, each with the location it is verified for. */
+  async searchExternalRecords(query: string): Promise<ExternalRecord[]> {
+    const links = await this.externalLinks();
+    const linked = new Map(links.filter((l) => l.status === 'verified').map((l) => [l.external.id, l.location.id]));
+    return this.external.search(query, linked);
+  }
+
+  get externalSyncEnabled(): boolean {
+    return this.external.enabled;
+  }
+
+  /** Onboarding's duplicate refusal as the console shows it (DR-79 a); any other error unchanged. */
+  private async duplicateError(error: unknown): Promise<unknown> {
+    if (!(error instanceof PossibleDuplicateOrganisationError)) return error;
+    // The admin sees which organisations match, to invite or link instead, or to give a reason (DR-79 a).
+    const known = new Map((await this.organisations()).map((o) => [o.id, o]));
+    return ApiError.possibleDuplicate(
+      error.matches.map((match) => ({
+        organisationId: match.organisationId,
+        name: known.get(match.organisationId)?.name ?? '',
+        town: known.get(match.organisationId)?.town ?? null,
+        signal: match.signal,
+      })),
+    );
   }
 
   /** One support user's access (support.access), or every one (support.manage). */
@@ -306,7 +409,15 @@ export class AdminService {
   /** Every external restaurant link (external_link.verify). */
   async externalLinks(): Promise<ExternalLink[]> {
     const { rows } = await sql<LinkRow>`SELECT * FROM app_admin_external_links(NULL)`.execute(this.db);
-    return rows.map(linkOf);
+    return this.withSync(rows);
+  }
+
+  /** Adds each link's sync status (block B34). */
+  private async withSync(rows: LinkRow[]): Promise<ExternalLink[]> {
+    const statuses = await this.external.statuses(
+      rows.map((row) => ({ id: row.id, status: row.status as ExternalLink['status'] })),
+    );
+    return rows.map((row) => linkOf(row, statuses.get(row.id)!));
   }
 
   /**
@@ -408,6 +519,14 @@ export class AdminService {
           }))
           .where('id', '=', id)
           .execute();
+        // A newly verified link synchronises at once instead of waiting for the hourly sweep (block B34).
+        if (action === 'verify') {
+          await this.external.enqueueSync(trx, {
+            id,
+            organisationId: found.organisationId,
+            locationId: found.location.id,
+          });
+        }
         await this.audit.tenant(
           trx,
           {
@@ -435,7 +554,7 @@ export class AdminService {
   private async externalLink(id: string): Promise<ExternalLink> {
     const { rows } = await sql<LinkRow>`SELECT * FROM app_admin_external_links(${id})`.execute(this.db);
     if (!rows[0]) throw ApiError.notFound();
-    return linkOf(rows[0]);
+    return (await this.withSync(rows))[0]!;
   }
 
   private async grant(id: string): Promise<SupportAccess> {
@@ -499,7 +618,7 @@ function organisationOf(row: OrganisationRow): AdminOrganisation {
 
 const iso = (value: Date | null) => (value ? new Date(value).toISOString() : null);
 
-function linkOf(row: LinkRow): ExternalLink {
+function linkOf(row: LinkRow, sync: ExternalSyncStatus): ExternalLink {
   return {
     id: row.id,
     organisationId: row.organisation_id,
@@ -522,6 +641,7 @@ function linkOf(row: LinkRow): ExternalLink {
     closedReason: row.closed_reason,
     version: row.version,
     createdAt: new Date(row.created_at).toISOString(),
+    sync,
   };
 }
 

@@ -27,6 +27,9 @@ import {
   purgeAttachments,
   ScannerUnavailableError,
   scanAttachment,
+  type ExternalRestaurantProvider,
+  externalSyncJob,
+  externalSyncSweep,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -72,7 +75,13 @@ export interface TestAttachmentDeps {
 
 export async function startTestWorker(
   url: string,
-  options: { now?: () => Date; trial?: TrialLifecycleConfig; attachments?: TestAttachmentDeps } = {},
+  options: {
+    now?: () => Date;
+    trial?: TrialLifecycleConfig;
+    attachments?: TestAttachmentDeps;
+    /** Block B34: the switch and the provider (default off, none). */
+    external?: { enabled: boolean; provider: ExternalRestaurantProvider | null };
+  } = {},
 ) {
   const logs: string[] = [];
   const destination = new Writable({
@@ -129,6 +138,14 @@ export async function startTestWorker(
           { db, store: options.attachments?.store ?? null, logger },
           { delete: options.attachments?.purge ?? false },
           now(),
+        ),
+      externalSyncSweep: () => externalSyncSweep(db, queue, { enabled: options.external?.enabled ?? false }, logger),
+      externalSyncLink: (payload, context) =>
+        externalSyncJob(
+          { db, provider: options.external?.provider ?? null, logger, now },
+          { enabled: options.external?.enabled ?? false },
+          context.scope,
+          payload.linkId,
         ),
     },
     { logger, reporter, pollingIntervalSeconds: 0.5, schedules: false },

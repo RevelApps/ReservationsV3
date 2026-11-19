@@ -12,7 +12,7 @@ import type { CreateOrganisationCommand } from './create-organisation.command';
  * - name and town: here, against the database (block B04);
  * - owner email: a live or invited membership with the same address in any
  *   organisation (block B27a; register DR-79 interpretation 5);
- * - external record: needs the external link (block B34) — until then no match.
+ * - external record: an open external link to the same record (block B34).
  */
 export type DuplicateSignal = 'name_and_town' | 'owner_email' | 'external_record';
 
@@ -56,12 +56,21 @@ export class OwnerEmailSource extends DuplicateSignalSource {
   }
 }
 
-/** Until block B34 there are no external links to compare with. */
+/**
+ * The same external record already has a proposed or verified link in an
+ * organisation (block B34; ids only, across tenants). Only a command that
+ * names an external record can match.
+ */
 @Injectable()
-export class PendingExternalRecordSource extends DuplicateSignalSource {
+export class ExternalRecordSource extends DuplicateSignalSource {
   readonly signal = 'external_record' as const;
-  find(): Promise<string[]> {
-    return Promise.resolve([]);
+
+  async find(trx: Transaction<DB>, command: CreateOrganisationCommand): Promise<string[]> {
+    if (!command.externalReference) return [];
+    const { rows } = await sql<{ organisation_id: string }>`
+      SELECT organisation_id FROM app_find_organisations_by_external_record(
+        ${command.externalReference.recordId})`.execute(trx);
+    return rows.map((row) => row.organisation_id);
   }
 }
 

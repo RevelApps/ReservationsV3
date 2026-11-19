@@ -32,6 +32,10 @@ import {
   ScannerUnavailableError,
   scanAttachment,
   scannerUrlFromEnv,
+  externalDataFromEnv,
+  externalProviderFromEnv,
+  externalSyncJob,
+  externalSyncSweep,
 } from '@guestit/backend';
 import { createErrorReporter, createLogger, type Logger } from '@guestit/observability/node';
 
@@ -54,7 +58,10 @@ import { createErrorReporter, createLogger, type Logger } from '@guestit/observa
  * unless `on`: only report; DR-81 b, DR-09), and for attachments (block B30)
  * OBJECT_STORAGE_* and MALWARE_SCANNER_URL — without them a scan job fails and
  * retries, the file staying in quarantine (fail closed) — and ATTACHMENT_PURGE
- * (off unless `on`: only reports; DR-91 d).
+ * (off unless `on`: only reports; DR-91 d), and for the external restaurant
+ * data (block B34; DR-98 d) EXTERNAL_DATA (off unless `on`: the production
+ * switch `reservations.external_data`) and EXTERNAL_DATA_PROVIDER
+ * (`simulated` outside production only, until DR-02 documents the real API).
  */
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -82,6 +89,8 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
           scan: () => Promise.reject(new ScannerUnavailableError('MALWARE_SCANNER_URL is not configured')),
         };
     const attachmentPurgeConfig = attachmentPurgeFromEnv(env);
+    const externalConfig = externalDataFromEnv(env);
+    const externalProvider = externalProviderFromEnv(env);
     const transport =
       env.EMAIL_PROVIDER === 'smtp' && env.SMTP_URL
         ? smtpTransport(env.SMTP_URL, env.EMAIL_FROM_ADDRESS || 'no-reply@localhost')
@@ -117,6 +126,14 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
         );
       },
       attachmentPurge: () => purgeAttachments({ db, store, logger: this.logger }, attachmentPurgeConfig, new Date()),
+      externalSyncSweep: () => externalSyncSweep(db, queue, externalConfig, this.logger),
+      externalSyncLink: (payload, context) =>
+        externalSyncJob(
+          { db, provider: externalProvider, logger: this.logger, now: () => new Date() },
+          externalConfig,
+          context.scope,
+          payload.linkId,
+        ),
     };
     this.runtime = new JobRuntime(boss, handlers, {
       logger: this.logger,

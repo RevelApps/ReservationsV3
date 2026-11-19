@@ -197,6 +197,33 @@ export const JOBS = {
     policy: 'stately',
     schedule: '7 * * * *',
   }),
+  /**
+   * External restaurant data (block B34; ADR 0015; DR-02, DR-98 d): the
+   * hourly sweep enqueues one sync per verified link — only with
+   * EXTERNAL_DATA=on, the production switch `reservations.external_data`;
+   * off, it only logs.
+   */
+  externalSyncSweep: define({
+    name: 'external.sync-sweep',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: DEFAULT_RETRY,
+    policy: 'stately',
+    schedule: '25 * * * *',
+  }),
+  /**
+   * Synchronises one verified link: reference data, products, revenue
+   * (block B34). A transport error fails the run, which keeps its checkpoint
+   * and resumes on the next attempt (back-off); repeated failure ends in the
+   * dead-letter queue, which raises an alert. One per link at a time.
+   */
+  externalSyncLink: define({
+    name: 'external.sync-link',
+    scope: 'tenant',
+    payload: z.strictObject({ linkId: z.uuid() }),
+    retry: { retryLimit: 6, retryDelay: 60, retryDelayMax: 3600, expireInSeconds: 900 },
+    policy: 'stately',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

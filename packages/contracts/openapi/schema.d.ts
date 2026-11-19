@@ -2463,6 +2463,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/external-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the third-party restaurant system (simulated until DR-02) by name, town or id; each record says the location it is verified for (external_link.verify). 503 EXTERNAL_DATA_UNAVAILABLE while synchronisation is off or the provider is unreachable. */
+        get: operations["searchExternalRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organisations/from-external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an organisation and its first location from an external record through the one onboarding service and its duplicate check; the record is read again from the provider, and the link is created verified in the same transaction (organisation.create, step-up; decision B4; DR-98 c). Audited organisation.created and externallink.verified. */
+        post: operations["createOrganisationFromExternal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/pos-connections": {
         parameters: {
             query?: never;
@@ -2670,6 +2704,9 @@ export interface components {
             };
             phone: string | null;
             email: string | null;
+            vatNumber: string | null;
+            cocNumber: string | null;
+            externallyOwned: boolean;
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -2695,6 +2732,9 @@ export interface components {
                 };
                 phone: string | null;
                 email: string | null;
+                vatNumber: string | null;
+                cocNumber: string | null;
+                externallyOwned: boolean;
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
@@ -7674,6 +7714,27 @@ export interface components {
             version: number;
             /** Format: date-time */
             createdAt: string;
+            sync: {
+                /** @enum {string} */
+                state: "not_synced" | "never" | "failing" | "ok";
+                lastSuccessAt: string | null;
+                kinds: {
+                    /** @enum {string} */
+                    kind: "reference" | "products" | "revenue";
+                    lastSuccessAt: string | null;
+                    lastRunAt: string | null;
+                    lastStatus: ("running" | "succeeded" | "failed") | null;
+                    rejected: number;
+                    issues: {
+                        externalId: string | null;
+                        field: string;
+                        code: string;
+                    }[];
+                    failure: string | null;
+                }[];
+                products: number;
+                revenueRecords: number;
+            };
         };
         ExternalLinkList: {
             items: {
@@ -7703,7 +7764,105 @@ export interface components {
                 version: number;
                 /** Format: date-time */
                 createdAt: string;
+                sync: {
+                    /** @enum {string} */
+                    state: "not_synced" | "never" | "failing" | "ok";
+                    lastSuccessAt: string | null;
+                    kinds: {
+                        /** @enum {string} */
+                        kind: "reference" | "products" | "revenue";
+                        lastSuccessAt: string | null;
+                        lastRunAt: string | null;
+                        lastStatus: ("running" | "succeeded" | "failed") | null;
+                        rejected: number;
+                        issues: {
+                            externalId: string | null;
+                            field: string;
+                            code: string;
+                        }[];
+                        failure: string | null;
+                    }[];
+                    products: number;
+                    revenueRecords: number;
+                };
             }[];
+            syncEnabled: boolean;
+        };
+        ExternalSyncKindStatus: {
+            /** @enum {string} */
+            kind: "reference" | "products" | "revenue";
+            lastSuccessAt: string | null;
+            lastRunAt: string | null;
+            lastStatus: ("running" | "succeeded" | "failed") | null;
+            rejected: number;
+            issues: {
+                externalId: string | null;
+                field: string;
+                code: string;
+            }[];
+            failure: string | null;
+        };
+        ExternalSyncStatus: {
+            /** @enum {string} */
+            state: "not_synced" | "never" | "failing" | "ok";
+            lastSuccessAt: string | null;
+            kinds: {
+                /** @enum {string} */
+                kind: "reference" | "products" | "revenue";
+                lastSuccessAt: string | null;
+                lastRunAt: string | null;
+                lastStatus: ("running" | "succeeded" | "failed") | null;
+                rejected: number;
+                issues: {
+                    externalId: string | null;
+                    field: string;
+                    code: string;
+                }[];
+                failure: string | null;
+            }[];
+            products: number;
+            revenueRecords: number;
+        };
+        ExternalRecordIssue: {
+            externalId: string | null;
+            field: string;
+            code: string;
+        };
+        ExternalRecord: {
+            externalId: string;
+            name: string;
+            street: string | null;
+            postcode: string | null;
+            town: string;
+            country: string;
+            phone: string | null;
+            vatNumber: string | null;
+            cocNumber: string | null;
+            linkedLocationId: string | null;
+        };
+        ExternalRecordList: {
+            items: {
+                externalId: string;
+                name: string;
+                street: string | null;
+                postcode: string | null;
+                town: string;
+                country: string;
+                phone: string | null;
+                vatNumber: string | null;
+                cocNumber: string | null;
+                linkedLocationId: string | null;
+            }[];
+        };
+        CreateOrganisationFromExternalRequest: {
+            externalRestaurantId: string;
+            slug: string;
+            publicSlug: string;
+            timezone: string;
+            /** Format: email */
+            ownerEmail: string;
+            email?: string | null;
+            duplicateReason?: string;
         };
         CreatePosConnectionRequest: {
             provider: string;
@@ -22268,6 +22427,179 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    searchExternalRecords: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The records */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalRecordList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A Guestit role without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No Guestit role, or the record is unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description EXTERNAL_DATA_UNAVAILABLE */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createOrganisationFromExternal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrganisationFromExternalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAdminOrganisation"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN, STEP_UP_REQUIRED or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No Guestit role, or the record is unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description ORGANISATION_POSSIBLE_DUPLICATE (with duplicates), EXTERNAL_RECORD_LINKED, slug taken, IDEMPOTENCY_MISMATCH */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (externalRestaurantId not_found or invalid: the provider record fails validation) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description EXTERNAL_DATA_UNAVAILABLE */
+            503: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

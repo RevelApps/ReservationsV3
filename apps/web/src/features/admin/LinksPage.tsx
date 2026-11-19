@@ -1,4 +1,4 @@
-import type { ExternalLink } from '@guestit/contracts';
+import type { ExternalLink, ExternalSyncStatus } from '@guestit/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -58,8 +58,8 @@ export function LinksPage() {
         </div>
       </div>
       <div className="setstack">
-        <div className="secguide" role="note">
-          {t('admin.links.pending')}
+        <div className="secguide" role="note" data-testid="sync-switch">
+          {t(links.data.syncEnabled ? 'admin.links.syncOn' : 'admin.links.syncOff')}
         </div>
         <ProposeForm locations={free} />
         {items.length === 0 ? (
@@ -210,6 +210,69 @@ function ProposeForm({
   );
 }
 
+const SYNC_PILL: Record<ExternalSyncStatus['state'], string> = {
+  ok: 'pos',
+  failing: 'neg',
+  never: 'cau',
+  not_synced: 'neu',
+};
+
+/**
+ * The link's synchronisation (block B34; EXTERNAL-RESTAURANT-DATA.md
+ * acceptance 4, 6): state, the last success, each kind's last run with
+ * rejected records and failure, and what was imported.
+ */
+function SyncPanel({ sync, date }: { sync: ExternalSyncStatus; date: Intl.DateTimeFormat }) {
+  const { t } = useTranslation();
+  const when = (value: string | null) => (value ? date.format(new Date(value)) : '—');
+  return (
+    <section className="admsync" aria-label={t('admin.links.sync.title')}>
+      <div className="admsynchead">
+        <h3>{t('admin.links.sync.title')}</h3>
+        <span className={`pill ${SYNC_PILL[sync.state]}`} data-testid="sync-state">
+          {t(`admin.links.sync.state.${sync.state}`)}
+        </span>
+      </div>
+      <p className="t-sm ink2">
+        {t('admin.links.sync.lastSuccess')}: <b>{when(sync.lastSuccessAt)}</b> ·{' '}
+        {t('admin.links.sync.counts', { products: sync.products, revenue: sync.revenueRecords })}
+      </p>
+      <table className="admsynctable">
+        <thead>
+          <tr>
+            <th>{t('admin.links.sync.kind')}</th>
+            <th>{t('admin.links.sync.lastRun')}</th>
+            <th>{t('admin.links.sync.result')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sync.kinds.map((k) => (
+            <tr key={k.kind}>
+              <td>{t(`admin.links.sync.kinds.${k.kind}`)}</td>
+              <td>{when(k.lastRunAt)}</td>
+              <td>
+                {k.lastStatus ? t(`admin.links.sync.run.${k.lastStatus}`) : '—'}
+                {k.failure
+                  ? ` · ${t(`admin.links.sync.failure.${FAILURES.has(k.failure) ? k.failure : 'other'}`)}`
+                  : ''}
+                {k.rejected > 0 ? (
+                  <span className="t-sm ink3">
+                    {' '}
+                    · {t('admin.links.sync.rejected', { count: k.rejected })}:{' '}
+                    {k.issues.map((i) => `${i.externalId ?? '?'} (${i.field})`).join(', ')}
+                  </span>
+                ) : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+const FAILURES = new Set(['provider_unavailable', 'provider_error', 'provider_not_configured', 'record_not_found']);
+
 const STATUS_PILL: Record<ExternalLink['status'], string> = {
   proposed: 'cau',
   verified: 'pos',
@@ -287,6 +350,7 @@ function LinkCard({ link }: { link: ExternalLink }) {
             </dl>
           </section>
         </div>
+        {link.status !== 'proposed' && link.status !== 'rejected' ? <SyncPanel sync={link.sync} date={date} /> : null}
         {link.closedReason ? (
           <p className="t-sm ink2">
             {t('admin.links.closedReason')}: {link.closedReason}

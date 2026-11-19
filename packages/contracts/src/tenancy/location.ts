@@ -87,6 +87,15 @@ export const Location = z.object({
   }),
   phone: z.string().nullable(),
   email: z.string().nullable(),
+  /** Filled only by the import from the third-party system (block B34; DR-98 b); read-only. */
+  vatNumber: z.string().nullable(),
+  cocNumber: z.string().nullable(),
+  /**
+   * True while the location has a verified external link: the name, address
+   * and phone are then owned by the third-party system and refused on update
+   * (`409 EXTERNALLY_OWNED`; EXTERNALLY_OWNED_LOCATION_FIELDS).
+   */
+  externallyOwned: z.boolean(),
   version: z.int().min(1),
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
@@ -102,6 +111,7 @@ export const LocationErrorCode = z.enum([
   'LOCATION_SLUG_TAKEN',
   'PUBLIC_SLUG_TAKEN',
   'STALE_VERSION',
+  'EXTERNALLY_OWNED',
   'VALIDATION_FAILED',
   'IDEMPOTENCY_KEY_REQUIRED',
   'UNAUTHENTICATED',

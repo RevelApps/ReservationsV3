@@ -508,3 +508,45 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
     expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Booking Experiences');
   });
 });
+
+describe('restaurant details linked to the restaurant system (block B34; DR-98 b)', () => {
+  const linked = {
+    ...location(LOC_A, 'Brasserie De Zon'),
+    phone: '030 111 2233',
+    vatNumber: 'NL001234567B01',
+    cocNumber: '30123456',
+    externallyOwned: true,
+  };
+
+  it('name, address and phone are read-only with a note; VAT and KvK are shown; email still saves', async () => {
+    const api = setup({
+      [`GET ${BASE}`]: () => ok(linked),
+      [`PUT ${BASE}`]: (body) => ok({ ...linked, ...(body as object), version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/general`);
+    expect(await screen.findByTestId('externally-owned')).toHaveTextContent('komen uit het restaurantsysteem');
+    for (const label of [/^Naam/, /^Telefoon/, /^Adres/, /^Postcode/, /^Plaats/]) {
+      expect(screen.getByLabelText(label)).toBeDisabled();
+    }
+    expect(screen.getByText('NL001234567B01')).toBeInTheDocument();
+    expect(screen.getByText('30123456')).toBeInTheDocument();
+    const email = screen.getByLabelText(/^E-mail/);
+    expect(email).toBeEnabled();
+    fireEvent.change(email, { target: { value: 'zon@test.invalid' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
+    await waitFor(() => expect(api.count(`PUT ${BASE}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}`)!.body).toMatchObject({
+      name: 'Brasserie De Zon',
+      phone: '030 111 2233',
+      email: 'zon@test.invalid',
+    });
+  });
+
+  it('a location that is not linked keeps every field editable and shows no VAT or KvK', async () => {
+    setup({ [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')) });
+    renderApp(`/l/${LOC_A}/settings/general`);
+    expect(await screen.findByLabelText(/^Naam/)).toBeEnabled();
+    expect(screen.queryByTestId('externally-owned')).not.toBeInTheDocument();
+    expect(screen.queryByText('Btw-nummer')).not.toBeInTheDocument();
+  });
+});

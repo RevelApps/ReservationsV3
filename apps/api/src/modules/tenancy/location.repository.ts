@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { CreateLocationRequest, Location } from '@guestit/contracts';
+import { type CreateLocationRequest, EXTERNALLY_OWNED_LOCATION_FIELDS, type Location } from '@guestit/contracts';
 import type { Selectable, Transaction } from 'kysely';
+import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { mapDatabaseError } from '../../common/database-errors';
 import { DATABASE } from '../../database/database.module';
@@ -34,7 +35,11 @@ export class LocationRepository extends ScopedRepository {
       let query = trx.selectFrom('location').selectAll().where(this.organisationFilter('location', scope));
       if (scope.locationId) query = query.where('id', '=', scope.locationId);
       const rows = await query.orderBy('name').orderBy('id').execute();
-      return rows.map(toContract);
+      const owned = await ownedIds(
+        trx,
+        rows.map((row) => row.id),
+      );
+      return rows.map((row) => toContract(row, owned.has(row.id)));
     });
   }
 
@@ -46,7 +51,7 @@ export class LocationRepository extends ScopedRepository {
         .where(this.organisationFilter('location', scope))
         .where('id', '=', id)
         .executeTakeFirst();
-      return row ? toContract(row) : undefined;
+      return row ? toContract(row, (await ownedIds(trx, [row.id])).has(row.id)) : undefined;
     });
   }
 
@@ -82,7 +87,7 @@ export class LocationRepository extends ScopedRepository {
         .values({ organisation_id: scope.organisationId, ...toColumns(fields) })
         .returningAll()
         .executeTakeFirstOrThrow();
-      return toContract(row);
+      return toContract(row, false);
     } catch (error) {
       mapDatabaseError(error);
     }
@@ -105,6 +110,21 @@ export class LocationRepository extends ScopedRepository {
         .where('version', '=', version)
         .forUpdate()
         .executeTakeFirst();
+      // While a verified external link exists, the third-party system owns
+      // the name, address and phone (block B34; DR-98 b): a change is refused.
+      const owned = before ? (await ownedIds(trx, [id])).has(id) : false;
+      if (before && owned) {
+        const changed = ownedChanges(before, fields);
+        if (changed.length > 0) {
+          throw new ApiError(
+            409,
+            'conflict',
+            'EXTERNALLY_OWNED',
+            'These fields come from the restaurant system and cannot be changed here.',
+            changed.map((field) => ({ field, code: 'externally_owned' })),
+          );
+        }
+      }
       let row: Selectable<LocationRow> | undefined;
       try {
         row = await trx
@@ -119,7 +139,7 @@ export class LocationRepository extends ScopedRepository {
         mapDatabaseError(error);
       }
       if (row && before) {
-        const location = toContract(row);
+        const location = toContract(row, owned);
         await this.audit.tenant(
           trx,
           {
@@ -129,7 +149,7 @@ export class LocationRepository extends ScopedRepository {
             action: 'location.updated',
             entityType: 'location',
             entityId: location.id,
-            before: auditFields(toContract(before)),
+            before: auditFields(toContract(before, owned)),
             after: auditFields(location),
           },
           this.clock.now(),
@@ -170,7 +190,38 @@ function toColumns(fields: LocationFields) {
 
 const iso = (value: Date | string) => new Date(value).toISOString();
 
-function toContract(row: Selectable<LocationRow>): Location {
+/** Locations among `ids` with a verified external link (block B34). */
+async function ownedIds(trx: Transaction<DB>, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await trx
+    .selectFrom('external_restaurant_link')
+    .select('location_id')
+    .where('location_id', 'in', ids)
+    .where('status', '=', 'verified')
+    .execute();
+  return new Set(rows.map((row) => row.location_id));
+}
+
+/** The externally owned fields an update would change (EXTERNALLY_OWNED_LOCATION_FIELDS). */
+function ownedChanges(before: Selectable<LocationRow>, fields: LocationFields): string[] {
+  const next: Record<(typeof EXTERNALLY_OWNED_LOCATION_FIELDS)[number], string | null> = {
+    name: fields.name,
+    'address.line': fields.address.line ?? null,
+    'address.postalCode': fields.address.postalCode ?? null,
+    'address.town': fields.address.town,
+    phone: fields.phone ?? null,
+  };
+  const current: typeof next = {
+    name: before.name,
+    'address.line': before.address_line,
+    'address.postalCode': before.postal_code,
+    'address.town': before.town,
+    phone: before.phone,
+  };
+  return EXTERNALLY_OWNED_LOCATION_FIELDS.filter((field) => next[field] !== current[field]);
+}
+
+function toContract(row: Selectable<LocationRow>, externallyOwned: boolean): Location {
   return {
     id: row.id,
     organisationId: row.organisation_id,
@@ -181,6 +232,9 @@ function toContract(row: Selectable<LocationRow>): Location {
     address: { line: row.address_line, postalCode: row.postal_code, town: row.town, country: row.country },
     phone: row.phone,
     email: row.email,
+    vatNumber: row.vat_number,
+    cocNumber: row.coc_number,
+    externallyOwned,
     version: row.version,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
