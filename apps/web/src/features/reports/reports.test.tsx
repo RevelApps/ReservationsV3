@@ -267,3 +267,55 @@ describe('the Booking Experiences report card (block B32; FEAT-007 P12)', () => 
     expect(screen.queryByRole('heading', { name: 'Booking Experiences', level: 2 })).toBeNull();
   });
 });
+
+describe('Google as a channel (block B33; FEAT-009 P11)', () => {
+  const channels = (
+    origins: {
+      origin: 'link' | 'unknown';
+      reservations: number;
+      guests: number;
+      cancellations: number;
+      noShows: number;
+    }[],
+  ) => ({
+    [`GET ${BASE}/reports/channels`]: () =>
+      ok({
+        from: '2026-09-16',
+        to: '2026-09-22',
+        origins,
+        weekdays: [0, 0, 0, 0, 4, 6, 0],
+        hours: Array.from({ length: 24 }, (_, h) => (h === 19 ? 8 : h === 18 ? 2 : 0)),
+        allReservations: 20,
+        revenue: null,
+      }),
+  });
+
+  it('shows per origin the counts, the share, guests per weekday and the busiest hour; revenue is a dash', async () => {
+    setup({
+      handlers: channels([
+        { origin: 'link', reservations: 4, guests: 9, cancellations: 1, noShows: 0 },
+        { origin: 'unknown', reservations: 1, guests: 1, cancellations: 0, noShows: 1 },
+      ]),
+    });
+    renderApp(`/l/${LOC_A}/reports`);
+    const card = (await screen.findByRole('heading', { name: 'Google als kanaal', level: 2 })).closest('section')!;
+    expect(within(card).getByText(/25\s?% van alle reserveringen/)).toBeVisible();
+    expect(within(card).getByRole('row', { name: 'Reserveringslink 4 9 1 0 —' })).toBeVisible();
+    expect(within(card).getByRole('row', { name: 'Kanaal onbekend 1 1 0 1 —' })).toBeVisible();
+    expect(within(card).getByRole('row', { name: '0 0 0 0 4 6 0' })).toBeVisible();
+    expect(within(card).getByText('De meeste gasten via Google komen rond 19:00.')).toBeVisible();
+    expect(within(card).getByText(/geen commissies of conversies geschat/)).toBeVisible();
+  });
+
+  it('is absent when the period has no Google booking', async () => {
+    const api = setup({
+      handlers: channels([
+        { origin: 'link', reservations: 0, guests: 0, cancellations: 0, noShows: 0 },
+        { origin: 'unknown', reservations: 0, guests: 0, cancellations: 0, noShows: 0 },
+      ]),
+    });
+    renderApp(`/l/${LOC_A}/reports`);
+    await waitFor(() => expect(api.count(`GET ${BASE}/reports/channels`)).toBe(1));
+    expect(screen.queryByRole('heading', { name: 'Google als kanaal', level: 2 })).toBeNull();
+  });
+});

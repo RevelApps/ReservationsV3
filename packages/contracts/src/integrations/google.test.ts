@@ -43,7 +43,9 @@ describe('googleLink (P1, P2)', () => {
     expect(googleLink('https://reserve.guestit.com/', 'tatsu-utrecht')).toBe(
       'https://reserve.guestit.com/book/tatsu-utrecht?ref=google',
     );
-    expect(googleLink('https://reserve.guestit.com', 'tatsu')).toBe('https://reserve.guestit.com/book/tatsu?ref=google');
+    expect(googleLink('https://reserve.guestit.com', 'tatsu')).toBe(
+      'https://reserve.guestit.com/book/tatsu?ref=google',
+    );
   });
 });
 

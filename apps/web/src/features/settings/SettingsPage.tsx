@@ -8,6 +8,7 @@ import { BookingExperiencesPanel } from './BookingExperiencesPanel';
 import { ArrivalPanel, RulesPanel, StayPanel } from './CapacityPanels';
 import { EmailsPanel, MessagesPanel } from './EmailsPanel';
 import { GeneralPanel } from './GeneralPanel';
+import { GooglePanel } from './GooglePanel';
 import { HoursPanel } from './HoursPanel';
 import { HqPanel } from './HqPanel';
 import { OffersPanel } from './OffersPanel';
@@ -20,7 +21,17 @@ import { WidgetPanel } from './WidgetPanel';
 import { ZonesPanel } from './ZonesPanel';
 
 /** The screens that bring their own heading (a list with an editor). */
-const OWN_HEADING = new Set<SectionKey>(['hours', 'zones', 'gtags', 'rtags', 'phases', 'rtypes', 'offers', 'bx']);
+const OWN_HEADING = new Set<SectionKey>([
+  'hours',
+  'zones',
+  'gtags',
+  'rtags',
+  'phases',
+  'rtypes',
+  'offers',
+  'bx',
+  'google',
+]);
 
 /**
  * `/l/:locationId/settings/:section` (block B22a): one settings screen. A
@@ -93,6 +104,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <EmailsPanel readOnly={readOnly} />;
     case 'messages':
       return <MessagesPanel />;
+    case 'google':
+      return <GooglePanel readOnly={readOnly} />;
     case 'hq':
       return <HqPanel />;
   }

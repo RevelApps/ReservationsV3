@@ -516,3 +516,92 @@ button.phic {
   stroke: currentColor;
   stroke-width: 1.8;
 }
+
+/* Block B33: Google Reservations (FEAT-009 P12). */
+.gurl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+.gurl input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface-0);
+  color: var(--ink);
+}
+.gcheck {
+  gap: 10px;
+  margin-top: 8px;
+}
+.gok,
+.gfail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gok {
+  color: var(--positive);
+}
+.gfail {
+  color: var(--critical);
+}
+.gok svg,
+.gfail svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.gsteps,
+.gproblems {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.5;
+}
+.glevels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.glevel {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+}
+.glevel .tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gnr {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--signal-tint);
+  color: var(--signal-ink);
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .glevel {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .glevel .pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

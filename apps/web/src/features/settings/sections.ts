@@ -7,8 +7,9 @@ import type { IconName } from '../../ui/Icon';
  * screen names the permission that opens it; a screen the user may read but
  * not change shows read only (DR-73 d 3). E-mails and the message log arrive
  * with block B22b (DR-74); reservation types with block B29 (DR-78).
- * Booking Experiences arrive with block B32. Menus, reviews, staff and
- * integrations arrive in later blocks (B27, B34) and are not listed.
+ * Booking Experiences arrive with block B32; Google Reservations, the first
+ * integration, with block B33 (FEAT-009). Menus, reviews, staff and the
+ * other integrations arrive in later blocks (B27, B34) and are not listed.
  */
 export type SectionKey =
   | 'general'
@@ -27,6 +28,7 @@ export type SectionKey =
   | 'widget'
   | 'emails'
   | 'messages'
+  | 'google'
   | 'hq';
 
 export interface Section {
@@ -74,6 +76,10 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
       { key: 'emails', icon: 'inbox', read: 'settings.modify', write: 'settings.modify' },
       { key: 'messages', icon: 'list', read: 'reservation.read', write: 'reservation.read' },
     ],
+  },
+  {
+    group: 'integrations',
+    sections: [{ key: 'google', icon: 'location', read: 'settings.modify', write: 'settings.modify' }],
   },
 ];
 

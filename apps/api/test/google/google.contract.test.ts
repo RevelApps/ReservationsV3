@@ -59,8 +59,18 @@ describe('Google Reservations match the contract', () => {
     const send = staffApi(r);
     const page = `${base}/integrations/google`;
     check(await send('get', r.path('/integrations/google')), 'get', page, GoogleIntegration);
-    check(await send('patch', r.path('/integrations/google'), { version: 0, linkAdded: true }), 'patch', page, GoogleIntegration);
-    check(await send('patch', r.path('/integrations/google'), { version: 0, linkAdded: false }), 'patch', page, GoogleIntegration);
+    check(
+      await send('patch', r.path('/integrations/google'), { version: 0, linkAdded: true }),
+      'patch',
+      page,
+      GoogleIntegration,
+    );
+    check(
+      await send('patch', r.path('/integrations/google'), { version: 0, linkAdded: false }),
+      'patch',
+      page,
+      GoogleIntegration,
+    );
     check(
       await send('patch', r.path('/integrations/google'), { version: 1, location: { placeId: '!' } }),
       'patch',
@@ -74,8 +84,18 @@ describe('Google Reservations match the contract', () => {
       GoogleIntegration,
     );
     const report = `${base}/reports/channels`;
-    check(await send('get', r.path('/reports/channels?source=google&from=2026-09-01&to=2026-09-30')), 'get', report, ChannelReport);
-    check(await send('get', r.path('/reports/channels?source=thefork&from=2026-09-01&to=2026-09-30')), 'get', report, ChannelReport);
+    check(
+      await send('get', r.path('/reports/channels?source=google&from=2026-09-01&to=2026-09-30')),
+      'get',
+      report,
+      ChannelReport,
+    );
+    check(
+      await send('get', r.path('/reports/channels?source=thefork&from=2026-09-01&to=2026-09-30')),
+      'get',
+      report,
+      ChannelReport,
+    );
   });
 
   it('the public answers: the flag, and 409 GOOGLE_PAUSED declared on the booking route', async () => {

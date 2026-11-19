@@ -32,6 +32,9 @@ import {
   BookingExperienceList,
   type CreateBookingExperienceRequest,
   ExperienceReport,
+  ChannelReport,
+  GoogleIntegration,
+  type UpdateGoogleIntegrationRequest,
   type UpdateBookingExperienceRequest,
   type CreateReservationTypeRequest,
   ReservationType,
@@ -477,6 +480,17 @@ export const api = {
   /** Booking Experiences shown, chosen, booked and issued (block B32; at most 92 days). */
   bookingExperienceReport: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/reports/booking-experiences${query({ from, to })}`), { schema: ExperienceReport }),
+  // ---- block B33: Google Reservations, phase 1 (FEAT-009; settings.modify, the report report.read) ----
+  googleIntegration: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/integrations/google'), { schema: GoogleIntegration }),
+  updateGoogleIntegration: (scope: Scope, body: UpdateGoogleIntegrationRequest) =>
+    apiRequest('PATCH', at(scope, '/integrations/google'), { body, schema: GoogleIntegration }),
+  checkGoogleLink: (scope: Scope) =>
+    apiRequest('POST', at(scope, '/integrations/google/reachability'), { schema: GoogleIntegration }),
+  googleChannelReport: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/channels${query({ source: 'google', from, to })}`), {
+      schema: ChannelReport,
+    }),
   // ---- block B21b: optimizer KPIs and predictions (register DR-88 c, DR-89) ----
   /** The table planner's figures over business dates from–to (report.read; OPT-010). */
   optimizerKpis: (scope: Scope, from: string, to: string) =>

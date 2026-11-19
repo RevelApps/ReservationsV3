@@ -531,6 +531,10 @@
       "perType": "Reservations per type",
       "all": "All types",
       "removed": "Deleted type"
+    },
+    "origin": {
+      "googleLink": "Google · reservation link",
+      "googleUnknown": "Google · channel unknown"
     }
   },
   "wait": {
@@ -748,7 +752,8 @@
       "capacity": "Tables & capacity",
       "guest": "Guest & reservation",
       "communication": "Communication",
-      "organisation": "Organisation"
+      "organisation": "Organisation",
+      "integrations": "Integrations"
     },
     "nav": {
       "general": "Restaurant details",
@@ -767,7 +772,8 @@
       "emails": "E-mails",
       "messages": "Message log",
       "rtypes": "Reservation types",
-      "bx": "Booking Experiences"
+      "bx": "Booking Experiences",
+      "google": "Google Reservations"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -780,7 +786,8 @@
       "emails": "What Guestit sends guests by itself, and the texts.",
       "messages": "Which messages went to guests, and what went wrong.",
       "rtypes": "What guests come for, with a colour for the team.",
-      "bx": "A reward for a quieter time."
+      "bx": "A reward for a quieter time.",
+      "google": "Bookings from Google Search and Maps."
     },
     "inherit": {
       "own": "Own value",
@@ -1445,6 +1452,112 @@
         "text": "Choose {alternative} instead of {chosen} and get {reward}.",
         "reward": "a free welcome drink"
       }
+    },
+    "google": {
+      "title": "Google Reservations",
+      "sub": "Guests book from Google Search and Google Maps on your own booking page, with the same availability.",
+      "status": {
+        "title": "Status",
+        "deactivated": "Deactivated",
+        "not_set_up": "Not set up",
+        "sync_problem": "Synchronisation problem",
+        "connected": "Connected",
+        "awaiting_google": "Waiting for manual setup at Google",
+        "link_available": "Reservation link available"
+      },
+      "explain": {
+        "deactivated_paused": "Booking through Google is paused. Guests who come from Google see your phone number. Your plain booking link keeps working.",
+        "deactivated_off": "Booking through Google is switched off. Guests who come from Google see your phone number. Your plain booking link keeps working.",
+        "not_set_up": "Guests cannot book online through this link yet. First fix the following:",
+        "sync_problem": "Your reservation link does not work right now:",
+        "connected": "Guests have booked through your Google link. That proves the link is on Google and works.",
+        "connectedSince": "Guests have booked through your Google link — the first on {{date}}. That proves the link is on Google and works.",
+        "awaiting_google": "You said you added the link on Google. Google sometimes reviews changes first; as soon as the first guest books through Google, you will see \"Connected\" here.",
+        "link_available": "Your link is ready. Add it to your Google Business Profile yourself. Automatic placement is only possible once Google gives Guestit access."
+      },
+      "problem": {
+        "no_online_table": "No zone has a table open for online booking.",
+        "no_service": "There is no active service (opening hours).",
+        "booking_closed": "Your trial has ended; online booking is closed."
+      },
+      "thisMonth_one": "This month {{count}} booking through the Google link.",
+      "thisMonth_other": "This month {{count}} bookings through the Google link.",
+      "link": {
+        "title": "Reservation link",
+        "meta": "Every location has its own address. It is the same booking page as on your website, with the same availability.",
+        "page": "Your booking page",
+        "forGoogle": "Link for your Google Business Profile",
+        "refNote": "With ?ref=google, Guestit recognises the bookings that arrive through Google.",
+        "copy": "Copy",
+        "open": "Open",
+        "copied": "Link copied.",
+        "copyFailed": "Copying failed; select the link and copy it yourself.",
+        "ok": "Works — the page belongs to this location and guests can book online.",
+        "notOk": "Does not work — guests cannot book online right now.",
+        "check": "Check",
+        "checked": "Link checked.",
+        "checkedAt": "Last checked: {{when}}.",
+        "neverChecked": "Not checked by hand yet."
+      },
+      "steps": {
+        "title": "How to add the link on Google",
+        "s1": "Open your business profile in Google Maps or Google Search, signed in with the account that manages it.",
+        "s2": "Choose Edit profile and then the booking section (Booking).",
+        "s3": "Choose Add link, paste the link for your Google Business Profile from above, and save.",
+        "s4": "Are there more booking links? Make yours the preferred link (Set preferred link).",
+        "s5": "Then check in Google Maps that the booking button opens your page."
+      },
+      "added": {
+        "button": "I added the link on Google",
+        "since": "On {{date}} you said the link is on Google.",
+        "undo": "Undo"
+      },
+      "levels": {
+        "title": "Connection types",
+        "meta": "What works now, and what comes once Guestit is an official Google partner.",
+        "available": "Available",
+        "inUse": "In use",
+        "notYet": "Not available yet",
+        "link": {
+          "title": "Reservation link",
+          "text": "Your own booking page. You add the link to your Google Business Profile yourself; bookings arrive here with origin Google."
+        },
+        "businessLink": {
+          "title": "Business Link",
+          "text": "Guestit places your booking button on Google for you, as an official partner. Comes once Guestit has that partner access from Google."
+        },
+        "e2e": {
+          "title": "End-to-end",
+          "text": "Guests book without leaving Google. Needs the same partner access and Google’s approval."
+        }
+      },
+      "location": {
+        "title": "Your location on Google",
+        "meta": "For your own check: how your location should appear on Google. Nothing is sent to Google.",
+        "matchName": "Name",
+        "matchStreet": "Address",
+        "matchPostcode": "Postcode",
+        "matchLocality": "Town",
+        "matchPhone": "Phone",
+        "mapsUrl": "Google Maps link",
+        "placeId": "Place ID",
+        "locationId": "Guestit location ID:",
+        "invalid": "Check the marked fields: a Google Maps link starts with https:// and a Place ID has only letters, digits, - and _.",
+        "save": "Save"
+      },
+      "manage": {
+        "title": "Management",
+        "state": {
+          "active": "On",
+          "paused": "Paused",
+          "off": "Off"
+        },
+        "explain": "Pausing or switching off affects Google only: guests who come from Google see your phone number and the server refuses their bookings. Your plain booking link and existing reservations stay as they are.",
+        "pause": "Pause",
+        "off": "Switch off",
+        "on": "Switch on again",
+        "partnerNote": "Partner functions (Business Link, end-to-end) come only when Google accepts Guestit as a partner."
+      }
     }
   },
   "notify": {
@@ -1637,7 +1750,8 @@
         "RATE_LIMITED": "Too many attempts. Please try again later.",
         "NETWORK": "No connection. Check your internet connection and try again.",
         "failed": "The booking could not be completed. Please try again.",
-        "PUBLIC_BOOKING_CLOSED": "This restaurant is not taking online bookings at the moment."
+        "PUBLIC_BOOKING_CLOSED": "This restaurant is not taking online bookings at the moment.",
+        "GOOGLE_PAUSED": "Booking through Google is not possible right now. Please call the restaurant."
       }
     },
     "captcha": {
@@ -1715,6 +1829,10 @@
       "agreed": "Booking Experience",
       "conditions": "Conditions: {{conditions}}",
       "dropped": "The restaurant moved this reservation; the reward no longer applies."
+    },
+    "googlePaused": {
+      "title": "Booking through Google is not possible right now",
+      "body": "{{name}} is not taking bookings through Google at the moment."
     }
   },
   "admin": {
@@ -2185,6 +2303,34 @@
       "sub": "An estimate per half hour from the same weekday over the last eight weeks. Shown only; it changes no availability.",
       "none": "Not enough history for an estimate yet.",
       "slot": "{{time}}: about {{value}} guests"
+    },
+    "google": {
+      "title": "Google as a channel",
+      "sub": "Bookings with origin Google: {{share}} of all reservations in this period.",
+      "col": {
+        "origin": "Origin",
+        "reservations": "Reservations",
+        "guests": "Guests",
+        "cancellations": "Cancelled",
+        "noShows": "No-shows",
+        "revenue": "Revenue"
+      },
+      "origin": {
+        "link": "Reservation link",
+        "unknown": "Channel unknown"
+      },
+      "weekdays": "Guests per weekday",
+      "day": {
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat",
+        "sun": "Sun"
+      },
+      "peakHour": "Most guests from Google arrive around {{hour}}.",
+      "note": "Guests count confirmed and requested reservations. Revenue follows once the till reports it; no commission or conversion is estimated."
     }
   },
   "predict": {

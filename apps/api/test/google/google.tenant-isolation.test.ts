@@ -46,9 +46,9 @@ describe('Google Reservations tenant isolation', () => {
     expect((await asB('get', a.path('/integrations/google'))).status).toBe(404);
     expect((await asB('patch', a.path('/integrations/google'), { version: 1, state: 'active' })).status).toBe(404);
     expect((await asB('post', a.path('/integrations/google/reachability'), {})).status).toBe(404);
-    expect(
-      (await asB('get', a.path('/reports/channels?source=google&from=2026-09-01&to=2026-09-30'))).status,
-    ).toBe(404);
+    expect((await asB('get', a.path('/reports/channels?source=google&from=2026-09-01&to=2026-09-30'))).status).toBe(
+      404,
+    );
     // A's location id under B's organisation is out of scope as well.
     const mixed = `/orgs/${b.scope.organisationId}/locations/${a.scope.locationId}/integrations/google`;
     expect((await asB('get', mixed)).status).toBe(404);

@@ -21,6 +21,18 @@ export function blockClass(r: Reservation): string {
   return 'bev';
 }
 
+/**
+ * Where a booking came from (block B33; FEAT-009 P2, § 5 item 4; DR-96): a
+ * Google booking says through which route — the reservation link (online,
+ * detail `link`, or `google` from block B37) or "channel unknown" when staff
+ * marked it by hand. Every other source is its plain name.
+ */
+export function originLabel(t: TFunction, r: Pick<Reservation, 'source' | 'sourceDetail' | 'channel'>): string {
+  if (r.source !== 'google') return t(`res.source.${r.source}`);
+  const viaLink = r.channel === 'online' && (r.sourceDetail === 'link' || r.sourceDetail === 'google');
+  return t(viaLink ? 'res.origin.googleLink' : 'res.origin.googleUnknown');
+}
+
 /** The codes staff may waive with reservation.overbook and a reason (CAP-007). */
 export const OVERRIDABLE = ['outside-service', 'arrival-cap', 'service-cap'] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];

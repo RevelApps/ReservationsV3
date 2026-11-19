@@ -52,7 +52,9 @@ describe('Google Reservations permissions', () => {
   it('the page needs settings.modify', async () => {
     for (const who of ['floor', 'readOnly'] as const) {
       expect((await send(who, 'get', r.path('/integrations/google'))).status, who).toBe(403);
-      expect((await send(who, 'patch', r.path('/integrations/google'), { version: 0, state: 'paused' })).status).toBe(403);
+      expect((await send(who, 'patch', r.path('/integrations/google'), { version: 0, state: 'paused' })).status).toBe(
+        403,
+      );
       expect((await send(who, 'post', r.path('/integrations/google/reachability'))).status).toBe(403);
     }
     expect((await send('manager', 'get', r.path('/integrations/google'))).status).toBe(200);

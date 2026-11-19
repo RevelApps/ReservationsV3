@@ -77,9 +77,22 @@ export function BookingPage() {
       </PublicShell>
     );
   }
+  const start = startFrom(search);
+  // Block B33 (FEAT-009 P4): Google paused or off — a visitor from Google gets the phone number; the plain link books.
+  if (start.ref === 'google' && loc.google === 'paused') {
+    return (
+      <PublicShell location={loc}>
+        <div className="pub-state">
+          <h1>{t('pub.googlePaused.title')}</h1>
+          <p>{t('pub.googlePaused.body', { name: loc.name })}</p>
+          {loc.phone ? <p>{t('pub.closed.phone', { phone: loc.phone })}</p> : null}
+        </div>
+      </PublicShell>
+    );
+  }
   return (
     <PublicShell location={loc}>
-      <BookingFlow slug={slug} location={loc} start={startFrom(search)} />
+      <BookingFlow slug={slug} location={loc} start={start} />
     </PublicShell>
   );
 }

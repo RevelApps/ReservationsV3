@@ -54,7 +54,10 @@ async function patch(r: Restaurant, body: object): Promise<GoogleIntegration> {
 }
 
 const viaGoogle = (key: string, extra: Record<string, unknown> = {}) =>
-  guestClient(app).post(`/public/book/pub-${key}/reservations`, publicBooking({ date: '2026-09-26', ref: 'google', ...extra }));
+  guestClient(app).post(
+    `/public/book/pub-${key}/reservations`,
+    publicBooking({ date: '2026-09-26', ref: 'google', ...extra }),
+  );
 
 async function reservation(r: Restaurant, id: string): Promise<Reservation> {
   const res = await staffApi(r)('get', r.path(`/reservations/${id}`));
@@ -208,7 +211,10 @@ describe('the origin and the evidence (P2, P3; DR-96; acceptance 4, 6, 16)', () 
     expect(g.evidence.thisMonth).toBe(1);
     expect(g.evidence.firstAt).not.toBeNull();
     // A plain booking stays a widget booking with no detail.
-    const plain = await guestClient(app).post('/public/book/pub-ggl-origin/reservations', publicBooking({ date: '2026-09-26' }));
+    const plain = await guestClient(app).post(
+      '/public/book/pub-ggl-origin/reservations',
+      publicBooking({ date: '2026-09-26' }),
+    );
     expect(plain.status, JSON.stringify(plain.body)).toBe(201);
     expect(await reservation(r, PublicReservationResult.parse(plain.body).reservation.id)).toMatchObject({
       source: 'widget',
@@ -247,7 +253,10 @@ describe('pause, switch off and re-enable (P4; acceptance 12, 20)', () => {
     expect(err(refused).code).toBe('GOOGLE_PAUSED');
     const { rows } = await owner.query(`SELECT 1 FROM reservation WHERE location_id = $1`, [r.scope.locationId]);
     expect(rows).toHaveLength(0);
-    const plain = await guestClient(app).post('/public/book/pub-ggl-pause/reservations', publicBooking({ date: '2026-09-26' }));
+    const plain = await guestClient(app).post(
+      '/public/book/pub-ggl-pause/reservations',
+      publicBooking({ date: '2026-09-26' }),
+    );
     expect(plain.status, JSON.stringify(plain.body)).toBe(201);
     // Another restaurant is not affected (acceptance 12).
     expect((await location('ggl-neighbour')).google).toBe('open');
@@ -329,7 +338,10 @@ describe('Google as a channel in the reports (P11; acceptance 11)', () => {
       source: 'google',
     });
     expect(marked.status, JSON.stringify(marked.body)).toBe(201);
-    const plain = await guestClient(app).post('/public/book/pub-ggl-report/reservations', publicBooking({ date: '2026-09-26' }));
+    const plain = await guestClient(app).post(
+      '/public/book/pub-ggl-report/reservations',
+      publicBooking({ date: '2026-09-26' }),
+    );
     expect(plain.status).toBe(201);
 
     const res = await send('get', r.path('/reports/channels?source=google&from=2026-09-01&to=2026-09-30'));
@@ -347,8 +359,11 @@ describe('Google as a channel in the reports (P11; acceptance 11)', () => {
     expect(report.allReservations).toBe(3);
     expect(report.revenue).toBeNull();
 
-    for (const query of ['source=widget&from=2026-09-01&to=2026-09-30', 'source=google&from=2026-09-30&to=2026-09-01',
-      'source=google&from=2025-01-01&to=2026-09-30']) {
+    for (const query of [
+      'source=widget&from=2026-09-01&to=2026-09-30',
+      'source=google&from=2026-09-30&to=2026-09-01',
+      'source=google&from=2025-01-01&to=2026-09-30',
+    ]) {
       const bad = await send('get', r.path(`/reports/channels?${query}`));
       expect(bad.status, query).toBe(422);
     }

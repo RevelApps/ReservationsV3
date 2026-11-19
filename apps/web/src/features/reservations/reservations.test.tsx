@@ -85,6 +85,23 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('15:00');
   });
 
+  it('a Google booking says its route: the reservation link, or channel unknown (block B33; FEAT-009 § 5 item 4)', async () => {
+    const google = [
+      reservation(4, { time: '18:00', source: 'google', sourceDetail: 'link', channel: 'online' }),
+      reservation(5, { time: '18:30', source: 'google', sourceDetail: null, channel: 'counter' }),
+      reservation(6, { time: '20:00', source: 'google', sourceDetail: 'google', channel: 'online' }),
+    ];
+    setup({ rows: google });
+    renderApp(page(`&r=${google[0]!.id}`));
+    const table = await screen.findByRole('table', { name: 'Reserveringen' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    expect(within(lines[0]!).getByText('Google · reserveringslink')).toBeInTheDocument();
+    expect(within(lines[1]!).getByText('Google · kanaal onbekend')).toBeInTheDocument();
+    // A block-B37 booking with detail "google" came through the link as well (DR-96).
+    expect(within(lines[2]!).getByText('Google · reserveringslink')).toBeInTheDocument();
+    expect(await screen.findByTestId('origin-google')).toHaveTextContent('Google · reserveringslink');
+  });
+
   it('the Occasion is shown and editable in the editor', async () => {
     const api = setup({
       rows,

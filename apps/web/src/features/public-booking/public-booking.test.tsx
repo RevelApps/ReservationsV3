@@ -351,6 +351,29 @@ describe('the booking page', () => {
     expect(calls.count(MONTH)).toBe(0);
   });
 
+  it('Google paused: a visitor from Google sees the phone number; the plain link books (block B33; FEAT-009 P4)', async () => {
+    const calls = api({ [`GET ${BOOK}`]: () => ok(publicLocation({ google: 'paused' })) });
+    const view = renderPublic(`/book/${SLUG}?ref=google`);
+    expect(await screen.findByRole('heading', { name: 'Reserveren via Google kan nu niet' })).toBeVisible();
+    expect(screen.getByText('Je kunt het restaurant bellen: 030 123 4567.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+    expect(calls.count(MONTH)).toBe(0);
+    view.unmount();
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByRole('button', { name: 'Kies een tijd' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Reserveren via Google kan nu niet' })).toBeNull();
+  });
+
+  it('Google paused while booking: the refusal is explained and nothing is booked (409 GOOGLE_PAUSED)', async () => {
+    api({ [RESERVE]: () => error(409, 'GOOGLE_PAUSED') });
+    renderPublic(`/book/${SLUG}?ref=google`);
+    await toDetails();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Reserveren via Google kan op dit moment niet.');
+    expect(screen.queryByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeNull();
+  });
+
   it('an unknown slug shows a neutral page, never another restaurant', async () => {
     api({ [`GET ${BOOK}`]: () => error(404, 'NOT_FOUND') });
     renderPublic(`/book/${SLUG}`);
