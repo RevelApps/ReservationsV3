@@ -15,6 +15,8 @@ import { applyBody } from './optimizer-setup';
 // service, which the plan must seat. The plan is applied in one transaction.
 
 const SOFT_MS = 2_000;
+/** Block B20 acceptance 5: suggestions for one service of 150 reservations (human review #4 finding 2). */
+const RECOMMENDATIONS_MS = 500;
 const DATE = '2026-10-14';
 let tdb: TestDatabase;
 let app: INestApplication;
@@ -105,12 +107,19 @@ describe('optimizer performance (acceptance 5)', () => {
     expect(plan!.unseated).toEqual([]);
     expect(plan!.score.total).toBeGreaterThanOrEqual(plan!.firstFit.total);
 
-    // Block B20: the suggestions of the same service, for information (150 moves to group and score).
-    const listed = performance.now();
-    const suggestions = await admin.send('get', path(`/assignments/recommendations?date=${DATE}`));
-    console.warn(`recommendations, 150 reservations: ${(performance.now() - listed).toFixed(1)} ms`);
-    expect(suggestions.status).toBe(200);
-    expect(RecommendationList.parse(suggestions.body).services[0]!.unavailable).toBe(false);
+    // Block B20 acceptance 5 (human review #4 finding 2; block B26): the suggestions of the same
+    // service — a fresh plan, 150 moves to group and score — within 500 ms, worst of three.
+    const listings: number[] = [];
+    for (let run = 0; run < 3; run += 1) {
+      const listed = performance.now();
+      const suggestions = await admin.send('get', path(`/assignments/recommendations?date=${DATE}`));
+      listings.push(performance.now() - listed);
+      expect(suggestions.status).toBe(200);
+      expect(RecommendationList.parse(suggestions.body).services[0]!.unavailable).toBe(false);
+    }
+    const worstListing = Math.max(...listings);
+    console.warn(`recommendations, 150 reservations: worst ${worstListing.toFixed(1)} ms over ${listings.length} runs`);
+    expect(worstListing, `recommendations took ${worstListing.toFixed(1)} ms`).toBeLessThan(RECOMMENDATIONS_MS);
 
     const started = performance.now();
     const applied = await admin.send('post', path('/assignments/plan/apply'), applyBody(plan!), {

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import type { CapacityBooking } from '../constraints/capacity-rules';
 import { type EngineTable, type Occupancy, validateSeat, type World } from '../constraints/constraint-engine';
 import type { WeekService } from '../services/service-rules';
-import { OptimizerTimeout, plan, type PlannerInput } from './planner';
-import type { PlanItem } from './scoring';
+import { OPTIMIZER_VERSION, OptimizerTimeout, plan, type PlannerInput, scorer } from './planner';
+import { type PlanItem, PlanState, type ScoringContext } from './scoring';
 
 // Block B19: the planner on golden datasets (each with the plan a person
 // would make), reproducibility (acceptance 1), traceable scores (acceptance
@@ -281,6 +281,109 @@ describe('traceable scores (acceptance 3)', () => {
     for (const key of ['seatUtilization', 'turnEfficiency', 'walkInBuffer', 'serviceLoad']) {
       expect(result.score.components.find((component) => component.key === key)).toMatchObject({ value: 0, weight: 0 });
     }
+  });
+});
+
+describe('the search caches (block B26)', () => {
+  it('names its version: the search changed with block B26', () => {
+    expect(OPTIMIZER_VERSION).toBe('b26.1');
+  });
+
+  it('on generated evenings no valid trade that improves the score is left: the caches skip nothing', () => {
+    for (const seed of [3, 7, 11, 17, 29, 31, 37, 41]) {
+      const input = generated(seed);
+      const result = plan(input);
+      const score = scorer(input);
+      const planned = new Map(result.items.map((item, index) => [item.reservationId, result.seats[index] ?? null]));
+      const base = score(planned).total;
+      const turn = input.world.turnMinutes * 60_000;
+      const span = (index: number) => {
+        const { startsAt, durationMinutes } = result.items[index]!.candidate;
+        return { from: startsAt.getTime(), to: startsAt.getTime() + durationMinutes * 60_000 + turn };
+      };
+      const sizes = new Map(input.world.tables.map((t) => [t.id, t.seats]));
+      for (let i = 0; i < result.items.length; i++) {
+        for (let j = i + 1; j < result.items.length; j++) {
+          const si = result.seats[i];
+          const sj = result.seats[j];
+          if (!si || !sj || si === sj) continue;
+          const a = span(i);
+          const b = span(j);
+          if (!(a.from < b.to && b.from < a.to)) continue;
+          const [ri, rj] = [result.items[i]!, result.items[j]!];
+          if (ri.candidate.partySize > sizes.get(sj)! || rj.candidate.partySize > sizes.get(si)!) continue;
+          const traded = new Map(planned).set(ri.reservationId, sj).set(rj.reservationId, si);
+          if (!(score(traded).total > base + 1e-6)) continue;
+          const occupancies = result.items.flatMap((item) => {
+            const seatId = traded.get(item.reservationId);
+            return seatId
+              ? [
+                  {
+                    reservationId: item.reservationId,
+                    seatId,
+                    startsAt: item.candidate.startsAt,
+                    endsAt: new Date(item.candidate.startsAt.getTime() + item.candidate.durationMinutes * 60_000),
+                  },
+                ]
+              : [];
+          });
+          const world: World = { ...input.world, occupancies };
+          const valid = validateSeat(world, ri.candidate, sj).ok && validateSeat(world, rj.candidate, si).ok;
+          expect(valid, `seed ${seed}: ${ri.reservationId} and ${rj.reservationId} should have traded`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('a trial move leaves the state as it was; a kept move changes only its own tables and zones', () => {
+    const seat = (seatId: string, zoneId: string, seats: number) => ({
+      seatId,
+      kind: 'table' as const,
+      zoneId,
+      name: seatId,
+      tableIds: [seatId],
+      seats,
+      minParty: 1,
+    });
+    const tables = [table('a', 2), table('b', 4), table('c', 4, { zoneId: 'y' })];
+    const context: ScoringContext = {
+      seats: new Map([seat('a', 'z', 2), seat('b', 'z', 4), seat('c', 'y', 4)].map((s) => [s.seatId, s])),
+      tables: new Map(tables.map((t) => [t.id, t])),
+      window: { from: at('17:00').getTime(), to: at('23:30').getTime() },
+      turnMs: 15 * 60_000,
+      usableMs: 105 * 60_000,
+      scarcity: new Map([
+        ['a', 1],
+        ['b', 0.5],
+        ['c', 0.5],
+      ]),
+      fixedByTable: new Map(),
+      weights,
+    };
+    const items = setup(tables, [
+      { id: 'r1', time: '19:00', party: 2, seat: 'a' },
+      { id: 'r2', time: '19:30', party: 2, seat: 'b' },
+    ]).items;
+    const state = new PlanState(context, items, ['a', 'b']);
+    const snapshot = () => ({
+      seats: [...state.seatOf],
+      total: state.total,
+      keys: ['a', 'b', 'c'].map((s) => state.versionKey(s)),
+      zone: state.zoneVersion,
+    });
+    const before = snapshot();
+    state.totalWith(0, 'c');
+    state.totalWithSwap(0, 1);
+    expect(snapshot()).toEqual(before);
+
+    state.move(0, 'b'); // same zone: tables a and b change, the zones do not
+    const sameZone = snapshot();
+    expect(sameZone.keys[0]).not.toBe(before.keys[0]);
+    expect(sameZone.keys[1]).not.toBe(before.keys[1]);
+    expect(sameZone.keys[2]).toBe(before.keys[2]);
+    expect(sameZone.zone).toBe(before.zone);
+    state.move(1, 'c'); // another zone
+    expect(state.zoneVersion).toBe(before.zone + 1);
   });
 });
 

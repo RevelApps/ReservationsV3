@@ -29,7 +29,7 @@ import { type Interval, type PlanItem, PlanState, type ScoringContext } from './
  */
 
 /** Change it whenever the scoring or the search changes: a plan names the version it came from. */
-export const OPTIMIZER_VERSION = 'b19.1';
+export const OPTIMIZER_VERSION = 'b26.1';
 
 const MAX_PASSES = 6;
 const EPSILON = 1e-9;
@@ -211,6 +211,7 @@ class Planner {
 
   /** Local improvement: move one reservation, then swap two, until a pass changes nothing. */
   private improve(state: PlanState): void {
+    const rejected = { score: new Map<number, string>(), valid: new Map<number, string>() };
     for (let pass = 0; pass < MAX_PASSES; pass++) {
       let changed = false;
       this.items.forEach((_item, index) => {
@@ -225,7 +226,7 @@ class Planner {
           changed = true;
         }
       });
-      if (this.swaps(state)) changed = true;
+      if (this.swaps(state, rejected)) changed = true;
       if (!changed) return;
     }
   }
@@ -245,12 +246,22 @@ class Planner {
     return best;
   }
 
-  /** Two reservations whose stays overlap trade seats when both fit and the score improves. */
-  private swaps(state: PlanState): boolean {
+  /**
+   * Two reservations whose stays overlap trade seats when both fit and the
+   * score improves. A trade the score refused is not weighed again while the
+   * same two seats hold the same items at their tables (`rejected`, block
+   * B26): its effect on the score would be the same. A trade the constraint
+   * engine refused is not checked again while, in addition, no item changed
+   * zone: table occupancy depends only on who sits at the two seats' tables,
+   * zone capacity only on the zones, and the service and arrival limits not
+   * on seats at all.
+   */
+  private swaps(state: PlanState, rejected: { score: Map<number, string>; valid: Map<number, string> }): boolean {
     let changed = false;
-    for (let i = 0; i < this.items.length; i++) {
+    const n = this.items.length;
+    for (let i = 0; i < n; i++) {
       this.checkBudget();
-      for (let j = i + 1; j < this.items.length; j++) {
+      for (let j = i + 1; j < n; j++) {
         const si = state.seatOf[i];
         const sj = state.seatOf[j];
         if (!si || !sj || si === sj) continue;
@@ -260,13 +271,17 @@ class Planner {
         if (this.excludedSeats.has(si) || this.excludedSeats.has(sj)) continue;
         if (this.items[i]!.candidate.partySize > this.seats.get(sj)!.seats) continue;
         if (this.items[j]!.candidate.partySize > this.seats.get(si)!.seats) continue;
+        const key = `${si}|${sj}|${state.versionKey(si)}|${state.versionKey(sj)}`;
+        const pair = i * n + j;
+        if (rejected.score.get(pair) === key) continue;
+        const validKey = `${key}|${state.zoneVersion}`;
+        if (rejected.valid.get(pair) === validKey) continue;
         const before = state.total;
-        state.move(i, sj);
-        state.move(j, si);
-        const after = state.total;
-        state.move(i, si);
-        state.move(j, sj);
-        if (!(after > before + EPSILON)) continue;
+        const after = state.totalWithSwap(i, j);
+        if (!(after > before + EPSILON)) {
+          rejected.score.set(pair, key);
+          continue;
+        }
         const world = this.worldFor(
           state,
           new Map([
@@ -274,8 +289,13 @@ class Planner {
             [j, si],
           ]),
         );
-        if (!validateSeat(world, this.items[i]!.candidate, sj).ok) continue;
-        if (!validateSeat(world, this.items[j]!.candidate, si).ok) continue;
+        if (
+          !validateSeat(world, this.items[i]!.candidate, sj).ok ||
+          !validateSeat(world, this.items[j]!.candidate, si).ok
+        ) {
+          rejected.valid.set(pair, validKey);
+          continue;
+        }
         state.move(i, sj);
         state.move(j, si);
         changed = true;

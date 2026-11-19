@@ -98,6 +98,10 @@ export class PlanState {
   private readonly resTerms: ComponentValues[];
   private readonly tableTerms = new Map<string, { fragmentation: number; futureValue: number }>();
   private readonly onTable = new Map<string, Set<number>>();
+  /** Per table, how often its holders changed through a kept move (block B26); trial moves leave it as it was. */
+  private readonly versions = new Map<string, number>();
+  /** How often a kept move put an item in another zone (block B26); zone capacity depends only on that. */
+  private zoneMoves = 0;
   private readonly totals = zero();
 
   constructor(
@@ -137,6 +141,7 @@ export class PlanState {
   move(index: number, seatId: string | null): void {
     const before = this.seatOf[index] ?? null;
     if (before === seatId) return;
+    if (this.zoneOf(index, before) !== this.zoneOf(index, seatId)) this.zoneMoves++;
     const touched = new Set<string>();
     if (before) {
       for (const tableId of this.tablesOf(before)) {
@@ -155,6 +160,7 @@ export class PlanState {
     this.resTerms[index] = this.reservationTerms(index, seatId);
     this.add(this.resTerms[index]!, 1);
     for (const tableId of touched) {
+      this.versions.set(tableId, (this.versions.get(tableId) ?? 0) + 1);
       const old = this.tableTerms.get(tableId);
       if (!old) continue;
       const fresh = this.tableTermsFor(tableId);
@@ -167,10 +173,61 @@ export class PlanState {
   /** The total if item `index` sat on `seatId`; the state is left as it was. */
   totalWith(index: number, seatId: string | null): number {
     const before = this.seatOf[index] ?? null;
+    const saved = this.saveVersions([before, seatId]);
     this.move(index, seatId);
     const total = this.total;
     this.move(index, before);
+    this.restoreVersions(saved);
     return total;
+  }
+
+  /** The total if items `i` and `j` traded seats; the state is left as it was. */
+  totalWithSwap(i: number, j: number): number {
+    const si = this.seatOf[i] ?? null;
+    const sj = this.seatOf[j] ?? null;
+    const saved = this.saveVersions([si, sj]);
+    this.move(i, sj);
+    this.move(j, si);
+    const total = this.total;
+    this.move(i, si);
+    this.move(j, sj);
+    this.restoreVersions(saved);
+    return total;
+  }
+
+  /**
+   * A key that changes whenever a kept move changes who sits at one of the
+   * seat's tables (block B26): what a trade between two seats does to the
+   * score depends only on the items at their tables.
+   */
+  versionKey(seatId: string): string {
+    return this.tablesOf(seatId)
+      .map((tableId) => this.versions.get(tableId) ?? 0)
+      .join('.');
+  }
+
+  /** Changes whenever a kept move changes the zone of an item. */
+  get zoneVersion(): number {
+    return this.zoneMoves;
+  }
+
+  private zoneOf(index: number, seatId: string | null): string {
+    return (seatId ? this.context.seats.get(seatId)?.zoneId : undefined) ?? this.items[index]!.zoneId;
+  }
+
+  private saveVersions(seatIds: (string | null)[]): [string, number][] {
+    const saved: [string, number][] = [['', this.zoneMoves]];
+    for (const seatId of seatIds) {
+      if (seatId) for (const tableId of this.tablesOf(seatId)) saved.push([tableId, this.versions.get(tableId) ?? 0]);
+    }
+    return saved;
+  }
+
+  private restoreVersions(saved: [string, number][]): void {
+    for (const [tableId, version] of saved) {
+      if (tableId === '') this.zoneMoves = version;
+      else this.versions.set(tableId, version);
+    }
   }
 
   /** The stay of an item as [start, end + turn) in ms. */
