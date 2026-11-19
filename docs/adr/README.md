@@ -38,8 +38,9 @@ consequences for other modules.
 | 0011 | Google adapter as an integration module (block B33; FEAT-009) | Proposed |
 | 0012 | Public booking domain and slug (FEAT-009) | Accepted |
 | 0013 | Standalone application with its own identity | Accepted |
-| 0014 | Technology stack | Accepted |
+| 0014 | Technology stack | Accepted, amended by 0019 |
 | 0015 | Inbound-only integration adapters | Accepted |
 | 0016 | Time model: UTC instants, local business date, IANA zone | Accepted |
 | 0017 | Public tenant provisioning (self-registration) | Accepted |
 | 0018 | File storage and malware scanning (block B30) | Accepted |
+| 0019 | Jobs processed by the api process (block B25; review #4) | Accepted |

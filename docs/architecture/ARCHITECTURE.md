@@ -125,7 +125,7 @@ anything is stored, and the modules that read files or AI answers cannot reach
 the database (a static test guards this). The guest identity keys (one phone
 rule) moved to `packages/backend/src/guests/identity-keys.ts`.
 
-*Since block B25 (register DR-103 a):* the commit and the rollback of an
+*Since block B25 (register DR-103 a; ADR 0019):* the commit and the rollback of an
 import are pg-boss jobs processed by the **api** process, because they must
 write through the guest and reservation domain services, which live there. The
 job catalogue names each job's process (`process: 'api'`); the worker's runtime
