@@ -14,5 +14,7 @@ import { WalkInsService } from './walk-ins.service';
   imports: [AuthorizationModule, CapacityModule, ReservationsModule],
   controllers: [AssignmentWorkflowController],
   providers: [WalkInsService],
+  // Block B35: the POS walk-in import creates its walk-ins here too.
+  exports: [WalkInsService],
 })
 export class AssignmentWorkflowModule {}

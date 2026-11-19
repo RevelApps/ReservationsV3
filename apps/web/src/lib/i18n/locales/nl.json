@@ -534,7 +534,8 @@
     },
     "origin": {
       "googleLink": "Google · reserveringslink",
-      "googleUnknown": "Google · kanaal onbekend"
+      "googleUnknown": "Google · kanaal onbekend",
+      "walkinPos": "Walk-in · kassa"
     }
   },
   "wait": {
@@ -773,7 +774,8 @@
       "messages": "Berichtenlog",
       "rtypes": "Reserveringstypes",
       "bx": "Booking Experiences",
-      "google": "Google Reservations"
+      "google": "Google Reservations",
+      "pos": "Kassa"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -787,7 +789,8 @@
       "messages": "Welke berichten naar gasten zijn gegaan, en wat er misging.",
       "rtypes": "Waarvoor gasten komen, met een kleur voor het team.",
       "bx": "Een beloning voor een rustiger tijd.",
-      "google": "Reserveringen via Google Zoeken en Maps."
+      "google": "Reserveringen via Google Zoeken en Maps.",
+      "pos": "Walk-ins uit je kassa."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -1561,6 +1564,74 @@
         "on": "Weer aanzetten",
         "partnerNote": "Partnerfuncties (Business Link, end-to-end) komen pas als Google Guestit als partner accepteert."
       }
+    },
+    "pos": {
+      "title": "Walk-ins uit de kassa",
+      "sub": "Walk-ins die je kassa meldt, komen vanzelf in het reserveringsboek.",
+      "note": "Je kassa stuurt alleen naar Guestit; Guestit verandert nooit iets in je kassa. Een walk-in komt aan de tafel die de kassa noemt als die vrij is; anders wacht hij zonder tafel. Is het restaurant vol, dan wordt er niets aangemaakt en staat de melding hieronder als geweigerd.",
+      "connections": "Koppelingen",
+      "connectionsMeta": "Elke koppeling krijgt een eigen geheim waarmee je kassa ondertekent wat hij stuurt.",
+      "empty": "Nog geen kassakoppeling.",
+      "status": {
+        "pending": "Nog geen geheim",
+        "active": "Actief",
+        "removed": "Verwijderd"
+      },
+      "secretSince": "Geheim uitgegeven {{when}}",
+      "noSecret": "Geen geheim uitgegeven",
+      "lastEvent": "laatste melding {{when}}",
+      "noEvents": "nog geen meldingen",
+      "issue": "Geheim uitgeven",
+      "rotate": "Nieuw geheim",
+      "remove": "Verwijderen",
+      "removeLabel": "Koppeling met {{provider}} verwijderen",
+      "removedDone": "Koppeling met {{provider}} verwijderd.",
+      "add": "Koppeling toevoegen",
+      "provider": "Kassaleverancier",
+      "addButton": "Toevoegen",
+      "addedDone": "Koppeling met {{provider}} toegevoegd. Geef het geheim uit om te beginnen.",
+      "secretTitle": "Geheim voor {{provider}}",
+      "secretMeta": "Alleen nu te zien. Vul beide nu in je kassa in; een eerder geheim werkt niet meer.",
+      "endpoint": "Adres voor je kassa",
+      "secret": "Geheim",
+      "signing": "De kassa ondertekent elke melding met HMAC-SHA256 over het tijdstip en de inhoud (headers x-guestit-timestamp en x-guestit-signature).",
+      "saved": "Ik heb het bewaard",
+      "copy": "Kopiëren",
+      "copied": "Gekopieerd.",
+      "copyFailed": "Kopiëren lukte niet; selecteer de tekst en kopieer hem zelf.",
+      "events": "Meldingen",
+      "eventsMeta": "De laatste 100 meldingen en wat ermee gebeurde.",
+      "noEventsYet": "Nog geen meldingen ontvangen.",
+      "col": {
+        "when": "Ontvangen",
+        "party": "Gasten",
+        "table": "Tafel",
+        "result": "Resultaat",
+        "provider": "Kassa"
+      },
+      "result": {
+        "seated": "Geplaatst",
+        "unassigned": "Zonder tafel",
+        "refused": "Geweigerd",
+        "rejected": "Afgewezen",
+        "processing": "Bezig"
+      },
+      "reason": {
+        "table_taken": "De tafel was bezet.",
+        "table_unknown": "De kassa noemde een tafel die Guestit niet kent.",
+        "no_table": "De kassa noemde geen tafel.",
+        "capacity": "Het restaurant is op dit moment vol.",
+        "invalid": "De melding was onvolledig of onjuist.",
+        "too_old": "De melding was meer dan 2 uur oud.",
+        "in_future": "De melding lag in de toekomst.",
+        "walkins_off": "Walk-ins staan uit voor deze locatie."
+      },
+      "errors": {
+        "POS_CONNECTION_EXISTS": "Deze locatie heeft al een koppeling met deze leverancier.",
+        "POS_CONNECTION_REMOVED": "Deze koppeling is al verwijderd.",
+        "POS_WALKINS_UNAVAILABLE": "De kassakoppeling staat nog niet aan.",
+        "STALE_VERSION": "Iemand anders wijzigde deze koppeling; de lijst is ververst."
+      }
     }
   },
   "notify": {
@@ -2023,7 +2094,7 @@
     "pos": {
       "title": "Kassakoppelingen",
       "sub": "De kassakoppelingen van elk restaurant, en een nieuwe waar de leverancier geen selfservice heeft.",
-      "pending": "Er is nog geen kassa verbonden: een koppeling wordt vastgelegd met de naam van de leverancier en wacht op de leverancier. Er worden geen inloggegevens bewaard.",
+      "pending": "Een koppeling wordt actief zodra het restaurant het geheim uitgeeft in Instellingen → Integraties → Kassa; de kassa stuurt dan walk-ins naar Guestit. Guestit schrijft nooit naar een kassa, en de console toont nooit een geheim.",
       "noAccess": "Alleen een Guestit-beheerder beheert hier kassakoppelingen.",
       "empty": "Nog geen kassakoppelingen.",
       "new": "Kassakoppeling vastleggen",
@@ -2039,7 +2110,8 @@
       },
       "status": {
         "pending": "Wacht op leverancier",
-        "removed": "Verwijderd"
+        "removed": "Verwijderd",
+        "active": "Actief"
       },
       "create": "Koppeling vastleggen",
       "createdDone": "Koppeling met {{provider}} vastgelegd.",

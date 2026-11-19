@@ -176,7 +176,7 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
     builder = builder.overrideProvider(LOGGER).useValue(createLogger({ service: 'api', level: 'trace', destination }));
   }
   const moduleRef = await builder.compile();
-  const app = configureApp(moduleRef.createNestApplication());
+  const app = configureApp(moduleRef.createNestApplication({ rawBody: true }));
   await app.init();
   return app;
 }

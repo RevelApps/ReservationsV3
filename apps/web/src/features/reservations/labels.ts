@@ -28,6 +28,8 @@ export function blockClass(r: Reservation): string {
  * marked it by hand. Every other source is its plain name.
  */
 export function originLabel(t: TFunction, r: Pick<Reservation, 'source' | 'sourceDetail' | 'channel'>): string {
+  // A walk-in the POS reported (block B35; DR-99 c).
+  if (r.source === 'walkin' && r.sourceDetail === 'pos') return t('res.origin.walkinPos');
   if (r.source !== 'google') return t(`res.source.${r.source}`);
   const viaLink = r.channel === 'online' && (r.sourceDetail === 'link' || r.sourceDetail === 'google');
   return t(viaLink ? 'res.origin.googleLink' : 'res.origin.googleUnknown');

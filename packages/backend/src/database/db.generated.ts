@@ -800,9 +800,37 @@ export interface PosConnection {
   provider: string;
   removed_at: Timestamp | null;
   removed_by: string | null;
+  /**
+   * The walk-in events' signing secret, AES-256-GCM under ENCRYPTION_KEY (block B35; DR-99 b). Never returned after issuing; never logged.
+   */
+  secret_ciphertext: string | null;
+  secret_issued_at: Timestamp | null;
+  secret_issued_by: string | null;
   status: Generated<string>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+}
+
+export interface PosEvent {
+  code: string | null;
+  connection_id: string;
+  created_at: Generated<Timestamp>;
+  external_event_id: string;
+  id: Generated<string>;
+  issues: Generated<Json>;
+  kind: Generated<string>;
+  location_id: string;
+  occurred_at: Timestamp | null;
+  organisation_id: string;
+  party_size: number | null;
+  processed_at: Timestamp | null;
+  reason: string | null;
+  received_at: Timestamp;
+  reservation_id: string | null;
+  seat_label: string | null;
+  status: Generated<string>;
+  table_ref: string | null;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface Prediction {
@@ -1428,6 +1456,7 @@ export interface DB {
   platform_audit_event: PlatformAuditEvent;
   platform_membership: PlatformMembership;
   pos_connection: PosConnection;
+  pos_event: PosEvent;
   prediction: Prediction;
   public_request: PublicRequest;
   registration: Registration;

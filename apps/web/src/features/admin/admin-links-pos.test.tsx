@@ -86,7 +86,7 @@ const link = (status: 'proposed' | 'verified' | 'rejected' | 'unlinked', version
   sync: neverSynced,
 });
 
-const pos = (status: 'pending' | 'removed') => ({
+const pos = (status: 'pending' | 'active' | 'removed') => ({
   id: POS,
   organisationId: ORG_B,
   organisationName: 'Bistro Zuid',
@@ -96,6 +96,7 @@ const pos = (status: 'pending' | 'removed') => ({
   mode: 'admin_managed',
   status,
   version: status === 'pending' ? 1 : 2,
+  secretIssuedAt: status === 'active' ? '2026-11-18T09:00:00.000Z' : null,
   createdAt: '2026-11-17T09:00:00.000Z',
   removedAt: status === 'removed' ? '2026-11-17T12:00:00.000Z' : null,
   lastEventAt: null,
@@ -242,7 +243,8 @@ describe('POS connections', () => {
     });
     renderApp('/admin/pos');
     expect(await screen.findByRole('heading', { name: 'Kassakoppelingen', level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole('note')).toHaveTextContent('geen inloggegevens');
+    // Since block B35 the restaurant issues the secret; the console never shows one.
+    expect(screen.getByRole('note')).toHaveTextContent('de console toont nooit een geheim');
     fireEvent.change(screen.getByLabelText(/^Vestiging/), { target: { value: LOC_B } });
     fireEvent.change(screen.getByLabelText(/^Kassaleverancier/), { target: { value: 'Guestit POS' } });
     fireEvent.click(screen.getByRole('button', { name: 'Koppeling vastleggen' }));
@@ -254,6 +256,14 @@ describe('POS connections', () => {
     fireEvent.click(within(table).getByRole('button', { name: 'Guestit POS bij Bistro Zuid verwijderen' }));
     await waitFor(() => expect(api.count(`DELETE /orgs/${ORG_B}/locations/${LOC_B}/pos-connections/${POS}`)).toBe(1));
     expect(await within(table).findByText('Verwijderd')).toBeInTheDocument();
+  });
+
+  it('shows a connection with an issued secret as active, without any secret (block B35)', async () => {
+    setup('platform_admin', { 'GET /admin/pos-connections': () => ok({ items: [pos('active')] }) });
+    renderApp('/admin/pos');
+    const table = await screen.findByRole('table', { name: 'Kassakoppelingen' });
+    expect(within(table).getByText('Actief')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/gpos_/);
   });
 });
 

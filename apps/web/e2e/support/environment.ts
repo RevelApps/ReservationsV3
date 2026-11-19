@@ -299,6 +299,10 @@ export async function startEnvironment(): Promise<void> {
       // Block B34: the restaurant data system, simulated (never in production; register DR-02, DR-98 d).
       EXTERNAL_DATA: 'on',
       EXTERNAL_DATA_PROVIDER: 'simulated',
+      // Block B35: the POS walk-in import with the simulated POS (never in production; register DR-03, DR-99 a).
+      POS_WALKINS: 'on',
+      POS_WALKINS_PROVIDER: 'simulated',
+      ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
     },
   });
   api.unref();

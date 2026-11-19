@@ -8,7 +8,8 @@ import type { IconName } from '../../ui/Icon';
  * not change shows read only (DR-73 d 3). E-mails and the message log arrive
  * with block B22b (DR-74); reservation types with block B29 (DR-78).
  * Booking Experiences arrive with block B32; Google Reservations, the first
- * integration, with block B33 (FEAT-009). Menus, reviews, staff and the
+ * integration, with block B33 (FEAT-009); the POS walk-in import with block
+ * B35 (POS-001; integration.manage). Menus, reviews, staff and the
  * other integrations arrive in later blocks (B27, B34) and are not listed.
  */
 export type SectionKey =
@@ -29,6 +30,7 @@ export type SectionKey =
   | 'emails'
   | 'messages'
   | 'google'
+  | 'pos'
   | 'hq';
 
 export interface Section {
@@ -79,7 +81,10 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
   },
   {
     group: 'integrations',
-    sections: [{ key: 'google', icon: 'location', read: 'settings.modify', write: 'settings.modify' }],
+    sections: [
+      { key: 'google', icon: 'location', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'pos', icon: 'receipt', read: 'integration.manage', write: 'integration.manage' },
+    ],
   },
 ];
 

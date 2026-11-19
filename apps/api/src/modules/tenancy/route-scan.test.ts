@@ -103,6 +103,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/optimizer/decisions',
       'GET /orgs/:orgId/locations/:locationId/phases',
       'GET /orgs/:orgId/locations/:locationId/pos-connections',
+      'GET /orgs/:orgId/locations/:locationId/pos-events',
       'GET /orgs/:orgId/locations/:locationId/predictions',
       'GET /orgs/:orgId/locations/:locationId/reports/booking-experiences',
       'GET /orgs/:orgId/locations/:locationId/reports/channels',
@@ -158,6 +159,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/password/reset',
       'POST /auth/pin-switch',
       'POST /auth/step-up',
+      'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
       'POST /onboarding/registrations',
       'POST /onboarding/registrations/:registrationId/access-request',
@@ -183,6 +185,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/offers',
       'POST /orgs/:orgId/locations/:locationId/phases',
       'POST /orgs/:orgId/locations/:locationId/pos-connections',
+      'POST /orgs/:orgId/locations/:locationId/pos-connections/:posConnectionId/secret',
       'POST /orgs/:orgId/locations/:locationId/reservation-types',
       'POST /orgs/:orgId/locations/:locationId/reservations',
       'POST /orgs/:orgId/locations/:locationId/reservations/:reservationId/attachments',
@@ -267,6 +270,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /auth/login',
       'POST /auth/password/forgot',
       'POST /auth/password/reset',
+      'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
       'POST /onboarding/registrations',
       'POST /onboarding/registrations/:registrationId/access-request',
@@ -345,9 +349,9 @@ describe('route scan (blocks B04–B16)', () => {
     });
   });
 
-  it('POS connection routes (block B27b) need integration.manage; changes demand a step-up', async () => {
-    const pos = (await routes()).filter((r) => r.route.includes('/pos-connections'));
-    expect(pos.map((r) => r.route.split(' ')[0]).sort()).toEqual(['DELETE', 'GET', 'GET', 'POST']);
+  it('POS connection routes (blocks B27b, B35) need integration.manage; changes demand a step-up', async () => {
+    const pos = (await routes()).filter((r) => r.route.includes('/pos-connections') || r.route.includes('/pos-events'));
+    expect(pos.map((r) => r.route.split(' ')[0]).sort()).toEqual(['DELETE', 'GET', 'GET', 'GET', 'POST', 'POST']);
     for (const r of pos) {
       expect(r.rule, r.route).toMatchObject({ kind: 'permission', permission: 'integration.manage' });
       if (!r.route.startsWith('GET ')) expect(r.rule, r.route).toMatchObject({ stepUp: true });

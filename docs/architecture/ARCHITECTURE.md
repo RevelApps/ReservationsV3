@@ -109,6 +109,11 @@ restaurant adapter — provider port, simulated provider and sync — lives in
 `packages/backend/src/integrations/external-restaurant/` so the worker can run
 it; `apps/api/src/modules/integrations/external-restaurant/` serves the
 console, and a static test keeps every other file away from the provider.
+*Since block B35 (register DR-99):* the POS walk-in intake lives in
+`apps/api/src/modules/integrations/pos/`; a signed event is mapped to the
+normalised walk-in model and processed at once through the assignment
+workflow's walk-in service (one reservation write path, one capacity check);
+the POS code makes no outgoing call (static test).
 
 ## The write path (critical)
 

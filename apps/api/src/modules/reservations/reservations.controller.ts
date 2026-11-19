@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post
 import {
   CancelReservationRequest,
   GOOGLE_SOURCE_DETAILS,
+  POS_SOURCE_DETAIL,
   ConfirmRequestRequest,
   CreateRedemptionRequest,
   ReverseRedemptionRequest,
@@ -42,7 +43,8 @@ const idOf = (value: string) => {
  * counts as evidence that guests arrive through Google (422 `reserved`).
  */
 function staffDetail(value: string | null | undefined, field: string): void {
-  if (value && (GOOGLE_SOURCE_DETAILS as readonly string[]).includes(value)) {
+  // Block B35: `pos` marks a walk-in imported from the POS; staff never write it either.
+  if (value && ((GOOGLE_SOURCE_DETAILS as readonly string[]).includes(value) || value === POS_SOURCE_DETAIL)) {
     throw ApiError.validation([{ field, code: 'reserved' }]);
   }
 }

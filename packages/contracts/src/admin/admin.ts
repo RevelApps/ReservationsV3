@@ -188,8 +188,11 @@ export type ExternalLinkList = z.infer<typeof ExternalLinkList>;
 
 /** Who set the connection up: the restaurant itself, or a Guestit Admin (decision T9). */
 export const PosConnectionMode = z.enum(['self_service', 'admin_managed']);
-/** `pending` until block B35 verifies a provider (DR-03); `removed` keeps the history. */
-export const PosConnectionStatus = z.enum(['pending', 'removed']);
+/**
+ * `pending` until a secret is issued; `active` once the POS can sign its
+ * walk-in events (block B35; DR-99); `removed` keeps the history.
+ */
+export const PosConnectionStatus = z.enum(['pending', 'active', 'removed']);
 
 export const CreatePosConnectionRequest = z.strictObject({
   /** The POS provider's name; no credentials are stored in block B27b. */
@@ -208,6 +211,8 @@ export const PosConnection = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   removedAt: z.iso.datetime({ offset: true }).nullable(),
   lastEventAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Block B35: when the current secret was issued (never the secret itself). */
+  secretIssuedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 export type PosConnection = z.infer<typeof PosConnection>;
 

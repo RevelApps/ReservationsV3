@@ -20,6 +20,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: new NestJsonLogger(logger),
     abortOnError: false,
+    // Block B35: the POS intake verifies its HMAC over the exact bytes received.
+    rawBody: true,
   });
   configureApp(app);
   installProcessErrorHandlers(app.get<ErrorReporter>(ERROR_REPORTER));
