@@ -4,6 +4,7 @@ import { AdminLayout } from '../features/admin/AdminLayout';
 import { LinksPage } from '../features/admin/LinksPage';
 import { OrganisationsPage } from '../features/admin/OrganisationsPage';
 import { PosPage } from '../features/admin/PosPage';
+import { SmsUsagePage } from '../features/admin/SmsUsagePage';
 import { SupportAccessPage } from '../features/admin/SupportAccessPage';
 import { AssignPage } from '../features/assignments/AssignPage';
 import { HqReportsPage } from '../features/reports/HqReportsPage';
@@ -89,6 +90,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <OrganisationsPage /> },
           { path: 'links', element: <LinksPage /> },
           { path: 'pos', element: <PosPage /> },
+          { path: 'sms-usage', element: <SmsUsagePage /> },
           { path: 'support', element: <SupportAccessPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

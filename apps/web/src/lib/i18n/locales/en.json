@@ -1659,20 +1659,23 @@
       "sent": "Sent",
       "delivered": "Delivered",
       "failed": "Failed",
-      "skipped": "Not sent"
+      "skipped": "Not sent",
+      "undelivered": "Undelivered"
     },
     "skip": {
       "no_address": "No address known",
       "turned_off": "Turned off",
-      "sms_unavailable": "SMS not available yet",
+      "sms_unavailable": "No SMS provider configured",
       "replaced": "Replaced by a newer one",
       "cancelled": "Reservation cancelled",
-      "stale": "No longer applicable"
+      "stale": "No longer applicable",
+      "opted_out": "Guest opted out of SMS"
     },
     "error": {
       "provider_rejected": "Refused by the mail server",
       "provider_unavailable": "Mail server unreachable",
-      "provider_not_configured": "Sending not configured"
+      "provider_not_configured": "Sending not configured",
+      "undelivered": "Not delivered"
     },
     "attempts_one": "{{count}} attempt",
     "attempts_other": "{{count}} attempts",
@@ -1680,7 +1683,13 @@
     "due": "Planned for {{at}}",
     "empty": "No messages yet.",
     "more": "Load more",
-    "failed": "The messages could not be loaded."
+    "failed": "The messages could not be loaded.",
+    "errorSms": {
+      "provider_rejected": "Refused by the SMS provider",
+      "provider_unavailable": "SMS provider unreachable",
+      "provider_not_configured": "SMS not configured"
+    },
+    "reported": "reported {{at}}"
   },
   "hq": {
     "overview": {
@@ -1917,7 +1926,8 @@
       "links": "Restaurant links",
       "pos": "POS connections",
       "support": "Support access",
-      "workspace": "To the workspace"
+      "workspace": "To the workspace",
+      "sms": "SMS usage"
     },
     "orgs": {
       "title": "Organisations",
@@ -2169,6 +2179,24 @@
         "EXTERNAL_RECORD_LINKED": "This record is already linked to another location.",
         "EXTERNAL_DATA_UNAVAILABLE": "The restaurant system is not available right now."
       }
+    },
+    "sms": {
+      "title": "SMS usage",
+      "sub": "Per restaurant, the messages and the provider-reported segments of a month, for manual invoicing. A month closes on the 5th of the next month and never changes afterwards.",
+      "month": "Month",
+      "status": {
+        "open": "Open",
+        "closed": "Closed"
+      },
+      "restaurant": "Restaurant",
+      "messages": "Messages",
+      "segments": "Segments",
+      "closedAt": "Closed on",
+      "total": "Total",
+      "empty": "No SMS usage in this month.",
+      "noAccess": "You have no access to the SMS usage.",
+      "openNote": "This month is still open: late provider reports still count in it.",
+      "closedNote": "This month was closed on {{at}}. Late reports count in the current month."
     }
   },
   "signup": {

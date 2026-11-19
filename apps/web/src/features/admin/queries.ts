@@ -22,3 +22,7 @@ export const useExternalLinks = (enabled: boolean) =>
 
 export const useAdminPosConnections = (enabled: boolean) =>
   useQuery({ queryKey: [...ADMIN_KEY, 'pos'], queryFn: api.adminPosConnections, enabled });
+
+// Block B36: the SMS usage of one month (the current month when none is given).
+export const useSmsUsage = (month: string | undefined, enabled: boolean) =>
+  useQuery({ queryKey: [...ADMIN_KEY, 'sms-usage', month ?? 'current'], queryFn: () => api.smsUsage(month), enabled });

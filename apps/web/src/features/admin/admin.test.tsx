@@ -104,9 +104,18 @@ describe('model', () => {
       verify: true,
       integrations: true,
       convert: true,
+      // Block B36: the SMS usage report.
+      usage: true,
     });
     const support = consoleRights(platformMe('support') as never);
-    expect(support).toMatchObject({ read: true, access: true, verify: false, integrations: false, convert: false });
+    expect(support).toMatchObject({
+      read: true,
+      access: true,
+      verify: false,
+      integrations: false,
+      convert: false,
+      usage: false,
+    });
     const staff = consoleRights(me({ permissions: ['organisation.read'] }) as never);
     expect(staff.member).toBe(false);
     expect(staff.read).toBe(false);

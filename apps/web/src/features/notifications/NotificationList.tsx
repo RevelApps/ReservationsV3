@@ -1,5 +1,6 @@
 import type { Locale, NotificationLogEntry } from '@guestit/contracts';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
@@ -10,7 +11,8 @@ import { useScope } from '../reservations/queries';
  * The notification log (block B22b; DR-74 f): newest first, 50 per page, the
  * recipient masked by the server. For the whole location (the message log
  * screen) or one reservation (its Messages tab). Readable with
- * reservation.read; the server checks it.
+ * reservation.read; the server checks it. Block B36: the provider's
+ * delivery report (delivered / undelivered, when) and the SMS opt-out.
  */
 export function useNotificationLog(reservationId?: string) {
   const scope = useScope();
@@ -30,9 +32,21 @@ const STATUS_PILL: Record<NotificationLogEntry['status'], string> = {
   queued: 'info',
   sent: 'pos',
   delivered: 'pos',
+  undelivered: 'neg',
   failed: 'neg',
   skipped: 'neu',
 };
+
+/** Block B36: an SMS provider's error in SMS words; a delivery report's own class falls back to its code. */
+const errorPrefix = (n: NotificationLogEntry) => `notify.${n.channel === 'sms' ? 'errorSms' : 'error'}`;
+
+function errorText(t: TFunction, n: NotificationLogEntry): string {
+  const code = n.errorCode!;
+  const text = t(`${errorPrefix(n)}.${code}`, { defaultValue: t(`notify.error.${code}`, { defaultValue: code }) });
+  // A delivery report is about one send: no attempt count.
+  if (n.status === 'undelivered') return text;
+  return `${text} · ${t('notify.attempts', { count: n.attempts })}${n.status === 'queued' ? ` · ${t('notify.retrying')}` : ''}`;
+}
 
 export function NotificationList({ reservationId }: { reservationId?: string }) {
   const { t, i18n } = useTranslation();
@@ -75,9 +89,9 @@ export function NotificationList({ reservationId }: { reservationId?: string }) 
                   <span className="ink3 t-sm msglog-why">
                     {n.skipReason ? t(`notify.skip.${n.skipReason}`) : null}
                     {planned ? t('notify.due', { at: at(n.dueAt) }) : null}
-                    {n.errorCode
-                      ? `${t(`notify.error.${n.errorCode}`, { defaultValue: n.errorCode })} · ${t('notify.attempts', { count: n.attempts })}${n.status === 'queued' ? ` · ${t('notify.retrying')}` : ''}`
-                      : null}
+                    {n.deliveredAt ? t('notify.reported', { at: at(n.deliveredAt) }) : null}
+                    {n.deliveredAt && n.errorCode ? ' · ' : null}
+                    {n.errorCode ? errorText(t, n) : null}
                   </span>
                 </td>
               </tr>

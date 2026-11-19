@@ -18,6 +18,8 @@ export interface ConsoleRights {
   integrations: boolean;
   /** Trial conversion (trial.convert, block B28a): the Convert button after the password. */
   convert: boolean;
+  /** Block B36: the SMS usage report for invoicing (trial.convert: the commercial permission; DR-100). */
+  usage: boolean;
 }
 
 export function consoleRights(me: Me | undefined): ConsoleRights {
@@ -37,6 +39,7 @@ export function consoleRights(me: Me | undefined): ConsoleRights {
     verify: held.has('external_link.verify'),
     integrations: held.has('integration.manage'),
     convert: held.has('trial.convert'),
+    usage: held.has('trial.convert'),
   };
 }
 
