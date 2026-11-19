@@ -389,7 +389,7 @@ export function startWorker(environment: Environment): number {
       // Block B36: SMS go to the simulated messaging provider.
       ...MESSAGING_ENV,
       // Block B23: the import analysis with the simulated AI provider (never in production; DR-101 a).
-      IMPORT_AI_PROVIDER: 'simulated',
+      AI_PROVIDER: 'simulated',
     },
   });
   worker.unref();

@@ -573,10 +573,10 @@ describe('the simulated AI provider (DR-101 a)', () => {
     }
   });
 
-  it('IMPORT_AI_PROVIDER: off by default, simulated refused in production, unknown refused', () => {
+  it('AI_PROVIDER: off by default, simulated refused in production, unknown refused', () => {
     expect(importAiFromEnv({})).toBe('off');
-    expect(importAiFromEnv({ IMPORT_AI_PROVIDER: 'simulated' })).toBe('simulated');
-    expect(() => importAiFromEnv({ IMPORT_AI_PROVIDER: 'simulated', NODE_ENV: 'production' })).toThrow(/not allowed/);
-    expect(() => importAiFromEnv({ IMPORT_AI_PROVIDER: 'openai' })).toThrow(/DR-23/);
+    expect(importAiFromEnv({ AI_PROVIDER: 'simulated' })).toBe('simulated');
+    expect(() => importAiFromEnv({ AI_PROVIDER: 'simulated', NODE_ENV: 'production' })).toThrow(/not allowed/);
+    expect(() => importAiFromEnv({ AI_PROVIDER: 'openai' })).toThrow(/DR-23/);
   });
 });

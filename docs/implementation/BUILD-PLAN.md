@@ -2138,6 +2138,26 @@ field, injection, empty, nonsense); masking test on every outgoing call.
 
 **Definition of Done.** The common Definition of Done.
 
+*Block B23 as built (register DR-101 with its interpretations):* built with
+the AI layer simulated (`AI_PROVIDER=simulated`, refused in production) and
+off by default until DR-23; manual mapping works with it off. Synthetic
+fixtures per format (`packages/backend/src/imports/fixtures/`); acceptance
+under DR-24 waits for real export files. Old binary `.xls` is refused with a
+message to save as `.xlsx` or CSV (DR-101 c: own readers, no new dependency).
+The readers, schema discovery, masking, AI port, validation, normalisation and
+the worker job are in `packages/backend/src/imports/` (shared by the api and
+the worker; no `apps/worker/src/jobs/import-analyze/`), the routes in
+`apps/api/src/modules/import/`. Contract: `packages/contracts/src/imports/`.
+Migration `20261209090000_import_analysis` adds `import_job`, `import_source`
+and the append-only `import_mapping`. Routes: `POST /…/:l/imports`,
+`GET /…/:l/imports`, `GET /…/:l/imports/:id`, `POST /…/:l/imports/:id/analyze`
+(queues the worker job `import.analyze`), `POST /…/:l/imports/:id/map`.
+Screen: Settings → Data → Import
+(`apps/web/src/features/settings/ImportPanel.tsx`). The job statuses gain
+`analyzing` and `analyzed`; the guest identity keys moved to
+`packages/backend/src/guests/identity-keys.ts` (one phone rule for the api and
+the worker).
+
 ## B24 — Import: identity resolution, validation and preview
 
 **Phase.** 5 · **Risk.** normal

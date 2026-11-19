@@ -17,15 +17,15 @@ export interface ImportAiProvider {
 
 export type ImportAiSetting = 'off' | 'simulated';
 
-/** IMPORT_AI_PROVIDER (docs/operations/DEPLOYMENT-AND-OPERATIONS.md): unset or `off`, or `simulated` outside production. */
+/** AI_PROVIDER (docs/operations/DEPLOYMENT-AND-OPERATIONS.md): unset or `off`, or `simulated` outside production. */
 export function importAiFromEnv(env: Record<string, string | undefined>): ImportAiSetting {
-  const value = (env.IMPORT_AI_PROVIDER ?? '').trim();
+  const value = (env.AI_PROVIDER ?? '').trim();
   if (value === '' || value === 'off') return 'off';
   if (value === 'simulated') {
-    if (env.NODE_ENV === 'production') throw new Error('IMPORT_AI_PROVIDER=simulated is not allowed in production');
+    if (env.NODE_ENV === 'production') throw new Error('AI_PROVIDER=simulated is not allowed in production');
     return 'simulated';
   }
-  throw new Error(`IMPORT_AI_PROVIDER=${value} is not a known provider (DR-23: none chosen yet)`);
+  throw new Error(`AI_PROVIDER=${value} is not a known provider (DR-23: none chosen yet)`);
 }
 
 export function importAiProvider(setting: ImportAiSetting): ImportAiProvider | null {
