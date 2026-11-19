@@ -136,8 +136,13 @@ import {
   RegistrationOutcome,
   RegistrationProvisioned,
   RegistrationSettings,
+  type DietaryPermission,
+  ImportExceptions,
+  type ExceptionCause,
   ImportJob,
   ImportJobList,
+  type OccupancyChoice,
+  type ResolveImportRequest,
   type MapImportRequest,
 } from '@guestit/contracts';
 import { apiDownload, apiRequest, apiUpload } from './client';
@@ -637,4 +642,33 @@ export const api = {
     }),
   mapImport: (scope: Scope, id: string, body: MapImportRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/map`), { body, schema: ImportJob, ...keyed }),
+  /** Block B24: queue the dry run (dietary values need import.dietary). */
+  dryRunImport: (
+    scope: Scope,
+    id: string,
+    body: { version: number; occupancy?: OccupancyChoice; dietary?: DietaryPermission | null },
+    keyed: Keyed = {},
+  ) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/dry-run`), { body, schema: ImportJob, ...keyed }),
+  importExceptions: (
+    scope: Scope,
+    id: string,
+    params: { cause?: ExceptionCause; after?: number; limit?: number } = {},
+  ) =>
+    apiRequest(
+      'GET',
+      at(
+        scope,
+        `/imports/${encodeURIComponent(id)}/exceptions${query({
+          cause: params.cause,
+          after: params.after?.toString(),
+          limit: params.limit?.toString(),
+        })}`,
+      ),
+      {
+        schema: ImportExceptions,
+      },
+    ),
+  resolveImport: (scope: Scope, id: string, body: ResolveImportRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/resolve`), { body, schema: ImportJob, ...keyed }),
 };

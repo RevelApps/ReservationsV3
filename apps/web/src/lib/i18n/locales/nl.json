@@ -1638,7 +1638,7 @@
     "import": {
       "title": "Gegevens importeren",
       "sub": "Haal gasten en reserveringen uit je vorige systeem.",
-      "note": "Stap 1 van de import: upload een export en koppel de kolommen aan de velden van Guestit. Er wordt nu nog niets geïmporteerd; controleren, een proefimport en de import zelf volgen in de volgende stappen.",
+      "note": "Upload een export, koppel de kolommen aan de velden van Guestit en start een proefimport om precies te zien wat er geïmporteerd zou worden. Er wordt nu nog niets geïmporteerd; de import zelf volgt in de volgende stap.",
       "upload": "Bestand uploaden",
       "formats": "CSV, Excel (.xlsx), JSON of XML, tot {{mb}} MB.",
       "choose": "Kies een exportbestand of sleep het hierheen",
@@ -1719,7 +1719,7 @@
       "missing": "Nog nodig voor een import: {{fields}}.",
       "save": "Koppeling opslaan",
       "saved": "Koppeling opgeslagen.",
-      "nextStep": "Controleren en importeren volgen in de volgende stap.",
+      "nextStep": "Start daarna hieronder de proefimport.",
       "errors": {
         "IMPORT_XLS": "Oude Excel-bestanden (.xls) kunnen niet gelezen worden. Sla het bestand op als .xlsx of CSV en upload het opnieuw.",
         "IMPORT_TYPE": "Alleen CSV-, Excel- (.xlsx), JSON- en XML-bestanden kunnen geïmporteerd worden.",
@@ -1762,6 +1762,150 @@
         "reservation_cancelledAt": "Geannuleerd op",
         "reservation_noShow": "No-show",
         "reservation_createdAt": "Geboekt op"
+      },
+      "dry": {
+        "title": "Proefimport",
+        "intro": "De proefimport controleert elke rij: bij welke gast hij hoort, of tijd en tafel kloppen, en wat de import zou doen. Er wordt niets in je gasten of reserveringen geschreven.",
+        "occupancy": "Als de tafel bezet is",
+        "occupancyChoice": {
+          "without_table": "Reservering zonder tafel importeren",
+          "skip": "Reservering overslaan"
+        },
+        "dietary": "Allergie- en dieetgegevens",
+        "dietaryInclude": "Allergie- en dieetgegevens in de gastnotities importeren",
+        "dietaryHint": "Dit zijn bijzondere persoonsgegevens. Importeer ze alleen met een wettelijke grondslag; je toestemming wordt vastgelegd met je naam en het tijdstip.",
+        "basis": {
+          "consent": "De gasten gaven uitdrukkelijke toestemming",
+          "other": "Een andere wettelijke grondslag"
+        },
+        "basisNote": "Grondslag (toelichting)",
+        "dietaryLocked": "Dit bestand bevat allergie- of dieetgegevens. Die worden overgeslagen: alleen de eigenaar (organisatiebeheerder) kan het importeren ervan toestaan.",
+        "run": "Proefimport starten",
+        "again": "Proefimport opnieuw starten",
+        "nothingWritten": "Er wordt nog niets geïmporteerd.",
+        "running": "De proefimport loopt. Bij grote bestanden kan dit tot twee minuten duren.",
+        "preview": "Voorbeeld (proefimport {{run}})",
+        "ready": "Geen rij wacht nog op een beslissing. De import zelf volgt in de volgende stap.",
+        "notReady_one": "{{count}} rij wacht op je beslissing.",
+        "notReady_other": "{{count}} rijen wachten op je beslissing.",
+        "group": {
+          "rows": "Rijen",
+          "guests": "Gasten",
+          "reservations": "Reserveringen"
+        },
+        "fig": {
+          "rows": {
+            "records": "In het bestand",
+            "invalid": "Ongeldig",
+            "pending": "Wacht op beslissing"
+          },
+          "guests": {
+            "new": "Nieuwe gasten",
+            "existing": "Bestaande gasten",
+            "updated": "Bestaand, lege velden aangevuld",
+            "merged": "Samengevoegd",
+            "contactOnly": "Alleen contact op de reservering",
+            "possibleDuplicates": "Mogelijke dubbele gasten"
+          },
+          "reservations": {
+            "importable": "Te importeren",
+            "withoutTable": "Waarvan zonder tafel",
+            "history": "Waarvan historie",
+            "duplicate": "Dubbel",
+            "skipped": "Overgeslagen"
+          }
+        },
+        "dietaryIncluded": "Allergie- en dieetgegevens worden geïmporteerd (grondslag: {{basis}}).",
+        "dietaryExcluded": "Allergie- en dieetgegevens worden niet geïmporteerd.",
+        "conversions": "Statusomzettingen",
+        "conversion_one": "“{{from}}” wordt {{to}} ({{count}} rij)",
+        "conversion_other": "“{{from}}” wordt {{to}} ({{count}} rijen)",
+        "causes": "Uitzonderingen per oorzaak",
+        "allCauses": "Alle uitzonderingen",
+        "exceptions": "Alle uitzonderingen",
+        "cause": {
+          "identity_conflict": "Tegenstrijdige gastgegevens",
+          "identity_ambiguous": "Meerdere mogelijke gasten",
+          "ambiguous_time": "Tijd komt twee keer voor",
+          "invalid": "Ongeldige rij",
+          "duplicate": "Dubbele reservering",
+          "occupancy_clash": "Tafel bezet",
+          "table_not_found": "Tafel niet gevonden",
+          "service_time_conflict": "Buiten openingstijden",
+          "dietary_skipped": "Dieetgegevens overgeslagen"
+        },
+        "causeHelp": {
+          "identity_conflict": "Het e-mailadres en telefoonnummer van deze rijen wijzen naar verschillende bestaande gasten, of naar een gast met andere gegevens. Kies welke gast het is — Guestit kiest nooit zelf.",
+          "identity_ambiguous": "Het telefoonnummer hoort bij meerdere bestaande gasten. Kies welke gast het is, of maak een nieuwe gast aan.",
+          "ambiguous_time": "Deze tijd komt twee keer voor in de nacht dat de klok teruggaat. Kies welke bedoeld is.",
+          "invalid": "Deze rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand en upload het opnieuw, of laat ze weg.",
+          "duplicate": "Deze rijen herhalen het nummer van een eerdere reservering in het bestand en worden één keer geïmporteerd.",
+          "occupancy_clash": "De tafel is op dat moment bezet, geblokkeerd of te klein. De reservering wordt zonder tafel geïmporteerd, of overgeslagen, zoals hierboven gekozen.",
+          "table_not_found": "De tafel of het gebied bestaat niet op deze locatie. De reservering wordt zonder tafel geïmporteerd.",
+          "service_time_conflict": "De tijd valt buiten elke service. Controleer hem voor het importeren.",
+          "dietary_skipped": "Deze rijen bevatten allergie- of dieetgegevens. Zonder toestemming worden die niet geïmporteerd."
+        },
+        "unmapped": "Onbekende waarden",
+        "unmappedHint": "Het bestand gebruikt waarden die Guestit niet kent. Kies wat elke waarde betekent, sla op en start de proefimport opnieuw.",
+        "rows_one": "{{count}} rij",
+        "rows_other": "{{count}} rijen",
+        "valueFor": "Betekenis van “{{value}}”",
+        "choose": "Kies…",
+        "saveValues": "Waarden opslaan",
+        "valuesSaved": "Waarden opgeslagen. Start de proefimport opnieuw.",
+        "row": "Rij {{row}}",
+        "party_one": "{{count}} persoon",
+        "party_other": "{{count}} personen",
+        "issue": {
+          "required_field": "ontbreekt",
+          "invalid_value": "niet geldig",
+          "unmapped_value": "onbekende waarde",
+          "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)"
+        },
+        "sameGuest": "Zelfde gast als rij {{row}}: daar beslist.",
+        "whichGuest": "Welke gast is dit?",
+        "link": "Bestaande gast {{name}} ({{contact}}) — komt overeen op {{signals}}",
+        "signal": {
+          "email": "e-mail",
+          "phone": "telefoon"
+        },
+        "newGuest": "Een nieuwe gast",
+        "skipGuest": "Deze gast en de bijbehorende reserveringen niet importeren",
+        "merge": "{{drop}} samenvoegen met {{keep}} en koppelen aan {{keep}}",
+        "mergeLocked": "Voor het samenvoegen van gasten heb je het recht nodig om gasten samen te voegen.",
+        "whichTime": "Welke tijd is bedoeld?",
+        "occurrence": {
+          "first": "De eerste {{time}}",
+          "second": "De tweede {{time}}"
+        },
+        "resolution": {
+          "link": "Gekoppeld",
+          "new": "Nieuwe gast",
+          "skip": "Overgeslagen",
+          "merge": "Samenvoegen gepland"
+        },
+        "timeChosen": "Tijd gekozen",
+        "more": "Meer rijen tonen",
+        "saveDecisions_one": "{{count}} beslissing opslaan",
+        "saveDecisions_other": "{{count}} beslissingen opslaan",
+        "decided": "Beslissingen opgeslagen. Het voorbeeld is bijgewerkt.",
+        "errors": {
+          "STALE_VERSION": "De import is intussen gewijzigd. Laad opnieuw en probeer het nog eens.",
+          "IMPORT_BUSY": "De proefimport loopt nog.",
+          "IMPORT_FAILED": "Dit bestand kon niet gelezen worden.",
+          "IMPORT_NOT_MAPPED": "Sla eerst de koppeling op.",
+          "IMPORT_MAPPING_INCOMPLETE": "Koppel eerst de verplichte velden.",
+          "FORBIDDEN": "Je hebt hier geen rechten voor.",
+          "IMPORT_NO_DRY_RUN": "Start eerst de proefimport.",
+          "IMPORT_INVALID_DECISION": "Een beslissing past niet bij deze rij.",
+          "IMPORT_UNKNOWN_GROUP": "Een gast in je beslissingen staat niet meer in de proefimport.",
+          "IMPORT_UNKNOWN_ROW": "Een rij in je beslissingen staat niet meer in de proefimport.",
+          "IMPORT_VALUE_MAPPING": "Een waarde past niet bij het gekozen veld.",
+          "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
+        },
+        "invalidRows_one": "{{count}} rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.",
+        "invalidRows_other": "{{count}} rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.",
+        "automatic": "{{percent}}% van de kolommen is gekoppeld zoals Guestit voorstelde."
       }
     }
   },

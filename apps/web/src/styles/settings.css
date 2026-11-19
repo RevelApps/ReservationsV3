@@ -737,3 +737,117 @@ input[type='file']:focus-visible + .impdrop,
 .setcard .vmsg {
   margin-bottom: 10px;
 }
+
+/* Settings → Data → Import: the dry run (block B24). */
+.impdry {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+.impdry h3 {
+  margin: 0 0 4px;
+}
+.impdry h4 {
+  margin: 14px 0 8px;
+}
+.impdry h5 {
+  margin: 12px 0 6px;
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+}
+.impopts fieldset,
+.impdecide {
+  border: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.impopts legend,
+.impdecide legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.impopts .field {
+  max-width: 420px;
+}
+.impdry .vmsg.goed {
+  background: var(--positive-soft);
+  color: var(--positive);
+  border: 1px solid rgba(62, 142, 90, 0.28);
+}
+.impfigs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 4px 18px;
+}
+.impfiggroup dl {
+  margin: 0;
+}
+.impfig {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--divider);
+  font-size: var(--fs-ui);
+}
+.impfig dt {
+  color: var(--ink-2);
+}
+.impfig dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.impconv ul,
+.impvalues ul,
+.impissues {
+  margin: 0;
+  padding-left: 18px;
+}
+.impvalues ul {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.impvalues li {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.impcauses .rowflex {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.impexchead {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.impexclist {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+}
+.impexcitem {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--divider);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.impexcitem .t-sm {
+  overflow-wrap: anywhere;
+}
+.impexcmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
