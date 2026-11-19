@@ -42,6 +42,8 @@
     "db:status": "dbmate --env DATABASE_MIGRATION_URL --migrations-dir db/migrations status",
     "db:types": "node scripts/db-types.mjs",
     "db:check": "python3 scripts/check_migrations.py",
+    "admin:grant": "npm run build:packages && npm run build -w @guestit/api && node apps/api/dist/admin-cli/main.js grant",
+    "admin:revoke": "npm run build:packages && npm run build -w @guestit/api && node apps/api/dist/admin-cli/main.js revoke",
     "db:seed": "npm run build:packages && npm run build -w @guestit/api && node apps/api/dist/seed/main.js",
     "tenancy:check": "python3 scripts/check_tenancy.py",
     "contracts:build": "npm run build -w @guestit/contracts && npm run generate -w @guestit/contracts"
