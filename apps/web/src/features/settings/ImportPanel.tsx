@@ -22,6 +22,7 @@ import { Icon } from '../../ui/Icon';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
+import { DryRunSection } from '../import/DryRun';
 import { useSettingsKey } from './queries';
 
 const MB = 1024 * 1024;
@@ -32,6 +33,8 @@ const STATUS_TONE: Record<ImportJobStatus, string> = {
   analyzing: 'neu',
   analyzed: 'cau',
   mapped: 'pos',
+  validating: 'neu',
+  validated: 'pos',
   failed: 'neg',
 };
 const LEVEL_TONE: Record<MappingLevel, string> = { high: 'pos', medium: 'cau', low: 'neg' };
@@ -65,8 +68,9 @@ function useImportError(codes: readonly string[]) {
  * Settings → Data → Import (block B23; AIMIG-001..004, IMPORT-001,
  * IMPORT-002; DR-101): upload an export file, see what was found in it and
  * map its columns onto Guestit's fields — the AI proposal when one is
- * configured, otherwise by hand. Nothing is imported yet: validation, the
- * dry run and the import itself follow (blocks B24, B25). The server checks
+ * configured, otherwise by hand; then the dry run with its preview and the
+ * exception review (block B24, features/import). Nothing is imported yet:
+ * the import itself follows (block B25). The server checks
  * every choice against the allowlist and the file's sample.
  */
 export function ImportPanel() {
@@ -215,12 +219,14 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const job = useQuery({
     queryKey: key,
     queryFn: () => api.importJob(scope, id),
-    // The analysis runs in the background: look again every second until it is done.
-    refetchInterval: (query) => (query.state.data?.status === 'analyzing' ? 1000 : false),
+    // The analysis and the dry run run in the background: look again every second until done.
+    refetchInterval: (query) =>
+      query.state.data?.status === 'analyzing' || query.state.data?.status === 'validating' ? 1000 : false,
   });
   const status = job.data?.status;
   useEffect(() => {
-    if (status && status !== 'analyzing') void queryClient.invalidateQueries({ queryKey: listKey, exact: true });
+    if (status && status !== 'analyzing' && status !== 'validating')
+      void queryClient.invalidateQueries({ queryKey: listKey, exact: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
   if (job.isPending) return <LoadingState />;
@@ -268,6 +274,9 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
               {t(`settings.import.ai.${data.ai.outcome}`)}
             </p>
             <MappingEditor key={`${data.id}-${data.version}`} job={data} />
+            {data.status === 'mapped' || data.status === 'validating' || data.status === 'validated' ? (
+              <DryRunSection job={data} />
+            ) : null}
           </>
         )}
       </div>

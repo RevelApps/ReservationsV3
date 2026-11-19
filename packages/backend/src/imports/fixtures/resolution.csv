@@ -1,0 +1,17 @@
+Nummer;Datum;Tijd;Personen;Naam;E-mail;Telefoon;Status;Tafel;Dieet
+R-1;14-10-2026;19:00;2;Anna de Vries;anna@example.test;06 12345678;Bevestigd;K1;Notenallergie
+R-2;14-10-2026;19:30;4;Nieuwe Gast;nieuw@example.test;;Bevestigd;K1;
+R-3;15-10-2026;18:00;2;Nieuwe Gast;nieuw@example.test;06 51234567;Aanvraag;;Vegetarisch
+R-4;15-10-2026;19:00;2;Chloé Martin;chloe@new.example.test;06 23456789;Bevestigd;;
+R-5;16-10-2026;19:00;3;Dirk Visser;dirk@example.test;06 34567890;Bevestigd;;
+R-6;16-10-2026;20:00;5;Familie Smit;;06 45678901;Bevestigd;;
+R-7;25-10-2026;02:30;2;Nacht Uil;nacht@example.test;;Bevestigd;;
+R-8;29-03-2026;02:30;2;Lente Gast;lente@example.test;;Bevestigd;;
+R-9;17-10-2026;19:00;veel;Te Veel;teveel@example.test;;Bevestigd;;
+R-1;14-10-2026;19:00;2;Anna de Vries;anna@example.test;06 12345678;Bevestigd;K1;
+R-11;01-09-2026;19:00;2;Oud Gast;oud@example.test;;Bevestigd;Terras;
+R-12;17-10-2026;19:00;2;Onbekende Status;status@example.test;;Misschien;;
+R-13;17-10-2026;19:30;2;Zonder Contact;;;Bevestigd;;
+R-14;17-10-2026;20:00;2;Serre Gast;serre@example.test;;Bevestigd;Serre;
+R-15;18-10-2026;19:00;4;Blok Gast;blok@example.test;;Geannuleerd;K2;
+R-16;18-10-2026;19:00;4;Blok Gast Twee;blok2@example.test;;Bevestigd;K2;

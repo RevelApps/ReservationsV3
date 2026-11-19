@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
-import { type AiMappingRequest, ImportJob } from '@guestit/contracts';
-import { analyzeImport, type Database, type ImportAiProvider, type ObjectStore } from '@guestit/backend';
+import { type AiMappingRequest, ImportExceptions, ImportJob, type ResolveDecision } from '@guestit/contracts';
+import { analyzeImport, type Database, dryRunImport, type ImportAiProvider, type ObjectStore } from '@guestit/backend';
+import type { Client } from 'pg';
 import { createLogger } from '@guestit/observability/node';
 import type request from 'supertest';
 import { expect } from 'vitest';
@@ -111,4 +112,125 @@ export async function analysed(
   const job = await requestAnalysis(r, await uploaded(r, name, bytes));
   await runAnalysis(deps, r, job.id);
   return getJob(r, job.id);
+}
+
+// ---------------------------------------------------------------------------
+// Block B24 — the dry run (AIMIG-005..009; DR-102).
+
+/** The column → field mapping of fixtures/resolution.csv, with its status value mappings. */
+export const RESOLUTION_MAPPING = {
+  mappings: [
+    { sourceColumn: 'Nummer', targetField: 'reservation.externalId' },
+    { sourceColumn: 'Datum', targetField: 'reservation.date' },
+    { sourceColumn: 'Tijd', targetField: 'reservation.time' },
+    { sourceColumn: 'Personen', targetField: 'reservation.partySize' },
+    { sourceColumn: 'Naam', targetField: 'guest.name' },
+    { sourceColumn: 'E-mail', targetField: 'guest.email' },
+    { sourceColumn: 'Telefoon', targetField: 'guest.phone' },
+    { sourceColumn: 'Status', targetField: 'reservation.status' },
+    { sourceColumn: 'Tafel', targetField: 'reservation.areaOrTable' },
+    { sourceColumn: 'Dieet', targetField: 'guest.dietary' },
+  ],
+  valueMappings: [
+    { sourceColumn: 'Status', sourceValue: 'Bevestigd', targetValue: 'confirmed' },
+    { sourceColumn: 'Status', sourceValue: 'Aanvraag', targetValue: 'request' },
+    { sourceColumn: 'Status', sourceValue: 'Geannuleerd', targetValue: 'cancelled' },
+  ],
+};
+
+export async function saveMapping(
+  r: Restaurant,
+  job: ImportJob,
+  body: { mappings: { sourceColumn: string; targetField: string | null }[]; valueMappings?: unknown[] },
+  who: Browser = r.admin,
+): Promise<ImportJob> {
+  const res = await who.send(
+    'post',
+    r.path(`/imports/${job.id}/map`),
+    { version: job.version, valueMappings: [], ...body },
+    { headers: idempotency() },
+  );
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return ImportJob.parse(res.body);
+}
+
+export function sendDryRun(r: Restaurant, job: ImportJob, body: object = {}, who: Browser = r.admin) {
+  return who.send(
+    'post',
+    r.path(`/imports/${job.id}/dry-run`),
+    { version: job.version, ...body },
+    {
+      headers: idempotency(),
+    },
+  );
+}
+
+export async function requestDryRun(r: Restaurant, job: ImportJob, body: object = {}, who: Browser = r.admin) {
+  const res = await sendDryRun(r, job, body, who);
+  expect(res.status, JSON.stringify(res.body)).toBe(202);
+  return ImportJob.parse(res.body);
+}
+
+/** Runs the worker's dry run for one job in-process, as the worker would. */
+export function runDryRun(
+  deps: { db: Database; store: ObjectStore; logs?: string[]; now?: () => Date; threshold?: number },
+  r: Restaurant,
+  id: string,
+) {
+  return dryRunImport(
+    {
+      db: deps.db,
+      store: deps.store,
+      logger: workerLogger(deps.logs ?? []),
+      now: deps.now ?? (() => new Date()),
+      sharedPhoneThreshold: deps.threshold ?? 3,
+    },
+    r.scope,
+    id,
+  );
+}
+
+export async function exceptionsOf(r: Restaurant, id: string, query = '', who: Browser = r.admin) {
+  const res = await who.send('get', r.path(`/imports/${id}/exceptions${query}`));
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return ImportExceptions.parse(res.body);
+}
+
+export function sendResolve(
+  r: Restaurant,
+  job: ImportJob,
+  decisions: ResolveDecision[] | object[],
+  who: Browser = r.admin,
+) {
+  return who.send(
+    'post',
+    r.path(`/imports/${job.id}/resolve`),
+    { version: job.version, decisions },
+    {
+      headers: idempotency(),
+    },
+  );
+}
+
+/**
+ * The existing profiles fixtures/resolution.csv meets: Anna (email and phone
+ * match), Chloé (her phone with another email), Dirk and Eva (one row's email
+ * and phone point at both), and two guests sharing one phone (ambiguous).
+ */
+export async function seedResolutionGuests(owner: Client, r: Restaurant) {
+  const add = async (name: string, email: string | null, phone: string | null) => {
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO guest (organisation_id, name, email, phone) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [r.scope.organisationId, name, email, phone],
+    );
+    return rows[0]!.id;
+  };
+  return {
+    anna: await add('Anna de Vries', 'anna@example.test', '+31612345678'),
+    chloe: await add('Chloé Martin', 'chloe@old.example.test', '+31623456789'),
+    dirk: await add('Dirk Visser', 'dirk@example.test', null),
+    eva: await add('Eva Visser', null, '+31634567890'),
+    smit1: await add('Jan Smit', null, '+31645678901'),
+    smit2: await add('Els Smit', null, '+31645678901'),
+  };
 }

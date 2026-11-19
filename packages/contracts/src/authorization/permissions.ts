@@ -39,6 +39,7 @@ export const PERMISSION_KEYS = [
   'organisation.read',
   'support.access',
   'support.manage',
+  'import.dietary',
 ] as const;
 export const PermissionKey = z.enum(PERMISSION_KEYS);
 export type PermissionKey = z.infer<typeof PermissionKey>;

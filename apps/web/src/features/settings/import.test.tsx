@@ -79,13 +79,14 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
     },
     createdAt: '2026-11-19T09:00:00.000Z',
     analyzedAt: '2026-11-19T09:00:05.000Z',
+    preview: null,
     version: 2,
     ...overrides,
   };
 }
 
 const summary = (j: ImportJob) => {
-  const { schema: _schema, mapping: _mapping, ...rest } = j;
+  const { schema: _schema, mapping: _mapping, preview: _preview, ...rest } = j;
   return rest;
 };
 

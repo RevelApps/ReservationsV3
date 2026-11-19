@@ -1638,7 +1638,7 @@
     "import": {
       "title": "Import data",
       "sub": "Bring guests and bookings over from your previous system.",
-      "note": "Step 1 of the import: upload an export and map its columns onto Guestit’s fields. Nothing is imported yet; checking, a trial import and the import itself follow in the next steps.",
+      "note": "Upload an export, map its columns onto Guestit’s fields and run a dry run to see exactly what would be imported. Nothing is imported yet; the import itself follows in the next step.",
       "upload": "Upload a file",
       "formats": "CSV, Excel (.xlsx), JSON or XML, up to {{mb}} MB.",
       "choose": "Choose an export file or drop it here",
@@ -1663,6 +1663,8 @@
         "analyzing": "Being analysed",
         "analyzed": "Review the mapping",
         "mapped": "Mapped",
+        "validating": "Being checked",
+        "validated": "Dry run ready",
         "failed": "Unreadable"
       },
       "found": "{{count}} rows and {{columns}} columns found ({{type}})",
@@ -1717,7 +1719,7 @@
       "missing": "Still needed for an import: {{fields}}.",
       "save": "Save mapping",
       "saved": "Mapping saved.",
-      "nextStep": "Checking and importing follow in the next step.",
+      "nextStep": "Then run the dry run below.",
       "errors": {
         "IMPORT_XLS": "Old Excel files (.xls) cannot be read. Save the file as .xlsx or CSV and upload it again.",
         "IMPORT_TYPE": "Only CSV, Excel (.xlsx), JSON and XML files can be imported.",
@@ -1760,6 +1762,150 @@
         "reservation_cancelledAt": "Cancelled at",
         "reservation_noShow": "No-show",
         "reservation_createdAt": "Booked at"
+      },
+      "dry": {
+        "title": "Dry run",
+        "intro": "The dry run checks every row: which guest it belongs to, whether the time and table work, and what the import would do. Nothing is written to your guests or reservations.",
+        "occupancy": "When the table is taken",
+        "occupancyChoice": {
+          "without_table": "Import the reservation without a table",
+          "skip": "Skip the reservation"
+        },
+        "dietary": "Allergy and dietary data",
+        "dietaryInclude": "Import allergy and dietary data into the guest notes",
+        "dietaryHint": "This is special-category personal data. Only import it with a lawful basis; your permission is recorded with your name and the time.",
+        "basis": {
+          "consent": "The guests gave explicit consent",
+          "other": "Another lawful basis"
+        },
+        "basisNote": "Lawful basis (explanation)",
+        "dietaryLocked": "This file contains allergy or dietary data. It is skipped: only the owner (Organisation Admin) can permit importing it.",
+        "run": "Run dry run",
+        "again": "Run dry run again",
+        "nothingWritten": "Nothing is imported yet.",
+        "running": "The dry run is running. This can take up to two minutes for large files.",
+        "preview": "Preview (dry run {{run}})",
+        "ready": "No row waits for a decision. The import itself follows in the next step.",
+        "notReady_one": "{{count}} row waits for your decision.",
+        "notReady_other": "{{count}} rows wait for your decision.",
+        "group": {
+          "rows": "Rows",
+          "guests": "Guests",
+          "reservations": "Reservations"
+        },
+        "fig": {
+          "rows": {
+            "records": "In the file",
+            "invalid": "Invalid",
+            "pending": "Waiting for a decision"
+          },
+          "guests": {
+            "new": "New guests",
+            "existing": "Existing guests",
+            "updated": "Existing, empty fields filled",
+            "merged": "Merged",
+            "contactOnly": "Contact on the reservation only",
+            "possibleDuplicates": "Possible duplicates"
+          },
+          "reservations": {
+            "importable": "To be imported",
+            "withoutTable": "Of which without a table",
+            "history": "Of which history",
+            "duplicate": "Duplicates",
+            "skipped": "Skipped"
+          }
+        },
+        "dietaryIncluded": "Allergy and dietary data are imported (basis: {{basis}}).",
+        "dietaryExcluded": "Allergy and dietary data are not imported.",
+        "conversions": "Status conversions",
+        "conversion_one": "“{{from}}” becomes {{to}} ({{count}} row)",
+        "conversion_other": "“{{from}}” becomes {{to}} ({{count}} rows)",
+        "causes": "Exceptions by cause",
+        "allCauses": "All exceptions",
+        "exceptions": "All exceptions",
+        "cause": {
+          "identity_conflict": "Conflicting guest details",
+          "identity_ambiguous": "Several possible guests",
+          "ambiguous_time": "Time occurs twice",
+          "invalid": "Invalid row",
+          "duplicate": "Duplicate reservation",
+          "occupancy_clash": "Table taken",
+          "table_not_found": "Table not found",
+          "service_time_conflict": "Outside opening hours",
+          "dietary_skipped": "Dietary data skipped"
+        },
+        "causeHelp": {
+          "identity_conflict": "The email and phone of these rows point at different existing guests, or at a guest with other details. Choose which guest it is — Guestit never chooses for you.",
+          "identity_ambiguous": "The phone number belongs to several existing guests. Choose which guest it is, or create a new one.",
+          "ambiguous_time": "This time occurs twice on the night the clocks go back. Choose which one is meant.",
+          "invalid": "These rows cannot be imported. Correct them in the source file and upload it again, or leave them out.",
+          "duplicate": "These rows repeat the number of an earlier reservation in the file and are imported once.",
+          "occupancy_clash": "The table is taken, blocked or too small at that time. The reservation is imported without a table, or skipped, as chosen above.",
+          "table_not_found": "The table or area does not exist at this location. The reservation is imported without a table.",
+          "service_time_conflict": "The time falls outside every service. Check it before importing.",
+          "dietary_skipped": "These rows contain allergy or dietary data. Without permission it is not imported."
+        },
+        "unmapped": "Unknown values",
+        "unmappedHint": "The file uses values Guestit does not know. Choose what each means, save, and run the dry run again.",
+        "rows_one": "{{count}} row",
+        "rows_other": "{{count}} rows",
+        "valueFor": "Meaning of “{{value}}”",
+        "choose": "Choose…",
+        "saveValues": "Save values",
+        "valuesSaved": "Values saved. Run the dry run again.",
+        "row": "Row {{row}}",
+        "party_one": "{{count}} person",
+        "party_other": "{{count}} persons",
+        "issue": {
+          "required_field": "missing",
+          "invalid_value": "not valid",
+          "unmapped_value": "unknown value",
+          "nonexistent_time": "this time does not exist (the clocks go forward)"
+        },
+        "sameGuest": "Same guest as row {{row}}: decided there.",
+        "whichGuest": "Which guest is this?",
+        "link": "Existing guest {{name}} ({{contact}}) — matches on {{signals}}",
+        "signal": {
+          "email": "email",
+          "phone": "phone"
+        },
+        "newGuest": "A new guest",
+        "skipGuest": "Do not import this guest or their reservations",
+        "merge": "Merge {{drop}} into {{keep}} and link to {{keep}}",
+        "mergeLocked": "Merging guests needs the permission to merge guests.",
+        "whichTime": "Which time is meant?",
+        "occurrence": {
+          "first": "The first {{time}}",
+          "second": "The second {{time}}"
+        },
+        "resolution": {
+          "link": "Linked",
+          "new": "New guest",
+          "skip": "Skipped",
+          "merge": "Merge planned"
+        },
+        "timeChosen": "Time chosen",
+        "more": "Show more rows",
+        "saveDecisions_one": "Save {{count}} decision",
+        "saveDecisions_other": "Save {{count}} decisions",
+        "decided": "Decisions saved. The preview is updated.",
+        "errors": {
+          "STALE_VERSION": "The import was changed meanwhile. Reload and try again.",
+          "IMPORT_BUSY": "The dry run is still running.",
+          "IMPORT_FAILED": "This file could not be read.",
+          "IMPORT_NOT_MAPPED": "Save the mapping first.",
+          "IMPORT_MAPPING_INCOMPLETE": "Map the required fields first.",
+          "FORBIDDEN": "You do not have permission for this.",
+          "IMPORT_NO_DRY_RUN": "Run the dry run first.",
+          "IMPORT_INVALID_DECISION": "A decision does not fit this row.",
+          "IMPORT_UNKNOWN_GROUP": "A guest in your decisions is no longer in the dry run.",
+          "IMPORT_UNKNOWN_ROW": "A row in your decisions is no longer in the dry run.",
+          "IMPORT_VALUE_MAPPING": "A value does not fit the chosen field.",
+          "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again."
+        },
+        "invalidRows_one": "{{count}} row cannot be imported. Correct it in the source file, or it is left out.",
+        "invalidRows_other": "{{count}} rows cannot be imported. Correct them in the source file, or they are left out.",
+        "automatic": "{{percent}}% of the columns were mapped as Guestit proposed."
       }
     }
   },

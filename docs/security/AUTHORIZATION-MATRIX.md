@@ -73,6 +73,7 @@ mandatory)
 | `organisation.read` | ○ | ○ | ○ | ○ | ○ | ○ | ● | ● |
 | `support.access` | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ |
 | `support.manage` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
+| `import.dietary` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ○ |
 
 `reservation.service` covers the floor work of decision B3: visit status
 (arrived, seated, finished) and recording a reward as a redemption. Changing
@@ -101,6 +102,13 @@ exists yet. A POS record made through a Guestit role is `admin_managed`.
 the POS event log need `integration.manage` (issuing also step-up). The POS
 intake has no session: the connection's signature authenticates it and the
 connection decides the scope.
+*Since block B24 (register DR-102 b):* `import.dietary` lets an import bring
+in allergy and dietary data (special-category data, decision B12): it is given
+per dry run with a lawful basis and recorded on the job with who gave it and
+when. Only the Organisation Admin (the owner) holds it — a Location Manager
+imports but cannot give it, and Guestit does not decide a restaurant's lawful
+basis. A merge decision in the import review needs `guest.merge` as well; the
+merge itself is carried out by the commit (block B25).
 *Since block B23 (register DR-101):* every import route (upload, list, read,
 analyze, map under `/…/:l/imports`) needs `import.execute` for the location —
 so Location Manager, Organisation Admin and Owner; Host, Floor Staff and Read

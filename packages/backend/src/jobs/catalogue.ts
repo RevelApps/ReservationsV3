@@ -250,6 +250,20 @@ export const JOBS = {
     retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 600, expireInSeconds: 300 },
     policy: 'stately',
   }),
+  /**
+   * Block B24 (AIMIG-005..009; DR-102): the dry run of one import job —
+   * validation, identity resolution and the plan of every row; writes only
+   * import records and resolution candidates. Stately: one dry run per job at
+   * a time; the api enqueues it in the same transaction that sets
+   * `validating`.
+   */
+  importDryRun: define({
+    name: 'import.dry-run',
+    scope: 'tenant',
+    payload: z.strictObject({ importJobId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 600, expireInSeconds: 600 },
+    policy: 'stately',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;

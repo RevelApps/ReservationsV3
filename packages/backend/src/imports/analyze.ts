@@ -157,7 +157,7 @@ export async function analyzeImport(
         now,
       );
     }
-    await audit(
+    await auditImport(
       trx,
       scope,
       job,
@@ -238,13 +238,14 @@ async function fail(
       .where('id', '=', job.id)
       .where('version', '=', job.version)
       .executeTakeFirst();
-    if (Number(updated.numUpdatedRows) === 1) await audit(trx, scope, job, 'import.analysis_failed', { failure }, now);
+    if (Number(updated.numUpdatedRows) === 1)
+      await auditImport(trx, scope, job, 'import.analysis_failed', { failure }, now);
   });
   deps.logger.info('import analysis failed: the file cannot be read', { importJobId: job.id, failure });
   return 'failed';
 }
 
-async function audit(
+export async function auditImport(
   trx: Transaction<DB>,
   scope: JobScope,
   job: { id: string; location_id: string },

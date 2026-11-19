@@ -784,6 +784,27 @@ application role cannot delete them, nor update `import_mapping`.
 `counts_json`, `external_system`, `resume_cursor` and `reconciliation_json`
 follow with blocks B24 and B25.
 
+*Built in block B24 (migration `20261210090000_import_resolution`; register
+DR-102):* `import_job` gains the statuses `validating` and `validated` and
+`dry_run` (the number of the latest dry run, 0 before the first),
+`dry_run_at`, `occupancy_choice` (`without_table|skip`), `counts_json` (the
+preview), and the dietary permission: `dietary_lawful_basis`
+(`consent|other`), `dietary_note`, `dietary_granted_by`, `dietary_granted_at`
+(all set together or not at all). `import_record` — one per source row per dry
+run (`run`, `row_number`; unique per job): `normalised_json` (the values as
+read; the raw row is not stored), `facts_json` (match, readings, table, clash),
+`group_key` (the rows of one guest), `issues`, `causes`, `occurrence`,
+`guest_action`, `reservation_action`, `plan_json` (what the commit will do),
+`result`, `entity_type`, `entity_id` (filled by block B25), `version`.
+`entity_resolution_candidate` — per dry run and guest group, one row per
+existing profile the evidence points at: `group_key`, `import_record_id`,
+`candidate_guest_id`, `signals` (`email|phone` — which keys matched, never the
+values), `score`, `level`, `decision` (`auto_merged|merged_by_user|rejected|
+pending`), `resolution` (`link|new|skip|merge`), `decided_by`, `decided_at`.
+Both are tenant-scoped with row-level security and the application role cannot
+delete them; a new dry run adds rows with the next `run`, earlier runs stay.
+Permission `import.dietary` is granted to `organisation_admin` only.
+
 ### Optimization entities (`../ai/TABLE-OPTIMIZATION-ARCHITECTURE.md`)
 
 **TableBlock** — `id`, `organisation_id`, `location_id`, `table_id`,
