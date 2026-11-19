@@ -160,6 +160,8 @@ function LocationForm({
     setDraft({ ...draft, address: { ...draft.address, ...change } });
   const nullable = (v: string) => (v.trim() === '' ? null : v);
   const fixed = Boolean(existing) || readOnly;
+  // Linked to the restaurant system: it owns name, address and phone (block B34; DR-98 b).
+  const owned = existing?.externallyOwned ?? false;
   return (
     <div className="edcard setcard">
       <SaveBar
@@ -174,13 +176,18 @@ function LocationForm({
         <p className="meta">{existing ? t('hq.locations.editMeta') : t('hq.locations.newMeta')}</p>
       </div>
       <div className="pbody">
+        {owned ? (
+          <div className="secguide" role="note">
+            {t('settings.general.externallyOwned')}
+          </div>
+        ) : null}
         <div className="edsec setgrid">
           <TextInput
             label={t('settings.general.name')}
             value={draft.name}
             required
             maxLength={200}
-            disabled={readOnly}
+            disabled={readOnly || owned}
             invalid={bad.has('name')}
             onChange={(v) => set({ name: v })}
           />
@@ -197,21 +204,21 @@ function LocationForm({
             label={t('settings.general.town')}
             value={draft.address.town}
             required
-            disabled={readOnly}
+            disabled={readOnly || owned}
             invalid={bad.has('address.town')}
             onChange={(v) => setAddress({ town: v })}
           />
           <TextInput
             label={t('settings.general.line')}
             value={draft.address.line ?? ''}
-            disabled={readOnly}
+            disabled={readOnly || owned}
             invalid={bad.has('address.line')}
             onChange={(v) => setAddress({ line: nullable(v) })}
           />
           <TextInput
             label={t('settings.general.postalCode')}
             value={draft.address.postalCode ?? ''}
-            disabled={readOnly}
+            disabled={readOnly || owned}
             invalid={bad.has('address.postalCode')}
             onChange={(v) => setAddress({ postalCode: nullable(v) })}
           />
@@ -228,7 +235,7 @@ function LocationForm({
             label={t('settings.general.phone')}
             value={draft.phone ?? ''}
             maxLength={40}
-            disabled={readOnly}
+            disabled={readOnly || owned}
             invalid={bad.has('phone')}
             onChange={(v) => set({ phone: nullable(v) })}
           />

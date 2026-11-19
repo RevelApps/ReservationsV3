@@ -6,7 +6,7 @@ import { withTenantContext } from '../../src/database/tenant-context';
 import {
   type DuplicateSignalSource,
   NameAndTownSource,
-  PendingExternalRecordSource,
+  ExternalRecordSource,
   OwnerEmailSource,
   PossibleDuplicateOrganisationError,
 } from '../../src/modules/onboarding/duplicate-detection';
@@ -33,7 +33,7 @@ let jobs: Awaited<ReturnType<typeof startTestJobs>>;
 const sources = (): DuplicateSignalSource[] => [
   new NameAndTownSource(),
   new OwnerEmailSource(),
-  new PendingExternalRecordSource(),
+  new ExternalRecordSource(),
 ];
 
 beforeAll(async () => {

@@ -4,7 +4,8 @@ Version 2.0 (2026-11-11). Decisions B4, B6, T8; ADR 0015. Build: block B34
 (adapter), block B27 (linking screens in the Guestit Admin console). Status:
 **PENDING VERIFICATION** — the provider's API is not documented to us yet
 (register DR-02). Nothing below assumes its endpoints, authentication, data
-formats or synchronisation abilities.
+formats or synchronisation abilities. Block B34 built the adapter against a
+simulated provider (register DR-98 and its interpretations); see § As built.
 
 ## What it does
 
@@ -56,6 +57,59 @@ external record by hand (identifier, name, town, address); the link is
 - **Security:** credentials are stored encrypted, never in logs or the
   repository; calls go over TLS; least-privilege credentials if the provider
   supports scopes.
+
+## As built (block B34; register DR-98)
+
+**Where the code lives.** The adapter is in
+`packages/backend/src/integrations/external-restaurant/` because the api and
+the worker both use it: `provider.ts` (the port — four read methods: `search`,
+`restaurant`, `products`, `revenue` — and `ProviderUnavailableError`),
+`simulated-provider.ts` (three fixed restaurants, `SIM-1001`..`SIM-1003`; the
+last carries one invalid product and no revenue) and `sync.ts` (runs,
+checkpoints, upserts). The normalised models and their validation are in
+`packages/contracts/src/integrations/external-restaurant.ts`. The api module
+`apps/api/src/modules/integrations/external-restaurant/` serves the console;
+a static test there allows only these places to reference the provider.
+
+**Normalised models.** `ExternalRestaurantModel` (external id, name, street,
+postcode, town, country, phone, VAT number, Chamber of Commerce number),
+`ExternalProductModel` (name, group, price in cents, active) and
+`RevenueRecordModel` (business date, amount in cents — refunds negative —,
+currency, table, closed at). An invalid record is rejected with its external
+id, the field and a code; its values are never stored or logged.
+
+**Jobs.** `external.sync-sweep` (platform, hourly at minute 25) enqueues
+`external.sync-link` (tenant, one per verified link; 6 retries, 1 minute to
+1 hour). Verifying a link, or onboarding from a record, enqueues a sync at
+once. Each job runs the three kinds in order — reference, products, revenue —
+as one `external_sync_run` per kind; an open run is resumed from its
+checkpoint. Revenue covers the location's last 35 local business dates.
+
+**Reference fields.** While the link is verified the sync overwrites, and the
+api refuses changes to, the location's name, street, postcode, town and phone
+(`409 EXTERNALLY_OWNED`); `vat_number` and `coc_number` are filled only by the
+import. A change by the sync is audited as `location.external_updated` with the
+changed field names. Settings → Restaurant details and HQ → Locations show
+these fields read-only with a note.
+
+**Onboarding from a record (decision B4, third channel).** Guestit Admin →
+Organisations → *From restaurant system*: search, pick a record (records
+already linked are shown but cannot be picked), fill in the codes, time zone
+and owner's email, confirm the password. The server reads the record again,
+creates the organisation through the one onboarding service (with the
+external record duplicate signal) and stores the link `verified`, audited, in
+the same transaction.
+
+**Console.** Restaurant links shows per verified or unlinked link: the state
+(*synchronised*, *failing*, *not yet*, *no longer synchronised*), the last
+time every kind had succeeded, product and revenue counts, and per kind the
+last run, its result, rejected records and the failure code.
+
+**Configuration.** `EXTERNAL_DATA=on` switches synchronisation, search and
+onboarding on (default off — this is the `reservations.external_data`
+production switch); `EXTERNAL_DATA_PROVIDER=simulated` selects the simulated
+provider and is refused in production. A real provider, its address and its
+credential (from the secret store) are added once DR-02 is answered.
 
 ## What is unknown and must be verified (DR-02)
 

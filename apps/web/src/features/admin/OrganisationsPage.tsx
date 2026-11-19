@@ -13,6 +13,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { StepUpCancelled, useStepUp } from '../auth/StepUp';
 import { invalidFields, TextInput } from '../settings/controls';
+import { ExternalCreateForm } from './ExternalCreateForm';
 import { consoleRights, reasonOk, slugify } from './model';
 import { ADMIN_KEY, useAdminOrganisations } from './queries';
 
@@ -71,7 +72,7 @@ export function OrganisationsPage() {
   const me = useMe();
   const rights = consoleRights(me.data);
   const list = useAdminOrganisations(rights.read);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<false | 'manual' | 'external'>(false);
   if (!rights.read) return <EmptyState title={t('admin.orgs.noAccess')} />;
   if (list.isPending) return <LoadingState />;
   if (list.error || !list.data) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
@@ -85,14 +86,23 @@ export function OrganisationsPage() {
           <p className="sub">{t('admin.orgs.sub', { count: items.length })}</p>
         </div>
         {rights.create && !creating ? (
-          <button type="button" className="btn-primary" onClick={() => setCreating(true)}>
-            <Icon name="plus" />
-            {t('admin.orgs.new')}
-          </button>
+          <div className="admactions">
+            {rights.verify ? (
+              <button type="button" className="btn-secondary" onClick={() => setCreating('external')}>
+                <Icon name="search" />
+                {t('admin.external.open')}
+              </button>
+            ) : null}
+            <button type="button" className="btn-primary" onClick={() => setCreating('manual')}>
+              <Icon name="plus" />
+              {t('admin.orgs.new')}
+            </button>
+          </div>
         ) : null}
       </div>
       <div className="setstack">
-        {creating ? <CreateForm onDone={() => setCreating(false)} /> : null}
+        {creating === 'manual' ? <CreateForm onDone={() => setCreating(false)} /> : null}
+        {creating === 'external' ? <ExternalCreateForm onDone={() => setCreating(false)} /> : null}
         <TrialPanel organisations={items} convert={rights.convert} date={date} />
         <div className="edcard setcard admscroll">
           {items.length === 0 ? (

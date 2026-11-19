@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ExternalSyncStatus } from '../integrations/external-restaurant.ts';
 import { AdminTrial } from '../onboarding/trial.ts';
 import { CountryCode, CreateLocationRequest, Slug } from '../tenancy/location.ts';
 
@@ -173,10 +174,16 @@ export const ExternalLink = z.object({
   closedReason: z.string().nullable(),
   version: z.int(),
   createdAt: z.iso.datetime({ offset: true }),
+  /** Synchronisation status (block B34; EXTERNAL-RESTAURANT-DATA.md acceptance 4, 6). */
+  sync: ExternalSyncStatus,
 });
 export type ExternalLink = z.infer<typeof ExternalLink>;
 
-export const ExternalLinkList = z.object({ items: z.array(ExternalLink) });
+export const ExternalLinkList = z.object({
+  items: z.array(ExternalLink),
+  /** Whether synchronisation is switched on (EXTERNAL_DATA=on; DR-98 d). */
+  syncEnabled: z.boolean(),
+});
 export type ExternalLinkList = z.infer<typeof ExternalLinkList>;
 
 /** Who set the connection up: the restaurant itself, or a Guestit Admin (decision T9). */

@@ -891,7 +891,10 @@
       "depositHint": "Voor gezelschappen vanaf een bepaalde grootte.",
       "depositFrom": "Vanaf gezelschap",
       "depositPerGuest": "Aanbetaling per gast",
-      "neverCharged": "Guestit schrijft nooit zelf geld af."
+      "neverCharged": "Guestit schrijft nooit zelf geld af.",
+      "externallyOwned": "Naam, adres en telefoon komen uit het restaurantsysteem en kun je hier niet wijzigen.",
+      "vat": "Btw-nummer",
+      "coc": "KvK-nummer"
     },
     "widget": {
       "title": "Boekingswidget",
@@ -1936,7 +1939,6 @@
     "links": {
       "title": "Restaurantkoppelingen",
       "sub": "Koppel een vestiging aan het record in het restaurantdatasysteem, vergelijk beide en verifieer.",
-      "pending": "Er is nog geen verbinding met het restaurantdatasysteem: vul het record met de hand in. Alleen geverifieerde koppelingen worden gesynchroniseerd zodra de verbinding er is.",
       "noAccess": "Alleen een Guestit-beheerder verifieert restaurantkoppelingen.",
       "empty": "Nog geen koppelingen.",
       "new": "Koppeling voorstellen",
@@ -1981,6 +1983,41 @@
         "EXTERNAL_LINK_OPEN": "Deze vestiging heeft al een voorgestelde of geverifieerde koppeling.",
         "EXTERNAL_RECORD_LINKED": "Dit externe record is al geverifieerd voor een andere vestiging.",
         "EXTERNAL_LINK_STATE": "Deze koppeling is intussen gewijzigd. Laad de pagina opnieuw."
+      },
+      "syncOn": "Geverifieerde koppelingen worden elk uur gesynchroniseerd met het restaurantdatasysteem (een nieuwe koppeling meteen). Naam, adres, telefoon, btw- en KvK-nummer komen dan uit dat systeem en zijn in Guestit alleen-lezen.",
+      "syncOff": "Synchronisatie met het restaurantdatasysteem staat uit. Koppelingen kun je wel voorstellen en verifiëren; er wordt niets opgehaald tot de verbinding is goedgekeurd.",
+      "sync": {
+        "title": "Synchronisatie",
+        "lastSuccess": "Laatst volledig gelukt",
+        "counts": "{{products}} producten · {{revenue}} omzetregels",
+        "kind": "Gegevens",
+        "lastRun": "Laatste run",
+        "result": "Resultaat",
+        "state": {
+          "ok": "Gesynchroniseerd",
+          "failing": "Synchronisatie mislukt",
+          "never": "Nog niet gesynchroniseerd",
+          "not_synced": "Niet meer gesynchroniseerd"
+        },
+        "kinds": {
+          "reference": "Restaurantgegevens",
+          "products": "Producten",
+          "revenue": "Omzet"
+        },
+        "run": {
+          "running": "Bezig",
+          "succeeded": "Gelukt",
+          "failed": "Mislukt"
+        },
+        "failure": {
+          "provider_unavailable": "systeem niet bereikbaar",
+          "provider_error": "fout van het systeem",
+          "provider_not_configured": "verbinding niet ingesteld",
+          "record_not_found": "record bestaat niet meer",
+          "other": "onbekende fout"
+        },
+        "rejected_one": "{{count}} record afgewezen",
+        "rejected_other": "{{count}} records afgewezen"
       }
     },
     "pos": {
@@ -2033,6 +2070,32 @@
         "active": "Klant",
         "deletion_scheduled": "Verwijdering gepland",
         "deleted": "Verwijderd"
+      }
+    },
+    "external": {
+      "open": "Uit restaurantsysteem",
+      "title": "Nieuwe organisatie uit het restaurantsysteem",
+      "meta": "Zoek het restaurant op, controleer de gegevens en vul alleen in wat Guestit beheert. De koppeling is meteen geverifieerd.",
+      "searchTitle": "Restaurant zoeken",
+      "search": "Naam, plaats of nummer",
+      "searchAction": "Zoeken",
+      "results": "Gevonden restaurants",
+      "none": "Geen restaurant gevonden.",
+      "linked": "Al gekoppeld",
+      "fromRecord": "Uit het restaurantsysteem",
+      "fromRecordSub": "Deze gegevens worden opnieuw opgehaald bij het aanmaken en blijven daarna alleen-lezen in Guestit.",
+      "phone": "Telefoon",
+      "vat": "Btw-nummer",
+      "coc": "KvK-nummer",
+      "guestitTitle": "Wat Guestit beheert",
+      "locationEmail": "E-mailadres van de vestiging",
+      "create": "Organisatie aanmaken",
+      "createdDone": "{{name}} is aangemaakt en gekoppeld. De uitnodiging is verstuurd naar {{email}}.",
+      "errors": {
+        "ORGANISATION_SLUG_TAKEN": "Deze organisatiecode is al in gebruik.",
+        "PUBLIC_SLUG_TAKEN": "Dit webadres is al in gebruik.",
+        "EXTERNAL_RECORD_LINKED": "Dit record is al aan een andere vestiging gekoppeld.",
+        "EXTERNAL_DATA_UNAVAILABLE": "Het restaurantsysteem is nu niet beschikbaar."
       }
     }
   },

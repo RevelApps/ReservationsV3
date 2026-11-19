@@ -69,3 +69,102 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Block B34: synchronisation status and onboarding from the restaurant system. */
+.admactions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admsync {
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-top: 12px;
+}
+.admsynchead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.admsynchead h3 {
+  margin: 0;
+}
+.admsynctable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+.admsynctable th,
+.admsynctable td {
+  text-align: left;
+  padding: 6px 8px 6px 0;
+  border-top: 1px solid var(--hairline);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.admsynctable th {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.admsearch {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.admsearch .field {
+  flex: 1;
+  margin: 0;
+}
+.admrecords {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.admrecord {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.admrecord.on {
+  border-color: var(--color-brand-primary);
+  background: var(--selected);
+  box-shadow: 0 0 0 1px var(--color-brand-primary);
+}
+.admrecord:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.admrecord .pill {
+  justify-self: start;
+}
+.admrecorddl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.admrecorddl dt {
+  color: var(--ink-3);
+}
+.admrecorddl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .admsearch {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -296,6 +296,9 @@ export async function startEnvironment(): Promise<void> {
       // Block B30: attachments against the doubles; a random link secret per run.
       ...STORAGE_ENV,
       ATTACHMENT_LINK_SECRET: randomBytes(32).toString('base64url'),
+      // Block B34: the restaurant data system, simulated (never in production; register DR-02, DR-98 d).
+      EXTERNAL_DATA: 'on',
+      EXTERNAL_DATA_PROVIDER: 'simulated',
     },
   });
   api.unref();
@@ -367,6 +370,9 @@ export function startWorker(environment: Environment): number {
       // Block B30: the scan job reads the quarantined file and asks the scanner double.
       ...STORAGE_ENV,
       MALWARE_SCANNER_URL: `tcp://127.0.0.1:${SCANNER_PORT}`,
+      // Block B34: the restaurant data system, simulated (never in production; register DR-02, DR-98 d).
+      EXTERNAL_DATA: 'on',
+      EXTERNAL_DATA_PROVIDER: 'simulated',
     },
   });
   worker.unref();

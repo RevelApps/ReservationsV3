@@ -7,7 +7,7 @@ import {
   DUPLICATE_SIGNAL_SOURCES,
   type DuplicateSignalSource,
   NameAndTownSource,
-  PendingExternalRecordSource,
+  ExternalRecordSource,
   OwnerEmailSource,
 } from './duplicate-detection';
 import { OnboardingService } from './onboarding.service';
@@ -26,10 +26,10 @@ import { RegistrationService } from './registration.service';
   providers: [
     NameAndTownSource,
     OwnerEmailSource,
-    PendingExternalRecordSource,
+    ExternalRecordSource,
     {
       provide: DUPLICATE_SIGNAL_SOURCES,
-      inject: [NameAndTownSource, OwnerEmailSource, PendingExternalRecordSource],
+      inject: [NameAndTownSource, OwnerEmailSource, ExternalRecordSource],
       useFactory: (...sources: DuplicateSignalSource[]) => sources,
     },
     OnboardingService,

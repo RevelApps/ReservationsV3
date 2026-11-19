@@ -17,6 +17,8 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
+export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
+
 export type Json = JsonValue;
 
 export type JsonArray = JsonValue[];
@@ -229,6 +231,22 @@ export interface EmailOutbox {
   user_id: string | null;
 }
 
+export interface ExternalProduct {
+  active: boolean;
+  created_at: Generated<Timestamp>;
+  external_id: string;
+  group_external_id: string | null;
+  group_name: string | null;
+  id: Generated<string>;
+  link_id: string;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  price_cents: number | null;
+  synced_at: Timestamp;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface ExternalRestaurantLink {
   closed_at: Timestamp | null;
   closed_by: string | null;
@@ -250,6 +268,26 @@ export interface ExternalRestaurantLink {
   verified_at: Timestamp | null;
   verified_by: string | null;
   version: Generated<number>;
+}
+
+export interface ExternalSyncRun {
+  attempts: Generated<number>;
+  checkpoint: string | null;
+  created_at: Generated<Timestamp>;
+  failure: string | null;
+  finished_at: Timestamp | null;
+  id: Generated<string>;
+  issues: Generated<Json>;
+  kind: string;
+  link_id: string;
+  location_id: string;
+  organisation_id: string;
+  records_changed: Generated<number>;
+  records_rejected: Generated<number>;
+  records_seen: Generated<number>;
+  started_at: Timestamp;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
 }
 
 export interface FloorTable {
@@ -382,6 +420,10 @@ export interface IdempotencyRecord {
 export interface Location {
   address_line: string | null;
   archived_at: Timestamp | null;
+  /**
+   * Chamber of Commerce number from the third-party restaurant system (block B34; DR-98 b); read-only in Guestit.
+   */
+  coc_number: string | null;
   country: string;
   created_at: Generated<Timestamp>;
   email: string | null;
@@ -407,6 +449,10 @@ export interface Location {
   timezone: string;
   town: string;
   updated_at: Generated<Timestamp>;
+  /**
+   * VAT number from the third-party restaurant system (block B34; DR-98 b); read-only in Guestit.
+   */
+  vat_number: string | null;
   version: Generated<number>;
 }
 
@@ -1006,6 +1052,22 @@ export interface ReservationType {
   version: Generated<number>;
 }
 
+export interface RevenueRecord {
+  amount_cents: Int8;
+  business_date: Timestamp;
+  closed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  currency: string;
+  external_id: string;
+  id: Generated<string>;
+  link_id: string;
+  location_id: string;
+  organisation_id: string;
+  synced_at: Timestamp;
+  table_ref: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface Role {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -1335,7 +1397,9 @@ export interface DB {
   combination_table: CombinationTable;
   consent_event: ConsentEvent;
   email_outbox: EmailOutbox;
+  external_product: ExternalProduct;
   external_restaurant_link: ExternalRestaurantLink;
+  external_sync_run: ExternalSyncRun;
   floor_table: FloorTable;
   google_integration: GoogleIntegration;
   guest: Guest;
@@ -1374,6 +1438,7 @@ export interface DB {
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
   reservation_type: ReservationType;
+  revenue_record: RevenueRecord;
   role: Role;
   role_permission: RolePermission;
   service: Service;

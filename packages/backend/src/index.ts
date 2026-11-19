@@ -21,6 +21,7 @@ export * from './services/auto-checkout.ts';
 export * from './capacity/hold-expiry.ts';
 export * from './idempotency/purge.ts';
 export * from './trials/lifecycle.ts';
+export * from './integrations/external-restaurant/index.ts';
 export * from './reservations/check-out-due.ts';
 export * from './decisions/outcome.ts';
 export * from './time/time.ts';

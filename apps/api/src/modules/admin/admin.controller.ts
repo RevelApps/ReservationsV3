@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Query } from '@nestjs/common';
 import {
   type AdminLocationList,
   type AdminOrganisationList,
@@ -12,6 +12,9 @@ import {
   VerifyExternalLinkRequest,
   CreateAdminOrganisationRequest,
   type CreatedAdminOrganisation,
+  CreateOrganisationFromExternalRequest,
+  ExternalRecordSearchQuery,
+  type ExternalRecordList,
   OpenSupportAccessRequest,
   type SupportAccess,
   type SupportAccessList,
@@ -112,7 +115,27 @@ export class AdminController {
   @Get('external-links')
   @RequirePermission('external_link.verify', { platform: true })
   async externalLinks(): Promise<ExternalLinkList> {
-    return { items: await this.admin.externalLinks() };
+    return { items: await this.admin.externalLinks(), syncEnabled: this.admin.externalSyncEnabled };
+  }
+
+  // Block B34: the external restaurant data adapter (EXT-001..003; decision B4; DR-98).
+
+  @Get('external-records')
+  @RequirePermission('external_link.verify', { platform: true })
+  async externalRecords(@Query() query: Record<string, unknown>): Promise<ExternalRecordList> {
+    const parsed = ExternalRecordSearchQuery.safeParse(query);
+    if (!parsed.success) throw ApiError.validation([{ field: 'q', code: 'invalid' }]);
+    return { items: await this.admin.searchExternalRecords(parsed.data.q) };
+  }
+
+  @Post('organisations/from-external')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission('organisation.create', { platform: true, stepUp: true })
+  createFromExternal(
+    @Auth() auth: AuthContext,
+    @Body(new ZodBody(CreateOrganisationFromExternalRequest)) body: CreateOrganisationFromExternalRequest,
+  ): Promise<CreatedAdminOrganisation> {
+    return this.admin.createOrganisationFromExternal(auth.userId, body);
   }
 
   @Post('external-links')

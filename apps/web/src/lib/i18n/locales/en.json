@@ -891,7 +891,10 @@
       "depositHint": "For parties from a certain size.",
       "depositFrom": "From party size",
       "depositPerGuest": "Deposit per guest",
-      "neverCharged": "Guestit never charges money itself."
+      "neverCharged": "Guestit never charges money itself.",
+      "externallyOwned": "Name, address and phone come from the restaurant system and cannot be changed here.",
+      "vat": "VAT number",
+      "coc": "Chamber of Commerce number"
     },
     "widget": {
       "title": "Booking widget",
@@ -1936,7 +1939,6 @@
     "links": {
       "title": "Restaurant links",
       "sub": "Link a location to its record in the restaurant data system, compare both and verify.",
-      "pending": "There is no connection to the restaurant data system yet: enter the record by hand. Only verified links will be synchronised once the connection exists.",
       "noAccess": "Only a Guestit Admin verifies restaurant links.",
       "empty": "No links yet.",
       "new": "Propose a link",
@@ -1981,6 +1983,41 @@
         "EXTERNAL_LINK_OPEN": "This location already has a proposed or verified link.",
         "EXTERNAL_RECORD_LINKED": "This external record is already verified for another location.",
         "EXTERNAL_LINK_STATE": "This link has changed in the meantime. Reload the page."
+      },
+      "syncOn": "Verified links are synchronised with the restaurant data system every hour (a new link at once). Name, address, phone, VAT and Chamber of Commerce numbers then come from that system and are read-only in Guestit.",
+      "syncOff": "Synchronisation with the restaurant data system is switched off. You can still propose and verify links; nothing is fetched until the connection is approved.",
+      "sync": {
+        "title": "Synchronisation",
+        "lastSuccess": "Last fully successful",
+        "counts": "{{products}} products · {{revenue}} revenue lines",
+        "kind": "Data",
+        "lastRun": "Last run",
+        "result": "Result",
+        "state": {
+          "ok": "Synchronised",
+          "failing": "Synchronisation failing",
+          "never": "Not synchronised yet",
+          "not_synced": "No longer synchronised"
+        },
+        "kinds": {
+          "reference": "Restaurant details",
+          "products": "Products",
+          "revenue": "Revenue"
+        },
+        "run": {
+          "running": "Running",
+          "succeeded": "Succeeded",
+          "failed": "Failed"
+        },
+        "failure": {
+          "provider_unavailable": "system unreachable",
+          "provider_error": "error from the system",
+          "provider_not_configured": "connection not set up",
+          "record_not_found": "record no longer exists",
+          "other": "unknown error"
+        },
+        "rejected_one": "{{count}} record rejected",
+        "rejected_other": "{{count}} records rejected"
       }
     },
     "pos": {
@@ -2033,6 +2070,32 @@
         "active": "Customer",
         "deletion_scheduled": "Deletion scheduled",
         "deleted": "Deleted"
+      }
+    },
+    "external": {
+      "open": "From restaurant system",
+      "title": "New organisation from the restaurant system",
+      "meta": "Look up the restaurant, check its details and fill in only what Guestit manages. The link is verified at once.",
+      "searchTitle": "Find a restaurant",
+      "search": "Name, town or number",
+      "searchAction": "Search",
+      "results": "Restaurants found",
+      "none": "No restaurant found.",
+      "linked": "Already linked",
+      "fromRecord": "From the restaurant system",
+      "fromRecordSub": "These details are fetched again when creating and stay read-only in Guestit afterwards.",
+      "phone": "Phone",
+      "vat": "VAT number",
+      "coc": "Chamber of Commerce number",
+      "guestitTitle": "What Guestit manages",
+      "locationEmail": "Location email address",
+      "create": "Create organisation",
+      "createdDone": "{{name}} has been created and linked. The invitation was sent to {{email}}.",
+      "errors": {
+        "ORGANISATION_SLUG_TAKEN": "This organisation code is already in use.",
+        "PUBLIC_SLUG_TAKEN": "This web address is already in use.",
+        "EXTERNAL_RECORD_LINKED": "This record is already linked to another location.",
+        "EXTERNAL_DATA_UNAVAILABLE": "The restaurant system is not available right now."
       }
     }
   },

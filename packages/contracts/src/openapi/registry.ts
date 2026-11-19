@@ -14,6 +14,14 @@ import {
 } from '../onboarding/registration.ts';
 import { AdminTrial, ConvertTrialRequest, MeTrial } from '../onboarding/trial.ts';
 import {
+  CreateOrganisationFromExternalRequest,
+  ExternalRecord,
+  ExternalRecordIssue,
+  ExternalRecordList,
+  ExternalSyncKindStatus,
+  ExternalSyncStatus,
+} from '../integrations/external-restaurant.ts';
+import {
   BookingExperience,
   BookingExperienceList,
   CreateBookingExperienceRequest,
@@ -3504,6 +3512,12 @@ function registerAdmin(registry: OpenAPIRegistry): void {
     CloseExternalLinkRequest,
     ExternalLink,
     ExternalLinkList,
+    ExternalSyncKindStatus,
+    ExternalSyncStatus,
+    ExternalRecordIssue,
+    ExternalRecord,
+    ExternalRecordList,
+    CreateOrganisationFromExternalRequest,
     CreatePosConnectionRequest,
     PosConnection,
     PosConnectionList,
@@ -3716,6 +3730,41 @@ function registerAdmin(registry: OpenAPIRegistry): void {
       },
     );
   }
+  // Block B34: the external restaurant data adapter (EXT-001..003, ADM-002; DR-02, DR-98).
+  path(
+    'get',
+    '/admin/external-records',
+    'searchExternalRecords',
+    'Search the third-party restaurant system (simulated until DR-02) by name, town or id; each record says the location it is verified for (external_link.verify). 503 EXTERNAL_DATA_UNAVAILABLE while synchronisation is off or the provider is unreachable.',
+    [
+      ...(params() as unknown as object[]),
+      { name: 'q', in: 'query', required: true, schema: { type: 'string', minLength: 2, maxLength: 100 } },
+    ] as never,
+    null,
+    {
+      200: withRequestId('The records', 'ExternalRecordList'),
+      ...read,
+      422: err('VALIDATION_FAILED'),
+      503: err('EXTERNAL_DATA_UNAVAILABLE'),
+    },
+  );
+  path(
+    'post',
+    '/admin/organisations/from-external',
+    'createOrganisationFromExternal',
+    'Create an organisation and its first location from an external record through the one onboarding service and its duplicate check; the record is read again from the provider, and the link is created verified in the same transaction (organisation.create, step-up; decision B4; DR-98 c). Audited organisation.created and externallink.verified.',
+    change(),
+    'CreateOrganisationFromExternalRequest',
+    {
+      201: withRequestId('Created', 'CreatedAdminOrganisation'),
+      ...write,
+      409: err(
+        'ORGANISATION_POSSIBLE_DUPLICATE (with duplicates), EXTERNAL_RECORD_LINKED, slug taken, IDEMPOTENCY_MISMATCH',
+      ),
+      422: err('VALIDATION_FAILED (externalRestaurantId not_found or invalid: the provider record fails validation)'),
+      503: err('EXTERNAL_DATA_UNAVAILABLE'),
+    },
+  );
   path(
     'get',
     '/admin/pos-connections',

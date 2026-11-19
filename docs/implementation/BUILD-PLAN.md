@@ -1943,6 +1943,22 @@ simulated API; plus:
 
 **Definition of Done.** The common Definition of Done.
 
+*Block B34 as built (register DR-98 with its interpretations):* the adapter is
+in `packages/backend/src/integrations/external-restaurant/` (port, simulated
+provider, sync), because the worker cannot import the api; the normalised
+models are in `packages/contracts/src/integrations/external-restaurant.ts`;
+the api module is at the planned path, and the two jobs
+(`external.sync-sweep`, `external.sync-link`) are wired in
+`apps/worker/src/jobs/job-runner.ts`. Migration
+`20261206090000_external_restaurant_data` adds `external_sync_run`,
+`external_product`, `revenue_record` and the location's `vat_number` and
+`coc_number`. New console routes: `GET /admin/external-records` and
+`POST /admin/organisations/from-external`; the links list carries the sync
+status. Screens: `apps/web/src/features/admin/ExternalCreateForm.tsx`, the sync
+panel on Restaurant links, read-only owned fields in Settings → Restaurant
+details and HQ → Locations. Products and revenue are stored only (DR-98 a).
+No real provider yet: `EXTERNAL_DATA` stays off in production until DR-02.
+
 ## B35 — POS walk-in import (FEAT-008, V1 scope)
 
 **Phase.** 5 · **Risk.** normal · **New** in version 2.0.
