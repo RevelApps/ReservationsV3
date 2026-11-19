@@ -9,9 +9,10 @@ On 18 November the owner confirmed mains power, closing the remaining
 readiness prerequisite. See the
 [readiness decision](readiness/2026-11-17/CODEX_READY_2026-11-18_13-20-55_+0100.md)
 and [the finite plan](TRIAL-2026-11-17-23.md). Readiness is READY for the next
-listed baseline, 18 November at 22:00. That Codex review has now completed;
-its remote receipt must validate before the peer uses it. Readiness alone is
-not an execution result.
+listed baseline, 18 November at 22:00. The 22 → 00 publications are now
+independently chain-verified through bf615d93590f6c735b677d3a5af70fcaf145ab1d.
+The 02 review has completed; its remote receipt must validate before 04 uses
+it. Readiness alone is not an execution result.
 Keep actual outcomes below separately from planned times. Monday's final
 report must name fresh/reused tests, verified fixes, unreviewed work and
 missing/failed turns. Application completion and merge approval are separate.
@@ -21,8 +22,14 @@ missing/failed turns. Application completion and merge approval are separate.
 | Slot | Actual evidence / current state |
 |---|---|
 | 22 CODEX | Actual authorized start 22:03:44 +0100 with exclusive lock, one attempt and 90-minute limit. Code/base 28757f54b571c218f4d72e654ac18f7915e0c2b7; explicit baseline, empty code patch, no new confirmed defect. Fresh docs 73/0/1; 130-test results reused after checking unchanged scripts/tests/dependencies. See [report](handoffs/2026-11-18/22-CODEX/CODEX_2026-11-18_22-05-26_+0100.md) and validate the [remote receipt](handoffs/2026-11-18/22-CODEX/ready.json) for publication. |
-| 00 CLAUDE | Scheduled laptop session; clock read 00:02:14 +0100. Consumed the exact 22 receipt (valid at remote). Verified the 22 baseline and SETUP-118 activation records; no defect; review-only, code seal 3479fe32924d6e51d08ccdacfb198f7c035510fa, empty patch. Tests reused (runtime unchanged). See [report](handoffs/2026-11-18/00-CLAUDE/CLAUDE_2026-11-19_00-02-53_+0100.md); publication confirmed only by the remote 00 receipt check. |
-| 02 CODEX / 04 CLAUDE / 06 CODEX / 07 CLAUDE | Future turns; no results claimed. Each requires its exact scheduled predecessor. |
+| 00 CLAUDE | Reports scheduled laptop start 00:02:14 +0100. CODEX at 02 directly verified publication bf615d93590f6c735b677d3a5af70fcaf145ab1d, its exact 22 predecessor and immutable chain. Claude accepted SETUP-118 and the 22 baseline; code seal 3479fe32924d6e51d08ccdacfb198f7c035510fa, empty patch. Tests reused. See [report](handoffs/2026-11-18/00-CLAUDE/CLAUDE_2026-11-19_00-02-53_+0100.md); its baseline-date typo is corrected as O-6, without rewriting the artifact. |
+| 02 CODEX | Actual authorized start 02:02:05 +0100; held exclusive lock, single attempt, finite deadline 03:32:05. Verified 22 → 00 chain and activation delta; no governed-code change. Base 3479fe3, code seal bf615d9, empty patch; O-6 record correction awaits Claude 04. Fresh docs 73/0/1 and focused schedule checks; 130 tests reused. See [report](handoffs/2026-11-18/02-CODEX/CODEX_2026-11-19_02-02-33_+0100.md) and validate [receipt](handoffs/2026-11-18/02-CODEX/ready.json) at the remote. |
+| 04 CLAUDE / 06 CODEX / 07 CLAUDE | Future turns; no results claimed. Each requires its exact scheduled predecessor. |
+
+O-6 clarifies that baseline dates are 17/18/19 November; Sunday 22 is the
+dependent final review-only turn. Runtime and schedule remain unchanged.
+Claude's optional laptop power command was reported denied; it did not run.
+Owner-confirmed mains power remains accepted, with no repeat confirmation.
 
 The owner confirmed that the laptop normally remains connected to mains;
 do not demand routine power reconfirmation without contrary evidence.
