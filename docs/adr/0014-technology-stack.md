@@ -1,6 +1,6 @@
 # 0014 — Technology stack
 
-- **Status:** Accepted · **Date:** 2026-11-11 · **Owner:** Product Owner + Architecture
+- **Status:** Accepted, amended by 0019 (jobs processed by the api process) · **Date:** 2026-11-11 · **Owner:** Product Owner + Architecture
 - **Affects:** all blocks
 
 ## Context

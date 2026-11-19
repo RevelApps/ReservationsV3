@@ -2304,6 +2304,14 @@ accepted as residual risk by the product owner; in particular DR-07 (vendors,
 recovery targets), DR-08, DR-09 and DR-25 (external security test, physical
 devices).
 
+**Carried in from human review #4** (`../../reviews/REVIEW-4.md`; register
+DR-105): (1) block B20's recommendations for one service of 150 reservations
+under 500 ms, measured locally and on staging (measured 770 ms at review #4) —
+a launch condition; (2) the reservations header at 1024 px wraps its pills
+(DR-104); (3) `.env.example` lists `EXTERNAL_DATA`, `POS_WALKINS`,
+`MESSAGING_PROVIDER`, `CAPTCHA_PROVIDER` and `API_JOBS` with their safe
+defaults.
+
 **Modules and files.** Hardening across the system; `docs/operations/runbooks/`
 (deploy, rollback, database restore, file restore, incident response, provider
 outage, secret rotation, onboarding a Guestit Admin, trial deletion run);
