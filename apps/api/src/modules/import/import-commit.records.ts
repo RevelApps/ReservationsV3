@@ -1,0 +1,117 @@
+import type { ImportProgress, ImportReconciliation, ImportRollback } from '@guestit/contracts';
+import type { Transaction } from 'kysely';
+import type { DB } from '../../database/db.generated';
+
+/**
+ * Reading the commit of an import job (block B25; AIMIG-010..013,
+ * IMPORT-006..009): its progress, its reconciliation and its rollback, from
+ * the job, its records and its provenance. Shared by the import screen's
+ * job detail and the report.
+ */
+
+/** The statuses from the commit on: the mapping, the dry run and its decisions are fixed. */
+export const COMMIT_STATES = new Set([
+  'committing',
+  'committed',
+  'interrupted',
+  'rolling_back',
+  'rolled_back',
+  'rollback_incomplete',
+]);
+
+/** The job columns these readers need. */
+export interface CommitColumns {
+  id: string;
+  commit_run: number | null;
+  committed_by: string | null;
+  commit_started_at: Date | null;
+  commit_finished_at: Date | null;
+  stop_reason: string | null;
+  reconciliation_json: unknown;
+  rolled_back_by: string | null;
+  rollback_reason: string | null;
+  rollback_started_at: Date | null;
+  rollback_finished_at: Date | null;
+  status: string;
+}
+
+export async function commitParts(
+  trx: Transaction<DB>,
+  row: CommitColumns,
+): Promise<{
+  commit: ImportProgress | null;
+  reconciliation: ImportReconciliation | null;
+  rollback: ImportRollback | null;
+}> {
+  if (row.commit_run === null || !row.commit_started_at) return { commit: null, reconciliation: null, rollback: null };
+  return {
+    commit: await progressOf(trx, row),
+    reconciliation: (row.reconciliation_json as ImportReconciliation | null) ?? null,
+    rollback: await rollbackOf(trx, row),
+  };
+}
+
+export async function progressOf(trx: Transaction<DB>, row: CommitColumns): Promise<ImportProgress> {
+  const results = await trx
+    .selectFrom('import_record')
+    .select(['result', (eb) => eb.fn.countAll<string>().as('n')])
+    .where('import_job_id', '=', row.id)
+    .where('run', '=', row.commit_run!)
+    .groupBy('result')
+    .execute();
+  const count = (keys: (string | null)[]) =>
+    results.filter((r) => keys.includes(r.result)).reduce((sum, r) => sum + Number(r.n), 0);
+  const made = await provenanceCounts(trx, row.id);
+  const stopped = row.status === 'interrupted' || row.status === 'committing';
+  return {
+    run: row.commit_run!,
+    total: count([null, 'created', 'updated', 'skipped', 'duplicate', 'error']),
+    done: count(['created', 'updated', 'skipped', 'duplicate', 'error']),
+    guests: { created: made('guest', 'created'), updated: made('guest', 'updated'), merged: made('guest', 'merged') },
+    reservations: { created: made('reservation', 'created') },
+    skipped: count(['skipped', 'duplicate']),
+    failed: count(['error']),
+    committedBy: row.committed_by,
+    startedAt: row.commit_started_at!.toISOString(),
+    finishedAt: row.commit_finished_at?.toISOString() ?? null,
+    stopReason: stopped ? row.stop_reason : null,
+  };
+}
+
+/** What the import wrote, per entity and action, counted from its provenance (rolled back or not). */
+export async function provenanceCounts(
+  trx: Transaction<DB>,
+  jobId: string,
+  options: { live?: boolean } = {},
+): Promise<(entity: string, action: string) => number> {
+  let query = trx
+    .selectFrom('provenance')
+    .select(['entity_type', 'action', (eb) => eb.fn.countAll<string>().as('n')])
+    .where('import_job_id', '=', jobId);
+  if (options.live) query = query.where('rolled_back_at', 'is', null);
+  const rows = await query.groupBy(['entity_type', 'action']).execute();
+  return (entity, action) => Number(rows.find((r) => r.entity_type === entity && r.action === action)?.n ?? 0);
+}
+
+async function rollbackOf(trx: Transaction<DB>, row: CommitColumns): Promise<ImportRollback | null> {
+  if (!row.rollback_started_at || row.rollback_reason === null) return null;
+  const results = await trx
+    .selectFrom('provenance')
+    .select(['rollback_result', (eb) => eb.fn.countAll<string>().as('n')])
+    .where('import_job_id', '=', row.id)
+    .where('rollback_result', 'is not', null)
+    .groupBy('rollback_result')
+    .execute();
+  const count = (key: string) => Number(results.find((r) => r.rollback_result === key)?.n ?? 0);
+  return {
+    reason: row.rollback_reason,
+    rolledBackBy: row.rolled_back_by,
+    startedAt: row.rollback_started_at.toISOString(),
+    finishedAt: row.rollback_finished_at?.toISOString() ?? null,
+    reverted: count('reverted'),
+    skipped: count('skipped'),
+    unchanged: count('unchanged'),
+    failed: count('error'),
+    stopReason: row.status === 'rollback_incomplete' ? row.stop_reason : null,
+  };
+}

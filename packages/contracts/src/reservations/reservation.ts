@@ -29,7 +29,10 @@ export const BookingStatus = z.enum(['confirmed', 'request', 'cancelled', 'no_sh
 export type BookingStatus = z.infer<typeof BookingStatus>;
 export const VisitStatus = z.enum(['expected', 'arrived', 'seated', 'done']);
 export type VisitStatus = z.infer<typeof VisitStatus>;
-export const ReservationSource = z.enum(['widget', 'google', 'thefork', 'phone', 'walkin', 'manual']);
+export const ReservationSource = z.enum(['widget', 'google', 'thefork', 'phone', 'walkin', 'manual', 'import']);
+export type ReservationSource = z.infer<typeof ReservationSource>;
+/** The sources a client may name; `import` is set only by an import commit (block B25; DR-103). */
+export const BookableSource = ReservationSource.exclude(['import']);
 export const ReservationLanguage = z.enum(['nl', 'en']);
 
 /** A table or combination (with a table), or a zone without a table (CAP-008). */
@@ -88,7 +91,7 @@ export const CreateReservationRequest = z.strictObject({
   preferredAttributes: z.array(TableAttribute).max(3).optional(),
   holdId: z.uuid().nullable().optional(),
   channel: z.enum(['online', 'counter']),
-  source: ReservationSource.optional(),
+  source: BookableSource.optional(),
   sourceDetail: SourceDetail.optional(),
   /** `request`: a booking request staff confirm later (RES-014). */
   bookingStatus: z.enum(['confirmed', 'request']).optional(),

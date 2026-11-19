@@ -21,7 +21,7 @@ import { mapDatabaseError } from '../../common/database-errors';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import type { DB } from '../../database/db.generated';
-import { AuditWriter } from '../audit/audit-writer';
+import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
 import { GuestMatcher } from './guest-matcher';
@@ -48,6 +48,20 @@ interface GuestColumns {
 }
 
 const EDITABLE: (keyof GuestColumns)[] = ['name', 'email', 'phone', 'language', 'tags', 'notes', 'blocked'];
+
+/** The fields an import may fill on an existing profile, and so revert (block B25). */
+const IMPORT_FILLABLE = new Set(['email', 'phone', 'language', 'notes', 'tags']);
+
+/** A guest as an import row gives it (block B25). */
+export interface ImportedGuestFields {
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  language: 'nl' | 'en' | null;
+  tags: string[];
+  notes: string | null;
+  blocked: boolean;
+}
 
 /**
  * Guests of one organisation (block B08; GUEST-001..004, HQ-005). Every method
@@ -77,7 +91,9 @@ export class GuestService extends ScopedRepository {
         .selectAll()
         .where(this.organisationFilter('guest', scope))
         .where('merged_into_id', 'is', null)
-        .where('anonymised_at', 'is', null);
+        .where('anonymised_at', 'is', null)
+        // Block B25 (DR-103 d): an archived profile is hidden from search and lists.
+        .where('archived_at', 'is', null);
       if (query.q) {
         const text = likeEscape(query.q.trim().toLowerCase().replace(/\s+/g, ' '));
         // Digits search the phone only when the query looks like a phone number.
@@ -186,6 +202,210 @@ export class GuestService extends ScopedRepository {
       );
       return this.present(trx, row, ctx);
     });
+  }
+
+  // ---- import (block B25; ADR 0006; register DR-103) ----
+
+  /**
+   * A new profile of an import commit, in the commit's transaction: the
+   * same normalisation, unique keys and audit as `create` (field names only).
+   */
+  async createImported(
+    trx: Transaction<DB>,
+    organisationId: string,
+    fields: ImportedGuestFields,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<{ id: string; version: number }> {
+    const columns = await this.columns(trx, organisationId, { ...fields, name: fields.name ?? '' });
+    const now = this.clock.now();
+    let row: { id: string; version: number };
+    try {
+      row = await trx
+        .insertInto('guest')
+        .values({ organisation_id: organisationId, ...columns, name: fields.name, last_activity_at: now })
+        .returning(['id', 'version'])
+        .executeTakeFirstOrThrow();
+    } catch (error) {
+      mapDatabaseError(error);
+    }
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId,
+        ...actor,
+        action: 'guest.created',
+        entityType: 'guest',
+        entityId: row.id,
+        after: { fields: filled({ ...columns, name: fields.name ?? '' }), origin: 'import', importJobId },
+      },
+      now,
+    );
+    return row;
+  }
+
+  /**
+   * Fills the empty fields of an existing profile from an import row (never
+   * overwrites; AIMIG-008): only what is still empty now, tags added, an
+   * allergy or dietary line appended to the notes. Returns the values before
+   * and after of exactly the fields it changed, or null when nothing was empty
+   * any more; a profile no longer live is refused (GUEST_NOT_LIVE).
+   */
+  async fillImported(
+    trx: Transaction<DB>,
+    organisationId: string,
+    id: string,
+    fields: ImportedGuestFields & { dietaryLine: string | null },
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<{ before: Record<string, unknown>; after: Record<string, unknown>; version: number } | null> {
+    const current = await findGuest(trx, organisationId, id, { forUpdate: true });
+    if (!current) throw ApiError.notFound();
+    requireLive(current);
+    const wanted = await this.columns(trx, organisationId, { ...fields, name: fields.name ?? '' });
+    const set: Partial<Record<'email' | 'phone' | 'language' | 'notes' | 'tags', unknown>> = {};
+    if (wanted.email && !current.email) set.email = wanted.email;
+    if (wanted.phone && !current.phone) set.phone = wanted.phone;
+    if (wanted.language && !current.language) set.language = wanted.language;
+    let notes = current.notes;
+    if (wanted.notes && !notes) notes = wanted.notes;
+    if (fields.dietaryLine && !(notes ?? '').includes(fields.dietaryLine)) {
+      notes = notes ? `${notes}\n${fields.dietaryLine}` : fields.dietaryLine;
+    }
+    if (notes !== current.notes) set.notes = notes;
+    const tags = [...new Set([...current.tags, ...wanted.tags])];
+    if (tags.length !== current.tags.length) set.tags = tags;
+    const keys = Object.keys(set) as (keyof typeof set)[];
+    if (keys.length === 0) return null;
+    let row: GuestRecord;
+    try {
+      row = await trx
+        .updateTable('guest')
+        .set((eb) => ({ ...(set as Record<string, never>), version: eb('version', '+', 1) }))
+        .where('organisation_id', '=', organisationId)
+        .where('id', '=', id)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+    } catch (error) {
+      mapDatabaseError(error);
+    }
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId,
+        ...actor,
+        action: 'guest.updated',
+        entityType: 'guest',
+        entityId: id,
+        after: { fields: keys, origin: 'import', importJobId },
+      },
+      this.clock.now(),
+    );
+    const before = Object.fromEntries(keys.map((key) => [key, current[key]]));
+    return { before, after: set, version: row.version };
+  }
+
+  /**
+   * The rollback of fields an import filled (ADR 0006): only while the
+   * profile is exactly as the import left it (`version`); otherwise skipped.
+   */
+  async revertImportedFill(
+    trx: Transaction<DB>,
+    organisationId: string,
+    id: string,
+    version: number,
+    before: Record<string, unknown>,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<'reverted' | 'skipped'> {
+    const current = await findGuest(trx, organisationId, id, { forUpdate: true });
+    if (!current || current.version !== version || statusOf(current) !== 'live') return 'skipped';
+    const keys = Object.keys(before).filter((key) => IMPORT_FILLABLE.has(key));
+    await trx
+      .updateTable('guest')
+      .set((eb) => ({
+        ...(Object.fromEntries(keys.map((key) => [key, before[key]])) as Record<string, never>),
+        version: eb('version', '+', 1),
+      }))
+      .where('organisation_id', '=', organisationId)
+      .where('id', '=', id)
+      .execute();
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId,
+        ...actor,
+        action: 'guest.updated',
+        entityType: 'guest',
+        entityId: id,
+        after: { fields: keys, origin: 'import_rollback', importJobId },
+      },
+      this.clock.now(),
+    );
+    return 'reverted';
+  }
+
+  /**
+   * The rollback of a profile an import created (ADR 0006; DR-103 d): it is
+   * archived — hidden from search, lists and matching, still readable from
+   * its own reservations — only while it is as the import left it and no
+   * reservation other than this import's cancelled ones points at it; otherwise skipped.
+   */
+  async archiveImported(
+    trx: Transaction<DB>,
+    organisationId: string,
+    id: string,
+    version: number,
+    importJobId: string,
+    actor: AuditActor,
+  ): Promise<'reverted' | 'skipped'> {
+    const current = await findGuest(trx, organisationId, id, { forUpdate: true });
+    if (!current || current.version !== version || statusOf(current) !== 'live') return 'skipped';
+    const other = await trx
+      .selectFrom('reservation')
+      .select('id')
+      .where('organisation_id', '=', organisationId)
+      .where('guest_id', '=', id)
+      // Still in use: a reservation that is not this import's, or one of its own still active (a person changed it).
+      .where((eb) =>
+        eb.or([
+          eb('booking_status', '!=', 'cancelled'),
+          eb.not(
+            eb(
+              'id',
+              'in',
+              eb
+                .selectFrom('provenance')
+                .select('entity_id')
+                .where('import_job_id', '=', importJobId)
+                .where('entity_type', '=', 'reservation'),
+            ),
+          ),
+        ]),
+      )
+      .limit(1)
+      .executeTakeFirst();
+    if (other) return 'skipped';
+    const now = this.clock.now();
+    await trx
+      .updateTable('guest')
+      .set((eb) => ({ archived_at: now, version: eb('version', '+', 1) }))
+      .where('organisation_id', '=', organisationId)
+      .where('id', '=', id)
+      .execute();
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId,
+        ...actor,
+        action: 'guest.archived',
+        entityType: 'guest',
+        entityId: id,
+        after: { origin: 'import_rollback', importJobId },
+      },
+      now,
+    );
+    return 'reverted';
   }
 
   /**
@@ -363,6 +583,7 @@ export class GuestService extends ScopedRepository {
       .where('organisation_id', '=', organisationId)
       .where('merged_into_id', 'is', null)
       .where('anonymised_at', 'is', null)
+      .where('archived_at', 'is', null)
       .where('phone', 'in', phones)
       .groupBy('phone')
       .execute();
@@ -377,7 +598,7 @@ export function orgScope(ctx: RequestContext): { organisationId: string } {
 
 export function requireLive(row: GuestRecord): void {
   if (statusOf(row) !== 'live') {
-    throw ApiError.conflict('GUEST_NOT_LIVE', 'This guest profile was merged or anonymised.');
+    throw ApiError.conflict('GUEST_NOT_LIVE', 'This guest profile was merged, anonymised or archived.');
   }
 }
 

@@ -377,6 +377,9 @@ export interface GoogleIntegration {
 
 export interface Guest {
   anonymised_at: Timestamp | null;
+  /**
+   * Block B25 (DR-103 d): archived by an import rollback — hidden from search, lists and matching; readable from its own reservations.
+   */
   archived_at: Timestamp | null;
   blocked: Generated<boolean>;
   created_at: Generated<Timestamp>;
@@ -460,6 +463,10 @@ export interface ImportJob {
   ai_provider: string | null;
   ai_rejection: string | null;
   analyzed_at: Timestamp | null;
+  commit_finished_at: Timestamp | null;
+  commit_run: number | null;
+  commit_started_at: Timestamp | null;
+  committed_by: string | null;
   counts_json: Json | null;
   created_at: Timestamp;
   created_by: string | null;
@@ -469,6 +476,7 @@ export interface ImportJob {
   dietary_note: string | null;
   dry_run: Generated<number>;
   dry_run_at: Timestamp | null;
+  duplicate_confirmed_by: string | null;
   failure: string | null;
   filename: string | null;
   id: Generated<string>;
@@ -477,8 +485,21 @@ export interface ImportJob {
   model_version: string | null;
   occupancy_choice: string | null;
   organisation_id: string;
+  /**
+   * Block B25: source totals against what was written, with the differences (IMPORT-008).
+   */
+  reconciliation_json: Json | null;
+  /**
+   * Block B25: the last row number a commit (ascending) or rollback (descending) batch finished; 0 before the first.
+   */
+  resume_cursor: Generated<number>;
+  rollback_finished_at: Timestamp | null;
+  rollback_reason: string | null;
+  rollback_started_at: Timestamp | null;
+  rolled_back_by: string | null;
   source_type: string;
   status: Generated<string>;
+  stop_reason: string | null;
   updated_at: Timestamp;
   version: Generated<number>;
 }
@@ -513,6 +534,10 @@ export interface ImportRecord {
   facts_json: Json;
   group_key: string | null;
   guest_action: string;
+  /**
+   * Block B25: the guest profile the commit linked, created, updated or merged into.
+   */
+  guest_id: string | null;
   id: Generated<string>;
   import_job_id: string;
   issues: Generated<string[]>;
@@ -522,7 +547,14 @@ export interface ImportRecord {
   organisation_id: string;
   plan_json: Json;
   reservation_action: string;
+  /**
+   * Block B25: the reservation the commit created.
+   */
+  reservation_id: string | null;
   result: string | null;
+  result_code: string | null;
+  rollback_code: string | null;
+  rollback_result: string | null;
   row_number: number;
   run: number;
   updated_at: Timestamp;
@@ -986,6 +1018,29 @@ export interface Prediction {
   subject_id: string;
   subject_type: Generated<string>;
   value: Numeric;
+}
+
+export interface Provenance {
+  action: string;
+  after_json: Json | null;
+  before_json: Json | null;
+  created_at: Generated<Timestamp>;
+  entity_id: string;
+  entity_type: string;
+  external_id: string | null;
+  external_system: string | null;
+  id: Generated<string>;
+  import_job_id: string;
+  import_record_id: string;
+  location_id: string;
+  mapping_version: number;
+  merge_id: string | null;
+  organisation_id: string;
+  rollback_code: string | null;
+  rollback_result: string | null;
+  rolled_back_at: Timestamp | null;
+  source_row: number;
+  version_after: number;
 }
 
 export interface PublicRequest {
@@ -1612,6 +1667,7 @@ export interface DB {
   pos_connection: PosConnection;
   pos_event: PosEvent;
   prediction: Prediction;
+  provenance: Provenance;
   public_request: PublicRequest;
   registration: Registration;
   reservation: Reservation;

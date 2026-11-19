@@ -54,6 +54,7 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
 import { PermissionChecker } from '../tenancy/access';
+import { COMMIT_STATES, commitParts } from './import-commit.records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 
 export const IMPORT_STORE = Symbol('IMPORT_STORE');
@@ -192,6 +193,7 @@ export class ImportService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, version);
+      refuseCommitted(row.status);
       if (row.status === 'analyzing') throw ApiError.conflict('IMPORT_BUSY', 'The file is being analysed.');
       if (row.status === 'failed') {
         throw ApiError.conflict('IMPORT_FAILED', 'This file could not be read; upload a corrected file.');
@@ -236,6 +238,7 @@ export class ImportService extends ScopedRepository {
     const before = await this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id);
       checkVersion(row.version, body.version);
+      refuseCommitted(row.status);
       if (!MAPPABLE.has(row.status)) {
         throw ApiError.conflict('IMPORT_NOT_ANALYZED', 'Map the columns once the file has been analysed.');
       }
@@ -378,6 +381,7 @@ export class ImportService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const row = await this.row(trx, scope, id, true);
       checkVersion(row.version, body.version);
+      refuseCommitted(row.status);
       if (row.status === 'analyzing' || row.status === 'validating') {
         throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
       }
@@ -704,6 +708,7 @@ export class ImportService extends ScopedRepository {
 
   /** The latest dry run, while its preview is current. */
   private async currentRun(trx: Transaction<DB>, id: string, status: string): Promise<number> {
+    refuseCommitted(status);
     if (status === 'validating') throw ApiError.conflict('IMPORT_BUSY', 'The dry run is running.');
     if (status !== 'validated') throw ApiError.conflict('IMPORT_NO_DRY_RUN', 'Run the dry run first.');
     const job = await trx.selectFrom('import_job').select('dry_run').where('id', '=', id).executeTakeFirstOrThrow();
@@ -758,6 +763,16 @@ export class ImportService extends ScopedRepository {
         'j.analyzed_at',
         'j.dry_run',
         'j.counts_json',
+        'j.commit_run',
+        'j.committed_by',
+        'j.commit_started_at',
+        'j.commit_finished_at',
+        'j.stop_reason',
+        'j.reconciliation_json',
+        'j.rolled_back_by',
+        'j.rollback_reason',
+        'j.rollback_started_at',
+        'j.rollback_finished_at',
         'j.created_at',
         'j.version',
         's.size_bytes',
@@ -828,7 +843,7 @@ export class ImportService extends ScopedRepository {
       };
     }
     const preview = row.dry_run > 0 && row.counts_json ? (row.counts_json as unknown as ImportPreview) : null;
-    return { ...summary, schema, mapping, preview };
+    return { ...summary, schema, mapping, preview, ...(await commitParts(trx, row)) };
   }
 
   private storeOrOff(): ObjectStore {
@@ -846,6 +861,13 @@ export class ImportService extends ScopedRepository {
 
 /** States in which the mapping can be saved: after analysis, and again after a dry run (to correct it). */
 const MAPPABLE = new Set(['analyzed', 'mapped', 'validated']);
+
+/** Block B25: once the commit started, the mapping, the dry run and its decisions are fixed. */
+function refuseCommitted(status: string): void {
+  if (COMMIT_STATES.has(status)) {
+    throw ApiError.conflict('IMPORT_COMMITTED', 'This import was committed; its mapping and preview are fixed.');
+  }
+}
 
 type JobRow = Awaited<ReturnType<ReturnType<ImportService['rows']>['executeTakeFirstOrThrow']>>;
 

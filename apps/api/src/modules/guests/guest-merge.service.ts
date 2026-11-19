@@ -79,11 +79,28 @@ export class GuestMergeService extends ScopedRepository {
   }
 
   merge(ctx: RequestContext, targetId: string, body: MergeGuestRequest): Promise<MergeResult> {
+    return this.inScope(orgScope(ctx), async (trx) => {
+      const { mergeId, survivor } = await this.mergeWithin(trx, ctx, targetId, body);
+      return { mergeId, guest: await this.guests.present(trx, survivor, ctx) };
+    });
+  }
+
+  /**
+   * The merge in the caller's transaction (block B25: an import commit
+   * carries out a merge a person decided in the dry run). The same rules,
+   * checks and audit as `merge`.
+   */
+  async mergeWithin(
+    trx: Transaction<DB>,
+    ctx: RequestContext,
+    targetId: string,
+    body: MergeGuestRequest,
+  ): Promise<{ mergeId: string; survivor: GuestRecord }> {
     const scope = orgScope(ctx);
     if (body.sourceGuestId === targetId) {
       throw ApiError.conflict('GUEST_MERGE_SELF', 'A guest cannot be merged into itself.');
     }
-    return this.inScope(scope, async (trx) => {
+    {
       const { target, source } = await this.lockPair(trx, scope.organisationId, targetId, body.sourceGuestId);
       requireLive(target);
       requireLive(source);
@@ -203,14 +220,34 @@ export class GuestMergeService extends ScopedRepository {
         },
         now,
       );
-      return { mergeId: record.id, guest: await this.guests.present(trx, survivor, ctx) };
-    });
+      return { mergeId: record.id, survivor };
+    }
   }
 
   /** Restores both profiles from the audit record of the merge (acceptance 4). */
   undo(ctx: RequestContext, mergeId: string, reason: string): Promise<UndoMergeResult> {
+    return this.inScope(orgScope(ctx), async (trx) => {
+      const { target, source } = await this.undoWithin(trx, ctx, mergeId, reason);
+      return {
+        guest: await this.guests.present(trx, target, ctx),
+        restored: await this.guests.present(trx, source, ctx),
+      };
+    });
+  }
+
+  /**
+   * The undo in the caller's transaction (block B25: the rollback of an
+   * import undoes the merges it made). The same checks: a profile changed
+   * since refuses with MERGE_CHANGED_SINCE.
+   */
+  async undoWithin(
+    trx: Transaction<DB>,
+    ctx: RequestContext,
+    mergeId: string,
+    reason: string,
+  ): Promise<{ target: GuestRecord; source: GuestRecord }> {
     const scope = orgScope(ctx);
-    return this.inScope(scope, async (trx) => {
+    {
       const merge = await trx
         .selectFrom('guest_merge')
         .selectAll()
@@ -301,11 +338,8 @@ export class GuestMergeService extends ScopedRepository {
         },
         now,
       );
-      return {
-        guest: await this.guests.present(trx, restoredTarget, ctx),
-        restored: await this.guests.present(trx, restoredSource, ctx),
-      };
-    });
+      return { target: restoredTarget, source: restoredSource };
+    }
   }
 
   /** Locks both profiles in id order (no deadlock between two opposite merges). */

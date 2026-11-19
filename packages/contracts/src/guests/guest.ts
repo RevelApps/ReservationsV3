@@ -86,7 +86,7 @@ export const GuestLocationData = z.object({
 export type GuestLocationData = z.infer<typeof GuestLocationData>;
 
 /** live: in use · merged: merged into `mergedIntoId` · anonymised: retention ran (decision B9). */
-export const GuestStatus = z.enum(['live', 'merged', 'anonymised']);
+export const GuestStatus = z.enum(['live', 'merged', 'anonymised', 'archived']);
 
 export const GuestSummary = z.object({
   id: z.uuid(),

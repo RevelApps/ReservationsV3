@@ -34,6 +34,12 @@ export interface JobDefinition<P extends z.ZodType = z.ZodType> {
   policy: 'standard' | 'stately';
   /** A cron expression (UTC) for scheduled jobs. */
   schedule?: string;
+  /**
+   * The process that runs the job: the worker (default), or the api (block
+   * B25; register DR-103 a) for a job that must write through the api's
+   * domain services. Each process registers only its own jobs.
+   */
+  process?: 'worker' | 'api';
 }
 
 const DEFAULT_RETRY: RetryPolicy = { retryLimit: 5, retryDelay: 30, retryDelayMax: 3600, expireInSeconds: 900 };
@@ -47,9 +53,9 @@ export const ATTACHMENT_SCAN_RETRY: RetryPolicy = {
 };
 
 /** Keeps the literal scope, so enqueueing a tenant job requires a scope (queue.ts). */
-function define<P extends z.ZodType, S extends JobDefinition['scope']>(
-  definition: JobDefinition<P> & { scope: S },
-): JobDefinition<P> & { scope: S } {
+function define<P extends z.ZodType, S extends JobDefinition['scope'], R extends 'worker' | 'api' = 'worker'>(
+  definition: JobDefinition<P> & { scope: S; process?: R },
+): JobDefinition<P> & { scope: S; process?: R } {
   return definition;
 }
 
@@ -264,9 +270,35 @@ export const JOBS = {
     retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 600, expireInSeconds: 600 },
     policy: 'stately',
   }),
+  /**
+   * Block B25 (AIMIG-010..013; DR-103 a): the commit of one import job — the
+   * plans of its dry run written in batches through the domain services, each
+   * batch its own transaction, so an interrupted commit resumes. Runs in the api.
+   */
+  importCommit: define({
+    name: 'import.commit',
+    scope: 'tenant',
+    payload: z.strictObject({ importJobId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 600, expireInSeconds: 3600 },
+    policy: 'stately',
+    process: 'api',
+  }),
+  /** Block B25 (ADR 0006): the version-safe rollback of one committed import job. Runs in the api. */
+  importRollback: define({
+    name: 'import.rollback',
+    scope: 'tenant',
+    payload: z.strictObject({ importJobId: z.uuid() }),
+    retry: { retryLimit: 3, retryDelay: 30, retryDelayMax: 600, expireInSeconds: 3600 },
+    policy: 'stately',
+    process: 'api',
+  }),
 } as const;
 
 export type JobKey = keyof typeof JOBS;
+/** Jobs the api runs (block B25); every other job runs in the worker. */
+export type ApiJobKey = { [K in JobKey]: (typeof JOBS)[K] extends { process?: 'api' } ? K : never }[JobKey];
+export type WorkerJobKey = Exclude<JobKey, ApiJobKey>;
+export const jobProcess = (definition: JobDefinition): 'worker' | 'api' => definition.process ?? 'worker';
 export type JobPayload<K extends JobKey> = z.infer<(typeof JOBS)[K]['payload']>;
 
 export const deadLetterQueue = (name: string) => `dead.${name}`;

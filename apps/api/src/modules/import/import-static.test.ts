@@ -68,6 +68,19 @@ describe('model output never reaches a query (acceptance 1, static)', () => {
     expect(templates).toEqual(['SELECT app_uuid_v7() AS id']);
   });
 
+  it('block B25: the commit builds no SQL from text; its raw statements are the row savepoints only', () => {
+    for (const file of ['import-commit.service.ts', 'import-commit.records.ts']) {
+      const source = read(join(__dirname, file));
+      expect(source, file).not.toMatch(DYNAMIC_SQL);
+      const templates = [...source.matchAll(/\bsql<[^>]*>`([^`]*)`|\bsql`([^`]*)`/g)].map((m) => m[1] ?? m[2]);
+      expect(new Set(templates), file).toEqual(
+        file === 'import-commit.service.ts'
+          ? new Set(['SAVEPOINT import_row', 'RELEASE SAVEPOINT import_row', 'ROLLBACK TO SAVEPOINT import_row'])
+          : new Set(),
+      );
+    }
+  });
+
   it('a target field reaches the database only after the allowlist (TargetField) — typed, never a string from the model', () => {
     const mapping = read(join(BACKEND, 'mapping.ts'));
     expect(mapping).toMatch(

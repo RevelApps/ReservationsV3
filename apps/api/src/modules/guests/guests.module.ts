@@ -20,6 +20,6 @@ import { GuestsController } from './guests.controller';
     GuestService,
     GuestMergeService,
   ],
-  exports: [GuestMatcher, GuestLinker, GuestService],
+  exports: [GuestMatcher, GuestLinker, GuestService, GuestMergeService],
 })
 export class GuestsModule {}

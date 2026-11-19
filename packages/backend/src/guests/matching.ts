@@ -75,14 +75,18 @@ export function decideMatch(
   return { kind: 'match', guestId: only.id, signals: ['phone'], phoneShared: false };
 }
 
-/** Live profiles of the organisation (not merged away, not anonymised). */
+/** Live profiles of the organisation (not merged away, not anonymised, not archived by an import rollback). */
 export function liveGuests(trx: Transaction<DB>, organisationId: string) {
-  return trx
-    .selectFrom('guest')
-    .select(['id', 'email_key', 'phone'])
-    .where('organisation_id', '=', organisationId)
-    .where('merged_into_id', 'is', null)
-    .where('anonymised_at', 'is', null);
+  return (
+    trx
+      .selectFrom('guest')
+      .select(['id', 'email_key', 'phone'])
+      .where('organisation_id', '=', organisationId)
+      .where('merged_into_id', 'is', null)
+      .where('anonymised_at', 'is', null)
+      // Block B25 (DR-103 d): nothing new links to an archived profile.
+      .where('archived_at', 'is', null)
+  );
 }
 
 /** One contact. The transaction must carry the organisation's tenant context. */

@@ -1,0 +1,1248 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  type CommitImportRequest,
+  type GuestAction,
+  type ImportJob,
+  type ImportReconciliation,
+  type ImportReport,
+  type ImportReportRow,
+  type ImportRowResult,
+  ImportPreview,
+  type ImportSourceType,
+  type ImportJobStatus,
+  type OccupancyChoice,
+  RECONCILIATION_ITEMS,
+  type ReservationAction,
+  type ResumeImportRequest,
+  type RollbackImportRequest,
+  type RollbackRowResult,
+  type TargetField,
+} from '@guestit/contracts';
+import { JobQueue, type RowPlan, type RowValues } from '@guestit/backend';
+import { sql, type Transaction } from 'kysely';
+import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { csv } from '../../common/csv';
+import { DATABASE } from '../../database/database.module';
+import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
+import type { TenantContext } from '../../database/tenant-context';
+import { type AuditActor, AuditWriter } from '../audit/audit-writer';
+import { GuestMergeService } from '../guests/guest-merge.service';
+import { GuestService, type ImportedGuestFields } from '../guests/guest.service';
+import { ReservationsService } from '../reservations/reservations.service';
+import { ScopedRepository } from '../tenancy/scoped-repository';
+import type { RequestContext } from '../tenancy/request-context';
+import { COMMIT_STATES, commitParts, type CommitColumns, provenanceCounts } from './import-commit.records';
+import { ImportService } from './import.service';
+
+/** Rows per transaction: an interrupted commit or rollback loses at most one batch, which is redone. */
+export const COMMIT_BATCH = 200;
+/** Rows listed in the JSON report; the CSV has every row. */
+const REPORT_ROWS = 1000;
+/** The Dutch label of the dietary line in the guest's notes (register DR-102 a). */
+const DIETARY_LABEL = 'Dieet/allergie:';
+/** A committed or committing job of the same file (rolled back ones do not count). */
+const DUPLICATE_STATES = ['committing', 'committed', 'interrupted', 'rolling_back', 'rollback_incomplete'];
+
+type Result = { result: ImportRowResult; code: string | null; guestId: string | null; reservationId: string | null };
+
+/**
+ * The commit of an import, its rollback and its report (block B25;
+ * AIMIG-010..013, IMPORT-006..009; ADR 0006; register DR-103).
+ *
+ * Commands (the api routes): commit, resume and rollback check the job's
+ * version and status, record who and when, audit, and queue the job in the
+ * same transaction. The work (the `import.commit` and `import.rollback`
+ * jobs, run by the api itself — DR-103 a) carries out the stored plans of
+ * the previewed dry run in batches: each batch is one transaction, each row
+ * a savepoint, and every row and every provenance row records its outcome,
+ * so a resumed job continues with the rows not done — never twice.
+ *
+ * Every write goes through the domain services: guests through GuestService
+ * and GuestMergeService, reservations through ReservationsService's import
+ * mode (one capacity check, one assignment write path; DR-103 c). Nothing is
+ * sent to guests (DR-103 b). The rollback reverts exactly what provenance
+ * records, each only while its version is the one the import left;
+ * otherwise it is skipped and reported.
+ */
+@Injectable()
+export class ImportCommitService extends ScopedRepository {
+  constructor(
+    @Inject(DATABASE) database: Database | null,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(JobQueue) private readonly jobs: JobQueue | null,
+    @Inject(ImportService) private readonly imports: ImportService,
+    @Inject(ReservationsService) private readonly reservations: ReservationsService,
+    @Inject(GuestService) private readonly guests: GuestService,
+    @Inject(GuestMergeService) private readonly merges: GuestMergeService,
+  ) {
+    super(database);
+  }
+
+  // ------------------------------------------------------------- commands
+
+  /**
+   * Starts the commit of the previewed dry run (AIMIG-010): every decision
+   * taken (409 IMPORT_NOT_READY otherwise); the same file committed before
+   * needs `confirmDuplicate` (409 DUPLICATE_IMPORT).
+   */
+  async commit(scope: TenantContext, id: string, body: CommitImportRequest, userId: string): Promise<ImportJob> {
+    const locationId = locationOf(scope);
+    await this.inScope(scope, async (trx) => {
+      const job = await this.lockJob(trx, scope, id);
+      if (job.version !== body.version) throw stale();
+      if (COMMIT_STATES.has(job.status)) throw ApiError.conflict('IMPORT_COMMITTED', 'This import was committed.');
+      if (job.status === 'validating' || job.status === 'analyzing') {
+        throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
+      }
+      if (job.status !== 'validated' || job.dry_run === 0) {
+        throw ApiError.conflict('IMPORT_NOT_READY', 'Run the dry run and decide every exception first.');
+      }
+      const pending = await trx
+        .selectFrom('import_record')
+        .select('id')
+        .where('import_job_id', '=', id)
+        .where('run', '=', job.dry_run)
+        .where((eb) => eb.or([eb('guest_action', '=', 'pending'), eb('reservation_action', '=', 'pending')]))
+        .limit(1)
+        .executeTakeFirst();
+      if (pending) throw ApiError.conflict('IMPORT_NOT_READY', 'Some rows still wait for a decision.');
+      const earlier = await trx
+        .selectFrom('import_source as s')
+        .innerJoin('import_job as j', 'j.id', 's.import_job_id')
+        .select('j.id')
+        .where('s.location_id', '=', locationId)
+        .where('s.file_hash', '=', job.file_hash)
+        .where('j.id', '!=', id)
+        .where('j.status', 'in', DUPLICATE_STATES)
+        .limit(1)
+        .executeTakeFirst();
+      if (earlier && !body.confirmDuplicate) {
+        throw ApiError.conflict('DUPLICATE_IMPORT', 'This file was imported before; confirm to import it again.');
+      }
+      const now = this.clock.now();
+      await trx
+        .updateTable('import_job')
+        .set({
+          status: 'committing',
+          commit_run: job.dry_run,
+          resume_cursor: 0,
+          committed_by: userId,
+          duplicate_confirmed_by: earlier ? userId : null,
+          commit_started_at: now,
+          commit_finished_at: null,
+          stop_reason: null,
+          reconciliation_json: null,
+          updated_at: now,
+          version: job.version + 1,
+        })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId,
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.started',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: job.status },
+          after: { status: 'committing', run: job.dry_run, duplicateOf: earlier?.id ?? null },
+        },
+        now,
+      );
+      await this.enqueue(trx, scope, 'importCommit', id);
+    });
+    return this.imports.get(scope, id);
+  }
+
+  /** Continues an interrupted commit with the rows not done (AIMIG-013). */
+  async resume(scope: TenantContext, id: string, body: ResumeImportRequest, userId: string): Promise<ImportJob> {
+    await this.inScope(scope, async (trx) => {
+      const job = await this.lockJob(trx, scope, id);
+      if (job.version !== body.version) throw stale();
+      if (job.status === 'committing') throw ApiError.conflict('IMPORT_BUSY', 'The commit is running.');
+      if (job.status !== 'interrupted') {
+        throw ApiError.conflict('IMPORT_NOT_INTERRUPTED', 'Only an interrupted commit can be resumed.');
+      }
+      const now = this.clock.now();
+      await trx
+        .updateTable('import_job')
+        .set({ status: 'committing', stop_reason: null, updated_at: now, version: job.version + 1 })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.resumed',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: job.status, resumeCursor: job.resume_cursor },
+          after: { status: 'committing' },
+        },
+        now,
+      );
+      await this.enqueue(trx, scope, 'importCommit', id);
+    });
+    return this.imports.get(scope, id);
+  }
+
+  /**
+   * Starts the rollback (AIMIG-012; ADR 0006) with a reason: of a committed
+   * or interrupted commit, or again after an incomplete rollback.
+   */
+  async rollback(scope: TenantContext, id: string, body: RollbackImportRequest, userId: string): Promise<ImportJob> {
+    await this.inScope(scope, async (trx) => {
+      const job = await this.lockJob(trx, scope, id);
+      if (job.version !== body.version) throw stale();
+      if (job.status === 'committing' || job.status === 'rolling_back') {
+        throw ApiError.conflict('IMPORT_BUSY', 'The import is being processed.');
+      }
+      if (job.status === 'rolled_back') throw ApiError.conflict('IMPORT_ROLLED_BACK', 'This import was rolled back.');
+      if (!['committed', 'interrupted', 'rollback_incomplete'].includes(job.status)) {
+        throw ApiError.conflict('IMPORT_NOT_COMMITTED', 'Only a committed import can be rolled back.');
+      }
+      const now = this.clock.now();
+      await trx
+        .updateTable('import_job')
+        .set({
+          status: 'rolling_back',
+          rolled_back_by: userId,
+          rollback_reason: body.reason,
+          rollback_started_at: now,
+          rollback_finished_at: null,
+          stop_reason: null,
+          updated_at: now,
+          version: job.version + 1,
+        })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'staff',
+          actorId: userId,
+          action: 'import.rollback_started',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: job.status },
+          after: { status: 'rolling_back' },
+          reason: body.reason,
+        },
+        now,
+      );
+      await this.enqueue(trx, scope, 'importRollback', id);
+    });
+    return this.imports.get(scope, id);
+  }
+
+  // ------------------------------------------------------------- the work
+
+  /**
+   * The `import.commit` job: the rows of the committed run not done yet, in
+   * row order, a batch per transaction. `stopAfterBatches` stops early as an
+   * interruption would and `batchSize` makes batches smaller (both for
+   * tests); a job that is not `committing` does nothing.
+   */
+  async runCommit(
+    scope: TenantContext,
+    id: string,
+    options: BatchOptions = {},
+  ): Promise<'committed' | 'interrupted' | 'noop'> {
+    let batches = 0;
+    for (;;) {
+      const outcome = await this.inScope(scope, (trx) => this.commitBatch(trx, scope, id, options.batchSize));
+      if (outcome !== 'more') return outcome;
+      batches += 1;
+      if (options.stopAfterBatches !== undefined && batches >= options.stopAfterBatches) {
+        await this.stop(scope, id, 'committing', 'interrupted', 'stopped');
+        return 'interrupted';
+      }
+    }
+  }
+
+  /** The `import.rollback` job: provenance not rolled back yet, newest first, a batch per transaction. */
+  async runRollback(
+    scope: TenantContext,
+    id: string,
+    options: BatchOptions = {},
+  ): Promise<'rolled_back' | 'rollback_incomplete' | 'noop'> {
+    let batches = 0;
+    for (;;) {
+      const outcome = await this.inScope(scope, (trx) => this.rollbackBatch(trx, scope, id, options.batchSize));
+      if (outcome !== 'more') return outcome;
+      batches += 1;
+      if (options.stopAfterBatches !== undefined && batches >= options.stopAfterBatches) {
+        await this.stop(scope, id, 'rolling_back', 'rollback_incomplete', 'stopped');
+        return 'rollback_incomplete';
+      }
+    }
+  }
+
+  /**
+   * A commit or rollback job that failed for good (its last attempt): the job
+   * is marked interrupted or incomplete so a person can resume or retry.
+   */
+  async stopAfterFailure(scope: TenantContext, id: string, phase: 'commit' | 'rollback'): Promise<void> {
+    if (phase === 'commit') await this.stop(scope, id, 'committing', 'interrupted', 'failed_after_retries');
+    else await this.stop(scope, id, 'rolling_back', 'rollback_incomplete', 'failed_after_retries');
+  }
+
+  private async stop(scope: TenantContext, id: string, from: string, to: string, reason: string): Promise<void> {
+    await this.inScope(scope, async (trx) => {
+      const job = await this.lockJob(trx, scope, id);
+      if (job.status !== from) return;
+      const now = this.clock.now();
+      await trx
+        .updateTable('import_job')
+        .set({ status: to, stop_reason: reason, updated_at: now, version: job.version + 1 })
+        .where('id', '=', id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          locationId: locationOf(scope),
+          actorType: 'system',
+          actorId: null,
+          action: to === 'interrupted' ? 'import.interrupted' : 'import.rollback_incomplete',
+          entityType: 'import_job',
+          entityId: id,
+          before: { status: from },
+          after: { status: to, reason },
+        },
+        now,
+      );
+    });
+  }
+
+  private async commitBatch(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    batchSize = COMMIT_BATCH,
+  ): Promise<'more' | 'committed' | 'noop'> {
+    const job = await this.lockJob(trx, scope, id);
+    if (job.status !== 'committing' || job.commit_run === null || !job.committed_by) return 'noop';
+    const run = job.commit_run;
+    const records = await trx
+      .selectFrom('import_record')
+      .select(['id', 'row_number', 'group_key', 'normalised_json', 'plan_json', 'occurrence'])
+      .where('import_job_id', '=', id)
+      .where('run', '=', run)
+      .where('result', 'is', null)
+      .orderBy('row_number')
+      .limit(batchSize)
+      .execute();
+    if (records.length === 0) {
+      await this.finishCommit(trx, scope, job);
+      return 'committed';
+    }
+    const actor: AuditActor = { actorType: 'staff', actorId: job.committed_by };
+    const context: CommitContext = {
+      job,
+      actor,
+      ctx: { userId: job.committed_by, scope, reach: 'all' },
+      occupancy: (job.occupancy_choice ?? 'without_table') as OccupancyChoice,
+    };
+    for (const record of records) {
+      await sql`SAVEPOINT import_row`.execute(trx);
+      let outcome: Result;
+      try {
+        outcome = await this.commitRow(trx, scope, context, record);
+        await sql`RELEASE SAVEPOINT import_row`.execute(trx);
+      } catch (error) {
+        await sql`ROLLBACK TO SAVEPOINT import_row`.execute(trx);
+        outcome = { result: 'error', code: codeOf(error), guestId: null, reservationId: null };
+      }
+      await trx
+        .updateTable('import_record')
+        .set({
+          result: outcome.result,
+          result_code: outcome.code,
+          guest_id: outcome.guestId,
+          reservation_id: outcome.reservationId,
+          entity_type: outcome.reservationId ? 'reservation' : outcome.guestId ? 'guest' : null,
+          entity_id: outcome.reservationId ?? outcome.guestId,
+          updated_at: this.clock.now(),
+        })
+        .where('id', '=', record.id)
+        .execute();
+    }
+    await trx
+      .updateTable('import_job')
+      .set({ resume_cursor: records[records.length - 1]!.row_number, updated_at: this.clock.now() })
+      .where('id', '=', id)
+      .execute();
+    return 'more';
+  }
+
+  /** One row: its guest, then its reservation, exactly as the stored plan says. */
+  private async commitRow(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    context: CommitContext,
+    record: CommitRecord,
+  ): Promise<Result> {
+    const values = record.normalised_json as unknown as RowValues;
+    const plan = (record.plan_json as unknown as RowPlan['plan']) ?? null;
+    if (!plan) return { result: 'error', code: 'no_plan', guestId: null, reservationId: null };
+    const guest = await this.commitGuest(trx, scope, context, record, values, plan.guest);
+    const reservation = plan.reservation;
+    if (reservation.action === 'duplicate') return { result: 'duplicate', code: 'in_file', ...ids(guest, null) };
+    if (reservation.action === 'error') return { result: 'error', code: 'invalid', ...ids(guest, null) };
+    if (reservation.action === 'skip') {
+      return {
+        result: 'skipped',
+        code: plan.guest.action === 'skip' ? 'guest_skipped' : 'occupancy_clash',
+        ...ids(guest, null),
+      };
+    }
+    if (reservation.action === 'create' || reservation.action === 'create_without_table') {
+      if (values.externalId && (await this.importedBefore(trx, scope, values.externalId))) {
+        return { result: 'duplicate', code: 'already_imported', ...ids(guest, null) };
+      }
+      const created = await this.commitReservation(trx, scope, context, record, values, plan, guest.guestId);
+      if (!created) return { result: 'skipped', code: 'occupancy_clash', ...ids(guest, null) };
+      return { result: 'created', code: null, ...ids(guest, created) };
+    }
+    // No reservation in the row: the guest decides the result.
+    if (guest.made === 'created') return { result: 'created', code: null, ...ids(guest, null) };
+    if (guest.made === 'updated' || guest.made === 'merged')
+      return { result: 'updated', code: null, ...ids(guest, null) };
+    if (plan.guest.action === 'skip') return { result: 'skipped', code: 'guest_skipped', ...ids(guest, null) };
+    return { result: 'skipped', code: 'no_change', ...ids(guest, null) };
+  }
+
+  private async commitGuest(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    context: CommitContext,
+    record: CommitRecord,
+    values: RowValues,
+    plan: RowPlan['plan']['guest'],
+  ): Promise<{ guestId: string | null; made: 'created' | 'updated' | 'merged' | null }> {
+    const { job, actor } = context;
+    const organisationId = scope.organisationId;
+    const dietaryLine = plan.dietary && values.dietary ? `${DIETARY_LABEL} ${values.dietary}` : null;
+    const fields: ImportedGuestFields = {
+      name: values.name,
+      email: values.email,
+      phone: values.phone,
+      language: values.language === 'nl' || values.language === 'en' ? values.language : null,
+      tags: values.tags,
+      notes: values.notes,
+      blocked: values.blocked ?? false,
+    };
+    switch (plan.action as GuestAction) {
+      case 'new': {
+        const earlier = await this.groupGuest(trx, job, record.group_key);
+        if (earlier) {
+          // A later row of the group fills what the first row left empty (never overwrites).
+          const filled = await this.guests.fillImported(
+            trx,
+            organisationId,
+            earlier,
+            { ...fields, dietaryLine },
+            actor,
+            job.id,
+          );
+          if (filled) await this.recordFill(trx, scope, job, record, earlier, filled);
+          return { guestId: earlier, made: null };
+        }
+        const notes = [values.notes, dietaryLine].filter(Boolean).join('\n') || null;
+        const created = await this.guests.createImported(trx, organisationId, { ...fields, notes }, actor, job.id);
+        await this.provenance(trx, scope, job, record, {
+          entityType: 'guest',
+          entityId: created.id,
+          action: 'created',
+          externalId: values.guestExternalId,
+          after: null,
+          before: null,
+          versionAfter: created.version,
+        });
+        return { guestId: created.id, made: 'created' };
+      }
+      case 'existing':
+        return { guestId: plan.guestId, made: null };
+      case 'update': {
+        const filled = await this.guests.fillImported(
+          trx,
+          organisationId,
+          plan.guestId!,
+          { ...fields, notes: plan.fill.includes('notes') ? values.notes : null, dietaryLine },
+          actor,
+          job.id,
+        );
+        if (!filled) return { guestId: plan.guestId, made: null };
+        await this.recordFill(trx, scope, job, record, plan.guestId!, filled);
+        return { guestId: plan.guestId, made: 'updated' };
+      }
+      case 'merge': {
+        const earlier = await this.groupGuest(trx, job, record.group_key);
+        if (earlier) return { guestId: earlier, made: null };
+        const versions = await trx
+          .selectFrom('guest')
+          .select(['id', 'version'])
+          .where('organisation_id', '=', organisationId)
+          .where('id', 'in', [plan.guestId!, plan.mergeGuestId!])
+          .execute();
+        const version = (guestId: string) => versions.find((v) => v.id === guestId)?.version ?? 0;
+        const { mergeId, survivor } = await this.merges.mergeWithin(trx, context.ctx, plan.guestId!, {
+          sourceGuestId: plan.mergeGuestId!,
+          version: version(plan.guestId!),
+          sourceVersion: version(plan.mergeGuestId!),
+          reason: `Import ${job.id}: merge decided in the dry run`,
+        });
+        await this.provenance(trx, scope, job, record, {
+          entityType: 'guest',
+          entityId: survivor.id,
+          action: 'merged',
+          externalId: null,
+          before: null,
+          after: { sourceGuestId: plan.mergeGuestId },
+          versionAfter: survivor.version,
+          mergeId,
+        });
+        return { guestId: survivor.id, made: 'merged' };
+      }
+      default:
+        // contact_only, skip, none: no profile; the contact stays on the reservation.
+        return { guestId: null, made: null };
+    }
+  }
+
+  private async commitReservation(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    context: CommitContext,
+    record: CommitRecord,
+    values: RowValues,
+    plan: RowPlan['plan'],
+    guestId: string | null,
+  ): Promise<string | null> {
+    const r = plan.reservation;
+    if (!r.at || !r.endsAt || !r.businessDate || !values.date || !values.time || !r.partySize) {
+      throw ApiError.validation([{ field: 'reservation', code: 'incomplete_plan' }]);
+    }
+    const startsAt = new Date(r.at);
+    const status = (r.status ?? 'confirmed') as 'confirmed' | 'request' | 'cancelled' | 'no_show';
+    const input = {
+      importJobId: context.job.id,
+      date: values.date,
+      time: values.time,
+      occurrence: r.occurrence,
+      startsAt,
+      businessDate: r.businessDate,
+      durationMinutes: Math.max(1, Math.round((new Date(r.endsAt).getTime() - startsAt.getTime()) / 60_000)),
+      partySize: r.partySize,
+      status,
+      history: r.history,
+      seatId: r.action === 'create' ? r.tableId : null,
+      zoneId: r.zoneId,
+      guestId,
+      contact: values.name ? { name: values.name, email: values.email, phone: values.phone } : null,
+      language: values.language === 'en' ? ('en' as const) : ('nl' as const),
+      note: values.note,
+      tags: values.reservationTags,
+      cancelledAt:
+        status === 'cancelled' ? cancelledAt(values.cancelledAt, startsAt, r.history, this.clock.now()) : null,
+    };
+    let created = await this.reservations.importWithin(trx, scope, input, context.actor);
+    if ('clash' in created) {
+      // The table was taken since the dry run: the dry run's choice decides (DR-103 c).
+      if (context.occupancy === 'skip') return null;
+      created = await this.reservations.importWithin(trx, scope, { ...input, seatId: null }, context.actor);
+      if ('clash' in created) return null;
+    }
+    await this.provenance(trx, scope, context.job, record, {
+      entityType: 'reservation',
+      entityId: created.id,
+      action: 'created',
+      externalId: values.externalId,
+      before: null,
+      after: null,
+      versionAfter: created.version,
+    });
+    return created.id;
+  }
+
+  private async finishCommit(trx: Transaction<DB>, scope: TenantContext, job: JobRow): Promise<void> {
+    const reconciliation = await this.reconcile(trx, job);
+    const now = this.clock.now();
+    await trx
+      .updateTable('import_job')
+      .set({
+        status: 'committed',
+        commit_finished_at: now,
+        reconciliation_json: JSON.stringify(reconciliation),
+        stop_reason: null,
+        updated_at: now,
+        version: job.version + 1,
+      })
+      .where('id', '=', job.id)
+      .execute();
+    const made = await provenanceCounts(trx, job.id);
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId: scope.organisationId,
+        locationId: locationOf(scope),
+        actorType: 'staff',
+        actorId: job.committed_by,
+        action: 'import.committed',
+        entityType: 'import_job',
+        entityId: job.id,
+        before: { status: 'committing' },
+        after: {
+          status: 'committed',
+          guestsCreated: made('guest', 'created'),
+          guestsUpdated: made('guest', 'updated'),
+          guestsMerged: made('guest', 'merged'),
+          reservationsCreated: made('reservation', 'created'),
+          differences: reconciliation.differences,
+        },
+      },
+      now,
+    );
+  }
+
+  /**
+   * Source totals against what was written (IMPORT-008): the rows of the
+   * run and what their plans called for, against the rows done and the
+   * provenance of this job.
+   */
+  private async reconcile(trx: Transaction<DB>, job: JobRow): Promise<ImportReconciliation> {
+    const records = await trx
+      .selectFrom('import_record')
+      .select(['result', 'group_key', 'guest_action', 'reservation_action', 'plan_json'])
+      .where('import_job_id', '=', job.id)
+      .where('run', '=', job.commit_run!)
+      .execute();
+    const groups = (action: string) =>
+      new Set(records.filter((r) => r.guest_action === action).map((r) => r.group_key ?? '')).size;
+    const updatedProfiles = new Set(
+      records
+        .filter((r) => r.guest_action === 'update')
+        .map((r) => (r.plan_json as unknown as RowPlan['plan']).guest.guestId),
+    ).size;
+    const expected: Record<(typeof RECONCILIATION_ITEMS)[number], number> = {
+      rows: records.length,
+      guests_created: groups('new'),
+      guests_updated: updatedProfiles,
+      guests_merged: groups('merge'),
+      reservations_created: records.filter(
+        (r) => r.reservation_action === 'create' || r.reservation_action === 'create_without_table',
+      ).length,
+    };
+    const made = await provenanceCounts(trx, job.id);
+    const updatedRows = await trx
+      .selectFrom('provenance')
+      .select('entity_id')
+      .distinct()
+      .where('import_job_id', '=', job.id)
+      .where('entity_type', '=', 'guest')
+      .where('action', '=', 'updated')
+      .execute();
+    const actual: typeof expected = {
+      rows: records.filter((r) => r.result !== null).length,
+      guests_created: made('guest', 'created'),
+      guests_updated: updatedRows.length,
+      guests_merged: made('guest', 'merged'),
+      reservations_created: made('reservation', 'created'),
+    };
+    const items = RECONCILIATION_ITEMS.map((item) => ({ item, expected: expected[item], actual: actual[item] }));
+    return {
+      checkedAt: this.clock.now().toISOString(),
+      items,
+      differences: items.filter((i) => i.expected !== i.actual).length,
+    };
+  }
+
+  private async rollbackBatch(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    batchSize = COMMIT_BATCH,
+  ): Promise<'more' | 'rolled_back' | 'rollback_incomplete' | 'noop'> {
+    const job = await this.lockJob(trx, scope, id);
+    if (job.status !== 'rolling_back' || !job.rolled_back_by) return 'noop';
+    const items = await trx
+      .selectFrom('provenance')
+      .selectAll()
+      .where('import_job_id', '=', id)
+      .where('rolled_back_at', 'is', null)
+      .orderBy('id', 'desc')
+      .limit(batchSize)
+      .execute();
+    if (items.length === 0) return this.finishRollback(trx, scope, job);
+    const actor: AuditActor = { actorType: 'staff', actorId: job.rolled_back_by };
+    const ctx: RequestContext = { userId: job.rolled_back_by, scope, reach: 'all' };
+    for (const item of items) {
+      await sql`SAVEPOINT import_row`.execute(trx);
+      let result: RollbackRowResult;
+      let code: string | null;
+      try {
+        ({ result, code } = await this.rollbackItem(trx, scope, job, item, actor, ctx));
+        await sql`RELEASE SAVEPOINT import_row`.execute(trx);
+      } catch (error) {
+        await sql`ROLLBACK TO SAVEPOINT import_row`.execute(trx);
+        result = 'error';
+        code = codeOf(error);
+      }
+      const now = this.clock.now();
+      await trx
+        .updateTable('provenance')
+        .set({ rolled_back_at: now, rollback_result: result, rollback_code: code })
+        .where('id', '=', item.id)
+        .execute();
+      const record = await trx
+        .selectFrom('import_record')
+        .select(['rollback_result'])
+        .where('id', '=', item.import_record_id)
+        .executeTakeFirstOrThrow();
+      if (worse(result, record.rollback_result as RollbackRowResult | null)) {
+        await trx
+          .updateTable('import_record')
+          .set({ rollback_result: result, rollback_code: code, updated_at: now })
+          .where('id', '=', item.import_record_id)
+          .execute();
+      }
+    }
+    return 'more';
+  }
+
+  private async rollbackItem(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    job: JobRow,
+    item: ProvenanceRow,
+    actor: AuditActor,
+    ctx: RequestContext,
+  ): Promise<{ result: RollbackRowResult; code: string | null }> {
+    if (item.entity_type === 'reservation') {
+      const result = await this.reservations.voidImported(
+        trx,
+        scope,
+        item.entity_id,
+        item.version_after,
+        actor,
+        job.id,
+      );
+      return { result, code: result === 'skipped' ? 'reservation_changed' : null };
+    }
+    if (item.action === 'created') {
+      const result = await this.guests.archiveImported(
+        trx,
+        scope.organisationId,
+        item.entity_id,
+        item.version_after,
+        job.id,
+        actor,
+      );
+      return { result, code: result === 'skipped' ? 'guest_changed' : null };
+    }
+    if (item.action === 'updated') {
+      const result = await this.guests.revertImportedFill(
+        trx,
+        scope.organisationId,
+        item.entity_id,
+        item.version_after,
+        (item.before_json ?? {}) as Record<string, unknown>,
+        actor,
+        job.id,
+      );
+      return { result, code: result === 'skipped' ? 'guest_changed' : null };
+    }
+    try {
+      await this.merges.undoWithin(trx, ctx, item.merge_id!, `Rollback of import ${job.id}`);
+      return { result: 'reverted', code: null };
+    } catch (error) {
+      if (
+        error instanceof ApiError &&
+        (error.code === 'MERGE_CHANGED_SINCE' || error.code === 'MERGE_ALREADY_UNDONE')
+      ) {
+        return { result: 'skipped', code: 'merge_changed' };
+      }
+      throw error;
+    }
+  }
+
+  private async finishRollback(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    job: JobRow,
+  ): Promise<'rolled_back' | 'rollback_incomplete'> {
+    const failed = await trx
+      .selectFrom('provenance')
+      .select('id')
+      .where('import_job_id', '=', job.id)
+      .where('rollback_result', '=', 'error')
+      .limit(1)
+      .executeTakeFirst();
+    const status = failed ? 'rollback_incomplete' : 'rolled_back';
+    const now = this.clock.now();
+    await trx
+      .updateTable('import_job')
+      .set({
+        status,
+        rollback_finished_at: now,
+        stop_reason: failed ? 'row_errors' : null,
+        updated_at: now,
+        version: job.version + 1,
+      })
+      .where('id', '=', job.id)
+      .execute();
+    const counts = await trx
+      .selectFrom('provenance')
+      .select(['rollback_result', (eb) => eb.fn.countAll<string>().as('n')])
+      .where('import_job_id', '=', job.id)
+      .groupBy('rollback_result')
+      .execute();
+    const count = (key: string) => Number(counts.find((c) => c.rollback_result === key)?.n ?? 0);
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId: scope.organisationId,
+        locationId: locationOf(scope),
+        actorType: 'staff',
+        actorId: job.rolled_back_by,
+        action: 'import.rolled_back',
+        entityType: 'import_job',
+        entityId: job.id,
+        before: { status: 'rolling_back' },
+        after: {
+          status,
+          reverted: count('reverted'),
+          skipped: count('skipped'),
+          unchanged: count('unchanged'),
+          failed: count('error'),
+        },
+        reason: job.rollback_reason ?? undefined,
+      },
+      now,
+    );
+    return status;
+  }
+
+  // --------------------------------------------------------------- report
+
+  /** The import report (IMPORT-PIPELINE § Import report); rows that did not simply go through. */
+  async report(scope: TenantContext, id: string): Promise<ImportReport> {
+    return this.inScope(scope, async (trx) => {
+      const job = await this.jobForReport(trx, scope, id);
+      const run = job.commit_run ?? job.dry_run;
+      const notThrough = trx
+        .selectFrom('import_record')
+        .where('import_job_id', '=', id)
+        .where('run', '=', run)
+        .where((eb) =>
+          eb.or([
+            eb('result', 'in', ['skipped', 'duplicate', 'error']),
+            eb('rollback_result', 'in', ['skipped', 'error']),
+          ]),
+        );
+      const rows = await notThrough
+        .select([
+          'row_number',
+          'guest_action',
+          'reservation_action',
+          'result',
+          'result_code',
+          'rollback_result',
+          'rollback_code',
+        ])
+        .orderBy('row_number')
+        .limit(REPORT_ROWS)
+        .execute();
+      const total = await notThrough.select((eb) => eb.fn.countAll<string>().as('n')).executeTakeFirstOrThrow();
+      const parts = await commitParts(trx, job);
+      const mapping = await trx
+        .selectFrom('import_mapping')
+        .select(['source_column', 'target_field'])
+        .where('import_job_id', '=', id)
+        .where('mapping_version', '=', job.mapping_version)
+        .orderBy('position')
+        .execute();
+      const started = job.commit_started_at;
+      const ended = job.commit_finished_at ?? (job.status === 'committing' ? this.clock.now() : null);
+      return {
+        importId: id,
+        filename: job.filename,
+        sourceType: job.source_type as ImportSourceType,
+        fileHash: job.file_hash,
+        status: job.status as ImportJobStatus,
+        mapping: {
+          version: job.mapping_version,
+          entries: mapping.map((m) => ({
+            sourceColumn: m.source_column,
+            targetField: m.target_field as TargetField | null,
+          })),
+        },
+        preview: job.dry_run > 0 && job.counts_json ? ImportPreview.parse(job.counts_json) : null,
+        commit: parts.commit,
+        durationSeconds:
+          started && ended ? Math.max(0, Math.round((ended.getTime() - started.getTime()) / 1000)) : null,
+        reconciliation: parts.reconciliation,
+        rollback: parts.rollback,
+        rows: rows.map(reportRow),
+        rowsTotal: Number(total.n),
+      };
+    });
+  }
+
+  /**
+   * The report as CSV: every row of the run with its plan and its outcome —
+   * codes only, never the guests' data; formula injection guarded (csv()).
+   */
+  async reportCsv(scope: TenantContext, id: string): Promise<{ filename: string; body: Buffer }> {
+    return this.inScope(scope, async (trx) => {
+      const job = await this.jobForReport(trx, scope, id);
+      const rows = await trx
+        .selectFrom('import_record')
+        .select([
+          'row_number',
+          'guest_action',
+          'reservation_action',
+          'result',
+          'result_code',
+          'rollback_result',
+          'rollback_code',
+        ])
+        .where('import_job_id', '=', id)
+        .where('run', '=', job.commit_run ?? job.dry_run)
+        .orderBy('row_number')
+        .execute();
+      const columns = ['row', 'guest_action', 'reservation_action', 'result', 'code', 'rollback', 'rollback_code'];
+      const body = csv(
+        columns,
+        rows.map((r) => ({
+          row: r.row_number,
+          guest_action: r.guest_action,
+          reservation_action: r.reservation_action,
+          result: r.result,
+          code: r.result_code,
+          rollback: r.rollback_result,
+          rollback_code: r.rollback_code,
+        })),
+      );
+      return { filename: `import-report-${id}.csv`, body };
+    });
+  }
+
+  // -------------------------------------------------------------- helpers
+
+  private async jobForReport(trx: Transaction<DB>, scope: TenantContext, id: string) {
+    const job = await trx
+      .selectFrom('import_job as j')
+      .innerJoin('import_source as s', 's.import_job_id', 'j.id')
+      .select([
+        'j.id',
+        'j.status',
+        'j.filename',
+        'j.source_type',
+        'j.mapping_version',
+        'j.dry_run',
+        'j.counts_json',
+        's.file_hash',
+        ...JOB_COMMIT_COLUMNS,
+      ])
+      .where('j.organisation_id', '=', scope.organisationId)
+      .where('j.location_id', '=', locationOf(scope))
+      .where('j.id', '=', id)
+      .executeTakeFirst();
+    if (!job) throw ApiError.notFound();
+    if (job.dry_run === 0) throw ApiError.conflict('IMPORT_NO_DRY_RUN', 'Run the dry run first.');
+    return job;
+  }
+
+  private async lockJob(trx: Transaction<DB>, scope: TenantContext, id: string): Promise<JobRow> {
+    const job = await trx
+      .selectFrom('import_job as j')
+      .innerJoin('import_source as s', 's.import_job_id', 'j.id')
+      .select([
+        'j.id',
+        'j.status',
+        'j.version',
+        'j.dry_run',
+        'j.resume_cursor',
+        'j.occupancy_choice',
+        'j.mapping_version',
+        's.file_hash',
+        ...JOB_COMMIT_COLUMNS,
+      ])
+      .where('j.organisation_id', '=', scope.organisationId)
+      .where('j.location_id', '=', locationOf(scope))
+      .where('j.id', '=', id)
+      .forUpdate('j')
+      .executeTakeFirst();
+    if (!job) throw ApiError.notFound();
+    return job;
+  }
+
+  private async enqueue(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    key: 'importCommit' | 'importRollback',
+    id: string,
+  ): Promise<void> {
+    if (!this.jobs) throw new Error('the job queue is not configured');
+    await this.jobs.enqueue(trx, key, {
+      scope: { organisationId: scope.organisationId, locationId: locationOf(scope) },
+      payload: { importJobId: id },
+      singletonKey: id,
+    });
+  }
+
+  /** The profile an earlier row of the same group got (the first row of a group creates or merges it). */
+  private async groupGuest(trx: Transaction<DB>, job: JobRow, group: string | null): Promise<string | null> {
+    if (!group) return null;
+    const earlier = await trx
+      .selectFrom('import_record')
+      .select('guest_id')
+      .where('import_job_id', '=', job.id)
+      .where('run', '=', job.commit_run!)
+      .where('group_key', '=', group)
+      .where('guest_id', 'is not', null)
+      .limit(1)
+      .executeTakeFirst();
+    return earlier?.guest_id ?? null;
+  }
+
+  /** A reservation with this number already imported into the location and not rolled back. */
+  private async importedBefore(trx: Transaction<DB>, scope: TenantContext, externalId: string): Promise<boolean> {
+    const found = await trx
+      .selectFrom('provenance')
+      .select('id')
+      .where('organisation_id', '=', scope.organisationId)
+      .where('location_id', '=', locationOf(scope))
+      .where('entity_type', '=', 'reservation')
+      .where('external_id', '=', externalId)
+      .where('rolled_back_at', 'is', null)
+      .limit(1)
+      .executeTakeFirst();
+    return found !== undefined;
+  }
+
+  /**
+   * One provenance row per profile the job filled: the values before stay
+   * those before the first fill. A profile this job created keeps its one
+   * `created` row with the new version, so its rollback still archives it.
+   */
+  private async recordFill(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    job: JobRow,
+    record: CommitRecord,
+    guestId: string,
+    filled: { before: Record<string, unknown>; after: Record<string, unknown>; version: number },
+  ): Promise<void> {
+    const own = await trx
+      .updateTable('provenance')
+      .set({ version_after: filled.version })
+      .where('import_job_id', '=', job.id)
+      .where('entity_type', '=', 'guest')
+      .where('entity_id', '=', guestId)
+      .where('action', '=', 'created')
+      .where('rolled_back_at', 'is', null)
+      .returning('id')
+      .execute();
+    if (own.length > 0) return;
+    const existing = await trx
+      .selectFrom('provenance')
+      .select(['id', 'before_json', 'after_json'])
+      .where('import_job_id', '=', job.id)
+      .where('entity_type', '=', 'guest')
+      .where('entity_id', '=', guestId)
+      .where('action', '=', 'updated')
+      .where('rolled_back_at', 'is', null)
+      .executeTakeFirst();
+    if (!existing) {
+      await this.provenance(trx, scope, job, record, {
+        entityType: 'guest',
+        entityId: guestId,
+        action: 'updated',
+        externalId: null,
+        before: filled.before,
+        after: filled.after,
+        versionAfter: filled.version,
+      });
+      return;
+    }
+    await trx
+      .updateTable('provenance')
+      .set({
+        before_json: JSON.stringify({ ...filled.before, ...(existing.before_json as Record<string, unknown>) }),
+        after_json: JSON.stringify({ ...(existing.after_json as Record<string, unknown>), ...filled.after }),
+        version_after: filled.version,
+      })
+      .where('id', '=', existing.id)
+      .execute();
+  }
+
+  private async provenance(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    job: JobRow,
+    record: CommitRecord,
+    entry: {
+      entityType: 'guest' | 'reservation';
+      entityId: string;
+      action: 'created' | 'updated' | 'merged';
+      externalId: string | null;
+      before: Record<string, unknown> | null;
+      after: Record<string, unknown> | null;
+      versionAfter: number;
+      mergeId?: string;
+    },
+  ): Promise<void> {
+    await trx
+      .insertInto('provenance')
+      .values({
+        organisation_id: scope.organisationId,
+        location_id: locationOf(scope),
+        import_job_id: job.id,
+        import_record_id: record.id,
+        source_row: record.row_number,
+        entity_type: entry.entityType,
+        entity_id: entry.entityId,
+        action: entry.action,
+        external_system: entry.externalId ? 'import' : null,
+        external_id: entry.externalId,
+        mapping_version: job.mapping_version,
+        before_json: entry.before ? JSON.stringify(entry.before) : null,
+        after_json: entry.after ? JSON.stringify(entry.after) : null,
+        version_after: entry.versionAfter,
+        merge_id: entry.mergeId ?? null,
+        created_at: this.clock.now(),
+      })
+      .execute();
+  }
+}
+
+/** Test seams of the job runs: stop as an interruption would, smaller batches. */
+interface BatchOptions {
+  stopAfterBatches?: number;
+  batchSize?: number;
+}
+
+const JOB_COMMIT_COLUMNS = [
+  'j.commit_run',
+  'j.committed_by',
+  'j.commit_started_at',
+  'j.commit_finished_at',
+  'j.stop_reason',
+  'j.reconciliation_json',
+  'j.rolled_back_by',
+  'j.rollback_reason',
+  'j.rollback_started_at',
+  'j.rollback_finished_at',
+] as const;
+
+type JobRow = CommitColumns & {
+  version: number;
+  dry_run: number;
+  resume_cursor: number;
+  occupancy_choice: string | null;
+  mapping_version: number;
+  file_hash: string;
+};
+
+interface CommitContext {
+  job: JobRow;
+  actor: AuditActor;
+  ctx: RequestContext;
+  occupancy: OccupancyChoice;
+}
+
+interface CommitRecord {
+  id: string;
+  row_number: number;
+  group_key: string | null;
+  normalised_json: unknown;
+  plan_json: unknown;
+  occurrence: string | null;
+}
+
+type ProvenanceRow = {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  action: string;
+  version_after: number;
+  before_json: unknown;
+  merge_id: string | null;
+  import_record_id: string;
+};
+
+function ids(guest: { guestId: string | null }, reservationId: string | null) {
+  return { guestId: guest.guestId, reservationId };
+}
+
+/** A row's error as a code: the API error's code, never its message or data. */
+function codeOf(error: unknown): string {
+  if (error instanceof ApiError) {
+    const detail = error.details?.[0]?.code;
+    const raw = (error.code === 'validation_failed' && detail ? detail : error.code).toLowerCase();
+    const code = raw.replace(/[^a-z_]/g, '_').slice(0, 60);
+    return code || 'error';
+  }
+  return 'unexpected_error';
+}
+
+const SEVERITY: Record<RollbackRowResult, number> = { unchanged: 0, reverted: 1, skipped: 2, error: 3 };
+function worse(next: RollbackRowResult, current: RollbackRowResult | null): boolean {
+  return current === null || SEVERITY[next] > SEVERITY[current];
+}
+
+/**
+ * When a cancelled reservation was cancelled: the file's moment when it
+ * carries an offset (never read in the server's zone; ADR 0016), otherwise
+ * the arrival for history and the commit's time for a future booking.
+ */
+function cancelledAt(value: string | null, startsAt: Date, history: boolean, now: Date): Date {
+  if (value && /(Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    const at = new Date(value);
+    if (!Number.isNaN(at.getTime())) return at;
+  }
+  return history ? startsAt : now;
+}
+
+function reportRow(r: {
+  row_number: number;
+  guest_action: string;
+  reservation_action: string;
+  result: string | null;
+  result_code: string | null;
+  rollback_result: string | null;
+  rollback_code: string | null;
+}): ImportReportRow {
+  return {
+    rowNumber: r.row_number,
+    guestAction: r.guest_action as GuestAction,
+    reservationAction: r.reservation_action as ReservationAction,
+    result: r.result as ImportRowResult | null,
+    code: r.result_code,
+    rollback: r.rollback_result as RollbackRowResult | null,
+    rollbackCode: r.rollback_code,
+  };
+}
+
+function stale(): ApiError {
+  return ApiError.conflict('STALE_VERSION', 'The import was changed meanwhile; reload and try again.');
+}
+
+function locationOf(scope: TenantContext): string {
+  if (!scope.locationId) throw new Error('import routes are location-scoped');
+  return scope.locationId;
+}

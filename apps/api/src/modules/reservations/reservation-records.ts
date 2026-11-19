@@ -15,6 +15,8 @@ import type { BookingStatus, VisitStatus } from './reservation-transitions';
  */
 
 export type Source = 'widget' | 'google' | 'thefork' | 'phone' | 'walkin' | 'manual';
+/** A stored reservation's source: also `import`, which only an import commit sets (block B25). */
+export type StoredSource = Source | 'import';
 export type Language = 'nl' | 'en';
 
 export type DepositInput =
@@ -56,7 +58,7 @@ export interface Reservation {
   seatedAt: string | null;
   leftAt: string | null;
   channel: 'online' | 'counter';
-  source: Source;
+  source: StoredSource;
   sourceDetail: string | null;
   guestId: string | null;
   /** The contact as the booker gave it (block B15). */
@@ -198,7 +200,7 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     seatedAt: iso(row.seated_at),
     leftAt: iso(row.left_at),
     channel: row.channel as Reservation['channel'],
-    source: row.source as Source,
+    source: row.source as StoredSource,
     sourceDetail: row.source_detail,
     guestId: row.guest_id,
     guest: row.guest_name === null ? null : { name: row.guest_name, email: row.guest_email, phone: row.guest_phone },

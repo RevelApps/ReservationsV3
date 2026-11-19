@@ -52,6 +52,13 @@ export const ImportJobStatus = z.enum([
   // Block B24: the dry run is running / its preview and exceptions are ready.
   'validating',
   'validated',
+  // Block B25: the commit runs / finished / stopped (resume continues it); the rollback likewise.
+  'committing',
+  'committed',
+  'interrupted',
+  'rolling_back',
+  'rolled_back',
+  'rollback_incomplete',
   'failed',
 ]);
 export type ImportJobStatus = z.infer<typeof ImportJobStatus>;
@@ -479,6 +486,121 @@ export const ResolveImportRequest = z.strictObject({
 });
 export type ResolveImportRequest = z.infer<typeof ResolveImportRequest>;
 
+// ---------------------------------------------------------------------------
+// Block B25 — the commit, its rollback and the reconciliation (AIMIG-010..013,
+// IMPORT-006..009; ADR 0006; register DR-103).
+
+/** What a row's commit did. */
+export const ImportRowResult = z.enum(['created', 'updated', 'skipped', 'duplicate', 'error']);
+export type ImportRowResult = z.infer<typeof ImportRowResult>;
+/** What a row's rollback did (ADR 0006): reverted, skipped (a person changed it since), nothing to undo, or failed. */
+export const RollbackRowResult = z.enum(['reverted', 'skipped', 'unchanged', 'error']);
+export type RollbackRowResult = z.infer<typeof RollbackRowResult>;
+/** A reason code: lower case and underscores, never data from the file. */
+export const ImportCode = z.string().regex(/^[a-z_]{1,60}$/);
+
+export const ImportProgress = z.object({
+  /** The dry run whose plans are carried out. */
+  run: z.int().min(1),
+  /** Rows of that run. */
+  total: z.int().min(0),
+  /** Rows finished (any result). */
+  done: z.int().min(0),
+  guests: z.object({ created: z.int().min(0), updated: z.int().min(0), merged: z.int().min(0) }),
+  reservations: z.object({ created: z.int().min(0) }),
+  skipped: z.int().min(0),
+  failed: z.int().min(0),
+  committedBy: z.uuid().nullable(),
+  startedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime().nullable(),
+  /** Why the commit stopped (`interrupted`); resume continues it. */
+  stopReason: ImportCode.nullable(),
+});
+export type ImportProgress = z.infer<typeof ImportProgress>;
+
+export const RECONCILIATION_ITEMS = [
+  'rows',
+  'guests_created',
+  'guests_updated',
+  'guests_merged',
+  'reservations_created',
+] as const;
+export const ImportReconciliation = z.object({
+  checkedAt: z.iso.datetime(),
+  /** Per item: what the source and its plans called for, and what was written (counted from provenance). */
+  items: z.array(z.object({ item: z.enum(RECONCILIATION_ITEMS), expected: z.int().min(0), actual: z.int().min(0) })),
+  /** Items where the two differ. */
+  differences: z.int().min(0),
+});
+export type ImportReconciliation = z.infer<typeof ImportReconciliation>;
+
+export const ImportRollback = z.object({
+  reason: z.string(),
+  rolledBackBy: z.uuid().nullable(),
+  startedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime().nullable(),
+  reverted: z.int().min(0),
+  skipped: z.int().min(0),
+  unchanged: z.int().min(0),
+  failed: z.int().min(0),
+  stopReason: ImportCode.nullable(),
+});
+export type ImportRollback = z.infer<typeof ImportRollback>;
+
+export const CommitImportRequest = z.strictObject({
+  version: z.int().min(0),
+  /** The same file was imported before (409 DUPLICATE_IMPORT): import it anyway. */
+  confirmDuplicate: z.boolean().default(false),
+});
+export type CommitImportRequest = z.infer<typeof CommitImportRequest>;
+
+export const ResumeImportRequest = z.strictObject({ version: z.int().min(0) });
+export type ResumeImportRequest = z.infer<typeof ResumeImportRequest>;
+
+export const RollbackImportRequest = z.strictObject({
+  version: z.int().min(0),
+  reason: z.string().trim().min(1).max(500),
+});
+export type RollbackImportRequest = z.infer<typeof RollbackImportRequest>;
+
+export const ImportReportQuery = z.strictObject({ format: z.enum(['json', 'csv']).default('json') });
+export type ImportReportQuery = z.infer<typeof ImportReportQuery>;
+
+/** One row of the report that did not simply go through (skipped, failed, or not rolled back). */
+export const ImportReportRow = z.object({
+  rowNumber: z.int().min(1),
+  guestAction: GuestAction,
+  reservationAction: ReservationAction,
+  result: ImportRowResult.nullable(),
+  code: ImportCode.nullable(),
+  rollback: RollbackRowResult.nullable(),
+  rollbackCode: ImportCode.nullable(),
+});
+export type ImportReportRow = z.infer<typeof ImportReportRow>;
+
+/** The import report (IMPORT-PIPELINE § Import report): kept with the job, downloadable as CSV. */
+export const ImportReport = z.object({
+  importId: z.uuid(),
+  filename: z.string().nullable(),
+  sourceType: ImportSourceType,
+  fileHash: z.string(),
+  status: ImportJobStatus,
+  mapping: z.object({
+    version: z.int().min(1),
+    entries: z.array(z.object({ sourceColumn: z.string(), targetField: TargetField.nullable() })),
+  }),
+  preview: ImportPreview.nullable(),
+  commit: ImportProgress.nullable(),
+  /** Seconds from the start of the commit to its end, or until now while it runs. */
+  durationSeconds: z.int().min(0).nullable(),
+  reconciliation: ImportReconciliation.nullable(),
+  rollback: ImportRollback.nullable(),
+  /** At most 1,000 rows; the CSV has every row. */
+  rows: z.array(ImportReportRow),
+  rowsTotal: z.int().min(0),
+});
+export type ImportReport = z.infer<typeof ImportReport>;
+
 export const ImportJob = z.object({
   id: z.uuid(),
   organisationId: z.uuid(),
@@ -502,13 +624,24 @@ export const ImportJob = z.object({
   mapping: ImportMapping.nullable(),
   /** The latest dry run's figures (block B24); null before the first one. Current only while `validated`. */
   preview: ImportPreview.nullable(),
+  /** Block B25: the commit's progress and figures; null before the commit. */
+  commit: ImportProgress.nullable(),
+  reconciliation: ImportReconciliation.nullable(),
+  rollback: ImportRollback.nullable(),
   createdAt: z.iso.datetime(),
   analyzedAt: z.iso.datetime().nullable(),
   version: z.int().min(0),
 });
 export type ImportJob = z.infer<typeof ImportJob>;
 
-export const ImportJobSummary = ImportJob.omit({ schema: true, mapping: true, preview: true });
+export const ImportJobSummary = ImportJob.omit({
+  schema: true,
+  mapping: true,
+  preview: true,
+  commit: true,
+  reconciliation: true,
+  rollback: true,
+});
 export type ImportJobSummary = z.infer<typeof ImportJobSummary>;
 
 export const ImportJobList = z.object({ items: z.array(ImportJobSummary) });
