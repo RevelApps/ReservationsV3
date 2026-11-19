@@ -55,7 +55,9 @@ place (the public API).
 **Negative or cost:** changing a slug breaks the links that use it, so the
 staff screens do not offer it. An alias history that keeps an old slug
 redirecting (FEAT-009 P1) is not built here; it belongs to block B33, when a
-link can live on Google.
+link can live on Google. *Block B33 (register DR-97 d):* not built there
+either — no screen can change a slug, so a link on Google cannot break; the
+alias history is built together with any future slug change.
 **What this blocks or enforces:** the public bundle never imports staff code;
 production goes live on `reserve.guestit.com` only after DR-05 is verified,
 and only after a captcha provider is chosen (register DR-67 a).

@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { ChannelReport, ChannelReportQuery, GoogleOrigin } from '@guestit/contracts';
 import { sql } from 'kysely';
-import { ApiError } from '../../common/api-error';
-import { DATABASE } from '../../database/database.module';
-import type { Database } from '../../database/database';
-import type { TenantContext } from '../../database/tenant-context';
-import { ScopedRepository } from '../tenancy/scoped-repository';
+import { ApiError } from '../../../common/api-error';
+import { DATABASE } from '../../../database/database.module';
+import type { Database } from '../../../database/database';
+import type { TenantContext } from '../../../database/tenant-context';
+import { ScopedRepository } from '../../tenancy/scoped-repository';
 
 /**
  * Google as a channel (block B33; FEAT-009 P11; report.read), over business

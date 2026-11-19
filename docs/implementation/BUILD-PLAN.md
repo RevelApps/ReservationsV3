@@ -1849,7 +1849,7 @@ Google page in settings.
 pause, switch-off and re-enable; Google in reports.
 
 **Business logic.** Bookings arriving through `?ref=google` are stored with
-`source_detail=google`. Paused or switched off, Google visitors see the
+`source = google`, `source_detail = link` (register DR-96). Paused or switched off, Google visitors see the
 restaurant's phone number instead of booking; the server refuses their bookings.
 The partner application is investigated and documented (decision B17), with no
 claim of acceptance.
@@ -1858,13 +1858,29 @@ claim of acceptance.
 
 **Acceptance criteria.**
 1. A booking through the location's link with `?ref=google` is stored with
-   source detail `google` and counted in the Google report.
+   source detail `link` (register DR-96) and counted in the Google report.
 2. While paused or switched off, Google visitors cannot book and see the phone
    number; the server refuses such bookings.
 3. No feed, partner API or booking inside Google exists in V1 code.
 4. FEAT-009 § 9 passes for phase 1, as amended by its v2.0 update.
 
 **Definition of Done.** The common Definition of Done, including ADR 0011.
+
+*Block B33 as built (registers DR-96, DR-97 with its interpretations; ADR
+0011):* the api module is `apps/api/src/modules/integrations/google/` (the
+page, the derived status, the link check, the channel report); the origin and
+the refusal while paused are part of the public booking module, which reads
+the owner's choice through `google-records.ts`. The status derivation and the
+link live in `packages/contracts/src/integrations/google.ts`. The screens are
+`apps/web/src/features/settings/GooglePanel.tsx` (Settings → Integrations),
+the paused state of the public booking page, the origin label in the
+reservation list and editor, and `apps/web/src/features/integrations/GoogleChannelCard.tsx`
+in the reports. Migration `20261205090000_google_integration` adds
+`google_integration` and an index on Google reservations. Left out by the
+product owner's decision (DR-97): partner consent and the two partner
+statuses, the HQ overview and the platform console, the slug alias history.
+The partner application route is documented in
+`docs/integrations/GOOGLE-PARTNER-APPLICATION.md`, with no claim of acceptance.
 
 ---
 

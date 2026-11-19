@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { AuthorizationModule } from '../authorization/authorization.module';
+import { AuthorizationModule } from '../../authorization/authorization.module';
 import { GoogleReportService } from './google-report.service';
 import { GoogleController } from './google.controller';
 import { GoogleService } from './google.service';

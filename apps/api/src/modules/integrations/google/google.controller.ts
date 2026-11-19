@@ -5,10 +5,10 @@ import {
   type GoogleIntegration,
   UpdateGoogleIntegrationRequest,
 } from '@guestit/contracts';
-import { ZodBody } from '../../common/zod-body';
-import type { AuditActor } from '../audit/audit-writer';
-import { RequirePermission } from '../tenancy/access';
-import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { ZodBody } from '../../../common/zod-body';
+import type { AuditActor } from '../../audit/audit-writer';
+import { RequirePermission } from '../../tenancy/access';
+import { Ctx, type RequestContext } from '../../tenancy/request-context';
 import { GoogleReportService } from './google-report.service';
 import { GoogleService } from './google.service';
 

@@ -118,6 +118,7 @@ NAVIGATION = [
     ]),
     ("Integrations and AI", [
         ("docs/integrations/EXTERNAL-RESTAURANT-DATA.md", "External restaurant data (.NET)"),
+        ("docs/integrations/GOOGLE-PARTNER-APPLICATION.md", "Google partner application"),
         ("docs/ai/AI-GOVERNANCE.md", "AI governance"),
         ("docs/ai/AI-MIGRATION-ARCHITECTURE.md", "AI-assisted import"),
         ("docs/ai/IMPORT-PIPELINE.md", "Import pipeline"),

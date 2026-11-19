@@ -1,6 +1,6 @@
 import type { GoogleCheckProblem, GoogleState } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
-import type { DB } from '../../database/db.generated';
+import type { DB } from '../../../database/db.generated';
 
 /**
  * Reads shared by the Google page and the public booking path (block B33;

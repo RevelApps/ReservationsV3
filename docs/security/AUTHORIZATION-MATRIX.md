@@ -106,7 +106,11 @@ DR-83):* `GET /orgs/:o/export` needs an organisation-wide `guest.export` and
 step-up; while an organisation's trial is read-only every tenant mutation is
 refused (`403 TRIAL_READ_ONLY`) whatever the role, except the exports, and the
 staff app keeps only the read permissions and `guest.export`. Feature-specific permissions (attachments, invoice details,
-Booking Experiences) are defined in their feature specifications.
+Booking Experiences) are defined in their feature specifications. *Since block B33 (FEAT-009 § 5 item 2, § 6.3):* the Google page and its
+changes (`/…/:l/integrations/google`, `…/reachability`) need `settings.modify`
+(there is no separate read permission for settings); the Google channel report
+needs `report.read`. Only the public booking path may write the Google origin
+details; staff reservation writes refuse them (register DR-96).
 
 `guest.merge` covers merging guest profiles, including when an import
 proposes one: the import never performs an uncertain merge by itself.
