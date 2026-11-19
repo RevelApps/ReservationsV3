@@ -21867,7 +21867,6 @@ export interface operations {
             content: {
                 "application/octet-stream": string;
                 "text/csv": string;
-                "application/json": string;
                 "application/xml": string;
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
             };

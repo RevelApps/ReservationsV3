@@ -52720,12 +52720,6 @@
                 "format": "binary"
               }
             },
-            "application/json": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            },
             "application/xml": {
               "schema": {
                 "type": "string",
