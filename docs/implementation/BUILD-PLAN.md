@@ -2205,6 +2205,21 @@ data.
 
 **Definition of Done.** The common Definition of Done.
 
+*Block B24 as built (register DR-102 with its interpretations):* the dry run
+is the worker job `import.dry-run` (10,000 rows within 120 s needs the
+background); its logic is in `packages/backend/src/imports/` (`rows.ts`,
+`plan.ts`, `dry-run.ts`), the routes in `apps/api/src/modules/import/`. The
+matching rules of block B08 moved to `packages/backend/src/guests/matching.ts`
+and are used by both the guest module and the import (no second matching
+logic); the service rules moved to `packages/backend/src/services/`. Migration
+`20261210090000_import_resolution` adds `import_record`,
+`entity_resolution_candidate`, the dry-run columns of `import_job` and the
+permission `import.dietary` (Organisation Admin only). Statuses `validating`
+and `validated`. Screen: the dry run below the mapping in Settings → Data →
+Import (`apps/web/src/features/import/DryRun.tsx`). Duplicates against
+reservations already in Guestit and matching on the old system's guest id need
+provenance and follow with block B25; B24 finds duplicates within the file.
+
 ## B25 — Import: transactional write, rollback and reconciliation
 
 **Phase.** 5 · **Risk.** high

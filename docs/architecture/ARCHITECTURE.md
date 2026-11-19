@@ -125,6 +125,17 @@ anything is stored, and the modules that read files or AI answers cannot reach
 the database (a static test guards this). The guest identity keys (one phone
 rule) moved to `packages/backend/src/guests/identity-keys.ts`.
 
+*Since block B24 (register DR-102):* the dry run runs in the worker job
+`import.dry-run` (`packages/backend/src/imports/`: `rows.ts` reads every row
+with the mapping, `plan.ts` plans a row from its facts and a person's
+decisions, `dry-run.ts` gathers the facts and stores the plans). So that the
+api and the worker use one implementation, the guest matching rules moved to
+`packages/backend/src/guests/matching.ts` (the api's `guest-matcher.ts`
+delegates to it) and the service rules and records to
+`packages/backend/src/services/` (the api keeps named re-exports). The import
+API's decisions re-plan rows with the same `planRow`, so the preview is always
+the count of the stored plans.
+
 *Since block B36 (register DR-100):* the messaging providers' webhook lives in
 `apps/api/src/modules/notifications/messaging/` (signature, webhook service,
 SMS usage report); it updates only a message's delivery status, the SMS usage
