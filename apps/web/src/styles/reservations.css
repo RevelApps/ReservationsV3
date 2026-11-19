@@ -441,6 +441,12 @@
   align-items: baseline;
   gap: 10px;
   flex: none;
+  /* register DR-104 (block B26): never wider than the header — when the title, the
+     day/service switch, the counts and both pills (forecast, "zonder tafel") do not
+     fit on one line, the pills wrap onto the next instead of the screen scrolling */
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
 .ph-left h1 {
   font-size: 19px;

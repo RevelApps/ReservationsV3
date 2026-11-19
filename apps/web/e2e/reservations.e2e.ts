@@ -431,3 +431,35 @@ for (const viewport of WIDTHS) {
     await context.close();
   });
 }
+
+test('at 1024 px with the forecast and "zonder tafel" pills the header wraps instead of sticking out (DR-104; block B26)', async ({
+  page,
+}) => {
+  // The forecast needs months of history; its answer is stubbed so the real pill appears (block B21b).
+  await page.route('**/api/**/predictions?*', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({
+      response,
+      json: { ...body, expected: { reservations: 24, noShows: 1.4, cancellations: 2.6 } },
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedIn(page, env.people.manager);
+  // A day of its own (the day after the flow date), so the other tests' bookings never fill its zones.
+  const own = new Date(`${DATE}T12:00:00Z`);
+  own.setUTCDate(own.getUTCDate() + 1);
+  await page.goto(day(UTRECHT, own.toISOString().slice(0, 10)));
+  await expect(page.locator('#day-title')).toBeVisible();
+  const name = 'Rozemarijn Zonder-Tafel';
+  if ((await row(page, name).count()) === 0) await create(page, { name, time: '19:00', request: true });
+  else await row(page, name).getByRole('button', { name, exact: true }).click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByTestId('day-forecast')).toBeVisible();
+  await expect(page.locator('.planhead .pill.cau')).toBeVisible();
+  // Nothing of the reservations screen sticks out sideways, and both pills stay readable.
+  expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  for (const pill of [page.getByTestId('day-forecast'), page.locator('.planhead .pill.cau')]) {
+    await expect(pill).toBeInViewport({ ratio: 1 });
+  }
+});
