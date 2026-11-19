@@ -76,11 +76,17 @@ export const stateFor = (origin: NewAssignment['origin']): 'provisional' | 'fina
  */
 @Injectable()
 export class AssignmentService {
-  /** The active assignment by its id; with `forUpdate` its row is locked until the transaction ends. */
+  /**
+   * The active assignment by its id; with `forUpdate` (the default) its row is
+   * locked until the transaction ends. Read it unlocked first when the
+   * reservation row must be locked before it (lock order: reservation, then
+   * assignment — as a move does; block B26, DR-111 i).
+   */
   async active(
     trx: Transaction<DB>,
     scope: TenantContext & { locationId: string },
     assignmentId: string,
+    options: { forUpdate?: boolean } = {},
   ): Promise<ActiveAssignment | null> {
     const row = await trx
       .selectFrom('table_assignment')
@@ -88,7 +94,7 @@ export class AssignmentService {
       .where('location_id', '=', scope.locationId)
       .where('id', '=', assignmentId)
       .where('active', '=', true)
-      .forUpdate()
+      .$if(options.forUpdate !== false, (qb) => qb.forUpdate())
       .executeTakeFirst();
     return row
       ? {

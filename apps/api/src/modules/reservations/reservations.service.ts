@@ -378,9 +378,13 @@ export class ReservationsService extends ScopedRepository {
     await this.authorise(scope, actor, 'table.lock');
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
+      // Lock order as in a move: the reservation row first, then the assignment
+      // (block B26, DR-111 i: the opposite order deadlocked against a move).
+      const found = await this.assignments.active(trx, withLocation(scope), assignmentId, { forUpdate: false });
+      if (!found) throw ApiError.notFound();
+      const before = await this.locked(trx, scope, found.reservationId, options.version);
       const assignment = await this.assignments.active(trx, withLocation(scope), assignmentId);
       if (!assignment) throw ApiError.notFound();
-      const before = await this.locked(trx, scope, assignment.reservationId, options.version);
       if (before.bookingStatus === 'cancelled' || before.bookingStatus === 'no_show') {
         throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->${lock ? 'locked' : 'unlocked'}`);
       }

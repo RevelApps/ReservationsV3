@@ -14,7 +14,7 @@ code in B26 may settle.
 
 Suite results of 2026-11-19 (development machine, local PostgreSQL):
 unit (`npm run verify`), integration, tenant isolation (123), security (231),
-concurrency (41), contract (70), migration (22), performance (26) green; the
+concurrency (42, including the lock/move deadlock fixed in B26, DR-111 i), contract (70), migration (22), performance (26) green; the
 end-to-end suite 101/101 (now 102 with the drag test) in Chromium, Chrome,
 Firefox and WebKit. Not run: `attachments.storage.integration` needs Docker
 (register DR-91 c), Edge is not installed on the machine.
