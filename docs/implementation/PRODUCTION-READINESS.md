@@ -21,10 +21,11 @@ Firefox and WebKit. Not run: `attachments.storage.integration` needs Docker
 (register DR-91 c), Edge is not installed on the machine.
 
 ## Functional
-- **OPEN (DR-111 a–c)** Every feature in `../product/FEATURE-INVENTORY.md`
-  built, or explicitly deferred with a reason. — Built, except three parts
-  found in B26: the OPT-012 conflict mark, the fuller-times hint, and the tag
-  catalogues' colour, description and active switch.
+- **PASS (DR-111 a–c)** Every feature in `../product/FEATURE-INVENTORY.md`
+  built, or explicitly deferred with a reason: the OPT-012 conflict mark, the
+  fuller-times hint and the tag catalogues' colour, description and active
+  switch are deferred to later features (product owner, 2026-11-19); the
+  hint's switch and the three catalogue fields are hidden until then.
 - **PASS** Every rule in `../product/PRODUCT-DECISIONS.md` has a passing test
   (`TRACEABILITY-MATRIX.md` § Tests per row: 62 rows; the open parts are the
   three above).
@@ -42,7 +43,7 @@ Firefox and WebKit. Not run: `attachments.storage.integration` needs Docker
   including the security headers and the content security policy (DR-108;
   `e2e/security-headers.e2e.ts`). Embedding on other sites is not offered
   (DR-108 b).
-- **TO ACCEPT (DR-111 d)** Every threat in `../security/THREAT-MODEL.md` has a
+- **ACCEPTED (DR-111 d; product owner 2026-11-19, confirmed at review #5)** Every threat in `../security/THREAT-MODEL.md` has a
   mitigation or an accepted residual risk (§ Tests per threat): export volume
   (T2), honeypot and per-email limit (T10), CSP reports (T5), local
   breached-password list (T3).
@@ -93,7 +94,7 @@ Firefox and WebKit. Not run: `attachments.storage.integration` needs Docker
 - **PASS / LAUNCH STEP A8** Performance: day view < 1 s at 1,000
   reservations; availability month < 300 ms (p95); every budget in
   `../engineering/PERFORMANCE-BUDGETS.md` § Measured together in block B26.
-- **OPEN (DR-111 j)** Predictions and KPIs (200 ms / 1000 ms, p95): failed
+- **LAUNCH STEP A8 (DR-111 j)** Predictions and KPIs (200 ms / 1000 ms, p95): failed
   in 2 of 4 local runs on 2026-11-19 (217 ms; 1149 ms under the full CI
   load); to measure on staging.
 - **PASS / LAUNCH STEP D3** Accessibility: keyboard sign-in, focus

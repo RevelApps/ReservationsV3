@@ -2377,7 +2377,7 @@ severity and runbook, each log and probe rule shown firing (DR-109,
 `admin:revoke` (DR-110); drills as scripts (`scripts/drills/`: database
 restore, file restore, rollback — run locally, PASS); the end-to-end suite
 once per browser (`npm run test:e2e:browsers`; WebKit over HTTPS, DR-111 f);
-a test per threat and per traceability row (DR-111), plus a static test that
+a test per threat and per traceability row (DR-111; its findings decided by the product owner on 2026-11-19), plus a static test that
 all SQL is parameterised and a test that every dependency is pinned; the
 pentest scope, device checklist, legal-review questions and the go/no-go
 document. Acceptance 3, 4 (on staging images), 5 (provider alerts), 6, 7, 8
