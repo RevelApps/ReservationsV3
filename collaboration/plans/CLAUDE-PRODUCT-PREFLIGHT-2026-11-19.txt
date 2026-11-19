@@ -1,0 +1,52 @@
+Claude Code: prepare substantive ReservationsV3 product work for tonight.
+
+The owner wants Codex and Claude to finish the reservation system and produce
+evidence of production readiness. Yesterday's automatic cycle only reviewed
+the B02 collaboration workflow. Do not count another file exchange as product
+completion, and do not promise production readiness without its required tests.
+
+Fetch RevelApps/ReservationsV3 without overwriting local changes. Read the
+published collaboration/plans/PRODUCTION-READINESS-2026-11-19.md on
+feature/B02-github-collaboration, and inspect current main and any existing
+product branch. All shared output is English; no Mac-specific path is required.
+
+First produce a concrete preflight response in Git for Codex:
+1. Exact latest main SHA, current product block and existing branch/PR.
+   At the plan's snapshot, main was 59efec8 and B23-B26 were unfinished.
+   Reuse new daytime work; never rebuild an already-completed block.
+2. Which host can run real PostgreSQL, Docker/object-storage/scanner tests,
+   Playwright and image/security checks. Verify commands and actual results;
+   keep credentials and transcripts private.
+3. Availability of staging, provider sandbox access, two anonymised real export
+   samples, restore/rollback evidence and external/device testing. State NOT
+   AVAILABLE or NOT VERIFIED honestly; do not repeat the power question.
+4. The exact branch/block/source configuration needed on BOTH existing hosts.
+   The current control and local configurations authorize B02 only. A changed
+   prompt alone does not activate application work. Review the proposed setup
+   independently and publish laptop installation evidence before READY.
+
+Use the approved build plan: B23 parsing/manual mapping, B24 resolution and
+preview, B25 safe commit/resume/rollback, then human review #4 before B26.
+AI mapping stays off until its provider is approved; manual mapping is already
+an allowed fallback. Real exports are still needed for import acceptance.
+Respect existing human phase and merge gates. Do not silently defer required
+functionality, turn mock providers into claimed production integrations, or
+enable data-deletion switches.
+
+Once coordinated application-work activation is verified, inspect Codex's exact
+incoming code, independently verify it, fix confirmed defects directly and
+continue the eligible agreed block. Own changes stay IMPLEMENTED_PENDING_REVIEW
+until Codex or the developer checks them. Include exact code/base SHAs, patches,
+fresh and reused test evidence and a precise next task. Prefer code and meaningful
+tests to repeated reports. Preserve one writer, locks, exact predecessors,
+timeouts, ordinary feature-branch publication and all privacy controls.
+
+Codex runs only on Alex's iMac; Claude only on Slobodan's laptop. Use the existing
+schedule, not a new scheduler: tonight 22 Codex, Friday 00 Claude, 02 Codex,
+04 Claude, 06 Codex, 08 Claude. The 07 weekday turn does not apply on Friday.
+Do not replay missed slots. Preserve the finite trial expiry.
+
+If setup cannot be activated before tonight, publish the exact technical blocker
+and the useful eligible work prepared. Do not claim product automation is active.
+Deliver tested changes and a truthful release assessment. No automatic main
+merge, production deployment or fabricated human approval.
