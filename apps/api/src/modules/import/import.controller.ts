@@ -9,11 +9,18 @@ import {
   Post,
   Query,
   Req,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import {
   AnalyzeImportRequest,
+  CommitImportRequest,
   DryRunImportRequest,
+  type ImportReport,
+  ImportReportQuery,
+  ResumeImportRequest,
+  RollbackImportRequest,
   type ImportExceptions,
   ImportExceptionsQuery,
   ResolveImportRequest,
@@ -22,12 +29,13 @@ import {
   ImportUploadQuery,
   MapImportRequest,
 } from '@guestit/contracts';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { ApiError } from '../../common/api-error';
 import { ZodBody } from '../../common/zod-body';
 import { RequirePermission } from '../tenancy/access';
 import { Ctx, type RequestContext } from '../tenancy/request-context';
 import { importBytes, ImportUploadGuard } from './import-upload.guard';
+import { ImportCommitService } from './import-commit.service';
 import { ImportService } from './import.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,11 +50,16 @@ const idOf = (value: string) => {
  * B24; AIMIG-005..009, IMPORT-003..005; DR-102). Every route needs
  * `import.execute` in the location; dietary data in a dry run needs
  * `import.dietary` as well, a merge decision `guest.merge`. The upload body
- * is the file's raw bytes (no multipart).
+ * is the file's raw bytes (no multipart). Commit, resume, rollback and the
+ * report (block B25; AIMIG-010..013, IMPORT-006..009; DR-103): the work runs
+ * as jobs in the api; the routes answer 202 with the job.
  */
 @Controller('orgs/:orgId/locations/:locationId/imports')
 export class ImportController {
-  constructor(@Inject(ImportService) private readonly imports: ImportService) {}
+  constructor(
+    @Inject(ImportService) private readonly imports: ImportService,
+    @Inject(ImportCommitService) private readonly commits: ImportCommitService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -124,5 +137,57 @@ export class ImportController {
     @Body(new ZodBody(ResolveImportRequest)) body: ResolveImportRequest,
   ): Promise<ImportJob> {
     return this.imports.resolve(ctx.scope, idOf(importId), body, ctx.userId);
+  }
+
+  @Post(':importId/commit')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermission('import.execute')
+  commit(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(CommitImportRequest)) body: CommitImportRequest,
+  ): Promise<ImportJob> {
+    return this.commits.commit(ctx.scope, idOf(importId), body, ctx.userId);
+  }
+
+  @Post(':importId/resume')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermission('import.execute')
+  resume(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(ResumeImportRequest)) body: ResumeImportRequest,
+  ): Promise<ImportJob> {
+    return this.commits.resume(ctx.scope, idOf(importId), body, ctx.userId);
+  }
+
+  @Post(':importId/rollback')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermission('import.execute')
+  rollback(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Body(new ZodBody(RollbackImportRequest)) body: RollbackImportRequest,
+  ): Promise<ImportJob> {
+    return this.commits.rollback(ctx.scope, idOf(importId), body, ctx.userId);
+  }
+
+  /** The import report as JSON, or with `format=csv` as a download (codes only, formula-safe). */
+  @Get(':importId/report')
+  @RequirePermission('import.execute')
+  async report(
+    @Ctx() ctx: RequestContext,
+    @Param('importId') importId: string,
+    @Query(new ZodBody(ImportReportQuery)) query: ImportReportQuery,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ImportReport | StreamableFile> {
+    if (query.format !== 'csv') return this.commits.report(ctx.scope, idOf(importId));
+    const { filename, body } = await this.commits.reportCsv(ctx.scope, idOf(importId));
+    response.setHeader('Cache-Control', 'no-store');
+    return new StreamableFile(body, {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="${filename}"`,
+      length: body.length,
+    });
   }
 }

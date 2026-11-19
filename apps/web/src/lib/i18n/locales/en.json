@@ -252,7 +252,8 @@
       "thefork": "TheFork",
       "phone": "Phone",
       "walkin": "Walk-in",
-      "manual": "Manual"
+      "manual": "Manual",
+      "import": "Import"
     },
     "action": {
       "cancel": "Cancel",
@@ -1638,7 +1639,7 @@
     "import": {
       "title": "Import data",
       "sub": "Bring guests and bookings over from your previous system.",
-      "note": "Upload an export, map its columns onto Guestit’s fields and run a dry run to see exactly what would be imported. Nothing is imported yet; the import itself follows in the next step.",
+      "note": "Upload an export, map its columns onto Guestit’s fields and run a dry run to see exactly what will be imported. Nothing is imported until you have reviewed the dry run and chosen Start import; an import can be rolled back.",
       "upload": "Upload a file",
       "formats": "CSV, Excel (.xlsx), JSON or XML, up to {{mb}} MB.",
       "choose": "Choose an export file or drop it here",
@@ -1665,7 +1666,13 @@
         "mapped": "Mapped",
         "validating": "Being checked",
         "validated": "Dry run ready",
-        "failed": "Unreadable"
+        "failed": "Unreadable",
+        "committing": "Being imported",
+        "committed": "Imported",
+        "interrupted": "Interrupted",
+        "rolling_back": "Being rolled back",
+        "rolled_back": "Rolled back",
+        "rollback_incomplete": "Rollback incomplete"
       },
       "found": "{{count}} rows and {{columns}} columns found ({{type}})",
       "analyzing": "The file is being analysed. This usually takes a few seconds.",
@@ -1785,7 +1792,7 @@
         "nothingWritten": "Nothing is imported yet.",
         "running": "The dry run is running. This can take up to two minutes for large files.",
         "preview": "Preview (dry run {{run}})",
-        "ready": "No row waits for a decision. The import itself follows in the next step.",
+        "ready": "No row waits for a decision. You can import now.",
         "notReady_one": "{{count}} row waits for your decision.",
         "notReady_other": "{{count}} rows wait for your decision.",
         "group": {
@@ -1906,6 +1913,71 @@
         "invalidRows_one": "{{count}} row cannot be imported. Correct it in the source file, or it is left out.",
         "invalidRows_other": "{{count}} rows cannot be imported. Correct them in the source file, or they are left out.",
         "automatic": "{{percent}}% of the columns were mapped as Guestit proposed."
+      },
+      "commit": {
+        "title": "Import",
+        "intro": "The import writes exactly what the dry run shows: guests and reservations, in batches. Guests receive no message. You can roll the import back afterwards.",
+        "notReady": "Take every decision in the dry run first.",
+        "start": "Start import",
+        "duplicate": "This file was imported before. Import it anyway? Reservation numbers that already exist are skipped.",
+        "confirmDuplicate": "Import anyway",
+        "progress": "Import progress",
+        "running": "Importing: {{done}} of {{total}} rows.",
+        "interrupted": "The import was interrupted after {{done}} of {{total}} rows. Resume it: rows already imported are not written again.",
+        "resume": "Resume",
+        "done": "Import finished ({{when}}).",
+        "fig": {
+          "guestsCreated": "New guests",
+          "guestsUpdated": "Guests completed",
+          "guestsMerged": "Guests merged",
+          "reservations": "Reservations",
+          "skipped": "Rows skipped",
+          "failed": "Rows with an error"
+        },
+        "reconciliation": "Check against the source file",
+        "reconOk": "Everything matches the source file.",
+        "reconDiff_one": "{{count}} difference with the source file. See the report.",
+        "reconDiff_other": "{{count}} differences with the source file. See the report.",
+        "reconItem": "Item",
+        "expected": "In the file",
+        "actual": "Imported",
+        "recon": {
+          "rows": "Rows processed",
+          "guests_created": "New guests",
+          "guests_updated": "Guests completed",
+          "guests_merged": "Guests merged",
+          "reservations_created": "Reservations"
+        },
+        "report": "Download report (CSV)",
+        "rollback": "Roll back",
+        "retryRollback": "Roll back again",
+        "rollbackIntro": "Rolling back cancels the imported reservations, archives the new guests and reverts completed details and merges — only what has not changed since the import. Guests receive no message.",
+        "reason": "Reason",
+        "confirmRollback": "Roll back import",
+        "cancel": "Cancel",
+        "rollbackTitle": "Rollback",
+        "rollingBack": "Rolling back…",
+        "rolledBack": "Rolled back ({{when}}).",
+        "rollbackIncomplete": "The rollback did not fully succeed. Try again; what was already rolled back stays so.",
+        "reasonWas": "Reason: {{reason}}",
+        "rollbackFig": {
+          "reverted": "Rolled back",
+          "skipped": "Skipped (changed after the import)",
+          "unchanged": "Nothing to roll back",
+          "failed": "Failed"
+        },
+        "skippedRows_one": "{{count}} item was not rolled back because someone changed it after the import. It is in the report.",
+        "skippedRows_other": "{{count}} items were not rolled back because someone changed them after the import. They are in the report.",
+        "errors": {
+          "STALE_VERSION": "The import was changed meanwhile. Reload and try again.",
+          "IMPORT_NOT_READY": "Take every decision in the dry run first.",
+          "IMPORT_COMMITTED": "This import has already started.",
+          "IMPORT_BUSY": "The import is still running.",
+          "IMPORT_NOT_INTERRUPTED": "Only an interrupted import can be resumed.",
+          "IMPORT_NOT_COMMITTED": "Only an imported file can be rolled back.",
+          "IMPORT_ROLLED_BACK": "This import was already rolled back.",
+          "FORBIDDEN": "You do not have permission for this."
+        }
       }
     }
   },

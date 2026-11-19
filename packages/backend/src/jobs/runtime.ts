@@ -7,7 +7,16 @@ import {
   scrubText,
 } from '@guestit/observability/node';
 import type { Job, PgBoss } from 'pg-boss';
-import { deadLetterQueue, type JobDefinition, type JobKey, type JobPayload, JOBS } from './catalogue.ts';
+import {
+  type ApiJobKey,
+  deadLetterQueue,
+  type JobDefinition,
+  type JobKey,
+  type JobPayload,
+  jobProcess,
+  JOBS,
+  type WorkerJobKey,
+} from './catalogue.ts';
 import { ensureQueues } from './boss.ts';
 import type { JobEnvelope } from './queue.ts';
 import { MissingJobScopeError } from './scoped-job.ts';
@@ -21,7 +30,10 @@ export interface JobContext {
 }
 
 export type JobHandler<K extends JobKey> = (payload: JobPayload<K>, context: JobContext) => Promise<unknown>;
-export type JobHandlers = { [K in JobKey]: JobHandler<K> };
+/** The worker's handlers: every job but the api's (block B25). */
+export type JobHandlers = { [K in WorkerJobKey]: JobHandler<K> };
+/** The api's handlers (block B25; register DR-103 a). */
+export type ApiJobHandlers = { [K in ApiJobKey]: JobHandler<K> };
 
 /** Counts per queue since start (job metrics; each run is also one structured log line). */
 export interface JobCounts {
@@ -37,6 +49,8 @@ export interface RuntimeOptions {
   pollingIntervalSeconds?: number;
   /** Register the cron schedules of the catalogue (off in tests that trigger jobs themselves). */
   schedules?: boolean;
+  /** Which process this runtime serves: only its own jobs are registered (default: the worker). */
+  process?: 'worker' | 'api';
 }
 
 /**
@@ -52,7 +66,7 @@ export class JobRuntime {
 
   constructor(
     private readonly boss: PgBoss,
-    private readonly handlers: JobHandlers,
+    private readonly handlers: JobHandlers | ApiJobHandlers,
     private readonly options: RuntimeOptions,
   ) {}
 
@@ -62,6 +76,7 @@ export class JobRuntime {
     await ensureQueues(this.boss);
     for (const key of Object.keys(JOBS) as JobKey[]) {
       const definition: JobDefinition = JOBS[key];
+      if (jobProcess(definition) !== (this.options.process ?? 'worker')) continue;
       if (definition.schedule && this.options.schedules !== false) {
         await this.boss.schedule(definition.name, definition.schedule, { payload: {} }, { tz: 'UTC' });
       }
@@ -101,7 +116,8 @@ export class JobRuntime {
           context.scope = scope.data;
         }
         const payload = definition.payload.parse(job.data?.payload) as JobPayload<K>;
-        const result = await this.handlers[key](payload, context);
+        const handler = (this.handlers as Partial<Record<JobKey, JobHandler<K>>>)[key]!;
+        const result = await handler(payload, context);
         this.count(definition.name, 'completed');
         this.options.logger.info('job completed', {
           ...fields,

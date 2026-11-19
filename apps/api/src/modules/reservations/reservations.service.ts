@@ -28,6 +28,7 @@ import {
   type RankedSeat,
 } from '../capacity/capacity.service';
 import type { CandidateReason } from '../constraints/constraint-engine';
+import { OVERRIDABLE } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
 import { addDays, type NotificationIntent, NotificationPlanner, syncDecisionOutcome } from '@guestit/backend';
@@ -187,6 +188,39 @@ export type CreatedReservation = Reservation & {
 };
 
 const MINUTE = 60_000;
+
+/**
+ * Block B25 (DR-103 c): an imported booking already exists in the old
+ * system, so the service time and the arrival and service limits are not
+ * applied; the table's own occupancy, blocks, fit and the zone limits are.
+ */
+const IMPORT_WAIVED = OVERRIDABLE;
+
+/** One reservation of an import commit (block B25). */
+export interface ImportReservationInput {
+  importJobId: string;
+  /** The local date and time as the file gave them, with the occurrence chosen for a double hour. */
+  date: string;
+  time: string;
+  occurrence: 'first' | 'second' | null;
+  startsAt: Date;
+  businessDate: string;
+  durationMinutes: number;
+  partySize: number;
+  status: 'confirmed' | 'request' | 'cancelled' | 'no_show';
+  /** Before the location's current business date. */
+  history: boolean;
+  /** The named table (future bookings only); null without one. */
+  seatId: string | null;
+  /** The named area's zone. */
+  zoneId: string | null;
+  guestId: string | null;
+  contact: BookingContact | null;
+  language: Language;
+  note: string | null;
+  tags: string[];
+  cancelledAt: Date | null;
+}
 const REQUEST_ID_KEY = 'reservation_location_request_id_key';
 
 /**
@@ -596,6 +630,192 @@ export class ReservationsService extends ScopedRepository {
     await this.recordOverride(trx, scope, actor, row.id, checked, input.override);
     await this.notify(trx, scope, { kind: 'created', reservationId: row.id });
     return { ...created, overridden: checked.overridden, guestLink };
+  }
+
+  // ---- import mode (block B25; register DR-103 c) ----
+
+  /**
+   * One reservation of an import commit, inside the commit's transaction
+   * (DR-103 c). The same tenancy, data checks and audit as `create`, and the
+   * table goes through the same capacity check and the one assignment write
+   * path — but the booking already exists in the old system, so the service
+   * time, arrival and service limits are waived (the overridable codes), it
+   * keeps the status it had (history as it was: a confirmed visit in the past
+   * is done), and nothing is sent or planned (DR-103 b): no notification, no
+   * reminder, no prediction. A table the check refuses (taken, blocked, too
+   * small, the zone full) returns `clash`, and the caller follows the dry
+   * run's occupancy choice. Without a table the reservation is placed in the
+   * zone of the named area, or the location's first zone.
+   */
+  async importWithin(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    input: ImportReservationInput,
+    actor: AuditActor,
+  ): Promise<{ id: string; version: number } | { clash: true }> {
+    const location = locationOf(scope);
+    if (input.guestId) await this.checkGuest(trx, scope, input.guestId);
+    const contact = input.contact ? await this.guests.normalise(trx, scope.organisationId, input.contact) : null;
+    const status = input.status;
+    const placeTable = input.seatId !== null && !input.history && (status === 'confirmed' || status === 'request');
+    let checked: Checked | null = null;
+    if (placeTable) {
+      try {
+        checked = await this.capacity.lockAndCheck(
+          trx,
+          scope,
+          {
+            date: input.date,
+            time: input.time,
+            occurrence: input.occurrence ?? undefined,
+            partySize: input.partySize,
+            channel: 'counter',
+            durationMinutes: input.durationMinutes,
+            seatId: input.seatId!,
+          },
+          { overrides: [...IMPORT_WAIVED] },
+        );
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 409 || error.status === 422)) return { clash: true };
+        throw error;
+      }
+    } else {
+      await this.capacity.lockStay(trx, scope, input.startsAt, input.durationMinutes);
+    }
+    const zoneId = checked?.zoneId ?? input.zoneId ?? (await this.firstZone(trx, location));
+    const timeZone = await this.capacity.zoneOf(trx, scope);
+    const startsAt = input.startsAt;
+    const endsAt = new Date(startsAt.getTime() + input.durationMinutes * MINUTE);
+    // History keeps what happened: a confirmed visit in the past was done (DR-103 c).
+    const done = input.history && status === 'confirmed';
+    const row = await trx
+      .insertInto('reservation')
+      .values({
+        organisation_id: scope.organisationId,
+        location_id: location,
+        start_at: startsAt,
+        business_date: input.businessDate as never,
+        time_zone: timeZone,
+        duration_min: input.durationMinutes,
+        party_size: input.partySize,
+        zone_id: zoneId,
+        booking_status: status,
+        visit_status: done ? 'done' : 'expected',
+        arrived_at: done ? startsAt : null,
+        seated_at: done ? startsAt : null,
+        left_at: done ? endsAt : null,
+        cancelled_at: status === 'cancelled' ? (input.cancelledAt ?? startsAt) : null,
+        no_show_at: status === 'no_show' ? startsAt : null,
+        channel: 'counter',
+        source: 'import',
+        source_detail: null,
+        guest_id: input.guestId,
+        guest_name: contact?.name ?? null,
+        guest_email: contact?.email ?? null,
+        guest_phone: contact?.phone ?? null,
+        language: input.language,
+        note: input.note?.trim() || null,
+        tags: [...new Set(input.tags)],
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    if (checked?.seat) await this.seat(trx, scope, row.id, checked, actor, 'booking', null, 'import');
+    const created = (await loadReservation(trx, location, row.id))!;
+    await this.record(trx, scope, actor, 'reservation.imported', row.id, undefined, {
+      ...snapshot(created),
+      importJobId: input.importJobId,
+    });
+    return { id: row.id, version: created.version };
+  }
+
+  /**
+   * The rollback of one imported reservation (block B25; ADR 0006): only
+   * while it is exactly as the import left it (`version`), otherwise it is
+   * skipped and reported. It is cancelled whatever its status, its visit
+   * cleared and its table given free, in the caller's transaction; nothing
+   * is sent (DR-103 b). An imported reservation already cancelled stays so.
+   */
+  async voidImported(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    version: number,
+    actor: AuditActor,
+    importJobId: string,
+  ): Promise<'reverted' | 'skipped' | 'unchanged'> {
+    const location = locationOf(scope);
+    const current = await loadReservation(trx, location, id);
+    if (!current || current.version !== version || current.source !== 'import') return 'skipped';
+    await this.capacity.lockStay(trx, scope, new Date(current.startAt), current.durationMinutes);
+    const before = await trx
+      .selectFrom('reservation')
+      .select(['version', 'booking_status', 'visit_status'])
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    if (before.version !== version) return 'skipped';
+    if (before.booking_status === 'cancelled' && before.visit_status === 'expected' && !current.seatId) {
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.import_voided',
+        id,
+        { bookingStatus: 'cancelled' },
+        {
+          bookingStatus: 'cancelled',
+          importJobId,
+        },
+      );
+      return 'unchanged';
+    }
+    const now = this.clock.now();
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({
+        booking_status: 'cancelled',
+        visit_status: 'expected',
+        arrived_at: null,
+        seated_at: null,
+        left_at: null,
+        no_show_at: null,
+        no_show_fee: null,
+        no_show_fee_currency: null,
+        cancelled_at: before.booking_status === 'cancelled' ? eb.ref('cancelled_at') : now,
+        version: eb('version', '+', 1),
+      }))
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .where('version', '=', version)
+      .execute();
+    await this.assignments.release(trx, withLocation(scope), id, now);
+    await syncDecisionOutcome(trx, location, [id]);
+    await this.record(
+      trx,
+      scope,
+      actor,
+      'reservation.import_voided',
+      id,
+      { bookingStatus: before.booking_status, visitStatus: before.visit_status, seatId: current.seatId },
+      { bookingStatus: 'cancelled', importJobId },
+    );
+    return 'reverted';
+  }
+
+  /** The location's first zone: where an imported reservation without a table or area waits for one. */
+  private async firstZone(trx: Transaction<DB>, location: string): Promise<string> {
+    const zone = await trx
+      .selectFrom('zone')
+      .select('id')
+      .where('location_id', '=', location)
+      .where('archived_at', 'is', null)
+      .orderBy('sort_order')
+      .orderBy('id')
+      .limit(1)
+      .executeTakeFirst();
+    if (!zone) throw ApiError.conflict('NO_ZONE', 'The location has no zone to place the reservation in.');
+    return zone.id;
   }
 
   /** RES-014: an online party above the online maximum arrives as a request without a table. */
@@ -1330,6 +1550,8 @@ export class ReservationsService extends ScopedRepository {
     actor: AuditActor,
     trigger: DecisionTrigger,
     override?: { reason: string } | null,
+    /** Block B25: a table written by an import commit. */
+    source: 'import' | null = null,
   ) {
     const seat = checked.seat!;
     const location = locationOf(scope);
@@ -1360,11 +1582,11 @@ export class ReservationsService extends ScopedRepository {
         endsAt: new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE),
         turnMinutes: checked.loaded.world.turnMinutes,
         // The server chose the table of a guest's booking (block B15); staff chose theirs.
-        origin: actor.actorType === 'guest' ? 'engine' : 'staff',
+        origin: source ?? (actor.actorType === 'guest' ? 'engine' : 'staff'),
         createdBy: actor.actorId,
         decision: {
           trigger,
-          actorType: actor.actorType,
+          actorType: source ?? actor.actorType,
           seatLabel: seat.name,
           analysis,
           weights: config.weights,
@@ -1391,6 +1613,8 @@ export class ReservationsService extends ScopedRepository {
       .select('id')
       .where('organisation_id', '=', scope.organisationId)
       .where('id', '=', guestId)
+      // Block B25 (DR-103 d): nothing new links to a profile an import rollback archived.
+      .where('archived_at', 'is', null)
       .executeTakeFirst();
     if (!guest) throw ApiError.validation([{ field: 'guestId', code: 'unknown_guest' }]);
   }

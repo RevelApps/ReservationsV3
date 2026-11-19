@@ -72,7 +72,10 @@ test('the admin uploads an export, reviews the proposed mapping, corrects a colu
   const page = await open(browser);
   await page.goto(`/l/${AMERSFOORT}/settings/import`);
   await expect(page.getByRole('heading', { name: 'Gegevens importeren', level: 1 })).toBeVisible();
-  await expect(page.getByRole('note')).toContainText('Er wordt nu nog niets geïmporteerd');
+  // Block B25: the import exists now; the note says when it happens.
+  await expect(page.getByRole('note')).toContainText(
+    'Er wordt niets geïmporteerd voordat je de proefimport hebt bekeken',
+  );
   await shot(page, '01-import-start');
 
   await upload(page, 'reservations-semicolon.csv');

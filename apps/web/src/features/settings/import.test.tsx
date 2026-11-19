@@ -80,13 +80,24 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
     createdAt: '2026-11-19T09:00:00.000Z',
     analyzedAt: '2026-11-19T09:00:05.000Z',
     preview: null,
+    commit: null,
+    reconciliation: null,
+    rollback: null,
     version: 2,
     ...overrides,
   };
 }
 
 const summary = (j: ImportJob) => {
-  const { schema: _schema, mapping: _mapping, preview: _preview, ...rest } = j;
+  const {
+    schema: _schema,
+    mapping: _mapping,
+    preview: _preview,
+    commit: _commit,
+    reconciliation: _reconciliation,
+    rollback: _rollback,
+    ...rest
+  } = j;
   return rest;
 };
 
@@ -117,10 +128,13 @@ function choose(file: File) {
 }
 
 describe('data import (block B23; AIMIG-001..004)', () => {
-  it('says nothing is imported yet and lists earlier imports', async () => {
+  it('says nothing is imported before the dry run is reviewed and lists earlier imports', async () => {
     setup();
     expect(await open()).toBeVisible();
-    expect(screen.getByRole('note')).toHaveTextContent('Er wordt nu nog niets geïmporteerd');
+    // Block B25: the import exists now; the note says when it happens.
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Er wordt niets geïmporteerd voordat je de proefimport hebt bekeken en op Import starten klikt',
+    );
     const row = await screen.findByTestId('import-row');
     expect(within(row).getByText('export.csv')).toBeVisible();
     expect(within(row).getByText('Koppeling nakijken')).toBeVisible();

@@ -102,6 +102,11 @@ exists yet. A POS record made through a Guestit role is `admin_managed`.
 the POS event log need `integration.manage` (issuing also step-up). The POS
 intake has no session: the connection's signature authenticates it and the
 connection decides the scope.
+*Since block B25 (register DR-103):* commit, resume, rollback and the report
+of an import need `import.execute`; a commit that carries out a merge planned
+in the dry run needs `guest.merge` as well (otherwise `403`, nothing starts).
+The rollback needs a reason and reverts only what no person changed since the
+import (ADR 0006).
 *Since block B24 (register DR-102 b):* `import.dietary` lets an import bring
 in allergy and dietary data (special-category data, decision B12): it is given
 per dry run with a lawful basis and recorded on the job with who gave it and

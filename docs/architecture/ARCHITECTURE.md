@@ -125,6 +125,19 @@ anything is stored, and the modules that read files or AI answers cannot reach
 the database (a static test guards this). The guest identity keys (one phone
 rule) moved to `packages/backend/src/guests/identity-keys.ts`.
 
+*Since block B25 (register DR-103 a):* the commit and the rollback of an
+import are pg-boss jobs processed by the **api** process, because they must
+write through the guest and reservation domain services, which live there. The
+job catalogue names each job's process (`process: 'api'`); the worker's runtime
+skips those jobs and the api's `ImportJobsRunner` registers only them, with a
+pg-boss instance in the producer role (no supervision, no schedules) on the
+shared jobs connection (`JOBS_CONNECTION`). `API_JOBS=off` turns the consumer
+off on an api instance. The import writes nothing itself into domain tables:
+`ImportCommitService` calls `ReservationsService.importWithin` /
+`voidImported`, the guest service's import methods and
+`GuestMergeService.mergeWithin` / `undoWithin`, and keeps only its own
+records, `provenance` and the job.
+
 *Since block B24 (register DR-102):* the dry run runs in the worker job
 `import.dry-run` (`packages/backend/src/imports/`: `rows.ts` reads every row
 with the mapping, `plan.ts` plans a row from its facts and a person's

@@ -296,6 +296,13 @@ import {
   ImportExceptions,
   ImportExceptionsQuery,
   ResolveImportRequest,
+  CommitImportRequest,
+  ResumeImportRequest,
+  RollbackImportRequest,
+  ImportReport,
+  ImportProgress,
+  ImportReconciliation,
+  ImportRollback,
 } from '../imports/imports.ts';
 
 /**
@@ -3537,6 +3544,13 @@ function registerImports(registry: OpenAPIRegistry): void {
     DryRunImportRequest,
     ImportExceptions,
     ResolveImportRequest,
+    CommitImportRequest,
+    ResumeImportRequest,
+    RollbackImportRequest,
+    ImportReport,
+    ImportProgress,
+    ImportReconciliation,
+    ImportRollback,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -3723,6 +3737,88 @@ function registerImports(registry: OpenAPIRegistry): void {
         'VALIDATION_FAILED, IMPORT_UNKNOWN_GROUP, IMPORT_UNKNOWN_ROW, IMPORT_INVALID_DECISION, ' +
           'IMPORT_DUPLICATE_DECISION',
       ),
+    } as never,
+  });
+  // Block B25 (AIMIG-010..013, IMPORT-006..009; ADR 0006; DR-103): the commit, its rollback and the report.
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/commit`,
+    operationId: 'commitImport',
+    tags: ['imports'],
+    summary:
+      'Commits the previewed dry run (import.execute; AIMIG-010): queues the commit, which writes the stored ' +
+      'plans in batches through the guest and reservation services and sends nothing to guests. Needs every ' +
+      'decision taken; the same file committed before needs confirmDuplicate.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('CommitImportRequest') } as never },
+    responses: {
+      202: withRequestId('Commit queued (status committing)', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_NOT_READY, DUPLICATE_IMPORT, IMPORT_COMMITTED, IMPORT_BUSY'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/resume`,
+    operationId: 'resumeImport',
+    tags: ['imports'],
+    summary:
+      'Resumes an interrupted commit with the rows not done (import.execute; AIMIG-013); rows already written ' +
+      'are never written again.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('ResumeImportRequest') } as never },
+    responses: {
+      202: withRequestId('Commit queued again (status committing)', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_NOT_INTERRUPTED, IMPORT_BUSY'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{importId}/rollback`,
+    operationId: 'rollbackImport',
+    tags: ['imports'],
+    summary:
+      'Rolls the import back with a reason (import.execute; AIMIG-012; ADR 0006): created reservations are ' +
+      'cancelled, created guests archived, filled fields and merges reverted — each only while it is as the ' +
+      'import left it; otherwise skipped and listed in the report. Nothing is sent to guests.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ImportId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('RollbackImportRequest') } as never },
+    responses: {
+      202: withRequestId('Rollback queued (status rolling_back)', 'ImportJob'),
+      ...write,
+      409: err('STALE_VERSION, IMPORT_NOT_COMMITTED, IMPORT_ROLLED_BACK, IMPORT_BUSY'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{importId}/report`,
+    operationId: 'importReport',
+    tags: ['imports'],
+    summary:
+      'The import report (import.execute; IMPORT-007..009): mapping, preview, commit figures, duration, ' +
+      'reconciliation, rollback and the rows that did not go through; format=csv downloads every row ' +
+      '(codes only, never guest data; formula-safe).',
+    security,
+    parameters: [
+      ...params('OrgId', 'LocationId', 'ImportId'),
+      { name: 'format', in: 'query', required: false, schema: { type: 'string', enum: ['json', 'csv'] } },
+    ] as never,
+    responses: {
+      200: {
+        description: 'The report',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { ...json('ImportReport'), 'text/csv': { schema: { type: 'string' } } },
+      },
+      ...read,
+      409: err('IMPORT_NO_DRY_RUN'),
+      422: err('VALIDATION_FAILED'),
     } as never,
   });
 }

@@ -851,3 +851,86 @@ input[type='file']:focus-visible + .impdrop,
   align-items: center;
   gap: 6px 8px;
 }
+
+/* Settings → Data → Import: the import itself, its result and rollback (block B25). */
+.impcommit {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider);
+}
+.impcommit h3 {
+  margin: 0 0 4px;
+}
+.impcommit h4 {
+  margin: 16px 0 8px;
+}
+.impcommit .vmsg.goed {
+  background: var(--positive-soft);
+  color: var(--positive);
+  border: 1px solid rgba(62, 142, 90, 0.28);
+}
+.impdup {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.impbar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--divider);
+  overflow: hidden;
+  margin: 8px 0;
+}
+.impbar span {
+  display: block;
+  height: 100%;
+  background: var(--signal);
+  transition: width 0.3s ease;
+}
+.impresult {
+  margin: 10px 0 0;
+}
+.imprecon .tbl {
+  max-width: 520px;
+}
+.imprecon .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.imprecon tr.impdiff td {
+  color: var(--caution-ink);
+  font-weight: 600;
+}
+.impreason {
+  overflow-wrap: anywhere;
+}
+.imprbform {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+}
+.imprbform textarea {
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .imprecon .tbl {
+    width: 100%;
+    table-layout: fixed;
+  }
+  .imprecon .tbl th:first-child {
+    width: 44%;
+  }
+  .imprecon .tbl th,
+  .imprecon .tbl td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .imprecon .tbl th {
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: normal;
+    hyphens: auto;
+    overflow-wrap: break-word;
+  }
+}

@@ -127,6 +127,35 @@ describe('JobRuntime', () => {
     );
   });
 
+  it('block B25: the worker never registers the api jobs; an api runtime registers only them (DR-103 a)', async () => {
+    const { raw } = await started();
+    const worked = raw.work.mock.calls.map((call) => call[0]);
+    expect(worked).toContain('email.deliver');
+    expect(worked).not.toContain('import.commit');
+    expect(worked).not.toContain('import.rollback');
+
+    const fake = fakeBoss();
+    const { logger } = captureLogger();
+    const api = new JobRuntime(
+      fake.boss,
+      { importCommit: vi.fn(async () => 'committed'), importRollback: vi.fn(async () => 'rolled_back') },
+      { logger, reporter: { captureException: vi.fn() }, process: 'api' },
+    );
+    await api.start();
+    const apiWorked = fake.raw.work.mock.calls.map((call) => call[0]);
+    // Each with its dead-letter watcher (the alert).
+    expect(apiWorked.sort()).toEqual([
+      'dead.import.commit',
+      'dead.import.rollback',
+      'import.commit',
+      'import.rollback',
+    ]);
+    expect(fake.raw.schedule).not.toHaveBeenCalled();
+    // Both still create every queue, so either process can enqueue first.
+    expect(fake.raw.createQueue).toHaveBeenCalledWith('import.commit', expect.objectContaining({ policy: 'stately' }));
+    expect(fake.raw.createQueue).toHaveBeenCalledWith('email.deliver', expect.anything());
+  });
+
   it('runs a job under its correlation id and logs one line without the payload', async () => {
     const { workers, lines, handlers, runtime } = await started();
     await workers.get('email.deliver')!([

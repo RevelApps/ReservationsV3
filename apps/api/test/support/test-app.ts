@@ -2,6 +2,7 @@ import type { ObjectStore } from '@guestit/backend';
 import { AttachmentLinks } from '../../src/modules/files/attachment-links';
 import { OBJECT_STORE } from '../../src/modules/files/attachments.service';
 import { IMPORT_STORE } from '../../src/modules/import/import.service';
+import { API_JOBS_CONFIG } from '../../src/modules/import/import-jobs.runner';
 import 'reflect-metadata';
 import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -129,6 +130,12 @@ export interface TestAppOptions {
   attachments?: { store: ObjectStore; linkSecret: string };
   /** The import file store (block B23); default: none (the upload answers 503). */
   imports?: { store: ObjectStore };
+  /**
+   * Block B25: the api runs the import commit and rollback jobs itself
+   * (DR-103 a). Default off, so a test drives them step by step; on, with
+   * half-second polling, for the end-to-end path.
+   */
+  apiJobs?: boolean;
 }
 
 /** The agreed captcha test double (block B15; register DR-67): exactly this answer verifies. */
@@ -146,7 +153,9 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
     .overrideProvider(DATABASE)
     .useValue(createDatabase(options.url, { maxConnections: options.maxConnections ?? 4 }))
     .overrideProvider(JOBS_CONNECTION)
-    .useValue(options.url);
+    .useValue(options.url)
+    .overrideProvider(API_JOBS_CONFIG)
+    .useValue({ enabled: options.apiJobs === true, pollingIntervalSeconds: 0.5 });
   if (options.memberships !== false) {
     builder = builder
       .overrideProvider(PermissionChecker)

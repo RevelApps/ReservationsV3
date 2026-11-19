@@ -95,6 +95,9 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
       missing: [],
     },
     preview: null,
+    commit: null,
+    reconciliation: null,
+    rollback: null,
     createdAt: '2026-11-19T09:00:00.000Z',
     analyzedAt: '2026-11-19T09:00:05.000Z',
     version: 4,
@@ -194,7 +197,7 @@ const EXCEPTIONS = {
 
 function setup(current: ImportJob, handlers: Record<string, Handler> = {}, permissions = MANAGER) {
   const summary = (() => {
-    const { schema: _s, mapping: _m, preview: _p, ...rest } = current;
+    const { schema: _s, mapping: _m, preview: _p, commit: _c, reconciliation: _r, rollback: _b, ...rest } = current;
     return rest;
   })();
   return fakeApi({

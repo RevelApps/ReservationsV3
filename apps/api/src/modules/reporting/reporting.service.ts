@@ -146,7 +146,13 @@ export class ReportingService extends ScopedRepository {
         FROM reservation r
         LEFT JOIN table_assignment a ON a.reservation_id = r.id AND a.active
        WHERE r.location_id = ANY(${locationIds}::uuid[])
-         AND r.business_date BETWEEN ${query.from}::date AND ${query.to}::date`.execute(trx);
+         AND r.business_date BETWEEN ${query.from}::date AND ${query.to}::date
+         -- Block B25 (register DR-103 interpretation 17): a reservation an import created and its
+         -- rollback took back (cancelled, or found cancelled) never happened: no report, no prediction.
+         AND NOT (r.source = 'import' AND EXISTS (
+               SELECT 1 FROM provenance p
+                WHERE p.entity_type = 'reservation' AND p.entity_id = r.id AND p.action = 'created'
+                  AND p.rollback_result IN ('reverted', 'unchanged')))`.execute(trx);
     for (const row of result.rows) {
       const list = byLocation.get(row.location_id) ?? [];
       list.push({

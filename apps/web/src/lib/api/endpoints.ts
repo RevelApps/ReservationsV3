@@ -143,6 +143,8 @@ import {
   ImportJobList,
   type OccupancyChoice,
   type ResolveImportRequest,
+  type CommitImportRequest,
+  type RollbackImportRequest,
   type MapImportRequest,
 } from '@guestit/contracts';
 import { apiDownload, apiRequest, apiUpload } from './client';
@@ -671,4 +673,18 @@ export const api = {
     ),
   resolveImport: (scope: Scope, id: string, body: ResolveImportRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/resolve`), { body, schema: ImportJob, ...keyed }),
+  // ---- block B25: commit, resume, rollback and the report (AIMIG-010..013; DR-103) ----
+  commitImport: (scope: Scope, id: string, body: CommitImportRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/commit`), { body, schema: ImportJob, ...keyed }),
+  resumeImport: (scope: Scope, id: string, version: number, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/resume`), {
+      body: { version },
+      schema: ImportJob,
+      ...keyed,
+    }),
+  rollbackImport: (scope: Scope, id: string, body: RollbackImportRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/imports/${encodeURIComponent(id)}/rollback`), { body, schema: ImportJob, ...keyed }),
+  /** The report as CSV (every row, codes only). */
+  importReportCsv: (scope: Scope, id: string) =>
+    apiDownload(at(scope, `/imports/${encodeURIComponent(id)}/report${query({ format: 'csv' })}`)),
 };

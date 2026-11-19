@@ -234,3 +234,75 @@ export async function seedResolutionGuests(owner: Client, r: Restaurant) {
     smit2: await add('Els Smit', null, '+31645678901'),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Block B25 — the commit, the rollback and the report (AIMIG-010..013; DR-103).
+
+/** Map, dry run and decide fixtures/resolution.csv until it is ready to commit. */
+export async function readyJob(
+  deps: { db: Database; store: ObjectStore; now?: () => Date },
+  r: Restaurant,
+  guests: Awaited<ReturnType<typeof seedResolutionGuests>>,
+  options: { dietary?: boolean; occupancy?: 'without_table' | 'skip'; bytes?: Buffer } = {},
+): Promise<ImportJob> {
+  const uploadedJob = await requestAnalysis(r, await uploaded(r, 'resolution.csv', options.bytes));
+  await runAnalysis({ ...deps, ai: null }, r, uploadedJob.id);
+  const mapped = await saveMapping(r, await getJob(r, uploadedJob.id), RESOLUTION_MAPPING);
+  const requested = await requestDryRun(r, mapped, {
+    ...(options.dietary ? { dietary: { lawfulBasis: 'consent' } } : {}),
+    ...(options.occupancy ? { occupancy: options.occupancy } : {}),
+  });
+  expect(await runDryRun(deps, r, requested.id)).toBe('validated');
+  let job = await getJob(r, requested.id);
+  const exceptions = await exceptionsOf(r, job.id);
+  const item = (row: number) => exceptions.items.find((i) => i.rowNumber === row);
+  const decisions: object[] = [];
+  if (item(4)?.group)
+    decisions.push({ kind: 'identity', group: item(4)!.group, resolution: 'link', guestId: guests.chloe });
+  if (item(5)?.group) {
+    decisions.push({
+      kind: 'identity',
+      group: item(5)!.group,
+      resolution: 'merge',
+      guestId: guests.dirk,
+      mergeGuestId: guests.eva,
+    });
+  }
+  if (item(6)?.group) decisions.push({ kind: 'identity', group: item(6)!.group, resolution: 'new' });
+  const night = exceptions.items.find((i) => i.rowNumber === 7 && i.cause === 'ambiguous_time');
+  if (night) decisions.push({ kind: 'time', recordId: night.recordId, occurrence: 'second' });
+  if (decisions.length > 0) {
+    const res = await sendResolve(r, job, decisions);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    job = ImportJob.parse(res.body);
+  }
+  return job;
+}
+
+export function sendCommit(r: Restaurant, job: ImportJob, body: object = {}, who: Browser = r.admin) {
+  return who.send(
+    'post',
+    r.path(`/imports/${job.id}/commit`),
+    { version: job.version, ...body },
+    { headers: idempotency() },
+  );
+}
+
+export function sendResume(r: Restaurant, job: ImportJob, who: Browser = r.admin) {
+  return who.send('post', r.path(`/imports/${job.id}/resume`), { version: job.version }, { headers: idempotency() });
+}
+
+export function sendRollback(r: Restaurant, job: ImportJob, reason = 'Wrong file imported', who: Browser = r.admin) {
+  return who.send(
+    'post',
+    r.path(`/imports/${job.id}/rollback`),
+    { version: job.version, reason },
+    { headers: idempotency() },
+  );
+}
+
+export async function requestCommit(r: Restaurant, job: ImportJob, body: object = {}): Promise<ImportJob> {
+  const res = await sendCommit(r, job, body);
+  expect(res.status, JSON.stringify(res.body)).toBe(202);
+  return ImportJob.parse(res.body);
+}

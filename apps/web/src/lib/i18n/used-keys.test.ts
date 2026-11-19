@@ -31,7 +31,7 @@ const DYNAMIC = [
   ...['confirmed', 'request', 'cancelled', 'no_show'].map((k) => `res.booking.${k}`),
   ...['expected', 'arrived', 'seated', 'done'].map((k) => `res.visit.${k}`),
   ...['arrived', 'seated', 'done'].map((k) => `res.visitAction.${k}`),
-  ...['widget', 'google', 'thefork', 'phone', 'walkin', 'manual'].map((k) => `res.source.${k}`),
+  ...['widget', 'google', 'thefork', 'phone', 'walkin', 'manual', 'import'].map((k) => `res.source.${k}`),
   'res.mode.day',
   'res.mode.service',
   'res.editor.tab.general',
@@ -140,6 +140,27 @@ const DYNAMIC = [
   'settings.nav.import',
   'settings.groups.data',
   ...['uploaded', 'analyzing', 'analyzed', 'mapped', 'failed'].map((k) => `settings.import.status.${k}`),
+  // block B25: the commit and rollback statuses, figures, reconciliation items and error codes
+  ...['committing', 'committed', 'interrupted', 'rolling_back', 'rolled_back', 'rollback_incomplete'].map(
+    (k) => `settings.import.status.${k}`,
+  ),
+  ...['guestsCreated', 'guestsUpdated', 'guestsMerged', 'reservations', 'skipped', 'failed'].map(
+    (k) => `settings.import.commit.fig.${k}`,
+  ),
+  ...['rows', 'guests_created', 'guests_updated', 'guests_merged', 'reservations_created'].map(
+    (k) => `settings.import.commit.recon.${k}`,
+  ),
+  ...['reverted', 'skipped', 'unchanged', 'failed'].map((k) => `settings.import.commit.rollbackFig.${k}`),
+  ...[
+    'STALE_VERSION',
+    'IMPORT_NOT_READY',
+    'IMPORT_COMMITTED',
+    'IMPORT_BUSY',
+    'IMPORT_NOT_INTERRUPTED',
+    'IMPORT_NOT_COMMITTED',
+    'IMPORT_ROLLED_BACK',
+    'FORBIDDEN',
+  ].map((k) => `settings.import.commit.errors.${k}`),
   ...[
     'unreadable',
     'empty',

@@ -11,7 +11,8 @@ export const JOB_BOSS = Symbol('JOB_BOSS');
 /**
  * Transactional enqueue for the api (block B07; decision T6). The api only
  * produces jobs: its pg-boss instance runs no workers, schedules or
- * housekeeping (the worker does) and never touches the schema. Without
+ * housekeeping (the worker does) and never touches the schema (the import
+ * jobs of block B25 have their own consumer, ImportJobsRunner). Without
  * DATABASE_URL there is no queue, exactly like the database pool.
  */
 @Global()
@@ -38,7 +39,7 @@ export const JOB_BOSS = Symbol('JOB_BOSS');
       useFactory: (boss: PgBoss | null): JobQueue | null => (boss ? new JobQueue(boss) : null),
     },
   ],
-  exports: [JobQueue],
+  exports: [JobQueue, JOBS_CONNECTION],
 })
 export class JobsModule implements OnModuleDestroy {
   constructor(@Inject(JOB_BOSS) private readonly boss: PgBoss | null) {}

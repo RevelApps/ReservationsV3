@@ -2393,6 +2393,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commits the previewed dry run (import.execute; AIMIG-010): queues the commit, which writes the stored plans in batches through the guest and reservation services and sends nothing to guests. Needs every decision taken; the same file committed before needs confirmDuplicate. */
+        post: operations["commitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resumes an interrupted commit with the rows not done (import.execute; AIMIG-013); rows already written are never written again. */
+        post: operations["resumeImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rolls the import back with a reason (import.execute; AIMIG-012; ADR 0006): created reservations are cancelled, created guests archived, filled fields and merges reverted — each only while it is as the import left it; otherwise skipped and listed in the report. Nothing is sent to guests. */
+        post: operations["rollbackImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/imports/{importId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The import report (import.execute; IMPORT-007..009): mapping, preview, commit figures, duration, reconciliation, rollback and the rows that did not go through; format=csv downloads every row (codes only, never guest data; formula-safe). */
+        get: operations["importReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/organisations": {
         parameters: {
             query?: never;
@@ -3233,7 +3301,7 @@ export interface components {
                 description: string | null;
             } | null;
             /** @enum {string} */
-            status: "live" | "merged" | "anonymised";
+            status: "live" | "merged" | "anonymised" | "archived";
             mergedIntoId: string | null;
             consent: {
                 /** @enum {string} */
@@ -3329,7 +3397,7 @@ export interface components {
                     description: string | null;
                 } | null;
                 /** @enum {string} */
-                status: "live" | "merged" | "anonymised";
+                status: "live" | "merged" | "anonymised" | "archived";
                 mergedIntoId: string | null;
                 consent: {
                     /** @enum {string} */
@@ -3381,7 +3449,7 @@ export interface components {
                     description: string | null;
                 } | null;
                 /** @enum {string} */
-                status: "live" | "merged" | "anonymised";
+                status: "live" | "merged" | "anonymised" | "archived";
                 mergedIntoId: string | null;
                 consent: {
                     /** @enum {string} */
@@ -3428,7 +3496,7 @@ export interface components {
                     description: string | null;
                 } | null;
                 /** @enum {string} */
-                status: "live" | "merged" | "anonymised";
+                status: "live" | "merged" | "anonymised" | "archived";
                 mergedIntoId: string | null;
                 consent: {
                     /** @enum {string} */
@@ -3479,7 +3547,7 @@ export interface components {
                     description: string | null;
                 } | null;
                 /** @enum {string} */
-                status: "live" | "merged" | "anonymised";
+                status: "live" | "merged" | "anonymised" | "archived";
                 mergedIntoId: string | null;
                 consent: {
                     /** @enum {string} */
@@ -3526,7 +3594,7 @@ export interface components {
                     description: string | null;
                 } | null;
                 /** @enum {string} */
-                status: "live" | "merged" | "anonymised";
+                status: "live" | "merged" | "anonymised" | "archived";
                 mergedIntoId: string | null;
                 consent: {
                     /** @enum {string} */
@@ -4605,7 +4673,7 @@ export interface components {
             /** @enum {string} */
             channel: "online" | "counter";
             /** @enum {string} */
-            source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual";
+            source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
             sourceDetail: string | null;
             guestId: string | null;
             guest: {
@@ -4733,7 +4801,7 @@ export interface components {
                 /** @enum {string} */
                 channel: "online" | "counter";
                 /** @enum {string} */
-                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual";
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
                 guestId: string | null;
                 guest: {
@@ -4862,7 +4930,7 @@ export interface components {
                 /** @enum {string} */
                 channel: "online" | "counter";
                 /** @enum {string} */
-                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual";
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
                 guestId: string | null;
                 guest: {
@@ -5468,7 +5536,7 @@ export interface components {
                 /** @enum {string} */
                 channel: "online" | "counter";
                 /** @enum {string} */
-                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual";
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
                 guestId: string | null;
                 guest: {
@@ -6010,7 +6078,7 @@ export interface components {
                 /** @enum {string} */
                 channel: "online" | "counter";
                 /** @enum {string} */
-                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual";
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 sourceDetail: string | null;
                 guestId: string | null;
                 guest: {
@@ -7383,7 +7451,7 @@ export interface components {
             }[];
             sources: {
                 /** @enum {string} */
-                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual";
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 reservations: number;
             }[];
             days: {
@@ -7708,7 +7776,7 @@ export interface components {
             /** Format: uuid */
             locationId: string;
             /** @enum {string} */
-            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "failed";
+            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed";
             filename: string | null;
             /** @enum {string} */
             sourceType: "csv" | "xlsx" | "json" | "xml";
@@ -7812,6 +7880,49 @@ export interface components {
                 }[];
                 ready: boolean;
             } | null;
+            commit: {
+                run: number;
+                total: number;
+                done: number;
+                guests: {
+                    created: number;
+                    updated: number;
+                    merged: number;
+                };
+                reservations: {
+                    created: number;
+                };
+                skipped: number;
+                failed: number;
+                committedBy: string | null;
+                /** Format: date-time */
+                startedAt: string;
+                finishedAt: string | null;
+                stopReason: string | null;
+            } | null;
+            reconciliation: {
+                /** Format: date-time */
+                checkedAt: string;
+                items: {
+                    /** @enum {string} */
+                    item: "rows" | "guests_created" | "guests_updated" | "guests_merged" | "reservations_created";
+                    expected: number;
+                    actual: number;
+                }[];
+                differences: number;
+            } | null;
+            rollback: {
+                reason: string;
+                rolledBackBy: string | null;
+                /** Format: date-time */
+                startedAt: string;
+                finishedAt: string | null;
+                reverted: number;
+                skipped: number;
+                unchanged: number;
+                failed: number;
+                stopReason: string | null;
+            } | null;
             /** Format: date-time */
             createdAt: string;
             analyzedAt: string | null;
@@ -7826,7 +7937,7 @@ export interface components {
                 /** Format: uuid */
                 locationId: string;
                 /** @enum {string} */
-                status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "failed";
+                status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed";
                 filename: string | null;
                 /** @enum {string} */
                 sourceType: "csv" | "xlsx" | "json" | "xml";
@@ -7944,6 +8055,185 @@ export interface components {
                 /** @enum {string} */
                 occurrence: "first" | "second";
             })[];
+        };
+        CommitImportRequest: {
+            version: number;
+            /** @default false */
+            confirmDuplicate: boolean;
+        };
+        ResumeImportRequest: {
+            version: number;
+        };
+        RollbackImportRequest: {
+            version: number;
+            reason: string;
+        };
+        ImportReport: {
+            /** Format: uuid */
+            importId: string;
+            filename: string | null;
+            /** @enum {string} */
+            sourceType: "csv" | "xlsx" | "json" | "xml";
+            fileHash: string;
+            /** @enum {string} */
+            status: "uploaded" | "analyzing" | "analyzed" | "mapped" | "validating" | "validated" | "committing" | "committed" | "interrupted" | "rolling_back" | "rolled_back" | "rollback_incomplete" | "failed";
+            mapping: {
+                version: number;
+                entries: {
+                    sourceColumn: string;
+                    targetField: ("guest.externalId" | "guest.name" | "guest.firstName" | "guest.lastName" | "guest.email" | "guest.phone" | "guest.language" | "guest.tags" | "guest.notes" | "guest.marketingConsent" | "guest.dietary" | "guest.blocked" | "reservation.externalId" | "reservation.guestRef" | "reservation.date" | "reservation.time" | "reservation.partySize" | "reservation.status" | "reservation.source" | "reservation.areaOrTable" | "reservation.durationMin" | "reservation.note" | "reservation.tags" | "reservation.cancelledAt" | "reservation.noShow" | "reservation.createdAt") | null;
+                }[];
+            };
+            preview: {
+                run: number;
+                /** Format: date-time */
+                ranAt: string;
+                /** @enum {string} */
+                occupancy: "without_table" | "skip";
+                dietary: {
+                    included: boolean;
+                    lawfulBasis: ("consent" | "other") | null;
+                    note: string | null;
+                    grantedBy: string | null;
+                    grantedAt: string | null;
+                };
+                records: number;
+                guests: {
+                    new: number;
+                    existing: number;
+                    updated: number;
+                    merged: number;
+                    contactOnly: number;
+                    possibleDuplicates: number;
+                };
+                reservations: {
+                    importable: number;
+                    withoutTable: number;
+                    history: number;
+                    duplicate: number;
+                    skipped: number;
+                };
+                pending: number;
+                invalid: number;
+                mappedAutomatically: number;
+                causes: {
+                    /** @enum {string} */
+                    cause: "identity_conflict" | "identity_ambiguous" | "ambiguous_time" | "invalid" | "duplicate" | "occupancy_clash" | "table_not_found" | "service_time_conflict" | "dietary_skipped";
+                    count: number;
+                }[];
+                statusConversions: {
+                    from: string;
+                    /** @enum {string} */
+                    to: "confirmed" | "request" | "cancelled" | "no_show";
+                    count: number;
+                }[];
+                unmappedValues: {
+                    /** @enum {string} */
+                    field: "reservation.status" | "guest.language";
+                    value: string;
+                    count: number;
+                }[];
+                ready: boolean;
+            } | null;
+            commit: {
+                run: number;
+                total: number;
+                done: number;
+                guests: {
+                    created: number;
+                    updated: number;
+                    merged: number;
+                };
+                reservations: {
+                    created: number;
+                };
+                skipped: number;
+                failed: number;
+                committedBy: string | null;
+                /** Format: date-time */
+                startedAt: string;
+                finishedAt: string | null;
+                stopReason: string | null;
+            } | null;
+            durationSeconds: number | null;
+            reconciliation: {
+                /** Format: date-time */
+                checkedAt: string;
+                items: {
+                    /** @enum {string} */
+                    item: "rows" | "guests_created" | "guests_updated" | "guests_merged" | "reservations_created";
+                    expected: number;
+                    actual: number;
+                }[];
+                differences: number;
+            } | null;
+            rollback: {
+                reason: string;
+                rolledBackBy: string | null;
+                /** Format: date-time */
+                startedAt: string;
+                finishedAt: string | null;
+                reverted: number;
+                skipped: number;
+                unchanged: number;
+                failed: number;
+                stopReason: string | null;
+            } | null;
+            rows: {
+                rowNumber: number;
+                /** @enum {string} */
+                guestAction: "new" | "existing" | "update" | "merge" | "contact_only" | "pending" | "skip" | "none";
+                /** @enum {string} */
+                reservationAction: "create" | "create_without_table" | "duplicate" | "skip" | "pending" | "error" | "none";
+                result: ("created" | "updated" | "skipped" | "duplicate" | "error") | null;
+                code: string | null;
+                rollback: ("reverted" | "skipped" | "unchanged" | "error") | null;
+                rollbackCode: string | null;
+            }[];
+            rowsTotal: number;
+        };
+        ImportProgress: {
+            run: number;
+            total: number;
+            done: number;
+            guests: {
+                created: number;
+                updated: number;
+                merged: number;
+            };
+            reservations: {
+                created: number;
+            };
+            skipped: number;
+            failed: number;
+            committedBy: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            finishedAt: string | null;
+            stopReason: string | null;
+        };
+        ImportReconciliation: {
+            /** Format: date-time */
+            checkedAt: string;
+            items: {
+                /** @enum {string} */
+                item: "rows" | "guests_created" | "guests_updated" | "guests_merged" | "reservations_created";
+                expected: number;
+                actual: number;
+            }[];
+            differences: number;
+        };
+        ImportRollback: {
+            reason: string;
+            rolledBackBy: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            finishedAt: string | null;
+            reverted: number;
+            skipped: number;
+            unchanged: number;
+            failed: number;
+            stopReason: string | null;
         };
         AdminTrial: {
             /** @enum {string} */
@@ -22667,6 +22957,366 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED, IMPORT_UNKNOWN_GROUP, IMPORT_UNKNOWN_ROW, IMPORT_INVALID_DECISION, IMPORT_DUPLICATE_DECISION */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    commitImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Commit queued (status committing) */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_NOT_READY, DUPLICATE_IMPORT, IMPORT_COMMITTED, IMPORT_BUSY */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    resumeImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResumeImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Commit queued again (status committing) */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_NOT_INTERRUPTED, IMPORT_BUSY */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rollbackImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Rollback queued (status rolling_back) */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, IMPORT_NOT_COMMITTED, IMPORT_ROLLED_BACK, IMPORT_BUSY */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    importReport: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                importId: components["parameters"]["ImportId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReport"];
+                    "text/csv": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without import.execute (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or import outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description IMPORT_NO_DRY_RUN */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

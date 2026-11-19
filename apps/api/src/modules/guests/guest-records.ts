@@ -27,6 +27,8 @@ const iso = (value: Date | string) => new Date(value).toISOString();
 export function statusOf(row: GuestRecord): Guest['status'] {
   if (row.anonymised_at) return 'anonymised';
   if (row.merged_into_id) return 'merged';
+  // Block B25 (DR-103 d): archived by an import rollback; readable, not editable.
+  if (row.archived_at) return 'archived';
   return 'live';
 }
 
