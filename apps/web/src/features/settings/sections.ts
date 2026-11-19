@@ -7,8 +7,8 @@ import type { IconName } from '../../ui/Icon';
  * screen names the permission that opens it; a screen the user may read but
  * not change shows read only (DR-73 d 3). E-mails and the message log arrive
  * with block B22b (DR-74); reservation types with block B29 (DR-78).
- * Booking Experiences, menus, reviews, staff and integrations arrive in
- * later blocks (B32, B27, B34) and are not listed.
+ * Booking Experiences arrive with block B32. Menus, reviews, staff and
+ * integrations arrive in later blocks (B27, B34) and are not listed.
  */
 export type SectionKey =
   | 'general'
@@ -23,6 +23,7 @@ export type SectionKey =
   | 'phases'
   | 'rtypes'
   | 'offers'
+  | 'bx'
   | 'widget'
   | 'emails'
   | 'messages'
@@ -63,6 +64,7 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
       { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
       { key: 'rtypes', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
       { key: 'offers', icon: 'pct', read: 'settings.modify', write: 'settings.modify' },
+      { key: 'bx', icon: 'gift', read: 'settings.modify', write: 'settings.modify' },
     ],
   },
   {

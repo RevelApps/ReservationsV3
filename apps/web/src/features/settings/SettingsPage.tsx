@@ -4,6 +4,7 @@ import { Navigate, useParams } from 'react-router';
 import { useCan } from '../../lib/session/permissions';
 import { NotFoundPage } from '../system/NotFoundPage';
 import { AvailabilityPanel } from './AvailabilityPanel';
+import { BookingExperiencesPanel } from './BookingExperiencesPanel';
 import { ArrivalPanel, RulesPanel, StayPanel } from './CapacityPanels';
 import { EmailsPanel, MessagesPanel } from './EmailsPanel';
 import { GeneralPanel } from './GeneralPanel';
@@ -19,7 +20,7 @@ import { WidgetPanel } from './WidgetPanel';
 import { ZonesPanel } from './ZonesPanel';
 
 /** The screens that bring their own heading (a list with an editor). */
-const OWN_HEADING = new Set<SectionKey>(['hours', 'zones', 'gtags', 'rtags', 'phases', 'rtypes', 'offers']);
+const OWN_HEADING = new Set<SectionKey>(['hours', 'zones', 'gtags', 'rtags', 'phases', 'rtypes', 'offers', 'bx']);
 
 /**
  * `/l/:locationId/settings/:section` (block B22a): one settings screen. A
@@ -84,6 +85,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <ReservationTypesPanel readOnly={readOnly} />;
     case 'offers':
       return <OffersPanel readOnly={readOnly} />;
+    case 'bx':
+      return <BookingExperiencesPanel readOnly={readOnly} />;
     case 'widget':
       return <WidgetPanel readOnly={readOnly} />;
     case 'emails':
