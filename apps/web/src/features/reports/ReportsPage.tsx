@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { usePredictions } from '../predictions/queries';
 import { ExperienceReportCard } from '../experiences/ExperienceReportCard';
+import { GoogleChannelCard } from '../integrations/GoogleChannelCard';
 import { FigureTiles } from './FigureTiles';
 import { DemandCard, OptimizerCard } from './OptimizerCard';
 import { number, PERIODS, type Period, percent } from './format';
@@ -96,6 +97,7 @@ export function ReportsPage() {
           {optimizer.data ? <OptimizerCard kpis={optimizer.data} locale={locale} /> : null}
           {predictions.data ? <DemandCard predictions={predictions.data} locale={locale} /> : null}
           <ExperienceReportCard from={from} to={to} days={days} locale={locale} />
+          <GoogleChannelCard from={from} to={to} days={days} locale={locale} />
           <div className="secguide" role="note">
             {t('reports.revenue')}
           </div>

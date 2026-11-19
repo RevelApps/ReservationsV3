@@ -5,7 +5,7 @@ import { infoFacts, Paperclip, usePhone } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import type { Can } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
-import { BOOKING_PILL } from './labels';
+import { BOOKING_PILL, originLabel } from './labels';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
 
 /** A reservation type as the team sees it (block B29): the name and the colour. */
@@ -184,7 +184,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
           <span className="ink3">—</span>
         )}
       </td>
-      <td className="ink2 t-sm col-src">{t(`res.source.${r.source}`)}</td>
+      <td className="ink2 t-sm col-src">{originLabel(t, r)}</td>
       <td>
         <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
         {live && r.visitStatus !== 'expected' ? (

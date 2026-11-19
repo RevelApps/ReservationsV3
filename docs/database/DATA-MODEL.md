@@ -366,8 +366,11 @@ Fields: `id`, `location_id`, `organisation_id` (denormalised for reporting),
 `party_size`, `seat_type` (`table|combination|none`), `table_id`,
 `combination_id`, `zone_id`, `booking_status` (`confirmed|request|cancelled|
 no_show`), `visit_status` (`expected|arrived|seated|done`), `source` (`widget|
-google|thefork|phone|walkin|manual`), `source_detail` (for example `google` from
-`?ref=google`, `pos` for a walk-in imported from a POS), `channel`
+google|thefork|phone|walkin|manual`), `source_detail` (for example `link` for a
+booking through the Google-tagged link `?ref=google` — register DR-96; the
+values `link`, `business_link`, `e2e` and the block-B37 spelling `google` are
+written only by the public booking path and read as Google evidence; `pos` for
+a walk-in imported from a POS), `channel`
 (`online|counter`), `language` (`nl|en`, for messages to the guest),
 `reservation_type_id` (FEAT-003), `occasion` (free text; stays alongside types,
 decision B13), `note`, `tags`, `offer_id`, `marketing_consent`, `deposit_required`,
@@ -651,6 +654,27 @@ security like every tenant table; every row carries `organisation_id` and
 - `location_widget_settings.booking_experiences_enabled` — the master switch
   (P18; DR-95 d), default true; `public_request.kind` gains
   `experience_event`.
+
+### Google Reservations, phase 1 (block B33; GGL-001; FEAT-009 § 6.4; ADR 0011; registers DR-96, DR-97)
+Migration `20261205090000_google_integration` (expand only). Row-level
+security like every tenant table.
+- `google_integration` — 0..1 per location (`location_id` unique), created on
+  the first save from the Google page; no row means Google is active with
+  nothing recorded. `state` (`active`, `paused`, `off`; paused and off both
+  stop Google-tagged bookings), `link_added_at`, `link_added_by` ("I added the
+  link"), the listing data for the owner's own check (`match_name`,
+  `match_street`, `match_postcode`, `match_locality`, `match_phone`,
+  `maps_url`, `place_id`; nothing is sent to Google), `last_check_at`,
+  `last_check_ok` (the owner's last link check, DR-97 a), `version`,
+  `updated_by`, timestamps. Never deleted by the application. The status is
+  derived when read, never stored (P3). The partner columns of FEAT-009 § 6.4
+  (`partner_opt_in_*`, `match_status`) and the tables `google_feed_run`,
+  `google_attribution` and `google_rtu_outbox` belong to phases 2–3 and are
+  not created (DR-97 b).
+- `reservation_google_link_idx` — `reservation (location_id, business_date)
+  WHERE source = 'google'`, for the evidence and the channel report.
+- No change to `reservation`: the origin uses the existing `source` and
+  `source_detail` (DR-96).
 
 ### TagDefinition (block B22a; SET-006; register DR-73 interpretation 1)
 `id`, `organisation_id`, `location_id`, `kind` (`reservation`, `guest`),

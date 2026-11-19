@@ -24,7 +24,7 @@ import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
-import { BOOKING_PILL, describeProblem, type Problem } from './labels';
+import { BOOKING_PILL, describeProblem, originLabel, type Problem } from './labels';
 import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
@@ -628,6 +628,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
               ) : null}
               {currentType ? <TypePill name={currentType.name} colour={currentType.colour} /> : null}
               {r.occasion ? <span className="pill neu">{r.occasion}</span> : null}
+              {r.source === 'google' ? (
+                <span className="pill info" data-testid="origin-google">
+                  {originLabel(t, r)}
+                </span>
+              ) : null}
               {r.guest?.phone ? <span className="pill neu">{r.guest.phone}</span> : null}
               {r.noShowFee ? (
                 <span className="pill neg">

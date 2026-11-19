@@ -125,6 +125,13 @@ export const PublicLocation = z.object({
    * offers; false leaves the booking flow exactly as without the feature.
    */
   bookingExperiences: z.boolean(),
+  /**
+   * Block B33 (FEAT-009 P4): `paused` while the owner paused or switched off
+   * Google — a visitor who came with `?ref=google` sees the phone number
+   * instead of the booking flow, and a Google-tagged booking is refused
+   * (409 GOOGLE_PAUSED). The plain link keeps working.
+   */
+  google: z.enum(['open', 'paused']),
   /** Block B37: open or closed for online booking (see PublicBookingState). */
   publicBooking: PublicBookingState,
   /** Block B37: the captcha the page shows when one is asked (see CaptchaProvider). */
@@ -183,7 +190,11 @@ export const PublicReservationRequest = z.strictObject({
   }),
   occasion: z.string().trim().min(1).max(200).optional(),
   note: z.string().trim().min(1).max(1000).optional(),
-  /** Marketing source from the booking link, for example `google` from ?ref=google. */
+  /**
+   * Marketing source from the booking link, for example `google` from
+   * ?ref=google — stored as `source = google`, `source_detail = link`
+   * (block B33; DR-96); refused with 409 GOOGLE_PAUSED while Google is paused.
+   */
   ref: z
     .string()
     .regex(/^[a-z0-9_.-]{1,50}$/)

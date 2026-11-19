@@ -531,6 +531,10 @@
       "perType": "Reserveringen per type",
       "all": "Alle types",
       "removed": "Verwijderd type"
+    },
+    "origin": {
+      "googleLink": "Google · reserveringslink",
+      "googleUnknown": "Google · kanaal onbekend"
     }
   },
   "wait": {
@@ -748,7 +752,8 @@
       "capacity": "Tafels & capaciteit",
       "guest": "Gast & reservering",
       "communication": "Communicatie",
-      "organisation": "Organisatie"
+      "organisation": "Organisatie",
+      "integrations": "Koppelingen"
     },
     "nav": {
       "general": "Restaurantgegevens",
@@ -767,7 +772,8 @@
       "emails": "E-mails",
       "messages": "Berichtenlog",
       "rtypes": "Reserveringstypes",
-      "bx": "Booking Experiences"
+      "bx": "Booking Experiences",
+      "google": "Google Reservations"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -780,7 +786,8 @@
       "emails": "Wat Guestit zelf naar gasten stuurt, en de teksten.",
       "messages": "Welke berichten naar gasten zijn gegaan, en wat er misging.",
       "rtypes": "Waarvoor gasten komen, met een kleur voor het team.",
-      "bx": "Een beloning voor een rustiger tijd."
+      "bx": "Een beloning voor een rustiger tijd.",
+      "google": "Reserveringen via Google Zoeken en Maps."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -1445,6 +1452,112 @@
         "text": "Kies {alternative} in plaats van {chosen} en krijg {reward}.",
         "reward": "een gratis welkomstdrankje"
       }
+    },
+    "google": {
+      "title": "Google Reservations",
+      "sub": "Gasten reserveren vanuit Google Zoeken en Google Maps op je eigen boekingspagina, met dezelfde beschikbaarheid.",
+      "status": {
+        "title": "Status",
+        "deactivated": "Gedeactiveerd",
+        "not_set_up": "Niet ingesteld",
+        "sync_problem": "Synchronisatieprobleem",
+        "connected": "Verbonden",
+        "awaiting_google": "Wacht op handmatige instelling bij Google",
+        "link_available": "Reserveringslink beschikbaar"
+      },
+      "explain": {
+        "deactivated_paused": "Reserveren via Google staat tijdelijk op pauze. Gasten die via Google komen, zien je telefoonnummer. Je gewone boekingslink werkt gewoon door.",
+        "deactivated_off": "Reserveren via Google staat uit. Gasten die via Google komen, zien je telefoonnummer. Je gewone boekingslink werkt gewoon door.",
+        "not_set_up": "Er kan nog niet online geboekt worden via deze link. Los eerst het volgende op:",
+        "sync_problem": "Je reserveringslink werkt op dit moment niet:",
+        "connected": "Er zijn gasten via je Google-link geboekt. Dat is het bewijs dat de link bij Google staat en werkt.",
+        "connectedSince": "Er zijn gasten via je Google-link geboekt — de eerste op {{date}}. Dat is het bewijs dat de link bij Google staat en werkt.",
+        "awaiting_google": "Je hebt aangegeven dat je de link bij Google hebt gezet. Google controleert wijzigingen soms eerst; zodra de eerste gast via Google boekt, zie je hier \"Verbonden\".",
+        "link_available": "Je link is klaar. Zet hem in je Google-bedrijfsprofiel; dat doe je zelf. Automatisch plaatsen kan pas als Guestit daar toegang voor heeft gekregen van Google."
+      },
+      "problem": {
+        "no_online_table": "Er is geen zone met een tafel die open staat voor online reserveren.",
+        "no_service": "Er is geen actieve service (openingstijden).",
+        "booking_closed": "Je proefperiode is afgelopen; online reserveren is gesloten."
+      },
+      "thisMonth_one": "Deze maand {{count}} reservering via de Google-link.",
+      "thisMonth_other": "Deze maand {{count}} reserveringen via de Google-link.",
+      "link": {
+        "title": "Reserveringslink",
+        "meta": "Elke vestiging heeft haar eigen adres. Het is dezelfde boekingspagina als op je website, met dezelfde beschikbaarheid.",
+        "page": "Jouw boekingspagina",
+        "forGoogle": "Link voor je Google-bedrijfsprofiel",
+        "refNote": "Met ?ref=google herkent Guestit de boekingen die via Google binnenkomen.",
+        "copy": "Kopiëren",
+        "open": "Openen",
+        "copied": "Link gekopieerd.",
+        "copyFailed": "Kopiëren lukte niet; selecteer de link en kopieer hem zelf.",
+        "ok": "Werkt — de pagina hoort bij deze vestiging en er kan online geboekt worden.",
+        "notOk": "Werkt niet — er kan nu niet online geboekt worden.",
+        "check": "Controleren",
+        "checked": "Link gecontroleerd.",
+        "checkedAt": "Laatst gecontroleerd: {{when}}.",
+        "neverChecked": "Nog niet handmatig gecontroleerd."
+      },
+      "steps": {
+        "title": "Zo zet je de link in Google",
+        "s1": "Open je bedrijfsprofiel in Google Maps of Google Zoeken, ingelogd met het account dat het profiel beheert.",
+        "s2": "Kies Profiel bewerken (Edit profile) en daarna het onderdeel voor boeken of reserveren (Booking).",
+        "s3": "Kies Link toevoegen (Add link), plak de link voor je Google-bedrijfsprofiel hierboven en sla op.",
+        "s4": "Staan er meer reserveringslinks? Maak de jouwe dan de voorkeurslink (Set preferred link).",
+        "s5": "Controleer daarna in Google Maps of de reserveerknop jouw pagina opent."
+      },
+      "added": {
+        "button": "Ik heb de link bij Google gezet",
+        "since": "Je gaf op {{date}} aan dat de link bij Google staat.",
+        "undo": "Ongedaan maken"
+      },
+      "levels": {
+        "title": "Verbindingsvormen",
+        "meta": "Wat er nu kan, en wat er komt zodra Guestit officieel Google-partner is.",
+        "available": "Beschikbaar",
+        "inUse": "In gebruik",
+        "notYet": "Nog niet beschikbaar",
+        "link": {
+          "title": "Reserveringslink",
+          "text": "Je eigen boekingspagina. Je zet de link zelf in je Google-bedrijfsprofiel; boekingen komen hier binnen met herkomst Google."
+        },
+        "businessLink": {
+          "title": "Business Link",
+          "text": "Guestit zet je reserveerknop namens jou bij Google, als officiële partner. Komt zodra Guestit die partnertoegang van Google heeft."
+        },
+        "e2e": {
+          "title": "End-to-end",
+          "text": "Gasten boeken zonder Google te verlaten. Vraagt dezelfde partnertoegang en een goedkeuring van Google."
+        }
+      },
+      "location": {
+        "title": "Je vestiging bij Google",
+        "meta": "Ter controle: zo hoort je vestiging in Google te staan. Er wordt niets naar Google gestuurd.",
+        "matchName": "Naam",
+        "matchStreet": "Adres",
+        "matchPostcode": "Postcode",
+        "matchLocality": "Plaats",
+        "matchPhone": "Telefoon",
+        "mapsUrl": "Google Maps-link",
+        "placeId": "Place ID",
+        "locationId": "Guestit-vestigings-ID:",
+        "invalid": "Controleer de gemarkeerde velden: een Google Maps-link begint met https:// en een Place ID bestaat uit letters, cijfers, - en _.",
+        "save": "Opslaan"
+      },
+      "manage": {
+        "title": "Beheer",
+        "state": {
+          "active": "Aan",
+          "paused": "Gepauzeerd",
+          "off": "Uit"
+        },
+        "explain": "Pauzeren of uitzetten geldt alleen voor Google: gasten die via Google komen zien je telefoonnummer en de server weigert hun boekingen. Je gewone boekingslink en bestaande reserveringen blijven zoals ze zijn.",
+        "pause": "Pauzeren",
+        "off": "Uitzetten",
+        "on": "Weer aanzetten",
+        "partnerNote": "Partnerfuncties (Business Link, end-to-end) komen pas als Google Guestit als partner accepteert."
+      }
     }
   },
   "notify": {
@@ -1637,7 +1750,8 @@
         "RATE_LIMITED": "Te veel pogingen. Probeer het later opnieuw.",
         "NETWORK": "Geen verbinding. Controleer je internetverbinding en probeer het opnieuw.",
         "failed": "De reservering kon niet worden afgerond. Probeer het opnieuw.",
-        "PUBLIC_BOOKING_CLOSED": "Dit restaurant neemt op dit moment geen online reserveringen aan."
+        "PUBLIC_BOOKING_CLOSED": "Dit restaurant neemt op dit moment geen online reserveringen aan.",
+        "GOOGLE_PAUSED": "Reserveren via Google kan op dit moment niet. Bel het restaurant."
       }
     },
     "captcha": {
@@ -1715,6 +1829,10 @@
       "agreed": "Booking Experience",
       "conditions": "Voorwaarden: {{conditions}}",
       "dropped": "Het restaurant heeft deze reservering verplaatst; de beloning geldt niet meer."
+    },
+    "googlePaused": {
+      "title": "Reserveren via Google kan nu niet",
+      "body": "{{name}} neemt op dit moment geen reserveringen via Google aan."
     }
   },
   "admin": {
@@ -2185,6 +2303,34 @@
       "sub": "Een schatting per half uur uit dezelfde weekdag van de laatste acht weken. Alleen ter informatie; de beschikbaarheid verandert niet.",
       "none": "Nog te weinig historie voor een schatting.",
       "slot": "{{time}}: ongeveer {{value}} gasten"
+    },
+    "google": {
+      "title": "Google als kanaal",
+      "sub": "Reserveringen met herkomst Google: {{share}} van alle reserveringen in deze periode.",
+      "col": {
+        "origin": "Herkomst",
+        "reservations": "Reserveringen",
+        "guests": "Gasten",
+        "cancellations": "Geannuleerd",
+        "noShows": "No-shows",
+        "revenue": "Omzet"
+      },
+      "origin": {
+        "link": "Reserveringslink",
+        "unknown": "Kanaal onbekend"
+      },
+      "weekdays": "Gasten per weekdag",
+      "day": {
+        "mon": "ma",
+        "tue": "di",
+        "wed": "wo",
+        "thu": "do",
+        "fri": "vr",
+        "sat": "za",
+        "sun": "zo"
+      },
+      "peakHour": "De meeste gasten via Google komen rond {{hour}}.",
+      "note": "Gasten tellen bevestigde en aangevraagde reserveringen. Omzet volgt zodra de kassa die doorgeeft; er worden geen commissies of conversies geschat."
     }
   },
   "predict": {

@@ -153,7 +153,8 @@ export function DetailsForm({
     if (
       error.code === 'DUPLICATE_RESERVATION' ||
       error.code === 'RATE_LIMITED' ||
-      error.code === 'PUBLIC_BOOKING_CLOSED'
+      error.code === 'PUBLIC_BOOKING_CLOSED' ||
+      error.code === 'GOOGLE_PAUSED'
     ) {
       return setFormError(t(`pub.details.errors.${error.code}`));
     }

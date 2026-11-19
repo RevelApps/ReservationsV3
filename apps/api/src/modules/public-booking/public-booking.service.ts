@@ -34,6 +34,7 @@ import { loadReservation, loadReservationSettings, type Reservation } from '../r
 import { type CreateReservationInput, ReservationsService } from '../reservations/reservations.service';
 import { currentOnlineOffers } from '../settings/offer-records';
 import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
+import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { CAPTCHA_PROVIDER } from './public-abuse';
@@ -124,6 +125,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         ...(types ? { reservationTypes: types } : {}),
         // Block B32 (FEAT-007 P18): only then does the page ask for offers.
         bookingExperiences: await this.experiences.showsOffers(trx, scope.locationId),
+        // Block B33 (FEAT-009 P4): Google visitors see the phone number while Google is paused or off.
+        google: (await googleState(trx, scope.locationId)) === 'active' ? 'open' : 'paused',
         siblings: (
           await sql<{ name: string; public_slug: string; town: string }>`
             SELECT name, public_slug, town FROM app_public_siblings(${scope.locationId}::uuid)`.execute(trx)
@@ -245,7 +248,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       partySize: body.partySize,
       channel: 'online',
       source: sourceOf(body.ref),
-      ...(body.ref ? { sourceDetail: body.ref } : {}),
+      ...(body.ref ? { sourceDetail: detailOf(body.ref) } : {}),
       contact: body.guest,
       consentSource: 'booking',
       language: body.language,
@@ -256,6 +259,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     };
     await this.inScope(scope, async (trx) => {
       if (await bookingClosed(trx, scope.organisationId)) throw publicBookingClosed();
+      // Block B33 (FEAT-009 P4): Google paused or off refuses Google-tagged bookings; the plain link still books.
+      if (input.source === 'google' && (await googleState(trx, scope.locationId)) !== 'active') throw googlePaused();
       // The widget's requested fields (block B22a; SET-003): a required phone, offers only when shown.
       const widget = await loadWidgetSettings(trx, scope.organisationId, scope.locationId);
       if (widget.askPhone && !body.guest.phone) throw ApiError.validation([{ field: 'guest.phone', code: 'required' }]);
@@ -444,6 +449,16 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
 
 function sourceOf(ref: string | undefined): CreateReservationInput['source'] {
   return ref === 'google' || ref === 'thefork' ? ref : 'widget';
+}
+
+/** Block B33 (DR-96): a booking through the Google-tagged link is `source = google`, `source_detail = link`. */
+function detailOf(ref: string): string {
+  return ref === 'google' ? 'link' : ref;
+}
+
+/** Block B33 (FEAT-009 P4): Google is paused or off; the plain link keeps working. */
+function googlePaused(): ApiError {
+  return ApiError.conflict('GOOGLE_PAUSED', 'Online booking through Google is not possible at the moment.');
 }
 
 function manageUrl(token: string): string {

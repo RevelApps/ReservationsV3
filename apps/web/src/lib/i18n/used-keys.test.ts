@@ -129,6 +129,35 @@ const DYNAMIC = [
   ...['DUPLICATE_RESERVATION', 'RATE_LIMITED'].map((k) => `pub.details.errors.${k}`),
   ...['confirmed', 'request', 'cancelled', 'no_show'].map((k) => `pub.manage.status.${k}`),
   ...['invalid', 'expired'].flatMap((k) => [`pub.manage.${k}.title`, `pub.manage.${k}.body`]),
+  // block B33: Google Reservations (FEAT-009)
+  'settings.nav.google',
+  'settings.sub.google',
+  'settings.groups.integrations',
+  'pub.details.errors.GOOGLE_PAUSED',
+  ...['deactivated', 'not_set_up', 'sync_problem', 'connected', 'awaiting_google', 'link_available'].map(
+    (k) => `settings.google.status.${k}`,
+  ),
+  ...[
+    'deactivated_paused',
+    'deactivated_off',
+    'not_set_up',
+    'sync_problem',
+    'connected',
+    'awaiting_google',
+    'link_available',
+  ].map((k) => `settings.google.explain.${k}`),
+  ...['no_online_table', 'no_service', 'booking_closed'].map((k) => `settings.google.problem.${k}`),
+  ...['1', '2', '3', '4', '5'].map((k) => `settings.google.steps.s${k}`),
+  ...['link', 'businessLink', 'e2e'].flatMap((k) => [
+    `settings.google.levels.${k}.title`,
+    `settings.google.levels.${k}.text`,
+  ]),
+  ...['matchName', 'matchStreet', 'matchPostcode', 'matchLocality', 'matchPhone', 'mapsUrl', 'placeId'].map(
+    (k) => `settings.google.location.${k}`,
+  ),
+  ...['active', 'paused', 'off'].map((k) => `settings.google.manage.state.${k}`),
+  ...['link', 'unknown'].map((k) => `reports.google.origin.${k}`),
+  ...['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((k) => `reports.google.day.${k}`),
 ];
 
 function sources(dir: string): string[] {

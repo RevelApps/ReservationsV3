@@ -61,6 +61,7 @@ export function publicLocation(overrides: Record<string, unknown> = {}) {
     bookingClosed: false,
     captcha: { provider: 'test' },
     bookingExperiences: false,
+    google: 'open',
     ...overrides,
   };
 }

@@ -272,6 +272,34 @@ export interface FloorTable {
   zone_id: string;
 }
 
+export interface GoogleIntegration {
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  last_check_at: Timestamp | null;
+  /**
+   * Result of the last link check the owner ran (DR-97 a): an internal check of slug, booking page and online bookability; no outgoing call.
+   */
+  last_check_ok: boolean | null;
+  link_added_at: Timestamp | null;
+  link_added_by: string | null;
+  location_id: string;
+  maps_url: string | null;
+  match_locality: string | null;
+  match_name: string | null;
+  match_phone: string | null;
+  match_postcode: string | null;
+  match_street: string | null;
+  organisation_id: string;
+  place_id: string | null;
+  /**
+   * paused and off both stop Google-tagged bookings server-side and show the phone number to Google visitors (P4); the plain booking link keeps working.
+   */
+  state: Generated<string>;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
 export interface Guest {
   anonymised_at: Timestamp | null;
   archived_at: Timestamp | null;
@@ -1309,6 +1337,7 @@ export interface DB {
   email_outbox: EmailOutbox;
   external_restaurant_link: ExternalRestaurantLink;
   floor_table: FloorTable;
+  google_integration: GoogleIntegration;
   guest: Guest;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
