@@ -252,7 +252,8 @@
       "thefork": "TheFork",
       "phone": "Telefoon",
       "walkin": "Walk-in",
-      "manual": "Handmatig"
+      "manual": "Handmatig",
+      "import": "Import"
     },
     "action": {
       "cancel": "Annuleren",
@@ -1638,7 +1639,7 @@
     "import": {
       "title": "Gegevens importeren",
       "sub": "Haal gasten en reserveringen uit je vorige systeem.",
-      "note": "Upload een export, koppel de kolommen aan de velden van Guestit en start een proefimport om precies te zien wat er geïmporteerd zou worden. Er wordt nu nog niets geïmporteerd; de import zelf volgt in de volgende stap.",
+      "note": "Upload een export, koppel de kolommen aan de velden van Guestit en start een proefimport om precies te zien wat er geïmporteerd wordt. Er wordt niets geïmporteerd voordat je de proefimport hebt bekeken en op Import starten klikt; een import kun je terugdraaien.",
       "upload": "Bestand uploaden",
       "formats": "CSV, Excel (.xlsx), JSON of XML, tot {{mb}} MB.",
       "choose": "Kies een exportbestand of sleep het hierheen",
@@ -1665,7 +1666,13 @@
         "mapped": "Gekoppeld",
         "validating": "Wordt gecontroleerd",
         "validated": "Proefimport klaar",
-        "failed": "Niet leesbaar"
+        "failed": "Niet leesbaar",
+        "committing": "Wordt geïmporteerd",
+        "committed": "Geïmporteerd",
+        "interrupted": "Onderbroken",
+        "rolling_back": "Wordt teruggedraaid",
+        "rolled_back": "Teruggedraaid",
+        "rollback_incomplete": "Terugdraaien onvolledig"
       },
       "found": "{{count}} rijen en {{columns}} kolommen gevonden ({{type}})",
       "analyzing": "Het bestand wordt geanalyseerd. Dit duurt meestal enkele seconden.",
@@ -1785,7 +1792,7 @@
         "nothingWritten": "Er wordt nog niets geïmporteerd.",
         "running": "De proefimport loopt. Bij grote bestanden kan dit tot twee minuten duren.",
         "preview": "Voorbeeld (proefimport {{run}})",
-        "ready": "Geen rij wacht nog op een beslissing. De import zelf volgt in de volgende stap.",
+        "ready": "Geen rij wacht nog op een beslissing. Je kunt nu importeren.",
         "notReady_one": "{{count}} rij wacht op je beslissing.",
         "notReady_other": "{{count}} rijen wachten op je beslissing.",
         "group": {
@@ -1906,6 +1913,71 @@
         "invalidRows_one": "{{count}} rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.",
         "invalidRows_other": "{{count}} rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.",
         "automatic": "{{percent}}% van de kolommen is gekoppeld zoals Guestit voorstelde."
+      },
+      "commit": {
+        "title": "Importeren",
+        "intro": "De import schrijft precies wat de proefimport laat zien: gasten en reserveringen, in delen. Gasten krijgen geen bericht. Daarna kun je de import terugdraaien.",
+        "notReady": "Neem eerst alle beslissingen in de proefimport.",
+        "start": "Import starten",
+        "duplicate": "Dit bestand is al eerder geïmporteerd. Toch importeren? Reserveringsnummers die al bestaan worden overgeslagen.",
+        "confirmDuplicate": "Toch importeren",
+        "progress": "Voortgang van de import",
+        "running": "Bezig met importeren: {{done}} van {{total}} rijen.",
+        "interrupted": "De import is onderbroken na {{done}} van {{total}} rijen. Hervat hem: rijen die al geïmporteerd zijn worden niet opnieuw geschreven.",
+        "resume": "Hervatten",
+        "done": "Import klaar ({{when}}).",
+        "fig": {
+          "guestsCreated": "Nieuwe gasten",
+          "guestsUpdated": "Aangevulde gasten",
+          "guestsMerged": "Samengevoegde gasten",
+          "reservations": "Reserveringen",
+          "skipped": "Overgeslagen rijen",
+          "failed": "Rijen met een fout"
+        },
+        "reconciliation": "Controle met het bronbestand",
+        "reconOk": "Alles klopt met het bronbestand.",
+        "reconDiff_one": "{{count}} verschil met het bronbestand. Bekijk het rapport.",
+        "reconDiff_other": "{{count}} verschillen met het bronbestand. Bekijk het rapport.",
+        "reconItem": "Onderdeel",
+        "expected": "Volgens het bestand",
+        "actual": "Geïmporteerd",
+        "recon": {
+          "rows": "Rijen verwerkt",
+          "guests_created": "Nieuwe gasten",
+          "guests_updated": "Aangevulde gasten",
+          "guests_merged": "Samengevoegde gasten",
+          "reservations_created": "Reserveringen"
+        },
+        "report": "Rapport downloaden (CSV)",
+        "rollback": "Terugdraaien",
+        "retryRollback": "Opnieuw terugdraaien",
+        "rollbackIntro": "Terugdraaien annuleert de geïmporteerde reserveringen, archiveert de nieuwe gasten en zet aangevulde gegevens en samenvoegingen terug — alleen wat sinds de import niet is gewijzigd. Gasten krijgen geen bericht.",
+        "reason": "Reden",
+        "confirmRollback": "Import terugdraaien",
+        "cancel": "Annuleren",
+        "rollbackTitle": "Terugdraaien",
+        "rollingBack": "Bezig met terugdraaien…",
+        "rolledBack": "Teruggedraaid ({{when}}).",
+        "rollbackIncomplete": "Het terugdraaien is niet helemaal gelukt. Probeer het opnieuw; wat al teruggedraaid is blijft zo.",
+        "reasonWas": "Reden: {{reason}}",
+        "rollbackFig": {
+          "reverted": "Teruggedraaid",
+          "skipped": "Overgeslagen (gewijzigd na de import)",
+          "unchanged": "Niets terug te draaien",
+          "failed": "Mislukt"
+        },
+        "skippedRows_one": "{{count}} onderdeel is niet teruggedraaid omdat iemand het na de import heeft gewijzigd. Het staat in het rapport.",
+        "skippedRows_other": "{{count}} onderdelen zijn niet teruggedraaid omdat iemand ze na de import heeft gewijzigd. Ze staan in het rapport.",
+        "errors": {
+          "STALE_VERSION": "De import is intussen gewijzigd. Laad opnieuw en probeer het nog eens.",
+          "IMPORT_NOT_READY": "Neem eerst alle beslissingen in de proefimport.",
+          "IMPORT_COMMITTED": "Deze import is al gestart.",
+          "IMPORT_BUSY": "De import loopt nog.",
+          "IMPORT_NOT_INTERRUPTED": "Alleen een onderbroken import kan worden hervat.",
+          "IMPORT_NOT_COMMITTED": "Alleen een geïmporteerd bestand kan worden teruggedraaid.",
+          "IMPORT_ROLLED_BACK": "Deze import is al teruggedraaid.",
+          "FORBIDDEN": "Je hebt hier geen rechten voor."
+        }
       }
     }
   },

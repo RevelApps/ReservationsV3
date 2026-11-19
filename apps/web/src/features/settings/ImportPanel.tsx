@@ -22,6 +22,7 @@ import { Icon } from '../../ui/Icon';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
+import { COMMIT_STATUSES, CommitSection } from '../import/Commit';
 import { DryRunSection } from '../import/DryRun';
 import { useSettingsKey } from './queries';
 
@@ -35,8 +36,16 @@ const STATUS_TONE: Record<ImportJobStatus, string> = {
   mapped: 'pos',
   validating: 'neu',
   validated: 'pos',
+  committing: 'neu',
+  committed: 'pos',
+  interrupted: 'cau',
+  rolling_back: 'neu',
+  rolled_back: 'neu',
+  rollback_incomplete: 'neg',
   failed: 'neg',
 };
+/** Work running in the background (block B23–B25): the job is fetched again every second until it is done. */
+const BUSY = new Set<ImportJobStatus>(['analyzing', 'validating', 'committing', 'rolling_back']);
 const LEVEL_TONE: Record<MappingLevel, string> = { high: 'pos', medium: 'cau', low: 'neg' };
 
 const UPLOAD_ERRORS = ['IMPORT_XLS', 'IMPORT_TYPE', 'IMPORT_TOO_LARGE', 'IMPORT_EMPTY', 'IMPORT_UNAVAILABLE'] as const;
@@ -69,8 +78,8 @@ function useImportError(codes: readonly string[]) {
  * IMPORT-002; DR-101): upload an export file, see what was found in it and
  * map its columns onto Guestit's fields — the AI proposal when one is
  * configured, otherwise by hand; then the dry run with its preview and the
- * exception review (block B24, features/import). Nothing is imported yet:
- * the import itself follows (block B25). The server checks
+ * exception review (block B24, features/import), and the import itself with
+ * its progress, result, report and rollback (block B25). The server checks
  * every choice against the allowlist and the file's sample.
  */
 export function ImportPanel() {
@@ -219,14 +228,12 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const job = useQuery({
     queryKey: key,
     queryFn: () => api.importJob(scope, id),
-    // The analysis and the dry run run in the background: look again every second until done.
-    refetchInterval: (query) =>
-      query.state.data?.status === 'analyzing' || query.state.data?.status === 'validating' ? 1000 : false,
+    // The analysis, the dry run, the commit and the rollback run in the background: look again every second.
+    refetchInterval: (query) => (query.state.data && BUSY.has(query.state.data.status) ? 1000 : false),
   });
   const status = job.data?.status;
   useEffect(() => {
-    if (status && status !== 'analyzing' && status !== 'validating')
-      void queryClient.invalidateQueries({ queryKey: listKey, exact: true });
+    if (status && !BUSY.has(status)) void queryClient.invalidateQueries({ queryKey: listKey, exact: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
   if (job.isPending) return <LoadingState />;
@@ -268,6 +275,9 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
             <Icon name="x" />
             <span>{t(`settings.import.failure.${data.failure ?? 'unreadable'}`)}</span>
           </div>
+        ) : COMMIT_STATUSES.has(data.status) ? (
+          // Block B25: once committed, the mapping and the dry run are fixed; the import and its rollback remain.
+          <CommitSection job={data} />
         ) : (
           <>
             <p className="t-sm ink2" data-testid="import-ai">
@@ -277,6 +287,7 @@ function JobDetail({ id, onClose }: { id: string; onClose: () => void }) {
             {data.status === 'mapped' || data.status === 'validating' || data.status === 'validated' ? (
               <DryRunSection job={data} />
             ) : null}
+            {data.status === 'validated' ? <CommitSection job={data} /> : null}
           </>
         )}
       </div>

@@ -300,6 +300,9 @@ import {
   ResumeImportRequest,
   RollbackImportRequest,
   ImportReport,
+  ImportProgress,
+  ImportReconciliation,
+  ImportRollback,
 } from '../imports/imports.ts';
 
 /**
@@ -3545,6 +3548,9 @@ function registerImports(registry: OpenAPIRegistry): void {
     ResumeImportRequest,
     RollbackImportRequest,
     ImportReport,
+    ImportProgress,
+    ImportReconciliation,
+    ImportRollback,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -3812,6 +3818,7 @@ function registerImports(registry: OpenAPIRegistry): void {
       },
       ...read,
       409: err('IMPORT_NO_DRY_RUN'),
+      422: err('VALIDATION_FAILED'),
     } as never,
   });
 }

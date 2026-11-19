@@ -8192,6 +8192,49 @@ export interface components {
             }[];
             rowsTotal: number;
         };
+        ImportProgress: {
+            run: number;
+            total: number;
+            done: number;
+            guests: {
+                created: number;
+                updated: number;
+                merged: number;
+            };
+            reservations: {
+                created: number;
+            };
+            skipped: number;
+            failed: number;
+            committedBy: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            finishedAt: string | null;
+            stopReason: string | null;
+        };
+        ImportReconciliation: {
+            /** Format: date-time */
+            checkedAt: string;
+            items: {
+                /** @enum {string} */
+                item: "rows" | "guests_created" | "guests_updated" | "guests_merged" | "reservations_created";
+                expected: number;
+                actual: number;
+            }[];
+            differences: number;
+        };
+        ImportRollback: {
+            reason: string;
+            rolledBackBy: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            finishedAt: string | null;
+            reverted: number;
+            skipped: number;
+            unchanged: number;
+            failed: number;
+            stopReason: string | null;
+        };
         AdminTrial: {
             /** @enum {string} */
             state: "trial" | "grace" | "read_only" | "active" | "deletion_scheduled" | "deleted";
@@ -23265,6 +23308,16 @@ export interface operations {
             };
             /** @description IMPORT_NO_DRY_RUN */
             409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

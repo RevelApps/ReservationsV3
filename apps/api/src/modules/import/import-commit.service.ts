@@ -31,6 +31,7 @@ import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { GuestMergeService } from '../guests/guest-merge.service';
 import { GuestService, type ImportedGuestFields } from '../guests/guest.service';
 import { ReservationsService } from '../reservations/reservations.service';
+import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import type { RequestContext } from '../tenancy/request-context';
 import { COMMIT_STATES, commitParts, type CommitColumns, provenanceCounts } from './import-commit.records';
@@ -77,6 +78,7 @@ export class ImportCommitService extends ScopedRepository {
     @Inject(ReservationsService) private readonly reservations: ReservationsService,
     @Inject(GuestService) private readonly guests: GuestService,
     @Inject(GuestMergeService) private readonly merges: GuestMergeService,
+    @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
   ) {
     super(database);
   }
@@ -109,6 +111,22 @@ export class ImportCommitService extends ScopedRepository {
         .limit(1)
         .executeTakeFirst();
       if (pending) throw ApiError.conflict('IMPORT_NOT_READY', 'Some rows still wait for a decision.');
+      // The commit carries out the merges decided in the dry run: whoever commits needs guest.merge too.
+      const merges = await trx
+        .selectFrom('import_record')
+        .select('id')
+        .where('import_job_id', '=', id)
+        .where('run', '=', job.dry_run)
+        .where('guest_action', '=', 'merge')
+        .limit(1)
+        .executeTakeFirst();
+      if (merges) {
+        const decision = await this.permissions.decide(userId, 'guest.merge', {
+          organisationId: scope.organisationId,
+          locationId,
+        });
+        if (decision !== 'granted') throw ApiError.forbidden();
+      }
       const earlier = await trx
         .selectFrom('import_source as s')
         .innerJoin('import_job as j', 'j.id', 's.import_job_id')
