@@ -104,7 +104,11 @@ from Reporting. Optimizer → Constraint Engine → (Services, Capacity, Tables)
 the optimizer optionally reads from Prediction. Imports → domain services; the
 AI Interpretation Layer is a **leaf** (`../ai/AI-MIGRATION-ARCHITECTURE.md`).
 Integrations → normalised internal models → domain services; provider fields
-never reach domain modules (T8).
+never reach domain modules (T8). *Since block B34 (register DR-98):* the external
+restaurant adapter — provider port, simulated provider and sync — lives in
+`packages/backend/src/integrations/external-restaurant/` so the worker can run
+it; `apps/api/src/modules/integrations/external-restaurant/` serves the
+console, and a static test keeps every other file away from the provider.
 
 ## The write path (critical)
 

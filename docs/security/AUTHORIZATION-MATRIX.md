@@ -98,7 +98,7 @@ support role's ◐ for `external_link.verify` and `integration.manage` would app
 only inside an organisation during a live support access, where no link route
 exists yet. A POS record made through a Guestit role is `admin_managed`. `organisation.create`,
 `external_link.verify` and `trial.convert` belong to the Guestit Admin console
-(decisions B4, B5, B6). *Since block B28a (register DR-81):* `POST
+(decisions B4, B5, B6). *Since block B34 (register DR-98):* searching the third-party restaurant system needs `external_link.verify`; creating an organisation from a record needs `organisation.create` and step-up — both platform routes, so in practice `platform_admin`. The externally owned location fields are refused to every role while the link is verified, whatever `location.manage` allows. *Since block B28a (register DR-81):* `POST
 /admin/organisations/:o/convert` is a platform route with `trial.convert` and
 step-up; a self-registered restaurant's registrant becomes an active
 `organisation_admin` of the new organisation. *Since block B28b (register

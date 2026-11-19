@@ -22,7 +22,7 @@ Flags exist for controlled rollout, not for permanent postponement.
 | `reservations.import.ai_mapping` | AI mapping during import | on | stays; kill switch for provider problems |
 | `reservations.sms` | SMS to guests for a location | off | stays; per-restaurant setting (decision B18) |
 | `reservations.pos_walkins` | import POS walk-in events for a location | off | after the provider is verified (register DR-03) |
-| `reservations.external_data` | import from the third-party restaurant API | off | after the API is verified (register DR-02) |
+| `reservations.external_data` | import from the third-party restaurant API | off | after the API is verified (register DR-02). Since block B34 it is the environment switch `EXTERNAL_DATA=on` of the api and the worker (register DR-98 d) |
 | `reservations.predictions` | show predictions | off | after calibration per location |
 
 There is deliberately no flag that sends unmasked personal identifiers to an

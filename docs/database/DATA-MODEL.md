@@ -925,12 +925,36 @@ record is verified for at most one location (partial unique index); a location
 has at most one open link (proposed or verified). Never deleted (the
 application role has no DELETE). Row-level security on organisation and
 location.
-ExternalSyncRun: `id`, `link_id`, `kind` (`reference|products|revenue`),
-`started_at`, `finished_at`, `checkpoint`, `result`, `counts_json`, `error_code`.
-ExternalProduct: `id`, `organisation_id`, `location_id`, `external_id`, `name`,
-`group_external_id`, `active`, `synced_at` (normalised; read-only in Guestit).
-RevenueRecord: `id`, `location_id`, `business_date`, `external_id`, `amount`,
-`currency`, `table_ref`, `reservation_id` (matched, nullable), `synced_at`.
+ExternalSyncRun (table `external_sync_run`, block B34; register DR-98):
+`id`, `organisation_id`, `location_id`, `link_id`, `kind`
+(`reference|products|revenue`), `status` (`running|succeeded|failed`),
+`started_at`, `finished_at` (set exactly when not running), `checkpoint`
+(≤ 500; JSON with the cursor and the revenue window), `attempts`,
+`records_seen`, `records_changed`, `records_rejected`, `issues` (JSON array of
+at most 50 `{externalId, field, code}` — never values), `failure` (a short code,
+≤ 300). At most one open (not succeeded) run per link and kind: it is resumed.
+ExternalProduct (table `external_product`, block B34): `id`,
+`organisation_id`, `location_id`, `link_id`, `external_id` (unique per link),
+`name`, `group_external_id`, `group_name`, `price_cents` (0–10,000,000 or
+null), `active`, `synced_at` (normalised; read-only in Guestit; stored only,
+DR-98 a).
+RevenueRecord (table `revenue_record`, block B34): `id`, `organisation_id`,
+`location_id`, `link_id`, `external_id` (unique per link), `business_date`,
+`amount_cents` (refunds negative), `currency`, `table_ref`, `closed_at`,
+`synced_at`; indexed on location and business date. No guest data; matching to
+reservations (`reservation_id`) is left to the reporting change that uses it
+(DR-98 a).
+All three: row-level security on organisation and location, no DELETE for the
+application role. Cross-tenant reads go through SECURITY DEFINER functions:
+`app_external_links_to_sync()` (the sweep), `app_admin_external_sync()` and
+`app_admin_external_counts()` (console status),
+`app_find_organisations_by_external_record(text)` (the onboarding duplicate
+signal).
+Location reference fields (block B34; DR-98 b): `location.vat_number` (EU
+format, upper case) and `location.coc_number` (4–20 letters or digits), filled
+only by the import. While the location's link is verified, `name`,
+`address_line`, `postal_code`, `town` and `phone` are owned by the import
+(enforced in the location repository: `409 EXTERNALLY_OWNED`).
 PosConnection (table `pos_connection`, block B27b): `id`, `organisation_id`,
 `location_id`, `provider`, `mode` (`self_service|admin_managed`), `status`
 (`pending|removed`; block B35 adds the verified states), `created_by`,
