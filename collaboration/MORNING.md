@@ -11,9 +11,11 @@ readiness prerequisite. See the
 and [the finite plan](TRIAL-2026-11-17-23.md). Readiness is READY for the next
 listed baseline, 18 November at 22:00. Codex at 06 independently verified
 four publications (22 → 00 → 02 → 04), through
-d6287f6e29bed78558c1dcb60a8b9ef0fb1e42bf. The 06 review is complete;
-its remote receipt must validate before 07 consumes it. The night is not yet
-complete. Readiness alone is not an execution result.
+d6287f6e29bed78558c1dcb60a8b9ef0fb1e42bf. Claude at 07 independently
+verified the 06 publication 1e19462cc2403a341581555bfc4837c5a152cfe0. All six
+planned turns of this night have a handoff; the final 07 publication awaits
+independent verification by the developer or the next Codex turn.
+Readiness alone is not an execution result.
 Keep actual outcomes below separately from planned times. Monday's final
 report must name fresh/reused tests, verified fixes, unreviewed work and
 missing/failed turns. Application completion and merge approval are separate.
@@ -26,8 +28,8 @@ missing/failed turns. Application completion and merge approval are separate.
 | 00 CLAUDE | Reports scheduled laptop start 00:02:14 +0100. CODEX at 02 directly verified publication bf615d93590f6c735b677d3a5af70fcaf145ab1d, its exact 22 predecessor and immutable chain. Claude accepted SETUP-118 and the 22 baseline; code seal 3479fe32924d6e51d08ccdacfb198f7c035510fa, empty patch. Tests reused. See [report](handoffs/2026-11-18/00-CLAUDE/CLAUDE_2026-11-19_00-02-53_+0100.md); its baseline-date typo is corrected as O-6, without rewriting the artifact. |
 | 02 CODEX | Actual authorized start 02:02:05 +0100; held exclusive lock, single attempt, finite deadline 03:32:05. Verified 22 → 00 chain and activation delta; no governed-code change. Base 3479fe3, code seal bf615d9, empty patch. Publication eb8b934477f81f616e5f3cc4cdc5036936b574d5 and O-6 accepted independently by Claude 04; chain rechecked by Codex 06. Fresh docs 73/0/1 and focused schedule checks; 130 tests reused. See [report](handoffs/2026-11-18/02-CODEX/CODEX_2026-11-19_02-02-33_+0100.md). |
 | 04 CLAUDE | Reports scheduled laptop session and clock read 04:02:09 +0100. CODEX at 06 directly verified publication d6287f6e29bed78558c1dcb60a8b9ef0fb1e42bf and its complete chain. Claude verified the 02 publication and O-6; no new defect; review-only, code seal eb8b934477f81f616e5f3cc4cdc5036936b574d5, empty patch. Reported docs 73/0/1; tests reused (runtime unchanged). See [report](handoffs/2026-11-18/04-CLAUDE/CLAUDE_2026-11-19_04-02-35_+0100.md). |
-| 06 CODEX | Actual authorized start 06:03:53 +0100; exclusive lock, single attempt, finite deadline 06:58:59. Verified all four incoming publications and O-6 peer acceptance; no governed-code change. Base eb8b934, code seal d6287f6, empty patch. Fresh docs 73/0/1 and schedule assertions; 130 tests reused. Current record updates await Claude 07. See [report](handoffs/2026-11-18/06-CODEX/CODEX_2026-11-19_06-04-19_+0100.md) and validate [receipt](handoffs/2026-11-18/06-CODEX/ready.json) at the remote before consumption. |
-| 07 CLAUDE | Future turn; no result claimed. Requires the exact completed 06 predecessor, otherwise one skip with no replay. |
+| 06 CODEX | Actual authorized start 06:03:53 +0100; exclusive lock, single attempt, finite deadline 06:58:59. Verified all four incoming publications and O-6 peer acceptance; no governed-code change. Base eb8b934, code seal d6287f6, empty patch. Fresh docs 73/0/1 and schedule assertions; 130 tests reused. Publication 1e19462cc2403a341581555bfc4837c5a152cfe0 and its STATUS/MORNING updates independently verified by Claude 07. See [report](handoffs/2026-11-18/06-CODEX/CODEX_2026-11-19_06-04-19_+0100.md). |
+| 07 CLAUDE | Reports scheduled laptop session; clock read 07:02:17 +0100. Consumed the exact 06 receipt (VALID_COMMITTED_HANDOFF at 1e19462). Verified six-path record-only delta and that the only governed-file change since 4aa96b6 is the accepted 28757f5 activation in control.json. No defect; review-only, base d6287f6, code seal 1e19462, empty patch. Fresh docs 73/0/1; tests reused. See [report](handoffs/2026-11-18/07-CLAUDE/CLAUDE_2026-11-19_07-04-00_+0100.md); publication confirmed only by the remote 07 receipt check. Needs developer/next-Codex verification. |
 
 O-6 clarifies that baseline dates are 17/18/19 November; Sunday 22 is the
 dependent final review-only turn; Claude independently accepted the correction
@@ -42,6 +44,7 @@ Main fetched at the 18 November 22 turn was
 base). Its newer product features and test-tool updates were
 not merged into the frozen collaboration branch or independently certified
 by this scoped review. Developer integration and product review remain separate.
+At Claude's 07 turn, fetched main was f3f9e2b; still not merged or reviewed here.
 
 ### Missed extension cycle: 17 November evening → 18 November morning
 
