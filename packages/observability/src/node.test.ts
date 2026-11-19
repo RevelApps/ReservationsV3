@@ -134,7 +134,11 @@ describe('error reporter', () => {
     const event = items.map(([, payload]) => payload).find((payload) => payload?.exception);
     expect(event).toBeDefined();
     expect(event!.exception!.values[0]!.value).toBe('send to [email] failed');
-    expect(event!.tags).toMatchObject({ service: 'worker', operation: 'job notification.send', correlationId: 'job-42' });
+    expect(event!.tags).toMatchObject({
+      service: 'worker',
+      operation: 'job notification.send',
+      correlationId: 'job-42',
+    });
     expect(event!.environment).toBe('staging');
     expect(event!.release).toBe('abc123');
     expect(event).not.toHaveProperty('request');

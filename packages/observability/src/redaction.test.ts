@@ -127,7 +127,12 @@ describe('error-monitoring configuration (register DR-08; block B26, DR-107 c)',
   });
 
   it('fails loudly on a DSN that is not one, and never echoes it', () => {
-    for (const dsn of ['not a url', 'ftp://key@host.example/1', 'https://host.example/1', 'https://key@host.example/abc']) {
+    for (const dsn of [
+      'not a url',
+      'ftp://key@host.example/1',
+      'https://host.example/1',
+      'https://key@host.example/abc',
+    ]) {
       expect(() => assertErrorMonitoringConfig(dsn), dsn).toThrow(InvalidErrorMonitoringDsnError);
       try {
         parseErrorMonitoringDsn(dsn);
