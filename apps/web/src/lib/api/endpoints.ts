@@ -7,6 +7,7 @@ import {
   AdminLocationList,
   AdminOrganisationList,
   AdminPosConnectionList,
+  SmsUsageReport,
   type CloseExternalLinkRequest,
   type CreateAdminOrganisationRequest,
   type CreatePosConnectionRequest,
@@ -241,6 +242,11 @@ export const api = {
   createOrganisationFromExternal: (body: CreateOrganisationFromExternalRequest, keyed: Keyed = {}) =>
     apiRequest('POST', '/admin/organisations/from-external', { body, schema: CreatedAdminOrganisation, ...keyed }),
   adminPosConnections: () => apiRequest('GET', '/admin/pos-connections', { schema: AdminPosConnectionList }),
+  // Block B36 (SYS-005): the monthly SMS usage report.
+  smsUsage: (month?: string) =>
+    apiRequest('GET', `/admin/sms-usage${month ? `?month=${encodeURIComponent(month)}` : ''}`, {
+      schema: SmsUsageReport,
+    }),
   createPosConnection: (
     scope: { organisationId: string; locationId: string },
     body: CreatePosConnectionRequest,

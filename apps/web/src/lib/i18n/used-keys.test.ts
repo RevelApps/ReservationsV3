@@ -118,9 +118,16 @@ const DYNAMIC = [
   ...['nl', 'en'].map((k) => `settings.templates.lang.${k}`),
   ...['name', 'party', 'date', 'time', 'restaurant', 'link', 'minutes'].map((k) => `settings.templates.ph.${k}`),
   ...['email', 'sms'].map((k) => `notify.channel.${k}`),
-  ...['queued', 'sent', 'delivered', 'failed', 'skipped'].map((k) => `notify.status.${k}`),
-  ...['no_address', 'turned_off', 'sms_unavailable', 'replaced', 'cancelled', 'stale'].map((k) => `notify.skip.${k}`),
-  ...['provider_rejected', 'provider_unavailable', 'provider_not_configured'].map((k) => `notify.error.${k}`),
+  ...['queued', 'sent', 'delivered', 'undelivered', 'failed', 'skipped'].map((k) => `notify.status.${k}`),
+  ...['no_address', 'turned_off', 'sms_unavailable', 'opted_out', 'replaced', 'cancelled', 'stale'].map(
+    (k) => `notify.skip.${k}`,
+  ),
+  ...['provider_rejected', 'provider_unavailable', 'provider_not_configured', 'undelivered'].map(
+    (k) => `notify.error.${k}`,
+  ),
+  // block B36: SMS errors by their provider (DR-100)
+  ...['provider_rejected', 'provider_unavailable', 'provider_not_configured'].map((k) => `notify.errorSms.${k}`),
+  ...['open', 'closed'].map((k) => `admin.sms.status.${k}`),
   // block B22c: the HQ area (register DR-75)
   ...['LOCATION_SLUG_TAKEN', 'PUBLIC_SLUG_TAKEN', 'STALE_VERSION'].map((k) => `hq.locations.errors.${k}`),
   // block B37: the public booking and manage pages

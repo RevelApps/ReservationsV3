@@ -28,5 +28,13 @@
   "layout": {
     "from": "{restaurant} via Guestit",
     "footer": "You receive this message because you were in contact with {restaurant}. Sent via Guestit."
+  },
+  "sms": {
+    "confirmation": "{restaurant}: your reservation for {party} guests on {date} at {time} is booked. Change or cancel: {link}",
+    "request_received": "{restaurant}: your request for {party} guests on {date} at {time} was received. We will let you know soon. {link}",
+    "request_confirmed": "{restaurant}: your reservation for {party} guests on {date} at {time} is confirmed. Change or cancel: {link}",
+    "reminder": "{restaurant}: see you tomorrow at {time} with {party} guests! Can't make it? {link}",
+    "waitlist_offer": "{restaurant}: a table is free for {party} guests at {time}. Call within {minutes} minutes to take it.",
+    "optOut": "No more texts? Reply STOP."
   }
 }

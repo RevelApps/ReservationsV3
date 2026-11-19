@@ -100,7 +100,13 @@ exists yet. A POS record made through a Guestit role is `admin_managed`.
 *Since block B35 (register DR-99):* issuing a POS signing secret and reading
 the POS event log need `integration.manage` (issuing also step-up). The POS
 intake has no session: the connection's signature authenticates it and the
-connection decides the scope. `organisation.create`,
+connection decides the scope.
+*Since block B36 (register DR-100):* the monthly SMS usage report
+(`GET /admin/sms-usage`) is a platform route with `trial.convert`, so only
+`platform_admin`; support gets `403`, a restaurant role `404`. The messaging
+webhook has no session: the provider's signature authenticates it, and the
+reported message (or, for an SMS reply, each organisation with that number)
+decides the scope. `organisation.create`,
 `external_link.verify` and `trial.convert` belong to the Guestit Admin console
 (decisions B4, B5, B6). *Since block B34 (register DR-98):* searching the third-party restaurant system needs `external_link.verify`; creating an organisation from a record needs `organisation.create` and step-up — both platform routes, so in practice `platform_admin`. The externally owned location fields are refused to every role while the link is verified, whatever `location.manage` allows. *Since block B28a (register DR-81):* `POST
 /admin/organisations/:o/convert` is a platform route with `trial.convert` and

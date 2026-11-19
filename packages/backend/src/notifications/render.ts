@@ -123,6 +123,23 @@ export function renderMessage(
   };
 }
 
+/** The messages that have an SMS (block B36): a cancellation goes by e-mail only (DR-74 d). */
+export type SmsTemplateKey = Exclude<NotificationTemplateKey, 'cancellation'>;
+
+export function hasSms(key: NotificationTemplateKey): key is SmsTemplateKey {
+  return key !== 'cancellation';
+}
+
+/**
+ * An SMS (block B36; DR-100): the built-in short text of the message, filled,
+ * with the opt-out line (DR-100 b). SMS texts are fixed in V1 — the e-mail
+ * texts HQ or a location wrote are too long for a text message. No HTML.
+ */
+export function renderSms(locale: NotificationLocale, key: SmsTemplateKey, values: MessageValues): string {
+  const texts = LOCALES[locale].sms;
+  return `${fill(texts[key], values).replace(/\s+/g, ' ').trim()}\n${texts.optOut}`;
+}
+
 /** `jan.jansen@example.nl` → `j***@e***.nl`: enough to recognise, not to read (DR-74 f). */
 export function maskEmail(address: string): string {
   const at = address.lastIndexOf('@');

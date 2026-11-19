@@ -88,6 +88,18 @@ export const JOBS = {
     policy: 'stately',
     schedule: '* * * * *',
   }),
+  /**
+   * Block B36 (SYS-005; DR-100 c): closes the SMS usage of the previous month
+   * from the 5th on; daily, so a missed run closes it the next day.
+   */
+  smsUsageClose: define({
+    name: 'sms.usage-close',
+    scope: 'platform',
+    payload: z.strictObject({}),
+    retry: { retryLimit: 3, retryDelay: 60, retryDelayMax: 600, expireInSeconds: 300 },
+    policy: 'stately',
+    schedule: '20 2 * * *',
+  }),
   /** Keeps audit partitions three months ahead. */
   auditPartitions: define({
     name: 'audit.partitions',

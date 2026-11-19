@@ -2600,6 +2600,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/integrations/messaging/{provider}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A delivery report or an SMS reply from the email or SMS provider (block B36; DR-100): no session; the webhook secret signs it (headers x-guestit-timestamp and x-guestit-signature, as the POS intake). A report sets the message delivered or undelivered when newer and adds an SMS's segments to the usage ledger once; an opt-out reply (STOP) withdraws SMS consent for the number's guest profiles. A repeated event id changes nothing again. Never touches a reservation. */
+        post: operations["receiveMessagingEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/sms-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The SMS usage of every location in one UTC month for manual invoicing (block B36; SYS-005): messages and provider-reported segments; closed from the 5th of the next month, then it never changes (trial.convert, a Guestit role). */
+        get: operations["getSmsUsageReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/onboarding/settings": {
         parameters: {
             query?: never;
@@ -6713,11 +6747,12 @@ export interface components {
             language: "nl" | "en";
             toMasked: string | null;
             /** @enum {string} */
-            status: "queued" | "sent" | "delivered" | "failed" | "skipped";
-            skipReason: ("no_address" | "turned_off" | "sms_unavailable" | "replaced" | "cancelled" | "stale") | null;
+            status: "queued" | "sent" | "delivered" | "undelivered" | "failed" | "skipped";
+            skipReason: ("no_address" | "turned_off" | "sms_unavailable" | "replaced" | "cancelled" | "stale" | "opted_out") | null;
             attempts: number;
             errorCode: string | null;
             sentAt: string | null;
+            deliveredAt: string | null;
             reservationId: string | null;
             waitlistEntryId: string | null;
             guestName: string | null;
@@ -6738,11 +6773,12 @@ export interface components {
                 language: "nl" | "en";
                 toMasked: string | null;
                 /** @enum {string} */
-                status: "queued" | "sent" | "delivered" | "failed" | "skipped";
-                skipReason: ("no_address" | "turned_off" | "sms_unavailable" | "replaced" | "cancelled" | "stale") | null;
+                status: "queued" | "sent" | "delivered" | "undelivered" | "failed" | "skipped";
+                skipReason: ("no_address" | "turned_off" | "sms_unavailable" | "replaced" | "cancelled" | "stale" | "opted_out") | null;
                 attempts: number;
                 errorCode: string | null;
                 sentAt: string | null;
+                deliveredAt: string | null;
                 reservationId: string | null;
                 waitlistEntryId: string | null;
                 guestName: string | null;
@@ -8088,6 +8124,56 @@ export interface components {
             secret: string;
             endpoint: string;
         };
+        MessagingWebhookResult: {
+            eventId: string;
+            /** @enum {string} */
+            outcome: "applied" | "duplicate" | "ignored";
+            reason: ("unknown_message" | "not_newer" | "not_opt_out" | "no_guest" | "already_opted_out") | null;
+        };
+        SmsUsageReport: {
+            month: string;
+            /** @enum {string} */
+            status: "open" | "closed";
+            items: {
+                /** Format: uuid */
+                organisationId: string;
+                organisationName: string;
+                /** Format: uuid */
+                locationId: string;
+                locationName: string;
+                messages: number;
+                segments: number;
+                closedAt: string | null;
+            }[];
+            totals: {
+                messages: number;
+                segments: number;
+            };
+        };
+        MessagingWebhookEventBody: {
+            id: string;
+            /** @constant */
+            type: "delivery";
+            /** @enum {string} */
+            channel: "email" | "sms";
+            messageId: string;
+            /** @enum {string} */
+            status: "delivered" | "failed";
+            /** Format: date-time */
+            occurredAt: string;
+            segments?: number;
+            errorCode?: string;
+        } | {
+            id: string;
+            /** @constant */
+            type: "inbound";
+            /** @constant */
+            channel: "sms";
+            from: string;
+            text: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
         PosWalkInEventBody: {
             eventId: string;
             /** @constant */
@@ -8252,6 +8338,8 @@ export interface components {
         PosTimestamp: string;
         /** @description `v1=<hex>`: HMAC-SHA256 with the connection secret over `<timestamp>.<raw body>`. */
         PosSignature: string;
+        /** @description The messaging provider; `simulated` until register DR-06 chooses real ones. */
+        MessagingProvider: "simulated";
         RegistrationId: string;
     };
     requestBodies: never;
@@ -18701,7 +18789,7 @@ export interface operations {
         parameters: {
             query?: {
                 reservationId?: string;
-                status?: "queued" | "sent" | "delivered" | "failed" | "skipped";
+                status?: "queued" | "sent" | "delivered" | "undelivered" | "failed" | "skipped";
                 before?: string;
                 limit?: number;
             };
@@ -23282,6 +23370,142 @@ export interface operations {
             };
             /** @description POS_WALKINS_UNAVAILABLE: the import is switched off or not configured */
             503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    receiveMessagingEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Unix seconds when the POS signed the request; at most 5 minutes off. */
+                "x-guestit-timestamp": components["parameters"]["PosTimestamp"];
+                /** @description `v1=<hex>`: HMAC-SHA256 with the connection secret over `<timestamp>.<raw body>`. */
+                "x-guestit-signature": components["parameters"]["PosSignature"];
+            };
+            path: {
+                /** @description The messaging provider; `simulated` until register DR-06 chooses real ones. */
+                provider: components["parameters"]["MessagingProvider"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessagingWebhookEventBody"];
+            };
+        };
+        responses: {
+            /** @description What became of the event: applied, duplicate or ignored */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingWebhookResult"];
+                };
+            };
+            /** @description MESSAGING_SIGNATURE_INVALID: missing, expired or wrong signature (logged) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not the configured provider (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: not a valid event */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MESSAGING_UNAVAILABLE: no provider or webhook secret configured */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getSmsUsageReport: {
+        parameters: {
+            query?: {
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmsUsageReport"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description A Guestit role without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No Guestit role, or the record is unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: month is not YYYY-MM */
+            422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

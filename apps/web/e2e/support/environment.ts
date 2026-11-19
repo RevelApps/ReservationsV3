@@ -33,6 +33,13 @@ const STORAGE_ENV = {
 };
 /** The web preview the public links lead to (playwright.config.ts). */
 export const WEB_BASE_URL = 'http://localhost:4173';
+/**
+ * Block B36: the simulated messaging provider (never in production; register
+ * DR-06, DR-100 a) for the api and the worker, and the secret its webhook is
+ * signed with — a test value of this throwaway environment only.
+ */
+export const MESSAGING_WEBHOOK_SECRET = 'e2e-messaging-webhook-secret-of-32-characters';
+const MESSAGING_ENV = { MESSAGING_PROVIDER: 'simulated', MESSAGING_WEBHOOK_SECRET };
 
 export interface Person {
   email: string;
@@ -303,6 +310,8 @@ export async function startEnvironment(): Promise<void> {
       POS_WALKINS: 'on',
       POS_WALKINS_PROVIDER: 'simulated',
       ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
+      // Block B36: the simulated messaging provider and its webhook.
+      ...MESSAGING_ENV,
     },
   });
   api.unref();
@@ -377,6 +386,8 @@ export function startWorker(environment: Environment): number {
       // Block B34: the restaurant data system, simulated (never in production; register DR-02, DR-98 d).
       EXTERNAL_DATA: 'on',
       EXTERNAL_DATA_PROVIDER: 'simulated',
+      // Block B36: SMS go to the simulated messaging provider.
+      ...MESSAGING_ENV,
     },
   });
   worker.unref();

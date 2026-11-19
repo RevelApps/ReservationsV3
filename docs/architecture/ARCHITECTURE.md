@@ -114,6 +114,12 @@ console, and a static test keeps every other file away from the provider.
 normalised walk-in model and processed at once through the assignment
 workflow's walk-in service (one reservation write path, one capacity check);
 the POS code makes no outgoing call (static test).
+*Since block B36 (register DR-100):* the messaging providers' webhook lives in
+`apps/api/src/modules/notifications/messaging/` (signature, webhook service,
+SMS usage report); it updates only a message's delivery status, the SMS usage
+ledger and, for a STOP reply, the guest's SMS consent — never a reservation.
+The SMS transport, the built-in SMS texts and the ledger rules are in
+`packages/backend/src/notifications/`, shared by the api and the worker.
 
 ## The write path (critical)
 

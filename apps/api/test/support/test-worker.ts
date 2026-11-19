@@ -30,6 +30,9 @@ import {
   type ExternalRestaurantProvider,
   externalSyncJob,
   externalSyncSweep,
+  closeSmsUsage,
+  type SmsMessage,
+  type SmsTransport,
 } from '@guestit/backend';
 import { createLogger } from '@guestit/observability/node';
 import { vi } from 'vitest';
@@ -37,16 +40,44 @@ import { vi } from 'vitest';
 /** Captures emails instead of sending them; can refuse chosen recipients (SMTP failure). */
 export class FakeMailTransport implements MailTransport {
   readonly sent: MailMessage[] = [];
+  /** Block B36: the message id answered for each sent e-mail, in the order of `sent`. */
+  readonly messageIds: string[] = [];
   readonly refuse = new Set<string>();
 
-  send(message: MailMessage): Promise<void> {
+  send(message: MailMessage): Promise<{ messageId: string }> {
     if (this.refuse.has(message.to)) return Promise.reject(new Error(`550 mailbox unavailable for ${message.to}`));
     this.sent.push(message);
-    return Promise.resolve();
+    const messageId = `<fake-${this.sent.length}-${Date.now().toString(36)}@mail.test>`;
+    this.messageIds.push(messageId);
+    return Promise.resolve({ messageId });
   }
 
   to(address: string): MailMessage[] {
     return this.sent.filter((message) => message.to === address);
+  }
+}
+
+/**
+ * Block B36: the SMS provider in tests — records each message and answers a
+ * message id like the simulated provider; `down` makes it fail (an outage).
+ */
+export class FakeSmsTransport implements SmsTransport {
+  readonly available = true;
+  readonly provider = 'simulated';
+  readonly sent: (SmsMessage & { messageId: string })[] = [];
+  down = false;
+  private counter = 0;
+
+  send(message: SmsMessage): Promise<{ messageId: string }> {
+    if (this.down) return Promise.reject(new Error('503 provider unavailable'));
+    this.counter += 1;
+    const messageId = `sim-sms-test-${Date.now().toString(36)}-${this.counter}`;
+    this.sent.push({ ...message, messageId });
+    return Promise.resolve({ messageId });
+  }
+
+  to(phone: string): (SmsMessage & { messageId: string })[] {
+    return this.sent.filter((message) => message.to === phone);
   }
 }
 
@@ -81,6 +112,8 @@ export async function startTestWorker(
     attachments?: TestAttachmentDeps;
     /** Block B34: the switch and the provider (default off, none). */
     external?: { enabled: boolean; provider: ExternalRestaurantProvider | null };
+    /** Block B36: an SMS provider (default none: every SMS is logged as unavailable). */
+    sms?: SmsTransport;
   } = {},
 ) {
   const logs: string[] = [];
@@ -97,7 +130,11 @@ export async function startTestWorker(
   const now = options.now ?? (() => new Date());
   const delivery = new EmailDelivery(db, transport, { appBaseUrl: APP_BASE_URL, now });
   const boss = createBoss({ connectionString: url, role: 'consumer', max: 4 });
-  const notifications = new NotificationSender(db, transport, { publicBaseUrl: PUBLIC_BASE_URL, now });
+  const notifications = new NotificationSender(db, transport, {
+    publicBaseUrl: PUBLIC_BASE_URL,
+    now,
+    ...(options.sms ? { sms: options.sms } : {}),
+  });
   const queue = new JobQueue(boss);
   const runtime = new JobRuntime(
     boss,
@@ -112,6 +149,7 @@ export async function startTestWorker(
       notificationSend: (payload, context) =>
         notifications.deliver(context.scope!, payload.notificationId, context.attempt),
       notificationDispatch: () => dispatchDueNotifications(db, queue, now(), logger),
+      smsUsageClose: () => closeSmsUsage(db, now(), logger),
       trialLifecycle: () =>
         trialLifecycle(
           db,

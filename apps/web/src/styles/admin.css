@@ -168,3 +168,30 @@
     align-items: stretch;
   }
 }
+/* Block B36: the SMS usage report — counts right-aligned, the totals row set apart, the status beside the month. */
+.admpage .tbl .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.admpage .tbl tfoot th,
+.admpage .tbl tfoot td {
+  border-bottom: none;
+  border-top: 1px solid var(--hairline);
+}
+.admsmsstatus {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 10px;
+}
+/* On a phone the segments, the number invoiced, stay in view. */
+@media (max-width: 600px) {
+  .admsms th,
+  .admsms td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .admsms th {
+    letter-spacing: 0;
+    font-size: 11px;
+  }
+}

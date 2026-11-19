@@ -12,9 +12,10 @@ import { maskEmail, maskPhone } from './render.ts';
  * for the dispatch sweep. A rolled-back change leaves neither. Rows hold the
  * recipient masked only; the worker reads the address when it sends.
  *
- * SMS (DR-74 d): while the location's switch is off nothing is queued for
- * SMS at all; while it is on, the row is logged as skipped
- * (`sms_unavailable`) until sending arrives with block B36.
+ * SMS (DR-74 d; block B36): while the location's switch is off nothing is
+ * queued for SMS at all; while it is on, the SMS is queued when an SMS
+ * provider is configured and otherwise logged as skipped (`sms_unavailable`).
+ * The opt-out is checked when it is sent (DR-100 b).
  */
 export type NotificationIntent =
   /** A new reservation: the confirmation (or "request received") and the reminder. */
@@ -84,7 +85,11 @@ interface Subject {
 }
 
 export class NotificationPlanner {
-  constructor(private readonly queue: JobQueue | null) {}
+  constructor(
+    private readonly queue: JobQueue | null,
+    /** Block B36: an SMS provider is configured (MESSAGING_PROVIDER). */
+    private readonly options: { sms: boolean } = { sms: false },
+  ) {}
 
   async plan(trx: Transaction<DB>, scope: IntentScope, intent: NotificationIntent, now: Date): Promise<void> {
     const settings = await messaging(trx, scope.locationId);
@@ -219,7 +224,7 @@ export class NotificationPlanner {
       const phone = subject.phone;
       await this.row(trx, scope, subject, template, 'sms', dueAt, now, {
         toMasked: phone ? maskPhone(phone) : null,
-        skip: !enabled ? 'turned_off' : !phone ? 'no_address' : 'sms_unavailable',
+        skip: !enabled ? 'turned_off' : !phone ? 'no_address' : this.options.sms ? null : 'sms_unavailable',
       });
     }
   }

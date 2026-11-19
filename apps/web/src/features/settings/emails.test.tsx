@@ -254,6 +254,7 @@ const entry = (n: number, overrides: Partial<NotificationLogEntry> = {}): Notifi
   attempts: 1,
   errorCode: null,
   sentAt: '2026-09-22T10:00:05.000Z',
+  deliveredAt: null,
   reservationId: reservation(1).id,
   waitlistEntryId: null,
   guestName: 'Jan Jansen',
@@ -297,6 +298,33 @@ describe('the message log', () => {
     expect(rows[4]).toHaveTextContent('Gepland voor');
     // Floor Staff do not open the e-mail settings.
     expect(screen.queryByRole('link', { name: 'E-mails' })).not.toBeInTheDocument();
+  });
+
+  it('shows the provider’s delivery report and the SMS opt-out (block B36)', async () => {
+    const sms = { channel: 'sms' as const, toMasked: '+31******678' };
+    setup({
+      [`GET ${BASE}/notifications`]: () =>
+        ok({
+          items: [
+            entry(1, { status: 'delivered', deliveredAt: '2026-09-22T10:00:09.000Z' }),
+            entry(2, { ...sms, status: 'undelivered', errorCode: 'expired', deliveredAt: '2026-09-22T10:05:00.000Z' }),
+            entry(3, { ...sms, status: 'skipped', skipReason: 'opted_out', sentAt: null, attempts: 0 }),
+            entry(4, { ...sms, status: 'failed', errorCode: 'provider_unavailable', attempts: 9, sentAt: null }),
+          ],
+          next: null,
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/messages`);
+    const rows = await screen.findAllByRole('row');
+    expect(rows).toHaveLength(5);
+    expect(rows[1]).toHaveTextContent('Afgeleverd');
+    expect(rows[1]).toHaveTextContent('gemeld');
+    expect(rows[2]).toHaveTextContent('Niet afgeleverd');
+    expect(rows[2]).toHaveTextContent('· sms ·');
+    // A provider's own failure class is shown as its code, without an attempt count.
+    expect(rows[2]).toHaveTextContent(/gemeld .* · expired$/);
+    expect(rows[3]).toHaveTextContent('Gast heeft zich afgemeld voor sms');
+    expect(rows[4]).toHaveTextContent('Sms-provider niet bereikbaar · 9 pogingen');
   });
 
   it('loads older messages with the cursor the server gives', async () => {

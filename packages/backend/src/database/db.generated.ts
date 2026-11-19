@@ -213,6 +213,24 @@ export interface ConsentEvent {
   source: string;
 }
 
+export interface DeliveryEvent {
+  channel: string;
+  error_code: string | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string | null;
+  notification_id: string | null;
+  occurred_at: Timestamp;
+  organisation_id: string;
+  outcome: string;
+  provider: string;
+  provider_event_id: string;
+  reason: string | null;
+  received_at: Timestamp;
+  segments: number | null;
+  status: string;
+}
+
 export interface EmailOutbox {
   correlation_id: string | null;
   created_at: Timestamp;
@@ -594,6 +612,10 @@ export interface Notification {
   channel: string;
   created_at: Generated<Timestamp>;
   /**
+   * When the provider reported the message delivered or undelivered (block B36).
+   */
+  delivered_at: Timestamp | null;
+  /**
    * When it is to be sent: the commit for a confirmation, 24 hours before arrival for a reminder (DR-74 e).
    */
   due_at: Timestamp;
@@ -610,6 +632,10 @@ export interface Notification {
   provider: string | null;
   provider_message_id: string | null;
   reservation_id: string | null;
+  /**
+   * SMS: the billable segments the provider reported, counted once in sms_usage_ledger (block B36).
+   */
+  segments: number | null;
   sent_at: Timestamp | null;
   skip_reason: string | null;
   status: Generated<string>;
@@ -1194,6 +1220,18 @@ export interface Session {
   user_id: string;
 }
 
+export interface SmsUsageLedger {
+  closed_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  location_id: string;
+  messages: Generated<number>;
+  month: Timestamp;
+  organisation_id: string;
+  segments: Generated<number>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface StaffPin {
   pin_hash: string;
   set_at: Generated<Timestamp>;
@@ -1424,6 +1462,7 @@ export interface DB {
   capacity_lock: CapacityLock;
   combination_table: CombinationTable;
   consent_event: ConsentEvent;
+  delivery_event: DeliveryEvent;
   email_outbox: EmailOutbox;
   external_product: ExternalProduct;
   external_restaurant_link: ExternalRestaurantLink;
@@ -1475,6 +1514,7 @@ export interface DB {
   service_exception: ServiceException;
   service_exception_shift: ServiceExceptionShift;
   session: Session;
+  sms_usage_ledger: SmsUsageLedger;
   staff_pin: StaffPin;
   stay_custom_rule: StayCustomRule;
   stay_party_rule: StayPartyRule;

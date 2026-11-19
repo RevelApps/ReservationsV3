@@ -1659,20 +1659,23 @@
       "sent": "Verstuurd",
       "delivered": "Afgeleverd",
       "failed": "Mislukt",
-      "skipped": "Niet verstuurd"
+      "skipped": "Niet verstuurd",
+      "undelivered": "Niet afgeleverd"
     },
     "skip": {
       "no_address": "Geen adres bekend",
       "turned_off": "Staat uit",
-      "sms_unavailable": "Sms nog niet beschikbaar",
+      "sms_unavailable": "Geen sms-provider ingesteld",
       "replaced": "Vervangen door een nieuwere",
       "cancelled": "Reservering geannuleerd",
-      "stale": "Niet meer van toepassing"
+      "stale": "Niet meer van toepassing",
+      "opted_out": "Gast heeft zich afgemeld voor sms"
     },
     "error": {
       "provider_rejected": "Geweigerd door de mailserver",
       "provider_unavailable": "Mailserver niet bereikbaar",
-      "provider_not_configured": "Verzending niet ingesteld"
+      "provider_not_configured": "Verzending niet ingesteld",
+      "undelivered": "Niet afgeleverd"
     },
     "attempts_one": "{{count}} poging",
     "attempts_other": "{{count}} pogingen",
@@ -1680,7 +1683,13 @@
     "due": "Gepland voor {{at}}",
     "empty": "Nog geen berichten.",
     "more": "Meer laden",
-    "failed": "De berichten konden niet worden geladen."
+    "failed": "De berichten konden niet worden geladen.",
+    "errorSms": {
+      "provider_rejected": "Geweigerd door de sms-provider",
+      "provider_unavailable": "Sms-provider niet bereikbaar",
+      "provider_not_configured": "Sms niet ingesteld"
+    },
+    "reported": "gemeld {{at}}"
   },
   "hq": {
     "overview": {
@@ -1917,7 +1926,8 @@
       "links": "Restaurantkoppelingen",
       "pos": "Kassakoppelingen",
       "support": "Supporttoegang",
-      "workspace": "Naar de werkplek"
+      "workspace": "Naar de werkplek",
+      "sms": "Sms-verbruik"
     },
     "orgs": {
       "title": "Organisaties",
@@ -2169,6 +2179,24 @@
         "EXTERNAL_RECORD_LINKED": "Dit record is al aan een andere vestiging gekoppeld.",
         "EXTERNAL_DATA_UNAVAILABLE": "Het restaurantsysteem is nu niet beschikbaar."
       }
+    },
+    "sms": {
+      "title": "Sms-verbruik",
+      "sub": "Per restaurant de berichten en de door de provider gemelde segmenten van een maand, voor de handmatige facturatie. Een maand sluit op de 5e van de volgende maand en verandert daarna niet meer.",
+      "month": "Maand",
+      "status": {
+        "open": "Open",
+        "closed": "Afgesloten"
+      },
+      "restaurant": "Restaurant",
+      "messages": "Berichten",
+      "segments": "Segmenten",
+      "closedAt": "Afgesloten op",
+      "total": "Totaal",
+      "empty": "Geen sms-verbruik in deze maand.",
+      "noAccess": "Je hebt geen toegang tot het sms-verbruik.",
+      "openNote": "Deze maand is nog open: late meldingen van de provider tellen nog mee.",
+      "closedNote": "Deze maand is afgesloten op {{at}}. Late meldingen tellen mee in de lopende maand."
     }
   },
   "signup": {
