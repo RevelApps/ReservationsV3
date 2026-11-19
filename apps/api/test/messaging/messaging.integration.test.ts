@@ -23,15 +23,16 @@ import { delivery, messagingEnv, reply, setSms, webhook } from './messaging-setu
 // Block B36 — messaging providers (SYS-001 delivery status and SMS, SYS-005
 // the SMS usage ledger; decisions B18, T15; registers DR-06, DR-100), against
 // the real api, worker runtime and database with the simulated SMS provider:
-// - an SMS is sent while the location's switch is on, with the opt-out line;
-//   its delivery report sets the status and adds the provider's segments to
-//   the ledger once (acceptance 1, 2);
-// - a repeated or older report changes nothing; an unknown message is ignored;
+// - an SMS is sent only while the location's switch is on, with the opt-out
+//   line (business logic);
+// - its delivery report sets the status and adds the provider's segments to
+//   the ledger once; a repeated or older report changes nothing; an unknown
+//   message is ignored (acceptance 1; signatures in the security suite);
 // - the ledger matches a provider report fixture; a closed month never
-//   changes and a late report counts in the current month (acceptance 3);
-// - a STOP reply withdraws SMS consent and no SMS follows (acceptance 4);
+//   changes and a late report counts in the current month (acceptance 2);
+// - a STOP reply withdraws SMS consent and no SMS follows (acceptance 3);
 // - a provider outage retries, ends failed and never touches the reservation
-//   (acceptance 6).
+//   (acceptance 4; the dead-letter alert is the job runtime's, block B07).
 // Acceptance 5 (SPF/DKIM/DMARC in staging) is deferred to staging (DR-07).
 //
 // The clock stands on Thursday 24 September 2026 at 12:00 Amsterdam (10:00Z).
@@ -143,7 +144,7 @@ afterAll(async () => {
   restoreEnv?.();
 });
 
-describe('sending an SMS (acceptance 1)', () => {
+describe('sending an SMS', () => {
   it('sends the short built-in text with the opt-out line and records the provider’s message id', async () => {
     const to = phone();
     const booked = await book(r, { guest: { name: 'Sanne Sms', phone: to }, language: 'nl' });
@@ -174,7 +175,7 @@ describe('sending an SMS (acceptance 1)', () => {
   });
 });
 
-describe('delivery reports (acceptance 2)', () => {
+describe('delivery reports (acceptance 1)', () => {
   it('a report sets the message delivered and adds its segments to the month once; a repeat changes nothing', async () => {
     const booked = await book(r, { guest: { name: 'Rapport Een', phone: phone() }, time: '20:30' });
     const row = await sentSms(booked.id);
@@ -256,7 +257,7 @@ describe('delivery reports (acceptance 2)', () => {
   });
 });
 
-describe('the SMS usage ledger (acceptance 3; DR-100 c)', () => {
+describe('the SMS usage ledger (acceptance 2; DR-100 c)', () => {
   it('matches the provider’s report of a month, per location', async () => {
     // A provider report fixture: four SMS at restaurant B with these segments.
     const fixture = [1, 3, 2, 1];
@@ -335,7 +336,7 @@ describe('the SMS usage ledger (acceptance 3; DR-100 c)', () => {
   });
 });
 
-describe('opting out by SMS (acceptance 4; DR-100 b)', () => {
+describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
   it('a STOP reply withdraws SMS consent; the next booking sends e-mail but no SMS', async () => {
     const to = phone();
     const first = await book(r, { guest: { name: 'Stop Mij', phone: to, email: address() }, time: '17:15' });
@@ -406,7 +407,7 @@ describe('opting out by SMS (acceptance 4; DR-100 b)', () => {
   });
 });
 
-describe('a provider outage (acceptance 6)', () => {
+describe('a provider outage (acceptance 4)', () => {
   it('retries, ends failed after the last attempt, and never touches the reservation', async () => {
     sms.down = true;
     try {

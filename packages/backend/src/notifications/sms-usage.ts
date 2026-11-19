@@ -47,6 +47,7 @@ export async function recordSmsUsage(
           .doUpdateSet((eb) => ({
             messages: eb('sms_usage_ledger.messages', '+', 1),
             segments: eb('sms_usage_ledger.segments', '+', report.segments),
+            updated_at: now,
           }))
           .where('sms_usage_ledger.closed_at', 'is', null),
       )
