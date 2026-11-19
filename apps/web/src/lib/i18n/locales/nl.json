@@ -443,7 +443,8 @@
         "no-offer": "Er staat geen aanbod open voor deze gast.",
         "seat_or_zone": "Kies een tafel of een zone.",
         "unknown_guest": "Dit gastprofiel bestaat niet (meer).",
-        "walkins/off": "Walk-ins staan uit voor deze locatie."
+        "walkins/off": "Walk-ins staan uit voor deze locatie.",
+        "experienceDecision/required": "Kies bij de Booking Experience of de beloning blijft of vervalt."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -452,7 +453,12 @@
         "VALIDATION_FAILED": "Controleer de gegevens.",
         "FORBIDDEN": "Je hebt geen toestemming voor deze actie.",
         "NOT_FOUND": "Deze reservering bestaat niet (meer).",
-        "ASSIGNMENT_LOCKED": "Deze tafel is vastgezet. Ontgrendel hem eerst om tafel, tijd, duur of gezelschap te wijzigen."
+        "ASSIGNMENT_LOCKED": "Deze tafel is vastgezet. Ontgrendel hem eerst om tafel, tijd, duur of gezelschap te wijzigen.",
+        "EXPERIENCE_ALREADY_ISSUED": "De hele beloning is al verstrekt.",
+        "EXPERIENCE_DROPPED": "De beloning van deze reservering is vervallen.",
+        "EXPERIENCE_REDEEMED": "Er is al iets van de beloning verstrekt; corrigeer dat eerst.",
+        "REDEMPTION_IN_POS": "Deze verstrekking is in de kassa geregistreerd; corrigeer haar daar.",
+        "RESERVATION_NOT_LIVE": "Dit kan niet bij een geannuleerde reservering of no-show."
       }
     },
     "history": {
@@ -2261,5 +2267,63 @@
     "savedToGuest": "Factuurgegevens opgeslagen bij de gast",
     "clear": "Wissen",
     "saveHint": "De factuurgegevens worden bewaard als je de reservering opslaat."
+  },
+  "bx": {
+    "title": "Booking Experience",
+    "reward": "Beloning",
+    "agreedFor": "Afspraak",
+    "agreedMoment": "{{date}} om {{time}} (gast koos eerst {{original}})",
+    "conditions": "Voorwaarden",
+    "status": "Status",
+    "state": {
+      "open": "Nog niet verstrekt",
+      "partly": "{{used}} van {{total}} verstrekt",
+      "issued": "Verstrekt",
+      "dropped": "Vervallen na wijziging"
+    },
+    "issue": "Beloning verstrekt",
+    "issued": "Beloning geregistreerd",
+    "corrected": "Beloning gecorrigeerd",
+    "history": "Verstrekkingen",
+    "correct": "Corrigeren",
+    "reason": "Reden van de correctie",
+    "correctConfirm": "Correctie opslaan",
+    "line": {
+      "applied_one": "{{count}} verstrekt op {{when}}",
+      "applied_other": "{{count}} verstrekt op {{when}}",
+      "reversed_one": "{{count}} gecorrigeerd (was verstrekt op {{when}})",
+      "reversed_other": "{{count}} gecorrigeerd (was verstrekt op {{when}})"
+    },
+    "droppedHint": "Het team besloot bij een wijziging dat deze beloning vervalt.",
+    "move": {
+      "title": "Let op:",
+      "text": "de beloning is afgesproken voor {{time}}. Kies of de beloning blijft bij de nieuwe tijd.",
+      "keep": "Beloning behouden",
+      "drop": "Beloning laten vervallen",
+      "usedHint": "Er is al iets verstrekt; corrigeer dat eerst om de beloning te laten vervallen.",
+      "required": "Kies bij de Booking Experience of de beloning blijft of vervalt."
+    },
+    "mark": {
+      "open": "Booking Experience, beloning nog te verstrekken",
+      "issued": "Booking Experience, beloning verstrekt"
+    },
+    "report": {
+      "title": "Booking Experiences",
+      "sub": "Getoond en gekozen zijn indicatief (één keer per bezoek aan de boekingspagina). Geen omzetclaims.",
+      "col": {
+        "name": "Experience",
+        "shown": "Getoond",
+        "selected": "Gekozen",
+        "booked": "Geboekt",
+        "otherTime": "Andere tijd",
+        "issued": "Verstrekt",
+        "cost": "Geschatte kosten",
+        "window": "Venster",
+        "firstRound": "Eerste ronde",
+        "withExperience": "Met experience"
+      },
+      "eveningsTitle": "Per avond",
+      "note": "Kosten zijn een schatting: verstrekte stuks × de kostprijs in de afspraak."
+    }
   }
 }

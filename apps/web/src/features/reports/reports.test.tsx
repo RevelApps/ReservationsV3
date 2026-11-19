@@ -214,3 +214,56 @@ describe('the cross-location report (REP-004)', () => {
     expect(within(hqMenu).getByRole('link', { name: 'Rapportage' })).toBeInTheDocument();
   });
 });
+
+describe('the Booking Experiences report card (block B32; FEAT-007 P12)', () => {
+  const experiences = (items: unknown[]) => ({
+    [`GET ${BASE}/reports/booking-experiences`]: () =>
+      ok({
+        from: '2026-09-16',
+        to: '2026-09-22',
+        items,
+        evenings: items.length
+          ? [
+              {
+                date: '2026-09-19',
+                windowStart: '17:00',
+                windowEnd: '18:00',
+                firstRound: 9,
+                withExperience: 4,
+                turns: 1.75,
+              },
+            ]
+          : [],
+      }),
+  });
+
+  it('shows per experience what was shown, chosen, booked and given, and per evening the first round', async () => {
+    setup({
+      handlers: experiences([
+        {
+          experienceId: '0192f0a0-0000-7000-8000-00000000e001',
+          name: 'Vroege vogels',
+          status: 'active',
+          shown: 40,
+          selected: 12,
+          booked: 9,
+          bookedOtherTime: 8,
+          issued: 14,
+          estimatedCost: '35.00',
+        },
+      ]),
+    });
+    renderApp(`/l/${LOC_A}/reports`);
+    const card = (await screen.findByRole('heading', { name: 'Booking Experiences', level: 2 })).closest('section')!;
+    expect(within(card).getByRole('row', { name: /Vroege vogels 40 12 9 8 14 €\s?35,00/ })).toBeVisible();
+    expect(within(card).getByRole('row', { name: /17:00–18:00 9 4 1,75/ })).toBeVisible();
+    expect(within(card).getByText(/Geen omzetclaims/)).toBeVisible();
+  });
+
+  it('is absent for a location without experiences', async () => {
+    const api = setup({ handlers: experiences([]) });
+    renderApp(`/l/${LOC_A}/reports`);
+    await waitFor(() => expect(api.count(`GET ${BASE}/reports/booking-experiences`)).toBe(1));
+    expect(screen.queryByRole('heading', { name: 'Booking Experiences', level: 2 })).toBeNull();
+  });
+});

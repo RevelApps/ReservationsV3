@@ -443,7 +443,8 @@
         "no-offer": "There is no open offer for this guest.",
         "seat_or_zone": "Choose a table or a zone.",
         "unknown_guest": "This guest profile does not exist (any more).",
-        "walkins/off": "Walk-ins are turned off for this location."
+        "walkins/off": "Walk-ins are turned off for this location.",
+        "experienceDecision/required": "Choose at the Booking Experience whether the reward stays or is dropped."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -452,7 +453,12 @@
         "VALIDATION_FAILED": "Check the details.",
         "FORBIDDEN": "You do not have permission for this action.",
         "NOT_FOUND": "This reservation does not exist (any more).",
-        "ASSIGNMENT_LOCKED": "This table is locked. Unlock it first to change the table, time, length or party size."
+        "ASSIGNMENT_LOCKED": "This table is locked. Unlock it first to change the table, time, length or party size.",
+        "EXPERIENCE_ALREADY_ISSUED": "The whole reward has been given already.",
+        "EXPERIENCE_DROPPED": "The reward of this reservation was dropped.",
+        "EXPERIENCE_REDEEMED": "Part of the reward was already given; correct that first.",
+        "REDEMPTION_IN_POS": "This use was recorded in the POS; correct it there.",
+        "RESERVATION_NOT_LIVE": "Not possible on a cancelled reservation or a no-show."
       }
     },
     "history": {
@@ -2261,5 +2267,63 @@
     "savedToGuest": "Invoice details saved on the guest",
     "clear": "Clear",
     "saveHint": "The invoice details are kept when you save the reservation."
+  },
+  "bx": {
+    "title": "Booking Experience",
+    "reward": "Reward",
+    "agreedFor": "Agreement",
+    "agreedMoment": "{{date}} at {{time}} (guest first chose {{original}})",
+    "conditions": "Conditions",
+    "status": "Status",
+    "state": {
+      "open": "Not given yet",
+      "partly": "{{used}} of {{total}} given",
+      "issued": "Given",
+      "dropped": "Dropped after a change"
+    },
+    "issue": "Reward given",
+    "issued": "Reward recorded",
+    "corrected": "Reward corrected",
+    "history": "Rewards given",
+    "correct": "Correct",
+    "reason": "Reason for the correction",
+    "correctConfirm": "Save correction",
+    "line": {
+      "applied_one": "{{count}} given on {{when}}",
+      "applied_other": "{{count}} given on {{when}}",
+      "reversed_one": "{{count}} corrected (given on {{when}})",
+      "reversed_other": "{{count}} corrected (given on {{when}})"
+    },
+    "droppedHint": "The team decided at a change that this reward is dropped.",
+    "move": {
+      "title": "Note:",
+      "text": "the reward was agreed for {{time}}. Choose whether the reward stays with the new time.",
+      "keep": "Keep the reward",
+      "drop": "Drop the reward",
+      "usedHint": "Part of it was already given; correct that first to drop the reward.",
+      "required": "Choose at the Booking Experience whether the reward stays or is dropped."
+    },
+    "mark": {
+      "open": "Booking Experience, reward still to give",
+      "issued": "Booking Experience, reward given"
+    },
+    "report": {
+      "title": "Booking Experiences",
+      "sub": "Shown and chosen are indicative (once per visit to the booking page). No revenue claims.",
+      "col": {
+        "name": "Experience",
+        "shown": "Shown",
+        "selected": "Chosen",
+        "booked": "Booked",
+        "otherTime": "Other time",
+        "issued": "Given",
+        "cost": "Estimated cost",
+        "window": "Window",
+        "firstRound": "First round",
+        "withExperience": "With experience"
+      },
+      "eveningsTitle": "Per evening",
+      "note": "Costs are an estimate: items given × the cost price in the agreement."
+    }
   }
 }

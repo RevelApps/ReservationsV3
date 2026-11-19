@@ -1,5 +1,6 @@
 import type { Reservation, VisitStatus } from '@guestit/contracts';
 import { memo } from 'react';
+import { GiftMark } from '../experiences/RewardPanel';
 import { infoFacts, Paperclip, usePhone } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import type { Can } from '../../lib/session/permissions';
@@ -154,6 +155,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
           {name}
         </button>
         <Paperclip facts={infoFacts(r)} onOpen={phone ? undefined : () => actions.openInfo(r.id)} />
+        <GiftMark r={r} />
         {r.occasion ? (
           <span className="pill neu" style={{ marginLeft: 8 }}>
             {r.occasion}
