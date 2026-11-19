@@ -55,7 +55,7 @@ review #5 (`../implementation/PRODUCTION-READINESS.md`).
 |---|---|---|---|
 | E1 | The first Guestit Admin granted with `npm run admin:grant` (`runbooks/onboarding-guestit-admin.md`) | product owner | |
 | E2 | Support and escalation process agreed; restaurants know whom to call | product owner | |
-| E3 | Human review #5 approved (`../engineering/HUMAN-REVIEWS.md`) | product owner | |
+| E3 | Human review #5 approved (`../engineering/HUMAN-REVIEWS.md`) | product owner | PASS — APPROVED 2026-11-19 (`../../reviews/REVIEW-5.md`) |
 
 ## Launch day
 1. Freeze: no merge to `main` from the go decision until launch is done.

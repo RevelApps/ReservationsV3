@@ -4,7 +4,7 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
-**Last updated:** 2026-11-19 — block B26 (hardening and production readiness) **merged** (#53, after the product owner's written approval); the human review #5 package is ready (`reviews/REVIEW-5-PACKAGE.md`, branch `docs/review-5-package`); waiting for review #5. Launch steps that need staging, vendors, legal review or devices are in `docs/operations/GO-NO-GO.md` (DR-106). Human review #4 approved (`reviews/REVIEW-4.md`). GitHub Actions paused (DR-38).
+**Last updated:** 2026-11-19 — human review #5 (prelaunch) **APPROVED** by the product owner (`reviews/REVIEW-5.md`; register DR-112); phase 6 complete. Not live: go-live needs every launch step of `docs/operations/GO-NO-GO.md` and its sign-off (DR-106). Launch steps that need staging, vendors, legal review or devices are in `docs/operations/GO-NO-GO.md` (DR-106). Human review #4 approved (`reviews/REVIEW-4.md`). GitHub Actions paused (DR-38).
 **Production code:** blocks B01 (platform skeleton), B02 (CI/CD, quality
 gates, observability baseline), B03 (database foundation), B04 (tenancy) and
 B05 (staff identity, PR #7), B06 (authorization, PR #8) and B07 (audit and
@@ -24,8 +24,8 @@ material only.
 | | |
 |---|---|
 | Phase | 6 — Hardening and launch |
-| Current block | B26 merged (#53); human review #5 (prelaunch) pending. Was: B26 — Hardening, performance, regression and production readiness (high risk), on `feature/B26-hardening`; one branch (DR-107 a) |
-| Next action | Product owner: merge `docs/review-5-package`; the reviewer works through `reviews/REVIEW-5-PACKAGE.md` and writes the outcome in `reviews/REVIEW-5.md`. Then the launch steps of `docs/operations/GO-NO-GO.md`; go-live only after it is signed (DR-106) |
+| Current block | none — all blocks merged; human review #5 APPROVED. Last block: B26 — Hardening, performance, regression and production readiness (high risk), on `feature/B26-hardening`; one branch (DR-107 a) |
+| Next action | Product owner: merge `docs/review-5-outcome`; then the launch steps of `docs/operations/GO-NO-GO.md` (hosting and staging, vendors, legal review, external security test, devices) and the go/no-go sign-off. New features only through `docs/features/FEAT-<nnn>` (CLAUDE.md § 11) |
 | Waiting for | the launch steps of `docs/operations/GO-NO-GO.md`; DR-23 (AI provider) before the real AI layer; DR-24 (real export files) to accept B23–B25; DR-100 open point: a STOP from a number without a guest profile is not remembered (settle with DR-06); Docker on the development Mac (DR-91 c: the B30 storage and scanner test fails until then); written approval before `ATTACHMENT_PURGE=on`;  B28a and B28b screenshot sign-off; written approval and DR-09 before `TRIAL_DELETION=on` or `REGISTRATION_PURGE=on` (stored files covered since B30, DR-83 interpretation 11); DR-81 and ADR 0017 (confirm, from B28a); DR-82 (new picomatch advisory fails `security-scan`; decide: wait for a fix or a time-limited exception); DR-87 (glob advisory, dev-only); a staff invitation screen to be placed in a block (DR-81 interpretation 11); trial readiness of the B02 collaboration trial still waits for the power confirmation; captcha provider (DR-67 a, DR-77 a: before the public pages go live); control of `reserve.guestit.com` (DR-05, before going live; staging uses `PUBLIC_BOOKING_BASE_URL`); archiving a location (open, DR-75 e); B22c screenshot sign-off; B22b screenshot sign-off; DR-06 e-mail provider (before staging; local and CI use the mail catcher); DR-71 interpretations 1–13 (confirm, before B19); B18 screenshot sign-off; guest-screens block to be handed over (DR-69); DR-67 (confirm, from B15); written approval before `IDEMPOTENCY_PURGE=on`; DR-59 (confirm, from B11); DR-57 (confirm, from B10); DR-55 (confirm, from B09); DR-53 (confirm, from B08); GitHub Actions billing (DR-38; CI paused until `CI_ENABLED` is set); DR-51 (confirm, from B16); screenshot sign-off (DR-28); DR-49 (confirm, from B07); DR-45 and DR-47 (confirm, from B06); DR-09 (legal review before any retention deletion); DR-42 and DR-43 (confirm, from B05); DR-17 (second factor, deferred by DR-79); CODEOWNERS username (DR-22, follow-up); staging environment and registry (DR-07); error-monitoring vendor (DR-08) |
 
 ## Open inputs that block the start
@@ -50,7 +50,7 @@ block in the register and in `FINAL-HANDOVER.md` § 11.
 | 3 | B17, B18, B22, B37, B29, B27, B28 | Human review #3 | Done (all blocks merged; human review #3 APPROVED 2026-11-18) |
 | 4 | B19, B20, B21, B30, B31, B32, B33 | — | Complete (B19, B20, B21, B30, B31, B32, B33 merged) |
 | 5 | B34, B35, B36, B23, B24, B25 | Human review #4 | Complete; human review #4 APPROVED 2026-11-19 (`reviews/REVIEW-4.md`) |
-| 6 | B26 | Human review #5, launch | In progress (B26) |
+| 6 | B26 | Human review #5, launch | Complete; human review #5 APPROVED 2026-11-19 (`reviews/REVIEW-5.md`); launch steps open (`docs/operations/GO-NO-GO.md`) |
 
 ## Blocks
 
@@ -104,8 +104,8 @@ Status values: `Not started` · `In progress` · `In review` · `Merged` ·
 | #1 Foundation | B16 | product owner | 2026-11-13 | APPROVED (`reviews/REVIEW-1.md`) |
 | #2 Reservation engine | B15 | product owner | 2026-11-15 | APPROVED (`reviews/REVIEW-2.md`); finding 1 (missing routes) carried into block B17, finding 2 (autumn test) closed |
 | #3 Guest flow | B28 | product owner | 2026-11-18 | APPROVED (`reviews/REVIEW-3.md`); finding 1 (staff invitation screen) gets its own later block (DR-84 b) |
-| #4 Integrations | B25 | | | |
-| #5 Prelaunch | B26 | | | |
+| #4 Integrations | B25 | product owner | 2026-11-19 | APPROVED (`reviews/REVIEW-4.md`); findings 2–4 carried into block B26 and fixed there, finding 1 recorded as ADR 0019 |
+| #5 Prelaunch | B26 | product owner | 2026-11-19 | APPROVED (`reviews/REVIEW-5.md`; DR-112); four MINOR/MAJOR findings, none blocking; go-live after the go/no-go sign-off |
 
 ## Session log
 
@@ -114,6 +114,7 @@ step.
 
 | Date | Who | What | Result | Next |
 |---|---|---|---|---|
+| 2026-11-19 | Claude Code | Block B26 built and merged (#53): DR-107 to DR-111, the deadlock fix (DR-111 i), DR-111 decisions; review #5 package (#54); human review #5 recorded from the product owner's answers, one at a time: `reviews/REVIEW-5.md` (APPROVED; four findings), register DR-112, readiness checklist signed, GO-NO-GO E3 passed | Phase 6 complete; clean clone 8/9 suites (only the Docker storage test fails) | Product owner merges `docs/review-5-outcome`; launch steps and go/no-go sign-off |
 | 2026-11-19 | Claude Code | Block B26 Definition of Ready settled with the product owner, one question at a time: register DR-106 new; DR-07, DR-08 and DR-09 deferred, DR-25 split (WebKit and Firefox in B26; pentest and devices as launch steps); build plan § B26 lists the launch steps that block go-live. | Documentation only; `validate_docs.py` passes | Product owner: push and merge `docs/review-4-outcome`; then B26 |
 | 2026-11-19 | Claude Code | Human review #4 recorded on the product owner's instruction ("Approved, all recommended options"): `reviews/REVIEW-4.md` (APPROVED; four findings), ADR 0019 (jobs in the api process, amends ADR 0014), register DR-105 new; DR-82 and DR-87 resolved, DR-103 confirmed, DR-104 placed in block B26; build plan § B26 *Carried in from human review #4*. | Documentation only; `validate_docs.py` passes | Product owner: push and merge; settle B26's Definition of Ready |
 | 2026-11-19 | Claude Code | B25 merged (PR #50, `4ddbfc9`); phase 5 complete. Human review #4 package `reviews/REVIEW-4-PACKAGE.md` on `docs/review-4-package`: a clean clone of `main` with the documented commands (`npm ci`, Playwright, `verify`, `build`, `test:all`), the review #4 additions (idempotent replay of every inbound integration, no write to a POS or the .NET system, no file before a clean scan, provider switches off) with test pointers, the twelve checks, performance from the clean clone, open register items, debt and the questions for the reviewer. Status: the B20 row corrected to Merged (#38, recorded earlier as in review). | Clean clone: `verify` and `build` pass; `test:all` 8 of 9 suites pass, integration fails only on the Docker-only storage test; `npm audit --audit-level=high` passes | Product owner: push, open the pull request, name the reviewer; review #4 |

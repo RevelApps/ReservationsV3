@@ -1,7 +1,13 @@
 # Production readiness
 
 Checklist before go-live, completed in block B26 and signed at human review
-#5. Every item is PASS, FAIL or ACCEPTED RISK (with name and date). Evidence
+#5.
+
+**Signed at human review #5 by the product owner on 2026-11-19**
+(`../../reviews/REVIEW-5.md`, register DR-112): the residual risks marked
+ACCEPTED or TO ACCEPT below are accepted, and every LAUNCH STEP and OPEN item
+is a condition for go-live, judged at the go/no-go sign-off
+(`../operations/GO-NO-GO.md`). Every item is PASS, FAIL or ACCEPTED RISK (with name and date). Evidence
 goes in the B26 pull request and `reviews/REVIEW-5.md`.
 
 **Status values used here.** **PASS**: done and proven by the evidence named
@@ -124,8 +130,8 @@ Firefox and WebKit. Not run: `attachments.storage.integration` needs Docker
 - **PASS** Fallback tested: with the optimizer unavailable, booking,
   changing, cancelling and manual assignment still work.
 - **PASS** Decision log complete and searchable; model versions recorded
-  (`OPTIMIZER_VERSION`). Not partitioned (DR-107 b): **TO ACCEPT** as residual
-  risk; partitioning follows the audit-log pattern if volumes require it.
+  (`OPTIMIZER_VERSION`). Not partitioned (DR-107 b): **ACCEPTED** as residual
+  risk at review #5 (DR-112 b); partitioning follows the audit-log pattern if volumes require it.
 - **PASS** RevPASH not shown without reliable revenue data
   (`predictions.integration.test.ts`).
 
