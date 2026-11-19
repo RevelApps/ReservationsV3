@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   CancelReservationRequest,
+  GOOGLE_SOURCE_DETAILS,
   ConfirmRequestRequest,
   CreateRedemptionRequest,
   ReverseRedemptionRequest,
@@ -35,6 +36,17 @@ const idOf = (value: string) => {
   if (!Uuid.safeParse(value).success) throw ApiError.notFound();
   return value;
 };
+/**
+ * Block B33 (DR-96; FEAT-009 P3): the Google origin details are written only
+ * by the public booking path, so a staff-made or staff-edited booking never
+ * counts as evidence that guests arrive through Google (422 `reserved`).
+ */
+function staffDetail(value: string | null | undefined, field: string): void {
+  if (value && (GOOGLE_SOURCE_DETAILS as readonly string[]).includes(value)) {
+    throw ApiError.validation([{ field, code: 'reserved' }]);
+  }
+}
+
 const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorId: ctx.userId });
 
 /**
@@ -73,6 +85,7 @@ export class ReservationsController {
     @Ctx() ctx: RequestContext,
     @Body(new ZodBody(CreateReservationRequest)) body: CreateReservationRequest,
   ): Promise<ReservationResult> {
+    staffDetail(body.sourceDetail, 'sourceDetail');
     const input: CreateReservationInput = {
       date: body.date,
       time: body.time,
@@ -116,6 +129,7 @@ export class ReservationsController {
     @Param('reservationId') id: string,
     @Body(new ZodBody(UpdateReservationRequest)) body: UpdateReservationRequest,
   ): Promise<ReservationResult> {
+    staffDetail(body.patch.sourceDetail, 'patch.sourceDetail');
     const { seat, guest, ...rest } = body.patch;
     const patch: UpdateReservationInput = {
       version: body.version,

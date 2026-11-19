@@ -27,6 +27,12 @@ import {
   ReverseRedemptionRequest,
   UpdateBookingExperienceRequest,
 } from '../experiences/experiences.ts';
+import {
+  ChannelReport,
+  ChannelReportQuery,
+  GoogleIntegration,
+  UpdateGoogleIntegrationRequest,
+} from '../integrations/google.ts';
 import { GuestInvoiceDetailsRequest, InvoiceDetails, InvoiceDetailsInput } from '../reservations/invoice-details.ts';
 import {
   ChangePasswordRequest,
@@ -424,6 +430,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerHq(registry);
   registerReservationTypes(registry);
   registerExperiences(registry);
+  registerGoogle(registry);
   registerReporting(registry);
   registerAttachments(registry);
   registerAdmin(registry);
@@ -1884,6 +1891,7 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       409: err(
         'HOLD_EXPIRED (with fresh offers), HOLD_CONSUMED, CAPACITY_CHANGED, DUPLICATE_RESERVATION, ' +
           'EXPERIENCE_UNAVAILABLE (block B32: the chosen offer is gone; nothing booked), ' +
+          'GOOGLE_PAUSED (block B33: ref=google while Google is paused or off; the plain link still books), ' +
           'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
       ),
     },
@@ -2971,6 +2979,88 @@ function registerReservationTypes(registry: OpenAPIRegistry): void {
 }
 
 /** Booking Experiences and rewards (block B32; EXP-001; FEAT-007; DR-95; ADR 0008). */
+function registerGoogle(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    GoogleIntegration,
+    UpdateGoogleIntegrationRequest,
+    ChannelReport,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation or location outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED (a Maps link or Place ID in the wrong format; nothing to change)'),
+  };
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const ok = (description: string) => withRequestId(description, 'GoogleIntegration');
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/integrations/google`,
+    operationId: 'getGoogleIntegration',
+    tags: ['integrations'],
+    summary:
+      'Google Reservations of the location (block B33; FEAT-009 phase 1): the owner’s choice, the status derived ' +
+      'from facts (never switched on), the link with ?ref=google, the link check and the evidence (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: ok('The Google settings'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'patch',
+    path: `${base}/integrations/google`,
+    operationId: 'updateGoogleIntegration',
+    tags: ['integrations'],
+    summary:
+      'Pause, switch off or re-enable Google, record “I added the link”, or change the listing data; version-checked ' +
+      '(0 before the first save) and audited google.<change> (settings.modify).',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('UpdateGoogleIntegrationRequest') } as never },
+    responses: { 200: ok('The Google settings after the change'), ...write } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/integrations/google/reachability`,
+    operationId: 'checkGoogleLink',
+    tags: ['integrations'],
+    summary:
+      'Run the link check now (DR-97 a: an internal check of the booking page and online bookability; no outgoing ' +
+      'call) and record when it ran; audited google.link_checked (settings.modify).',
+    security,
+    parameters: change,
+    responses: { 200: ok('The Google settings with the check'), ...write } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/reports/channels`,
+    operationId: 'getChannelReport',
+    tags: ['reports'],
+    summary:
+      'Google as a channel over business dates (FEAT-009 P11): per origin (link, unknown) reservations, guests, ' +
+      'cancellations and no-shows, guests per weekday and arrival hour; revenue null until till data exists (report.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ChannelReportQuery as never },
+    responses: {
+      200: withRequestId('The channel report', 'ChannelReport'),
+      ...read,
+      422: err('VALIDATION_FAILED (source other than google; to before from; more than 366 days)'),
+    } as never,
+  });
+}
+
 function registerExperiences(registry: OpenAPIRegistry): void {
   for (const [name, schema] of Object.entries({
     BookingExperience,
