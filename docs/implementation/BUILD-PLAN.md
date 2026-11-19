@@ -1805,6 +1805,22 @@ connections; party-size floor; publication state.
 
 **Definition of Done.** The common Definition of Done, including ADR 0008.
 
+*Block B32 as built (register DR-95 with its interpretations; ADR 0008):*
+the api module is `apps/api/src/modules/experiences/` (settings, the offer
+function on the one availability check, the report); the agreement, the
+keep/drop decision and the redemptions are part of the reservation write path
+(`reservations.service.ts`), and the public offer and signals part of the
+public booking module. The pure rules (reward total and phrase, the guest
+text, activation gaps) live in `packages/contracts/src/experiences/`. The
+screens are `apps/web/src/features/settings/BookingExperiencesPanel.tsx`
+(with the other settings screens), `apps/web/src/features/public-booking/ExperienceCard.tsx`
+and `apps/web/src/features/experiences/` (the reward block, the gift marker,
+the report card). Migration `20261204090000_booking_experiences` adds
+`booking_experience`, `reservation_experience`, `benefit_redemption`,
+`booking_experience_event` and the master switch. The guest-profile part (P17)
+is deferred (DR-95 c). Register DR-94 (the default zone after a late floor) is
+fixed here.
+
 ## B33 — Google Reservations, phase 1 (FEAT-009)
 
 **Phase.** 4 · **Risk.** normal · **New** in version 2.0.

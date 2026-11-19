@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AvailabilityModule } from '../availability/availability.module';
 import { CapacityModule } from '../capacity/capacity.module';
+import { ExperiencesModule } from '../experiences/experiences.module';
 import { ReservationsModule } from '../reservations/reservations.module';
 import {
   CAPTCHA_PROVIDER,
@@ -21,7 +22,7 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver } from './pub
  * end-to-end tests (block B37; register DR-77); integration tests bind their own.
  */
 @Module({
-  imports: [AvailabilityModule, CapacityModule, ReservationsModule],
+  imports: [AvailabilityModule, CapacityModule, ExperiencesModule, ReservationsModule],
   controllers: [PublicBookingController, ManageController],
   providers: [
     { provide: CAPTCHA_PROVIDER, useFactory: () => captchaProviderFromEnv() },

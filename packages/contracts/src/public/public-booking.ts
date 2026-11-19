@@ -3,6 +3,7 @@ import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
 import { WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
 import { PublicSibling } from '../hq/hq.ts';
+import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
 
 /**
  * The public booking API and guest self-service (block B15; RES-002, RES-013,
@@ -13,6 +14,8 @@ import { PublicSibling } from '../hq/hq.ts';
  *   GET  /public/book/{slug}/availability/month?month&pax
  *   POST /public/book/{slug}/holds                    holds a table while the guest completes the booking
  *   POST /public/book/{slug}/reservations             books (online channel)
+ *   GET  /public/book/{slug}/experiences?date&time&pax  Booking Experience offers (block B32; experiences.ts)
+ *   POST /public/book/{slug}/experience-events          shown / selected counts (block B32; P13)
  *   GET  /manage/{token} · POST /manage/{token}/cancel   guest self-service
  * Every route is rate limited per IP (writes also per location); a captcha
  * (header X-Captcha-Token) is asked only when abuse signals fire, never for an
@@ -116,6 +119,12 @@ export const PublicLocation = z.object({
    * one; otherwise the key is absent and the page is unchanged (C7; acceptance 5).
    */
   reservationTypes: z.array(z.object({ id: z.uuid(), name: z.string() })).optional(),
+  /**
+   * Block B32 (FEAT-007 P18; DR-95 d): true while the master switch is on and
+   * the location has a published experience. Only then does the page ask for
+   * offers; false leaves the booking flow exactly as without the feature.
+   */
+  bookingExperiences: z.boolean(),
   /** Block B37: open or closed for online booking (see PublicBookingState). */
   publicBooking: PublicBookingState,
   /** Block B37: the captcha the page shows when one is asked (see CaptchaProvider). */
@@ -138,6 +147,11 @@ export const PublicHoldRequest = z.strictObject({
   time: LocalTimeOfDay,
   occurrence: z.enum(['first', 'second']).nullable().optional(),
   partySize: z.int().min(1).max(1000),
+  /**
+   * Block B32: the hold is for this experience's offer, so it lasts the
+   * experience's table duration (FEAT-007 P8). The offer itself is checked when booking.
+   */
+  experienceId: z.uuid().optional(),
 });
 export type PublicHoldRequest = z.infer<typeof PublicHoldRequest>;
 
@@ -183,8 +197,31 @@ export const PublicReservationRequest = z.strictObject({
    * (FEAT-003 § 7).
    */
   reservationTypeId: z.uuid().optional(),
+  /**
+   * Block B32 (FEAT-007 P5): the Booking Experience the guest took; `time` is
+   * its alternative. The server repeats the offer rule inside the booking
+   * transaction; if it no longer holds, nothing is booked (409
+   * EXPERIENCE_UNAVAILABLE with the reason in `details`).
+   */
+  experience: ExperienceChoice.optional(),
 });
 export type PublicReservationRequest = z.infer<typeof PublicReservationRequest>;
+
+/** Block B32 (FEAT-007 P4, P14): the reward as the guest reads it; never the internal name. */
+export const PublicExperience = z.object({
+  title: z.string(),
+  rewardLabel: z.string(),
+  rewardBasis: RewardBasis,
+  rewardQuantity: z.int(),
+  /** The pieces for this party (rewardTotal). */
+  total: z.int(),
+  conditions: z.string().nullable(),
+  /** The guest's own first choice. */
+  originalTime: z.string(),
+  /** False once staff dropped the reward after a change (O2). */
+  active: z.boolean(),
+});
+export type PublicExperience = z.infer<typeof PublicExperience>;
 
 export const PublicReservation = z.object({
   id: z.uuid(),
@@ -198,6 +235,8 @@ export const PublicReservation = z.object({
   language: ReservationLanguage,
   /** The guest's own link; it works until the planned end of the visit. Shown once. */
   manageUrl: z.string(),
+  /** Block B32: the Booking Experience agreed with this booking, or null. */
+  experience: PublicExperience.nullable(),
 });
 export type PublicReservation = z.infer<typeof PublicReservation>;
 
@@ -218,6 +257,8 @@ export const ManageView = z.object({
     guestName: z.string().nullable(),
     /** Block B29 (decision B13): the type's name, never its colour; null without a type. */
     reservationType: z.string().nullable(),
+    /** Block B32 (FEAT-007 P4): the agreed Booking Experience, or null. */
+    experience: PublicExperience.nullable(),
   }),
   /** `timeZone` (block B37): the location's IANA zone, to show `cancelUntil` on its wall clock. */
   location: z.object({ name: z.string(), town: z.string(), phone: z.string().nullable(), timeZone: z.string() }),

@@ -443,7 +443,8 @@
         "no-offer": "There is no open offer for this guest.",
         "seat_or_zone": "Choose a table or a zone.",
         "unknown_guest": "This guest profile does not exist (any more).",
-        "walkins/off": "Walk-ins are turned off for this location."
+        "walkins/off": "Walk-ins are turned off for this location.",
+        "experienceDecision/required": "Choose at the Booking Experience whether the reward stays or is dropped."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -452,7 +453,12 @@
         "VALIDATION_FAILED": "Check the details.",
         "FORBIDDEN": "You do not have permission for this action.",
         "NOT_FOUND": "This reservation does not exist (any more).",
-        "ASSIGNMENT_LOCKED": "This table is locked. Unlock it first to change the table, time, length or party size."
+        "ASSIGNMENT_LOCKED": "This table is locked. Unlock it first to change the table, time, length or party size.",
+        "EXPERIENCE_ALREADY_ISSUED": "The whole reward has been given already.",
+        "EXPERIENCE_DROPPED": "The reward of this reservation was dropped.",
+        "EXPERIENCE_REDEEMED": "Part of the reward was already given; correct that first.",
+        "REDEMPTION_IN_POS": "This use was recorded in the POS; correct it there.",
+        "RESERVATION_NOT_LIVE": "Not possible on a cancelled reservation or a no-show."
       }
     },
     "history": {
@@ -720,7 +726,8 @@
       "ZONE_IN_USE": "This zone still has tables or reservations. Archive it instead of deleting it.",
       "TABLE_IN_USE": "This table is in use. Archive it instead of deleting it.",
       "COMBINATION_IN_USE": "This combination is in use.",
-      "RESERVATION_TYPE_IN_USE": "A reservation carries this type. Switch it off instead of deleting it."
+      "RESERVATION_TYPE_IN_USE": "A reservation carries this type. Switch it off instead of deleting it.",
+      "EXPERIENCE_IN_USE": "This experience is on reservations. Pause it instead of deleting it."
     },
     "readOnly": "Read only",
     "unsaved": "Unsaved changes",
@@ -759,7 +766,8 @@
       "hq": "Head office",
       "emails": "E-mails",
       "messages": "Message log",
-      "rtypes": "Reservation types"
+      "rtypes": "Reservation types",
+      "bx": "Booking Experiences"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -771,7 +779,8 @@
       "hq": "Values every location follows until it chooses its own.",
       "emails": "What Guestit sends guests by itself, and the texts.",
       "messages": "Which messages went to guests, and what went wrong.",
-      "rtypes": "What guests come for, with a colour for the team."
+      "rtypes": "What guests come for, with a colour for the team.",
+      "bx": "A reward for a quieter time."
     },
     "inherit": {
       "own": "Own value",
@@ -1311,6 +1320,131 @@
       "nameColourSub": "Guests see the name. The colour is for your team only.",
       "activeHint": "Off: no longer selectable and not in the widget; existing reservations keep their type.",
       "usedNote": "Reservations carry this type, so it cannot be deleted. Switch it off instead."
+    },
+    "bx": {
+      "title": "Booking Experiences",
+      "sub": "A reward for guests who choose a quieter time.",
+      "add": "New experience",
+      "master": "Booking Experiences on the booking page",
+      "masterOn": "On: published experiences are offered to guests.",
+      "masterOff": "Off: the booking page shows no offer. Agreements on existing reservations still apply.",
+      "emptyTitle": "No experiences yet",
+      "empty": "Create an experience to reward guests for choosing another time.",
+      "name": "Name",
+      "when": "When",
+      "today": "Today",
+      "published": "Published",
+      "status": {
+        "active": "Published",
+        "paused": "Paused"
+      },
+      "everyDay": "Every day",
+      "usage": "{{used}} / {{cap}}",
+      "publishLabel": "Publish {{name}}",
+      "introTitle": "How Booking Experiences work",
+      "intro": {
+        "howTitle": "What the guest sees",
+        "how": "When a guest picks a busy time, the booking page shows at most two quieter times with a reward. The guest's own time stays pre-selected.",
+        "capsTitle": "Limits",
+        "caps": "A daily cap and, optionally, a total cap. The server counts every booking; full is full.",
+        "smartTitle": "Smart optimization",
+        "smart": "Offers only a time that creates an extra table round or spreads arrivals. Without tables the experience behaves as manual.",
+        "agreementTitle": "The agreement",
+        "agreement": "The reward is stored on the reservation. The team records when it is given; a correction needs a reason."
+      },
+      "edit": "Edit experience",
+      "new": "New experience",
+      "unnamed": "Unnamed experience",
+      "usageLong": "today {{today}}, total {{total}}",
+      "startsPaused": "A new experience starts paused.",
+      "names": "Names and texts",
+      "internal": "Internal description",
+      "guestTitle": "Title for the guest",
+      "guestText": "Text for the guest",
+      "placeholders": "Use {alternative}, {chosen} and {reward}; they are filled in.",
+      "whenTitle": "When",
+      "whenSub": "No days chosen means every day.",
+      "days": "Days",
+      "window": "Time window",
+      "windowHint": "An offered time falls inside this window.",
+      "windowStart": "Window from",
+      "windowEnd": "Window until",
+      "period": "Period",
+      "periodHint": "Empty means no start or end.",
+      "validFrom": "Valid from",
+      "validUntil": "Valid until",
+      "excluded": "Excluded dates",
+      "none": "None",
+      "excludedAdd": "Exclude date",
+      "excludedClear": "Clear all",
+      "service": "Only in service",
+      "allServices": "All services",
+      "party": "Party size",
+      "minParty": "Minimum guests",
+      "maxParty": "Maximum guests",
+      "timesTitle": "Offered times",
+      "timesSub": "Fixed times inside the window, or a shift from the chosen time.",
+      "fixedTimes": "Fixed times",
+      "shiftEarlier": "Earlier than chosen",
+      "shiftLater": "Later than chosen",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "needsTime": "Choose at least one time or shift to publish.",
+      "rulesTitle": "Rules",
+      "mode": "Mode",
+      "modes": {
+        "manual": "Manual",
+        "smart": "Smart"
+      },
+      "manualHint": "Offers every time that fits and is available.",
+      "smartHint": "Offers only times that fill the evening better.",
+      "noTables": "This location has no tables; smart optimization then works as manual.",
+      "caps": "Cap",
+      "capsHint": "Reservations with this experience.",
+      "dailyCap": "Cap per day",
+      "perDay": "per day",
+      "totalCap": "Total cap",
+      "inTotal": "total",
+      "duration": "Duration of stay",
+      "durationHint": "A fixed duration for the offered time.",
+      "standardStay": "Standard duration",
+      "lead": "Minimum notice",
+      "noLead": "None",
+      "leadDay": "1 day",
+      "rewardTitle": "Reward",
+      "rewardKind": "Kind of reward",
+      "kinds": {
+        "first_soft_drink": "First soft drink",
+        "first_soft_drinkLabel": "a free soft drink",
+        "welcome_drink": "Welcome drink",
+        "welcome_drinkLabel": "a free welcome drink",
+        "dessert": "Dessert",
+        "dessertLabel": "a free dessert",
+        "coffee": "Coffee",
+        "coffeeLabel": "a free coffee",
+        "aperitif": "Aperitif",
+        "aperitifLabel": "a free aperitif",
+        "side_dish": "Side dish",
+        "side_dishLabel": "a free side dish",
+        "custom": "Own reward"
+      },
+      "rewardLabel": "Reward as the guest reads it",
+      "basis": "Per",
+      "quantity": "Quantity",
+      "perPerson": "per person",
+      "perReservation": "per reservation",
+      "unitCost": "Estimated cost per item (€)",
+      "unitCostHint": "For the report only; never charged.",
+      "conditions": "Conditions for the guest",
+      "preview": "Preview on the booking page",
+      "usedNote": "This experience is on reservations. Pause it instead of deleting it.",
+      "pause": "Pause",
+      "publish": "Publish",
+      "defaults": {
+        "title": "Come a little earlier",
+        "text": "Choose {alternative} instead of {chosen} and get {reward}.",
+        "reward": "a free welcome drink"
+      }
     }
   },
   "notify": {
@@ -1567,6 +1701,20 @@
       "required": "(required)",
       "choose": "Choose what you come for to continue.",
       "summary": "Booked for"
+    },
+    "experience": {
+      "label": "Booking Experience",
+      "including": "Including {{reward}}",
+      "regular": "Regular reservation",
+      "perPerson": "per person",
+      "continue": "Continue",
+      "checking": "One moment…",
+      "summary": "Including {{reward}}.",
+      "gone": "The offer at {{alternative}} has just become unavailable. Your own time {{own}} is selected again; your details are kept.",
+      "goneTaken": "The offer at {{alternative}} has just become unavailable.",
+      "agreed": "Booking Experience",
+      "conditions": "Conditions: {{conditions}}",
+      "dropped": "The restaurant moved this reservation; the reward no longer applies."
     }
   },
   "admin": {
@@ -2119,5 +2267,63 @@
     "savedToGuest": "Invoice details saved on the guest",
     "clear": "Clear",
     "saveHint": "The invoice details are kept when you save the reservation."
+  },
+  "bx": {
+    "title": "Booking Experience",
+    "reward": "Reward",
+    "agreedFor": "Agreement",
+    "agreedMoment": "{{date}} at {{time}} (guest first chose {{original}})",
+    "conditions": "Conditions",
+    "status": "Status",
+    "state": {
+      "open": "Not given yet",
+      "partly": "{{used}} of {{total}} given",
+      "issued": "Given",
+      "dropped": "Dropped after a change"
+    },
+    "issue": "Reward given",
+    "issued": "Reward recorded",
+    "corrected": "Reward corrected",
+    "history": "Rewards given",
+    "correct": "Correct",
+    "reason": "Reason for the correction",
+    "correctConfirm": "Save correction",
+    "line": {
+      "applied_one": "{{count}} given on {{when}}",
+      "applied_other": "{{count}} given on {{when}}",
+      "reversed_one": "{{count}} corrected (given on {{when}})",
+      "reversed_other": "{{count}} corrected (given on {{when}})"
+    },
+    "droppedHint": "The team decided at a change that this reward is dropped.",
+    "move": {
+      "title": "Note:",
+      "text": "the reward was agreed for {{time}}. Choose whether the reward stays with the new time.",
+      "keep": "Keep the reward",
+      "drop": "Drop the reward",
+      "usedHint": "Part of it was already given; correct that first to drop the reward.",
+      "required": "Choose at the Booking Experience whether the reward stays or is dropped."
+    },
+    "mark": {
+      "open": "Booking Experience, reward still to give",
+      "issued": "Booking Experience, reward given"
+    },
+    "report": {
+      "title": "Booking Experiences",
+      "sub": "Shown and chosen are indicative (once per visit to the booking page). No revenue claims.",
+      "col": {
+        "name": "Experience",
+        "shown": "Shown",
+        "selected": "Chosen",
+        "booked": "Booked",
+        "otherTime": "Other time",
+        "issued": "Given",
+        "cost": "Estimated cost",
+        "window": "Window",
+        "firstRound": "First round",
+        "withExperience": "With experience"
+      },
+      "eveningsTitle": "Per evening",
+      "note": "Costs are an estimate: items given × the cost price in the agreement."
+    }
   }
 }

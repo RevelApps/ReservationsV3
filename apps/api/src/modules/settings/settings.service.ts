@@ -181,6 +181,7 @@ export class SettingsService extends ScopedRepository {
         fuller_times_hint: body.widgetFullerTimesHint,
         show_offers: body.widgetShowOffers,
         reservation_types_enabled: body.widgetAskReservationType,
+        booking_experiences_enabled: body.widgetBookingExperiences,
       };
       await trx
         .insertInto('location_widget_settings')
@@ -275,6 +276,7 @@ export async function loadLocationSettings(
     widgetFullerTimesHint: widget.fullerTimesHint,
     widgetShowOffers: widget.showOffers,
     widgetAskReservationType: widget.askReservationType,
+    widgetBookingExperiences: widget.bookingExperiences,
     smsEnabled: effective.smsEnabled,
     reminderEnabled: effective.reminderEnabled,
     reminderMinDays: effective.reminderMinDays,

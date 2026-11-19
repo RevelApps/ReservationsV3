@@ -45,6 +45,7 @@ function settings(overrides: Partial<LocationSettings> = {}): LocationSettings {
     widgetFullerTimesHint: true,
     widgetShowOffers: true,
     widgetAskReservationType: false,
+    widgetBookingExperiences: true,
     smsEnabled: false,
     reminderEnabled: true,
     reminderMinDays: 2,
@@ -365,5 +366,145 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     fireEvent.click(await screen.findByRole('switch', { name: 'Vraag naar het reserveringstype' }));
     fireEvent.click(screen.getByRole('button', { name: /Opslaan/ }));
     expect(await screen.findByText('Zet eerst minstens één reserveringstype aan.')).toBeVisible();
+  });
+});
+
+describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)', () => {
+  const X1 = '0192f0a0-0000-7000-8000-00000000e001';
+  const X2 = '0192f0a0-0000-7000-8000-00000000e002';
+  const experience = (id: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    name: 'Vroege vogels',
+    internalDescription: null,
+    guestTitle: 'Kom iets eerder',
+    guestText: 'Kies {alternative} in plaats van {chosen} en krijg {reward}.',
+    mode: 'manual',
+    weekdays: [5, 6],
+    validFrom: null,
+    validUntil: null,
+    windowStart: '17:00',
+    windowEnd: '18:00',
+    excludedDates: [],
+    serviceName: null,
+    minParty: 1,
+    maxParty: 8,
+    fixedTimes: ['17:30'],
+    shiftEarlier: [],
+    shiftLater: [],
+    dailyCap: 10,
+    totalCap: null,
+    durationMinutes: null,
+    minLeadMinutes: 60,
+    rewardKind: 'welcome_drink',
+    rewardLabel: 'een gratis welkomstdrankje',
+    rewardBasis: 'per_person',
+    rewardQuantity: 1,
+    rewardUnitCost: '2.50',
+    guestConditions: null,
+    status: 'active',
+    usage: { today: 3, total: 12, ever: 12 },
+    smart: { available: true, limitation: null },
+    version: 2,
+    createdAt: '2026-09-01T10:00:00.000Z',
+    updatedAt: '2026-09-01T10:00:00.000Z',
+    ...overrides,
+  });
+  const list = (items: unknown[], enabled = true) => ok({ enabled, today: DATE, items });
+  const bxApi = (extra: Record<string, Handler> = {}, permissions?: string[]) =>
+    setup(
+      {
+        [`GET ${BASE}/booking-experiences`]: () =>
+          list([
+            experience(X1),
+            experience(X2, { name: 'Late tafel', status: 'paused', usage: { today: 0, total: 0, ever: 0 } }),
+          ]),
+        [`GET ${BASE}/services`]: () => ok({ items: [] }),
+        ...extra,
+      },
+      { permissions },
+    );
+
+  it('lists the experiences with today’s use against the cap and the master switch', async () => {
+    bxApi();
+    renderApp(`/l/${LOC_A}/settings/bx`);
+    expect(await screen.findByRole('heading', { name: 'Booking Experiences', level: 1 })).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Booking Experiences op de boekingspagina' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    const row = screen.getByRole('button', { name: /Vroege vogels/ }).closest('tr')!;
+    expect(within(row).getByText('3 / 10')).toBeVisible();
+    expect(within(row).getByText('vr za · 17:00–18:00')).toBeVisible();
+    expect(within(row).getByRole('switch', { name: 'Vroege vogels publiceren' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('the master switch saves the location settings with the version read', async () => {
+    const api = bxApi({
+      [`PUT ${BASE}/settings`]: () => ok(settings({ widgetBookingExperiences: false, version: 4 })),
+    });
+    renderApp(`/l/${LOC_A}/settings/bx`);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Booking Experiences op de boekingspagina' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
+      widgetBookingExperiences: false,
+      version: 3,
+    });
+  });
+
+  it('a new experience is created paused from the editor and the server’s refusal marks the field', async () => {
+    const api = bxApi({
+      [`POST ${BASE}/booking-experiences`]: () =>
+        error(422, 'VALIDATION_FAILED', [{ field: 'fixedTimes.0', code: 'invalid' }]),
+    });
+    renderApp(`/l/${LOC_A}/settings/bx`);
+    fireEvent.click(await screen.findByRole('button', { name: /Nieuwe experience/ }));
+    expect(screen.getByText('Een nieuwe experience start gepauzeerd.')).toBeVisible();
+    expect(screen.getByText('Kies minstens één tijd of verschuiving om te kunnen publiceren.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'Vroeg op vrijdag' } });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Vaste tijden' })).getByRole('button', { name: '17:30' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/booking-experiences`)).toBe(1));
+    const body = api.calls.find((c) => c.key === `POST ${BASE}/booking-experiences`)!.body as Record<string, unknown>;
+    expect(body).toMatchObject({ name: 'Vroeg op vrijdag', fixedTimes: ['17:30'], dailyCap: 10, mode: 'manual' });
+    expect(body).not.toHaveProperty('status');
+    expect(body).not.toHaveProperty('version');
+  });
+
+  it('a used experience is paused, never deleted; an unused one can be deleted', async () => {
+    const api = bxApi({
+      [`POST ${BASE}/booking-experiences/${X1}/pause`]: () => ok(experience(X1, { status: 'paused', version: 3 })),
+      [`DELETE ${BASE}/booking-experiences/${X2}`]: () => ok(),
+    });
+    renderApp(`/l/${LOC_A}/settings/bx`);
+    fireEvent.click(await screen.findByRole('button', { name: /Vroege vogels/ }));
+    expect(screen.queryByRole('button', { name: /Verwijderen/ })).toBeNull();
+    expect(screen.getByText(/Pauzeer haar in plaats van te verwijderen/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Pauzeren' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/booking-experiences/${X1}/pause`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/booking-experiences/${X1}/pause`)!.body).toEqual({
+      version: 2,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Late tafel/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Verwijderen/ }));
+    await waitFor(() => expect(api.count(`DELETE ${BASE}/booking-experiences/${X2}`)).toBe(1));
+  });
+
+  it('the preview fills the placeholders as the guest will read them', async () => {
+    bxApi();
+    renderApp(`/l/${LOC_A}/settings/bx`);
+    fireEvent.click(await screen.findByRole('button', { name: /Vroege vogels/ }));
+    expect(
+      await screen.findByText('Kies 17:30 in plaats van 19:00 en krijg een gratis welkomstdrankje per persoon.'),
+    ).toBeVisible();
+  });
+
+  it('is not in the menu without settings.modify', async () => {
+    setup({}, { permissions: FLOOR_STAFF });
+    renderApp(`/l/${LOC_A}/settings/bx`);
+    expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Booking Experiences');
   });
 });

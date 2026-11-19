@@ -13,6 +13,20 @@ import {
   VerifyRegistrationRequest,
 } from '../onboarding/registration.ts';
 import { AdminTrial, ConvertTrialRequest, MeTrial } from '../onboarding/trial.ts';
+import {
+  BookingExperience,
+  BookingExperienceList,
+  CreateBookingExperienceRequest,
+  CreateRedemptionRequest,
+  ExperienceEventRequest,
+  ExperienceOfferQuery,
+  ExperienceOffers,
+  ExperienceReport,
+  ExperienceReportQuery,
+  ExperienceStatusRequest,
+  ReverseRedemptionRequest,
+  UpdateBookingExperienceRequest,
+} from '../experiences/experiences.ts';
 import { GuestInvoiceDetailsRequest, InvoiceDetails, InvoiceDetailsInput } from '../reservations/invoice-details.ts';
 import {
   ChangePasswordRequest,
@@ -409,6 +423,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerNotifications(registry);
   registerHq(registry);
   registerReservationTypes(registry);
+  registerExperiences(registry);
   registerReporting(registry);
   registerAttachments(registry);
   registerAdmin(registry);
@@ -1868,6 +1883,7 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       ...write,
       409: err(
         'HOLD_EXPIRED (with fresh offers), HOLD_CONSUMED, CAPACITY_CHANGED, DUPLICATE_RESERVATION, ' +
+          'EXPERIENCE_UNAVAILABLE (block B32: the chosen offer is gone; nothing booked), ' +
           'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
       ),
     },
@@ -2952,6 +2968,218 @@ function registerReservationTypes(registry: OpenAPIRegistry): void {
     { query: ReservationTypeCountsQuery },
     { 200: withRequestId('The counts', 'ReservationTypeCounts'), ...read, 422: err('VALIDATION_FAILED') },
   );
+}
+
+/** Booking Experiences and rewards (block B32; EXP-001; FEAT-007; DR-95; ADR 0008). */
+function registerExperiences(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    BookingExperience,
+    BookingExperienceList,
+    CreateBookingExperienceRequest,
+    UpdateBookingExperienceRequest,
+    ExperienceStatusRequest,
+    ExperienceOffers,
+    ExperienceEventRequest,
+    ExperienceReport,
+    CreateRedemptionRequest,
+    ReverseRedemptionRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  for (const [name, param] of [
+    ['ExperienceId', 'experienceId'],
+    ['RedemptionId', 'redemptionId'],
+  ] as const) {
+    registry.registerComponent('parameters', name, {
+      name: param,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Organisation, location, experience or reservation outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN or CSRF_INVALID'),
+    409: err('STALE_VERSION, EXPERIENCE_IN_USE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED (cross-field rules: window, party range, caps, times); EXPERIENCE_INCOMPLETE'),
+  };
+  const noContent = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+  });
+  const change = (...names: string[]) => params('OrgId', 'LocationId', ...names, 'IdempotencyKey', 'CsrfToken');
+  const path = (
+    method: 'get' | 'post' | 'put' | 'delete',
+    url: string,
+    operationId: string,
+    summary: string,
+    parameters: never,
+    request: { name?: string; query?: z.ZodType },
+    responses: Record<number, unknown>,
+    tag = 'booking-experiences',
+  ) =>
+    registry.registerPath({
+      method,
+      path: url,
+      operationId,
+      tags: [tag],
+      summary,
+      security,
+      parameters,
+      request: {
+        ...(request.name ? { body: { required: true, content: json(request.name) } as never } : {}),
+        ...(request.query ? { query: request.query as never } : {}),
+      },
+      responses: responses as never,
+    });
+
+  path(
+    'get',
+    `${base}/booking-experiences`,
+    'listBookingExperiences',
+    'The location’s Booking Experiences with today’s and total usage, the master switch and Smart availability ' +
+      '(settings.modify).',
+    params('OrgId', 'LocationId'),
+    {},
+    { 200: withRequestId('The experiences', 'BookingExperienceList'), ...read },
+  );
+  path(
+    'post',
+    `${base}/booking-experiences`,
+    'createBookingExperience',
+    'Add a Booking Experience; it starts paused (settings.modify; audited bookingexperience.create).',
+    change(),
+    { name: 'CreateBookingExperienceRequest' },
+    { 201: withRequestId('Created', 'BookingExperience'), ...write },
+  );
+  path(
+    'get',
+    `${base}/booking-experiences/{experienceId}`,
+    'getBookingExperience',
+    'One Booking Experience (settings.modify).',
+    params('OrgId', 'LocationId', 'ExperienceId'),
+    {},
+    { 200: withRequestId('The experience', 'BookingExperience'), ...read },
+  );
+  path(
+    'put',
+    `${base}/booking-experiences/{experienceId}`,
+    'updateBookingExperience',
+    'Change a Booking Experience (settings.modify; version-checked). Existing agreements keep what was promised.',
+    change('ExperienceId'),
+    { name: 'UpdateBookingExperienceRequest' },
+    { 200: withRequestId('Saved', 'BookingExperience'), ...write },
+  );
+  path(
+    'post',
+    `${base}/booking-experiences/{experienceId}/activate`,
+    'activateBookingExperience',
+    'Publish: offered from now on (422 EXPERIENCE_INCOMPLETE without a name or an alternative time).',
+    change('ExperienceId'),
+    { name: 'ExperienceStatusRequest' },
+    { 200: withRequestId('Active', 'BookingExperience'), ...write },
+  );
+  path(
+    'post',
+    `${base}/booking-experiences/{experienceId}/pause`,
+    'pauseBookingExperience',
+    'Pause: no new offers, at once and for bookings waiting on the experience lock; agreements stay.',
+    change('ExperienceId'),
+    { name: 'ExperienceStatusRequest' },
+    { 200: withRequestId('Paused', 'BookingExperience'), ...write },
+  );
+  path(
+    'delete',
+    `${base}/booking-experiences/{experienceId}`,
+    'deleteBookingExperience',
+    'Delete an experience no reservation ever carried (409 EXPERIENCE_IN_USE otherwise: pause it).',
+    change('ExperienceId'),
+    {},
+    { 204: noContent('Deleted'), ...write },
+  );
+  path(
+    'get',
+    `${base}/reports/booking-experiences`,
+    'getBookingExperienceReport',
+    'Shown, selected, booked, issued and estimated cost per experience, and per evening the first round and ' +
+      'table rounds, over at most 92 dates (report.read). A correlation, not proof; no revenue.',
+    params('OrgId', 'LocationId'),
+    { query: ExperienceReportQuery },
+    { 200: withRequestId('The report', 'ExperienceReport'), ...read, 422: err('VALIDATION_FAILED') },
+  );
+  const redemption = {
+    ...write,
+    409: err(
+      'STALE_VERSION, EXPERIENCE_ALREADY_ISSUED, EXPERIENCE_DROPPED, RESERVATION_NOT_LIVE, REDEMPTION_IN_POS, ' +
+        'IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS',
+    ),
+  };
+  path(
+    'post',
+    `${base}/reservations/{reservationId}/redemptions`,
+    'createRedemption',
+    'Record the open quantity of the agreed reward as issued (reservation.service; audited; version-checked).',
+    change('ReservationId'),
+    { name: 'CreateRedemptionRequest' },
+    { 201: withRequestId('Issued', 'Reservation'), ...redemption },
+    'reservations',
+  );
+  path(
+    'post',
+    `${base}/reservations/{reservationId}/redemptions/{redemptionId}/reverse`,
+    'reverseRedemption',
+    'Correct an issued reward: the redemption is reversed with a reason, never deleted (reservation.modify).',
+    change('ReservationId', 'RedemptionId'),
+    { name: 'ReverseRedemptionRequest' },
+    { 200: withRequestId('Corrected', 'Reservation'), ...redemption },
+    'reservations',
+  );
+
+  const limited = { 429: err('RATE_LIMITED (per IP); Retry-After says when to try again') };
+  const unknown = { 404: err('Unknown or archived public address (NOT_FOUND)') };
+  registry.registerPath({
+    method: 'get',
+    path: '/public/book/{slug}/experiences',
+    operationId: 'getPublicExperienceOffers',
+    tags: ['public'],
+    summary:
+      'INDICATIVE: up to two Booking Experience offers for a chosen time and party. Empty when the switch is off, ' +
+      'nothing is published, the party is a request, or no alternative passes the normal availability check.',
+    parameters: params('PublicSlug'),
+    request: { query: ExperienceOfferQuery },
+    responses: {
+      200: withRequestId('The offers', 'ExperienceOffers'),
+      ...limited,
+      ...unknown,
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/public/book/{slug}/experience-events',
+    operationId: 'createPublicExperienceEvent',
+    tags: ['public'],
+    summary: 'The booking page saw or selected an offer; counted once per widget session and offer (DR-19).',
+    parameters: params('PublicSlug', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('ExperienceEventRequest') } as never },
+    responses: {
+      202: noContent('Counted (a repeat changes nothing)'),
+      ...limited,
+      ...unknown,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      422: err('VALIDATION_FAILED; `experienceId` `unknown`'),
+    },
+  });
 }
 
 /** Reporting (block B21a; REP-001..004; register DR-88). */

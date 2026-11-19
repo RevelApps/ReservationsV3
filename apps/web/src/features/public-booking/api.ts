@@ -1,6 +1,8 @@
 import {
   CAPTCHA_HEADER,
   DayAvailability,
+  type ExperienceEventRequest,
+  ExperienceOffers,
   ManageView,
   MonthAvailability,
   PublicHold,
@@ -54,6 +56,15 @@ export const publicApi = {
       idempotencyKey: write.idempotencyKey,
       headers: captcha(write.captchaToken),
     }),
+  /** Block B32 (FEAT-007 P3): up to two Booking Experience offers for the chosen time; indicative. */
+  experiences: (slug: string, date: string, time: string, pax: number) =>
+    apiRequest('GET', book(slug, `/experiences?date=${date}&time=${time}&pax=${pax}`), {
+      schema: ExperienceOffers,
+      anonymous: true,
+    }),
+  /** Block B32 (P13; DR-19): "shown" or "selected", once per widget session and offer; no answer body. */
+  experienceEvent: (slug: string, body: ExperienceEventRequest, idempotencyKey: string) =>
+    apiRequest('POST', book(slug, '/experience-events'), { body, anonymous: true, idempotencyKey }),
   manageView: (token: string) => apiRequest('GET', manage(token), { schema: ManageView, anonymous: true }),
   manageCancel: (token: string, idempotencyKey: string) =>
     apiRequest('POST', manage(token, '/cancel'), { body: {}, schema: ManageView, anonymous: true, idempotencyKey }),

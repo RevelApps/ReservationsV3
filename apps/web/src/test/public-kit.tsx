@@ -60,6 +60,7 @@ export function publicLocation(overrides: Record<string, unknown> = {}) {
     publicBooking: 'open',
     bookingClosed: false,
     captcha: { provider: 'test' },
+    bookingExperiences: false,
     ...overrides,
   };
 }
@@ -141,6 +142,7 @@ export function booked(time: string, pax: number, bookingStatus: 'confirmed' | '
       bookingStatus,
       language: 'nl',
       manageUrl: 'https://reserve.example.test/manage/AbCdEfGhIjKlMnOpQrStUv',
+      experience: null,
     },
   };
 }
@@ -158,6 +160,7 @@ export function manageView(overrides: Record<string, unknown> = {}, reservation:
       language: 'nl',
       guestName: 'Sanne de Vries',
       reservationType: null,
+      experience: null,
       ...reservation,
     },
     location: { name: 'De Gouden Lepel', town: 'Utrecht', phone: '030 123 4567', timeZone: 'Europe/Amsterdam' },

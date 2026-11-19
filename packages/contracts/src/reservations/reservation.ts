@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { InvoiceDetails, InvoiceDetailsInput } from './invoice-details.ts';
 import { ReservationTypeFilter } from './reservation-types.ts';
+import { ExperienceDecision, ReservationExperience } from '../experiences/experiences.ts';
 import { TableAttribute } from '../floor/floor.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 
@@ -143,6 +144,13 @@ export const ReservationPatch = z
      * with field names only.
      */
     invoiceDetails: InvoiceDetailsInput.nullable(),
+    /**
+     * Block B32 (FEAT-007 O2; acceptance 5): required when a change moves a
+     * reservation with a live Booking Experience to another date or time —
+     * keep the reward or drop it. Audited as `reservation.experience_kept` or
+     * `reservation.experience_dropped`.
+     */
+    experienceDecision: ExperienceDecision,
   })
   .partial();
 
@@ -300,6 +308,15 @@ export const Reservation = z.object({
   /** Block B31 (FEAT-006 § 6, FEAT-004 § 6): the flag and the attachment count behind the paperclip. */
   hasInvoiceDetails: z.boolean(),
   attachmentCount: z.int().min(0),
+  /**
+   * Block B32 (FEAT-007 P2, § 6.1): the frozen Booking Experience agreement with
+   * its redemptions, or null. Bookings from the booking page only (O3).
+   */
+  experience: ReservationExperience.nullable(),
+  /** A live agreement (not dropped): the gift icon. */
+  hasExperience: z.boolean(),
+  /** A live agreement with nothing left to issue: the icon is muted. */
+  experienceIssued: z.boolean(),
   version: z.int(),
   createdAt: Instant,
   updatedAt: Instant,

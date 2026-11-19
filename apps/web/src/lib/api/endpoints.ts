@@ -28,6 +28,11 @@ import {
   CapacitySettings,
   type CreateOfferRequest,
   type CreatePhaseRequest,
+  BookingExperience,
+  BookingExperienceList,
+  type CreateBookingExperienceRequest,
+  ExperienceReport,
+  type UpdateBookingExperienceRequest,
   type CreateReservationTypeRequest,
   ReservationType,
   ReservationTypeList,
@@ -427,6 +432,33 @@ export const api = {
     apiRequest('DELETE', at(scope, `/reservation-types/${encodeURIComponent(id)}`)),
   reorderReservationTypes: (scope: Scope, ids: string[]) =>
     apiRequest('PUT', at(scope, '/reservation-types/order'), { body: { ids }, schema: ReservationTypeList }),
+  // ---- block B32: Booking Experiences (FEAT-007; DR-95) ----
+  bookingExperiences: (scope: Scope) =>
+    apiRequest('GET', at(scope, '/booking-experiences'), { schema: BookingExperienceList }),
+  createBookingExperience: (scope: Scope, body: CreateBookingExperienceRequest) =>
+    apiRequest('POST', at(scope, '/booking-experiences'), { body, schema: BookingExperience }),
+  updateBookingExperience: (scope: Scope, id: string, body: UpdateBookingExperienceRequest) =>
+    apiRequest('PUT', at(scope, `/booking-experiences/${encodeURIComponent(id)}`), { body, schema: BookingExperience }),
+  setBookingExperienceStatus: (scope: Scope, id: string, status: 'activate' | 'pause', version: number) =>
+    apiRequest('POST', at(scope, `/booking-experiences/${encodeURIComponent(id)}/${status}`), {
+      body: { version },
+      schema: BookingExperience,
+    }),
+  deleteBookingExperience: (scope: Scope, id: string) =>
+    apiRequest('DELETE', at(scope, `/booking-experiences/${encodeURIComponent(id)}`)),
+  /** Records everything still open of the reward as issued (reservation.service). */
+  redeemReward: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/redemptions`), {
+      body: { version },
+      schema: Reservation,
+    }),
+  /** Corrects an issued reward: reversed with a reason, never deleted (reservation.modify). */
+  reverseRedemption: (scope: Scope, id: string, redemptionId: string, body: { version: number; reason: string }) =>
+    apiRequest(
+      'POST',
+      at(scope, `/reservations/${encodeURIComponent(id)}/redemptions/${encodeURIComponent(redemptionId)}/reverse`),
+      { body, schema: Reservation },
+    ),
   // The settings of blocks B09–B12, first given screens in block B22a.
   location: (scope: Scope) =>
     apiRequest('GET', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
@@ -442,6 +474,9 @@ export const api = {
   /** Bookings per reservation type (block B29; at most 90 days). */
   reservationTypeCounts: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/reports/reservation-types${query({ from, to })}`), { schema: ReservationTypeCounts }),
+  /** Booking Experiences shown, chosen, booked and issued (block B32; at most 92 days). */
+  bookingExperienceReport: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/booking-experiences${query({ from, to })}`), { schema: ExperienceReport }),
   // ---- block B21b: optimizer KPIs and predictions (register DR-88 c, DR-89) ----
   /** The table planner's figures over business dates from–to (report.read; OPT-010). */
   optimizerKpis: (scope: Scope, from: string, to: string) =>

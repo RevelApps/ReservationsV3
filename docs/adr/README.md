@@ -33,7 +33,7 @@ consequences for other modules.
 | 0005 | AI interprets, deterministic code writes | Accepted |
 | 0006 | Version-safe import rollback | Accepted |
 | 0007 | Local time plus timezone as storage, businessDate derived | Accepted, amended by 0016 |
-| 0008 | Booking Experience cap enforcement (FEAT-007) | to be written in block B32 |
+| 0008 | Booking Experience caps under the experience row lock (block B32; FEAT-007) | Proposed |
 | 0009, 0010 | POS event feed and module clients (FEAT-008) | deferred with the POS-facing API (post-launch) |
 | 0011 | Google adapter as an integration module (FEAT-009) | to be written in block B33 |
 | 0012 | Public booking domain and slug (FEAT-009) | Accepted |

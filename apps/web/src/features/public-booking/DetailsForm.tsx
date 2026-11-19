@@ -11,6 +11,7 @@ import { ApiError, NetworkError } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
 import { formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { TextField } from '../../ui/Field';
+import { GiftIcon } from './ExperienceCard';
 
 export interface GuestDetails {
   guest: { name: string; email: string; phone?: string; marketingConsent?: boolean };
@@ -32,6 +33,12 @@ interface Props {
   onExpired: () => void;
   onTaken: () => void;
   onBack: () => void;
+  /** Block B32 (FEAT-007 P4): the agreed reward as a phrase, when the guest took a Booking Experience. */
+  reward?: string | null;
+  /** Block B32 (P5): why the time changed back to the guest's own. */
+  notice?: string | null;
+  /** Block B32 (P5): the server refused the offer (409 EXPERIENCE_UNAVAILABLE); nothing was booked. */
+  onExperienceGone?: () => void;
 }
 
 type Field = 'name' | 'email' | 'phone' | 'occasion' | 'note';
@@ -61,6 +68,9 @@ export function DetailsForm({
   onExpired,
   onTaken,
   onBack,
+  reward = null,
+  notice = null,
+  onExperienceGone,
 }: Props) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
@@ -136,6 +146,7 @@ export function DetailsForm({
     if (!(error instanceof ApiError)) return setFormError(t('pub.details.errors.failed'));
     if (error.code === 'CAPTCHA_REQUIRED') return requestCaptcha((token) => book(token));
     if (error.code === 'HOLD_EXPIRED') return onExpired();
+    if (error.code === 'EXPERIENCE_UNAVAILABLE' && onExperienceGone) return onExperienceGone();
     if (error.code === 'CAPACITY_CHANGED' || error.fieldCodes()['partySize'] || error.fieldCodes()['time']) {
       return onTaken();
     }
@@ -173,6 +184,11 @@ export function DetailsForm({
 
   return (
     <form className="pub-form" noValidate onSubmit={onSubmit}>
+      {notice ? (
+        <p className="pub-note pub-warn" role="alert">
+          {notice}
+        </p>
+      ) : null}
       <p className="pub-intro">
         {t('pub.details.summary', {
           date: formatBusinessDate(date, locale),
@@ -180,6 +196,11 @@ export function DetailsForm({
           guests: t('pub.party.guests', { count: pax }),
         })}
       </p>
+      {reward ? (
+        <p className="pub-bx-summary">
+          <GiftIcon /> {t('pub.experience.summary', { reward })}
+        </p>
+      ) : null}
       {request ? (
         <p className="pub-note">{t('pub.details.request')}</p>
       ) : (

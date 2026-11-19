@@ -102,6 +102,8 @@ export async function loadWidgetRow(trx: Transaction<DB>, locationId: string) {
     showOffers: row?.show_offers ?? true,
     /** Block B29: kept out of the public widget object; the booking page gets the type list instead. */
     askReservationType: row?.reservation_types_enabled ?? false,
+    /** Block B32 (FEAT-007 P18; DR-95 d): on unless switched off; the booking page reads it through the offers. */
+    bookingExperiences: row?.booking_experiences_enabled ?? true,
     version: row?.version ?? 0,
   };
 }

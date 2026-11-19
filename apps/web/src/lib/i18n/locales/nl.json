@@ -443,7 +443,8 @@
         "no-offer": "Er staat geen aanbod open voor deze gast.",
         "seat_or_zone": "Kies een tafel of een zone.",
         "unknown_guest": "Dit gastprofiel bestaat niet (meer).",
-        "walkins/off": "Walk-ins staan uit voor deze locatie."
+        "walkins/off": "Walk-ins staan uit voor deze locatie.",
+        "experienceDecision/required": "Kies bij de Booking Experience of de beloning blijft of vervalt."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -452,7 +453,12 @@
         "VALIDATION_FAILED": "Controleer de gegevens.",
         "FORBIDDEN": "Je hebt geen toestemming voor deze actie.",
         "NOT_FOUND": "Deze reservering bestaat niet (meer).",
-        "ASSIGNMENT_LOCKED": "Deze tafel is vastgezet. Ontgrendel hem eerst om tafel, tijd, duur of gezelschap te wijzigen."
+        "ASSIGNMENT_LOCKED": "Deze tafel is vastgezet. Ontgrendel hem eerst om tafel, tijd, duur of gezelschap te wijzigen.",
+        "EXPERIENCE_ALREADY_ISSUED": "De hele beloning is al verstrekt.",
+        "EXPERIENCE_DROPPED": "De beloning van deze reservering is vervallen.",
+        "EXPERIENCE_REDEEMED": "Er is al iets van de beloning verstrekt; corrigeer dat eerst.",
+        "REDEMPTION_IN_POS": "Deze verstrekking is in de kassa geregistreerd; corrigeer haar daar.",
+        "RESERVATION_NOT_LIVE": "Dit kan niet bij een geannuleerde reservering of no-show."
       }
     },
     "history": {
@@ -720,7 +726,8 @@
       "ZONE_IN_USE": "Deze zone heeft nog tafels of reserveringen. Archiveer haar in plaats van te verwijderen.",
       "TABLE_IN_USE": "Deze tafel is in gebruik. Archiveer haar in plaats van te verwijderen.",
       "COMBINATION_IN_USE": "Deze combinatie is in gebruik.",
-      "RESERVATION_TYPE_IN_USE": "Er staat een reservering op dit type. Zet het uit in plaats van het te verwijderen."
+      "RESERVATION_TYPE_IN_USE": "Er staat een reservering op dit type. Zet het uit in plaats van het te verwijderen.",
+      "EXPERIENCE_IN_USE": "Deze experience staat op reserveringen. Pauzeer haar in plaats van te verwijderen."
     },
     "readOnly": "Alleen lezen",
     "unsaved": "Niet opgeslagen wijzigingen",
@@ -759,7 +766,8 @@
       "hq": "Hoofdkantoor",
       "emails": "E-mails",
       "messages": "Berichtenlog",
-      "rtypes": "Reserveringstypes"
+      "rtypes": "Reserveringstypes",
+      "bx": "Booking Experiences"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -771,7 +779,8 @@
       "hq": "Waarden die elke vestiging volgt tot ze een eigen waarde kiest.",
       "emails": "Wat Guestit zelf naar gasten stuurt, en de teksten.",
       "messages": "Welke berichten naar gasten zijn gegaan, en wat er misging.",
-      "rtypes": "Waarvoor gasten komen, met een kleur voor het team."
+      "rtypes": "Waarvoor gasten komen, met een kleur voor het team.",
+      "bx": "Een beloning voor een rustiger tijd."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -1311,6 +1320,131 @@
       "nameColourSub": "De gast ziet de naam. De kleur is alleen voor je team.",
       "activeHint": "Uit: niet meer te kiezen en niet in de widget; bestaande reserveringen houden hun type.",
       "usedNote": "Er staan reserveringen op dit type, dus het kan niet weg. Zet het uit."
+    },
+    "bx": {
+      "title": "Booking Experiences",
+      "sub": "Een beloning voor gasten die een rustiger tijd kiezen.",
+      "add": "Nieuwe experience",
+      "master": "Booking Experiences op de boekingspagina",
+      "masterOn": "Aan: gepubliceerde experiences worden aan gasten aangeboden.",
+      "masterOff": "Uit: de boekingspagina toont geen aanbod. Afspraken op bestaande reserveringen blijven gelden.",
+      "emptyTitle": "Nog geen experiences",
+      "empty": "Maak een experience om gasten een beloning te geven voor een andere tijd.",
+      "name": "Naam",
+      "when": "Wanneer",
+      "today": "Vandaag",
+      "published": "Gepubliceerd",
+      "status": {
+        "active": "Gepubliceerd",
+        "paused": "Gepauzeerd"
+      },
+      "everyDay": "Elke dag",
+      "usage": "{{used}} / {{cap}}",
+      "publishLabel": "{{name}} publiceren",
+      "introTitle": "Zo werken Booking Experiences",
+      "intro": {
+        "howTitle": "Wat de gast ziet",
+        "how": "Kiest een gast een drukke tijd, dan toont de boekingspagina hoogstens twee rustiger tijden met een beloning. De eigen tijd van de gast blijft voorgeselecteerd.",
+        "capsTitle": "Grenzen",
+        "caps": "Een dagelijks maximum en eventueel een totaal maximum. De server telt mee bij elke boeking; vol is vol.",
+        "smartTitle": "Slim optimaliseren",
+        "smart": "Biedt alleen een tijd aan die een extra tafelronde oplevert of aankomsten spreidt. Zonder tafels gedraagt de experience zich als handmatig.",
+        "agreementTitle": "De afspraak",
+        "agreement": "De beloning staat op de reservering. Het team registreert de uitgifte; een correctie vraagt een reden."
+      },
+      "edit": "Experience bewerken",
+      "new": "Nieuwe experience",
+      "unnamed": "Naamloze experience",
+      "usageLong": "vandaag {{today}}, totaal {{total}}",
+      "startsPaused": "Een nieuwe experience start gepauzeerd.",
+      "names": "Namen en teksten",
+      "internal": "Interne omschrijving",
+      "guestTitle": "Titel voor de gast",
+      "guestText": "Tekst voor de gast",
+      "placeholders": "Gebruik {alternative}, {chosen} en {reward}; die worden ingevuld.",
+      "whenTitle": "Wanneer",
+      "whenSub": "Geen dagen gekozen betekent elke dag.",
+      "days": "Dagen",
+      "window": "Tijdvenster",
+      "windowHint": "Een aangeboden tijd valt binnen dit venster.",
+      "windowStart": "Venster van",
+      "windowEnd": "Venster tot",
+      "period": "Periode",
+      "periodHint": "Leeg betekent zonder begin of einde.",
+      "validFrom": "Geldig vanaf",
+      "validUntil": "Geldig tot en met",
+      "excluded": "Uitgesloten datums",
+      "none": "Geen",
+      "excludedAdd": "Datum uitsluiten",
+      "excludedClear": "Alles wissen",
+      "service": "Alleen in dienst",
+      "allServices": "Alle diensten",
+      "party": "Groepsgrootte",
+      "minParty": "Minimaal aantal gasten",
+      "maxParty": "Maximaal aantal gasten",
+      "timesTitle": "Aangeboden tijden",
+      "timesSub": "Vaste tijden binnen het venster, of een verschuiving ten opzichte van de gekozen tijd.",
+      "fixedTimes": "Vaste tijden",
+      "shiftEarlier": "Eerder dan gekozen",
+      "shiftLater": "Later dan gekozen",
+      "minutes_one": "{{count}} minuut",
+      "minutes_other": "{{count}} minuten",
+      "needsTime": "Kies minstens één tijd of verschuiving om te kunnen publiceren.",
+      "rulesTitle": "Regels",
+      "mode": "Werkwijze",
+      "modes": {
+        "manual": "Handmatig",
+        "smart": "Slim"
+      },
+      "manualHint": "Biedt elke tijd aan die past en beschikbaar is.",
+      "smartHint": "Biedt alleen tijden aan die de avond beter vullen.",
+      "noTables": "Deze locatie heeft geen tafels; slim optimaliseren werkt dan als handmatig.",
+      "caps": "Maximum",
+      "capsHint": "Reserveringen met deze experience.",
+      "dailyCap": "Maximum per dag",
+      "perDay": "per dag",
+      "totalCap": "Maximum in totaal",
+      "inTotal": "totaal",
+      "duration": "Verblijfsduur",
+      "durationHint": "Een vaste duur voor de aangeboden tijd.",
+      "standardStay": "Standaard verblijfsduur",
+      "lead": "Minimaal vooraf",
+      "noLead": "Geen",
+      "leadDay": "1 dag",
+      "rewardTitle": "Beloning",
+      "rewardKind": "Soort beloning",
+      "kinds": {
+        "first_soft_drink": "Eerste frisdrank",
+        "first_soft_drinkLabel": "een gratis frisdrank",
+        "welcome_drink": "Welkomstdrankje",
+        "welcome_drinkLabel": "een gratis welkomstdrankje",
+        "dessert": "Dessert",
+        "dessertLabel": "een gratis dessert",
+        "coffee": "Koffie",
+        "coffeeLabel": "een gratis koffie",
+        "aperitif": "Aperitief",
+        "aperitifLabel": "een gratis aperitief",
+        "side_dish": "Bijgerecht",
+        "side_dishLabel": "een gratis bijgerecht",
+        "custom": "Eigen beloning"
+      },
+      "rewardLabel": "Beloning zoals de gast leest",
+      "basis": "Per",
+      "quantity": "Aantal",
+      "perPerson": "per persoon",
+      "perReservation": "per reservering",
+      "unitCost": "Geschatte kosten per stuk (€)",
+      "unitCostHint": "Alleen voor het rapport; nooit in rekening gebracht.",
+      "conditions": "Voorwaarden voor de gast",
+      "preview": "Voorbeeld op de boekingspagina",
+      "usedNote": "Deze experience staat op reserveringen. Pauzeer haar in plaats van te verwijderen.",
+      "pause": "Pauzeren",
+      "publish": "Publiceren",
+      "defaults": {
+        "title": "Kom iets eerder",
+        "text": "Kies {alternative} in plaats van {chosen} en krijg {reward}.",
+        "reward": "een gratis welkomstdrankje"
+      }
     }
   },
   "notify": {
@@ -1567,6 +1701,20 @@
       "required": "(verplicht)",
       "choose": "Kies waarvoor je komt om verder te gaan.",
       "summary": "Waarvoor"
+    },
+    "experience": {
+      "label": "Booking Experience",
+      "including": "Inclusief {{reward}}",
+      "regular": "Gewone reservering",
+      "perPerson": "per persoon",
+      "continue": "Verder",
+      "checking": "Even kijken…",
+      "summary": "Inclusief {{reward}}.",
+      "gone": "Het aanbod om {{alternative}} is net niet meer beschikbaar. Je eigen tijd {{own}} is weer gekozen; je gegevens staan er nog.",
+      "goneTaken": "Het aanbod om {{alternative}} is net niet meer beschikbaar.",
+      "agreed": "Booking Experience",
+      "conditions": "Voorwaarden: {{conditions}}",
+      "dropped": "Het restaurant heeft deze reservering verplaatst; de beloning geldt niet meer."
     }
   },
   "admin": {
@@ -2119,5 +2267,63 @@
     "savedToGuest": "Factuurgegevens opgeslagen bij de gast",
     "clear": "Wissen",
     "saveHint": "De factuurgegevens worden bewaard als je de reservering opslaat."
+  },
+  "bx": {
+    "title": "Booking Experience",
+    "reward": "Beloning",
+    "agreedFor": "Afspraak",
+    "agreedMoment": "{{date}} om {{time}} (gast koos eerst {{original}})",
+    "conditions": "Voorwaarden",
+    "status": "Status",
+    "state": {
+      "open": "Nog niet verstrekt",
+      "partly": "{{used}} van {{total}} verstrekt",
+      "issued": "Verstrekt",
+      "dropped": "Vervallen na wijziging"
+    },
+    "issue": "Beloning verstrekt",
+    "issued": "Beloning geregistreerd",
+    "corrected": "Beloning gecorrigeerd",
+    "history": "Verstrekkingen",
+    "correct": "Corrigeren",
+    "reason": "Reden van de correctie",
+    "correctConfirm": "Correctie opslaan",
+    "line": {
+      "applied_one": "{{count}} verstrekt op {{when}}",
+      "applied_other": "{{count}} verstrekt op {{when}}",
+      "reversed_one": "{{count}} gecorrigeerd (was verstrekt op {{when}})",
+      "reversed_other": "{{count}} gecorrigeerd (was verstrekt op {{when}})"
+    },
+    "droppedHint": "Het team besloot bij een wijziging dat deze beloning vervalt.",
+    "move": {
+      "title": "Let op:",
+      "text": "de beloning is afgesproken voor {{time}}. Kies of de beloning blijft bij de nieuwe tijd.",
+      "keep": "Beloning behouden",
+      "drop": "Beloning laten vervallen",
+      "usedHint": "Er is al iets verstrekt; corrigeer dat eerst om de beloning te laten vervallen.",
+      "required": "Kies bij de Booking Experience of de beloning blijft of vervalt."
+    },
+    "mark": {
+      "open": "Booking Experience, beloning nog te verstrekken",
+      "issued": "Booking Experience, beloning verstrekt"
+    },
+    "report": {
+      "title": "Booking Experiences",
+      "sub": "Getoond en gekozen zijn indicatief (één keer per bezoek aan de boekingspagina). Geen omzetclaims.",
+      "col": {
+        "name": "Experience",
+        "shown": "Getoond",
+        "selected": "Gekozen",
+        "booked": "Geboekt",
+        "otherTime": "Andere tijd",
+        "issued": "Verstrekt",
+        "cost": "Geschatte kosten",
+        "window": "Venster",
+        "firstRound": "Eerste ronde",
+        "withExperience": "Met experience"
+      },
+      "eveningsTitle": "Per avond",
+      "note": "Kosten zijn een schatting: verstrekte stuks × de kostprijs in de afspraak."
+    }
   }
 }

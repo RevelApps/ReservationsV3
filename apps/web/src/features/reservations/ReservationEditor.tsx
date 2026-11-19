@@ -12,6 +12,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
+import { RewardPanel } from '../experiences/RewardPanel';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
@@ -100,9 +101,14 @@ interface Form {
   reservationTypeId: string;
   /** Block B31: the invoice details, saved with the reservation (FEAT-006 P1, P5). */
   invoice: InvoiceForm;
+  /** Block B32: keep or drop the Booking Experience reward when the date or time changes (FEAT-007 O2). */
+  experienceDecision: 'keep' | 'drop' | null;
 }
 
 const seatKey = (choice: SeatChoice) => `${choice.type}:${choice.id}`;
+/** The first zone of the floor in its order: a new reservation's table field starts there. */
+const defaultZone = (floor: Floor | undefined): string | undefined =>
+  [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder)[0]?.id;
 function seatFromKey(key: string): SeatChoice {
   const [type, id] = key.split(':') as [SeatChoice['type'], string];
   return { type, id } as SeatChoice;
@@ -136,16 +142,17 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
       offerId: r.offerId ?? '',
       reservationTypeId: r.reservationTypeId ?? '',
       invoice: invoiceFormOf(r.invoiceDetails),
+      experienceDecision: null,
     };
   }
-  const zone = [...(floor?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder)[0];
+  const zone = defaultZone(floor);
   return {
     businessDate: defaults.date,
     slot: defaults.slot ? optionKey(defaults.slot) : '',
     occurrence: null,
     partySize: 2,
     durationMinutes: null,
-    seat: defaults.seat ? seatKey(defaults.seat) : zone ? `zone:${zone.id}` : '',
+    seat: defaults.seat ? seatKey(defaults.seat) : zone ? `zone:${zone}` : '',
     bookingStatus: 'confirmed',
     source: 'phone',
     name: '',
@@ -158,6 +165,7 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
     offerId: '',
     reservationTypeId: '',
     invoice: invoiceFormOf(null),
+    experienceDecision: null,
   };
 }
 
@@ -226,6 +234,15 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     const slot = optionKey(options[0]);
     setForm((f) => ({ ...f, slot }));
     setBaseline((f) => ({ ...f, slot }));
+  }
+
+  // Register DR-94 (fixed in block B32): the floor can arrive after the user started typing; the
+  // table field, still empty, then takes the default zone — the typed fields stay as they are.
+  const lateZone = isNew && !form.seat ? defaultZone(floor) : undefined;
+  if (lateZone) {
+    const seat = `zone:${lateZone}`;
+    setForm((f) => ({ ...f, seat }));
+    setBaseline((f) => ({ ...f, seat }));
   }
 
   const seats = useMemo(() => seatIndex(floor), [floor]);
@@ -322,6 +339,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     };
   };
 
+  // Block B32: moving a reservation with a live reward asks staff to keep or drop it (FEAT-007 O2).
+  const movesExperience = reservation?.experience?.status === 'active' && form.slot !== baseline.slot;
+
   const buildPatch = (r: Reservation, extra: Partial<UpdateReservationRequest['patch']>) => {
     const patch: UpdateReservationRequest['patch'] = {};
     if (form.slot !== baseline.slot || form.occurrence) {
@@ -345,6 +365,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     // The whole set is replaced; all fields empty removes the invoice details (FEAT-006 P1).
     if (JSON.stringify(form.invoice) !== JSON.stringify(baseline.invoice))
       patch.invoiceDetails = invoiceDetailsOf(form.invoice);
+    if (movesExperience && form.experienceDecision) patch.experienceDecision = form.experienceDecision;
     return { version: r.version, patch: { ...patch, ...extra } };
   };
 
@@ -392,6 +413,11 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const submit = () => {
     if (missingName) {
       setProblem({ messages: [t('res.editor.nameRequired')], ambiguous: [], overridable: [] });
+      body.current?.scrollTo?.({ top: 0 });
+      return;
+    }
+    if (movesExperience && !form.experienceDecision) {
+      setProblem({ messages: [t('bx.move.required')], ambiguous: [], overridable: [] });
       body.current?.scrollTo?.({ top: 0 });
       return;
     }
@@ -1094,6 +1120,15 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           </>
         ) : r ? (
           <ReadOnly r={r} seatLabel={seatLabel} zone={zoneName(r.zoneId)} type={currentType?.name} locale={locale} />
+        ) : null}
+        {/* Block B32: the Booking Experience reward — Floor Staff record it too (DR-95 b). */}
+        {tab === 'general' && r?.experience ? (
+          <RewardPanel
+            r={r}
+            moving={movesExperience}
+            decision={form.experienceDecision}
+            onDecision={(decision) => set('experienceDecision', decision)}
+          />
         ) : null}
         {/* Block B30: screenshots and documents (FEAT-005; reservation.read to view). */}
         {tab === 'general' && r && can('reservation.read') ? <AttachmentSection reservationId={r.id} /> : null}

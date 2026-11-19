@@ -609,6 +609,49 @@ like every tenant table. Recording only: no invoice, tax rate or numbering
 (register DR-11). The paperclip's facts are derived in the reservation read
 (`hasInvoiceDetails`, `attachmentCount`), not stored.
 
+### Booking Experiences (block B32; EXP-001; FEAT-007 v1.1 § 6.2; ADR 0008; registers DR-19, DR-20, DR-95)
+Migration `20261204090000_booking_experiences` (expand only). Row-level
+security like every tenant table; every row carries `organisation_id` and
+`location_id`.
+- `booking_experience` — a location's campaign: `name` (≤ 60, the team's),
+  `internal_description`, `guest_title`, `guest_text` (with `{alternative}`,
+  `{chosen}`, `{reward}`), `status` (`active`, `paused`; new ones start
+  paused), `mode` (`manual`, `smart`), `weekdays` (empty = every day),
+  `valid_from`, `valid_until`, `window_start`, `window_end`, `excluded_dates`,
+  `service_name` (null = every service), `min_party`, `max_party`,
+  `fixed_times` (≤ 8, inside the window), `shift_earlier_min`,
+  `shift_later_min` (30 and/or 60), `daily_cap` (1–200), `total_cap` (null =
+  none), `duration_min` (null = the stay rules), `min_lead_min`, `reward_kind`,
+  `reward_label`, `reward_basis` (`per_person`, `per_reservation`),
+  `reward_quantity` (1–10), `reward_unit_cost` (an estimate for the report),
+  `guest_conditions`, `version`, `created_by`, `created_at`, `updated_by`,
+  `updated_at`. Checks repeat the contract's rules. Usage is never stored: it
+  is counted from the agreements (ADR 0008).
+- `reservation_experience` — the frozen agreement, 1:0..1 per reservation
+  (primary key `reservation_id`; removed with the reservation), written in the
+  reservation's transaction: `experience_id` (restricts deleting the
+  experience), `experience_name`, `guest_title`, `booked_date`, `booked_time`,
+  `original_time` (the guest's own choice), the reward fields as agreed,
+  `guest_conditions`, `committed_at`, `status` (`active`, `dropped`),
+  `dropped_at`, `dropped_by`. A live agreement (status `active` on a confirmed
+  or requested reservation) holds a cap place; a dropped one does not.
+- `benefit_redemption` — one row per use of a reward: `reservation_id`,
+  `benefit_ref` (`experience`), `quantity`, `source` (`back_office`; FEAT-008
+  adds the POS), `applied_by_user_id`, `applied_at`, `status` (`applied`,
+  `reversed`), `reversed_by_user_id`, `reversed_at`, `reversal_reason`. Never
+  deleted; only the reversal columns can be updated. Used = the sum of the
+  applied quantities; the reward's total is derived (`rewardTotal`: per person
+  × the current party, never below what was used; decision B16).
+- `booking_experience_event` — the booking page's `shown` and `selected`
+  signals (P13; DR-19): `experience_id`, `session_id` (random, per widget
+  session), `stat_date`, `chosen_time`, `alternative_time`, `party_size`,
+  `kind`, `created_at`; the primary key makes a repeat in the same session a
+  no-op. No personal data. It replaces FEAT-007's
+  `booking_experience_daily_stat`: the report counts these rows (DR-95).
+- `location_widget_settings.booking_experiences_enabled` — the master switch
+  (P18; DR-95 d), default true; `public_request.kind` gains
+  `experience_event`.
+
 ### TagDefinition (block B22a; SET-006; register DR-73 interpretation 1)
 `id`, `organisation_id`, `location_id`, `kind` (`reservation`, `guest`),
 `name` (unique per location and kind, case-insensitive), `colour`,
@@ -880,7 +923,7 @@ PosEvent: `id`, `connection_id`, `external_event_id` (unique per connection),
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
 key (FEAT-005 P1, T12; built in block B30, above) · ReservationInvoiceDetails and the details saved
 on the guest (FEAT-006 P1, P4; built in block B31, above; register DR-93) · BookingExperience, ExperienceAgreement and
-Redemption (FEAT-007 v1.1 § 6). Their fields live in the feature documents under
+Redemption (FEAT-007 v1.1 § 6; built in block B32, above). Their fields live in the feature documents under
 `../features/`; this file does not repeat them.
 
 ## Retention (decision B9)

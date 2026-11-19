@@ -1,0 +1,244 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { error, fakeApi, ok } from '../../test/harness';
+import {
+  booked,
+  day,
+  hold,
+  manageView,
+  month,
+  publicLocation,
+  renderPublic,
+  SLUG,
+  slot,
+  TODAY,
+} from '../../test/public-kit';
+
+// Block B32 — the Booking Experience card on the booking page (FEAT-007 P3,
+// P4, P5, P13; acceptance 2, 4, 6, 7, 19) against a fake API shaped like the
+// contract. With the feature off, or without an offer, the flow is the
+// block B37 flow unchanged.
+
+const BOOK = `/public/book/${SLUG}`;
+const OFFERS = `GET ${BOOK}/experiences`;
+const EVENTS = `POST ${BOOK}/experience-events`;
+const HOLDS = `POST ${BOOK}/holds`;
+const RESERVE = `POST ${BOOK}/reservations`;
+const EXPERIENCE_ID = '0192f0a0-0000-7000-8000-0000000000c1';
+
+const offer = (time = '17:30', extra: Record<string, unknown> = {}) => ({
+  experienceId: EXPERIENCE_ID,
+  alternativeTime: time,
+  occurrence: null,
+  durationMinutes: 90,
+  title: 'Kom iets eerder',
+  text: 'Kies {alternative} in plaats van {chosen} en krijg {reward}.',
+  reward: { label: 'een gratis welkomstdrankje', basis: 'per_person', quantity: 1 },
+  conditions: 'Bij aankomst vóór 18:00.',
+  ...extra,
+});
+
+const agreed = {
+  title: 'Kom iets eerder',
+  rewardLabel: 'een gratis welkomstdrankje',
+  rewardBasis: 'per_person',
+  rewardQuantity: 1,
+  total: 2,
+  conditions: 'Bij aankomst vóór 18:00.',
+  originalTime: '19:00',
+  active: true,
+};
+
+function api(overrides: Record<string, Parameters<typeof fakeApi>[0][string]> = {}) {
+  return fakeApi({
+    [`GET ${BOOK}`]: () => ok(publicLocation({ bookingExperiences: true })),
+    [`GET ${BOOK}/availability/month`]: () => ok(month(2)),
+    [`GET ${BOOK}/availability`]: () => ok(day(TODAY, 2, [slot('17:30'), slot('19:00')])),
+    [OFFERS]: () => ok({ chosenTime: '19:00', offers: [offer()] }),
+    [EVENTS]: () => ({ status: 202, body: undefined }),
+    [HOLDS]: (body) => ({
+      status: 201,
+      body: {
+        ...hold((body as { time: string }).time, 2),
+        durationMinutes: (body as { experienceId?: string }).experienceId ? 90 : 120,
+      },
+    }),
+    [RESERVE]: (body) => {
+      const b = booked((body as { time: string }).time, 2);
+      return {
+        status: 201,
+        body: (body as { experience?: unknown }).experience
+          ? { reservation: { ...b.reservation, experience: agreed } }
+          : b,
+      };
+    },
+    ...overrides,
+  });
+}
+
+async function chooseSeven() {
+  const next = await screen.findByRole('button', { name: 'Kies een tijd' });
+  await waitFor(() => expect(next).toBeEnabled());
+  fireEvent.click(next);
+  fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+}
+
+function fillGuest() {
+  fireEvent.change(screen.getByLabelText('Naam'), { target: { value: 'Sanne de Vries' } });
+  fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@example.nl' } });
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
+
+describe('the Booking Experience card', () => {
+  it('appears below the times with the guest’s own time pre-selected, a labelled group (P4; acceptance 2, 19)', async () => {
+    const calls = api();
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    expect(within(card).getByText('Booking Experience')).toBeVisible();
+    expect(
+      within(card).getByText('Kies 17:30 in plaats van 19:00 en krijg een gratis welkomstdrankje per persoon.'),
+    ).toBeVisible();
+    const alternative = within(card).getByRole('button', {
+      name: /17:30 – Inclusief een gratis welkomstdrankje per persoon/,
+    });
+    const regular = within(card).getByRole('button', { name: /19:00 – Gewone reservering/ });
+    expect(alternative).toHaveAttribute('aria-pressed', 'false');
+    expect(regular).toHaveAttribute('aria-pressed', 'true');
+    expect(within(card).getByText('Bij aankomst vóór 18:00.')).toBeVisible();
+    // Nothing is held until the guest continues; the chosen time is marked in the list.
+    expect(calls.count(HOLDS)).toBe(0);
+    expect(screen.getByRole('button', { name: '19:00' })).toHaveAttribute('aria-pressed', 'true');
+    expect(calls.calls.find((c) => c.key === OFFERS)).toBeDefined();
+    // "Shown" once for the offer (P13).
+    await waitFor(() => expect(calls.count(EVENTS)).toBe(1));
+    expect(calls.calls.find((c) => c.key === EVENTS)!.body).toMatchObject({
+      experienceId: EXPERIENCE_ID,
+      chosenTime: '19:00',
+      alternativeTime: '17:30',
+      partySize: 2,
+      kind: 'shown',
+    });
+  });
+
+  it('taking the offer holds the alternative with its duration and books it with the guest’s own time (acceptance 4, 6)', async () => {
+    const calls = api();
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    expect(within(card).getByRole('button', { name: /17:30 – Inclusief/ })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() =>
+      expect(calls.calls.some((c) => c.key === EVENTS && (c.body as { kind: string }).kind === 'selected')).toBe(true),
+    );
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+
+    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    expect(calls.calls.find((c) => c.key === HOLDS)!.body).toEqual({
+      date: TODAY,
+      time: '17:30',
+      occurrence: null,
+      partySize: 2,
+      experienceId: EXPERIENCE_ID,
+    });
+    expect(screen.getByText('Inclusief een gratis welkomstdrankje per persoon.')).toBeVisible();
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({
+      time: '17:30',
+      experience: { id: EXPERIENCE_ID, originalTime: '19:00' },
+    });
+    // The confirmation: "Booking Experience — 2× gratis welkomstdrankje" and the conditions (P4).
+    expect(screen.getByText('2× gratis welkomstdrankje')).toBeVisible();
+    expect(screen.getByText('Voorwaarden: Bij aankomst vóór 18:00.')).toBeVisible();
+  });
+
+  it('keeping the own time books as always, without an experience', async () => {
+    const calls = api();
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    fireEvent.click(
+      within(await screen.findByRole('group', { name: 'Kom iets eerder' })).getByRole('button', { name: 'Verder' }),
+    );
+    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    expect(calls.calls.find((c) => c.key === HOLDS)!.body).toEqual({
+      date: TODAY,
+      time: '19:00',
+      occurrence: null,
+      partySize: 2,
+    });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' });
+    expect(Object.keys(calls.calls.find((c) => c.key === RESERVE)!.body as object)).not.toContain('experience');
+    expect(screen.queryByText(/gratis welkomstdrankje/)).toBeNull();
+  });
+
+  it('a refused offer returns the guest to their own time with the details kept, and says so (P5; acceptance 7)', async () => {
+    let attempts = 0;
+    const calls = api({
+      [RESERVE]: (body) => {
+        attempts += 1;
+        if ((body as { experience?: unknown }).experience) {
+          return error(409, 'EXPERIENCE_UNAVAILABLE', [{ field: 'experience', code: 'cap_reached' }]);
+        }
+        return { status: 201, body: booked('19:00', 2) };
+      },
+    });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
+    fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
+    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    fillGuest();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Het aanbod om 17:30 is net niet meer beschikbaar. Je eigen tijd 19:00 is weer gekozen; je gegevens staan er nog.',
+    );
+    await waitFor(() => expect(calls.count(HOLDS)).toBe(2));
+    expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.body).toEqual({
+      date: TODAY,
+      time: '19:00',
+      occurrence: null,
+      partySize: 2,
+    });
+    expect(screen.getByLabelText('Naam')).toHaveValue('Sanne de Vries');
+    expect(screen.queryByText('Inclusief een gratis welkomstdrankje per persoon.')).toBeNull();
+    // Booking the alternative silently without the reward is never done: the guest confirms again.
+    expect(attempts).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).toMatchObject({ time: '19:00' });
+  });
+
+  it('without an offer the guest goes straight on, as before', async () => {
+    const calls = api({ [OFFERS]: () => ok({ chosenTime: '19:00', offers: [] }) });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    expect(calls.count(HOLDS)).toBe(1);
+    expect(screen.queryByRole('group', { name: 'Kom iets eerder' })).toBeNull();
+  });
+
+  it('with the feature off the page never asks for offers (P18; regression)', async () => {
+    const calls = api({ [`GET ${BOOK}`]: () => ok(publicLocation({ bookingExperiences: false })) });
+    renderPublic(`/book/${SLUG}`);
+    await chooseSeven();
+    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    expect(calls.count(OFFERS)).toBe(0);
+    expect(calls.count(EVENTS)).toBe(0);
+  });
+
+  it('the guest’s manage page shows the agreed reward', async () => {
+    fakeApi({ ['GET /manage/AbCdEfGhIjKlMnOpQrStUv']: () => ok(manageView({}, { experience: agreed })) });
+    renderPublic('/manage/AbCdEfGhIjKlMnOpQrStUv');
+    expect(await screen.findByText('2× gratis welkomstdrankje')).toBeVisible();
+    expect(screen.getByText('Booking Experience')).toBeVisible();
+  });
+});

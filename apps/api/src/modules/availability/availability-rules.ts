@@ -129,6 +129,37 @@ export function daySlots(
   return slots;
 }
 
+/**
+ * The bookable readings of one arrival time (block B32; FEAT-007 P3.5): the
+ * very check `daySlots` makes for that time, with an optional fixed stay — a
+ * Booking Experience's table duration (P8). A time off the channel's slot grid
+ * has none. The world must be the one around the date (`worldAround`).
+ */
+export function slotsAt(
+  input: AvailabilityInput,
+  date: string,
+  time: string,
+  options: { durationMinutes?: number } = {},
+): AvailabilitySlot[] {
+  const route = partyRoute(input);
+  if (route === 'too-large' || isOutside(input, date)) return [];
+  const { world } = input;
+  if (!arrivalTimes(date, world.services, world.exceptions, input.channel, input.slotMinutes).includes(time)) return [];
+  const slots: AvailabilitySlot[] = [];
+  for (const reading of readings(date, time, input.timeZone)) {
+    if (input.channel === 'online') {
+      const reasons = bookingWindowReasons(input.settings, input.now, { date, startsAt: reading.at }, input.timeZone);
+      if (reasons.length > 0) continue;
+    }
+    const slot =
+      route === 'request'
+        ? requestSlot(input, date, time, reading)
+        : tableSlot(input, date, time, reading, options.durationMinutes);
+    if (slot) slots.push(slot);
+  }
+  return slots;
+}
+
 /** The day status (prototype `gDagStatus`): outside, closed, full or bookable. */
 export function dayStatus(input: AvailabilityInput, date: string): DayStatus {
   if (isOutside(input, date)) return 'outside';
@@ -171,8 +202,16 @@ function candidateAt(input: AvailabilityInput, date: string, time: string, at: D
  * their minimum when that is what fits (prototype `stayFit`), with at least
  * one valid seat the system would propose (not an excluded table; DR-58).
  */
-function tableSlot(input: AvailabilityInput, date: string, time: string, reading: Reading): AvailabilitySlot | null {
-  const rule = stayRule(input.stay, input.partySize, date, time);
+function tableSlot(
+  input: AvailabilityInput,
+  date: string,
+  time: string,
+  reading: Reading,
+  fixedMinutes?: number,
+): AvailabilitySlot | null {
+  const rule = fixedMinutes
+    ? { minMinutes: fixedMinutes, maxMinutes: fixedMinutes }
+    : stayRule(input.stay, input.partySize, date, time);
   for (let minutes = rule.maxMinutes; minutes >= rule.minMinutes; minutes -= input.slotMinutes) {
     const set = feasibleSet(input.world, candidateAt(input, date, time, reading.at, minutes));
     // The service limit and arrival pacing do not depend on the stay: no shorter stay helps.
