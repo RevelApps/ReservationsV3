@@ -33,6 +33,7 @@
     "test:tenant-isolation": "node scripts/run-suite.mjs tenant-isolation",
     "test:migration": "node scripts/run-suite.mjs migration",
     "test:e2e": "node scripts/run-suite.mjs e2e",
+    "test:e2e:browsers": "node scripts/e2e-browsers.mjs",
     "test:performance": "node scripts/run-suite.mjs performance",
     "test:all": "node scripts/run-suite.mjs all",
     "db:up": "dbmate --env DATABASE_MIGRATION_URL --migrations-dir db/migrations --no-dump-schema --wait up",

@@ -134,7 +134,8 @@ test.describe('the "to be assigned" work list (Dutch)', () => {
       label: (await seat.locator('option', { hasText: 'Beste match' }).textContent())!.trim(),
     });
     await editor.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-    await expect(page.getByText(/opgeslagen/)).toBeVisible();
+    // The toast, not the editor's "Alle wijzigingen opgeslagen" status (both can show at once).
+    await expect(page.locator('.toast', { hasText: 'Wijzigingen opgeslagen.' })).toBeVisible();
 
     await editor.getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Tafel vastzetten' }).click();

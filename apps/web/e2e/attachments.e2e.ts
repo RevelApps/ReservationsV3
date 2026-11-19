@@ -66,13 +66,21 @@ async function book(page: Page, name: string, time: string): Promise<string> {
 
 const openEditor = (page: Page, id: string) => page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
 
-/** Ctrl/Cmd+V of a screenshot, as the browser delivers it. */
+/**
+ * Ctrl/Cmd+V of a screenshot, as the browser delivers it. Firefox replaces the
+ * clipboard data of a paste event made by a script with an empty one (a
+ * protection; Chromium and WebKit keep it), so the data is also set on the
+ * event itself (block B26). The app's handler, upload and scan run as with a
+ * real paste; the browser's own clipboard is on the device checklist.
+ */
 async function pasteScreenshot(page: Page) {
   await page.evaluate((png) => {
     const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
     const data = new DataTransfer();
     data.items.add(new File([bytes], 'image.png', { type: 'image/png' }));
-    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: data });
+    document.body.dispatchEvent(event);
   }, PNG);
 }
 

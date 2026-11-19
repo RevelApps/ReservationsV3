@@ -60,7 +60,15 @@ function previewSecurityHeaders(): Plugin {
 export default defineConfig({
   plugins: [react(), publicEntry(), previewSecurityHeaders()],
   server: { port: 5173, strictPort: true, proxy: apiProxy },
-  preview: { port: 4173, strictPort: true, proxy: apiProxy },
+  preview: {
+    port: 4173,
+    strictPort: true,
+    proxy: apiProxy,
+    // End-to-end tests on WebKit run the preview over HTTPS (block B26; playwright.config.ts).
+    ...(process.env.E2E_TLS_CERT && process.env.E2E_TLS_KEY
+      ? { https: { cert: readFileSync(process.env.E2E_TLS_CERT), key: readFileSync(process.env.E2E_TLS_KEY) } }
+      : {}),
+  },
   build: {
     rollupOptions: {
       input: {
