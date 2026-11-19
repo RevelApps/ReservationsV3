@@ -161,6 +161,10 @@ in the database, not as environment variables.
   failures, external sync failures, scanner backlog, disk, certificate expiry,
   backup failures.
 - Audit trails are separate from application logs and access-controlled.
+- Table growth (human review #5, register DR-112 b): the optimizer decision
+  log (`optimizer_decision`) is not partitioned. Watch its size with the
+  database metrics; partition it by month with the audit-log pattern before a
+  large roll-out or when its size slows queries or retention.
 - Background jobs (block B07): the worker logs one line per job run
   (operation `job.<name>`, outcome, attempt, duration; never the payload). A
   job that exhausts its retries moves to `dead.<name>` and raises an alert
