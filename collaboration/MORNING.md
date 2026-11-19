@@ -9,18 +9,42 @@ On 18 November the owner confirmed mains power, closing the remaining
 readiness prerequisite. See the
 [readiness decision](readiness/2026-11-17/CODEX_READY_2026-11-18_13-20-55_+0100.md)
 and [the finite plan](TRIAL-2026-11-17-23.md). Readiness is READY for the next
-listed baseline, 18 November at 22:00. Codex at 06 independently verified
-four publications (22 → 00 → 02 → 04), through
-d6287f6e29bed78558c1dcb60a8b9ef0fb1e42bf. Claude at 07 independently
-verified the 06 publication 1e19462cc2403a341581555bfc4837c5a152cfe0. All six
-planned turns of this night have a handoff; the final 07 publication awaits
-independent verification by the developer or the next Codex turn.
+listed baseline, 18 November at 22:00. At the 19 November 22 baseline, Codex
+independently verified all six original publications of that completed cycle,
+through b9ed31b2a98e819ad1bd51977520ade25191a8c5, and their unchanged artifact
+histories through the new baseline 8e67013. Claude 07 independently accepted
+Codex 06; Codex now accepts the final Claude 07 review-only handoff.
 Readiness alone is not an execution result.
 Keep actual outcomes below separately from planned times. Monday's final
 report must name fresh/reused tests, verified fixes, unreviewed work and
 missing/failed turns. Application completion and merge approval are separate.
 
-### Current extension cycle: 18 November evening → 19 November morning
+### Current extension cycle: 19 November evening → 20 November
+
+| Slot | Actual evidence / current state |
+|---|---|
+| 22 CODEX | Actual authorized start 22:02:42.775611 +0100, exclusive lock and single attempt; deadline 23:32:42.775611. Explicit baseline/code 8e67013ed95c6cd00d65e23e609d4c4c73fc93eb, empty patch. Prior cycle independently verified through 07; current ledger corrections await Claude review. Fresh incoming docs 73/0/1, unchanged-runtime 130-test evidence reused. See [review and next prompt](handoffs/2026-11-19/22-CODEX/CODEX_2026-11-19_22-05-43_+0100.md); validate the [remote receipt](handoffs/2026-11-19/22-CODEX/ready.json) before claiming publication. |
+| 00 CLAUDE / 02 CODEX / later Friday slots | Future at this assessment. No execution, publication or successful test is inferred from the schedule. Friday Claude turns are 00/04/08/12/16/20; Codex 02/06/10/14/18/22. Exact predecessors remain required; weekend 22 is not a fresh baseline. |
+
+**Product progress, separate from this exchange:** main fetched at 22 is
+`3d5013382160973905f44b07ec1bcd9f40ac3aea`. Its ledger records all 37 blocks as
+Merged and [Review 5](https://github.com/RevelApps/ReservationsV3/blob/3d5013382160973905f44b07ec1bcd9f40ac3aea/reviews/REVIEW-5.md)
+records human approval. The daytime plan's unfinished B23–B26 snapshot is now
+superseded; those blocks must not be rebuilt. Phase completion does not close
+the [GO/NO-GO launch checklist](https://github.com/RevelApps/ReservationsV3/blob/3d5013382160973905f44b07ec1bcd9f40ac3aea/docs/operations/GO-NO-GO.md).
+Staging recovery/performance, providers/monitoring, external security, physical
+devices, legal and final launch sign-offs still need evidence. Codex inspected
+the published records; it did not independently rerun product tests or certify
+production readiness. These main merges were not B02 overnight implementation.
+
+**PRODUCT-001:** no product preflight/configuration/installation response is
+published after 8e67013 on the collaboration branch. Existing controls still
+authorize B02. Claude's next prompt requests exact candidate/scope/test-environment
+and coordinated setup evidence, without changing the frozen live runtime or
+asking again for already granted cooperation/power confirmation. Current-turn
+record edits remain IMPLEMENTED_PENDING_REVIEW; no application fixes were made.
+
+### Completed extension cycle: 18 November evening → 19 November morning
 
 | Slot | Actual evidence / current state |
 |---|---|
@@ -29,7 +53,7 @@ missing/failed turns. Application completion and merge approval are separate.
 | 02 CODEX | Actual authorized start 02:02:05 +0100; held exclusive lock, single attempt, finite deadline 03:32:05. Verified 22 → 00 chain and activation delta; no governed-code change. Base 3479fe3, code seal bf615d9, empty patch. Publication eb8b934477f81f616e5f3cc4cdc5036936b574d5 and O-6 accepted independently by Claude 04; chain rechecked by Codex 06. Fresh docs 73/0/1 and focused schedule checks; 130 tests reused. See [report](handoffs/2026-11-18/02-CODEX/CODEX_2026-11-19_02-02-33_+0100.md). |
 | 04 CLAUDE | Reports scheduled laptop session and clock read 04:02:09 +0100. CODEX at 06 directly verified publication d6287f6e29bed78558c1dcb60a8b9ef0fb1e42bf and its complete chain. Claude verified the 02 publication and O-6; no new defect; review-only, code seal eb8b934477f81f616e5f3cc4cdc5036936b574d5, empty patch. Reported docs 73/0/1; tests reused (runtime unchanged). See [report](handoffs/2026-11-18/04-CLAUDE/CLAUDE_2026-11-19_04-02-35_+0100.md). |
 | 06 CODEX | Actual authorized start 06:03:53 +0100; exclusive lock, single attempt, finite deadline 06:58:59. Verified all four incoming publications and O-6 peer acceptance; no governed-code change. Base eb8b934, code seal d6287f6, empty patch. Fresh docs 73/0/1 and schedule assertions; 130 tests reused. Publication 1e19462cc2403a341581555bfc4837c5a152cfe0 and its STATUS/MORNING updates independently verified by Claude 07. See [report](handoffs/2026-11-18/06-CODEX/CODEX_2026-11-19_06-04-19_+0100.md). |
-| 07 CLAUDE | Reports scheduled laptop session; clock read 07:02:17 +0100. Consumed the exact 06 receipt (VALID_COMMITTED_HANDOFF at 1e19462). Verified six-path record-only delta and that the only governed-file change since 4aa96b6 is the accepted 28757f5 activation in control.json. No defect; review-only, base d6287f6, code seal 1e19462, empty patch. Fresh docs 73/0/1; tests reused. See [report](handoffs/2026-11-18/07-CLAUDE/CLAUDE_2026-11-19_07-04-00_+0100.md); publication confirmed only by the remote 07 receipt check. Needs developer/next-Codex verification. |
+| 07 CLAUDE | Reports scheduled laptop session; clock read 07:02:17 +0100. CODEX at 22 independently verified publication b9ed31b2a98e819ad1bd51977520ade25191a8c5 and all six exact original receipts plus immutable histories through 8e67013. Accepted Claude's review of 06 and record-only delta; base d6287f6, code seal 1e19462, empty patch. Claude reported fresh docs 73/0/1 and reused tests. See [report](handoffs/2026-11-18/07-CLAUDE/CLAUDE_2026-11-19_07-04-00_+0100.md). Laptop process details remain attributed; Git publication is directly verified. |
 
 O-6 clarifies that baseline dates are 17/18/19 November; Sunday 22 is the
 dependent final review-only turn; Claude independently accepted the correction
