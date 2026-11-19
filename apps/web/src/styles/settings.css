@@ -518,6 +518,10 @@ button.phic {
 }
 
 /* Block B33: Google Reservations (FEAT-009 P12). */
+/* Stacked cards take their own height (an editor card fills its column by default). */
+.gpage .edcard {
+  height: auto;
+}
 .gurl {
   display: flex;
   flex-wrap: wrap;
@@ -550,10 +554,11 @@ button.phic {
 .gfail {
   color: var(--critical);
 }
-.gok svg,
-.gfail svg {
+.gpage svg {
   width: 16px;
   height: 16px;
+  flex: none;
+  vertical-align: -3px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;

@@ -55,7 +55,7 @@ export function GooglePanel({ readOnly }: { readOnly: boolean }) {
   if (query.error || !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const g = query.data;
   return (
-    <div className="setstack">
+    <div className="setstack gpage">
       <div className="screenhead">
         <div>
           <h1>{t('settings.google.title')}</h1>
