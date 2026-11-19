@@ -87,6 +87,11 @@ export interface RequestOptions<T> {
   idempotencyKey?: string;
   /** Extra request headers, for example the captcha answer of a public booking (block B37). */
   headers?: Record<string, string>;
+  /**
+   * 409 codes this caller explains itself, beyond ANSWERED_CONFLICTS: no
+   * generic "someone changed this" message (block B26, DR-111 e).
+   */
+  answers?: readonly string[];
 }
 
 /** 409 answers the screen explains itself (blocks B27a, B27b): not "someone changed this", no refresh. */
@@ -135,7 +140,8 @@ export async function apiRequest<T = void>(method: Method, path: string, options
     // Only UNAUTHENTICATED means the session is gone; a wrong password at step-up
     // is also a 401 (INVALID_CREDENTIALS) but the session is still alive.
     if (error.status === 401 && error.code === 'UNAUTHENTICATED' && !options.anonymous) events.onSessionEnded?.();
-    if (error.status === 409 && method !== 'GET' && !ANSWERED_CONFLICTS.has(error.code)) events.onConflict?.(error);
+    const answered = ANSWERED_CONFLICTS.has(error.code) || (options.answers?.includes(error.code) ?? false);
+    if (error.status === 409 && method !== 'GET' && !answered) events.onConflict?.(error);
     throw error;
   }
   if (response.status === 204 || !options.schema) return undefined as T;

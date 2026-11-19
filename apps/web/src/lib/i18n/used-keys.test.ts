@@ -68,14 +68,10 @@ const DYNAMIC = [
   ),
   ...['OFFER', 'PHASE', 'TAG', 'ZONE', 'TABLE', 'COMBINATION'].map((k) => `settings.inUse.${k}_IN_USE`),
   ...['leadMinutes', 'horizonDays', 'onlineMaxParty', 'cancelHours'].map((k) => `settings.avail.${k}.title`),
-  ...[
-    'widgetAskPhone',
-    'widgetAskOccasion',
-    'widgetAskNote',
-    'widgetAskMarketing',
-    'widgetFullerTimesHint',
-    'widgetShowOffers',
-  ].flatMap((k) => [`settings.widget.${k}.title`, `settings.widget.${k}.hint`]),
+  ...['widgetAskPhone', 'widgetAskOccasion', 'widgetAskNote', 'widgetAskMarketing', 'widgetShowOffers'].flatMap((k) => [
+    `settings.widget.${k}.title`,
+    `settings.widget.${k}.hint`,
+  ]),
   ...['classic', 'warm', 'modern', 'fresh'].map((k) => `settings.widget.styles.${k}`),
   'settings.widget.headingsOptions.serif',
   'settings.widget.headingsOptions.sans',

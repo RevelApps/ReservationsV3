@@ -39,7 +39,6 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
       | 'widgetAskOccasion'
       | 'widgetAskNote'
       | 'widgetAskMarketing'
-      | 'widgetFullerTimesHint'
       | 'widgetShowOffers'
       | 'widgetAskReservationType',
     first = false,
@@ -162,7 +161,7 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
             {ask('widgetAskOccasion')}
             {ask('widgetAskNote')}
             {ask('widgetAskMarketing')}
-            {ask('widgetFullerTimesHint')}
+            {/* widgetFullerTimesHint: hidden until the booking page shows the hint (block B26, DR-111 b). */}
             {ask('widgetShowOffers')}
             {ask('widgetAskReservationType')}
             {bad.has('widgetAskReservationType') ? (

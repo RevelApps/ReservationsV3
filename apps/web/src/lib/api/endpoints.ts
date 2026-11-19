@@ -165,7 +165,7 @@ const query = (params: Record<string, string | undefined>) => {
   return text ? `?${text}` : '';
 };
 /** A change with the Idempotency-Key of its submit (see useSubmitKey). */
-type Keyed = { idempotencyKey?: string };
+type Keyed = { idempotencyKey?: string; answers?: readonly string[] };
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
 export const api = {

@@ -193,6 +193,9 @@ export function ReservationsPage() {
     update({ r: 'new' });
   };
 
+  // A drag the capacity refuses says why (describeProblem) and the list refreshes
+  // (onSettled); it is not "someone else changed this" (block B26, DR-111 e).
+  const dragAnswers = { answers: ['CAPACITY_CHANGED'] } as const;
   const matrixActions: MatrixActions = {
     open,
     create: (at, tableId, zoneId) => {
@@ -204,21 +207,27 @@ export function ReservationsPage() {
       const clock = wallClock(at, location.timezone);
       command.mutate({
         run: () =>
-          api.updateReservation(scope, r.id, {
-            version: r.version,
-            patch: {
-              date: clock.date,
-              time: clock.time,
-              ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
-              ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
+          api.updateReservation(
+            scope,
+            r.id,
+            {
+              version: r.version,
+              patch: {
+                date: clock.date,
+                time: clock.time,
+                ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
+                ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
+              },
             },
-          }),
+            dragAnswers,
+          ),
         done: 'res.editor.saved',
       });
     },
     resize: (r, minutes) =>
       command.mutate({
-        run: () => api.updateReservation(scope, r.id, { version: r.version, patch: { durationMinutes: minutes } }),
+        run: () =>
+          api.updateReservation(scope, r.id, { version: r.version, patch: { durationMinutes: minutes } }, dragAnswers),
         done: 'res.editor.saved',
       }),
   };

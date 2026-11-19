@@ -728,7 +728,7 @@
     "inUse": {
       "OFFER_IN_USE": "This offer has been booked. Archive it instead of deleting it.",
       "PHASE_IN_USE": "This phase is on a reservation. Switch it off instead of deleting it.",
-      "TAG_IN_USE": "This attribute is in use. Switch it off instead of deleting it.",
+      "TAG_IN_USE": "This attribute is in use and cannot be deleted. You can rename it.",
       "ZONE_IN_USE": "This zone still has tables or reservations. Archive it instead of deleting it.",
       "TABLE_IN_USE": "This table is in use. Archive it instead of deleting it.",
       "COMBINATION_IN_USE": "This combination is in use.",
@@ -939,10 +939,6 @@
         "title": "Offer the newsletter",
         "hint": "The guest chooses; off by default."
       },
-      "widgetFullerTimesHint": {
-        "title": "Show busy times",
-        "hint": "Shows which times are nearly full."
-      },
       "widgetShowOffers": {
         "title": "Show offers",
         "hint": "Guests choose an offer when booking."
@@ -1062,20 +1058,19 @@
       }
     },
     "tags": {
-      "count": "{{active}} of {{total}} active",
+      "total_one": "{{count}} attribute",
+      "total_other": "{{count}} attributes",
       "used": "Used",
-      "on": "On",
       "edit": "Change attribute",
       "new": "New attribute",
       "unnamed": "New attribute",
       "name": "Name",
-      "description": "Description",
-      "colour": "Colour",
-      "inUse": "Active",
-      "inUseHint": "Off: no longer selectable; existing data keeps it.",
       "renameWarn_one": "The new name is applied in {{count}} place.",
       "renameWarn_other": "The new name is applied in {{count}} places.",
-      "renameNote": "Renaming an attribute changes it everywhere at this location."
+      "renameNote": "Renaming an attribute changes it everywhere at this location.",
+      "on": "On",
+      "colour": "Colour",
+      "inUse": "Active"
     },
     "gtags": {
       "title": "Guest attributes",

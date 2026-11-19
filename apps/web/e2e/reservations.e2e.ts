@@ -207,8 +207,9 @@ test.describe('the reservation workflow (Dutch)', () => {
     await page.mouse.move(from.x + 14, from.y + from.height / 2 + 4);
     await page.mouse.move(from.x + 10, lane.y + lane.height / 2, { steps: 5 });
     await page.mouse.up();
-    // The refusal names the reason; nothing is reported saved.
+    // The refusal names the reason, and only that: not "someone else changed this" (DR-111 e); nothing is reported saved.
     await expect(page.locator('.toast', { hasText: 'Deze tafel is op dit tijdstip al bezet.' })).toBeVisible();
+    await expect(page.locator('.toast', { hasText: 'Iemand anders heeft dit intussen gewijzigd' })).toHaveCount(0);
     await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
     await expect(k1).toContainText('E2E Sleep');
     await expect(k2).not.toContainText('E2E Sleep');
