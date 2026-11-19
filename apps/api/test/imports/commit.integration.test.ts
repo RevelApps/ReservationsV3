@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { ErrorEnvelope, ImportJob, ImportReport } from '@guestit/contracts';
+import { ErrorEnvelope, ImportJob, ImportReport, LocationReport } from '@guestit/contracts';
 import { createDatabase, type Database, memoryObjectStore } from '@guestit/backend';
 import { Client } from 'pg';
 import type request from 'supertest';
@@ -320,6 +320,24 @@ describe('the commit (block B25)', () => {
 });
 
 describe('the rollback (block B25; ADR 0006)', () => {
+  it('rolled-back reservations count in no report and no prediction; imported history does', async () => {
+    const { r, job } = await prepared();
+    const summary = async () => {
+      const res = await r.admin.send('get', r.path('/reports/summary?from=2026-03-01&to=2026-10-31'));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return LocationReport.parse(res.body).figures;
+    };
+    const done = await committed(r, job);
+    // The imported history is real history: it is reported.
+    expect((await summary()).booked).toBe(done.commit!.reservations.created);
+    expect((await sendRollback(r, done, 'Wrong file')).status).toBe(202);
+    expect(await commits.runRollback(r.scope, job.id)).toBe('rolled_back');
+    // What the rollback cancelled never happened: no booking and no cancellation in the report.
+    const after = await summary();
+    expect(after.booked).toBe(0);
+    expect(after.cancellations.count).toBe(0);
+  });
+
   it('acceptance 2: reverts exactly its own changes; what a person changed is skipped and reported', async () => {
     const { r, guests, job } = await prepared({ dietary: true });
     const done = await committed(r, job);
