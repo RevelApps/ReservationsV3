@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, Switch, TextInput } from './controls';
@@ -162,20 +163,23 @@ export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
             </table>
           )}
         </div>
-        <div className="edwrap">
-          {selected === null ? (
+        {selected === null ? (
+          <div className="introwrap">
             <TypeIntro asked={asked} />
-          ) : (
-            <TypeEditor
-              key={selected}
-              type={current}
-              readOnly={readOnly}
-              onDone={setSelected}
-              onClose={() => setSelected(null)}
-            />
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
+      {selected !== null ? (
+        <SlideOver label={t('settings.rtypes.title')} onClose={() => setSelected(null)}>
+          <TypeEditor
+            key={selected}
+            type={current}
+            readOnly={readOnly}
+            onDone={() => setSelected(null)}
+            onClose={() => setSelected(null)}
+          />
+        </SlideOver>
+      ) : null}
     </>
   );
 }

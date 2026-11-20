@@ -14,7 +14,7 @@ const env = readEnvironment();
 const UTRECHT = env.locations.utrecht;
 // A day of its own: eight days after the B17 flows' day (B18 +2/+3, B20 +4, B21b +5, B30 +6, busy +7).
 const DATE = new Date(Date.parse(`${env.dates.flow}T12:00:00Z`) + 8 * 86_400_000).toISOString().slice(0, 10);
-const list = () => `/l/${UTRECHT}/reservations?date=${DATE}`;
+const list = () => `/l/${UTRECHT}/reservations?date=${DATE}&view=list`;
 
 async function signedIn(page: Page, person: Person) {
   await signIn(page, person);
@@ -111,7 +111,7 @@ test.describe('invoice details and the paperclip', () => {
     await expect(heading).toHaveAttribute('aria-expanded', 'true');
     await expect(heading).toBeFocused();
     // Only the panel's body scrolled: the panel itself and the list are where they were.
-    expect(await page.locator('.edwrap').evaluate((el) => el.scrollTop)).toBe(0);
+    expect(await page.locator('.slideover').evaluate((el) => el.scrollTop)).toBe(0);
     await expect(page.locator('.edcard .edbar')).toBeInViewport();
     await expect(page.getByLabel('Omschrijving')).toHaveValue('Kerstborrel Haton');
   });

@@ -69,8 +69,12 @@ test.describe('suggestions and why this table', () => {
     const why = page.getByRole('list', { name: 'Waarom deze tafel' });
     await expect(why.getByRole('listitem').first()).toContainText('gekozen');
 
+    // The editor is a slide-over above the screen (DR-113): close it, switch the language, open it again.
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'English' }).first().click();
+    await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
     await expect(page.getByRole('tab', { name: 'Why this table' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Nederlands' }).first().click();
   });
 });

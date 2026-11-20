@@ -145,6 +145,62 @@ button[disabled] {
 .field-invalid input {
   border-color: var(--critical);
 }
+
+/* Phone number with a country code picker (ui/PhoneField): one control,
+   the flag and calling code in front, the native list on top of it. */
+.phonefield {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--input-bg, var(--surface-1));
+}
+.phonefield:focus-within {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 3px var(--signal-soft);
+}
+.field-invalid .phonefield {
+  border-color: var(--critical);
+}
+.phone-cc {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 12px;
+  border-right: 1px solid var(--hairline);
+  font-size: var(--fs-input);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.phone-cc::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-right: 1.5px solid var(--ink-3);
+  border-bottom: 1.5px solid var(--ink-3);
+  transform: translateY(-2px) rotate(45deg);
+}
+.phone-flag {
+  font-size: 18px;
+  line-height: 1;
+}
+.phone-cc select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.field .phonefield input,
+.edsec .field .phonefield input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
 .field-hint {
   font-size: 13px;
   color: var(--ink-2);
@@ -218,6 +274,23 @@ button[disabled] {
 @media (prefers-reduced-motion: reduce) {
   .spinner {
     animation-duration: 2.4s;
+  }
+}
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+}
+/* A fade only: the panel never moves, so its edges are where they end up from the start. */
+@keyframes slidein {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .slideover {
+    animation: none;
   }
 }
 

@@ -23,10 +23,11 @@ test('without a session every staff route goes to sign-in (acceptance 1)', async
   }
 });
 
+// The day view opens as the time matrix (approved UI; DR-113), also on an empty day.
 test('sign-in → empty day view for a manager of one location (acceptance 4)', async ({ page }) => {
   await signIn(page, env.people.manager);
   await expect(page).toHaveURL(new RegExp(`/l/${env.locations.utrecht}/reservations$`));
-  await expect(page.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Wissel van locatie' })).toContainText('Utrecht');
   // The switcher offers only the manager's own location.
   await page.getByRole('button', { name: 'Wissel van locatie' }).click();
@@ -58,7 +59,7 @@ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
   await page.keyboard.press('Tab');
   await page.keyboard.type(env.people.manager.password);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   // The day moves with the keyboard too.
   await page.getByRole('button', { name: 'Volgende dag' }).focus();
   await page.keyboard.press('Enter');
@@ -92,7 +93,7 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   await page.getByLabel('Email address').fill(env.people.manager.email);
   await page.getByLabel('Password', { exact: true }).fill(env.people.manager.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await page.getByRole('link', { name: 'Mijn account' }).click();
   await page.getByLabel('Nieuwe pincode').fill('1234');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale') && r.request().method() === 'PUT');
@@ -106,18 +107,18 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   const fresh = await page.context().browser()!.newContext();
   const other = await fresh.newPage();
   await signIn(other, env.people.manager);
-  await expect(other.getByRole('heading', { name: 'No reservations' })).toBeVisible();
+  await expect(other.getByRole('region', { name: 'Time matrix' })).toBeVisible();
   // Back to Dutch for the other tests.
   const restored = other.waitForResponse((r) => r.url().endsWith('/api/auth/locale') && r.status() === 204);
   await other.getByRole('button', { name: 'Nederlands' }).first().click();
   await restored;
-  await expect(other.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+  await expect(other.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await fresh.close();
 });
 
 test('a 409 shows a message and refreshes the data (acceptance 2)', async ({ page }) => {
   await signIn(page, env.people.manager);
-  await expect(page.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await page.getByRole('link', { name: 'Mijn account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Mijn account' })).toBeVisible();
   // The api has no 409 on this route yet; the browser stands in for a stale version.
@@ -143,7 +144,7 @@ test('a session ended elsewhere sends the user to sign-in with a message', async
   const a = await first.newPage();
   const b = await second.newPage();
   await signIn(a, env.people.manager);
-  await expect(a.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+  await expect(a.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await signIn(b, env.people.manager);
   await b.getByRole('link', { name: 'Mijn account' }).click();
   await b.getByRole('button', { name: 'Alle andere sessies beëindigen' }).click();
@@ -187,7 +188,7 @@ test('PIN switch on a trusted device, with inline step-up and no pop-up dialog (
   await pin.fill(env.people.host.pin);
   await page.getByRole('button', { name: 'Wisselen', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/l/${env.locations.utrecht}/reservations$`));
-  await expect(page.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await page.getByRole('button', { name: 'Gebruikersmenu' }).click();
   await expect(page.getByRole('menu')).toContainText('Hanna Host');
   await expect(page.getByRole('menu')).toContainText('Ingelogd met pincode');

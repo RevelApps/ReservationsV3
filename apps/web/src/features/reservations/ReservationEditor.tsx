@@ -20,6 +20,7 @@ import { ApiError } from '../../lib/api/client';
 import { api } from '../../lib/api/endpoints';
 import { addDays, formatBusinessDate, formatDateTime } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
+import { PhoneField } from '../../ui/PhoneField';
 import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
@@ -1001,17 +1002,12 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                     onChange={(e) => set('name', e.target.value)}
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor={`${id}-phone`}>{t('res.field.phone')}</label>
-                  <input
-                    id={`${id}-phone`}
-                    type="tel"
-                    value={form.phone}
-                    maxLength={32}
-                    autoComplete="off"
-                    onChange={(e) => set('phone', e.target.value)}
-                  />
-                </div>
+                <PhoneField
+                  label={t('res.field.phone')}
+                  value={form.phone}
+                  defaultCountry={location.address.country}
+                  onChange={(v) => set('phone', v)}
+                />
                 <div className="field">
                   <label htmlFor={`${id}-email`}>{t('res.field.email')}</label>
                   <input

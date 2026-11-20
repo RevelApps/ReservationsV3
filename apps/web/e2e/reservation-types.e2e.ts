@@ -144,7 +144,7 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   const page = await browser.newPage();
   await signIn(page, env.people.admin);
   await expect(page).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
-  await page.goto(`/l/${AMERSFOORT}/reservations?date=${amsterdam(50)}`);
+  await page.goto(`/l/${AMERSFOORT}/reservations?date=${amsterdam(50)}&view=list`);
   const row = page.getByRole('row').filter({ hasText: 'Wendy Wijn' });
   await expect(row).toContainText('High Wine');
   await expect(row).toHaveClass(/typed/);

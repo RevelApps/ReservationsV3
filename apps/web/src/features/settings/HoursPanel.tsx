@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, Switch, TextInput, WEEKDAYS } from './controls';
@@ -142,7 +143,24 @@ export function HoursPanel({ readOnly }: { readOnly: boolean }) {
             </tbody>
           </table>
         </div>
-        <div className="edwrap">
+        {selected === null ? (
+          <div className="introwrap">
+            <div className="edcard">
+              <div className="edtitle">
+                <h2>{t('settings.hours.introTitle')}</h2>
+              </div>
+              <div className="pbody">
+                <div className="edsec">
+                  <p className="t-sm ink2">{t('settings.hours.intro')}</p>
+                  <div className="secguide">{t('settings.hours.archiveNote')}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {selected !== null ? (
+        <SlideOver label={t('settings.hours.title')} onClose={() => setSelected(null)}>
           {selected?.kind === 'service' ? (
             <ServiceEditor
               key={selected.id}
@@ -159,21 +177,9 @@ export function HoursPanel({ readOnly }: { readOnly: boolean }) {
               readOnly={readOnly}
               onClose={() => setSelected(null)}
             />
-          ) : (
-            <div className="edcard">
-              <div className="edtitle">
-                <h2>{t('settings.hours.introTitle')}</h2>
-              </div>
-              <div className="pbody">
-                <div className="edsec">
-                  <p className="t-sm ink2">{t('settings.hours.intro')}</p>
-                  <div className="secguide">{t('settings.hours.archiveNote')}</div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+          ) : null}
+        </SlideOver>
+      ) : null}
     </>
   );
 }

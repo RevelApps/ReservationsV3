@@ -114,7 +114,7 @@ test.describe('the "to be assigned" work list (Dutch)', () => {
     await expect(names()).toHaveText(['Toewijs Cor', 'Toewijs Anna']); // still sorted by party size;
 
     // The table is final (chosen by staff) and visible in the day list.
-    await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}`);
+    await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=list`);
     const bas = page.getByRole('table', { name: 'Reserveringen' }).getByRole('row').filter({ hasText: 'Toewijs Bas' });
     await expect(bas).toContainText('K2');
     await expect(bas).not.toContainText('Voorlopig');
@@ -142,6 +142,8 @@ test.describe('the "to be assigned" work list (Dutch)', () => {
     await expect(page.getByText('Tafel vastgezet.')).toBeVisible();
     await expect(seat).toBeDisabled();
     await expect(editor.getByText('Vastgezet', { exact: true })).toBeVisible();
+    // The list behind the slide-over (the day opens as the matrix; DR-113).
+    await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=list&r=${id}`);
     const row = page.getByRole('table', { name: 'Reserveringen' }).getByRole('row').filter({ hasText: 'Slot Daan' });
     await expect(row.getByText('Vastgezet')).toHaveCount(1);
 

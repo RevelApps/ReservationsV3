@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, Switch, TextInput } from './controls';
@@ -162,20 +163,23 @@ export function PhasesPanel({ readOnly }: { readOnly: boolean }) {
             </tbody>
           </table>
         </div>
-        <div className="edwrap">
-          {selected === null ? (
+        {selected === null ? (
+          <div className="introwrap">
             <PhaseIntro />
-          ) : (
-            <PhaseEditor
-              key={selected}
-              phase={current}
-              readOnly={readOnly}
-              onDone={(id) => setSelected(id)}
-              onClose={() => setSelected(null)}
-            />
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
+      {selected !== null ? (
+        <SlideOver label={t('settings.phases.title')} onClose={() => setSelected(null)}>
+          <PhaseEditor
+            key={selected}
+            phase={current}
+            readOnly={readOnly}
+            onDone={() => setSelected(null)}
+            onClose={() => setSelected(null)}
+          />
+        </SlideOver>
+      ) : null}
     </>
   );
 }

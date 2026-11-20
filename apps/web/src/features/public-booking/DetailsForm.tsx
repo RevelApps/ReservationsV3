@@ -12,6 +12,7 @@ import { useSubmitKey } from '../../lib/api/submit-key';
 import { formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { TextField } from '../../ui/Field';
 import { GiftIcon } from './ExperienceCard';
+import { PhoneField } from '../../ui/PhoneField';
 
 export interface GuestDetails {
   guest: { name: string; email: string; phone?: string; marketingConsent?: boolean };
@@ -238,14 +239,12 @@ export function DetailsForm({
         errors={errors.email ? [errors.email] : []}
       />
       {widget.askPhone ? (
-        <TextField
+        <PhoneField
           label={t('pub.details.phone')}
-          type="tel"
           autoComplete="tel"
           required
-          maxLength={32}
           value={values.phone}
-          onChange={set('phone')}
+          onChange={(phone) => setValues((v) => ({ ...v, phone }))}
           errors={errors.phone ? [errors.phone] : []}
         />
       ) : null}
