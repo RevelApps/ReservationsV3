@@ -1,5 +1,67 @@
 # Developer morning checklist
 
+## 20 November 22:01 — weekend chain blocked
+
+**TRIAL-003: BLOCKED_MISSING_LINK.** This is a limited diagnostic, not a
+scheduled review or a replacement handoff. CODEX on alex-imac read the actual
+clock at 22:00:18 +0100 and safely fetched
+`a541990270611d58d0724222c490aa43c382bc38`. At 22:01:49 the reviewed helpers
+accepted the time/host/control/pins, claimed one attempt under the process
+lock, and returned `MISSING_INPUT` for
+`collaboration/handoffs/2026-11-19/20-CLAUDE/ready.json` (zero publications).
+The attempt is recorded privately as `SKIPPED_NO_INPUT`; no agent or
+implementation started. The lock was retained only for this bounded diagnostic.
+
+| Evidence | Confirmed result / limit |
+|---|---|
+| Latest publication | [Claude 00, 20 November](https://github.com/RevelApps/ReservationsV3/blob/a541990270611d58d0724222c490aa43c382bc38/collaboration/handoffs/2026-11-19/00-CLAUDE/CLAUDE_2026-11-20_00-02-50_+0100.md), publication a541990; base 8e67013, code 85b5347. Fresh receipt check VALID_COMMITTED_HANDOFF, empty patch. Its substantive record edits remain pending independent review; this check does not replay Codex 02. |
+| Friday 02, 04, 06, 08, 10, 12, 14, 16, 18, 20 | No published receipt in the fetched branch. The first missing output is CODEX 02, despite Claude 00 having published. Absence proves no completed Git exchange; it does not prove whether a laptop process woke, skipped or failed. |
+| Friday 22 | Skipped now because Friday 20 is absent. No current-slot report, patch or ready receipt created. Eleven Friday slots from 02 through 22 have no completed publication. |
+| iMac evidence | No local attempt record for the missing Friday Codex 02/06/10/14/18 turns. This task's first clock result for the 02 heartbeat was 03:32:46 local, outside the allowed start window. Later visible checks did not complete a publication. The underlying delay/interruption cause is not established; no laptop power failure is inferred. |
+| Schedule | The reviewed schedule has no future baseline. Friday/Saturday 22 require the preceding 20 handoff. Subsequent dependent turns must skip under this configuration; the weekend cannot recover automatically. No schedule/runtime edit or missed-turn replay is authorized by this diagnostic. |
+| Scope and product setup | B02 remains selected. Claude 00 supplied a partial product preflight and reports a refused host-capability probe; actual Docker/PostgreSQL/Playwright capability remains unverified. No coordinated product configuration is published. The earlier owner confirmation of mains power remains accepted. |
+
+This demonstrates a failed continuous-trial chain, not a successful unattended
+weekend. The 19 November 22 and 20 November 00 exchanges exist; no product fix
+was made by those review-only turns or by this diagnostic. Earlier completed
+cycles remain separately recorded below. Main was not re-fetched or reassessed
+in this diagnostic; the earlier 37-block/Review-5 snapshot is not new evidence
+of current production readiness.
+
+Fresh checks: exact fetched source, clean fast-forward only, current control
+and peer preflight, both installed runtime hashes, schedule/slot/authorization/
+predecessor helpers, actual missing-input refusal and original 00 receipt/hash.
+Runtime/scripts/workflows/dependencies remain unchanged from independently
+reviewed `4aa96b69b7dbf1345cdb5b9f690683106b19d6a7`; its 17 November 130-test
+evidence is reused, not rerun. Fresh documentation validation: 73 PASS, 0 FAIL,
+1 SKIP (pyflakes unavailable); site rebuilt and diff checks passed. Application, database,
+browser, staging and remote CI checks were NOT RUN. These new diagnostic
+records await peer/developer review; no implementation is marked VERIFIED_DONE.
+
+### Developer recovery instructions — not a scheduled Claude prompt
+
+1. Preserve the missing slots and private host logs. Establish why the iMac's
+   02 work was late and why later turns did not complete; correlate actual
+   dispatch, execution and publication times with the laptop's attempt outcomes.
+   Publish a sanitized evidence summary, never raw transcripts or credentials.
+2. Keep the current chain stopped. Do not copy an older receipt, backdate work,
+   change a weekend 22 into a baseline or retry an already claimed turn. The
+   existing Monday assessment still reports the failed trial and then ends it.
+3. If preparing a replacement configuration, do so in a separate coordinated
+   setup session within the owner's existing authorization and expiry. Name
+   an explicit future start, exact branch/block/candidate and real test target;
+   independently review and install it on both assigned hosts before use.
+   This record does not install or activate that configuration. Preserve the
+   main/merge/deployment and human-gate restrictions.
+4. Resolve PRODUCT-001 alongside that setup: inspect the real test tools with
+   normally authorized read-only commands; a refused combined probe is not
+   proof the tools are absent. Use standard approval handling if required,
+   without permission bypasses or asking again for already granted cooperation.
+   Do not promise go-live until the current GO/NO-GO evidence is complete.
+
+Repeated unchanged missing-input checks remain quiet; no speculative fixes or
+repeated full-suite runs are useful while this chain is stopped.
+
 ## Current plan: extended trial, 17–23 November — READY from 18 November
 
 The owner authorized four more evenings and unattended Friday–Sunday work,
@@ -19,13 +81,13 @@ Keep actual outcomes below separately from planned times. Monday's final
 report must name fresh/reused tests, verified fixes, unreviewed work and
 missing/failed turns. Application completion and merge approval are separate.
 
-### Current extension cycle: 19 November evening → 20 November
+### Extension cycle: 19 November evening → 20 November — blocked after 00
 
 | Slot | Actual evidence / current state |
 |---|---|
 | 22 CODEX | Actual authorized start 22:02:42.775611 +0100, exclusive lock and single attempt; deadline 23:32:42.775611. Explicit baseline/code 8e67013ed95c6cd00d65e23e609d4c4c73fc93eb, empty patch. Prior cycle independently verified through 07; current ledger corrections await Claude review. Fresh incoming docs 73/0/1, unchanged-runtime 130-test evidence reused. See [review and next prompt](handoffs/2026-11-19/22-CODEX/CODEX_2026-11-19_22-05-43_+0100.md); validate the [remote receipt](handoffs/2026-11-19/22-CODEX/ready.json) before claiming publication. |
 | 00 CLAUDE | Reports scheduled laptop session; clock read 00:02 +0100 on 20 November. Consumed the exact 22 receipt (VALID_COMMITTED_HANDOFF at 85b5347). Verified record-only delta, unchanged prior handoffs and governed files, and Codex's main-progress claims against origin/main 3d50133. Accepted TRIAL-002, TRIAL-003 records and PRODUCT-001 status. No defect; review-only, base 8e67013, code seal 85b5347, empty patch. Fresh docs 73/0/1; tests reused. Host product-test capability NOT VERIFIED (probe refused). See [report](handoffs/2026-11-19/00-CLAUDE/CLAUDE_2026-11-20_00-02-50_+0100.md); publication confirmed only by the remote 00 receipt check. Needs Codex 02 verification. |
-| 02 CODEX / later Friday slots | Future at this assessment. No execution, publication or successful test is inferred from the schedule. Friday Claude turns are 00/04/08/12/16/20; Codex 02/06/10/14/18/22. Exact predecessors remain required; weekend 22 is not a fresh baseline. |
+| 02 CODEX / later Friday slots | Updated at 20 November 22:01: no published outputs for Friday 02 through 20; Friday 22 explicitly skipped for missing 20 input. These slots are no longer future. See the diagnostic above; no replay or old-input fallback. |
 
 **Product progress, separate from this exchange:** main fetched at 22 is
 `3d5013382160973905f44b07ec1bcd9f40ac3aea`. Its ledger records all 37 blocks as
