@@ -148,6 +148,33 @@ Built app, with synthetic guest names, bookings and dates:
 
 ## Independent review
 
+### Navigation spacing follow-up
+
+The owner requested more room around the module labels and a clearer name for
+the planning destination. The rail is now 120px wide on desktop/tablet. Tiles
+have 12px horizontal padding, centered icons and labels with a 7px gap, and
+single-line text at the existing shared font size. The coral indicator remains
+absolutely positioned at the tile's left edge, outside the text layout. Mobile
+retains the horizontally scrollable bottom rail; tiles keep their intrinsic
+label width and padding instead of wrapping or shrinking the type.
+
+The first submenu item is now **Dagplanner / Day planner**; the module remains
+**Reserveringen / Reservations**. The same `/reservations` route opens the
+existing day/service/list/matrix planner. No routes, permissions or actions
+change. The screenshot fixture now includes `report.read`, making the existing
+Reports module visible without changing any real user's permissions.
+
+Fresh checks: 9 existing browser tests passed at 1600/1440/1024/768/390/320px,
+including navigation/focus, day/detail and saves; the build passed. Navigation,
+app and locale unit checks: 27 passed. Earlier unrelated results above are
+reused, not claimed as rerun. Independent review remains pending.
+
+- [Updated desktop day planner](../assets/screenshots/navigation-spacing-2026-11-21/day-1600.png)
+- [Updated desktop reservation detail](../assets/screenshots/navigation-spacing-2026-11-21/detail-1600.png)
+- [Updated 320px navigation](../assets/screenshots/navigation-spacing-2026-11-21/day-320.png)
+
+### Review scope
+
 Review the exact published revision and real API create/edit/status flows,
 permissions and keyboard focus in retained layouts. Check that public booking
 and authentication retain their palette. Keep this pending independent review;

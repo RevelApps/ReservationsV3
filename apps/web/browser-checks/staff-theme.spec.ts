@@ -110,6 +110,7 @@ async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'erro
               'reservation.create',
               'reservation.modify',
               'reservation.service',
+              'report.read',
             ],
           },
         ],

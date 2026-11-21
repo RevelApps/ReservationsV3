@@ -4,6 +4,8 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Navigation spacing follow-up, 2026-11-21:** owner-requested 12px horizontal tile padding, a 7px icon/label gap, a 120px desktop/tablet rail and single-line labels at the existing shared size. The first submenu item is now **Dagplanner / Day planner**; its route is unchanged. Nine existing browser checks and 27 focused unit checks passed; updated screenshots include the permitted Reports module. State: **IMPLEMENTED_PENDING_REVIEW**. [Claude instructions](reviews/CLAUDE-NAVIGATION-SPACING-2026-11-21.txt) and [evidence](docs/implementation/STAFF-THEME-2026-11-21.md).
+
 **Staff palette peer handoff:** [English instructions for Claude](reviews/CLAUDE-STAFF-THEME-2026-11-21.txt), reviewing implementation `d5004158cc1137e2996cbdd6fe5bf8d1e902fa7a` against `153e76f0e969103847847cf94c39df7aa2c2e1c4`; [exact web-source patch](reviews/STAFF-THEME-2026-11-21.patch). Screenshots and the Control token table are in the linked implementation note.
 
 **Staff palette follow-up, 2026-11-21:** the owner requested Guestit Staff colors throughout the internal Reservations workspace. Implemented dark navigation, the `guestit. reservations` header, warm workspace/white panels, distinct selection/focus/loading states and semantic status colors. Public booking and the login palette are excluded. State: **IMPLEMENTED_PENDING_REVIEW** on `feature/B16-cms-navigation` (DR-115; [tokens, provenance and screenshots](docs/implementation/STAFF-THEME-2026-11-21.md)). This feature-branch change does not update the live tunnel or the B02 trial.

@@ -35,7 +35,7 @@ export function useWorkspaceNavigation(toAssign: number): NavigationGroup[] {
       sections: [
         {
           items: [
-            item('reservations', 'shell.nav.reservations'),
+            item('reservations', 'shell.nav.dayPlanner'),
             {
               ...item('assign', 'shell.nav.assign'),
               count: toAssign,
