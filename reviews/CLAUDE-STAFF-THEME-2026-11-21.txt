@@ -1,0 +1,76 @@
+Claude Code — independent review of Guestit Staff colors in Reservations
+
+Repository: https://github.com/RevelApps/ReservationsV3
+Branch: feature/B16-cms-navigation
+Implementation: d5004158cc1137e2996cbdd6fe5bf8d1e902fa7a
+Base: 153e76f0e969103847847cf94c39df7aa2c2e1c4
+State: IMPLEMENTED_PENDING_REVIEW. No production deployment is claimed.
+
+Safely fetch this feature branch on Slobodan's laptop, preserving local work.
+Review the exact base-to-implementation diff before changing anything. This
+is a user-requested visual follow-up, not a B02 scheduled handoff or activation.
+Do not launch another agent, alter trial controls, merge main or deploy merely
+because this review prompt exists. Follow the current owner authorization for
+any subsequent preview update and verify which checkout serves the tunnel.
+
+Read:
+- docs/implementation/STAFF-THEME-2026-11-21.md (scope, exact tokens, provenance,
+  status mapping, test evidence and screenshots)
+- docs/decisions/DECISION-REGISTER.md, DR-115
+- DEVELOPMENT-STATUS.md
+- reviews/STAFF-THEME-2026-11-21.patch (exact apps/web diff only; documentation
+  and screenshots are in the full implementation commit, not this patch)
+
+The patch is for review or transfer onto the stated base, not for applying
+again after checking out the implementation commit. Reverse-apply validation
+passed on the implementation checkout without modifying it.
+
+Changes to inspect:
+1. staff-theme.css is imported by the staff entry and scoped to .cms-shell.
+   Existing variables are bridged to semantic tokens. Public booking does not
+   import it; public/root and authentication colors remain unchanged.
+2. The topbar/main rail is anthracite, with the existing wordmark and coral dot
+   plus the lighter reservations suffix. Check one accessible product name,
+   the location/account menus, search and language controls at narrow widths.
+3. Hover, coral selection and blue keyboard focus must remain distinguishable.
+   Check input, tab, segmented control, selected row and selected matrix focus.
+   Type-color bands must coexist with the selection stripe.
+4. Confirmed is green, arrived/seated blue, requests/waiting amber, no-show/error
+   deep red, and completed visits neutral. Check matrix legends against blocks.
+   Existing statuses, transitions, source and permission rules must not change.
+5. Check enabled/disabled/pending primary actions. Pending reservation/waitlist
+   saves expose aria-busy and retain existing disabled/idempotency protection.
+   Verify rejected updates retain entered data and report the actual API error.
+6. Exercise day/list, service, time matrix, floor, unassigned, waitlist, detail,
+   create and edit. Verify shared account/settings/report controls, plus public
+   booking and login as exclusions. Keep the existing density and scrolling.
+
+Evidence:
+- Original pre-edit npm run verify: non-web checks passed, but web had 26
+  timeouts/wait failures under default parallelism. Do not call that run green.
+- Web suite with two workers: 364 tests passed. Final focused reservation,
+  waitlist, model, keyboard and locale checks: 68 passed.
+- Built-app Chromium presentation suite: 21 passed; after the final matrix
+  legend specificity correction, two relevant browser tests passed again,
+  including the unassigned view and token contrast. Unchanged results reused.
+- Final TypeScript/Vite build, lint/format and docs validation passed; docs:
+  76 passed, zero failed, pyflakes skipped (not installed).
+- Reference samples: navigation #1A1A1A, workspace #F8F6F5, selected module
+  #2A2A2A, panel #FFFFFF. Original logo coral #F0726A. Other token values are
+  documented accessible choices, not claimed official Staff source tokens.
+- Palette text pairs >=4.5:1; focus/selection pairs >=3:1 in browser checks.
+- Screenshots use synthetic fixtures. Real API/PostgreSQL E2E, manual screen
+  readers, physical devices and deployment were NOT RUN; Docker is unavailable.
+  The existing Vite shared-chunk size warning remains.
+
+Use the repository's pinned project Node version and existing checks. The
+presentation suite runs from apps/web with:
+  npx playwright test --config playwright.ui.config.ts
+For stable web-unit execution on this host, from apps/web:
+  npx vitest run --maxWorkers=2
+Do not weaken tests or change business/auth rules to make this visual review pass.
+
+Publish an English review naming the exact implementation SHA, actual checks,
+findings with file/line references, and a verdict. Keep your own corrections
+IMPLEMENTED_PENDING_REVIEW until independently checked. Never infer launch
+readiness or peer approval from the passing synthetic presentation tests.

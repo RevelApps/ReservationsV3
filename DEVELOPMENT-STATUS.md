@@ -4,6 +4,8 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Staff palette peer handoff:** [English instructions for Claude](reviews/CLAUDE-STAFF-THEME-2026-11-21.txt), reviewing implementation `d5004158cc1137e2996cbdd6fe5bf8d1e902fa7a` against `153e76f0e969103847847cf94c39df7aa2c2e1c4`; [exact web-source patch](reviews/STAFF-THEME-2026-11-21.patch). Screenshots and the Control token table are in the linked implementation note.
+
 **Staff palette follow-up, 2026-11-21:** the owner requested Guestit Staff colors throughout the internal Reservations workspace. Implemented dark navigation, the `guestit. reservations` header, warm workspace/white panels, distinct selection/focus/loading states and semantic status colors. Public booking and the login palette are excluded. State: **IMPLEMENTED_PENDING_REVIEW** on `feature/B16-cms-navigation` (DR-115; [tokens, provenance and screenshots](docs/implementation/STAFF-THEME-2026-11-21.md)). This feature-branch change does not update the live tunnel or the B02 trial.
 
 **Brand/account peer handoff:** [English instructions for Claude](reviews/CLAUDE-BRAND-ACCOUNT-2026-11-21.txt), reviewing implementation `0ae88f30ffa79985c8a92546a1093f4d01ab9eda` against `c8232e134c51189203f0e875bc2d56a79fe24b59`.

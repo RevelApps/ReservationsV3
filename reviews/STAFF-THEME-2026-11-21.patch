@@ -1,0 +1,924 @@
+diff --git a/apps/web/browser-checks/staff-theme.spec.ts b/apps/web/browser-checks/staff-theme.spec.ts
+new file mode 100644
+index 0000000..f66c483
+--- /dev/null
++++ b/apps/web/browser-checks/staff-theme.spec.ts
+@@ -0,0 +1,314 @@
++import { expect, test, type Page } from '@playwright/test';
++import { ATTACHMENT_LIMITS, ReservationResult } from '@guestit/contracts';
++import {
++  DATE,
++  floor,
++  operationalDay,
++  reservation,
++  waitlistEntry,
++  K2,
++  S1,
++  ZONE_SERRE,
++} from '../src/test/reservation-fixtures';
++
++// Built React app + contract-shaped synthetic responses, not a backend/integration claim.
++const ORG = '0192f0a0-0000-7000-8000-0000000000a1';
++const LOC = '0192f0a0-0000-7000-8000-0000000000b1';
++const BASE = `/l/${LOC}`;
++const API = `/orgs/${ORG}/locations/${LOC}`;
++const DAY = `${BASE}/reservations?date=${DATE}`;
++const named = (name: string) => ({ name, phone: '+31612345678', email: 'demo@example.invalid' });
++
++async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'error' = 'ready') {
++  let rows =
++    state === 'empty'
++      ? []
++      : [
++          reservation(1, {
++            time: '18:00',
++            partySize: 4,
++            guest: named('Familie Jansen'),
++            occasion: 'Verjaardag',
++            note: 'Graag een rustige tafel.',
++          }),
++          reservation(2, { time: '18:30', seatId: K2, guest: named('Noor de Vries'), visitStatus: 'arrived' }),
++          reservation(3, {
++            time: '19:00',
++            seatId: S1,
++            zoneId: ZONE_SERRE,
++            guest: named('Sam Vermeer'),
++            visitStatus: 'seated',
++          }),
++          reservation(4, { time: '19:15', seatId: null, guest: named('Alex Peters'), bookingStatus: 'request' }),
++          reservation(5, { time: '19:30', guest: named('Robin Bakker'), bookingStatus: 'no_show' }),
++          reservation(6, { time: '20:00', guest: named('Jamie Vos'), bookingStatus: 'cancelled' }),
++          reservation(8, { time: '17:00', guest: named('Kim Smit'), visitStatus: 'done' }),
++        ];
++  let releaseRead = () => {};
++  const readGate = new Promise<void>((resolve) => {
++    releaseRead = resolve;
++  });
++  let releaseWrite = () => {};
++  let writeGate: Promise<void> | undefined;
++  let rejectWrite = false;
++  const writes: { method: string; body: Record<string, unknown> }[] = [];
++  const errors: string[] = [];
++  const unexpected: string[] = [];
++  page.on('pageerror', (e) => errors.push(e.message));
++  const location = {
++    id: LOC,
++    organisationId: ORG,
++    name: 'Brasserie Demo Haven',
++    slug: 'demo-haven',
++    publicSlug: 'demo-haven',
++    timezone: 'Europe/Amsterdam',
++    address: { line: null, postalCode: null, town: 'Utrecht', country: 'NL' },
++    phone: null,
++    email: null,
++    vatNumber: null,
++    cocNumber: null,
++    externallyOwned: false,
++    version: 1,
++    createdAt: '2026-09-20T10:00:00Z',
++    updatedAt: '2026-09-20T10:00:00Z',
++    archivedAt: null,
++  };
++  await page.route('**/api/**', async (route) => {
++    const req = route.request();
++    const url = new URL(req.url());
++    const path = url.pathname.replace(/^\/api/, '');
++    let body: unknown;
++    if (path === '/client-config') body = { errorMonitoring: { enabled: false } };
++    else if (path === '/me')
++      body = {
++        user: {
++          id: '0192f0a0-0000-7000-8000-0000000000d1',
++          email: 'mila@example.invalid',
++          name: 'Mila Manager',
++          locale: 'nl',
++        },
++        session: {
++          id: '0192f0a0-0000-7000-8000-0000000000c1',
++          authMethod: 'password',
++          activeOrganisationId: null,
++          activeLocationId: null,
++          trustedDeviceId: null,
++          stepUpUntil: null,
++          idleExpiresAt: '2099-01-01T00:00:00Z',
++          absoluteExpiresAt: '2099-01-02T00:00:00Z',
++        },
++        memberships: [
++          {
++            membershipId: '0192f0a0-0000-7000-8000-0000000000e1',
++            scope: 'location',
++            organisationId: ORG,
++            locationId: LOC,
++            role: { key: 'location_manager', name: 'Location manager' },
++            permissions: [
++              'location.read',
++              'reservation.read',
++              'reservation.create',
++              'reservation.modify',
++              'reservation.service',
++            ],
++          },
++        ],
++      };
++    else if (path === `/orgs/${ORG}/locations`) body = { items: [location] };
++    else if (path === API) body = location;
++    else if (path.endsWith('/operational-day')) body = operationalDay();
++    else if (path.endsWith('/floor')) body = floor();
++    else if (path === `${API}/reservations` && req.method() === 'GET') {
++      if (state === 'loading') await readGate;
++      if (state === 'error') {
++        await route.fulfill({
++          status: 503,
++          json: { error: { type: 'server', code: 'UNAVAILABLE', message: 'Unavailable' } },
++        });
++        return;
++      }
++      body = { items: url.searchParams.has('unassigned') ? rows.filter((r) => !r.seatId) : rows };
++    } else if (path.includes('/reservations') && ['POST', 'PATCH'].includes(req.method())) {
++      const payload = req.postDataJSON();
++      writes.push({ method: req.method(), body: payload });
++      if (writeGate) await writeGate;
++      if (rejectWrite) {
++        await route.fulfill({
++          status: 409,
++          json: { error: { type: 'conflict', code: 'STALE_VERSION', message: 'Changed' } },
++        });
++        return;
++      }
++      const changed =
++        req.method() === 'PATCH'
++          ? { ...rows[0]!, ...payload.patch, version: rows[0]!.version + 1 }
++          : reservation(7, { guest: { email: null, phone: null, ...payload.guest }, time: payload.time });
++      rows = req.method() === 'PATCH' ? [changed, ...rows.slice(1)] : [...rows, changed];
++      body = ReservationResult.parse({ reservation: changed, overridden: [] });
++    } else if (path.endsWith('/waitlist'))
++      body = { items: [waitlistEntry(41, { name: 'Tessa Meijer', priority: 'high' })] };
++    else if (path.endsWith('/attachments')) body = { items: [], limits: ATTACHMENT_LIMITS, locationBytes: 0 };
++    else if (/\/(phases|offers|tags|reservation-types)$/.test(path)) body = { items: [] };
++    else {
++      unexpected.push(`${req.method()} ${path}`);
++      await route.fulfill({ status: 404, json: { error: { type: 'not_found', code: 'NOT_FOUND', message: path } } });
++      return;
++    }
++    await route.fulfill({ json: body });
++  });
++  return {
++    writes,
++    releaseRead,
++    holdWrite() {
++      writeGate = new Promise<void>((resolve) => {
++        releaseWrite = resolve;
++      });
++    },
++    releaseWrite() {
++      releaseWrite();
++    },
++    rejectWrite() {
++      rejectWrite = true;
++    },
++    check() {
++      expect(errors).toEqual([]);
++      expect(unexpected).toEqual([]);
++    },
++  };
++}
++
++async function noOverflow(page: Page) {
++  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
++}
++
++for (const width of [1600, 1024, 768, 390, 320]) {
++  test(`Staff theme ${width}: day, selection, detail, focus and usable primary action`, async ({ page }, info) => {
++    await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
++    const api = await scenario(page);
++    await page.goto(DAY);
++    await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
++    await page.evaluate(() => document.fonts.ready);
++    await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
++    const brand = page.getByRole('img', { name: 'Guestit Reservations', exact: true });
++    await expect(brand).toBeInViewport();
++    await noOverflow(page);
++    await page.screenshot({ path: info.outputPath(`day-${width}.png`), fullPage: true });
++    const guest = page.getByRole('button', { name: 'Familie Jansen', exact: true });
++    await guest.focus();
++    await expect(guest).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
++    await page.keyboard.press('Enter');
++    await expect(page.locator('.edcard h2')).toHaveText('Familie Jansen');
++    const save = page.getByRole('button', { name: 'Wijzigingen opslaan', exact: true });
++    await expect(save).toBeDisabled();
++    await expect(save).toHaveCSS('background-color', 'rgb(232, 228, 225)');
++    await noOverflow(page);
++    await page.screenshot({ path: info.outputPath(`detail-${width}.png`), fullPage: true });
++    await page.getByLabel('Gelegenheid', { exact: true }).fill('Jubileum');
++    await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-style', 'solid');
++    await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
++    await expect(save).toBeEnabled();
++    await expect(save).toHaveCSS('background-color', 'rgb(36, 34, 34)');
++    api.holdWrite();
++    await save.click();
++    await expect(save).toHaveAttribute('aria-busy', 'true');
++    await expect(save).toHaveCSS('background-color', 'rgb(231, 237, 246)');
++    api.releaseWrite();
++    await expect(page.getByText('Wijzigingen opgeslagen.', { exact: true })).toBeVisible();
++    expect(api.writes).toEqual([{ method: 'PATCH', body: { version: 1, patch: { occasion: 'Jubileum' } } }]);
++    api.check();
++  });
++}
++
++test('other views, new reservation and rejected save retain their controls', async ({ page }, info) => {
++  const api = await scenario(page);
++  await page.goto(`${DAY}&view=matrix`);
++  await expect(page.locator('.mx-blk').first()).toBeVisible();
++  await expect(page.locator('.mx-blk.done')).toHaveCSS('background-color', 'rgb(240, 238, 236)');
++  await expect(page.locator('.mx-legend .lg.bev')).toHaveCSS('background-color', 'rgb(237, 247, 240)');
++  await expect(page.locator('.mx-legend .lg.arr')).toHaveCSS('background-color', 'rgb(237, 244, 251)');
++  await page.locator('.mx-blk').first().focus();
++  await page.keyboard.press('Enter');
++  await expect(page.locator('.mx-blk.sel')).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
++  await page.screenshot({ path: info.outputPath('matrix.png'), fullPage: true });
++  await page.goto(`${DAY}&mode=service`);
++  await expect(page.getByRole('button', { name: 'Diner · 17:00–22:00' })).toBeVisible();
++  await page.screenshot({ path: info.outputPath('service.png'), fullPage: true });
++  await page.goto(`${BASE}/floor?date=${DATE}`);
++  await expect(page.locator('.ftile').first()).toBeVisible();
++  await page.screenshot({ path: info.outputPath('floor.png'), fullPage: true });
++  await page.goto(`${BASE}/assign`);
++  await expect(page.getByRole('button', { name: 'Alex Peters', exact: true })).toBeVisible();
++  await page.screenshot({ path: info.outputPath('unassigned.png'), fullPage: true });
++  await page.goto(`${BASE}/waitlist?date=${DATE}`);
++  await expect(page.getByRole('button', { name: 'Tessa Meijer' })).toBeVisible();
++  await expect(page.getByText('Wachtend', { exact: true })).toHaveCSS('color', 'rgb(121, 82, 21)');
++  await page.screenshot({ path: info.outputPath('waitlist.png'), fullPage: true });
++  await page.goto(`${DAY}&r=new`);
++  await expect(page.locator('.edcard h2')).toBeVisible();
++  await page.getByLabel(/^Naam/).fill('Nieuwe gast');
++  await page.getByRole('button', { name: 'Opslaan als reservering' }).click();
++  await expect(page.getByText('Reservering opgeslagen.', { exact: true })).toBeVisible();
++  expect(api.writes[0]?.method).toBe('POST');
++  expect(api.writes[0]?.body).toMatchObject({ guest: { name: 'Nieuwe gast' } });
++  await page.goto(`${DAY}&r=${reservation(1).id}`);
++  await page.getByLabel('Gelegenheid', { exact: true }).fill('Behoud dit');
++  api.rejectWrite();
++  await page.getByRole('button', { name: 'Wijzigingen opslaan', exact: true }).click();
++  await expect(page.locator('.edcard [role="alert"]')).toBeVisible();
++  await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveValue('Behoud dit');
++  await page.screenshot({ path: info.outputPath('save-error.png'), fullPage: true });
++  api.check();
++});
++
++for (const state of ['empty', 'loading', 'error'] as const) {
++  test(`${state}: distinct state, readable message and no overflow`, async ({ page }, info) => {
++    await page.setViewportSize({ width: 390, height: 844 });
++    const api = await scenario(page, state);
++    await page.goto(DAY);
++    if (state === 'loading')
++      await expect(page.getByRole('status').filter({ has: page.locator('.spinner') })).toBeVisible();
++    else if (state === 'error') await expect(page.locator('main .state[role="alert"]')).toBeVisible();
++    else await expect(page.locator('.card.state')).toBeVisible();
++    await noOverflow(page);
++    await page.screenshot({ path: info.outputPath(`${state}.png`), fullPage: true });
++    api.releaseRead();
++    api.check();
++  });
++}
++
++test('semantic text/mark pairs maintain contrast on light and dark surfaces', async ({ page }) => {
++  const api = await scenario(page);
++  await page.goto(DAY);
++  await expect(page.locator('.cms-shell')).toBeVisible();
++  const pairs = await page.locator('.cms-shell').evaluate((el) => {
++    const css = getComputedStyle(el);
++    const lum = (token: string) => {
++      const raw = css.getPropertyValue(`--${token}`).trim().slice(1);
++      const hex = raw.length === 3 ? [...raw].map((c) => c + c).join('') : raw;
++      const rgb = [0, 2, 4]
++        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
++        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
++      return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
++    };
++    const pairs = [
++      ['navigation-text', 'navigation-bg', 4.5],
++      ['navigation-muted', 'navigation-selected', 4.5],
++      ['text-primary', 'selection-bg', 4.5],
++      ['text-secondary', 'workspace-bg', 4.5],
++      ['action-text', 'action-bg', 4.5],
++      ['disabled-text', 'disabled-bg', 4.5],
++      ['loading-text', 'loading-bg', 4.5],
++      ['selection-marker', 'selection-bg', 3],
++      ['focus-ring', 'panel-bg', 3],
++      ['focus-on-dark', 'navigation-bg', 3],
++      ...['positive', 'info', 'warning', 'danger', 'neutral'].map((s) => [`status-${s}-text`, `status-${s}-bg`, 4.5]),
++    ] as [string, string, number][];
++    return pairs.map(([fg, bg, minimum]) => {
++      const a = lum(fg),
++        b = lum(bg);
++      return { fg, bg, minimum, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
++    });
++  });
++  for (const pair of pairs) expect(pair.ratio, `${pair.fg} / ${pair.bg}`).toBeGreaterThanOrEqual(pair.minimum);
++  api.check();
++});
+diff --git a/apps/web/src/app/StaffLayout.tsx b/apps/web/src/app/StaffLayout.tsx
+index ddbe9e1..089ee0c 100644
+--- a/apps/web/src/app/StaffLayout.tsx
++++ b/apps/web/src/app/StaffLayout.tsx
+@@ -106,7 +106,7 @@ export function StaffLayout() {
+       </a>
+       <header className="topbar cms-topbar">
+         <Link className="cms-brand" to={`${base}/reservations`} aria-label={t('app.productName')} onClick={pageChosen}>
+-          <Wordmark />
++          <Wordmark product="reservations" />
+         </Link>
+         <NavigationSearch key={location.id} groups={groups} onNavigate={pageChosen} />
+         <div className="cms-utilities">
+diff --git a/apps/web/src/features/reservations/ReservationEditor.tsx b/apps/web/src/features/reservations/ReservationEditor.tsx
+index 8701368..24b1b6a 100644
+--- a/apps/web/src/features/reservations/ReservationEditor.tsx
++++ b/apps/web/src/features/reservations/ReservationEditor.tsx
+@@ -606,7 +606,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
+             <div className="op-chips">
+               <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+               {live && r.visitStatus !== 'expected' ? (
+-                <span className="pill sig">{t(`res.visit.${r.visitStatus}`)}</span>
++                <span className="pill sig" data-visit={r.visitStatus}>
++                  {t(`res.visit.${r.visitStatus}`)}
++                </span>
+               ) : null}
+               {r.assignment?.locked ? (
+                 <span className="pill neu" title={t('assignment.lockedHint')}>
+@@ -1158,7 +1160,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
+             <button type="button" className="btn-quiet" onClick={onClose}>
+               {t('common.cancel')}
+             </button>
+-            <button type="button" className="btn-primary" disabled={busy} onClick={submit}>
++            <button type="button" className="btn-primary" disabled={busy} aria-busy={busy} onClick={submit}>
+               {t('res.editor.create')}
+             </button>
+           </>
+@@ -1175,7 +1177,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
+             >
+               {t('res.editor.discard')}
+             </button>
+-            <button type="button" className="btn-primary" disabled={!dirty || busy} onClick={submit}>
++            <button type="button" className="btn-primary" disabled={!dirty || busy} aria-busy={busy} onClick={submit}>
+               {t('res.editor.save')}
+             </button>
+           </>
+diff --git a/apps/web/src/features/reservations/ReservationList.tsx b/apps/web/src/features/reservations/ReservationList.tsx
+index c4b69e4..0746954 100644
+--- a/apps/web/src/features/reservations/ReservationList.tsx
++++ b/apps/web/src/features/reservations/ReservationList.tsx
+@@ -190,7 +190,9 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
+         {live && r.visitStatus !== 'expected' ? (
+           <>
+             {' '}
+-            <span className="pill sig">{t(`res.visit.${r.visitStatus}`)}</span>
++            <span className="pill sig" data-visit={r.visitStatus}>
++              {t(`res.visit.${r.visitStatus}`)}
++            </span>
+           </>
+         ) : null}
+       </td>
+diff --git a/apps/web/src/features/reservations/TimeMatrix.tsx b/apps/web/src/features/reservations/TimeMatrix.tsx
+index 1c2472a..58764d2 100644
+--- a/apps/web/src/features/reservations/TimeMatrix.tsx
++++ b/apps/web/src/features/reservations/TimeMatrix.tsx
+@@ -237,6 +237,7 @@ export function TimeMatrix(props: Props) {
+       `${name} · ${t('res.guests', { count: r.partySize })}`,
+       type?.name,
+       `${r.time} (${r.durationMinutes} min) · ${seat?.label ?? t('res.noTable')}`,
++      `${t(`res.booking.${r.bookingStatus}`)} · ${t(`res.visit.${r.visitStatus}`)}`,
+       r.occasion,
+       r.note,
+       r.tags.join(', ') || null,
+@@ -255,6 +256,7 @@ export function TimeMatrix(props: Props) {
+           width: Math.max(26, (dragging && drag?.mode === 'resize' ? (drag.minutes / SLOT_MINUTES) * COL : w) - 2),
+         }}
+         title={title}
++        aria-description={`${t(`res.booking.${r.bookingStatus}`)} · ${t(`res.visit.${r.visitStatus}`)}`}
+         aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${type ? `, ${type.name}` : ''}${hasAdditionalInfo(infoFacts(r)) ? `, ${infoLabel(t, i18n.resolvedLanguage ?? 'nl', infoFacts(r))}` : ''}${r.hasExperience ? `, ${t(r.experienceIssued ? 'bx.mark.issued' : 'bx.mark.open')}` : ''}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
+         onClick={() => {
+           if (swallowClick.current) {
+@@ -428,6 +430,9 @@ export function TimeMatrix(props: Props) {
+         <span>
+           <i className="lg arr" /> {t('res.visit.seated')}
+         </span>
++        <span>
++          <i className="lg done" /> {t('res.visit.done')}
++        </span>
+         <span>
+           <i className="lg aanv" /> {t('res.booking.request')}
+         </span>
+diff --git a/apps/web/src/features/reservations/labels.ts b/apps/web/src/features/reservations/labels.ts
+index 73b95f1..8914ba6 100644
+--- a/apps/web/src/features/reservations/labels.ts
++++ b/apps/web/src/features/reservations/labels.ts
+@@ -15,6 +15,7 @@ export const BOOKING_PILL: Record<BookingStatus, string> = {
+ export function blockClass(r: Reservation): string {
+   if (r.bookingStatus === 'cancelled') return 'gean';
+   if (r.bookingStatus === 'no_show') return 'no';
++  if (r.visitStatus === 'done') return 'done';
+   if (r.visitStatus === 'seated' || r.visitStatus === 'arrived') return 'arr';
+   if (r.bookingStatus === 'request') return 'aanv';
+   if (r.source === 'walkin') return 'walk';
+diff --git a/apps/web/src/features/waitlist/WaitlistPage.tsx b/apps/web/src/features/waitlist/WaitlistPage.tsx
+index 77d7078..0de25e5 100644
+--- a/apps/web/src/features/waitlist/WaitlistPage.tsx
++++ b/apps/web/src/features/waitlist/WaitlistPage.tsx
+@@ -141,6 +141,12 @@ export function WaitlistPage() {
+                           >
+                             {e.name}
+                           </button>
++                          {e.status === 'waiting' ? (
++                            <>
++                              {' '}
++                              <span className="pill cau">{t('wait.waiting')}</span>
++                            </>
++                          ) : null}
+                           {e.priority === 'high' ? (
+                             <>
+                               {' '}
+@@ -150,7 +156,7 @@ export function WaitlistPage() {
+                           {e.status === 'offered' ? (
+                             <>
+                               {' '}
+-                              <span className={`pill ${e.offer?.expired ? 'neg' : 'sig'}`}>
++                              <span className={`pill ${e.offer?.expired ? 'neg' : 'info'}`}>
+                                 {e.offer?.expired ? t('wait.offerExpired') : t('wait.offered')}
+                               </span>
+                             </>
+@@ -612,6 +618,7 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
+             type="button"
+             className="btn-primary"
+             disabled={busy || (!isNew && !dirty)}
++            aria-busy={busy}
+             onClick={() => {
+               if (!form.name.trim()) {
+                 setMessages([t('res.editor.nameRequired')]);
+diff --git a/apps/web/src/features/waitlist/waitlist.test.tsx b/apps/web/src/features/waitlist/waitlist.test.tsx
+index ee9e215..e7ee04e 100644
+--- a/apps/web/src/features/waitlist/waitlist.test.tsx
++++ b/apps/web/src/features/waitlist/waitlist.test.tsx
+@@ -51,7 +51,9 @@ describe('the waitlist', () => {
+     renderApp(page());
+     const table = await screen.findByRole('table', { name: 'Wachtlijst' });
+     const rows = within(table).getAllByRole('row').slice(1);
+-    expect(rows[0]).toHaveTextContent('1Voorrang Voorrang');
++    expect(within(rows[0]!).getByRole('button', { name: 'Voorrang' })).toBeInTheDocument();
++    expect(within(rows[0]!).getByText('Wachtend')).toBeInTheDocument();
++    expect(within(rows[0]!).getByText('Voorrang', { selector: '.pill' })).toBeInTheDocument();
+     expect(rows[1]).toHaveTextContent('Aanbod verlopen');
+   });
+ 
+diff --git a/apps/web/src/lib/i18n/locales/en.json b/apps/web/src/lib/i18n/locales/en.json
+index 40ef201..e97d1ac 100644
+--- a/apps/web/src/lib/i18n/locales/en.json
++++ b/apps/web/src/lib/i18n/locales/en.json
+@@ -617,6 +617,7 @@
+       "high": "Priority"
+     },
+     "offered": "Offered",
++    "waiting": "Waiting",
+     "offerExpired": "Offer expired",
+     "meta": "Position {{position}} · {{party}} · waiting since {{since}}",
+     "panel": {
+diff --git a/apps/web/src/lib/i18n/locales/nl.json b/apps/web/src/lib/i18n/locales/nl.json
+index ea58287..8602c23 100644
+--- a/apps/web/src/lib/i18n/locales/nl.json
++++ b/apps/web/src/lib/i18n/locales/nl.json
+@@ -617,6 +617,7 @@
+       "high": "Voorrang"
+     },
+     "offered": "Aangeboden",
++    "waiting": "Wachtend",
+     "offerExpired": "Aanbod verlopen",
+     "meta": "Plaats {{position}} · {{party}} · wacht sinds {{since}}",
+     "panel": {
+diff --git a/apps/web/src/staff/main.tsx b/apps/web/src/staff/main.tsx
+index 848cc93..8b91e7e 100644
+--- a/apps/web/src/staff/main.tsx
++++ b/apps/web/src/staff/main.tsx
+@@ -17,6 +17,7 @@ import '../styles/reports.css';
+ import '../styles/attachments.css';
+ import '../styles/admin.css';
+ import '../styles/cms.css';
++import '../styles/staff-theme.css';
+ 
+ // Staff entry point (decision DR-30): workspace, HQ and Guestit Admin.
+ // Errors go to the console and, when the server switches it on, to error monitoring (block B26, DR-107 c).
+diff --git a/apps/web/src/styles/staff-theme.css b/apps/web/src/styles/staff-theme.css
+new file mode 100644
+index 0000000..d01efdf
+--- /dev/null
++++ b/apps/web/src/styles/staff-theme.css
+@@ -0,0 +1,398 @@
++/* Guestit Staff reference, applied only to the authenticated Reservations shell.
++   See docs/implementation/STAFF-THEME-2026-11-21.md for provenance and contrast.
++   Keep the shared root tokens: public booking and sign-in do not inherit this theme. */
++.cms-shell {
++  --navigation-bg: #1a1a1a;
++  --navigation-hover: #333333;
++  --navigation-selected: #2a2a2a;
++  --navigation-text: #f5f5f5;
++  --navigation-muted: #c4c4c4;
++  --navigation-border: #444444;
++  --brand-coral: #f0726a;
++  --workspace-bg: #f8f6f5;
++  --panel-bg: #ffffff;
++  --text-primary: #242222;
++  --text-secondary: #625d59;
++  --border-subtle: #dedad7;
++  --border-control: #898581;
++  --hover-bg: #f0edeb;
++  --selection-bg: #fff0ed;
++  --selection-marker: #b5453e;
++  --focus-ring: #2563eb;
++  --focus-on-dark: #93c5fd;
++  --action-bg: #242222;
++  --action-hover: #3b3836;
++  --action-text: #ffffff;
++  --disabled-bg: #e8e4e1;
++  --disabled-text: #655f5b;
++  --loading-bg: #e7edf6;
++  --loading-text: #245a85;
++  --status-positive-bg: #edf7f0;
++  --status-positive-text: #256747;
++  --status-info-bg: #edf4fb;
++  --status-info-text: #245a85;
++  --status-warning-bg: #fff4db;
++  --status-warning-text: #795215;
++  --status-danger-bg: #fceceb;
++  --status-danger-text: #9c2f2f;
++  --status-neutral-bg: #f0eeec;
++  --status-neutral-text: #625d59;
++
++  /* Bridge the existing shared components to the semantic theme. */
++  --surface-0: var(--workspace-bg);
++  --surface-1: var(--panel-bg);
++  --input-bg: var(--panel-bg);
++  --ink: var(--text-primary);
++  --ink-2: var(--text-secondary);
++  --ink-3: var(--text-secondary);
++  --hairline: var(--border-subtle);
++  --divider: var(--border-subtle);
++  --hover: var(--hover-bg);
++  --selected: var(--selection-bg);
++  --signal: var(--action-bg);
++  --signal-press: var(--action-hover);
++  --signal-ink: var(--text-primary);
++  --signal-soft: var(--hover-bg);
++  --signal-tint: var(--hover-bg);
++  --signal-tint-ink: var(--text-primary);
++  --color-brand-primary: var(--action-bg);
++  --color-brand-primary-hover: var(--action-hover);
++  --color-brand-primary-light: var(--border-control);
++  --color-brand-tint: var(--hover-bg);
++  --color-bg: var(--workspace-bg);
++  --color-surface: var(--panel-bg);
++  --color-text-primary: var(--text-primary);
++  --color-text-secondary: var(--text-secondary);
++  --color-text-disabled: var(--disabled-text);
++  --color-border: var(--border-subtle);
++  --color-success: var(--status-positive-text);
++  --color-info: var(--status-info-text);
++  --color-warning: var(--status-warning-text);
++  --color-error: var(--status-danger-text);
++  --positive: var(--status-positive-text);
++  --positive-soft: var(--status-positive-bg);
++  --caution: var(--status-warning-text);
++  --caution-ink: var(--status-warning-text);
++  --caution-soft: var(--status-warning-bg);
++  --critical: var(--status-danger-text);
++  --critical-ink: var(--status-danger-text);
++  --critical-soft: var(--status-danger-bg);
++  --info-soft: var(--status-info-bg);
++  --nav-bg: var(--navigation-bg);
++  --nav-2: var(--navigation-selected);
++  --nav-ink: var(--navigation-text);
++  --nav-ink-2: var(--navigation-muted);
++  --nav-line: var(--navigation-border);
++  --nav-hover: var(--navigation-hover);
++  background: var(--workspace-bg);
++  color: var(--text-primary);
++}
++
++.cms-shell .cms-topbar,
++.cms-shell .cms-rail {
++  background: var(--navigation-bg);
++  color: var(--navigation-text);
++  border-color: var(--navigation-border);
++}
++.cms-shell .cms-topbar .guestit-brand {
++  color: var(--navigation-text);
++  font-size: 22px;
++}
++.cms-shell .guestit-wordmark-dot {
++  color: var(--brand-coral);
++}
++.cms-shell .cms-location,
++.cms-shell .cms-avatar {
++  background: var(--navigation-selected);
++  color: var(--navigation-text);
++  border: 1px solid var(--navigation-border);
++}
++.cms-shell .cms-location:hover,
++.cms-shell .cms-avatar:hover {
++  background: var(--navigation-hover);
++}
++.cms-shell .cms-location-dot {
++  background: var(--navigation-muted);
++}
++.cms-shell .cms-module {
++  color: var(--navigation-muted);
++  position: relative;
++}
++.cms-shell .cms-module:hover {
++  background: var(--navigation-hover);
++  color: var(--navigation-text);
++}
++.cms-shell .cms-module[aria-current] {
++  background: var(--navigation-selected);
++  color: var(--navigation-text);
++}
++.cms-shell .cms-module[aria-current]::before {
++  content: '';
++  position: absolute;
++  left: 0;
++  top: 10px;
++  bottom: 10px;
++  width: 3px;
++  border-radius: 2px;
++  background: var(--brand-coral);
++}
++.cms-shell .cms-page:hover {
++  background: var(--hover-bg);
++}
++.cms-shell .cms-page[aria-current] {
++  background: var(--selection-bg);
++  color: var(--text-primary);
++  box-shadow: inset 3px 0 var(--selection-marker);
++}
++.cms-shell .cms-count {
++  background: var(--hover-bg);
++  color: var(--text-primary);
++}
++.cms-shell .cms-search input {
++  border-color: var(--border-control);
++}
++.cms-shell .cms-search-results {
++  color: var(--text-primary);
++}
++.cms-shell .cms-topbar .seg {
++  background: var(--navigation-bg);
++  border-color: var(--navigation-border);
++}
++.cms-shell .cms-topbar .seg button {
++  color: var(--navigation-muted);
++  border-color: var(--navigation-border);
++}
++.cms-shell .cms-topbar .seg button[aria-pressed='true'] {
++  color: var(--navigation-text);
++  background: var(--navigation-hover);
++}
++
++/* Keep hover, persistent selection and focus three different signals. */
++.cms-shell .tbl tbody tr:hover {
++  background: var(--hover-bg);
++}
++.cms-shell .tbl tbody tr.on {
++  background: var(--selection-bg);
++  box-shadow: inset 3px 0 var(--selection-marker);
++}
++.cms-shell .tbl tbody tr.on td:first-child {
++  /* Preserve a reservation-type stripe alongside the selection marker. */
++  box-shadow: inset 3px 0 var(--selection-marker);
++}
++.cms-shell .tbl tbody tr.on.typed td:first-child {
++  box-shadow:
++    inset 3px 0 var(--selection-marker),
++    inset 7px 0 var(--tc);
++}
++.cms-shell .pivot button.on {
++  color: var(--text-primary);
++  border-bottom-color: var(--selection-marker);
++}
++.cms-shell .pill.cau {
++  color: var(--status-warning-text);
++}
++.cms-shell .pill.sig,
++.cms-shell .pill.vio {
++  color: var(--text-primary);
++}
++.cms-shell :is(.chip.on, .mx-svc, .mx-zone b, .mx-ghost, .mob-tijd, .linkrow .tx .pill.sig) {
++  color: var(--text-primary);
++}
++.cms-shell .mx-blk.concept {
++  background: repeating-linear-gradient(
++    135deg,
++    var(--hover-bg),
++    var(--hover-bg) 6px,
++    var(--border-subtle) 6px,
++    var(--border-subtle) 12px
++  );
++  color: var(--text-primary);
++}
++.cms-shell .vmsg.fout {
++  color: var(--status-danger-text);
++  border-color: var(--status-danger-text);
++}
++.cms-shell .vmsg.waar {
++  color: var(--status-warning-text);
++  border-color: var(--status-warning-text);
++}
++.cms-shell .pill[data-visit='arrived'],
++.cms-shell .pill[data-visit='seated'] {
++  background: var(--status-info-bg);
++  color: var(--status-info-text);
++}
++.cms-shell .pill[data-visit='done'] {
++  background: var(--status-neutral-bg);
++  color: var(--status-neutral-text);
++}
++.cms-shell :is(.mx-blk, .mx-legend .lg).bev,
++.cms-shell :is(.mx-blk, .mx-legend .lg).walk {
++  background: var(--status-positive-bg);
++  color: var(--status-positive-text);
++  border-color: var(--status-positive-text);
++}
++.cms-shell :is(.mx-blk, .mx-legend .lg).arr {
++  background: var(--status-info-bg);
++  color: var(--status-info-text);
++  border-color: var(--status-info-text);
++}
++.cms-shell :is(.mx-blk, .mx-legend .lg).aanv {
++  background: var(--status-warning-bg);
++  color: var(--status-warning-text);
++  border-color: var(--status-warning-text);
++}
++.cms-shell :is(.mx-blk, .mx-legend .lg).no {
++  background: var(--status-danger-bg);
++  color: var(--status-danger-text);
++  border-color: var(--status-danger-text);
++}
++.cms-shell .mx-blk.gean {
++  background: var(--status-neutral-bg);
++  color: var(--status-neutral-text);
++  opacity: 1;
++}
++.cms-shell :is(.mx-blk, .mx-legend .lg).done {
++  background: var(--status-neutral-bg);
++  color: var(--status-neutral-text);
++  border-color: var(--border-control);
++}
++.cms-shell .mx-blk.sel {
++  outline: 2px solid var(--selection-marker);
++  box-shadow: inset 3px 0 var(--selection-marker);
++}
++.cms-shell .ftile.bezet {
++  background: var(--status-info-bg);
++  border-color: var(--status-info-text);
++}
++.cms-shell .ft-dot.bezet {
++  background: var(--status-info-text);
++}
++.cms-shell .alert-info {
++  background: var(--status-info-bg);
++  color: var(--status-info-text);
++}
++.cms-shell .state[role='alert'],
++.cms-shell .state[role='alert'] h2,
++.cms-shell .state[role='alert'] .state-icon {
++  color: var(--status-danger-text);
++  stroke: currentColor;
++}
++
++/* Existing forms and actions keep their sizes, labels and handlers. */
++.cms-shell :is(.field input, .field select, .field textarea, .selin, .datein, .searchin) {
++  border-color: var(--border-control);
++}
++.cms-shell .field-invalid input,
++.cms-shell [aria-invalid='true'] {
++  border-color: var(--status-danger-text);
++}
++.cms-shell .btn-primary {
++  background: var(--action-bg);
++  color: var(--action-text);
++}
++.cms-shell .btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
++  background: var(--action-hover);
++}
++.cms-shell :is(.btn, .btn-primary, .btn-secondary, .btn-danger):disabled:not([aria-busy='true']),
++.cms-shell :is(input, select, textarea):disabled {
++  opacity: 1;
++  color: var(--disabled-text);
++  background: var(--disabled-bg);
++  border-color: var(--border-subtle);
++}
++.cms-shell button[aria-busy='true'],
++.cms-shell .account-card .btn-primary[aria-disabled='true'] {
++  opacity: 1;
++  color: var(--loading-text);
++  background: var(--loading-bg);
++  cursor: wait;
++}
++.cms-shell button[aria-busy='true']::before {
++  content: '';
++  width: 12px;
++  height: 12px;
++  flex: none;
++  border: 2px solid currentColor;
++  border-right-color: transparent;
++  border-radius: 50%;
++  animation: spin 0.8s linear infinite;
++}
++.cms-shell :is(input, select, textarea):focus {
++  border-color: var(--focus-ring);
++  box-shadow: none;
++}
++.cms-shell :focus-visible,
++.cms-shell :is(input, select, textarea):focus-visible,
++.cms-shell .mx-blk:focus-visible {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 2px;
++}
++.cms-shell :is(.cms-module, .cms-page, .seg button, .iconseg button, .pivot button):focus-visible {
++  outline-offset: -3px;
++}
++.cms-shell .cms-rail :focus-visible,
++.cms-shell .cms-topbar :is(.cms-brand, .cms-location, .cms-avatar, .seg button):focus-visible {
++  outline-color: var(--focus-on-dark);
++}
++
++/* Account shares the same semantic palette; its approved layout is retained. */
++.cms-shell .account-page {
++  --account-accent: var(--action-bg);
++}
++.cms-shell .account-icon,
++.cms-shell .account-initials {
++  background: var(--hover-bg);
++}
++.cms-shell .account-profile {
++  background: var(--navigation-bg);
++}
++.cms-shell .account-profile p {
++  color: var(--navigation-muted);
++}
++.cms-shell .account-session-current {
++  background: var(--status-positive-bg);
++}
++.cms-shell .account-current {
++  background: var(--status-positive-bg);
++  color: var(--status-positive-text);
++}
++/* Provider-owned toasts sit outside the shell, but only receive this override while it exists. */
++#root:has(.cms-shell) > .toast-region .toast {
++  background: #242222;
++}
++
++@media (max-width: 1100px) and (min-width: 561px) {
++  .cms-shell .cms-topbar .guestit-brand {
++    font-size: 18px;
++  }
++  .cms-shell .cms-location {
++    max-width: 150px;
++  }
++  .cms-shell .cms-search {
++    min-width: 100px;
++    width: auto;
++    flex: 1;
++  }
++  .cms-shell .cms-utilities > .seg {
++    margin-right: 0;
++  }
++  .cms-shell .cms-utilities > .seg button {
++    padding: 0 7px;
++  }
++}
++@media (max-width: 560px) {
++  .cms-shell .cms-topbar .guestit-brand {
++    font-size: 17px;
++  }
++  .cms-shell .cms-location {
++    max-width: calc(100vw - 235px);
++  }
++  .cms-shell .cms-location-dot {
++    display: none;
++  }
++}
++@media (prefers-reduced-motion: reduce) {
++  .cms-shell button[aria-busy='true']::before {
++    animation: none;
++  }
++}
+diff --git a/apps/web/src/test/reservation-fixtures.ts b/apps/web/src/test/reservation-fixtures.ts
+index 20baa1a..e8c8bd1 100644
+--- a/apps/web/src/test/reservation-fixtures.ts
++++ b/apps/web/src/test/reservation-fixtures.ts
+@@ -1,5 +1,6 @@
+ import type { Floor, OperationalDay, Reservation, WaitlistEntry } from '@guestit/contracts';
+-import { LOC_A } from './harness';
++// Keep these data factories usable from both Vitest and browser presentation checks.
++const LOC_A = '0192f0a0-0000-7000-8000-0000000000b1';
+ 
+ /**
+  * A restaurant for the B17 screen tests, like the api's capacity fixture:
