@@ -1,5 +1,12 @@
 # Design system and visual parity
 
+**21 November 2026 update (DR-113):** the owner supplied the current Guestit
+CMS and requested its navigation and login appearance. For those areas,
+[CMS navigation and sign-in refresh](CMS-NAVIGATION-2026-11-21.md) supersedes
+the older dark sidebar and access-page presentation described below.
+The reference history and other screen requirements remain applicable;
+the new implementation still awaits independent and visual review.
+
 **Status:** validated against the approved HTML files on 2026-11-13 in block
 B16 (register DR-27): 124 checks, 10 corrections applied; all 71 app tokens
 and 24 login tokens exact. Applies to block B16 and every block with screens.

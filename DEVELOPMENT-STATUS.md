@@ -4,6 +4,8 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**UI follow-up, 2026-11-21:** the owner-supplied CMS navigation and login refresh is implemented on `feature/B16-cms-navigation`, pending independent review and visual acceptance (DR-113; [scope](docs/implementation/CMS-NAVIGATION-2026-11-21.md)). Existing launch gates remain. This does not activate or repair the separate B02 overnight trial.
+
 **Last updated:** 2026-11-19 — human review #5 (prelaunch) **APPROVED** by the product owner (`reviews/REVIEW-5.md`; register DR-112); phase 6 complete. Not live: go-live needs every launch step of `docs/operations/GO-NO-GO.md` and its sign-off (DR-106). Launch steps that need staging, vendors, legal review or devices are in `docs/operations/GO-NO-GO.md` (DR-106). Human review #4 approved (`reviews/REVIEW-4.md`). GitHub Actions paused (DR-38).
 **Production code:** blocks B01 (platform skeleton), B02 (CI/CD, quality
 gates, observability baseline), B03 (database foundation), B04 (tenancy) and

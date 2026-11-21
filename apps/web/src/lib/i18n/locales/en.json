@@ -116,7 +116,16 @@
     }
   },
   "shell": {
+    "search": {
+      "label": "Find a page",
+      "placeholder": "Search the menu…",
+      "results_one": "{{count}} page found",
+      "results_other": "{{count}} pages found"
+    },
     "nav": {
+      "pages": "Page menu",
+      "management": "Settings",
+      "reportsModule": "Reports",
       "label": "Main menu",
       "reservations": "Reservations",
       "account": "My account",

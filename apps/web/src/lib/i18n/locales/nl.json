@@ -116,7 +116,16 @@
     }
   },
   "shell": {
+    "search": {
+      "label": "Zoek een pagina",
+      "placeholder": "Zoek in het menu…",
+      "results_one": "{{count}} pagina gevonden",
+      "results_other": "{{count}} pagina’s gevonden"
+    },
     "nav": {
+      "pages": "Paginamenu",
+      "management": "Beheer",
+      "reportsModule": "Rapportages",
       "label": "Hoofdmenu",
       "reservations": "Reserveringen",
       "account": "Mijn account",

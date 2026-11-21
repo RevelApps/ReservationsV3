@@ -16,6 +16,7 @@ import '../styles/settings.css';
 import '../styles/reports.css';
 import '../styles/attachments.css';
 import '../styles/admin.css';
+import '../styles/cms.css';
 
 // Staff entry point (decision DR-30): workspace, HQ and Guestit Admin.
 // Errors go to the console and, when the server switches it on, to error monitoring (block B26, DR-107 c).

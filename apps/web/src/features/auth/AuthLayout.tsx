@@ -1,11 +1,12 @@
 import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
+import { Wordmark } from '../../ui/Wordmark';
 
 /**
- * The sign-in frame in the access page's visual language (DR-28): the form
- * on the left, the olive brand panel on the right, the language switch at
- * the top (L-15). Login tokens apply only inside it (DR-27 b).
+ * Owner-supplied CMS 35751e4 visual reference: form and language switch
+ * on the left, curved restaurant photo on the right. Existing auth flows
+ * and the separate login tokens (DR-27 b) remain in use.
  */
 export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
   const { t } = useTranslation();
@@ -14,23 +15,19 @@ export function AuthLayout({ title, children }: { title: string; children: React
   }, [title, t]);
   return (
     <div className="auth">
-      <div className="auth-utils">
-        <LanguageSwitch />
-      </div>
       <main className="auth-card" id="main">
         <div className="auth-pane">
           <div className="auth-inner">
-            <div className="auth-brand">
-              <span className="auth-logo" aria-hidden="true">
-                G
-              </span>
-              <b>{t('app.productName')}</b>
+            <div className="auth-brand" aria-label={t('app.productName')}>
+              <Wordmark />
             </div>
             {children}
+            <div className="auth-languages">
+              <LanguageSwitch />
+            </div>
           </div>
         </div>
         <aside className="auth-over" aria-hidden="true">
-          <span className="k">{t('auth.panel.kicker')}</span>
           <span className="h">{t('auth.panel.title')}</span>
           <span className="p">{t('auth.panel.body')}</span>
         </aside>
