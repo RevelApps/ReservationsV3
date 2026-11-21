@@ -3,6 +3,9 @@ Review the owner-requested Guestit CMS navigation and login refresh in RevelApps
 Branch: feature/B16-cms-navigation
 Implementation commit: 9101d95dd60a1cf0d58375f8e3d7726f8408f7f2
 Base commit: 3d5013382160973905f44b07ec1bcd9f40ac3aea
+Exact code patch: https://github.com/RevelApps/ReservationsV3/commit/9101d95dd60a1cf0d58375f8e3d7726f8408f7f2.patch
+Handoff: reviews/CODEX-2026-11-21-CMS-NAVIGATION.md
+Screenshots: docs/assets/screenshots/cms-navigation-2026-11-21/
 
 This is a manual UI handoff for Claude Code on Slobodan's laptop. It is not a scheduled trial receipt. Do not replay a missed overnight slot, start a second scheduler, or alter the frozen block B02 runtime as part of this review.
 
@@ -19,3 +22,5 @@ This is a manual UI handoff for Claude Code on Slobodan's laptop. It is not a sc
 6. Publish an English peer review file under reviews/ named CLAUDE-<date>-<time>-CMS-NAVIGATION.md. Name the exact reviewed commit, give a verdict for each review area, list checks actually run, reused evidence, NOT RUN checks, defects and remaining risks. If you make changes, record the base and resulting code commit, exact changed paths and a git-diff patch for Codex. Your own fixes remain IMPLEMENTED_PENDING_REVIEW. Update the applicable documentation and regenerate the documentation site.
 
 7. Normal commits and pushes to this feature branch are authorized for the exchange. Preserve the project's commit naming and human review gates. Do not push main, force-push, merge or deploy. Fetch and verify the published branch before reporting success. Return the published SHA and a copyable prompt for Codex to independently review your changes.
+
+8. Also prepare the temporary-preview handoff. On 21 November Codex fetched the owner's URL, https://considered-pork-dated-forge.trycloudflare.com/l/01a1f887-db3a-7b35-a270-2d0592aedfb9/reservations, and received HTTP 200 from a Vite development frontend whose staff entry did not import the new cms.css. The owner suspects it runs on your laptop; that is not yet verified. Inspect the actual Vite/cloudflared processes on your machine, their working directory, source branch/SHA, dirty state, serving port and API target. Keep credentials and raw private process/configuration output out of GitHub. If it is hosted elsewhere, say so; do not invent remote access. Include a concrete update procedure in your peer report. Preserve local edits, use an isolated clean worktree if necessary, and retain the current API/database and private configuration. Updating the temporary demo is separate from this GitHub publication: do not restart the serving process until the owner has authorized that preview update. When authorized, preserve the existing cloudflared process if the same URL is needed, avoid migrations, reseeding and unrelated process restarts, and verify the actual served revision and login/navigation afterward. The existing GitHub staging workflow has failing deployment placeholders; pushing this branch does not update the tunnel automatically.

@@ -6,6 +6,8 @@ where things stand.
 
 **UI follow-up, 2026-11-21:** the owner-supplied CMS navigation and login refresh is implemented on `feature/B16-cms-navigation`, pending independent review and visual acceptance (DR-113; [scope](docs/implementation/CMS-NAVIGATION-2026-11-21.md)). Existing launch gates remain. This does not activate or repair the separate B02 overnight trial.
 
+**UI handoff:** [Codex change report and temporary-preview findings](reviews/CODEX-2026-11-21-CMS-NAVIGATION.md) and [copyable English instructions for Claude](reviews/CLAUDE-CMS-NAVIGATION-2026-11-21.txt) accompany the published feature branch. The code patch and desktop/phone screenshots are linked there. Independent review, real API/database E2E and visual acceptance are still pending; the temporary tunnel was not updated by this GitHub publication.
+
 **Last updated:** 2026-11-19 — human review #5 (prelaunch) **APPROVED** by the product owner (`reviews/REVIEW-5.md`; register DR-112); phase 6 complete. Not live: go-live needs every launch step of `docs/operations/GO-NO-GO.md` and its sign-off (DR-106). Launch steps that need staging, vendors, legal review or devices are in `docs/operations/GO-NO-GO.md` (DR-106). Human review #4 approved (`reviews/REVIEW-4.md`). GitHub Actions paused (DR-38).
 **Production code:** blocks B01 (platform skeleton), B02 (CI/CD, quality
 gates, observability baseline), B03 (database foundation), B04 (tenancy) and
