@@ -79,6 +79,9 @@ describe('step-up inline (acceptance 7)', () => {
     fireEvent.change(await screen.findByLabelText('Nieuw wachtwoord'), {
       target: { value: 'a brand new password 2026' },
     });
+    fireEvent.change(screen.getByLabelText('Herhaal nieuw wachtwoord'), {
+      target: { value: 'a brand new password 2026' },
+    });
     const submit = screen.getByRole('button', { name: 'Wachtwoord wijzigen' });
     submit.focus();
     fireEvent.click(submit);
@@ -111,6 +114,9 @@ describe('step-up inline (acceptance 7)', () => {
     });
     renderApp(`/l/${LOC_A}/account`);
     fireEvent.change(await screen.findByLabelText('Nieuw wachtwoord'), {
+      target: { value: 'a brand new password 2026' },
+    });
+    fireEvent.change(screen.getByLabelText('Herhaal nieuw wachtwoord'), {
       target: { value: 'a brand new password 2026' },
     });
     const submit = screen.getByRole('button', { name: 'Wachtwoord wijzigen' });

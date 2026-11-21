@@ -5,7 +5,7 @@ const LOC = '0192f0a0-0000-7000-8000-0000000000b1';
 const BASE = `/l/${LOC}`;
 const NOW = '2026-11-21T09:00:00.000Z';
 
-async function syntheticApi(page: Page, signedIn = true) {
+async function syntheticApi(page: Page, signedIn = true, account = false) {
   let locale = 'nl';
   const unexpected: string[] = [];
   const errors: string[] = [];
@@ -45,7 +45,12 @@ async function syntheticApi(page: Page, signedIn = true) {
         return;
       }
       body = {
-        user: { id: '0192f0a0-0000-7000-8000-0000000000d1', email: 'demo@test.invalid', name: 'Demo Manager', locale },
+        user: {
+          id: '0192f0a0-0000-7000-8000-0000000000d1',
+          email: account ? 'mila.manager@guestit-demo.invalid' : 'demo@test.invalid',
+          name: account ? 'Mila Manager' : 'Demo Manager',
+          locale,
+        },
         session: {
           id: '0192f0a0-0000-7000-8000-0000000000c1',
           authMethod: 'password',
@@ -87,6 +92,39 @@ async function syntheticApi(page: Page, signedIn = true) {
         tables: [],
         combinations: [],
         blocks: [],
+      };
+    else if (path === '/auth/sessions' && account)
+      body = {
+        items: [
+          {
+            id: '0192f0a0-0000-7000-8000-0000000000c2',
+            current: false,
+            authMethod: 'password',
+            lastSeenAt: '2026-11-20T08:12:00Z',
+            userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/157.0 Mobile Safari/604.1',
+          },
+          {
+            id: '0192f0a0-0000-7000-8000-0000000000c1',
+            current: true,
+            authMethod: 'password',
+            lastSeenAt: NOW,
+            userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/157.0.0.0 Safari/537.36',
+          },
+          {
+            id: '0192f0a0-0000-7000-8000-0000000000c3',
+            current: false,
+            authMethod: 'pin',
+            lastSeenAt: '2026-11-18T16:03:00Z',
+            userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1',
+          },
+        ].map((session) => ({
+          ...session,
+          trustedDeviceId: null,
+          createdAt: '2026-11-17T08:00:00.000Z',
+          idleExpiresAt: '2099-01-01T00:00:00.000Z',
+          absoluteExpiresAt: '2099-01-02T00:00:00.000Z',
+          ip: null,
+        })),
       };
     else if (/\/(reservations|unassigned|waitlist|phases|offers|tags|reservation-types|sessions)$/.test(path))
       body = { items: [] };
@@ -162,6 +200,29 @@ for (const width of [1440, 390, 320]) {
     const check = await syntheticApi(page, false);
     await page.goto('/login');
     await expect(page.getByLabel('Wachtwoord', { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle('Inloggen · Guestit Reservations');
+    const brand = page.getByRole('img', { name: 'Guestit Reservations', exact: true });
+    await expect(brand).toHaveCount(1);
+    await expect(brand).toMatchAriaSnapshot('- img "Guestit Reservations"');
+    await expect(brand).toBeInViewport();
+    await page.evaluate(() => document.fonts.ready);
+    const typography = await brand.evaluate((el) => {
+      const word = el.querySelector('.guestit-wordmark')!;
+      const product = el.querySelector('.guestit-product')!;
+      const w = word.getBoundingClientRect();
+      const p = product.getBoundingClientRect();
+      return {
+        singleRow: p.left > w.right && p.top < w.bottom && p.bottom > w.top,
+        visible: el.getBoundingClientRect().right <= innerWidth,
+        wordWeight: Number(getComputedStyle(word).fontWeight),
+        productWeight: Number(getComputedStyle(product).fontWeight),
+        dot: getComputedStyle(el.querySelector('.guestit-wordmark-dot')!).color,
+      };
+    });
+    expect(typography.singleRow).toBe(true);
+    expect(typography.visible).toBe(true);
+    expect(typography.productWeight).toBeLessThan(typography.wordWeight);
+    expect(typography.dot).toBe('rgb(240, 114, 106)');
     const photo = await page.locator('.auth-over').evaluate((el) => getComputedStyle(el).backgroundImage);
     expect(photo).toContain('auth-photo');
     const imageUrl = /url\("?([^")]+)"?\)/.exec(photo)?.[1];
@@ -171,6 +232,44 @@ for (const width of [1440, 390, 320]) {
     await page.screenshot({ path: info.outputPath(`login-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: 'English', exact: true }).click();
     await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    await expect(brand).toHaveCount(1);
+    await noPageOverflow(page);
+    check();
+  });
+}
+
+for (const width of [1600, 768, 390, 320]) {
+  test(`account ${width}: responsive dashboard, matching passwords and readable sessions`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width >= 1180 ? 1500 : 1000 });
+    const check = await syntheticApi(page, true, true);
+    await page.goto(`${BASE}/account`);
+    await expect(page.getByRole('heading', { name: 'Mijn account', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Jouw profiel', exact: true })).toContainText('Mila Manager');
+    await expect(
+      page.getByRole('region', { name: 'Actieve sessies', exact: true }).getByRole('listitem').first(),
+    ).toContainText('Deze sessie');
+    await noPageOverflow(page);
+    if (width >= 1180) {
+      const layout = await page.locator('.account-page').boundingBox();
+      expect(layout!.width).toBeGreaterThan(1100);
+    }
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: info.outputPath(`account-${width}.png`), fullPage: true });
+    await page.getByLabel('Nieuw wachtwoord', { exact: true }).fill('a unique password phrase');
+    await page.getByLabel('Herhaal nieuw wachtwoord', { exact: true }).fill('a different password phrase');
+    await expect(page.getByRole('button', { name: 'Wachtwoord wijzigen', exact: true })).toBeDisabled();
+    await expect(page.getByText('De wachtwoorden komen niet overeen.')).toBeVisible();
+    await page.getByLabel('Herhaal nieuw wachtwoord', { exact: true }).fill('a unique password phrase');
+    await expect(page.getByRole('button', { name: 'Wachtwoord wijzigen', exact: true })).toBeEnabled();
+    const sessions = page.getByRole('region', { name: 'Actieve sessies', exact: true });
+    await sessions.locator('summary').first().click();
+    await noPageOverflow(page);
+    await page
+      .getByRole('region', { name: 'Gegevens', exact: true })
+      .getByRole('button', { name: 'English', exact: true })
+      .click();
+    await expect(page.getByLabel('New password', { exact: true })).toHaveValue('a unique password phrase');
+    await expect(page).toHaveTitle('Guestit Demo · Guestit Reservations');
     await noPageOverflow(page);
     check();
   });

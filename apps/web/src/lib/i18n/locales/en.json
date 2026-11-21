@@ -181,6 +181,51 @@
   },
   "account": {
     "title": "My account",
+    "intro": "Manage your account details, security and active sessions.",
+    "overview": "Account overview",
+    "identity": "Your profile",
+    "saving": "Saving…",
+    "security": {
+      "title": "Security",
+      "intro": "Your current access at a glance.",
+      "method": "Signed in with",
+      "location": "Current location",
+      "verification": "Sensitive changes",
+      "verificationValue": "Confirm with your password",
+      "tip": "Do not recognise a session? End it and change your password."
+    },
+    "help": {
+      "title": "Account help",
+      "password": {
+        "title": "Choosing a safe password",
+        "body": "Use a unique phrase of at least 12 characters. Changing your password ends your other sessions. You may be asked for your current password to confirm this action."
+      },
+      "pin": {
+        "title": "How does my PIN work?",
+        "body": "Your personal code has 6 digits. Set it while signed in with a password. PIN switching only works on a device that is trusted for the location."
+      },
+      "sessions": {
+        "title": "An unfamiliar session",
+        "body": "A session is a place where you are signed in. Device and browser names are inferred from information reported by the browser; the exact model is unknown. End unfamiliar sessions. Contact your administrator if you are unsure."
+      }
+    },
+    "sessionDevice": {
+      "ipad": "iPad",
+      "iphone": "iPhone / iPod",
+      "android": "Android device",
+      "windows": "Windows computer",
+      "mac": "Mac",
+      "linux": "Linux computer",
+      "unknown": "Unknown device"
+    },
+    "sessionBrowser": {
+      "edge": "Microsoft Edge",
+      "opera": "Opera",
+      "firefox": "Firefox",
+      "chrome": "Chrome",
+      "safari": "Safari",
+      "unknown": "Unknown browser"
+    },
     "profile": "Details",
     "languageIntro": "The language of the app and of emails to you.",
     "pin": {
@@ -194,17 +239,21 @@
     "password": {
       "title": "Change password",
       "label": "New password",
+      "confirm": "Repeat new password",
+      "mismatch": "The passwords do not match.",
       "submit": "Change password",
       "saved": "Your password has been changed. Your other sessions have been ended."
     },
     "sessions": {
       "title": "Active sessions",
       "intro": "You are signed in here. End a session you do not recognise.",
+      "details": "Technical session details",
+      "revokeNamed": "End session on {{name}}",
       "current": "This session",
       "password": "Password",
       "pin": "PIN",
       "lastSeen": "Last active {{when}}",
-      "revoke": "End",
+      "revoke": "End session",
       "revokeOthers": "End all other sessions",
       "none": "No other sessions."
     },

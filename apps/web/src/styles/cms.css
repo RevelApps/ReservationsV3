@@ -21,16 +21,6 @@
   font-display: swap;
   src: url('../assets/cms/inter-700.woff2') format('woff2');
 }
-.guestit-wordmark {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  color: var(--ink);
-}
-.guestit-wordmark > span {
-  color: #f0726a;
-}
 .cms-shell {
   flex-direction: column;
   --ink-2: #66665f;
@@ -365,8 +355,8 @@
 .auth-brand {
   margin-bottom: 28px;
 }
-.auth-brand .guestit-wordmark {
-  font-size: 30px;
+.auth-brand .guestit-brand {
+  font-size: clamp(21px, 5.4vw, 30px);
 }
 .auth h1 {
   font-size: 26px;

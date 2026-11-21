@@ -9,6 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import { Menu } from '../../ui/Menu';
 import { ErrorState, LoadingState } from '../../ui/States';
+import { Wordmark } from '../../ui/Wordmark';
 import { NotFoundPage } from '../system/NotFoundPage';
 import { consoleOnly, consoleRights } from './model';
 
@@ -50,14 +51,9 @@ export function AdminLayout() {
         {t('app.skipToContent')}
       </a>
       <nav className="gnav" aria-label={t('admin.nav.label')}>
-        <div className="gnav-brand">
-          <span className="gnav-logo" aria-hidden="true">
-            G
-          </span>
-          <span className="gnav-wm">
-            <b>Guestit</b>
-            <small>{t('admin.title')}</small>
-          </span>
+        <div className="gnav-brand guestit-admin-brand">
+          <Wordmark />
+          <small>{t('admin.title')}</small>
         </div>
         <div className="gnav-scroll">
           <ul>

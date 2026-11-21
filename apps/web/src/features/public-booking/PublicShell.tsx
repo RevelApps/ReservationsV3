@@ -1,7 +1,7 @@
 import type { PublicLocation } from '@guestit/contracts';
 import type { CSSProperties, ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
+import { Wordmark } from '../../ui/Wordmark';
 
 interface Props {
   /** The restaurant, once known: its name heads the page and its widget styling applies (SET-003). */
@@ -16,7 +16,6 @@ interface Props {
  * font. No pop-ups: everything happens inside the card.
  */
 export function PublicShell({ location, children }: Props) {
-  const { t } = useTranslation();
   const widget = location?.widget;
   const style = widget
     ? ({ '--pub-accent': widget.accent, '--pub-radius': `${widget.corners}px` } as CSSProperties)
@@ -35,7 +34,7 @@ export function PublicShell({ location, children }: Props) {
             </span>
           </div>
         ) : (
-          <span className="pub-name">{t('app.productName')}</span>
+          <Wordmark />
         )}
         <LanguageSwitch />
       </header>
