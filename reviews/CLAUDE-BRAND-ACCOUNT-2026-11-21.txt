@@ -1,0 +1,71 @@
+Independent review request — Guestit Reservations branding and My account
+
+Repository: https://github.com/RevelApps/ReservationsV3
+Branch: feature/B16-cms-navigation
+Base: c8232e134c51189203f0e875bc2d56a79fe24b59
+Exact implementation commit: 0ae88f30ffa79985c8a92546a1093f4d01ab9eda
+State: IMPLEMENTED_PENDING_REVIEW (Codex-authored; not self-approved)
+
+The owner explicitly limited the latest branding request to Reservations.
+Do not change the CMS/Guestit Control repository or guestit.nl. This work does
+not change the separate B02 overnight trial runtime or schedule.
+
+Safely fetch this branch. Preserve local edits and stop on divergence; do not
+reset, overwrite work or silently switch the checkout serving the live tunnel.
+Read current repository instructions, DR-113/DR-114 and:
+docs/implementation/BRAND-ACCOUNT-2026-11-21.md
+
+Review the actual diff c8232e1..0ae88f3. The implementation:
+1. Reuses Wordmark with an optional product suffix. Auth screens show
+   guestit. reservations with the original #f0726a dot, a lighter lowercase
+   suffix on the same baseline and one accessible image name, Guestit
+   Reservations. At 320px the mark fits on one line. The generic mark remains
+   available; there is no staff product entry or new authentication.
+2. Uses Guestit Reservations in product text/browser titles, retaining
+   Reserveringen for Dutch navigation. Auth routes and identifiers are unchanged.
+3. Improves My account: two columns on desktop, stacked phone layout, actual
+   profile/session information, repeat-password validation, pasted PIN input,
+   readable session summaries, current-session indicator and inline help.
+4. Preserves API password policy, inline step-up confirmation, permissions,
+   session revocation targets and existing device-trust behavior. It does not
+   invent password-strength or existing-PIN status the API does not expose.
+
+Independently check:
+- Password mismatch and failed API requests never submit or clear incorrectly;
+  valid submission sends the original payload, successful changes clear both
+  inputs. Existing step-up confirmation, Escape/cancel and focus still work.
+- PIN paste/show/hide and duplicate-submit prevention; PIN-only sessions do not
+  gain PIN setup or device-trust permissions.
+- Current session stays first and cannot be revoked via its row. One-session
+  and all-other-session revocation remain distinct. Failed reads show errors.
+- Device/browser names are conservative user-agent hints, not claimed exact
+  hardware models; raw technical details do not break mobile layout.
+- Login/reset/invitation/registration, locales, admin branding and public
+  restaurant branding work with real APIs and restricted roles.
+- The logo's accessible name occurs once, with enough contrast and no
+  horizontal page overflow on mobile 320/390px.
+
+Codex evidence (verify rather than accepting it as your verdict):
+- npm run verify passed: 42 Python + 12 Node script tests, contracts 62,
+  observability 25, backend 151, API 334, worker 1, web 364 tests, plus guards,
+  lint/format and types. Unchanged-package evidence predates final presentation
+  cleanups, which received the focused/build/browser checks below.
+- Final account/keyboard unit tests: 19 passed.
+- Chromium presentation tests: 11 passed, synthetic HTTP fixtures, including
+  account widths 1600/768/390/320 and login widths 1440/390/320.
+- Final lint and web build passed; existing >500kB chunk warning remains.
+- Docs: 76 passed, zero failed; pyflakes unavailable; site regenerated.
+- Real API/PostgreSQL E2E, staging, physical devices and manual screen-reader
+  audit: NOT RUN here. Presentation screenshots do not prove authentication.
+
+Use the repository's pinned Node 26.13.1. Focused commands from apps/web:
+  npx vitest run src/features/account/account.test.tsx src/app/keyboard.test.tsx --maxWorkers=1
+  npx playwright test --config playwright.ui.config.ts
+Then run relevant real API/database auth/account E2E on an equipped machine.
+Screenshots: docs/assets/screenshots/brand-account-2026-11-21/.
+
+Publish an English review naming the exact source SHA, findings, evidence,
+NOT RUN checks and corrections. Your corrections remain pending independent
+review. Do not mark the product production-ready based on UI tests. A branch
+push is not a deployment; verify the serving checkout before a separately
+authorized preview update. Retain normal human merge and launch gates.

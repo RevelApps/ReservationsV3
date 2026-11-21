@@ -4,6 +4,8 @@ The live progress record for Guestit Reservations. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Brand/account peer handoff:** [English instructions for Claude](reviews/CLAUDE-BRAND-ACCOUNT-2026-11-21.txt), reviewing implementation `0ae88f30ffa79985c8a92546a1093f4d01ab9eda` against `c8232e134c51189203f0e875bc2d56a79fe24b59`.
+
 **Brand/account follow-up, 2026-11-21:** `guestit. reservations` now identifies the existing login, with one accessible product name and a one-line mobile layout. My account has a responsive dashboard, repeat-password validation and readable session details. The owner explicitly limited the change to this Reservations repository; no CMS or guestit.nl publication is included. State: **IMPLEMENTED_PENDING_REVIEW** on `feature/B16-cms-navigation` (DR-114; [scope, evidence and screenshots](docs/implementation/BRAND-ACCOUNT-2026-11-21.md)). Project verification passed with 364 web tests; the final focused checks passed 19 tests and Chromium passed 11 presentation tests using synthetic API fixtures. Real API/database E2E and live deployment are not claimed. Independent Claude/developer review and visual acceptance are next.
 
 **UI follow-up, 2026-11-21:** the owner-supplied CMS navigation and login refresh is implemented on `feature/B16-cms-navigation`, pending independent review and visual acceptance (DR-113; [scope](docs/implementation/CMS-NAVIGATION-2026-11-21.md)). Existing launch gates remain. This does not activate or repair the separate B02 overnight trial.
