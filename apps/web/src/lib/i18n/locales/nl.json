@@ -617,6 +617,7 @@
       "high": "Voorrang"
     },
     "offered": "Aangeboden",
+    "waiting": "Wachtend",
     "offerExpired": "Aanbod verlopen",
     "meta": "Plaats {{position}} · {{party}} · wacht sinds {{since}}",
     "panel": {

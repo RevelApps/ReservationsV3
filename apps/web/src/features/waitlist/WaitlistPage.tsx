@@ -141,6 +141,12 @@ export function WaitlistPage() {
                           >
                             {e.name}
                           </button>
+                          {e.status === 'waiting' ? (
+                            <>
+                              {' '}
+                              <span className="pill cau">{t('wait.waiting')}</span>
+                            </>
+                          ) : null}
                           {e.priority === 'high' ? (
                             <>
                               {' '}
@@ -150,7 +156,7 @@ export function WaitlistPage() {
                           {e.status === 'offered' ? (
                             <>
                               {' '}
-                              <span className={`pill ${e.offer?.expired ? 'neg' : 'sig'}`}>
+                              <span className={`pill ${e.offer?.expired ? 'neg' : 'info'}`}>
                                 {e.offer?.expired ? t('wait.offerExpired') : t('wait.offered')}
                               </span>
                             </>
@@ -612,6 +618,7 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
             type="button"
             className="btn-primary"
             disabled={busy || (!isNew && !dirty)}
+            aria-busy={busy}
             onClick={() => {
               if (!form.name.trim()) {
                 setMessages([t('res.editor.nameRequired')]);

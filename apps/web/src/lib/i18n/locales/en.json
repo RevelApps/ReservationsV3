@@ -617,6 +617,7 @@
       "high": "Priority"
     },
     "offered": "Offered",
+    "waiting": "Waiting",
     "offerExpired": "Offer expired",
     "meta": "Position {{position}} · {{party}} · waiting since {{since}}",
     "panel": {

@@ -606,7 +606,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             <div className="op-chips">
               <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
               {live && r.visitStatus !== 'expected' ? (
-                <span className="pill sig">{t(`res.visit.${r.visitStatus}`)}</span>
+                <span className="pill sig" data-visit={r.visitStatus}>
+                  {t(`res.visit.${r.visitStatus}`)}
+                </span>
               ) : null}
               {r.assignment?.locked ? (
                 <span className="pill neu" title={t('assignment.lockedHint')}>
@@ -1158,7 +1160,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             <button type="button" className="btn-quiet" onClick={onClose}>
               {t('common.cancel')}
             </button>
-            <button type="button" className="btn-primary" disabled={busy} onClick={submit}>
+            <button type="button" className="btn-primary" disabled={busy} aria-busy={busy} onClick={submit}>
               {t('res.editor.create')}
             </button>
           </>
@@ -1175,7 +1177,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             >
               {t('res.editor.discard')}
             </button>
-            <button type="button" className="btn-primary" disabled={!dirty || busy} onClick={submit}>
+            <button type="button" className="btn-primary" disabled={!dirty || busy} aria-busy={busy} onClick={submit}>
               {t('res.editor.save')}
             </button>
           </>

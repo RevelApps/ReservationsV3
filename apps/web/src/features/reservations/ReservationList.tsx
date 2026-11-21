@@ -190,7 +190,9 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
         {live && r.visitStatus !== 'expected' ? (
           <>
             {' '}
-            <span className="pill sig">{t(`res.visit.${r.visitStatus}`)}</span>
+            <span className="pill sig" data-visit={r.visitStatus}>
+              {t(`res.visit.${r.visitStatus}`)}
+            </span>
           </>
         ) : null}
       </td>

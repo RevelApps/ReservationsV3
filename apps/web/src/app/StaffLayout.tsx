@@ -106,7 +106,7 @@ export function StaffLayout() {
       </a>
       <header className="topbar cms-topbar">
         <Link className="cms-brand" to={`${base}/reservations`} aria-label={t('app.productName')} onClick={pageChosen}>
-          <Wordmark />
+          <Wordmark product="reservations" />
         </Link>
         <NavigationSearch key={location.id} groups={groups} onNavigate={pageChosen} />
         <div className="cms-utilities">

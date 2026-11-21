@@ -51,7 +51,9 @@ describe('the waitlist', () => {
     renderApp(page());
     const table = await screen.findByRole('table', { name: 'Wachtlijst' });
     const rows = within(table).getAllByRole('row').slice(1);
-    expect(rows[0]).toHaveTextContent('1Voorrang Voorrang');
+    expect(within(rows[0]!).getByRole('button', { name: 'Voorrang' })).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('Wachtend')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText('Voorrang', { selector: '.pill' })).toBeInTheDocument();
     expect(rows[1]).toHaveTextContent('Aanbod verlopen');
   });
 

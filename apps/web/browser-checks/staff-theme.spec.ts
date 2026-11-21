@@ -1,0 +1,314 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ATTACHMENT_LIMITS, ReservationResult } from '@guestit/contracts';
+import {
+  DATE,
+  floor,
+  operationalDay,
+  reservation,
+  waitlistEntry,
+  K2,
+  S1,
+  ZONE_SERRE,
+} from '../src/test/reservation-fixtures';
+
+// Built React app + contract-shaped synthetic responses, not a backend/integration claim.
+const ORG = '0192f0a0-0000-7000-8000-0000000000a1';
+const LOC = '0192f0a0-0000-7000-8000-0000000000b1';
+const BASE = `/l/${LOC}`;
+const API = `/orgs/${ORG}/locations/${LOC}`;
+const DAY = `${BASE}/reservations?date=${DATE}`;
+const named = (name: string) => ({ name, phone: '+31612345678', email: 'demo@example.invalid' });
+
+async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'error' = 'ready') {
+  let rows =
+    state === 'empty'
+      ? []
+      : [
+          reservation(1, {
+            time: '18:00',
+            partySize: 4,
+            guest: named('Familie Jansen'),
+            occasion: 'Verjaardag',
+            note: 'Graag een rustige tafel.',
+          }),
+          reservation(2, { time: '18:30', seatId: K2, guest: named('Noor de Vries'), visitStatus: 'arrived' }),
+          reservation(3, {
+            time: '19:00',
+            seatId: S1,
+            zoneId: ZONE_SERRE,
+            guest: named('Sam Vermeer'),
+            visitStatus: 'seated',
+          }),
+          reservation(4, { time: '19:15', seatId: null, guest: named('Alex Peters'), bookingStatus: 'request' }),
+          reservation(5, { time: '19:30', guest: named('Robin Bakker'), bookingStatus: 'no_show' }),
+          reservation(6, { time: '20:00', guest: named('Jamie Vos'), bookingStatus: 'cancelled' }),
+          reservation(8, { time: '17:00', guest: named('Kim Smit'), visitStatus: 'done' }),
+        ];
+  let releaseRead = () => {};
+  const readGate = new Promise<void>((resolve) => {
+    releaseRead = resolve;
+  });
+  let releaseWrite = () => {};
+  let writeGate: Promise<void> | undefined;
+  let rejectWrite = false;
+  const writes: { method: string; body: Record<string, unknown> }[] = [];
+  const errors: string[] = [];
+  const unexpected: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const location = {
+    id: LOC,
+    organisationId: ORG,
+    name: 'Brasserie Demo Haven',
+    slug: 'demo-haven',
+    publicSlug: 'demo-haven',
+    timezone: 'Europe/Amsterdam',
+    address: { line: null, postalCode: null, town: 'Utrecht', country: 'NL' },
+    phone: null,
+    email: null,
+    vatNumber: null,
+    cocNumber: null,
+    externallyOwned: false,
+    version: 1,
+    createdAt: '2026-09-20T10:00:00Z',
+    updatedAt: '2026-09-20T10:00:00Z',
+    archivedAt: null,
+  };
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname.replace(/^\/api/, '');
+    let body: unknown;
+    if (path === '/client-config') body = { errorMonitoring: { enabled: false } };
+    else if (path === '/me')
+      body = {
+        user: {
+          id: '0192f0a0-0000-7000-8000-0000000000d1',
+          email: 'mila@example.invalid',
+          name: 'Mila Manager',
+          locale: 'nl',
+        },
+        session: {
+          id: '0192f0a0-0000-7000-8000-0000000000c1',
+          authMethod: 'password',
+          activeOrganisationId: null,
+          activeLocationId: null,
+          trustedDeviceId: null,
+          stepUpUntil: null,
+          idleExpiresAt: '2099-01-01T00:00:00Z',
+          absoluteExpiresAt: '2099-01-02T00:00:00Z',
+        },
+        memberships: [
+          {
+            membershipId: '0192f0a0-0000-7000-8000-0000000000e1',
+            scope: 'location',
+            organisationId: ORG,
+            locationId: LOC,
+            role: { key: 'location_manager', name: 'Location manager' },
+            permissions: [
+              'location.read',
+              'reservation.read',
+              'reservation.create',
+              'reservation.modify',
+              'reservation.service',
+            ],
+          },
+        ],
+      };
+    else if (path === `/orgs/${ORG}/locations`) body = { items: [location] };
+    else if (path === API) body = location;
+    else if (path.endsWith('/operational-day')) body = operationalDay();
+    else if (path.endsWith('/floor')) body = floor();
+    else if (path === `${API}/reservations` && req.method() === 'GET') {
+      if (state === 'loading') await readGate;
+      if (state === 'error') {
+        await route.fulfill({
+          status: 503,
+          json: { error: { type: 'server', code: 'UNAVAILABLE', message: 'Unavailable' } },
+        });
+        return;
+      }
+      body = { items: url.searchParams.has('unassigned') ? rows.filter((r) => !r.seatId) : rows };
+    } else if (path.includes('/reservations') && ['POST', 'PATCH'].includes(req.method())) {
+      const payload = req.postDataJSON();
+      writes.push({ method: req.method(), body: payload });
+      if (writeGate) await writeGate;
+      if (rejectWrite) {
+        await route.fulfill({
+          status: 409,
+          json: { error: { type: 'conflict', code: 'STALE_VERSION', message: 'Changed' } },
+        });
+        return;
+      }
+      const changed =
+        req.method() === 'PATCH'
+          ? { ...rows[0]!, ...payload.patch, version: rows[0]!.version + 1 }
+          : reservation(7, { guest: { email: null, phone: null, ...payload.guest }, time: payload.time });
+      rows = req.method() === 'PATCH' ? [changed, ...rows.slice(1)] : [...rows, changed];
+      body = ReservationResult.parse({ reservation: changed, overridden: [] });
+    } else if (path.endsWith('/waitlist'))
+      body = { items: [waitlistEntry(41, { name: 'Tessa Meijer', priority: 'high' })] };
+    else if (path.endsWith('/attachments')) body = { items: [], limits: ATTACHMENT_LIMITS, locationBytes: 0 };
+    else if (/\/(phases|offers|tags|reservation-types)$/.test(path)) body = { items: [] };
+    else {
+      unexpected.push(`${req.method()} ${path}`);
+      await route.fulfill({ status: 404, json: { error: { type: 'not_found', code: 'NOT_FOUND', message: path } } });
+      return;
+    }
+    await route.fulfill({ json: body });
+  });
+  return {
+    writes,
+    releaseRead,
+    holdWrite() {
+      writeGate = new Promise<void>((resolve) => {
+        releaseWrite = resolve;
+      });
+    },
+    releaseWrite() {
+      releaseWrite();
+    },
+    rejectWrite() {
+      rejectWrite = true;
+    },
+    check() {
+      expect(errors).toEqual([]);
+      expect(unexpected).toEqual([]);
+    },
+  };
+}
+
+async function noOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+for (const width of [1600, 1024, 768, 390, 320]) {
+  test(`Staff theme ${width}: day, selection, detail, focus and usable primary action`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
+    const api = await scenario(page);
+    await page.goto(DAY);
+    await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
+    const brand = page.getByRole('img', { name: 'Guestit Reservations', exact: true });
+    await expect(brand).toBeInViewport();
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`day-${width}.png`), fullPage: true });
+    const guest = page.getByRole('button', { name: 'Familie Jansen', exact: true });
+    await guest.focus();
+    await expect(guest).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.edcard h2')).toHaveText('Familie Jansen');
+    const save = page.getByRole('button', { name: 'Wijzigingen opslaan', exact: true });
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveCSS('background-color', 'rgb(232, 228, 225)');
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`detail-${width}.png`), fullPage: true });
+    await page.getByLabel('Gelegenheid', { exact: true }).fill('Jubileum');
+    await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-style', 'solid');
+    await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
+    await expect(save).toBeEnabled();
+    await expect(save).toHaveCSS('background-color', 'rgb(36, 34, 34)');
+    api.holdWrite();
+    await save.click();
+    await expect(save).toHaveAttribute('aria-busy', 'true');
+    await expect(save).toHaveCSS('background-color', 'rgb(231, 237, 246)');
+    api.releaseWrite();
+    await expect(page.getByText('Wijzigingen opgeslagen.', { exact: true })).toBeVisible();
+    expect(api.writes).toEqual([{ method: 'PATCH', body: { version: 1, patch: { occasion: 'Jubileum' } } }]);
+    api.check();
+  });
+}
+
+test('other views, new reservation and rejected save retain their controls', async ({ page }, info) => {
+  const api = await scenario(page);
+  await page.goto(`${DAY}&view=matrix`);
+  await expect(page.locator('.mx-blk').first()).toBeVisible();
+  await expect(page.locator('.mx-blk.done')).toHaveCSS('background-color', 'rgb(240, 238, 236)');
+  await expect(page.locator('.mx-legend .lg.bev')).toHaveCSS('background-color', 'rgb(237, 247, 240)');
+  await expect(page.locator('.mx-legend .lg.arr')).toHaveCSS('background-color', 'rgb(237, 244, 251)');
+  await page.locator('.mx-blk').first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.mx-blk.sel')).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
+  await page.screenshot({ path: info.outputPath('matrix.png'), fullPage: true });
+  await page.goto(`${DAY}&mode=service`);
+  await expect(page.getByRole('button', { name: 'Diner · 17:00–22:00' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('service.png'), fullPage: true });
+  await page.goto(`${BASE}/floor?date=${DATE}`);
+  await expect(page.locator('.ftile').first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath('floor.png'), fullPage: true });
+  await page.goto(`${BASE}/assign`);
+  await expect(page.getByRole('button', { name: 'Alex Peters', exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('unassigned.png'), fullPage: true });
+  await page.goto(`${BASE}/waitlist?date=${DATE}`);
+  await expect(page.getByRole('button', { name: 'Tessa Meijer' })).toBeVisible();
+  await expect(page.getByText('Wachtend', { exact: true })).toHaveCSS('color', 'rgb(121, 82, 21)');
+  await page.screenshot({ path: info.outputPath('waitlist.png'), fullPage: true });
+  await page.goto(`${DAY}&r=new`);
+  await expect(page.locator('.edcard h2')).toBeVisible();
+  await page.getByLabel(/^Naam/).fill('Nieuwe gast');
+  await page.getByRole('button', { name: 'Opslaan als reservering' }).click();
+  await expect(page.getByText('Reservering opgeslagen.', { exact: true })).toBeVisible();
+  expect(api.writes[0]?.method).toBe('POST');
+  expect(api.writes[0]?.body).toMatchObject({ guest: { name: 'Nieuwe gast' } });
+  await page.goto(`${DAY}&r=${reservation(1).id}`);
+  await page.getByLabel('Gelegenheid', { exact: true }).fill('Behoud dit');
+  api.rejectWrite();
+  await page.getByRole('button', { name: 'Wijzigingen opslaan', exact: true }).click();
+  await expect(page.locator('.edcard [role="alert"]')).toBeVisible();
+  await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveValue('Behoud dit');
+  await page.screenshot({ path: info.outputPath('save-error.png'), fullPage: true });
+  api.check();
+});
+
+for (const state of ['empty', 'loading', 'error'] as const) {
+  test(`${state}: distinct state, readable message and no overflow`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const api = await scenario(page, state);
+    await page.goto(DAY);
+    if (state === 'loading')
+      await expect(page.getByRole('status').filter({ has: page.locator('.spinner') })).toBeVisible();
+    else if (state === 'error') await expect(page.locator('main .state[role="alert"]')).toBeVisible();
+    else await expect(page.locator('.card.state')).toBeVisible();
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`${state}.png`), fullPage: true });
+    api.releaseRead();
+    api.check();
+  });
+}
+
+test('semantic text/mark pairs maintain contrast on light and dark surfaces', async ({ page }) => {
+  const api = await scenario(page);
+  await page.goto(DAY);
+  await expect(page.locator('.cms-shell')).toBeVisible();
+  const pairs = await page.locator('.cms-shell').evaluate((el) => {
+    const css = getComputedStyle(el);
+    const lum = (token: string) => {
+      const raw = css.getPropertyValue(`--${token}`).trim().slice(1);
+      const hex = raw.length === 3 ? [...raw].map((c) => c + c).join('') : raw;
+      const rgb = [0, 2, 4]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722;
+    };
+    const pairs = [
+      ['navigation-text', 'navigation-bg', 4.5],
+      ['navigation-muted', 'navigation-selected', 4.5],
+      ['text-primary', 'selection-bg', 4.5],
+      ['text-secondary', 'workspace-bg', 4.5],
+      ['action-text', 'action-bg', 4.5],
+      ['disabled-text', 'disabled-bg', 4.5],
+      ['loading-text', 'loading-bg', 4.5],
+      ['selection-marker', 'selection-bg', 3],
+      ['focus-ring', 'panel-bg', 3],
+      ['focus-on-dark', 'navigation-bg', 3],
+      ...['positive', 'info', 'warning', 'danger', 'neutral'].map((s) => [`status-${s}-text`, `status-${s}-bg`, 4.5]),
+    ] as [string, string, number][];
+    return pairs.map(([fg, bg, minimum]) => {
+      const a = lum(fg),
+        b = lum(bg);
+      return { fg, bg, minimum, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+    });
+  });
+  for (const pair of pairs) expect(pair.ratio, `${pair.fg} / ${pair.bg}`).toBeGreaterThanOrEqual(pair.minimum);
+  api.check();
+});
