@@ -1,5 +1,17 @@
 # Developer morning checklist
 
+## Final assessment — 23 November 2026
+
+**Finite trial ended; continuous unattended weekend NOT PASSED.**
+The [consolidated English assessment](ASSESSMENT-2026-11-23.md) supersedes the
+current-state wording of the dated records below. Freshly verified: 8 of 49
+planned handoffs published (4 Codex, 4 Claude); 41 missing; all eight code
+patches empty. First missing weekend output: Codex 20 November 02:00.
+Power confirmation remains accepted. No runtime/application fix or successful
+weekend completion is claimed. The Monday assessment is not a replay.
+Separate owner-directed block B16 UI work and developer actions are linked in the report.
+Implementation expired at 00:00; final records await developer review.
+
 ## 20 November 22:01 — weekend chain blocked
 
 **TRIAL-003: BLOCKED_MISSING_LINK.** This is a limited diagnostic, not a

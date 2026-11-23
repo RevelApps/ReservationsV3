@@ -1,5 +1,18 @@
 # Shared finding ledger
 
+## Final assessment — 23 November 2026
+
+**TRIAL-004: ASSESSED_ENDED; developer review pending.** See the
+[consolidated assessment](ASSESSMENT-2026-11-23.md): 8/49 published turns,
+41 missing, one complete six-turn night, no scheduled code fixes. TRIAL-003
+remains a failed continuous chain; no replay or replacement receipt is made.
+PRODUCT-001 received a partial Claude response but no coordinated product
+activation. Historical runtime peer verdicts remain exact-SHA evidence;
+they do not certify the weekend or production readiness. Expiry is not
+project completion. These final Codex records are not self-approved.
+
+## Historical ledger
+
 Initialized 2026-11-16 on `feature/B02-github-collaboration`, based on main
 `23c9d0bbbe6323efcad213a0defe4b7128442fe8`. This is a transport migration,
 not a fresh application review or acceptance of older fixes.
