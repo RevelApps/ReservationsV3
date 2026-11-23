@@ -83,7 +83,7 @@ export const RequireTrustedDevice = () => SetMetadata(ACCESS_RULE, { kind: 'trus
 export interface SessionPrincipal {
   id: string;
   userId: string;
-  authMethod: 'password' | 'pin';
+  authMethod: 'password' | 'pin' | 'email';
   activeOrganisationId: string | null;
   activeLocationId: string | null;
   trustedDeviceId: string | null;

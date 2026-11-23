@@ -49,10 +49,7 @@ for (const { lang, english } of LANGS) {
     await shot('05-pin-not-trusted');
 
     // An organisation admin: the location picker.
-    await page.goto('/login');
-    await page.getByLabel(english ? 'Email address' : 'E-mailadres').fill(env.people.admin.email);
-    await page.getByLabel(english ? 'Password' : 'Wachtwoord', { exact: true }).fill(env.people.admin.password);
-    await page.getByRole('button', { name: english ? 'Sign in' : 'Inloggen' }).click();
+    await signIn(page, env.people.admin);
     await expect(page).toHaveURL(/select-location/);
     await toLanguage(page);
     await shot('06-select-location');

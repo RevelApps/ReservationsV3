@@ -1,5 +1,12 @@
 # Development status
 
+**Passwordless entry, 2026-11-23:** owner-authorized welcome/sign-in/signup flow,
+real emailed one-time codes, optional seven-day sessions and fixed login geometry,
+retaining the restaurant photo and Guestit Book branding. State:
+**IMPLEMENTED_PENDING_REVIEW** on `feature/B05-book-passwordless` (DR-117,
+[FEAT-010 evidence](docs/implementation/BOOK-LOGIN-2026-11-23.md)). Independent
+security review and staging delivery/rollout remain; no live deployment claimed.
+
 The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.

@@ -1,0 +1,23 @@
+Review Guestit Book passwordless entry on feature/B05-book-passwordless.
+Base: 8a7c5c374f297353c1608e0d9295ab6e6663bb14 (published Book branding).
+
+Safely fetch without discarding local work. Read docs/implementation/BOOK-LOGIN-2026-11-23.md,
+docs/features/FEAT-010-book-passwordless-login/FEATURE-PROMPT.md and DR-117.
+Exact source diff: reviews/BOOK-LOGIN-2026-11-23.patch.
+
+The owner requested the existing photo and guestit. book wordmark, welcome
+choices, real email-code login, seven-day opt-in sessions, floating dot, and
+no jumping login field/card. UI, API, migration and mail delivery are implemented.
+
+Review nullable registration passwords, browser/purpose/session binding,
+hash-only storage and redaction, limits and committed failed guesses,
+concurrent single use, Secure cookies, CSRF, rotation without extending expiry,
+PIN step-up and legacy compatibility. Inspect tests and run focused real
+PostgreSQL/SMTP checks for corrections. The report separates real E2E from
+presentation fixtures. Record verdicts against the exact fetched revision.
+
+Status stays IMPLEMENTED_PENDING_REVIEW until independent review. Do not treat
+this handoff as merge approval. No force push, deployment or scheduler changes.
+The expired B02 trial is unrelated. Later rollout needs matching migration,
+API/worker/web and staging SMTP verification. Note rollback/retention limitations.
+GitHub publication does not update the laptop's temporary preview automatically.

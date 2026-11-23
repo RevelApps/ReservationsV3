@@ -23,6 +23,7 @@ const KNOWN = new Set([
 export function errorKey(error: unknown): string {
   if (error instanceof NetworkError) return 'errors.NETWORK';
   if (error instanceof ApiError) {
+    if (error.code === 'CODE_INVALID') return 'auth.code.invalid';
     if (error.status === 409) return 'errors.CONFLICT';
     if (KNOWN.has(error.code)) return `errors.${error.code}`;
     if (error.status >= 500) return 'errors.SERVER_ERROR';

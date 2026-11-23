@@ -113,7 +113,12 @@ export class RegistrationController {
     response: Response,
     result: { organisationId: string; locationId: string; session: IssuedSession },
   ): RegistrationProvisioned {
-    setSessionCookies(response, result.session.token, result.session.csrfToken, result.session.row.absolute_expires_at);
+    setSessionCookies(
+      response,
+      result.session.token,
+      result.session.csrfToken,
+      result.session.row.persistent ? result.session.row.absolute_expires_at : undefined,
+    );
     return {
       outcome: 'provisioned',
       organisationId: result.organisationId,

@@ -38,6 +38,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
     "@aws-sdk/client-s3": "3.1161.0",
     "@guestit/contracts": "0.1.0",
     "@guestit/observability": "0.1.0",

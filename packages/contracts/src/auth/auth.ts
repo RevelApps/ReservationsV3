@@ -86,7 +86,7 @@ export type TrustDeviceRequest = z.infer<typeof TrustDeviceRequest>;
 export const PinSwitchRequest = z.strictObject({ userId: z.uuid(), pin: Pin });
 export type PinSwitchRequest = z.infer<typeof PinSwitchRequest>;
 
-export const AuthMethod = z.enum(['password', 'pin']);
+export const AuthMethod = z.enum(['password', 'pin', 'email']);
 export type AuthMethod = z.infer<typeof AuthMethod>;
 
 const Instant = z.iso.datetime({ offset: true });
@@ -150,6 +150,7 @@ export type Me = z.infer<typeof Me>;
 
 /** Stable error codes of the auth routes (in addition to the common ones). */
 export const AuthErrorCode = z.enum([
+  'CODE_INVALID',
   'INVALID_CREDENTIALS',
   'RATE_LIMITED',
   'CSRF_INVALID',

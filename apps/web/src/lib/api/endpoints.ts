@@ -293,6 +293,24 @@ export const api = {
       schema: PosEventList,
     }),
   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
+  requestEmailCode: (email: string, remember: boolean) =>
+    apiRequest('POST', '/auth/email-code/request', {
+      body: { email, remember },
+      schema: EmailCodeChallenge,
+      anonymous: true,
+    }),
+  verifyEmailCode: (challengeId: string, loginCode: string) =>
+    apiRequest('POST', '/auth/email-code/verify', {
+      body: { challengeId, loginCode },
+      schema: SessionResponse,
+      anonymous: true,
+    }),
+  requestStepUpCode: () => apiRequest('POST', '/auth/step-up/email-code/request', { schema: EmailCodeChallenge }),
+  verifyStepUpCode: (challengeId: string, loginCode: string) =>
+    apiRequest('POST', '/auth/step-up/email-code/verify', {
+      body: { challengeId, loginCode },
+      schema: SessionResponse,
+    }),
   setPin: (pin: string) => apiRequest('PUT', '/auth/pin', { body: { pin } }),
   sessions: () => apiRequest('GET', '/auth/sessions', { schema: SessionList }),
   revokeSession: (sessionId: string) => apiRequest('DELETE', `/auth/sessions/${encodeURIComponent(sessionId)}`),
@@ -688,3 +706,4 @@ export const api = {
   importReportCsv: (scope: Scope, id: string) =>
     apiDownload(at(scope, `/imports/${encodeURIComponent(id)}/report${query({ format: 'csv' })}`)),
 };
+import { EmailCodeChallenge } from '@guestit/contracts';

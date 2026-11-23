@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+
+// Presentation-only HTTP doubles. Real verification is covered by email-code.security.test.ts and staff.e2e.ts.
+for (const width of [1440, 768, 390, 320]) {
+  test(`passwordless login ${width}: stable card, input, errors, loading, language and reduced motion`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route('**/api/client-config', (route) => route.fulfill({ json: { errorMonitoringDsn: null } }));
+    await page.route('**/api/me', (route) =>
+      route.fulfill({ status: 401, json: { error: { type: 'auth', code: 'UNAUTHENTICATED', message: 'Sign in' } } }),
+    );
+    let release: (() => void) | undefined;
+    await page.route('**/api/auth/email-code/request', async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ email: 'manager@example.nl', remember: true });
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await route.fulfill({
+        status: 202,
+        json: {
+          challengeId: '0192f0a0-0000-7000-8000-00000000c001',
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          resendAt: new Date(Date.now() + 60_000).toISOString(),
+        },
+      });
+    });
+    await page.route('**/api/auth/email-code/verify', (route) =>
+      route.fulfill({ status: 401, json: { error: { type: 'auth', code: 'CODE_INVALID', message: 'Invalid code' } } }),
+    );
+    await page.goto('/login');
+    await page.evaluate(() => document.fonts.ready);
+    const geometry = () =>
+      page.locator('.auth-card').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+      });
+    const inputGeometry = () =>
+      page.locator('.login-input-slot input').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
+      });
+    const initial = await geometry();
+    await page.screenshot({ path: info.outputPath(`welcome-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: /Inloggen Je hebt/ }).focus();
+    await page.keyboard.press('Enter');
+    const field = page.getByLabel('E-mailadres');
+    await expect(field).toBeFocused();
+    expect(await geometry()).toEqual(initial);
+    const position = await inputGeometry();
+    await field.fill('manager@example.nl');
+    await page.getByRole('checkbox').check();
+    await page.screenshot({ path: info.outputPath(`email-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'Doorgaan met e-mail' }).click();
+    await expect(page.getByRole('button', { name: 'Even geduld…' })).toBeDisabled();
+    expect(await inputGeometry()).toEqual(position);
+    expect(await geometry()).toEqual(initial);
+    await expect.poll(() => !!release).toBe(true);
+    release!();
+    const code = page.getByLabel('Code van 6 cijfers');
+    await expect(code).toBeFocused();
+    expect(await inputGeometry()).toEqual(position);
+    expect(await geometry()).toEqual(initial);
+    await code.fill('123456');
+    await page.getByRole('button', { name: 'Inloggen met code' }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(code).toHaveValue('');
+    expect(await inputGeometry()).toEqual(position);
+    expect(await geometry()).toEqual(initial);
+    await page.screenshot({ path: info.outputPath(`code-error-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await expect(page.getByLabel('6-digit code')).toBeVisible();
+    expect(await inputGeometry()).toEqual(position);
+    expect(await geometry()).toEqual(initial);
+    expect(
+      await page
+        .locator('.login-orbit')
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationName),
+    ).toBe('none');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

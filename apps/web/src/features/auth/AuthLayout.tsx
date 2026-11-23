@@ -2,19 +2,35 @@ import { type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import { Wordmark } from '../../ui/Wordmark';
+import '../../styles/login.css';
 
 /**
  * Owner-supplied CMS 35751e4 visual reference: form and language switch
  * on the left, curved restaurant photo on the right. Existing auth flows
  * and the separate login tokens (DR-27 b) remain in use.
  */
-export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
+export function AuthLayout({
+  title,
+  children,
+  stableLogin = false,
+}: {
+  title: string;
+  children: ReactNode;
+  stableLogin?: boolean;
+}) {
   const { t } = useTranslation();
   useEffect(() => {
     document.title = `${title} · ${t('app.documentTitle')}`;
   }, [title, t]);
   return (
-    <div className="auth">
+    <div className={`auth${stableLogin ? ' auth-login' : ''}`}>
+      {stableLogin ? (
+        <div className="login-ambient" aria-hidden="true">
+          <i className="login-orbit orbit-one" />
+          <i className="login-orbit orbit-two" />
+          <i className="login-ring" />
+        </div>
+      ) : null}
       <main className="auth-card" id="main">
         <div className="auth-pane">
           <div className="auth-inner">

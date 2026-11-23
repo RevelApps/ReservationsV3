@@ -287,7 +287,7 @@ export async function startEnvironment(): Promise<void> {
   const api = spawn('node', ['apps/api/dist/main.js'], {
     cwd: ROOT,
     detached: true,
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
     env: {
       ...process.env,
       NODE_ENV: 'development',
@@ -314,6 +314,10 @@ export async function startEnvironment(): Promise<void> {
       ...MESSAGING_ENV,
     },
   });
+  let startupError = '';
+  api.stderr?.on('data', (chunk: Buffer) => {
+    startupError = (startupError + chunk.toString()).slice(-8000);
+  });
   api.unref();
   const files = spawn(
     'node',
@@ -321,7 +325,13 @@ export async function startEnvironment(): Promise<void> {
     { detached: true, stdio: 'ignore' },
   );
   files.unref();
-  await waitForApi(api);
+  try {
+    await waitForApi(api);
+  } catch (error) {
+    stopProcess(api.pid!);
+    stopProcess(files.pid!);
+    throw new Error(`${String(error)}\n${startupError}`, { cause: error });
+  }
 
   rmSync(MAIL_FILE, { force: true });
   writeFileSync(MAIL_FILE, '');

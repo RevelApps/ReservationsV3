@@ -89,7 +89,7 @@ export class AccessGuard implements CanActivate {
     if (rule.kind === 'session') {
       const session = identity.session;
       if (!session) throw ApiError.unauthenticated();
-      if (rule.passwordOnly && session.authMethod !== 'password') throw passwordSessionRequired();
+      if (rule.passwordOnly && session.authMethod === 'pin') throw passwordSessionRequired();
       if (rule.stepUp && !this.steppedUp(session)) throw stepUpRequired();
       attachAuthContext(request, { userId: identity.userId, session });
       return true;

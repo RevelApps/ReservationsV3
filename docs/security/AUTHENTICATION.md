@@ -1,8 +1,9 @@
 # Authentication
 
-Version 2.0 (2026-11-11). Guestit Reservations has **its own accounts and
-sessions** (ADR 0013). Staff sign in with email and password; on trusted shared
-devices they switch user with a personal PIN (decisions B1, B2, T7). Guests do
+Updated 2026-11-23 (DR-117, FEAT-010). Guestit Book has **its own accounts and
+sessions** (ADR 0013). The normal login uses an emailed one-time code; legacy
+password endpoints remain compatible. On trusted shared devices staff switch
+user with a personal PIN (decisions B1, B2 as amended by DR-117, T7). Guests do
 not sign in: they use the public booking pages and a personal manage link
 (RES-013).
 
@@ -14,7 +15,8 @@ domain logic around them: memberships, roles, invitations, devices.
 
 ```mermaid
 flowchart LR
-  U[User<br/>email, global] --> PW[PasswordCredential<br/>Argon2id hash]
+  U[User<br/>email, global] -.optional.-> PW[PasswordCredential<br/>Argon2id hash]
+  U --> EC[EmailCodeChallenge<br/>browser-bound Argon2id hash]
   U --> PIN[StaffPin<br/>Argon2id hash]
   U --> M[Membership]
   M --> O[Organisation]
@@ -24,16 +26,38 @@ flowchart LR
   D[TrustedDevice<br/>per location] --> S
 ```
 
-- **User** is global (one email address, verified) and holds one password
-  credential and, optionally, one personal PIN.
+- **User** is global (one email address, verified) and may hold a legacy password
+  credential and one personal PIN. New self-registration needs no password.
 - **Membership** links a user to an organisation, optionally to one location,
   with exactly one role. Several memberships are allowed.
 - **Session** belongs to a user, carries the active organisation and location,
-  and records whether it was opened by password or by PIN.
+  and records whether it was opened by email, password or PIN.
 - **TrustedDevice** is a shared device (for example the host-stand iPad) that a
   location manager has marked as trusted for PIN switching.
 
-## Sign-in with email and password
+## Email-code sign-in (DR-117)
+
+`POST /auth/email-code/request` accepts an email and the explicit `remember`
+choice. The response contains a challenge identifier, expiry and resend time,
+never a code. Unknown, disabled, unverified and address-limited users receive
+the same public shape. The mail worker generates six cryptographically random
+digits and stores only an Argon2id hash. The code is valid for ten minutes,
+single-use, limited to five guesses, and bound to the initiating browser by a
+separate Secure, HttpOnly, SameSite=Strict `__Host-` cookie (only its hash is
+stored). Consumption and the attempt counter are transactional and locked.
+
+`POST /auth/email-code/verify` requires both the challenge and `loginCode`.
+Rate limits apply across API instances: request 20/IP/15 minutes and 600/minute
+globally; delivery 3/address/15 minutes, at least 60 seconds apart; verification
+30/IP/15 minutes and 600/minute globally. Address limits are silent to avoid
+account enumeration. No raw code, browser token or code hash is logged.
+
+The normal login and new restaurant signup contain no password field. Signup
+retains its existing email verification link and trial provisioning; its email
+proof opens a non-persistent 12-hour session. Existing credential records and
+invitation/password-recovery routes remain compatible.
+
+## Legacy sign-in with email and password
 
 ```mermaid
 sequenceDiagram
@@ -64,8 +88,12 @@ sequenceDiagram
 
 - Stored server-side in PostgreSQL; the cookie holds only an opaque, random
   identifier (at least 128 bits), stored hashed.
-- **Lifetime (decision B2):** expires after **7 days without use**, and after **30 days**
-  at most, whatever the use.
+- **Email lifetime (DR-117):** the opt-in remembered session and cookie expire
+  at **7 days absolute**. Without opt-in, cookies are browser-session cookies
+  and the server expires the session after **12 hours absolute**. Browser session
+  restoration cannot exceed that server limit. Rotation never extends either.
+- **Legacy password/PIN lifetime (decision B2):** expires after **7 days without
+  use**, and after **30 days** at most, whatever the use.
 - The identifier **rotates** on sign-in, on PIN switch, on step-up and on a
   change of privilege or active organisation.
 - **CSRF protection** on every state-changing request: SameSite cookie plus a
@@ -86,7 +114,7 @@ service (decisions B1, B15).
 1. A location manager marks a device as **trusted** for that location
    (`POST /auth/devices`); the device receives a long-lived device token in its
    own cookie. Trust can be revoked at any time.
-2. A staff member sets a personal **PIN** after a password sign-in
+2. A staff member sets a personal **PIN** after an email or legacy password sign-in
    (`PUT /auth/pin`). It is stored as an Argon2id hash.
 3. On a trusted device the app shows the people with a membership at that
    location; a staff member picks their name and enters their PIN
@@ -97,7 +125,7 @@ service (decisions B1, B15).
 
 **PIN defaults** (register DR-18, confirmed 2026-11-12):
 6 digits; 5 wrong PINs disable PIN switching for that person on that device
-until they sign in with their password; PIN attempts rate-limited per device
+until they sign in with email proof or their legacy password; PIN attempts rate-limited per device
 and per person.
 
 A PIN-based session can do the daily work its role allows. It can **never**
@@ -105,8 +133,13 @@ perform a sensitive action without step-up.
 
 ## Step-up for sensitive actions
 
-Sensitive actions ask for the password again and then do not ask again for 10
-minutes (decision B2). The minimum list:
+Sensitive actions ask for fresh proof and then do not ask again for 10 minutes
+(decision B2, DR-117). Email/PIN sessions use an email code; legacy password
+sessions keep their password confirmation. The email request and verify routes
+under `/auth/step-up/email-code` require the current session and CSRF token.
+The challenge is bound to that exact session and cannot be used for sign-in;
+success rotates identifiers while preserving the original absolute expiry.
+The minimum list:
 
 - deleting a guest, exporting guest data;
 - changing a user's role, inviting or deactivating a user;
