@@ -28,7 +28,7 @@ describe('CMS navigation in the reservation workspace', () => {
     expect(
       within(screen.getByRole('navigation', { name: 'Paginamenu' })).getByRole('link', { name: 'Restaurantgegevens' }),
     ).toHaveAttribute('aria-current', 'page');
-    fireEvent.click(within(rail).getByRole('button', { name: 'Reserveringen' }));
+    fireEvent.click(within(rail).getByRole('button', { name: 'Boekingen' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/floor`));
     expect(screen.getByRole('link', { name: 'Tafeloverzicht' })).toHaveAttribute('aria-current', 'page');
     await act(() => router.navigate(-1));
