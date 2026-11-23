@@ -7,6 +7,7 @@ import { api } from '../../lib/api/endpoints';
 import { errorKey, isCode } from '../../lib/api/messages';
 import { useHqCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
+import { PhoneField } from '../../ui/PhoneField';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useSubmitKey } from '../reservations/queries';
@@ -231,10 +232,10 @@ function LocationForm({
             invalid={bad.has('address.country')}
             onChange={(v) => setAddress({ country: v.toUpperCase() })}
           />
-          <TextInput
+          <PhoneField
             label={t('settings.general.phone')}
             value={draft.phone ?? ''}
-            maxLength={40}
+            defaultCountry={draft.address.country}
             disabled={readOnly || owned}
             invalid={bad.has('phone')}
             onChange={(v) => set({ phone: nullable(v) })}

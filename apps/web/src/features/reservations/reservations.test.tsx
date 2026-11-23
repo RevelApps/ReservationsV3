@@ -17,7 +17,9 @@ import {
 // The end-to-end flows against the real API are in e2e/reservations.e2e.ts.
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
-const page = (query = '') => `/l/${LOC_A}/reservations?date=${DATE}${query}`;
+// The day opens as the time matrix (approved UI); these tests read the list unless they ask for a view.
+const page = (query = '') =>
+  `/l/${LOC_A}/reservations?date=${DATE}${query.includes('view=') ? '' : '&view=list'}${query}`;
 
 beforeEach(() => {
   localStorage.clear();
@@ -130,6 +132,28 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     await screen.findByText('Wijzigingen opgeslagen.');
     const call = api.calls.find((c) => c.key.startsWith('PATCH'))!;
     expect(call.body).toEqual({ version: 1, patch: { occasion: 'Jubileum' } });
+  });
+});
+
+describe('the approved layout (register DR-27)', () => {
+  it('the day opens as the time matrix; the list is one click away', async () => {
+    setup({ rows: [reservation(1)] });
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
+    expect(await screen.findByRole('region', { name: 'Tijdmatrix' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Reserveringen' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Lijst' }));
+    expect(await screen.findByRole('table', { name: 'Reserveringen' })).toBeInTheDocument();
+  });
+
+  it('no panel until a reservation is opened; it opens as a dialog above the list and Escape closes it', async () => {
+    setup({ rows: [reservation(1)] });
+    renderApp(page());
+    fireEvent.click(await screen.findByRole('button', { name: 'Gast 1' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Gast 1' });
+    expect(within(dialog).getByRole('heading', { level: 2 })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('table', { name: 'Reserveringen' })).toBeInTheDocument();
   });
 });
 
@@ -423,7 +447,8 @@ describe('English (acceptance 9)', () => {
     setup({ rows: [reservation(1, { occasion: 'Birthday' })], locale: 'en' });
     renderApp(page());
     expect(await screen.findByRole('heading', { level: 1, name: 'Reservations' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Reservation' })).toHaveLength(2);
+    // One create button: the empty side panel with a second one is gone (the editor is a slide-over).
+    expect(screen.getAllByRole('button', { name: 'Reservation' })).toHaveLength(1);
     expect(await screen.findByRole('columnheader', { name: 'Guest' })).toBeInTheDocument();
     expect(screen.getByText('Confirmed')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Gast 1' }));

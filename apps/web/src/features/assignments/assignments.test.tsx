@@ -313,7 +313,9 @@ describe('placing a walk-in (today)', () => {
 });
 
 describe('provisional and locked tables in the reservation screens (DR-71)', () => {
-  const page = (query = '') => `/l/${LOC_A}/reservations?date=${DATE}${query}`;
+  // The day opens as the time matrix (approved UI); these tests read the list unless they ask for a view.
+  const page = (query = '') =>
+    `/l/${LOC_A}/reservations?date=${DATE}${query.includes('view=') ? '' : '&view=list'}${query}`;
 
   it('the list marks a provisional table and a locked one', async () => {
     setup({

@@ -19,7 +19,9 @@ import {
 // is tested in reports.test.tsx.
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
-const page = (query = '') => `/l/${LOC_A}/reservations?date=${DATE}${query}`;
+// The day opens as the time matrix (approved UI); these tests read the list unless they ask for a view.
+const page = (query = '') =>
+  `/l/${LOC_A}/reservations?date=${DATE}${query.includes('view=') ? '' : '&view=list'}${query}`;
 const REDEMPTION = '0192f0a0-0000-7000-8000-00000000f001';
 
 beforeEach(() => {

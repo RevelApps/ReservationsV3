@@ -78,7 +78,8 @@ describe('the waitlist', () => {
       language: 'nl',
       partySize: 2,
       priority: 'high',
-      phone: '06 12345678',
+      // The phone field sends the number with its country code (ui/PhoneField; NL by default).
+      phone: '+31612345678',
     });
   });
 

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, Switch, TextInput, WEEKDAYS } from './controls';
@@ -89,10 +90,15 @@ export function OffersPanel({ readOnly }: { readOnly: boolean }) {
             ) : null
           }
         />
-        <div className="edwrap">
-          {selected === null ? (
+        {selected === null ? (
+          <div className="introwrap">
             <OfferIntro />
-          ) : current?.scope === 'organisation' ? (
+          </div>
+        ) : null}
+      </div>
+      {selected !== null ? (
+        <SlideOver label={t('settings.offers.title')} onClose={() => setSelected(null)}>
+          {current?.scope === 'organisation' ? (
             <HqOfferNote offer={current} summary={summary(current)} onClose={() => setSelected(null)} />
           ) : (
             <OfferEditor
@@ -100,12 +106,12 @@ export function OffersPanel({ readOnly }: { readOnly: boolean }) {
               offer={current}
               readOnly={readOnly}
               target="location"
-              onDone={setSelected}
+              onDone={() => setSelected(null)}
               onClose={() => setSelected(null)}
             />
           )}
-        </div>
-      </div>
+        </SlideOver>
+      ) : null}
     </>
   );
 }

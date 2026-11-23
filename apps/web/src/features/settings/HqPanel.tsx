@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { DownloadDataCard } from '../hq/DownloadData';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, SaveBar, SettingRow } from './controls';
@@ -197,19 +198,19 @@ function HqOffersCard() {
       </div>
       <div className="modegrid">
         <OfferList offers={offers} selected={selected} onSelect={setSelected} summary={summary} />
-        <div className="edwrap">
-          {selected === null ? null : (
-            <OfferEditor
-              key={selected}
-              offer={current}
-              readOnly={false}
-              target="hq"
-              onDone={setSelected}
-              onClose={() => setSelected(null)}
-            />
-          )}
-        </div>
       </div>
+      {selected !== null ? (
+        <SlideOver label={t('settings.hq.offers')} onClose={() => setSelected(null)}>
+          <OfferEditor
+            key={selected}
+            offer={current}
+            readOnly={false}
+            target="hq"
+            onDone={() => setSelected(null)}
+            onClose={() => setSelected(null)}
+          />
+        </SlideOver>
+      ) : null}
     </>
   );
 }

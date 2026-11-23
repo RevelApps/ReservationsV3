@@ -284,6 +284,9 @@ test('at 360 px wide and by keyboard alone a guest books; nothing scrolls sidewa
   await expect(page.getByLabel('E-mailadres')).toBeFocused();
   await page.keyboard.type(address);
   if (await page.getByLabel('Mobiel nummer').count()) {
+    // The phone field starts with its country code picker (DR-116), then the number.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'Landcode' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Mobiel nummer')).toBeFocused();
     await page.keyboard.type('06 1234 5678');

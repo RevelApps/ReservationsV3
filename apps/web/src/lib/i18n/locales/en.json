@@ -370,8 +370,6 @@
       "filteredBody": "Change your filter or search."
     },
     "panel": {
-      "emptyTitle": "No reservation open",
-      "emptyBody": "Choose a reservation to see its details.",
       "goneTitle": "Reservation not found",
       "goneBody": "This reservation is not (or no longer) on this day."
     },
@@ -621,10 +619,6 @@
     "waiting": "Waiting",
     "offerExpired": "Offer expired",
     "meta": "Position {{position}} · {{party}} · waiting since {{since}}",
-    "panel": {
-      "emptyTitle": "No guest open",
-      "emptyBody": "Choose someone on the waitlist to offer a place or change their details."
-    },
     "section": {
       "guest": "1. The guest",
       "guestSub": "Without a phone number we cannot offer a place.",
@@ -729,9 +723,7 @@
       "zoneTitle": "2. Zone",
       "zoneSub": "Without a table the booking counts in the capacity of this zone.",
       "open": "Open booking",
-      "foot": "Changes go through the same check as the time matrix",
-      "emptyTitle": "No booking chosen",
-      "emptyBody": "Choose a booking to pick a table, combination or zone yourself, or give it the best table in one click."
+      "foot": "Changes go through the same check as the time matrix"
     }
   },
   "floor": {
@@ -3036,5 +3028,8 @@
       "eveningsTitle": "Per evening",
       "note": "Costs are an estimate: items given × the cost price in the agreement."
     }
+  },
+  "phone": {
+    "country": "Country code"
   }
 }

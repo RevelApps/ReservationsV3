@@ -8,6 +8,7 @@ import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { describeProblem } from './labels';
@@ -38,7 +39,8 @@ const VISITS: VisitStatus[] = ['expected', 'arrived', 'seated', 'done'];
 /**
  * The reservations screen (A-01; the prototype's SCR.res): the business date
  * in the location's own zone, as a day or per service, as a list or a time
- * matrix, with search and filters and the editor as an inline panel. State
+ * matrix (the default, as in the approved UI), with search and filters; the
+ * editor opens as a slide-over (ui/SlideOver; register DR-27). State
  * that is worth sharing or reloading (date, view, service, zone, open
  * reservation) lives in the address; search and filters are per visit.
  */
@@ -57,7 +59,8 @@ export function ReservationsPage() {
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const mode = params.get('mode') === 'service' ? 'service' : 'day';
-  const view = mode === 'day' && params.get('view') === 'matrix' ? 'matrix' : 'list';
+  // The time matrix is the default of the day view (approved UI: resView 'matrix'); the service view is a list.
+  const view = mode === 'day' && params.get('view') !== 'list' ? 'matrix' : 'list';
   const zone = params.get('zone');
   const selected = params.get('r');
 
@@ -331,7 +334,7 @@ export function ReservationsPage() {
               aria-pressed={unassigned}
               onClick={() => {
                 setUnassigned((u) => !u);
-                update({ view: null });
+                update({ view: 'list' });
               }}
             >
               {t('res.withoutTable', { count: count.unassigned })}
@@ -430,7 +433,7 @@ export function ReservationsPage() {
               aria-label={t('res.view.matrix')}
               title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
               disabled={mode === 'service'}
-              onClick={() => update({ view: 'matrix' })}
+              onClick={() => update({ view: null })}
             >
               <Icon name="matrix" />
             </button>
@@ -440,7 +443,7 @@ export function ReservationsPage() {
               aria-pressed={view === 'list'}
               aria-label={t('res.view.list')}
               title={t('res.view.list')}
-              onClick={() => update({ view: null })}
+              onClick={() => update({ view: 'list' })}
             >
               <Icon name="list" />
             </button>
@@ -569,50 +572,44 @@ export function ReservationsPage() {
         </div>
       ) : null}
 
-      <div className={`modegrid${selected ? ' open' : ''}`}>
+      <div className="modegrid">
         <div className="planbody desk">
           {loading || failed ? null : <TypeBar types={types} counts={perType} value={type} onChange={setType} />}
           {body}
         </div>
-        <div className="edwrap">
-          {selected === 'new' && can('reservation.create') ? (
-            <ReservationEditor
-              reservation={null}
-              defaults={defaults}
-              floor={floor.data}
-              onClose={closePanel}
-              onCreated={(r) => update({ r: r.id, date: r.businessDate === today ? null : r.businessDate })}
-            />
-          ) : selectedReservation ? (
-            <ReservationEditor
-              reservation={selectedReservation}
-              jump={jump?.id === selectedReservation.id ? jump.n : undefined}
-              defaults={{ date }}
-              floor={floor.data}
-              onClose={closePanel}
-              onCreated={() => undefined}
-            />
-          ) : selected && !loading ? (
-            <div className="panelstate">
-              <h2>{t('res.panel.goneTitle')}</h2>
-              <p>{t('res.panel.goneBody')}</p>
-              <button type="button" className="btn-secondary" onClick={closePanel}>
-                {t('res.editor.close')}
-              </button>
-            </div>
-          ) : (
-            <div className="panelstate">
-              <h2>{t('res.panel.emptyTitle')}</h2>
-              <p>{t('res.panel.emptyBody')}</p>
-              {can('reservation.create') ? (
-                <button type="button" className="btn-primary" onClick={() => startNew()}>
-                  {t('res.new')} <Icon name="plus" />
-                </button>
-              ) : null}
-            </div>
-          )}
-        </div>
       </div>
+      {selected === 'new' && can('reservation.create') ? (
+        <SlideOver label={t('res.editor.new')} onClose={closePanel}>
+          <ReservationEditor
+            reservation={null}
+            defaults={defaults}
+            floor={floor.data}
+            onClose={closePanel}
+            onCreated={(r) => update({ r: r.id, date: r.businessDate === today ? null : r.businessDate })}
+          />
+        </SlideOver>
+      ) : selectedReservation ? (
+        <SlideOver label={selectedReservation.guest?.name ?? t('day.title')} onClose={closePanel} light>
+          <ReservationEditor
+            reservation={selectedReservation}
+            jump={jump?.id === selectedReservation.id ? jump.n : undefined}
+            defaults={{ date }}
+            floor={floor.data}
+            onClose={closePanel}
+            onCreated={() => undefined}
+          />
+        </SlideOver>
+      ) : selected && selected !== 'new' && !loading ? (
+        <SlideOver label={t('res.panel.goneTitle')} onClose={closePanel} light>
+          <div className="panelstate">
+            <h2>{t('res.panel.goneTitle')}</h2>
+            <p>{t('res.panel.goneBody')}</p>
+            <button type="button" className="btn-secondary" onClick={closePanel}>
+              {t('res.editor.close')}
+            </button>
+          </div>
+        </SlideOver>
+      ) : null}
     </div>
   );
 }

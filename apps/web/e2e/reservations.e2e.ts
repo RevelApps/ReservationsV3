@@ -13,10 +13,20 @@ const UTRECHT = env.locations.utrecht;
 const AMERSFOORT = env.locations.amersfoort;
 const DATE = env.dates.flow;
 
-const day = (location: string, date: string, query = '') => `/l/${location}/reservations?date=${date}${query}`;
+// The day opens as the time matrix (approved UI; DR-116); these steps read the list unless they ask for a view.
+const day = (location: string, date: string, query = '') =>
+  `/l/${location}/reservations?date=${date}${query.includes('view=') ? '' : '&view=list'}${query}`;
 const list = (page: Page) => page.getByRole('table', { name: /^(Reserveringen|Reservations)$/ });
 const row = (page: Page, name: string) => list(page).getByRole('row').filter({ hasText: name });
 const editor = (page: Page) => page.locator('.edcard');
+
+/** An open reservation is a slide-over above the screen (DR-116); Escape closes it so the list and header can be used. */
+async function closePanel(page: Page) {
+  const panel = page.getByRole('dialog');
+  if ((await panel.count()) === 0) return;
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+}
 
 async function signedIn(page: Page, person: Person) {
   await signIn(page, person);
@@ -56,6 +66,7 @@ async function create(
   page: Page,
   values: { name: string; time: string; seat?: string; party?: number; occasion?: string; request?: boolean },
 ) {
+  await closePanel(page);
   await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
   await expect(editor(page).getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Tijd/), values.time);
@@ -94,6 +105,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(row(page, 'E2E Bakker')).toContainText('Verjaardag');
     await expect(row(page, 'E2E Bakker')).toContainText('K1');
 
+    await closePanel(page);
     await row(page, 'E2E Bakker').getByRole('button', { name: 'E2E Bakker', exact: true }).click();
     await expect(editor(page).getByLabel('Gelegenheid')).toHaveValue('Verjaardag');
     await editor(page)
@@ -132,20 +144,25 @@ test.describe('the reservation workflow (Dutch)', () => {
     await page.goto(day(UTRECHT, DATE));
     await create(page, { name: 'E2E Status', time: '20:00', seat: 'K2 ' });
 
+    await closePanel(page);
     await row(page, 'E2E Status').getByRole('button', { name: 'Annuleren: E2E Status' }).click();
     await expect(page.getByText('Reservering geannuleerd.')).toBeVisible();
     await expect(row(page, 'E2E Status')).toContainText('Geannuleerd');
+    await row(page, 'E2E Status').getByRole('button', { name: 'E2E Status', exact: true }).click();
     await editor(page).getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Terugzetten naar bevestigd' }).click();
     await expect(page.getByText('Reservering teruggezet.')).toBeVisible();
     await expect(row(page, 'E2E Status')).toContainText('Bevestigd');
 
+    await closePanel(page);
     await row(page, 'E2E Status').getByRole('button', { name: 'Aangekomen: E2E Status' }).click();
     await expect(row(page, 'E2E Status')).toContainText('Aangekomen');
+    await row(page, 'E2E Status').getByRole('button', { name: 'E2E Status', exact: true }).click();
     await editor(page).getByRole('button', { name: 'Gezeten' }).click();
     await expect(row(page, 'E2E Status')).toContainText('Aan tafel');
 
     await create(page, { name: 'E2E Weg', time: '20:15', seat: 'S2 ' });
+    await closePanel(page);
     await row(page, 'E2E Weg').getByRole('button', { name: 'No-show: E2E Weg' }).click();
     await expect(page.getByText('Gemarkeerd als no-show.')).toBeVisible();
     await expect(row(page, 'E2E Weg')).toContainText('No-show');
@@ -166,6 +183,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await create(page, { name: 'E2E Nacht', time: '00:30 +1', occasion: 'Afscheid' });
     await expect(row(page, 'E2E Nacht').getByRole('cell').first()).toHaveText('00:30+1');
 
+    await closePanel(page);
     await page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: 'Dienst' }).click();
     await page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ }).click();
     await expect(row(page, 'E2E Nacht')).toContainText('00:30+1');
@@ -287,6 +305,7 @@ test('Floor Staff see the day and service views with visit actions only; the API
   await expect(editor(page).getByRole('button', { name: 'Meer acties' })).toHaveCount(0);
   await expect(editor(page).getByRole('button', { name: 'Gezeten' })).toBeVisible();
 
+  await closePanel(page);
   await page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: 'Dienst' }).click();
   await page.getByRole('button', { name: /^Diner · 17:00–21:45/ }).click();
   await expect(row(page, 'E2E Vloer')).toHaveCount(1);
@@ -379,6 +398,7 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await expect(page.getByText('Reservation saved.')).toBeVisible();
   await expect(row(page, 'E2E English')).toContainText('Anniversary');
   await expect(row(page, 'E2E English')).toContainText('Confirmed');
+  await closePanel(page);
   await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Service' }).click();
   await expect(page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ })).toBeVisible();
   // The time matrix shows one day: in the service view its button is disabled.

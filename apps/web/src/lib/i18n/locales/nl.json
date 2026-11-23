@@ -370,8 +370,6 @@
       "filteredBody": "Pas je filter of zoekopdracht aan."
     },
     "panel": {
-      "emptyTitle": "Geen reservering geopend",
-      "emptyBody": "Kies een reservering om de details te zien.",
       "goneTitle": "Reservering niet gevonden",
       "goneBody": "Deze reservering staat niet (meer) op deze dag."
     },
@@ -621,10 +619,6 @@
     "waiting": "Wachtend",
     "offerExpired": "Aanbod verlopen",
     "meta": "Plaats {{position}} · {{party}} · wacht sinds {{since}}",
-    "panel": {
-      "emptyTitle": "Geen gast geopend",
-      "emptyBody": "Kies iemand van de wachtlijst om een plek aan te bieden of de gegevens te wijzigen."
-    },
     "section": {
       "guest": "1. De gast",
       "guestSub": "Zonder telefoonnummer kunnen we geen plek aanbieden.",
@@ -729,9 +723,7 @@
       "zoneTitle": "2. Zone",
       "zoneSub": "Zonder tafel telt de reservering mee in de capaciteit van deze zone.",
       "open": "Reservering openen",
-      "foot": "Wijzigingen lopen door dezelfde controle als de tijdmatrix",
-      "emptyTitle": "Geen reservering gekozen",
-      "emptyBody": "Kies een reservering om zelf een tafel, combinatie of zone te kiezen, of geef haar met één klik de beste tafel."
+      "foot": "Wijzigingen lopen door dezelfde controle als de tijdmatrix"
     }
   },
   "floor": {
@@ -3036,5 +3028,8 @@
       "eveningsTitle": "Per avond",
       "note": "Kosten zijn een schatting: verstrekte stuks × de kostprijs in de afspraak."
     }
+  },
+  "phone": {
+    "country": "Landcode"
   }
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, TextInput } from './controls';
@@ -79,8 +80,8 @@ export function TagsPanel({ kind, readOnly }: { kind: TagKind; readOnly: boolean
             </table>
           )}
         </div>
-        <div className="edwrap">
-          {selected === null ? (
+        {selected === null ? (
+          <div className="introwrap">
             <div className="edcard">
               <div className="edtitle">
                 <h2>{t(`settings.${k}.introTitle`)}</h2>
@@ -92,18 +93,21 @@ export function TagsPanel({ kind, readOnly }: { kind: TagKind; readOnly: boolean
                 </div>
               </div>
             </div>
-          ) : (
-            <TagEditor
-              key={selected}
-              kind={kind}
-              tag={current}
-              readOnly={readOnly}
-              onDone={setSelected}
-              onClose={() => setSelected(null)}
-            />
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
+      {selected !== null ? (
+        <SlideOver label={t(`settings.${k}.title`)} onClose={() => setSelected(null)}>
+          <TagEditor
+            key={selected}
+            kind={kind}
+            tag={current}
+            readOnly={readOnly}
+            onDone={() => setSelected(null)}
+            onClose={() => setSelected(null)}
+          />
+        </SlideOver>
+      ) : null}
     </>
   );
 }

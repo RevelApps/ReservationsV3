@@ -8,6 +8,7 @@ import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
@@ -196,8 +197,12 @@ export function AssignPage() {
           ))}
         </span>
       </div>
-      <div className={`modegrid${chosen ? ' open' : ''}`}>
+      <div className="modegrid">
         <div className="planbody desk">
+          {/* Block B20: the planner's suggestions for the service or day shown (table.assign). */}
+          {can('table.assign') ? (
+            <RecommendationPanel date={inService ? serviceDate! : today} serviceId={inService ? serviceId : null} />
+          ) : null}
           {list.isPending ? (
             <LoadingState />
           ) : list.isError ? (
@@ -284,39 +289,28 @@ export function AssignPage() {
             </div>
           )}
         </div>
-        <div className="edwrap">
-          {chosen ? (
-            <AssignPanel
-              r={chosen}
-              zones={zones}
-              zoneName={zoneName}
-              dayLabel={dayLabel(chosen)}
-              canAssign={can('table.assign')}
-              canModify={can('reservation.modify')}
-              busy={busy}
-              onAssign={(seat) => assign.mutate({ r: chosen, seat })}
-              onZone={(zoneId) =>
-                undo.mutate(
-                  { r: chosen, zoneId },
-                  { onSuccess: () => toast.show(t('assign.zoneMoved', { zone: zoneName(zoneId) })) },
-                )
-              }
-              onClose={() => go({ sel: null })}
-            />
-          ) : (
-            <div className="sidestack">
-              {/* Block B20: the planner's suggestions for the service or day shown (table.assign). */}
-              {can('table.assign') ? (
-                <RecommendationPanel date={inService ? serviceDate! : today} serviceId={inService ? serviceId : null} />
-              ) : null}
-              <div className="panelstate">
-                <h2>{t('assign.panel.emptyTitle')}</h2>
-                <p>{t('assign.panel.emptyBody')}</p>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
+      {chosen ? (
+        <SlideOver label={chosen.guest?.name ?? t('assign.title')} onClose={() => go({ sel: null })} light>
+          <AssignPanel
+            r={chosen}
+            zones={zones}
+            zoneName={zoneName}
+            dayLabel={dayLabel(chosen)}
+            canAssign={can('table.assign')}
+            canModify={can('reservation.modify')}
+            busy={busy}
+            onAssign={(seat) => assign.mutate({ r: chosen, seat })}
+            onZone={(zoneId) =>
+              undo.mutate(
+                { r: chosen, zoneId },
+                { onSuccess: () => toast.show(t('assign.zoneMoved', { zone: zoneName(zoneId) })) },
+              )
+            }
+            onClose={() => go({ sel: null })}
+          />
+        </SlideOver>
+      ) : null}
     </div>
   );
 }

@@ -8,7 +8,9 @@ import { ApiError } from '../../lib/api/client';
 import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, formatTime, isBusinessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
+import { PhoneField } from '../../ui/PhoneField';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
@@ -97,7 +99,7 @@ export function WaitlistPage() {
       <div className="secguide" style={{ marginBottom: 14 }}>
         {t('wait.guide')}
       </div>
-      <div className={`modegrid${selected ? ' open' : ''}`}>
+      <div className="modegrid">
         <div className="planbody desk">
           {list.isPending ? (
             <LoadingState />
@@ -174,33 +176,30 @@ export function WaitlistPage() {
             </div>
           )}
         </div>
-        <div className="edwrap">
-          {selected === 'new' && can('reservation.create') ? (
-            <WaitlistEditor
-              entry={null}
-              date={date}
-              position={0}
-              seatLabel={() => ''}
-              onClose={() => go({ w: null })}
-              onCreated={(e) => go({ w: e.id })}
-            />
-          ) : entry ? (
-            <WaitlistEditor
-              entry={entry}
-              date={date}
-              position={items.indexOf(entry) + 1}
-              seatLabel={(id) => seats.get(id)?.label ?? ''}
-              onClose={() => go({ w: null })}
-              onCreated={() => undefined}
-            />
-          ) : (
-            <div className="panelstate">
-              <h2>{t('wait.panel.emptyTitle')}</h2>
-              <p>{t('wait.panel.emptyBody')}</p>
-            </div>
-          )}
-        </div>
       </div>
+      {selected === 'new' && can('reservation.create') ? (
+        <SlideOver label={t('wait.new')} onClose={() => go({ w: null })}>
+          <WaitlistEditor
+            entry={null}
+            date={date}
+            position={0}
+            seatLabel={() => ''}
+            onClose={() => go({ w: null })}
+            onCreated={(e) => go({ w: e.id })}
+          />
+        </SlideOver>
+      ) : entry ? (
+        <SlideOver label={entry.name} onClose={() => go({ w: null })} light>
+          <WaitlistEditor
+            entry={entry}
+            date={date}
+            position={items.indexOf(entry) + 1}
+            seatLabel={(id) => seats.get(id)?.label ?? ''}
+            onClose={() => go({ w: null })}
+            onCreated={() => undefined}
+          />
+        </SlideOver>
+      ) : null}
     </div>
   );
 }
@@ -458,17 +457,12 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
                   onChange={(ev) => set('name', ev.target.value)}
                 />
               </div>
-              <div className="field">
-                <label htmlFor={`${id}-phone`}>{t('res.field.phone')}</label>
-                <input
-                  id={`${id}-phone`}
-                  type="tel"
-                  value={form.phone}
-                  maxLength={32}
-                  autoComplete="off"
-                  onChange={(ev) => set('phone', ev.target.value)}
-                />
-              </div>
+              <PhoneField
+                label={t('res.field.phone')}
+                value={form.phone}
+                defaultCountry={location.address.country}
+                onChange={(v) => set('phone', v)}
+              />
               <div className="field">
                 <label htmlFor={`${id}-email`}>{t('res.field.email')}</label>
                 <input
