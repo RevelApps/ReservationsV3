@@ -1,0 +1,259 @@
+/*
+ * Responsive layer (FEAT-011). Loaded after the Staff theme by the staff and
+ * the public entry. Widths the app is checked at: 320, 360, 390 (phones),
+ * 768 (tablet portrait), 1024 (tablet landscape), 1280 and 1440 (desktop).
+ *
+ * Rules of thumb:
+ * - Nothing makes the page scroll sideways, at any width.
+ * - Working lists (reservations, waitlist, phases, messages, locations,
+ *   organisations) fit the screen: on a phone each row is a card.
+ * - Timelines and figure tables may scroll sideways inside their own box
+ *   (time matrix, head-office week, report tables, chart bars, zone filter);
+ *   their first column stays in view.
+ */
+
+/* ---- Tables as cards on a narrow screen (src/ui/stackTable.ts) ---------- */
+@media (max-width: 640px) {
+  .tbl.stack,
+  .tbl.stack tbody,
+  .tbl.stack tr,
+  .tbl.stack td,
+  .tbl.stack tbody th {
+    display: block;
+    width: 100%;
+  }
+  .tbl.stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .tbl.stack tbody tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .tbl.stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .tbl.stack td,
+  .tbl.stack tbody th {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* Labels form a column on the left; the values follow, left aligned. */
+  .tbl.stack td::before,
+  .tbl.stack tbody th::before {
+    /* Shown, not read: a screen reader already announces the column header. */
+    content: attr(data-label) / '';
+    flex: 0 0 96px;
+    color: var(--ink-3);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .tbl.stack td[data-label='']::before,
+  .tbl.stack tbody th[data-label='']::before,
+  .tbl.stack td:not([data-label])::before {
+    content: none;
+  }
+  /* The first cell is the row's name: a little larger, on its own line. */
+  .tbl.stack tbody tr > :first-child {
+    font-size: 15px;
+  }
+  /* Cells hidden on a tablet (source, quick actions) return on a phone card. */
+  .tbl.stack .col-src,
+  .tbl.stack .col-qa {
+    display: flex;
+  }
+  .tbl.stack .col-qa {
+    padding-top: 6px;
+  }
+  .tbl.stack .col-qa:not(:has(button)) {
+    display: none;
+  }
+  /* A full-width row (empty state, group heading) stays one block. */
+  .tbl.stack td[colspan] {
+    display: block;
+    text-align: center;
+  }
+  .tbl.stack td[colspan] > * {
+    text-align: inherit;
+  }
+}
+
+/* ---- Figure tables and timelines: scroll inside, first column stays ------ */
+.reporttable th:first-child,
+.reporttable td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel-bg, var(--surface-0));
+}
+
+/* ---- Screen headers: the date bar and its buttons wrap ----------------- */
+@media (max-width: 640px) {
+  .screenhead .datenav {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .screenhead .datenav .datebox {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .screenhead .datenav > .btn-primary {
+    margin-left: auto;
+  }
+}
+
+/* ---- The language switch never shrinks below its two buttons ------------ */
+.seg:has(> button[lang]) {
+  flex: none;
+}
+
+/* ---- Phone field: fits a 320 px screen ---------------------------------- */
+.phonefield {
+  min-width: 0;
+  max-width: 100%;
+}
+.phonefield input {
+  min-width: 0;
+  width: 100%;
+}
+
+/* ---- Staff shell ---------------------------------------------------------- */
+/* Tablet and small laptop: the page menu opens over the screen next to the
+   rail instead of narrowing it; it starts closed (StaffLayout compactNavigation). */
+@media (min-width: 561px) and (max-width: 1279px) {
+  .cms-body {
+    position: relative;
+  }
+  .cms-shell .cms-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 120px;
+    z-index: 40;
+    width: 260px;
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.12);
+  }
+  .cms-shell .cms-page-context,
+  .cms-shell:has(.cms-panel) .cms-page-context {
+    display: flex;
+    padding: 0 16px;
+  }
+}
+/* Phone: the module bar shares the width; a long label wraps instead of
+   pushing the bar sideways. */
+@media (max-width: 560px) {
+  .cms-shell .cms-rail {
+    overflow: hidden;
+  }
+  .cms-shell .cms-module {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px 2px;
+    white-space: normal;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+    gap: 4px;
+  }
+  .cms-shell .cms-module span {
+    max-width: 100%;
+  }
+}
+
+/* Phone: a list grows with the page instead of scrolling in a short box
+   under the day header (the time matrix keeps its own scroll area). */
+@media (max-width: 640px) {
+  .resscreen:has(.listscroll),
+  .resscreen:has(.listscroll) > .modegrid,
+  .modegrid > .planbody:has(> .listscroll),
+  .planbody > .listscroll {
+    flex: none;
+    min-height: auto;
+    overflow: visible;
+  }
+}
+
+/* ---- Slide-over panels ---------------------------------------------------- */
+/* Tablet: a roomier panel (it lies over the screen, so it takes nothing away). */
+@media (min-width: 821px) and (max-width: 1279px) {
+  .slideover {
+    width: min(560px, 100vw);
+  }
+}
+/* Forms inside a panel follow the panel's width, not the screen's. */
+.slideover {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .fgrid3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fgrid3 > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 400px) {
+  .fgrid2,
+  .fgrid3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- Small phones (≤ 420 px): panels and cards give back their padding ---- */
+@media (max-width: 420px) {
+  .edtitle {
+    padding: 14px 14px 0;
+  }
+  .pbody {
+    padding: 12px;
+  }
+  .pbody .edsec,
+  .setcard .edsec {
+    padding: 12px;
+  }
+  /* The Guestit Admin console: a narrower icon rail and tighter page edges. */
+  .shell:not(.cms-shell) > .gnav {
+    width: 56px;
+  }
+  .shell:not(.cms-shell) .work {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .admpage .pbody {
+    padding: 10px;
+  }
+}
+
+/* ---- Long words and long pills wrap instead of sticking out ------------- */
+@media (max-width: 640px) {
+  .planhead .pill {
+    max-width: 100%;
+    height: auto;
+    min-height: 26px;
+    white-space: normal;
+    text-align: left;
+  }
+  .screenhead h1,
+  .planhead h1 {
+    hyphens: auto;
+    overflow-wrap: break-word;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .setctl .seg {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+}

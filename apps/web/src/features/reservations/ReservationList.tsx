@@ -7,6 +7,7 @@ import type { Can } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { BOOKING_PILL, originLabel } from './labels';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
+import { stackTable } from '../../ui/stackTable';
 
 /** A reservation type as the team sees it (block B29): the name and the colour. */
 export interface TypeInfo {
@@ -54,7 +55,7 @@ export function ReservationList({ rows, selectedId, seats, zones, types, showEnd
   const phone = usePhone();
   return (
     <div className="card flush listscroll">
-      <table className="tbl" aria-label={t('res.list.label')}>
+      <table className="tbl stack" ref={stackTable} aria-label={t('res.list.label')}>
         <thead>
           <tr>
             <th scope="col">{t('res.list.time')}</th>

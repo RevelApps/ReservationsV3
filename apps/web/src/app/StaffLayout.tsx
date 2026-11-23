@@ -31,7 +31,8 @@ export function useSaveLocale() {
   });
 }
 
-const compactNavigation = () => window.matchMedia?.('(max-width: 820px)').matches ?? false;
+// Below 1280 px the page menu is an overlay (styles/responsive.css): it starts closed and closes after a choice.
+const compactNavigation = () => window.matchMedia?.('(max-width: 1279px)').matches ?? false;
 
 /** CMS navigation: a persistent module rail, its page menu, and a full-width top bar (B16). */
 export function StaffLayout() {

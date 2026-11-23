@@ -319,3 +319,76 @@ test('semantic text/mark pairs maintain contrast on light and dark surfaces', as
   for (const pair of pairs) expect(pair.ratio, `${pair.fg} / ${pair.bg}`).toBeGreaterThanOrEqual(pair.minimum);
   api.check();
 });
+
+// FEAT-011: the workspace is responsive. Nothing on the page sticks out sideways
+// except inside the intentional scroll areas (time matrix, zone filter).
+async function nothingSticksOut(page: Page) {
+  const out = await page.evaluate(() => {
+    const vw = innerWidth;
+    // The header of a stacked table is visually hidden (clipped) but kept for screen readers.
+    const scrollArea = '.mx-wrap, .zoneseg, .bars, .reporttable, .hqweek, .tbl.stack thead';
+    return [...document.querySelectorAll('body *')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || el.closest(scrollArea) || el.closest('[aria-hidden="true"]')) return false;
+        return r.right > vw + 1 || r.left < -1;
+      })
+      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`)
+      .slice(0, 5);
+  });
+  expect(out).toEqual([]);
+}
+
+for (const width of [320, 390]) {
+  test(`responsive ${width}: list rows become labelled cards, the menu bar fits`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const api = await scenario(page);
+    await page.goto(LIST);
+    const table = page.getByRole('table', { name: 'Reserveringen' });
+    await expect(table).toBeVisible();
+    await expect(table.locator('thead')).toHaveCSS('position', 'absolute');
+    const row = table.getByRole('row').filter({ hasText: 'Familie Jansen' });
+    await expect(row).toHaveCSS('display', 'block');
+    await expect(row.getByRole('cell').first()).toHaveAttribute('data-label', 'Tijd');
+    const guest = row.getByRole('cell').nth(1);
+    await expect(guest).toHaveAttribute('data-label', 'Gast');
+    // The visible label is not part of the cell's accessible name (the column header is).
+    await expect(guest).not.toHaveAccessibleName(/^Gast/);
+    await expect(guest.getByRole('button', { name: 'Familie Jansen', exact: true })).toBeInViewport();
+    const quick = row.getByRole('cell').last();
+    await quick.scrollIntoViewIfNeeded();
+    await expect(quick.getByRole('button').first()).toBeInViewport();
+    // A row without quick actions shows no empty quick-actions label.
+    const done = table.getByRole('row').filter({ hasText: 'Kim Smit' });
+    await expect(done.locator('.col-qa')).toBeHidden();
+    for (const module of await page.locator('.cms-rail .cms-module').all()) await expect(module).toBeInViewport();
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    await page.screenshot({ path: info.outputPath(`responsive-list-${width}.png`), fullPage: true });
+    await page.goto(`${BASE}/waitlist?date=${DATE}`);
+    await expect(page.getByText('Tessa Meijer')).toBeVisible();
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    api.check();
+  });
+}
+
+for (const width of [768, 1024]) {
+  test(`responsive ${width}: the page menu starts closed and opens over the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const api = await scenario(page);
+    await page.goto(LIST);
+    await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
+    const toggle = page.getByRole('button', { name: 'Paginamenu' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.cms-panel')).toHaveCount(0);
+    const before = await page.locator('main#main').boundingBox();
+    await toggle.click();
+    await expect(page.locator('.cms-panel')).toBeVisible();
+    await expect(page.locator('.cms-panel')).toHaveCSS('position', 'absolute');
+    expect((await page.locator('main#main').boundingBox())!.width).toBe(before!.width);
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    api.check();
+  });
+}

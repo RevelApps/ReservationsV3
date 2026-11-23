@@ -16,6 +16,7 @@ import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
 import { seatIndex } from '../reservations/model';
 import { useFloor, useRefreshReservations, useScope, useSubmitKey } from '../reservations/queries';
+import { stackTable } from '../../ui/stackTable';
 
 /**
  * The waitlist (RES-009; the prototype's SCR.wait; register DR-68): guests
@@ -107,7 +108,7 @@ export function WaitlistPage() {
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : (
             <div className="card flush listscroll">
-              <table className="tbl" aria-label={t('wait.title')}>
+              <table className="tbl stack" ref={stackTable} aria-label={t('wait.title')}>
                 <thead>
                   <tr>
                     <th scope="col">#</th>

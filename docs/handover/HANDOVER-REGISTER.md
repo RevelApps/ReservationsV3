@@ -66,6 +66,7 @@ never reused.
 | FEAT-007 | Booking Experiences — rewarded time shifts in the widget, frozen agreements, issue tracking, reporting | Widget / Reservations / Configuration / Reporting | **Approved** — v1.1 + v2.0 decision update | in handover-002 (prepared) | not started — block B32 |
 | FEAT-008 | Native Guestit POS integration — V1 scope: inbound walk-ins only | Integrations / Reservations | **Approved** — v1.0 + v2.0 decision update (POS-facing API post-launch) | in handover-002 (prepared) | not started — block B35 |
 | FEAT-009 | Google Reservations — V1 scope: phase 1 (reservation link per location) | Integrations / Public booking / Reporting | **Approved** — v1.0 + v2.0 decision update (phase 2 pending Google, phase 3 deferred) | in handover-002 (prepared) | not started — block B33 |
+| FEAT-011 | Staff design finished, and the whole app responsive | Web front end | **Requested** — product owner 2026-11-23 (register DR-117) | not handed over | implemented on local branch `feature/FEAT-011-staff-design-responsive`, pending review |
 
 **Version 2.0.** Each FEAT document now starts with a *v2.0 decision update*
 that takes precedence over the rest of the document. Handover status moves to

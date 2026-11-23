@@ -1,0 +1,41 @@
+# FEAT-011 — Handover specification
+
+**Feature ID:** FEAT-011 — Staff design finished, and the whole app responsive
+**Version:** 1.0 (2026-11-23)
+**Implementation prompt:** `FEATURE-PROMPT.md` (same directory)
+
+| | |
+|---|---|
+| Specification status | **Requested** by the product owner, 2026-11-23 |
+| Handover status | **Not handed over** — only when the product owner says so |
+| Implementation status | **Implemented on a local branch, pending review** (`feature/FEAT-011-staff-design-responsive`) |
+| Previous handover | handover-002 |
+| Open points | none |
+
+## 1. Items
+
+| # | Item | Kind | Detail |
+|---|---|---|---|
+| 1 | CMS navigation, branding, Staff palette (DR-113 to DR-115) | EXISTING | From `feature/B16-cms-navigation`; finished here. |
+| 2 | Slide-overs, matrix default, phone field (DR-116) | EXISTING | Unchanged. |
+| 3 | NL section name "Instellingen" | MODIFIED | Was "Beheer" on the Codex branch. |
+| 4 | One-page section opens from the rail | MODIFIED | `apps/web/src/app/StaffLayout.tsx`. |
+| 5 | Staff colours on avatar and account page | MODIFIED | `cms.css`, `account.css`. |
+| 6 | Presentation checks in the e2e suite | MODIFIED | `scripts/run-suite.mjs`. |
+| 7 | Responsive layer | NEW | `apps/web/src/styles/responsive.css`, loaded last by the staff and public entries. |
+| 8 | Tables as labelled cards | NEW | `apps/web/src/ui/stackTable.ts` (ref helper: `data-label` from the header, explicit table roles); `className="tbl stack"` on eight working-list tables. |
+| 9 | Page menu as an overlay below 1280 px | MODIFIED | `compactNavigation` in `StaffLayout.tsx` (was 820 px). |
+| 10 | Backend, contracts, database, jobs | UNCHANGED | — |
+
+## 2. Tests
+
+- `apps/web/src/ui/stackTable.test.ts` — labels, column spans, new rows, a
+  header language change, roles.
+- `apps/web/browser-checks/staff-theme.spec.ts` — at 320 and 390 px: list rows
+  are labelled cards, the labels are not read twice, quick actions reachable,
+  the menu bar fits, nothing sticks out, waitlist fits; at 768 and 1024 px: the
+  page menu starts closed and opens over the screen without narrowing it.
+- Existing checks updated for the review fixes ("Instellingen", Reports as a link).
+- A local audit of about 48 screens at seven widths with the demo data found
+  no sideways page scroll and no clipped content (the tool and its demo
+  credentials stay outside the repository).

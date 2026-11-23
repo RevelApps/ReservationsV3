@@ -8,6 +8,7 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, Switch, TextInput } from './controls';
 import { usePhases, useSettingsMutation } from './queries';
+import { stackTable } from '../../ui/stackTable';
 
 export const PHASE_ICONS: PhaseIcon[] = [
   'check',
@@ -91,7 +92,7 @@ export function PhasesPanel({ readOnly }: { readOnly: boolean }) {
       </div>
       <div className="modegrid">
         <div className="card flush listscroll">
-          <table className="tbl">
+          <table className="tbl stack" ref={stackTable}>
             <thead>
               <tr>
                 <th>

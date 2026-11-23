@@ -17,6 +17,7 @@ import { useFloor, useOperationalDay, useRefreshReservations, useScope } from '.
 import { type Period, PERIODS, periodRange, sortWorkList, WORK_LIST_MAX, WORK_SORTS, type WorkSort } from './model';
 import { suggestion, useFeasible, useWorkList } from './queries';
 import { RecommendationPanel } from './RecommendationPanel';
+import { stackTable } from '../../ui/stackTable';
 
 /**
  * "To be assigned" (block B18; the prototype's SCR.assign; register DR-71):
@@ -214,7 +215,7 @@ export function AssignPage() {
                   {t('assign.capped', { shown: WORK_LIST_MAX, total: all.length })}
                 </div>
               ) : null}
-              <table className="tbl" aria-label={t('assign.title')}>
+              <table className="tbl stack" ref={stackTable} aria-label={t('assign.title')}>
                 <thead>
                   <tr>
                     <th scope="col">{t('assign.col.arrival')}</th>

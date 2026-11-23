@@ -12,6 +12,7 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useSubmitKey } from '../reservations/queries';
 import { invalidFields, SaveBar, SettingRow, TextInput } from '../settings/controls';
+import { stackTable } from '../../ui/stackTable';
 
 /** The zones offered for a new location; the server accepts any IANA zone. */
 const ZONES = ['Europe/Amsterdam', 'Europe/Brussels', 'Europe/Berlin', 'Europe/London', 'Europe/Paris'];
@@ -73,7 +74,7 @@ export function HqLocationsPage() {
       </div>
       <div className="setstack">
         <div className="edcard setcard">
-          <table className="tbl" aria-label={t('hq.locations.title')}>
+          <table className="tbl stack" ref={stackTable} aria-label={t('hq.locations.title')}>
             <thead>
               <tr>
                 <th>{t('settings.general.name')}</th>
