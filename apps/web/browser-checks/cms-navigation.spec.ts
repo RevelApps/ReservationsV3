@@ -200,10 +200,10 @@ for (const width of [1440, 390, 320]) {
     const check = await syntheticApi(page, false);
     await page.goto('/login');
     await expect(page.getByLabel('Wachtwoord', { exact: true })).toBeVisible();
-    await expect(page).toHaveTitle('Inloggen · Guestit Reservations');
-    const brand = page.getByRole('img', { name: 'Guestit Reservations', exact: true });
+    await expect(page).toHaveTitle('Inloggen · Guestit Book');
+    const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
     await expect(brand).toHaveCount(1);
-    await expect(brand).toMatchAriaSnapshot('- img "Guestit Reservations"');
+    await expect(brand).toMatchAriaSnapshot('- img "Guestit Book"');
     await expect(brand).toBeInViewport();
     await page.evaluate(() => document.fonts.ready);
     const typography = await brand.evaluate((el) => {
@@ -269,7 +269,7 @@ for (const width of [1600, 768, 390, 320]) {
       .getByRole('button', { name: 'English', exact: true })
       .click();
     await expect(page.getByLabel('New password', { exact: true })).toHaveValue('a unique password phrase');
-    await expect(page).toHaveTitle('Guestit Demo · Guestit Reservations');
+    await expect(page).toHaveTitle('Guestit Demo · Guestit Book');
     await noPageOverflow(page);
     check();
   });

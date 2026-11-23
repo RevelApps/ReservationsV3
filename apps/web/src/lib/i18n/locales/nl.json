@@ -1,7 +1,7 @@
 {
   "app": {
-    "documentTitle": "Guestit Reservations",
-    "productName": "Guestit Reservations",
+    "documentTitle": "Guestit Book",
+    "productName": "Guestit Book",
     "skipToContent": "Naar de inhoud"
   },
   "language": {
@@ -84,7 +84,7 @@
     },
     "invitation": {
       "title": "Uitnodiging accepteren",
-      "intro": "Je bent uitgenodigd voor Guestit Reservations.",
+      "intro": "Je bent uitgenodigd voor Guestit Book.",
       "newAccount": "Nieuw bij Guestit? Kies een wachtwoord.",
       "existingAccount": "Heb je al een account? Vul je huidige wachtwoord in.",
       "name": "Je naam (optioneel)",
@@ -109,7 +109,7 @@
       "submit": "Bevestigen"
     },
     "panel": {
-      "kicker": "Guestit Reservations",
+      "kicker": "Guestit Book",
       "title": "Elke gast een goede plek",
       "body": "Reserveringen, tafels en gasten van al je zaken op één plek.",
       "foot": "Guestit · gehost in de EU"
@@ -2603,7 +2603,7 @@
   },
   "signup": {
     "title": "Registreer je restaurant",
-    "intro": "Probeer Guestit Reservations 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
+    "intro": "Probeer Guestit Book 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
     "restaurant": "Je restaurant",
     "restaurantName": "Naam van het restaurant",
     "town": "Plaats",

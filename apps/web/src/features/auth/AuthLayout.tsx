@@ -19,7 +19,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
         <div className="auth-pane">
           <div className="auth-inner">
             <div className="auth-brand">
-              <Wordmark product="reservations" />
+              <Wordmark product="book" />
             </div>
             {children}
             <div className="auth-languages">

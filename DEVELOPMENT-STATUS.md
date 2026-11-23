@@ -1,8 +1,10 @@
 # Development status
 
-The live progress record for Guestit Reservations. Claude Code updates it at
+The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
+
+**Product-name follow-up, 2026-11-23:** the owner renamed the product to **Guestit Book** (`guestit. book` in the wordmark). Existing login/workspace branding, Dutch/English page titles, onboarding copy and account/trial emails use the new name; Dutch navigation remains **Reserveringen**. State: **IMPLEMENTED_PENDING_REVIEW** on `feature/B16-cms-navigation` (DR-116; [scope, checks and Claude handoff](docs/implementation/BOOK-BRAND-2026-11-23.md)). Historical entries below retain the names used at the time. This is separate from the expired B02 trial.
 
 **Navigation spacing follow-up, 2026-11-21:** owner-requested 12px horizontal tile padding, a 7px icon/label gap, a 120px desktop/tablet rail and single-line labels at the existing shared size. The first submenu item is now **Dagplanner / Day planner**; its route is unchanged. Nine existing browser checks and 27 focused unit checks passed; updated screenshots include the permitted Reports module. State: **IMPLEMENTED_PENDING_REVIEW**. [Claude instructions](reviews/CLAUDE-NAVIGATION-SPACING-2026-11-21.txt) and [evidence](docs/implementation/STAFF-THEME-2026-11-21.md).
 

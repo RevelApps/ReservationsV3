@@ -190,7 +190,7 @@ for (const width of [1600, 1024, 768, 390, 320]) {
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
-    const brand = page.getByRole('img', { name: 'Guestit Reservations', exact: true });
+    const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
     await expect(brand).toBeInViewport();
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`day-${width}.png`), fullPage: true });
