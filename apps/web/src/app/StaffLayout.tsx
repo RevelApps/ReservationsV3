@@ -17,7 +17,7 @@ import { useToast } from '../ui/Toast';
 import { Wordmark } from '../ui/Wordmark';
 import { useCurrent } from './LocationContext';
 import { NavigationSearch } from './NavigationSearch';
-import { currentNavigation, groupItems, useWorkspaceNavigation } from './workspace-navigation';
+import { currentNavigation, groupItems, type NavigationGroup, useWorkspaceNavigation } from './workspace-navigation';
 
 /** Saves a language change for the signed-in user (PUT /auth/locale, register DR-50). */
 export function useSaveLocale() {
@@ -49,7 +49,9 @@ export function StaffLayout() {
   const groups = useWorkspaceNavigation(workList.data?.items.length ?? 0);
   const current = currentNavigation(groups, pathname);
   const group = current?.group ?? groups[0]!;
-  const showPanel = panelOpen && group.id !== 'account';
+  // A section with one page has no page menu: its rail entry opens that page (My account, Reports).
+  const single = (g: NavigationGroup) => groupItems(g).length === 1;
+  const showPanel = panelOpen && !single(group);
   const lastPages = useRef(new Map<string, string>());
   const panelButton = useRef<HTMLButtonElement>(null);
   const focusContent = useRef(false);
@@ -170,9 +172,9 @@ export function StaffLayout() {
         <nav className="cms-rail" aria-label={t('shell.nav.label')}>
           {groups.map((g) => {
             const active = group.id === g.id;
-            if (g.id === 'account')
+            if (single(g))
               return (
-                <NavLink key={g.id} className="cms-module" to={`${base}/account`} onClick={pageChosen}>
+                <NavLink key={g.id} className="cms-module" to={groupItems(g)[0]!.to} onClick={pageChosen}>
                   <Icon name={g.icon} />
                   <span>{g.label}</span>
                 </NavLink>
@@ -258,7 +260,7 @@ export function StaffLayout() {
               className="cms-panel-toggle"
               aria-expanded={showPanel}
               aria-controls={showPanel ? 'workspace-pages' : undefined}
-              disabled={group.id === 'account'}
+              disabled={single(group)}
               onClick={() => setPanelOpen((open) => !open)}
             >
               <Icon name="menu" />

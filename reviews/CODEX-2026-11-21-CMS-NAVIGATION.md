@@ -58,7 +58,7 @@ them. Review the implementation patch linked above; later documentation-only
 commits are not additional application fixes.
 
 Read-only inspection of the owner-provided
-[temporary reservation page](https://considered-pork-dated-forge.trycloudflare.com/l/01a1f887-db3a-7b35-a270-2d0592aedfb9/reservations)
+temporary reservation page (an expired preview link to a developer laptop; removed)
 returned HTTP 200 on 21 November. Its HTML loaded `/@vite/client`,
 `/@react-refresh` and `/src/staff/main.tsx`; that served entry point did not
 import the new `cms.css`. At the time of that check the temporary page was

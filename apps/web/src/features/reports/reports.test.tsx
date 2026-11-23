@@ -180,7 +180,7 @@ describe('the reports page (REP-001..003)', () => {
     setup({ permissions: ['location.read', 'reservation.read'] });
     renderApp(`/l/${LOC_A}/reservations`);
     await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    expect(screen.queryByRole('button', { name: 'Rapportages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Rapportages' })).not.toBeInTheDocument();
   });
 });
 

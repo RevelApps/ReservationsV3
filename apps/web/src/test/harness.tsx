@@ -101,9 +101,7 @@ export function renderApp(path: string) {
 }
 
 const ORG = '0192f0a0-0000-7000-8000-0000000000a1';
-export const LOC_A = '0192f0a0-0000-7000-8000-0000000000b1';
-export const LOC_B = '0192f0a0-0000-7000-8000-0000000000b2';
-export const LOC_OTHER = '0192f0a0-0000-7000-8000-0000000000b9';
+export { LOC_A, LOC_B, LOC_OTHER } from './ids';
 const NOW = '2026-11-13T09:00:00.000Z';
 
 export function location(id: string, name: string) {

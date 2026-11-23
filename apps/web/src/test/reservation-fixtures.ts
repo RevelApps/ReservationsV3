@@ -1,6 +1,5 @@
 import type { Floor, OperationalDay, Reservation, WaitlistEntry } from '@guestit/contracts';
-// Keep these data factories usable from both Vitest and browser presentation checks.
-const LOC_A = '0192f0a0-0000-7000-8000-0000000000b1';
+import { LOC_A } from './ids';
 
 /**
  * A restaurant for the B17 screen tests, like the api's capacity fixture:

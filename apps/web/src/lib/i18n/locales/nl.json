@@ -1,5 +1,6 @@
 {
   "app": {
+    "brand": "Guestit",
     "documentTitle": "Guestit Reservations",
     "productName": "Guestit Reservations",
     "skipToContent": "Naar de inhoud"
@@ -109,7 +110,6 @@
       "submit": "Bevestigen"
     },
     "panel": {
-      "kicker": "Guestit Reservations",
       "title": "Elke gast een goede plek",
       "body": "Reserveringen, tafels en gasten van al je zaken op één plek.",
       "foot": "Guestit · gehost in de EU"
@@ -124,7 +124,7 @@
     },
     "nav": {
       "pages": "Paginamenu",
-      "management": "Beheer",
+      "management": "Instellingen",
       "reportsModule": "Rapportages",
       "label": "Hoofdmenu",
       "reservations": "Reserveringen",

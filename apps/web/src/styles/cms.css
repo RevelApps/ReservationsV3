@@ -89,8 +89,8 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #646246;
-  color: #fff;
+  background: var(--action-bg);
+  color: var(--action-text);
   font-size: 13px;
   font-weight: 700;
 }
@@ -156,7 +156,7 @@
 }
 .cms-module:focus-visible,
 .cms-page:focus-visible {
-  outline: 2px solid #646246;
+  outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
 .cms-panel {

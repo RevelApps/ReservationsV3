@@ -118,7 +118,7 @@ describe('the settings menu', () => {
   it('opens from the gear, shows the grouped screens and leads back to the reservations', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Beheer' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Instellingen' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
     const restaurant = await screen.findByRole('group', { name: 'Restaurant' });
     expect(within(restaurant).getByRole('link', { name: 'Boekbaarheid' })).toBeInTheDocument();

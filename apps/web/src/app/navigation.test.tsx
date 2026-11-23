@@ -21,10 +21,10 @@ describe('CMS navigation in the reservation workspace', () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/floor`);
     const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    fireEvent.click(within(rail).getByRole('button', { name: 'Beheer' }));
+    fireEvent.click(within(rail).getByRole('button', { name: 'Instellingen' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
-    expect(within(rail).getByRole('button', { name: 'Beheer' })).toHaveAttribute('aria-current', 'true');
-    expect(within(rail).getByRole('button', { name: 'Rapportages' })).toBeInTheDocument();
+    expect(within(rail).getByRole('button', { name: 'Instellingen' })).toHaveAttribute('aria-current', 'true');
+    expect(within(rail).getByRole('link', { name: 'Rapportages' })).toBeInTheDocument();
     expect(
       within(screen.getByRole('navigation', { name: 'Paginamenu' })).getByRole('link', { name: 'Restaurantgegevens' }),
     ).toHaveAttribute('aria-current', 'page');
@@ -32,7 +32,17 @@ describe('CMS navigation in the reservation workspace', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/floor`));
     expect(screen.getByRole('link', { name: 'Tafeloverzicht' })).toHaveAttribute('aria-current', 'page');
     await act(() => router.navigate(-1));
-    expect(within(rail).getByRole('button', { name: 'Beheer' })).toHaveAttribute('aria-current', 'true');
+    expect(within(rail).getByRole('button', { name: 'Instellingen' })).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('opens a section with one page straight from the rail, without a page menu', async () => {
+    setup();
+    const { router } = renderApp(`/l/${LOC_A}/floor`);
+    const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
+    fireEvent.click(within(rail).getByRole('link', { name: 'Rapportages' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reports`));
+    expect(within(rail).getByRole('link', { name: 'Rapportages' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).not.toBeInTheDocument();
   });
 
   it('searches only permitted pages and lets the keyboard open the result', async () => {
@@ -41,7 +51,7 @@ describe('CMS navigation in the reservation workspace', () => {
     const search = await screen.findByRole('searchbox', { name: 'Zoek een pagina' });
     fireEvent.change(search, { target: { value: 'rapport' } });
     expect(within(screen.getByRole('search')).getByRole('status')).toHaveTextContent('0 pagina’s gevonden');
-    expect(screen.queryByRole('button', { name: 'Rapportages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Rapportages' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hoofdkantoor' })).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'fases' } });
     fireEvent.keyDown(search, { key: 'ArrowDown' });

@@ -37,7 +37,7 @@ test('HQ sets a default; a location follows it, takes its own value and goes bac
   // The Utrecht manager sees HQ's value, with its source.
   const page = await browser.newPage();
   await signedIn(page, env.people.manager);
-  await page.getByRole('button', { name: 'Beheer' }).click();
+  await page.getByRole('button', { name: 'Instellingen' }).click();
   await expect(page).toHaveURL(new RegExp(`/l/${UTRECHT}/settings/general$`));
   // A location manager has no HQ screen.
   await expect(page.getByRole('link', { name: 'Hoofdkantoor' })).toHaveCount(0);

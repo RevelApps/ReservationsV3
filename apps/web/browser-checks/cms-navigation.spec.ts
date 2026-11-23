@@ -154,9 +154,9 @@ test('desktop: persistent modules, page memory, keyboard search and Escape focus
   await pages.getByRole('link', { name: 'Tafeloverzicht' }).focus();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Paginamenu' })).toBeFocused();
-  await page.getByRole('button', { name: 'Beheer' }).click();
+  await page.getByRole('button', { name: 'Instellingen' }).click();
   await expect(page).toHaveURL(new RegExp(`${BASE}/settings/gtags$`));
-  await expect(page.getByRole('button', { name: 'Rapportages' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Rapportages' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('settings-desktop.png'), fullPage: true });
   await page.getByRole('button', { name: 'Reserveringen', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${BASE}/floor$`));
@@ -187,7 +187,7 @@ for (const width of [320, 390, 768]) {
     await page.getByRole('link', { name: 'Wachtlijst', exact: true }).click();
     await expect(page.getByRole('main')).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page.getByRole('button', { name: 'Beheer' }).click();
+    await page.getByRole('button', { name: 'Instellingen' }).click();
     await expect(page.getByRole('link', { name: 'Gastkenmerken', exact: true })).toBeVisible();
     await noPageOverflow(page);
     check();

@@ -1,10 +1,14 @@
+import { useTranslation } from 'react-i18next';
 import '../styles/brand.css';
 
-/** Shared Guestit wordmark: owner-supplied CMS typography and coral full stop. */
-export function Wordmark({ product }: { product?: string }) {
-  const name = product ? `Guestit ${product.charAt(0).toUpperCase()}${product.slice(1)}` : 'Guestit';
+/**
+ * Shared Guestit wordmark: owner-supplied CMS typography and coral full stop.
+ * The lettering is the logo; screen readers hear one name from the locale files.
+ */
+export function Wordmark({ product }: { product?: 'reservations' }) {
+  const { t } = useTranslation();
   return (
-    <span className="guestit-brand" role="img" aria-label={name}>
+    <span className="guestit-brand" role="img" aria-label={product ? t('app.productName') : t('app.brand')}>
       <span className="guestit-wordmark" aria-hidden="true">
         guestit<span className="guestit-wordmark-dot">.</span>
       </span>

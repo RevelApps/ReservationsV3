@@ -18,8 +18,8 @@ Read:
   status mapping, test evidence and screenshots)
 - docs/decisions/DECISION-REGISTER.md, DR-115
 - DEVELOPMENT-STATUS.md
-- reviews/STAFF-THEME-2026-11-21.patch (exact apps/web diff only; documentation
-  and screenshots are in the full implementation commit, not this patch)
+- the exact apps/web diff: git diff 153e76f d500415 -- apps/web (the patch file
+  that duplicated it was removed; documentation and screenshots are in the commit)
 
 The patch is for review or transfer onto the stated base, not for applying
 again after checking out the implementation commit. Reverse-apply validation

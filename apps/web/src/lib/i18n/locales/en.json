@@ -1,5 +1,6 @@
 {
   "app": {
+    "brand": "Guestit",
     "documentTitle": "Guestit Reservations",
     "productName": "Guestit Reservations",
     "skipToContent": "Skip to content"
@@ -109,7 +110,6 @@
       "submit": "Confirm"
     },
     "panel": {
-      "kicker": "Guestit Reservations",
       "title": "A good table for every guest",
       "body": "Reservations, tables and guests of all your restaurants in one place.",
       "foot": "Guestit · hosted in the EU"

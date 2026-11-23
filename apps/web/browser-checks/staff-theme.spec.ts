@@ -17,6 +17,8 @@ const LOC = '0192f0a0-0000-7000-8000-0000000000b1';
 const BASE = `/l/${LOC}`;
 const API = `/orgs/${ORG}/locations/${LOC}`;
 const DAY = `${BASE}/reservations?date=${DATE}`;
+// The day opens as the time matrix (register DR-116); the list checks ask for the list.
+const LIST = `${DAY}&view=list`;
 const named = (name: string) => ({ name, phone: '+31612345678', email: 'demo@example.invalid' });
 
 async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'error' = 'ready') {
@@ -186,7 +188,7 @@ for (const width of [1600, 1024, 768, 390, 320]) {
   test(`Staff theme ${width}: day, selection, detail, focus and usable primary action`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: width > 1000 ? 1000 : 844 });
     const api = await scenario(page);
-    await page.goto(DAY);
+    await page.goto(LIST);
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
@@ -228,8 +230,12 @@ test('other views, new reservation and rejected save retain their controls', asy
   await expect(page.locator('.mx-legend .lg.bev')).toHaveCSS('background-color', 'rgb(237, 247, 240)');
   await expect(page.locator('.mx-legend .lg.arr')).toHaveCSS('background-color', 'rgb(237, 244, 251)');
   await page.locator('.mx-blk').first().focus();
+  await expect(page.locator('.mx-blk').first()).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.mx-blk.sel')).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
+  // The reservation opens as a slide-over and takes the focus (DR-116); the block keeps the selection marker.
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('.mx-blk.sel')).toHaveCSS('outline-color', 'rgb(181, 69, 62)');
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: info.outputPath('matrix.png'), fullPage: true });
   await page.goto(`${DAY}&mode=service`);
   await expect(page.getByRole('button', { name: 'Diner · 17:00–22:00' })).toBeVisible();
@@ -265,7 +271,7 @@ for (const state of ['empty', 'loading', 'error'] as const) {
   test(`${state}: distinct state, readable message and no overflow`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await scenario(page, state);
-    await page.goto(DAY);
+    await page.goto(LIST);
     if (state === 'loading')
       await expect(page.getByRole('status').filter({ has: page.locator('.spinner') })).toBeVisible();
     else if (state === 'error') await expect(page.locator('main .state[role="alert"]')).toBeVisible();
