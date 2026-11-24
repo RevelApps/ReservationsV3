@@ -29,7 +29,7 @@ const blank: Draft = { restaurantName: '', town: '', country: 'NL', name: '', em
 
 /**
  * Sign a restaurant up (block B28a; FEAT-002 ONB-001; decisions B1, B5;
- * register DR-81, amended by DR-117). One form: the restaurant and the person.
+ * register DR-81, amended by DR-119). One form: the restaurant and the person.
  * The answer is always "check your inbox" — whether the address already has
  * an account is told by email, never here (FEAT-002 § 7). A captcha appears
  * only after a burst of sign-ups from one network.

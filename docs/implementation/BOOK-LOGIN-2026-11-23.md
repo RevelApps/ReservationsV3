@@ -5,7 +5,7 @@ Branch: `feature/B05-book-passwordless`.
 Base: `8a7c5c374f297353c1608e0d9295ab6e6663bb14`.
 Owner authorization: welcome, email-code login, optional seven-day session and
 animated dot, retaining the photo and preventing login-field movement.
-Specification: [FEAT-010](../features/FEAT-010-book-passwordless-login/FEATURE-PROMPT.md).
+Specification: [FEAT-012](../features/FEAT-012-book-passwordless-login/FEATURE-PROMPT.md).
 
 ## Changes
 

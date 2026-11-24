@@ -1,9 +1,9 @@
 # Authentication
 
-Updated 2026-11-23 (DR-117, FEAT-010). Guestit Book has **its own accounts and
+Updated 2026-11-23 (DR-119, FEAT-012). Guestit Book has **its own accounts and
 sessions** (ADR 0013). The normal login uses an emailed one-time code; legacy
 password endpoints remain compatible. On trusted shared devices staff switch
-user with a personal PIN (decisions B1, B2 as amended by DR-117, T7). Guests do
+user with a personal PIN (decisions B1, B2 as amended by DR-119, T7). Guests do
 not sign in: they use the public booking pages and a personal manage link
 (RES-013).
 
@@ -35,7 +35,7 @@ flowchart LR
 - **TrustedDevice** is a shared device (for example the host-stand iPad) that a
   location manager has marked as trusted for PIN switching.
 
-## Email-code sign-in (DR-117)
+## Email-code sign-in (DR-119)
 
 `POST /auth/email-code/request` accepts an email and the explicit `remember`
 choice. The response contains a challenge identifier, expiry and resend time,
@@ -47,14 +47,34 @@ separate Secure, HttpOnly, SameSite=Strict `__Host-` cookie (only its hash is
 stored). Consumption and the attempt counter are transactional and locked.
 
 `POST /auth/email-code/verify` requires both the challenge and `loginCode`.
-Rate limits apply across API instances: request 20/IP/15 minutes and 600/minute
-globally; delivery 3/address/15 minutes, at least 60 seconds apart; verification
-30/IP/15 minutes and 600/minute globally. Address limits are silent to avoid
-account enumeration. No raw code, browser token or code hash is logged.
+Rate limits apply across API instances (`EMAIL_CODE_LIMITS`, changed by the
+review of 2026-11-24 so that nobody can lock another person out):
 
-The normal login and new restaurant signup contain no password field. Signup
-retains its existing email verification link and trial provisioning; its email
-proof opens a non-persistent 12-hour session. Existing credential records and
+- **Request:** 60 per network (IP) per 15 minutes — a busy restaurant shares
+  one address — and 600 per minute globally.
+- **Delivery:** 3 per address *and network* per 15 minutes, at least 60
+  seconds apart, so a stranger on another network cannot use up a person's
+  codes; at most 10 per address across all networks per 15 minutes against
+  mail flooding. The challenge stores a SHA-256 hash of the requesting IP.
+- **Wrong codes per account:** after 10 wrong codes in 24 hours no new code
+  is sent until the day has passed (wrong codes = attempts on the account's
+  challenges minus successful ones). With at most five guesses per code this
+  caps guessing at about 15 tries per account per day.
+- **Verification:** 30 wrong codes per network per 15 minutes; a successful
+  sign-in adds a success row that cancels its own reservation (the attempt
+  log stays append-only), so sign-ins at shift change do not count. 600 per
+  minute globally.
+
+Address and account limits are silent to avoid account enumeration. No raw
+code, browser token or code hash is logged.
+
+The welcome step and new restaurant signup contain no password field. A small
+**"Inloggen met wachtwoord / Sign in with password"** link on the email step
+remains as a backup for accounts that have a password (owner 2026-11-24): it
+uses the unchanged `POST /auth/login` below, with "Forgot your password?" next
+to it, so sign-in does not depend on email delivery alone. Signup retains its
+existing email verification link and trial provisioning; its email proof opens
+a non-persistent 12-hour session. Existing credential records and
 invitation/password-recovery routes remain compatible.
 
 ## Legacy sign-in with email and password
@@ -88,7 +108,7 @@ sequenceDiagram
 
 - Stored server-side in PostgreSQL; the cookie holds only an opaque, random
   identifier (at least 128 bits), stored hashed.
-- **Email lifetime (DR-117):** the opt-in remembered session and cookie expire
+- **Email lifetime (DR-119):** the opt-in remembered session and cookie expire
   at **7 days absolute**. Without opt-in, cookies are browser-session cookies
   and the server expires the session after **12 hours absolute**. Browser session
   restoration cannot exceed that server limit. Rotation never extends either.
@@ -134,7 +154,7 @@ perform a sensitive action without step-up.
 ## Step-up for sensitive actions
 
 Sensitive actions ask for fresh proof and then do not ask again for 10 minutes
-(decision B2, DR-117). Email/PIN sessions use an email code; legacy password
+(decision B2, DR-119). Email/PIN sessions use an email code; legacy password
 sessions keep their password confirmation. The email request and verify routes
 under `/auth/step-up/email-code` require the current session and CSRF token.
 The challenge is bound to that exact session and cannot be used for sign-in;

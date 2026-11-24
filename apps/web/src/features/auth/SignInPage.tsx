@@ -7,7 +7,7 @@ import { api } from '../../lib/api/endpoints';
 import { errorKey, isCode } from '../../lib/api/messages';
 import { safeNext, trustedDevice } from '../../lib/session/browser-memory';
 import { Alert } from '../../ui/Alert';
-import { TextField } from '../../ui/Field';
+import { PasswordField, TextField } from '../../ui/Field';
 import { AuthLayout } from './AuthLayout';
 
 const NOTICES: Record<string, string> = {
@@ -16,14 +16,19 @@ const NOTICES: Record<string, string> = {
   reset: 'auth.reset.done',
 };
 
-/** Three steps share fixed geometry, including reserved feedback space. */
+/**
+ * Three steps share fixed geometry, including reserved feedback space. A small
+ * "sign in with password" link stays as a backup for accounts that have a
+ * password (owner 2026-11-24, register DR-119): email codes are the default.
+ */
 export function SignInPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const [email, setEmail] = useState('');
-  const [step, setStep] = useState<'welcome' | 'email' | 'code'>('welcome');
+  const [step, setStep] = useState<'welcome' | 'email' | 'code' | 'password'>('welcome');
+  const [password, setPassword] = useState('');
   const [loginCode, setCode] = useState('');
   const [remember, setRemember] = useState(false);
   const [challenge, setChallenge] = useState<EmailCodeChallenge | null>(null);
@@ -63,6 +68,20 @@ export function SignInPage() {
     if (busy) return;
     if (step === 'email') {
       await requestCode();
+      return;
+    }
+    if (step === 'password') {
+      setBusy(true);
+      setError(null);
+      try {
+        await api.login(email.trim(), password);
+        queryClient.clear();
+        await navigate(safeNext(params.get('next')) ?? '/', { replace: true });
+      } catch (failure) {
+        setError(failure);
+        setPassword('');
+        setBusy(false);
+      }
       return;
     }
     if (!challenge) return;
@@ -128,7 +147,7 @@ export function SignInPage() {
         ) : (
           <form ref={form} onSubmit={(event) => void submit(event)} className="login-form">
             <div className="login-input-slot">
-              {step === 'email' ? (
+              {step === 'email' || step === 'password' ? (
                 <TextField
                   label={t('auth.signIn.email')}
                   type="email"
@@ -157,7 +176,17 @@ export function SignInPage() {
               )}
             </div>
             <div className="login-option-slot">
-              {step === 'email' ? (
+              {step === 'password' ? (
+                <PasswordField
+                  label={t('auth.signIn.password')}
+                  name="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={busy}
+                />
+              ) : step === 'email' ? (
                 <label className="login-remember">
                   <input
                     type="checkbox"
@@ -177,9 +206,20 @@ export function SignInPage() {
             <button
               type="submit"
               className="auth-submit"
-              disabled={busy || (step === 'email' ? !email.trim() : loginCode.length !== 6 || expired)}
+              disabled={
+                busy ||
+                (step === 'email'
+                  ? !email.trim()
+                  : step === 'password'
+                    ? !email.trim() || !password
+                    : loginCode.length !== 6 || expired)
+              }
             >
-              {busy ? t('auth.code.working') : t(step === 'email' ? 'auth.code.send' : 'auth.code.verify')}
+              {step === 'password'
+                ? t(busy ? 'auth.signIn.submitting' : 'auth.signIn.submit')
+                : busy
+                  ? t('auth.code.working')
+                  : t(step === 'email' ? 'auth.code.send' : 'auth.code.verify')}
             </button>
             <div className="auth-links">
               <button
@@ -189,11 +229,36 @@ export function SignInPage() {
                 onClick={() => {
                   setError(null);
                   setCode('');
-                  setStep(step === 'code' ? 'email' : 'welcome');
+                  setPassword('');
+                  setStep(step === 'code' || step === 'password' ? 'email' : 'welcome');
                 }}
               >
-                {t(step === 'code' ? 'auth.code.changeEmail' : 'auth.code.back')}
+                {t(
+                  step === 'code'
+                    ? 'auth.code.changeEmail'
+                    : step === 'password'
+                      ? 'auth.code.useCode'
+                      : 'auth.code.back',
+                )}
               </button>
+              {step === 'email' ? (
+                <button
+                  type="button"
+                  className="auth-link"
+                  disabled={busy}
+                  onClick={() => {
+                    setError(null);
+                    setStep('password');
+                  }}
+                >
+                  {t('auth.code.usePassword')}
+                </button>
+              ) : null}
+              {step === 'password' ? (
+                <Link className="auth-link" to="/forgot-password">
+                  {t('auth.signIn.forgot')}
+                </Link>
+              ) : null}
               {step === 'code' ? (
                 <button
                   type="button"

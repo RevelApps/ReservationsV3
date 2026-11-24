@@ -240,6 +240,7 @@ export interface EmailCodeChallenge {
   email_hash: Buffer;
   expires_at: Timestamp;
   id: Generated<string>;
+  ip_hash: Buffer;
   persistent: boolean;
   purpose: string;
   session_id: string | null;

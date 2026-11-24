@@ -1,6 +1,8 @@
-# FEAT-010 — Handover
+# FEAT-012 — Handover
 
-Status: **IMPLEMENTED_PENDING_REVIEW** on `feature/B05-book-passwordless`.
+Status: **IMPLEMENTED_PENDING_REVIEW** on `feature/B05-book-passwordless`; review changes of 2026-11-24 on
+`feature/B05-passwordless-review` (see the prompt's *Review changes*). Merge needs the owner's written
+approval (block B05 is high-risk, CLAUDE.md § 5).
 Specification: [FEATURE-PROMPT.md](FEATURE-PROMPT.md).
 Evidence: [implementation note](../../implementation/BOOK-LOGIN-2026-11-23.md).
 

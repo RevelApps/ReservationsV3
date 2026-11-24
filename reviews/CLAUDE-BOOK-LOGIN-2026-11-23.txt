@@ -2,7 +2,7 @@ Review Guestit Book passwordless entry on feature/B05-book-passwordless.
 Base: 8a7c5c374f297353c1608e0d9295ab6e6663bb14 (published Book branding).
 
 Safely fetch without discarding local work. Read docs/implementation/BOOK-LOGIN-2026-11-23.md,
-docs/features/FEAT-010-book-passwordless-login/FEATURE-PROMPT.md and DR-117.
+docs/features/FEAT-012-book-passwordless-login/FEATURE-PROMPT.md and DR-119.
 Exact source diff: reviews/BOOK-LOGIN-2026-11-23.patch.
 
 The owner requested the existing photo and guestit. book wordmark, welcome

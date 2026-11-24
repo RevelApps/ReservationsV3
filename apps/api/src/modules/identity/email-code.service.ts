@@ -21,6 +21,16 @@ export const EMAIL_CODE_LIMITS = {
   resend: MINUTE,
   remember: 7 * 86_400_000,
   temporary: 12 * 3_600_000,
+  /** Codes per address from one network in 15 minutes. */
+  perAddressAndNetwork: 3,
+  /** Codes per address from all networks in 15 minutes: the ceiling against mail flooding. */
+  perAddress: 10,
+  /** Requests from one network in 15 minutes (a busy restaurant shares one address). */
+  perNetwork: 60,
+  /** Failed verifications per network in 15 minutes; successful sign-ins do not count. */
+  verifyPerNetwork: 30,
+  /** Wrong codes per account in 24 hours, after which no new code is sent. */
+  dailyWrongCodes: 10,
 };
 export const codeInvalid = () => new ApiError(401, 'auth', 'CODE_INVALID', 'The code is invalid, used or expired.');
 
@@ -64,26 +74,42 @@ export class EmailCodeService {
         {},
         { failuresOnly: false },
       );
-      if (ipCount >= 20 || globalCount >= 600) throw AuthErrors.rateLimited();
+      if (ipCount >= EMAIL_CODE_LIMITS.perNetwork || globalCount >= 600) throw AuthErrors.rateLimited();
       let query = trx
         .selectFrom('user_')
         .select(['id', 'email', 'locale', 'status', 'email_verified_at', 'locked_until']);
       query = auth ? query.where('id', '=', auth.userId) : query.where('email', '=', input.email.trim().toLowerCase());
       const user = await query.executeTakeFirst();
       const emailHash = sha256(user?.email.toLowerCase() ?? input.email.trim().toLowerCase());
+      const ipHash = sha256(meta.ip ?? '');
       const previous = await trx
         .selectFrom('email_code_challenge')
-        .select(['created_at'])
+        .select(['created_at', 'ip_hash'])
         .where('email_hash', '=', emailHash)
         .where('created_at', '>', recent)
         .orderBy('created_at', 'desc')
         .execute();
+      // The resend limit is per address *and network*: a stranger elsewhere
+      // cannot use up someone else's codes (review 2026-11-24, finding 1).
+      const fromHere = previous.filter((p) => p.ip_hash.equals(ipHash));
       const eligible =
         user?.status === 'active' && user.email_verified_at && (!user.locked_until || user.locked_until <= now);
+      // After too many wrong codes in a day no new code is sent (finding 2):
+      // wrong codes = attempts on the account's challenges minus successful ones.
+      const wrong = user
+        ? await trx
+            .selectFrom('email_code_challenge')
+            .select(sql<string>`coalesce(sum(attempts), 0) - count(consumed_at)`.as('n'))
+            .where('user_id', '=', user.id)
+            .where('created_at', '>', new Date(now.getTime() - 86_400_000))
+            .executeTakeFirstOrThrow()
+        : { n: '0' };
       const send =
         eligible &&
-        previous.length < 3 &&
-        (!previous[0] || now.getTime() - previous[0].created_at.getTime() >= EMAIL_CODE_LIMITS.resend);
+        Number(wrong.n) < EMAIL_CODE_LIMITS.dailyWrongCodes &&
+        previous.length < EMAIL_CODE_LIMITS.perAddress &&
+        fromHere.length < EMAIL_CODE_LIMITS.perAddressAndNetwork &&
+        (!fromHere[0] || now.getTime() - fromHere[0].created_at.getTime() >= EMAIL_CODE_LIMITS.resend);
       // Silent address limiting and phantom rows keep eligibility private. An
       // unauthenticated request cannot revoke another browser's outstanding code.
       const created = await trx
@@ -93,6 +119,7 @@ export class EmailCodeService {
           session_id: auth?.session.id ?? null,
           email_hash: emailHash,
           browser_hash: sha256(browserToken),
+          ip_hash: ipHash,
           purpose: auth ? 'step_up' : 'login',
           persistent: input.remember,
           created_at: now,
@@ -122,16 +149,15 @@ export class EmailCodeService {
   async verify(input: EmailCodeVerify, browserToken: string | undefined, meta: ClientMeta, auth?: AuthContext) {
     const db = requireDatabase(this.database);
     const now = this.clock.now();
-    // Reserve an attempt before expensive Argon2 work, including unknown ids.
+    // Reserve an attempt before expensive Argon2 work, including unknown ids. A
+    // valid code adds a success row that cancels its reservation (the log is
+    // append-only), so only wrong codes count per network (review finding 4).
     await db.transaction().execute(async (trx) => {
       await sql`SELECT pg_advisory_xact_lock(20261123, 2)`.execute(trx);
-      const count = await this.limiter.count(
-        trx,
-        'email_code_verify',
-        new Date(now.getTime() - 15 * MINUTE),
-        { ip: meta.ip },
-        { failuresOnly: false },
-      );
+      const since = new Date(now.getTime() - 15 * MINUTE);
+      const all = await this.limiter.count(trx, 'email_code_verify', since, { ip: meta.ip }, { failuresOnly: false });
+      const failed = await this.limiter.count(trx, 'email_code_verify', since, { ip: meta.ip }, { failuresOnly: true });
+      const count = failed - (all - failed);
       const globalCount = await this.limiter.count(
         trx,
         'email_code_verify',
@@ -139,7 +165,7 @@ export class EmailCodeService {
         {},
         { failuresOnly: false },
       );
-      if (count >= 30 || globalCount >= 600) throw AuthErrors.rateLimited();
+      if (count >= EMAIL_CODE_LIMITS.verifyPerNetwork || globalCount >= 600) throw AuthErrors.rateLimited();
       await this.limiter.record(trx, { kind: 'email_code_verify', ip: meta.ip, succeeded: false }, now);
     });
     const result = await db.transaction().execute(async (trx) => {
@@ -198,6 +224,7 @@ export class EmailCodeService {
             now,
           );
       if (!issued) return null;
+      await this.limiter.record(trx, { kind: 'email_code_verify', ip: meta.ip, succeeded: true }, now);
       await trx.updateTable('user_').set({ last_login_at: now }).where('id', '=', user.id).execute();
       if (!auth)
         await trx

@@ -84,6 +84,46 @@ describe('the auth guard (acceptance 1)', () => {
     expect(screen.getByLabelText('E-mailadres')).toHaveValue('a@test.invalid');
   });
 
+  // Owner 2026-11-24 (DR-119): a small password link stays as a backup.
+  it('signs in with a password from the backup link, keeping the address; no code is requested', async () => {
+    let signedIn = false;
+    const api = fakeApi({
+      'GET /me': () => (signedIn ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
+      'POST /auth/login': () => {
+        signedIn = true;
+        return ok({ csrfToken: 'x', session: session() });
+      },
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'manager@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Inloggen met wachtwoord' })).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mailadres')).toHaveValue('manager@test.invalid');
+    expect(screen.getByRole('link', { name: 'Wachtwoord vergeten?' })).toHaveAttribute('href', '/forgot-password');
+    const submit = screen.getByRole('button', { name: 'Inloggen' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { exact: true }), { target: { value: 'geheim wachtwoord' } });
+    fireEvent.click(submit);
+    await screen.findByRole('heading', { name: 'Reserveringen' });
+    expect(api.calls.find((c) => c.key === 'POST /auth/login')?.body).toEqual({
+      email: 'manager@test.invalid',
+      password: 'geheim wachtwoord',
+    });
+    expect(api.count('POST /auth/email-code/request')).toBe(0);
+  });
+
+  it('from the password step, "sign in with a code" returns to the email step', async () => {
+    fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met een code' }));
+    expect(screen.getByRole('button', { name: 'Doorgaan met e-mail' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Wachtwoord', { exact: true })).not.toBeInTheDocument();
+  });
+
   it('never follows an open redirect in ?next=', async () => {
     fakeApi({
       'GET /me': () => ok(me({ locationId: LOC_A })),

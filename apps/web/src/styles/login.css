@@ -240,6 +240,17 @@
   }
   .login-form .auth-link {
     font-size: 12px;
+    white-space: nowrap;
+  }
+  /* Two links that do not fit side by side go on two lines, each whole (the
+     row keeps its reserved height); the lower dot stays clear of the footer. */
+  .login-form .auth-links {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    align-content: flex-start;
+  }
+  .orbit-two::after {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
+import { deliverSignInCode } from './support/actions';
 import { readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -8,7 +9,8 @@ import { confirmationTo } from './support/mail';
 // restaurant signs up, its trial runs out (the dates are moved in the
 // database; the hourly job's steps are covered by the api tests), and then
 // (DR-83 a, c) the workspace says read-only and offers only the download of
-// the data after the password, and the public booking page says closed.
+// the data after an emailed confirmation code (passwordless signup, DR-119),
+// and the public booking page says closed.
 // Desktop (Dutch) and 390 px (English).
 //
 // With E2E_SCREENSHOTS=1 the steps are also saved under
@@ -18,7 +20,6 @@ const env = readEnvironment();
 const SHOTS = process.env.E2E_SCREENSHOTS === '1';
 const OUT = resolve(ROOT, 'docs/implementation/screenshots/b28b');
 const run = Date.now().toString(36);
-const PASSWORD = 'een lang genoeg wachtwoord 42';
 let worker: number | undefined;
 
 test.beforeAll(() => {
@@ -47,7 +48,6 @@ async function signUp(page: Page, restaurant: string, email: string) {
   await page.getByLabel('Plaats').fill('Zwolle');
   await page.getByLabel('Je naam').fill('Rik Ruiter');
   await page.getByLabel('E-mailadres').fill(email);
-  await page.getByLabel(/^Kies een wachtwoord/).fill(PASSWORD);
   await page.getByRole('button', { name: 'Registreren' }).click();
   await expect(page.getByText(/Kijk in je inbox/)).toBeVisible();
   const text = await confirmationTo(email);
@@ -74,7 +74,7 @@ async function endTrial(organisationId: string) {
   );
 }
 
-test('after the trial the workspace is read-only, the data downloads after the password and booking is closed', async ({
+test('after the trial the workspace is read-only, the data downloads after an email code and booking is closed', async ({
   browser,
 }) => {
   const page = await visitor(browser, 'nl-NL');
@@ -91,9 +91,12 @@ test('after the trial the workspace is read-only, the data downloads after the p
   await shot(page, '01-read-only.desktop.nl');
 
   await banner.getByRole('button', { name: 'Gegevens downloaden' }).click();
-  const panel = page.getByRole('region', { name: 'Bevestig met je wachtwoord' });
-  await panel.getByLabel('Wachtwoord').fill(PASSWORD);
-  await shot(page, '02-download-password.desktop.nl');
+  // The owner signed up without a password: the download is confirmed with a code sent by email.
+  const panel = page.getByRole('region', { name: 'Bevestig met een e-mailcode' });
+  const requested = page.waitForResponse((r) => r.url().endsWith('/auth/step-up/email-code/request'));
+  await panel.getByRole('button', { name: 'Doorgaan met e-mail' }).click();
+  await panel.getByLabel('Code van 6 cijfers').fill(await deliverSignInCode(await (await requested).json()));
+  await shot(page, '02-download-code.desktop.nl');
   const download = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Bevestigen' }).click();
   expect((await download).suggestedFilename()).toMatch(/^[a-z0-9-]+-\d{4}-\d{2}-\d{2}\.zip$/);

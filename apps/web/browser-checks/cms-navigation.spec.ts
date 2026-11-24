@@ -158,7 +158,7 @@ test('desktop: persistent modules, page memory, keyboard search and Escape focus
   await expect(page).toHaveURL(new RegExp(`${BASE}/settings/gtags$`));
   await expect(page.getByRole('link', { name: 'Rapportages' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('settings-desktop.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Reserveringen', exact: true }).click();
+  await page.getByRole('button', { name: 'Boekingen', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${BASE}/floor$`));
   const search = page.getByRole('searchbox');
   await search.fill('wachtlijst');

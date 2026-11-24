@@ -17,6 +17,9 @@ CREATE TABLE email_code_challenge (
   session_id uuid REFERENCES session (id) ON DELETE RESTRICT,
   email_hash bytea NOT NULL CHECK (length(email_hash) = 32),
   browser_hash bytea NOT NULL CHECK (length(browser_hash) = 32),
+  -- SHA-256 of the requesting IP: the resend limit is per address and network,
+  -- so a stranger elsewhere cannot use up another person's codes (review 2026-11-24).
+  ip_hash bytea NOT NULL CHECK (length(ip_hash) = 32),
   purpose text NOT NULL CHECK (purpose IN ('login', 'step_up')),
   code_hash text,
   persistent boolean NOT NULL,
@@ -29,6 +32,7 @@ CREATE TABLE email_code_challenge (
 );
 COMMENT ON TABLE email_code_challenge IS 'Global identity proof before tenant selection; browser-bound, single-use email code. Argon2id hash minted by the mail worker, never raw code. Null user rows give unknown addresses the same public response.';
 CREATE INDEX email_code_address_idx ON email_code_challenge (email_hash, created_at);
+CREATE INDEX email_code_user_idx ON email_code_challenge (user_id, created_at) WHERE user_id IS NOT NULL;
 CREATE INDEX email_code_expiry_idx ON email_code_challenge (expires_at);
 REVOKE DELETE ON email_code_challenge FROM guestit_app;
 

@@ -86,6 +86,24 @@ test('a wrong code shows one generic message', async ({ page }) => {
   await expect(page.getByLabel('Code van 6 cijfers')).toHaveValue('');
 });
 
+// The password stays as a small backup next to the email code (owner 2026-11-24, DR-119).
+test('sign in with password as a backup; a wrong password gets the generic message', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
+  await page.getByLabel('E-mailadres').fill(env.people.floorStaff.email);
+  await page.getByRole('button', { name: 'Inloggen met wachtwoord' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inloggen met wachtwoord' })).toBeVisible();
+  await expect(page.getByLabel('E-mailadres')).toHaveValue(env.people.floorStaff.email);
+  await expect(page.getByRole('link', { name: 'Wachtwoord vergeten?' })).toHaveAttribute('href', '/forgot-password');
+  await page.getByLabel('Wachtwoord', { exact: true }).fill('niet het goede wachtwoord');
+  await page.getByRole('button', { name: 'Inloggen', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Deze combinatie van e-mailadres en wachtwoord klopt niet.');
+  await expect(page.getByLabel('Wachtwoord', { exact: true })).toHaveValue('');
+  await page.getByLabel('Wachtwoord', { exact: true }).fill(env.people.floorStaff.password);
+  await page.getByRole('button', { name: 'Inloggen', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/l/${env.locations.utrecht}/`));
+});
+
 test('language switch keeps unsaved input and is saved for the user (acceptances 5 and 6)', async ({ page }) => {
   await page.goto('/login');
   await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();

@@ -9,7 +9,7 @@
 
 ## 0. Change log
 
-**2026-11-23 amendment — DR-117, FEAT-010:** the owner explicitly replaces B1's
+**2026-11-23 amendment — DR-119, FEAT-012:** the owner explicitly replaces B1's
 password-only normal login/signup with email proof in Guestit Book. A remembered
 email session lasts seven days absolute; without opt-in it uses session cookies
 with a twelve-hour server maximum. Legacy password/PIN routes retain their

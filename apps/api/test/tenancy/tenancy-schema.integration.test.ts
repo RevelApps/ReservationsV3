@@ -64,10 +64,12 @@ async function scoped<T = Record<string, unknown>>(
  * is the public routes' rate-limiter evidence, recorded before a slug or token
  * is known to name a tenant (IPs only, like auth_attempt). registration
  * (block B28a; ADR 0017) is a sign-up before any tenant exists: the
- * organisation is created only when its link is verified.
+ * organisation is created only when its link is verified. email_code_challenge
+ * (FEAT-012, DR-119) is browser-bound email proof before a tenant is chosen.
  */
 const GLOBAL_TABLES = [
   'auth_attempt',
+  'email_code_challenge',
   'email_outbox',
   'one_time_token',
   'password_credential',

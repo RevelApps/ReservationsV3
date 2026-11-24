@@ -3,6 +3,7 @@ import { createDatabase, EmailDelivery, type MailMessage } from '@guestit/backen
 import { EmailCodeChallenge, SESSION_COOKIE } from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { EMAIL_CODE_LIMITS } from '../../src/modules/identity/email-code.service';
 import { Browser, createStaff, errorOf } from '../support/auth-client';
 import { FakeClock, startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
@@ -16,6 +17,8 @@ const logs: string[] = [];
 const mail: MailMessage[] = [];
 let delivery: EmailDelivery;
 beforeAll(async () => {
+  // Requests may name their network (X-Forwarded-For from loopback), as behind the load balancer.
+  process.env.TRUST_PROXY = 'loopback';
   tdb = await startTestDatabase();
   app = await startTestApp({ url: tdb.appUrl, identity: 'session', clock, logs });
   owner = new Client({ connectionString: tdb.migrationUrl });
@@ -37,10 +40,16 @@ afterAll(async () => {
   await deliveryDb?.destroy();
   await app?.close();
   await tdb?.stop();
+  delete process.env.TRUST_PROXY;
 });
 
-async function challenge(browser: Browser, email: string, remember = false) {
-  const res = await browser.send('post', '/auth/email-code/request', { email, remember });
+async function challenge(browser: Browser, email: string, remember = false, ip?: string) {
+  const res = await browser.send(
+    'post',
+    '/auth/email-code/request',
+    { email, remember },
+    ip ? { headers: { 'X-Forwarded-For': ip } } : {},
+  );
   expect(res.status, JSON.stringify(res.body)).toBe(202);
   return EmailCodeChallenge.parse(res.body);
 }
@@ -182,9 +191,80 @@ describe('passwordless identity with real PostgreSQL and worker delivery', () =>
         )
       ).rows[0].n,
     ).toBe(1);
-    for (let i = 2; i < 20; i++) await challenge(browser, `unknown-${i}@test.invalid`);
+    for (let i = 2; i < EMAIL_CODE_LIMITS.perNetwork; i++) await challenge(browser, `unknown-${i}@test.invalid`);
     expect(
       (await browser.send('post', '/auth/email-code/request', { email: user.email, remember: false })).status,
     ).toBe(429);
+  });
+  // Review 2026-11-24: the limits must not let a stranger lock a person out.
+  const sent = async (challengeId: string) =>
+    (await owner.query('SELECT count(*)::int AS n FROM email_outbox WHERE challenge_id = $1', [challengeId])).rows[0]
+      .n as number;
+
+  it("a stranger on another network cannot use up a person's codes", async () => {
+    const victim = await createStaff(app);
+    for (let i = 0; i < 3; i++) {
+      await challenge(new Browser(app), victim.email, false, '203.0.113.9');
+      clock.advance(61_000);
+    }
+    const own = await challenge(new Browser(app), victim.email, false, '198.51.100.7');
+    expect(await sent(own.challengeId)).toBe(1);
+    // The stranger's own network has reached its limit for this address: silently nothing more.
+    const more = await challenge(new Browser(app), victim.email, false, '203.0.113.9');
+    expect(await sent(more.challengeId)).toBe(0);
+  });
+
+  it('caps codes per address across all networks against mail flooding', async () => {
+    const user = await createStaff(app);
+    for (let i = 0; i < EMAIL_CODE_LIMITS.perAddress; i++) {
+      const value = await challenge(new Browser(app), user.email, false, `192.0.2.${i + 1}`);
+      expect(await sent(value.challengeId)).toBe(1);
+    }
+    const over = await challenge(new Browser(app), user.email, false, '192.0.2.200');
+    expect(await sent(over.challengeId)).toBe(0);
+  });
+
+  it('sends no new code after ten wrong codes in a day, and again after a day', async () => {
+    const user = await createStaff(app);
+    for (const ip of ['198.51.100.21', '198.51.100.22']) {
+      const browser = new Browser(app);
+      const { challengeId } = await challenge(browser, user.email, false, ip);
+      const loginCode = await deliveredCode(challengeId);
+      const wrong = loginCode === '000000' ? '111111' : '000000';
+      for (let n = 0; n < 5; n++)
+        await browser.send(
+          'post',
+          '/auth/email-code/verify',
+          { challengeId, loginCode: wrong },
+          {
+            headers: { 'X-Forwarded-For': ip },
+          },
+        );
+    }
+    const blocked = await challenge(new Browser(app), user.email, false, '198.51.100.23');
+    expect(await sent(blocked.challengeId)).toBe(0);
+    clock.advance(24 * 3_600_000 + 60_000);
+    const later = await challenge(new Browser(app), user.email, false, '198.51.100.23');
+    expect(await sent(later.challengeId)).toBe(1);
+  });
+
+  it('counts only wrong codes against the network verify limit', async () => {
+    await signIn();
+    const latest = async () =>
+      (
+        await owner.query(
+          "SELECT succeeded FROM auth_attempt WHERE kind = 'email_code_verify' ORDER BY occurred_at DESC, id DESC LIMIT 1",
+        )
+      ).rows[0].succeeded as boolean;
+    expect(await latest()).toBe(true);
+    const user = await createStaff(app);
+    const browser = new Browser(app);
+    const { challengeId } = await challenge(browser, user.email);
+    const loginCode = await deliveredCode(challengeId);
+    await browser.send('post', '/auth/email-code/verify', {
+      challengeId,
+      loginCode: loginCode === '000000' ? '111111' : '000000',
+    });
+    expect(await latest()).toBe(false);
   });
 });
