@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Guest colours and tablet top bar, 2026-11-24 (same branch):** the public booking pages use the staff palette and the widget's default accent is the staff charcoal `#242222` (register DR-121; migration `20261224090000_widget_accent_staff`, default only). On tablets the top bar and rail no longer scroll away after navigating (FEAT-011). Results: verify green, integration 46/47 files (the storage test needs Docker, NOT RUN), migration 22/22, e2e 103 passed / 26 skipped, browser checks 29/29.
+
 **Demo inbox, 2026-11-24 (same branch):** the owner asked to show the sign-in code in the app for demos. A marked *Demo-inbox* card on the code screen shows the emailed code, dev server only (register DR-120); a production build contains none of it.
 
 **Passwordless review, 2026-11-24 (local branch `feature/B05-passwordless-review`, not pushed):** Codex's passwordless sign-in (`ea7401b`) merged onto FEAT-011 and reviewed; the owner asked to "do as Codex says" and to keep a small "sign in with password" link as a backup. Renumbered to FEAT-012 / DR-119. Fixed: password backup link, per-network resend limit with a per-address ceiling (no lockout by strangers), 10 wrong codes per account per day, network limits that ignore successful sign-ins, the trial e2e, phone layout. Web unit 381/381, security 242/242, e2e 103 passed (26 on-request screenshot specs skipped), browser checks 29/29; integration 46 of 47 files (attachments storage needs Docker, NOT RUN). Merge needs written approval (B05 high-risk). State: **IMPLEMENTED_PENDING_REVIEW**.

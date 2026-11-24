@@ -17,6 +17,7 @@ import '../styles/reports.css';
 import '../styles/attachments.css';
 import '../styles/admin.css';
 import '../styles/cms.css';
+import '../styles/theme-tokens.css';
 import '../styles/staff-theme.css';
 import '../styles/responsive.css';
 
