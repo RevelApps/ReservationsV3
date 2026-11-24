@@ -38,7 +38,12 @@ export function sessionCookieName(env: NodeJS.ProcessEnv = process.env): string 
 // __Host- cookies: Secure, Path=/, no Domain.
 const base = { secure: true, path: '/' } as const;
 
-export function setSessionCookies(response: Response, token: string, csrfToken: string, expires: Date): void {
+export function setSessionCookies(
+  response: Response,
+  token: string,
+  csrfToken: string,
+  expires: Date | undefined,
+): void {
   response.cookie(sessionCookieName(), token, { ...base, httpOnly: true, sameSite: 'lax', expires });
   response.cookie(CSRF_COOKIE, csrfToken, { ...base, httpOnly: false, sameSite: 'lax', expires });
 }

@@ -31,10 +31,10 @@
     "PASSWORD_POLICY": "This password does not meet the requirements.",
     "TOKEN_INVALID": "This link no longer works. It has been used, has expired or was withdrawn.",
     "PIN_INVALID": "This PIN is not correct.",
-    "PIN_SWITCH_DISABLED": "Switching with your PIN is disabled on this device after too many wrong attempts. Sign in once with your password.",
+    "PIN_SWITCH_DISABLED": "Switching with your PIN is disabled on this device after too many wrong attempts. Sign in once with an email code.",
     "DEVICE_NOT_TRUSTED": "This device is not (or no longer) trusted for PIN switching.",
-    "PASSWORD_SESSION_REQUIRED": "Sign in with your password instead of your PIN for this.",
-    "STEP_UP_REQUIRED": "Confirm with your password first.",
+    "PASSWORD_SESSION_REQUIRED": "Sign in with an email code instead of your PIN for this.",
+    "STEP_UP_REQUIRED": "Confirm your identity first.",
     "CSRF_INVALID": "Your session is no longer valid. Reload the page.",
     "FORBIDDEN": "You do not have permission for this action.",
     "NOT_FOUND": "Not found.",
@@ -53,6 +53,37 @@
     "hint": "At least 12 characters. A sentence of a few words works well."
   },
   "auth": {
+    "code": {
+      "stepUpTitle": "Confirm with an email code",
+      "welcomeTitle": "Welcome to Guestit Book",
+      "welcomeIntro": "Sign in to your reservations or register your restaurant.",
+      "emailTitle": "Sign in",
+      "emailIntro": "We will email you a one-time code. You do not need a password.",
+      "passwordTitle": "Sign in with password",
+      "passwordIntro": "Sign in with your email address and password.",
+      "usePassword": "Sign in with password",
+      "useCode": "Sign in with a code",
+      "codeTitle": "Check your email",
+      "codeIntro": "If {{email}} has an active account, you will receive a code.",
+      "signIn": "Sign in",
+      "signInHint": "Already have an account? Receive a code by email.",
+      "signUpHint": "New here? Try Guestit Book free for 30 days.",
+      "label": "6-digit code",
+      "remember": "Stay signed in for 7 days",
+      "rememberHint": "Only on your own computer. Without this option, your session lasts up to 12 hours.",
+      "send": "Continue with email",
+      "verify": "Sign in with code",
+      "working": "Please wait…",
+      "deliveryHint": "The code is valid for 10 minutes. No email? Check your spam folder too.",
+      "invalid": "This code is incorrect, expired or already used. Try again or request a new code.",
+      "expired": "The code has expired. Request a new code.",
+      "changeEmail": "Change email",
+      "back": "Back",
+      "resend": "New code",
+      "resendIn": "New code in {{seconds}} s",
+      "safety": "Never share your code. Guestit will never ask you to disclose it.",
+      "stepUpIntro": "Confirm this action with a code sent to your own email address."
+    },
     "sessionEnded": "Your session expired or was ended. Sign in again.",
     "signedOut": "You are signed out.",
     "signIn": {
@@ -79,7 +110,7 @@
       "intro": "Choose a new password. You are then signed out everywhere and sign in again.",
       "newPassword": "New password",
       "submit": "Save password",
-      "done": "Your password has been changed. Sign in with your new password.",
+      "done": "Your password has been changed. Sign in again.",
       "missingToken": "This link is incomplete. Open the link in the email again or request a new one.",
       "requestNew": "Request a new link"
     },
@@ -100,8 +131,8 @@
       "pinLabel": "PIN of {{name}}",
       "submit": "Switch",
       "otherPerson": "Someone else",
-      "notTrusted": "This device is not trusted for PIN switching. Sign in with your email address and password.",
-      "usePassword": "Sign in with password"
+      "notTrusted": "This device is not trusted for PIN switching. Sign in with an email code.",
+      "usePassword": "Sign in with email"
     },
     "stepUp": {
       "title": "Confirm with your password",
@@ -113,6 +144,16 @@
       "title": "A good table for every guest",
       "body": "Reservations, tables and guests of all your restaurants in one place.",
       "foot": "Guestit · hosted in the EU"
+    },
+    "demoInbox": {
+      "badge": "Demo",
+      "title": "Demo inbox",
+      "codeFor": "Code emailed to {{email}}:",
+      "waiting": "Waiting for the email…",
+      "use": "Fill in code",
+      "close": "Close",
+      "note": "Shown only in the demo environment, never in production.",
+      "notSent": "No code was sent. That happens when you ask again within a minute, or when this address has no active account. Wait a moment and ask for a new code."
     }
   },
   "shell": {
@@ -127,7 +168,7 @@
       "management": "Settings",
       "reportsModule": "Reports",
       "label": "Main menu",
-      "reservations": "Reservations",
+      "reservations": "Bookings",
       "dayPlanner": "Day planner",
       "account": "My account",
       "collapse": "Collapse menu",
@@ -193,17 +234,21 @@
       "location": "Current location",
       "verification": "Sensitive changes",
       "verificationValue": "Confirm with your password",
-      "tip": "Do not recognise a session? End it and change your password."
+      "tip": "Do not recognise a session? End it and contact your administrator."
     },
     "help": {
       "title": "Account help",
+      "email": {
+        "title": "Signing in safely with email",
+        "body": "Use the one-time code in the browser where you requested it. Never share it. Choose to stay signed in for 7 days only on your own computer."
+      },
       "password": {
         "title": "Choosing a safe password",
         "body": "Use a unique phrase of at least 12 characters. Changing your password ends your other sessions. You may be asked for your current password to confirm this action."
       },
       "pin": {
         "title": "How does my PIN work?",
-        "body": "Your personal code has 6 digits. Set it while signed in with a password. PIN switching only works on a device that is trusted for the location."
+        "body": "Your personal code has 6 digits. Set it after signing in with email. PIN switching only works on a device that is trusted for the location."
       },
       "sessions": {
         "title": "An unfamiliar session",
@@ -246,6 +291,7 @@
       "saved": "Your password has been changed. Your other sessions have been ended."
     },
     "sessions": {
+      "email": "Email code",
       "title": "Active sessions",
       "intro": "You are signed in here. End a session you do not recognise.",
       "details": "Technical session details",
@@ -2633,7 +2679,7 @@
       "starting": "Setting up your restaurant…",
       "invalid": "This link does not work. It may have expired (links work for 24 hours) or been copied incompletely.",
       "again": "Register again",
-      "closed": "This registration has already been completed. Sign in with your email address and password.",
+      "closed": "This registration has already been completed. Sign in with your email address.",
       "signIn": "Go to sign in",
       "limited": "Too many restaurants were registered from your connection today. Please try again tomorrow.",
       "duplicateIntro": "We already know a restaurant like {{restaurant}} in {{town}}.",

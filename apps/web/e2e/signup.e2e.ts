@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, signInWithCode } from './support/actions';
 import { type Person, readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -22,7 +22,6 @@ const env = readEnvironment();
 const SHOTS = process.env.E2E_SCREENSHOTS === '1';
 const OUT = resolve(ROOT, 'docs/implementation/screenshots/b28a');
 const run = Date.now().toString(36);
-const PASSWORD = 'een lang genoeg wachtwoord 42';
 let worker: number | undefined;
 let demo: { name: string; town: string };
 let firstRestaurant = '';
@@ -66,13 +65,12 @@ test('a restaurant signs up, opens the link and works in its 30-day trial with t
   const email = `signup-${run}@e2e.invalid`;
   firstRestaurant = `Café Zonnig ${run}`;
   await page.goto('/login');
-  await page.getByRole('link', { name: 'Nieuw? Registreer je restaurant' }).click();
+  await page.getByRole('link', { name: /Restaurant aanmelden/ }).click();
   await expect(page.getByRole('heading', { name: 'Registreer je restaurant', level: 1 })).toBeVisible();
   await page.getByLabel('Naam van het restaurant').fill(firstRestaurant);
   await page.getByLabel('Plaats').fill('Gouda');
   await page.getByLabel('Je naam').fill('Sanne de Vries');
   await page.getByLabel('E-mailadres').fill(email);
-  await page.getByLabel(/^Kies een wachtwoord/).fill(PASSWORD);
   await shot(page, '01-signup.desktop.nl');
   await page.getByRole('button', { name: 'Registreren' }).click();
   await expect(page.getByText(`Kijk in je inbox: we hebben een e-mail gestuurd naar ${email}.`)).toBeVisible();
@@ -95,9 +93,9 @@ test('a restaurant signs up, opens the link and works in its 30-day trial with t
   await expect(checklist.getByRole('link', { name: 'Stel je openingstijden in' })).toBeVisible();
   await shot(page, '04-workspace-trial.desktop.nl');
 
-  // The password chosen at sign-up signs in later.
+  // The verified owner can return using an emailed code, without a password.
   const later = await visitor(browser, 'nl-NL');
-  await signIn(later, { email, name: 'Sanne de Vries', password: PASSWORD });
+  await signInWithCode(later, email);
   await expect(later).toHaveURL(/\/l\/[^/]+\/reservations/);
 });
 
@@ -113,7 +111,6 @@ test('a look-alike of an existing restaurant is offered access, or set up with a
   await page.getByLabel('Town').fill(demo.town);
   await page.getByLabel('Your name').fill('Joris Jansen');
   await page.getByLabel('Email address').fill(email);
-  await page.getByLabel(/^Choose a password/).fill(PASSWORD);
   await shot(page, '05-signup.mobile.en');
   await page.getByRole('button', { name: 'Register' }).click();
   await expect(page.getByText(/Check your inbox/)).toBeVisible();

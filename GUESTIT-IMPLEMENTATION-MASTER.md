@@ -9,6 +9,14 @@
 
 ## 0. Change log
 
+**2026-11-23 amendment — DR-119, FEAT-012:** the owner explicitly replaces B1's
+password-only normal login/signup with email proof in Guestit Book. A remembered
+email session lasts seven days absolute; without opt-in it uses session cookies
+with a twelve-hour server maximum. Legacy password/PIN routes retain their
+existing lifetimes. Sensitive actions retain fresh-proof and CSRF requirements.
+This amendment takes precedence over conflicting B1/B2 text below; feature
+implementation remains pending independent security review before merge.
+
 **Version 1.1 — 2026-11-11.** The product owner answered four questions about places where version 1.0 contradicted the approved specifications. Applied:
 
 | # | Topic | Version 1.0 said | Version 1.1 (product owner, 2026-11-11) |

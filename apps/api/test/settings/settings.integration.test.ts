@@ -168,7 +168,7 @@ describe('inheritance (HQ-003; acceptance 1 and 2)', () => {
     });
     const first = await settings();
     expect(first.inherited.leadMinutes).toEqual({ value: 60, source: 'organisation', organisation: 60 });
-    expect(first.inherited.widgetAccent).toEqual({ value: '#7D7B57', source: 'organisation', organisation: '#7D7B57' });
+    expect(first.inherited.widgetAccent).toEqual({ value: '#242222', source: 'organisation', organisation: '#242222' });
     expect(first.version).toBe(0);
   });
 
@@ -183,7 +183,7 @@ describe('inheritance (HQ-003; acceptance 1 and 2)', () => {
     // The other location is untouched (acceptance 2).
     expect((await settings(second.path)).inherited.leadMinutes).toMatchObject({ value: 120, source: 'organisation' });
     expect((await settings(second.path)).inherited.widgetAccent).toMatchObject({
-      value: '#7D7B57',
+      value: '#242222',
       source: 'organisation',
     });
 
@@ -192,7 +192,7 @@ describe('inheritance (HQ-003; acceptance 1 and 2)', () => {
     expect((await settings()).inherited.leadMinutes).toEqual({ value: 30, source: 'location', organisation: 180 });
     const reverted = await putSettings({ overrides: { leadMinutes: null, widgetAccent: null } });
     expect(reverted.inherited.leadMinutes).toEqual({ value: 180, source: 'organisation', organisation: 180 });
-    expect(reverted.inherited.widgetAccent).toMatchObject({ value: '#7D7B57', source: 'organisation' });
+    expect(reverted.inherited.widgetAccent).toMatchObject({ value: '#242222', source: 'organisation' });
     await putHq({ leadMinutes: 60, widgetStyle: 'classic' });
   });
 
@@ -290,7 +290,7 @@ describe('each setting changes behaviour (acceptance 3)', () => {
       onlineMaxParty: 10,
       deposit: { fromParty: 8, perGuest: '15', currency: 'EUR' },
     });
-    expect(page.widget).toMatchObject({ style: 'classic', accent: '#7D7B57', askPhone: true, showOffers: true });
+    expect(page.widget).toMatchObject({ style: 'classic', accent: '#242222', askPhone: true, showOffers: true });
   });
 
   it('the widget asks for a phone: without one the online booking is 422; switched off, it books', async () => {

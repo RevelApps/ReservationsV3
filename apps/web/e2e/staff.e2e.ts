@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { deliverSignInCode, signIn } from './support/actions';
 import { readEnvironment } from './support/environment';
 
 // Block B16 end to end, against the real api and database.
@@ -19,7 +19,7 @@ test('without a session every staff route goes to sign-in (acceptance 1)', async
   for (const path of ['/', '/select-location', `/l/${env.locations.utrecht}/reservations`, '/org/overview']) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeVisible();
   }
 });
 
@@ -54,10 +54,15 @@ test('an organisation admin chooses between the locations of the organisation', 
 
 test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
   await page.goto('/login');
-  await page.getByLabel('E-mailadres').focus();
+  await page.getByRole('button', { name: /Inloggen Je hebt/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('E-mailadres')).toBeFocused();
   await page.keyboard.type(env.people.manager.email);
-  await page.keyboard.press('Tab');
-  await page.keyboard.type(env.people.manager.password);
+  const requested = page.waitForResponse((r) => r.url().endsWith('/auth/email-code/request'));
+  await page.keyboard.press('Enter');
+  const code = await deliverSignInCode(await (await requested).json());
+  await expect(page.getByLabel('Code van 6 cijfers')).toBeFocused();
+  await page.keyboard.type(code);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   // The day moves with the keyboard too.
@@ -70,29 +75,48 @@ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
   await expect(page).not.toHaveURL(/date=/);
 });
 
-test('a wrong password shows one generic message', async ({ page }) => {
+test('a wrong code shows one generic message', async ({ page }) => {
   await page.goto('/login');
-  await page.getByLabel('E-mailadres').fill(env.people.manager.email);
-  await page.getByLabel('Wachtwoord', { exact: true }).fill('certainly not the password');
-  await page.getByRole('button', { name: 'Inloggen' }).click();
+  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
+  await page.getByLabel('E-mailadres').fill('unknown@e2e.invalid');
+  await page.getByRole('button', { name: 'Doorgaan met e-mail' }).click();
+  await page.getByLabel('Code van 6 cijfers').fill('123456');
+  await page.getByRole('button', { name: 'Inloggen met code' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByLabel('Code van 6 cijfers')).toHaveValue('');
+});
+
+// The password stays as a small backup next to the email code (owner 2026-11-24, DR-119).
+test('sign in with password as a backup; a wrong password gets the generic message', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
+  await page.getByLabel('E-mailadres').fill(env.people.floorStaff.email);
+  await page.getByRole('button', { name: 'Inloggen met wachtwoord' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inloggen met wachtwoord' })).toBeVisible();
+  await expect(page.getByLabel('E-mailadres')).toHaveValue(env.people.floorStaff.email);
+  await expect(page.getByRole('link', { name: 'Wachtwoord vergeten?' })).toHaveAttribute('href', '/forgot-password');
+  await page.getByLabel('Wachtwoord', { exact: true }).fill('niet het goede wachtwoord');
+  await page.getByRole('button', { name: 'Inloggen', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Deze combinatie van e-mailadres en wachtwoord klopt niet.');
   await expect(page.getByLabel('Wachtwoord', { exact: true })).toHaveValue('');
+  await page.getByLabel('Wachtwoord', { exact: true }).fill(env.people.floorStaff.password);
+  await page.getByRole('button', { name: 'Inloggen', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/l/${env.locations.utrecht}/`));
 });
 
 test('language switch keeps unsaved input and is saved for the user (acceptances 5 and 6)', async ({ page }) => {
   await page.goto('/login');
+  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
   await page.getByLabel('E-mailadres').fill('half-typed@exam');
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await expect(page.getByLabel('Email address')).toHaveValue('half-typed@exam');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Guestit Book' })).toBeVisible();
 
   // Signed in (stored language Dutch wins after sign-in), switch with a half-typed PIN.
-  await page.getByLabel('Email address').fill(env.people.manager.email);
-  await page.getByLabel('Password', { exact: true }).fill(env.people.manager.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await signIn(page, env.people.manager);
   await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await page.getByRole('link', { name: 'Mijn account' }).click();
   await page.getByLabel('Nieuwe pincode').fill('1234');

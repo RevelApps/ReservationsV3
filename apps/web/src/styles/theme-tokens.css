@@ -1,0 +1,91 @@
+/* The Guestit Staff palette as tokens, shared by the staff shell and the public
+   booking pages (owner 2026-11-24, register DR-121). Variables only: the rules
+   stay in staff-theme.css (staff) and public.css (guests), so loading this file
+   from both entries cannot change which rule wins. A restaurant's own accent
+   colour still overrides --pub-accent. Sign-in keeps the root tokens.
+   Provenance and contrast: docs/implementation/STAFF-THEME-2026-11-21.md. */
+.cms-shell,
+.pub {
+  --navigation-bg: #1a1a1a;
+  --navigation-hover: #333333;
+  --navigation-selected: #2a2a2a;
+  --navigation-text: #f5f5f5;
+  --navigation-muted: #c4c4c4;
+  --navigation-border: #444444;
+  --brand-coral: #f0726a;
+  --workspace-bg: #f8f6f5;
+  --panel-bg: #ffffff;
+  --text-primary: #242222;
+  --text-secondary: #625d59;
+  --border-subtle: #dedad7;
+  --border-control: #898581;
+  --hover-bg: #f0edeb;
+  --selection-bg: #fff0ed;
+  --selection-marker: #b5453e;
+  --focus-ring: #2563eb;
+  --focus-on-dark: #93c5fd;
+  --action-bg: #242222;
+  --action-hover: #3b3836;
+  --action-text: #ffffff;
+  --disabled-bg: #e8e4e1;
+  --disabled-text: #655f5b;
+  --loading-bg: #e7edf6;
+  --loading-text: #245a85;
+  --status-positive-bg: #edf7f0;
+  --status-positive-text: #256747;
+  --status-info-bg: #edf4fb;
+  --status-info-text: #245a85;
+  --status-warning-bg: #fff4db;
+  --status-warning-text: #795215;
+  --status-danger-bg: #fceceb;
+  --status-danger-text: #9c2f2f;
+  --status-neutral-bg: #f0eeec;
+  --status-neutral-text: #625d59;
+
+  /* Bridge the existing shared components to the semantic theme. */
+  --surface-0: var(--workspace-bg);
+  --surface-1: var(--panel-bg);
+  --input-bg: var(--panel-bg);
+  --ink: var(--text-primary);
+  --ink-2: var(--text-secondary);
+  --ink-3: var(--text-secondary);
+  --hairline: var(--border-subtle);
+  --divider: var(--border-subtle);
+  --hover: var(--hover-bg);
+  --selected: var(--selection-bg);
+  --signal: var(--action-bg);
+  --signal-press: var(--action-hover);
+  --signal-ink: var(--text-primary);
+  --signal-soft: var(--hover-bg);
+  --signal-tint: var(--hover-bg);
+  --signal-tint-ink: var(--text-primary);
+  --color-brand-primary: var(--action-bg);
+  --color-brand-primary-hover: var(--action-hover);
+  --color-brand-primary-light: var(--border-control);
+  --color-brand-tint: var(--hover-bg);
+  --color-bg: var(--workspace-bg);
+  --color-surface: var(--panel-bg);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-disabled: var(--disabled-text);
+  --color-border: var(--border-subtle);
+  --color-success: var(--status-positive-text);
+  --color-info: var(--status-info-text);
+  --color-warning: var(--status-warning-text);
+  --color-error: var(--status-danger-text);
+  --positive: var(--status-positive-text);
+  --positive-soft: var(--status-positive-bg);
+  --caution: var(--status-warning-text);
+  --caution-ink: var(--status-warning-text);
+  --caution-soft: var(--status-warning-bg);
+  --critical: var(--status-danger-text);
+  --critical-ink: var(--status-danger-text);
+  --critical-soft: var(--status-danger-bg);
+  --info-soft: var(--status-info-bg);
+  --nav-bg: var(--navigation-bg);
+  --nav-2: var(--navigation-selected);
+  --nav-ink: var(--navigation-text);
+  --nav-ink-2: var(--navigation-muted);
+  --nav-line: var(--navigation-border);
+  --nav-hover: var(--navigation-hover);
+}

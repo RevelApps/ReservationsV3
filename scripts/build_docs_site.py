@@ -157,7 +157,7 @@ FEAT_SHORT = {"FEAT-001": "Login module (superseded)", "FEAT-002": "Self-registr
               "FEAT-003": "Reservation types and colours", "FEAT-004": "Paperclip indicator",
               "FEAT-005": "Reservation attachments", "FEAT-006": "Invoice details",
               "FEAT-007": "Booking Experiences", "FEAT-008": "POS integration (walk-ins)",
-              "FEAT-009": "Google Reservations"}
+              "FEAT-009": "Google Reservations", "FEAT-012": "Book passwordless entry"}
 
 GENERATED = {"overview": "Overview", "roadmap": "Roadmap B01–B37", "features": "Feature index"}
 

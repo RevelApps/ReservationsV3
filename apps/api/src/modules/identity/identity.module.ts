@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { EmailCodeController } from './email-code.controller';
+import { EmailCodeService } from './email-code.service';
 import { AuthorizationModule } from '../authorization/authorization.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -19,8 +21,9 @@ import { UserService } from './user.service';
  */
 @Module({
   imports: [AuthorizationModule],
-  controllers: [AuthController, DevicesController],
+  controllers: [AuthController, DevicesController, EmailCodeController],
   providers: [
+    EmailCodeService,
     SecretHasher,
     SessionService,
     RateLimiter,

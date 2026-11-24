@@ -1,4 +1,6 @@
 import { sql, type Transaction } from 'kysely';
+import { randomInt } from 'node:crypto';
+import { hash } from '@node-rs/argon2';
 import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { applyTenantContext } from '../database/tenant-context.ts';
@@ -50,6 +52,7 @@ export class EmailDelivery {
           'template',
           'locale',
           'membership_id',
+          'challenge_id',
           'sent_at',
           'discarded_at',
         ])
@@ -103,7 +106,32 @@ export class EmailDelivery {
         to = user.email;
         values.name = user.name;
 
-        if (template === 'password_reset') {
+        if (template === 'login_code') {
+          const challenge = row.challenge_id
+            ? await trx
+                .selectFrom('email_code_challenge')
+                .selectAll()
+                .where('id', '=', row.challenge_id)
+                .forUpdate()
+                .executeTakeFirst()
+            : null;
+          if (
+            !challenge ||
+            challenge.user_id !== row.user_id ||
+            challenge.consumed_at ||
+            challenge.attempts >= 5 ||
+            challenge.expires_at <= now
+          )
+            return discard('registration_closed');
+          const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+          const codeHash = await hash(code, { algorithm: 2, memoryCost: 19_456, timeCost: 2, parallelism: 1 });
+          await trx
+            .updateTable('email_code_challenge')
+            .set({ code_hash: codeHash })
+            .where('id', '=', challenge.id)
+            .execute();
+          values.code = code;
+        } else if (template === 'password_reset') {
           const token = await mintLinkToken(trx, { userId: row.user_id, purpose: 'password_reset' }, now);
           values.link = `${base}/reset-password#token=${token}`;
         } else if (template === 'account_locked') {

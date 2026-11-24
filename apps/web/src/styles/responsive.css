@@ -134,8 +134,15 @@
 /* Tablet and small laptop: the page menu opens over the screen next to the
    rail instead of narrowing it; it starts closed (StaffLayout compactNavigation). */
 @media (min-width: 561px) and (max-width: 1279px) {
+  /* No wrapping (cms.css wraps at ≤ 820 px): a wrapped flex line grows to its
+     content, so the workspace outgrew the screen and focusing the page after
+     navigation scrolled the whole shell, top bar included, out of view. */
   .cms-body {
     position: relative;
+    flex-wrap: nowrap;
+  }
+  .cms-shell .workspace {
+    min-height: 0;
   }
   .cms-shell .cms-panel {
     position: absolute;

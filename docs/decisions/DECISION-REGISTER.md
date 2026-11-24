@@ -191,9 +191,44 @@ the decisions on 2026-11-11.
 | DR-116 | RESOLVED | **Screen corrections after the demo, product owner 2026-11-20** (asked while looking at the running app). (a) **Right-hand panels are slide-overs:** every editor panel opens above the screen with a backdrop, as in the approved UI (`prototype/approved-ui/reserveringen.html`, `slideHTML`; DR-27) — the reservation editor, the waitlist, the to-assign panel and the settings panels (zones, hours, offers, HQ offers, phases, reservation types, tags, Booking Experiences). There is no always-visible panel any more; Escape or the backdrop closes it (`apps/web/src/ui/SlideOver.tsx`). A settings screen's introduction shows under its list while nothing is open; the planner's suggestions on the to-assign screen show above the list. (b) **The day opens as the time matrix** (approved UI: `resView:'matrix'`); the list stays one click away and the service view stays a list. These were deviations from the approved UI, corrected without a feature handover (DR-27: the approved UI decides appearance). (c) **Every phone field has a country code picker with a flag** (`apps/web/src/ui/PhoneField.tsx`): reservation and waitlist editors, the public booking page, the restaurant details and HQ locations. It starts in the location's country (NL on the public page), sends the number internationally (E.164), and a pasted international number picks its own country. New against the approved UI (which has a plain text field); the server rule is unchanged (`normalisePhone`, DR-52). `libphonenumber-js` (already used by the api) is added to the web app at the same pinned version. Flags are emoji; systems without flag emoji (Windows) show the two letters. | None. | product owner | — |
 | DR-117 | RESOLVED | **Staff design finished and the whole app responsive, product owner 2026-11-23** ("implement this design — once finished continue and do the responsive design — the full app needs to be responsive"; `docs/features/FEAT-011-staff-design-responsive/`). (a) The Codex design (DR-113 to DR-115) is adopted with the review fixes: Dutch section name **Instellingen** ("Beheer" is the Admin console's name), a one-page section opens from the rail, Staff action colours on the avatar and account page, presentation checks inside `npm run test:e2e`. (b) **Responsive:** checked at 320, 360, 390, 768, 1024, 1280 and 1440 px; nothing scrolls the page sideways. Below 1280 px the page menu starts closed and opens over the screen; on a phone (≤ 560 px) the module bar shares the width; working lists become labelled cards at ≤ 640 px (`apps/web/src/ui/stackTable.ts`, labels from the visible header, table roles kept); timelines and figure tables scroll inside their own box. Layout only: no API, contract or database change. Applied interpretation: widths the approved UI (DR-27) does not show follow these rules. |
 | DR-118 | RESOLVED | **Guestit Book, product owner 2026-11-23:** replace the visible product name `guestit. reservations` with `guestit. book`; use `Guestit Book` in titles and prose. This supersedes the product-name portion of DR-114/115. Reuse the existing wordmark, original coral dot, lighter lowercase suffix and single accessible name. Update Dutch/English product copy and account/trial email branding consistently; keep `Reserveringen` as the Dutch navigation label. Routes, identifiers, authentication, permissions, API contracts, public booking behavior and historical evidence remain unchanged. The owner mentioned the separate Staff-to-Teams rename as context; no Teams or Control repository changes are made here. | Implemented on `feature/B16-cms-navigation`, pending independent Claude/developer review; see `../implementation/BOOK-BRAND-2026-11-23.md`. | product owner | block B16 branding follow-up Renumbered from DR-116 on `feature/B16-cms-navigation` when merged into FEAT-011 (DR-116 was already the screen corrections, DR-117 FEAT-011). |
+| DR-119 | RESOLVED | **Passwordless Guestit Book sign-in, product owner 2026-11-23, reviewed 2026-11-24:** email-code sign-in and passwordless signup (FEAT-012), with a small password link kept as a backup and the review's limit fixes. Details in the section *DR-119 — Passwordless Book entry* below. |
+| DR-120 | RESOLVED | **Demo inbox for sign-in codes, product owner 2026-11-24** ("we need to find a way to show the code on the app somewhere (in some pop-up) just for demo purposes"). In the local demo, a marked *Demo-inbox* card on the code screen (sign-in and confirm step) shows the code that was just emailed, with *Code invullen* to fill it in. Development server only: the Vite middleware `GET /__demo/login-code` reads the local mail catcher's file and exists only when `DEMO_INBOX_FILE` is set; the card renders only when `import.meta.env.DEV` and `VITE_DEMO_INBOX=on`. A production build contains neither the card, its styles nor the endpoint (checked with the switch on). The API and worker are unchanged: codes are still only emailed and stored as hashes. Anyone with the demo link can read demo codes, as they can already use the shared demo password; never enable it on an environment with real accounts. Follow-up 2026-11-24 ("the code never arrives"): a request inside the resend minute was silently not sent *and* restarted the minute; the gap and the per-address-and-network limit now count only sent codes (security test added), and after 15 s the card says that no code was sent. Files: `apps/web/src/features/auth/DemoCode.tsx`, `apps/web/src/lib/demo/demo-inbox.ts`, `apps/web/vite.config.ts`. |
+| DR-121 | RESOLVED | **Guest booking pages use the staff colours, product owner 2026-11-24** ("change the colloring of the guest widget/app to the same as the staff application"). The staff palette moved into `apps/web/src/styles/theme-tokens.css` (variables only), loaded by the staff shell and the public booking pages; the staff rules stay in `staff-theme.css`. The widget's built-in default accent changes from olive `#7D7B57` to the staff action colour `#242222` (API default, the *classic* widget style, and the column default through migration `20261224090000_widget_accent_staff.sql`, which only changes the default and is reversible). A restaurant that chose its own accent keeps it; stored colours are not changed. Sign-in keeps its own palette. Supersedes the line in `docs/implementation/STAFF-THEME-2026-11-21.md` that the public entry does not import the staff theme. |
 
 
 ---
+
+## DR-119 — Passwordless Book entry (2026-11-23)
+
+**RESOLVED product direction; implementation pending independent security review.**
+The owner requests welcome choices for sign-in/restaurant signup, email-code
+authentication, optional seven-day remembered sessions and the prototype's
+floating background dot, retaining the existing photo and Book branding. The
+owner additionally requires a login field/card that does not move across steps.
+This explicitly supersedes B1's password-only normal login/signup and B2's
+30-day lifetime for new email sessions. Legacy password/PIN endpoints retain
+their contracts and lifetimes; email sessions last at most seven days with
+opt-in, otherwise twelve hours with non-persistent cookies. New signup uses
+existing email verification without creating a password credential. Sensitive
+actions still need fresh proof and CSRF. Routes, roles and public booking remain.
+
+See [FEAT-012](../features/FEAT-012-book-passwordless-login/FEATURE-PROMPT.md)
+and [evidence](../implementation/BOOK-LOGIN-2026-11-23.md). Implemented on
+`feature/B05-book-passwordless`. Publishing the feature for review does not
+authorize merging, deployment, deletion or restarting the expired B02 trial.
+
+**Review, 2026-11-24 (Claude Code; owner: "do as Codex says" plus "keep a small
+sign in with password link as a backup").** Renumbered from DR-117 / FEAT-010,
+which were already taken. (a) A password link stays on the email step as a
+backup (unchanged `POST /auth/login`), so sign-in does not depend on email
+delivery alone. (b) The resend limit is per address and network (3) with a
+ceiling per address (10), so a stranger cannot lock a person out. (c) No new
+code after 10 wrong codes per account in 24 hours. (d) Requests 60 per network
+per 15 minutes; only wrong codes count against the network verify limit.
+(e) Accepted as is: global caps of 600 per minute, retention to be agreed before
+production, rollback refused once passwordless registrations exist. Applied on
+`feature/B05-passwordless-review`; merge still needs written approval (B05 is
+high-risk).
 
 ## 3. Changes to the approved v1.0 requirements
 

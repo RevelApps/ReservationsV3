@@ -231,7 +231,24 @@ export interface DeliveryEvent {
   status: string;
 }
 
+export interface EmailCodeChallenge {
+  attempts: Generated<number>;
+  browser_hash: Buffer;
+  code_hash: string | null;
+  consumed_at: Timestamp | null;
+  created_at: Timestamp;
+  email_hash: Buffer;
+  expires_at: Timestamp;
+  id: Generated<string>;
+  ip_hash: Buffer;
+  persistent: boolean;
+  purpose: string;
+  session_id: string | null;
+  user_id: string | null;
+}
+
 export interface EmailOutbox {
+  challenge_id: string | null;
   correlation_id: string | null;
   created_at: Timestamp;
   discard_reason: string | null;
@@ -1070,7 +1087,7 @@ export interface Registration {
   matches: Generated<string[]>;
   name: string;
   organisation_id: string | null;
-  password_hash: string;
+  password_hash: string | null;
   provisioned_at: Timestamp | null;
   restaurant_name: string;
   status: Generated<string>;
@@ -1375,6 +1392,7 @@ export interface Session {
   idle_expires_at: Timestamp;
   ip: string | null;
   last_seen_at: Timestamp;
+  persistent: Generated<boolean>;
   revoked_at: Timestamp | null;
   revoked_reason: string | null;
   rotated_from: string | null;
@@ -1628,6 +1646,7 @@ export interface DB {
   combination_table: CombinationTable;
   consent_event: ConsentEvent;
   delivery_event: DeliveryEvent;
+  email_code_challenge: EmailCodeChallenge;
   email_outbox: EmailOutbox;
   entity_resolution_candidate: EntityResolutionCandidate;
   external_product: ExternalProduct;

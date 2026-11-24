@@ -863,6 +863,9 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
  */
 function registerAuth(registry: OpenAPIRegistry): void {
   const schemas = {
+    EmailCodeRequest,
+    EmailCodeChallenge,
+    EmailCodeVerify,
     LoginRequest,
     StepUpRequest,
     ForgotPasswordRequest,
@@ -920,6 +923,45 @@ function registerAuth(registry: OpenAPIRegistry): void {
   );
 
   const paths: Parameters<OpenAPIRegistry['registerPath']>[0][] = [
+    {
+      method: 'post',
+      path: '/auth/email-code/request',
+      operationId: 'requestEmailCode',
+      summary: 'Request a browser-bound email code (same response for every address)',
+      request: { body: body('EmailCodeRequest') },
+      responses: {
+        202: withRequestId('Challenge; HttpOnly browser cookie, no code in response', 'EmailCodeChallenge'),
+        ...invalid,
+        ...limited,
+      },
+    },
+    {
+      method: 'post',
+      path: '/auth/email-code/verify',
+      operationId: 'verifyEmailCode',
+      summary: 'Consume email code once; 12-hour session or hard 7-day remembered session',
+      request: { body: body('EmailCodeVerify') },
+      responses: { 200: sessionOpened, 401: err('CODE_INVALID'), ...invalid, ...limited },
+    },
+    {
+      method: 'post',
+      path: '/auth/step-up/email-code/request',
+      operationId: 'requestStepUpEmailCode',
+      summary: 'Send a code to the signed-in user, bound to this session',
+      security: session,
+      parameters: [csrf],
+      responses: { 202: withRequestId('Challenge', 'EmailCodeChallenge'), ...mutation, ...limited },
+    },
+    {
+      method: 'post',
+      path: '/auth/step-up/email-code/verify',
+      operationId: 'verifyStepUpEmailCode',
+      summary: 'Confirm sensitive action by email; rotate without extending expiry',
+      security: session,
+      parameters: [csrf],
+      request: { body: body('EmailCodeVerify') },
+      responses: { 200: sessionOpened, ...mutation, ...invalid, ...limited },
+    },
     {
       method: 'post',
       path: '/auth/login',
@@ -4439,3 +4481,4 @@ function registerOnboarding(registry: OpenAPIRegistry): void {
   ];
   for (const path of paths) registry.registerPath({ tags: ['onboarding'], ...path });
 }
+import { EmailCodeRequest, EmailCodeChallenge, EmailCodeVerify } from '../auth/email-code.ts';

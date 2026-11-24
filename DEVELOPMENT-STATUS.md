@@ -1,8 +1,23 @@
 # Development status
 
+**Passwordless entry, 2026-11-23:** owner-authorized welcome/sign-in/signup flow,
+real emailed one-time codes, optional seven-day sessions and fixed login geometry,
+retaining the restaurant photo and Guestit Book branding. State:
+**IMPLEMENTED_PENDING_REVIEW** on `feature/B05-book-passwordless` (DR-119,
+[FEAT-012 evidence](docs/implementation/BOOK-LOGIN-2026-11-23.md)). Independent
+security review and staging delivery/rollout remain; no live deployment claimed.
+
 The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
+
+**Resend minute, 2026-11-24 (same branch):** a code request inside the resend minute no longer pushes the next code back (only sent codes count for the gap and the per-address-and-network limit); the demo card says when no code was sent. Security suite 243/243. The demo accounts on this laptop were renamed to test…@guestit.nl (local database only).
+
+**Guest colours and tablet top bar, 2026-11-24 (same branch):** the public booking pages use the staff palette and the widget's default accent is the staff charcoal `#242222` (register DR-121; migration `20261224090000_widget_accent_staff`, default only). On tablets the top bar and rail no longer scroll away after navigating (FEAT-011). Results: verify green, integration 46/47 files (the storage test needs Docker, NOT RUN), migration 22/22, e2e 103 passed / 26 skipped, browser checks 29/29.
+
+**Demo inbox, 2026-11-24 (same branch):** the owner asked to show the sign-in code in the app for demos. A marked *Demo-inbox* card on the code screen shows the emailed code, dev server only (register DR-120); a production build contains none of it.
+
+**Passwordless review, 2026-11-24 (local branch `feature/B05-passwordless-review`, not pushed):** Codex's passwordless sign-in (`ea7401b`) merged onto FEAT-011 and reviewed; the owner asked to "do as Codex says" and to keep a small "sign in with password" link as a backup. Renumbered to FEAT-012 / DR-119. Fixed: password backup link, per-network resend limit with a per-address ceiling (no lockout by strangers), 10 wrong codes per account per day, network limits that ignore successful sign-ins, the trial e2e, phone layout. Web unit 381/381, security 242/242, e2e 103 passed (26 on-request screenshot specs skipped), browser checks 29/29; integration 46 of 47 files (attachments storage needs Docker, NOT RUN). Merge needs written approval (B05 high-risk). State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **FEAT-011, 2026-11-23 (local branch `feature/FEAT-011-staff-design-responsive`, not pushed):** the Codex Staff design is finished with the review fixes (Dutch section **Instellingen**, one-page sections open from the rail, Staff colours on avatar and account, presentation checks inside `npm run test:e2e`), and the whole app is responsive from 320 to 1440 px: labelled card rows for working lists on phones, an overlay page menu below 1280 px, a fitting phone menu bar, wrapping headers (register DR-117; [feature](docs/features/FEAT-011-staff-design-responsive/FEATURE-PROMPT.md)). Web unit tests 378/378, presentation checks 25/25; full e2e 102 passed, 26 skipped (the on-request screenshot specs). State: **IMPLEMENTED_PENDING_REVIEW**.
 **Product-name follow-up, 2026-11-23:** the owner renamed the product to **Guestit Book** (`guestit. book` in the wordmark). Existing login/workspace branding, Dutch/English page titles, onboarding copy and account/trial emails use the new name; Dutch navigation remains **Reserveringen**. State: **IMPLEMENTED_PENDING_REVIEW** on `feature/B16-cms-navigation` (DR-118; [scope, checks and Claude handoff](docs/implementation/BOOK-BRAND-2026-11-23.md)). Historical entries below retain the names used at the time. This is separate from the expired B02 trial.
@@ -21,7 +36,7 @@ where things stand.
 
 **UI handoff:** [Codex change report and temporary-preview findings](reviews/CODEX-2026-11-21-CMS-NAVIGATION.md) and [copyable English instructions for Claude](reviews/CLAUDE-CMS-NAVIGATION-2026-11-21.txt) accompany the published feature branch. The code patch and desktop/phone screenshots are linked there. Independent review, real API/database E2E and visual acceptance are still pending; the temporary tunnel was not updated by this GitHub publication.
 
-**Last updated:** 2026-11-23 — local branch `feature/FEAT-011-staff-design-responsive`: FEAT-011 (design finished, whole app responsive; DR-117). Before that, local branch `combine/cms-design-slideover`: the Codex CMS design (DR-113 to DR-115) combined with the screen corrections of `fix/slideover-panels-phone-input` (DR-116), for the product owner to look at; not pushed. Before that, 2026-11-19 — human review #5 (prelaunch) **APPROVED** by the product owner (`reviews/REVIEW-5.md`; register DR-112); phase 6 complete. Not live: go-live needs every launch step of `docs/operations/GO-NO-GO.md` and its sign-off (DR-106). Launch steps that need staging, vendors, legal review or devices are in `docs/operations/GO-NO-GO.md` (DR-106). Human review #4 approved (`reviews/REVIEW-4.md`). GitHub Actions paused (DR-38).
+**Last updated:** 2026-11-24 — local branch `feature/B05-passwordless-review`: passwordless sign-in reviewed, with a password backup (FEAT-012, DR-119). Before that, 2026-11-23 — local branch `feature/FEAT-011-staff-design-responsive`: FEAT-011 (design finished, whole app responsive; DR-117). Before that, local branch `combine/cms-design-slideover`: the Codex CMS design (DR-113 to DR-115) combined with the screen corrections of `fix/slideover-panels-phone-input` (DR-116), for the product owner to look at; not pushed. Before that, 2026-11-19 — human review #5 (prelaunch) **APPROVED** by the product owner (`reviews/REVIEW-5.md`; register DR-112); phase 6 complete. Not live: go-live needs every launch step of `docs/operations/GO-NO-GO.md` and its sign-off (DR-106). Launch steps that need staging, vendors, legal review or devices are in `docs/operations/GO-NO-GO.md` (DR-106). Human review #4 approved (`reviews/REVIEW-4.md`). GitHub Actions paused (DR-38).
 **Production code:** blocks B01 (platform skeleton), B02 (CI/CD, quality
 gates, observability baseline), B03 (database foundation), B04 (tenancy) and
 B05 (staff identity, PR #7), B06 (authorization, PR #8) and B07 (audit and

@@ -51,7 +51,7 @@ export const CreateRegistrationRequest = z.strictObject({
   name: trimmed(200),
   email: z.email().max(254),
   /** Checked against the password policy before anything else happens; never stored in clear. */
-  password: z.string().min(1).max(256),
+  password: z.string().min(1).max(256).optional(),
   locale: Locale,
 });
 export type CreateRegistrationRequest = z.infer<typeof CreateRegistrationRequest>;

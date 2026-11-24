@@ -1,5 +1,7 @@
 # Guestit Staff palette in Reservations — 21 November 2026
 
+> **Update 2026-11-24 (register DR-121):** the public booking pages now share this palette through `theme-tokens.css`, and the widget's default accent is `#242222`. Statements below that the public entry does not use this theme are superseded.
+
 **State: IMPLEMENTED_PENDING_REVIEW.** Owner-requested visual follow-up on
 `feature/B16-cms-navigation`, based on `153e76f0e969103847847cf94c39df7aa2c2e1c4`.
 DR-115 replaces only the internal workspace palette of DR-113/114. Independent

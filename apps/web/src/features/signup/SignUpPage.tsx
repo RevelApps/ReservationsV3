@@ -11,9 +11,9 @@ import { type FormEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../../lib/api/endpoints';
-import { errorKey, isCode, passwordPolicyKeys } from '../../lib/api/messages';
+import { errorKey, isCode } from '../../lib/api/messages';
 import { Alert } from '../../ui/Alert';
-import { PasswordField, TextField } from '../../ui/Field';
+import { TextField } from '../../ui/Field';
 import { AuthLayout } from '../auth/AuthLayout';
 import { invalidFields } from '../settings/controls';
 
@@ -23,14 +23,13 @@ interface Draft {
   country: RegistrationCountry;
   name: string;
   email: string;
-  password: string;
 }
 
-const blank: Draft = { restaurantName: '', town: '', country: 'NL', name: '', email: '', password: '' };
+const blank: Draft = { restaurantName: '', town: '', country: 'NL', name: '', email: '' };
 
 /**
  * Sign a restaurant up (block B28a; FEAT-002 ONB-001; decisions B1, B5;
- * register DR-81). One form: the restaurant, the person and their password.
+ * register DR-81, amended by DR-119). One form: the restaurant and the person.
  * The answer is always "check your inbox" — whether the address already has
  * an account is told by email, never here (FEAT-002 § 7). A captcha appears
  * only after a burst of sign-ups from one network.
@@ -55,7 +54,6 @@ export function SignUpPage() {
       country: draft.country,
       name: draft.name.trim(),
       email: draft.email.trim(),
-      password: draft.password,
       locale: (i18n.language === 'en' ? 'en' : 'nl') as Locale,
     };
     try {
@@ -76,13 +74,11 @@ export function SignUpPage() {
   };
 
   const bad = invalidFields(error);
-  const policy = passwordPolicyKeys(error).map((key) => t(key));
   const complete =
     draft.restaurantName.trim() !== '' &&
     draft.town.trim() !== '' &&
     draft.name.trim() !== '' &&
-    draft.email.trim() !== '' &&
-    draft.password !== '';
+    draft.email.trim() !== '';
   const countries = settings.data?.countries ?? REGISTRATION_COUNTRIES;
 
   return (
@@ -103,7 +99,7 @@ export function SignUpPage() {
       ) : (
         <>
           <p className="lead">{t('signup.intro')}</p>
-          {error && policy.length === 0 && bad.size === 0 ? <Alert tone="error">{t(errorKey(error))}</Alert> : null}
+          {error && bad.size === 0 ? <Alert tone="error">{t(errorKey(error))}</Alert> : null}
           <form onSubmit={submit} noValidate>
             <h2 className="auth-step">{t('signup.restaurant')}</h2>
             <TextField
@@ -157,15 +153,6 @@ export function SignUpPage() {
               value={draft.email}
               errors={bad.has('email') ? [t('signup.invalidEmail')] : []}
               onChange={(event) => set({ email: event.target.value })}
-            />
-            <PasswordField
-              label={t('signup.password')}
-              autoComplete="new-password"
-              required
-              hint={t('passwordPolicy.hint')}
-              errors={policy}
-              value={draft.password}
-              onChange={(event) => set({ password: event.target.value })}
             />
             <p className="field-hint">{t('signup.trialNote')}</p>
             <button type="submit" className="auth-submit" disabled={busy || !complete}>

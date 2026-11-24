@@ -30,7 +30,8 @@ export const BUILT_IN_DEFAULTS: OrganisationDefaults = {
   onlineMaxParty: 10,
   cancelHours: 24,
   widgetStyle: 'classic',
-  widgetAccent: '#7D7B57',
+  // The staff app's action colour (owner 2026-11-24, register DR-121).
+  widgetAccent: '#242222',
   widgetHeadings: 'serif',
   widgetCorners: 12,
   version: 0,

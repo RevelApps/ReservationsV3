@@ -62,6 +62,19 @@ const platformAudit = async (entityId: string) =>
   ).rows;
 
 describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
+  it('registers without a password, verifies by email and opens a short email session', async () => {
+    const body = signUpBody({ restaurantName: 'Passwordless Garden', town: 'Delft' });
+    delete body.password;
+    const who = visitor(h);
+    const link = await signUpAndOpenLink(h, who, body);
+    const verified = await who.verify(link.id, link.token);
+    expect(verified.status, JSON.stringify(verified.body)).toBe(201);
+    const outcome = RegistrationProvisioned.parse(verified.body);
+    expect(outcome.session.authMethod).toBe('email');
+    expect(Date.parse(outcome.session.absoluteExpiresAt) - h.clock.now().getTime()).toBe(12 * 3_600_000);
+    const user = Me.parse((await who.browser.send('get', '/me')).body).user;
+    expect(await count(h.owner, 'SELECT count(*) AS n FROM password_credential WHERE user_id = $1', [user.id])).toBe(0);
+  });
   it('the sign-up page learns the captcha provider and the countries without a session', async () => {
     const res = await visitor(h).raw().get('/onboarding/settings');
     expect(res.status).toBe(200);
@@ -87,7 +100,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
     ).rows;
     expect(stored?.status).toBe('pending');
     expect(stored?.password_hash.startsWith('$argon2id$')).toBe(true);
-    expect(stored?.password_hash).not.toContain(body.password);
+    expect(stored?.password_hash).not.toContain(body.password!);
     // The token is minted when the email is sent, never before.
     expect(stored?.token_hash).toBeNull();
 
@@ -149,7 +162,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
 
     // The password chosen at sign-up signs in later.
     const again = visitor(h);
-    expect((await again.browser.login(body.email, body.password)).status).toBe(200);
+    expect((await again.browser.login(body.email, body.password!)).status).toBe(200);
 
     // Audit: started, verified (platform), organisation created and trial started (tenant) — no token anywhere.
     expect((await platformAudit(link.id)).map((row) => row.action)).toEqual([
@@ -166,7 +179,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
       await tenantAudit(outcome.organisationId, 'trial.started'),
     ]);
     expect(everything).not.toContain(link.token);
-    expect(everything).not.toContain(body.password);
+    expect(everything).not.toContain(body.password!);
   });
 
   it('the same link twice provisions once; a wrong or expired link is refused', async () => {
@@ -204,7 +217,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
     expect(theirs.id).not.toBe(mine.id);
 
     expect((await first.verify(mine.id, mine.token)).status).toBe(201);
-    expect((await visitor(h).browser.login(body.email, body.password)).status).toBe(200);
+    expect((await visitor(h).browser.login(body.email, body.password!)).status).toBe(200);
     expect((await visitor(h).browser.login(body.email, 'someone else entirely 99')).status).toBe(401);
     expect(errorOf(await attacker.verify(theirs.id, theirs.token)).code).toBe('REGISTRATION_ACCOUNT_EXISTS');
   });

@@ -1,0 +1,3844 @@
+diff --git a/apps/api/src/modules/identity/auth.controller.ts b/apps/api/src/modules/identity/auth.controller.ts
+index 8c79797..6e895ff 100644
+--- a/apps/api/src/modules/identity/auth.controller.ts
++++ b/apps/api/src/modules/identity/auth.controller.ts
+@@ -180,7 +180,12 @@ export class AuthController {
+   }
+ 
+   private issue(response: Response, issued: IssuedSession): SessionResponse {
+-    setSessionCookies(response, issued.token, issued.csrfToken, issued.row.absolute_expires_at);
++    setSessionCookies(
++      response,
++      issued.token,
++      issued.csrfToken,
++      issued.row.persistent ? issued.row.absolute_expires_at : undefined,
++    );
+     return this.auth.info(issued);
+   }
+ }
+diff --git a/apps/api/src/modules/identity/cookies.ts b/apps/api/src/modules/identity/cookies.ts
+index 98da1ea..514730b 100644
+--- a/apps/api/src/modules/identity/cookies.ts
++++ b/apps/api/src/modules/identity/cookies.ts
+@@ -38,7 +38,12 @@ export function sessionCookieName(env: NodeJS.ProcessEnv = process.env): string
+ // __Host- cookies: Secure, Path=/, no Domain.
+ const base = { secure: true, path: '/' } as const;
+ 
+-export function setSessionCookies(response: Response, token: string, csrfToken: string, expires: Date): void {
++export function setSessionCookies(
++  response: Response,
++  token: string,
++  csrfToken: string,
++  expires: Date | undefined,
++): void {
+   response.cookie(sessionCookieName(), token, { ...base, httpOnly: true, sameSite: 'lax', expires });
+   response.cookie(CSRF_COOKIE, csrfToken, { ...base, httpOnly: false, sameSite: 'lax', expires });
+ }
+diff --git a/apps/api/src/modules/identity/email-code.controller.ts b/apps/api/src/modules/identity/email-code.controller.ts
+new file mode 100644
+index 0000000..6879e96
+--- /dev/null
++++ b/apps/api/src/modules/identity/email-code.controller.ts
+@@ -0,0 +1,87 @@
++import { Body, Controller, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
++import { EmailCodeRequest, EmailCodeVerify } from '@guestit/contracts';
++import type { Request, Response } from 'express';
++import { ZodBody } from '../../common/zod-body';
++import { Public, RequireSession } from '../tenancy/access';
++import { Auth, type AuthContext } from '../tenancy/request-context';
++import { AuthService } from './auth.service';
++import { clientMeta, readCookie, setSessionCookies } from './cookies';
++import { EmailCodeService } from './email-code.service';
++import type { IssuedSession } from './session.service';
++
++const cookie = '__Host-guestit_email_code';
++const options = { secure: true, httpOnly: true, sameSite: 'strict', path: '/' } as const;
++
++@Controller('auth')
++export class EmailCodeController {
++  constructor(
++    @Inject(EmailCodeService) private readonly codes: EmailCodeService,
++    @Inject(AuthService) private readonly auth: AuthService,
++  ) {}
++
++  @Post('email-code/request')
++  @HttpCode(202)
++  @Public()
++  async request(
++    @Body(new ZodBody(EmailCodeRequest)) body: EmailCodeRequest,
++    @Req() request: Request,
++    @Res({ passthrough: true }) response: Response,
++  ) {
++    return this.challenge(response, await this.codes.request(body, clientMeta(request)));
++  }
++
++  @Post('email-code/verify')
++  @HttpCode(200)
++  @Public()
++  async verify(
++    @Body(new ZodBody(EmailCodeVerify)) body: EmailCodeVerify,
++    @Req() request: Request,
++    @Res({ passthrough: true }) response: Response,
++  ) {
++    return this.issue(response, await this.codes.verify(body, readCookie(request, cookie), clientMeta(request)));
++  }
++
++  @Post('step-up/email-code/request')
++  @HttpCode(202)
++  @RequireSession()
++  async requestStepUp(
++    @Auth() auth: AuthContext,
++    @Req() request: Request,
++    @Res({ passthrough: true }) response: Response,
++  ) {
++    return this.challenge(
++      response,
++      await this.codes.request({ email: '', remember: false }, clientMeta(request), auth),
++    );
++  }
++
++  @Post('step-up/email-code/verify')
++  @HttpCode(200)
++  @RequireSession()
++  async verifyStepUp(
++    @Auth() auth: AuthContext,
++    @Body(new ZodBody(EmailCodeVerify)) body: EmailCodeVerify,
++    @Req() request: Request,
++    @Res({ passthrough: true }) response: Response,
++  ) {
++    return this.issue(response, await this.codes.verify(body, readCookie(request, cookie), clientMeta(request), auth));
++  }
++
++  private challenge(response: Response, result: Awaited<ReturnType<EmailCodeService['request']>>) {
++    response.cookie(cookie, result.browserToken, { ...options, expires: new Date(result.challenge.expiresAt) });
++    response.setHeader('Cache-Control', 'no-store');
++    return result.challenge;
++  }
++
++  private issue(response: Response, issued: IssuedSession) {
++    response.clearCookie(cookie, options);
++    setSessionCookies(
++      response,
++      issued.token,
++      issued.csrfToken,
++      issued.row.persistent ? issued.row.absolute_expires_at : undefined,
++    );
++    response.setHeader('Cache-Control', 'no-store');
++    return this.auth.info(issued);
++  }
++}
+diff --git a/apps/api/src/modules/identity/email-code.service.ts b/apps/api/src/modules/identity/email-code.service.ts
+new file mode 100644
+index 0000000..8b97a2f
+--- /dev/null
++++ b/apps/api/src/modules/identity/email-code.service.ts
+@@ -0,0 +1,225 @@
++import { Inject, Injectable } from '@nestjs/common';
++import type { EmailCodeChallenge, EmailCodeRequest, EmailCodeVerify } from '@guestit/contracts';
++import { sql } from 'kysely';
++import { ApiError } from '../../common/api-error';
++import { Clock } from '../../common/clock';
++import type { Database } from '../../database/database';
++import { DATABASE } from '../../database/database.module';
++import { AuditWriter } from '../audit/audit-writer';
++import { EmailOutbox } from '../notifications/email-outbox';
++import type { AuthContext } from '../tenancy/request-context';
++import type { ClientMeta } from './cookies';
++import { requireDatabase } from './database-access';
++import { AuthErrors } from './errors';
++import { RateLimiter } from './rate-limiter';
++import { matchesHash, newToken, SecretHasher, sha256 } from './secrets';
++import { SessionService } from './session.service';
++
++const MINUTE = 60_000;
++export const EMAIL_CODE_LIMITS = {
++  ttl: 10 * MINUTE,
++  resend: MINUTE,
++  remember: 7 * 86_400_000,
++  temporary: 12 * 3_600_000,
++};
++export const codeInvalid = () => new ApiError(401, 'auth', 'CODE_INVALID', 'The code is invalid, used or expired.');
++
++/** Browser-bound email proof. Row locks make attempt limits and consumption atomic. */
++@Injectable()
++export class EmailCodeService {
++  constructor(
++    @Inject(DATABASE) private readonly database: Database | null,
++    @Inject(Clock) private readonly clock: Clock,
++    @Inject(SecretHasher) private readonly hasher: SecretHasher,
++    @Inject(SessionService) private readonly sessions: SessionService,
++    @Inject(RateLimiter) private readonly limiter: RateLimiter,
++    @Inject(EmailOutbox) private readonly outbox: EmailOutbox,
++    @Inject(AuditWriter) private readonly audit: AuditWriter,
++  ) {}
++
++  async request(
++    input: EmailCodeRequest,
++    meta: ClientMeta,
++    auth?: AuthContext,
++  ): Promise<{ challenge: EmailCodeChallenge; browserToken: string }> {
++    const db = requireDatabase(this.database);
++    const now = this.clock.now();
++    const browserToken = newToken();
++    const expiresAt = new Date(now.getTime() + EMAIL_CODE_LIMITS.ttl);
++    const row = await db.transaction().execute(async (trx) => {
++      // Across API instances: serialize the short request/count transaction.
++      await sql`SELECT pg_advisory_xact_lock(20261123, 1)`.execute(trx);
++      const recent = new Date(now.getTime() - 15 * MINUTE);
++      const ipCount = await this.limiter.count(
++        trx,
++        'email_code_request',
++        recent,
++        { ip: meta.ip },
++        { failuresOnly: false },
++      );
++      const globalCount = await this.limiter.count(
++        trx,
++        'email_code_request',
++        new Date(now.getTime() - MINUTE),
++        {},
++        { failuresOnly: false },
++      );
++      if (ipCount >= 20 || globalCount >= 600) throw AuthErrors.rateLimited();
++      let query = trx
++        .selectFrom('user_')
++        .select(['id', 'email', 'locale', 'status', 'email_verified_at', 'locked_until']);
++      query = auth ? query.where('id', '=', auth.userId) : query.where('email', '=', input.email.trim().toLowerCase());
++      const user = await query.executeTakeFirst();
++      const emailHash = sha256(user?.email.toLowerCase() ?? input.email.trim().toLowerCase());
++      const previous = await trx
++        .selectFrom('email_code_challenge')
++        .select(['created_at'])
++        .where('email_hash', '=', emailHash)
++        .where('created_at', '>', recent)
++        .orderBy('created_at', 'desc')
++        .execute();
++      const eligible =
++        user?.status === 'active' && user.email_verified_at && (!user.locked_until || user.locked_until <= now);
++      const send =
++        eligible &&
++        previous.length < 3 &&
++        (!previous[0] || now.getTime() - previous[0].created_at.getTime() >= EMAIL_CODE_LIMITS.resend);
++      // Silent address limiting and phantom rows keep eligibility private. An
++      // unauthenticated request cannot revoke another browser's outstanding code.
++      const created = await trx
++        .insertInto('email_code_challenge')
++        .values({
++          user_id: send ? user.id : null,
++          session_id: auth?.session.id ?? null,
++          email_hash: emailHash,
++          browser_hash: sha256(browserToken),
++          purpose: auth ? 'step_up' : 'login',
++          persistent: input.remember,
++          created_at: now,
++          expires_at: expiresAt,
++        })
++        .returning('id')
++        .executeTakeFirstOrThrow();
++      await this.limiter.record(trx, { kind: 'email_code_request', ip: meta.ip, succeeded: true }, now);
++      if (send)
++        await this.outbox.enqueue(
++          trx,
++          { userId: user.id, template: 'login_code', locale: user.locale as 'nl' | 'en', challengeId: created.id },
++          now,
++        );
++      return created;
++    });
++    return {
++      browserToken,
++      challenge: {
++        challengeId: row.id,
++        expiresAt: expiresAt.toISOString(),
++        resendAt: new Date(now.getTime() + EMAIL_CODE_LIMITS.resend).toISOString(),
++      },
++    };
++  }
++
++  async verify(input: EmailCodeVerify, browserToken: string | undefined, meta: ClientMeta, auth?: AuthContext) {
++    const db = requireDatabase(this.database);
++    const now = this.clock.now();
++    // Reserve an attempt before expensive Argon2 work, including unknown ids.
++    await db.transaction().execute(async (trx) => {
++      await sql`SELECT pg_advisory_xact_lock(20261123, 2)`.execute(trx);
++      const count = await this.limiter.count(
++        trx,
++        'email_code_verify',
++        new Date(now.getTime() - 15 * MINUTE),
++        { ip: meta.ip },
++        { failuresOnly: false },
++      );
++      const globalCount = await this.limiter.count(
++        trx,
++        'email_code_verify',
++        new Date(now.getTime() - MINUTE),
++        {},
++        { failuresOnly: false },
++      );
++      if (count >= 30 || globalCount >= 600) throw AuthErrors.rateLimited();
++      await this.limiter.record(trx, { kind: 'email_code_verify', ip: meta.ip, succeeded: false }, now);
++    });
++    const result = await db.transaction().execute(async (trx) => {
++      const row = await trx
++        .selectFrom('email_code_challenge')
++        .selectAll()
++        .where('id', '=', input.challengeId)
++        .forUpdate()
++        .executeTakeFirst();
++      const bound =
++        row &&
++        matchesHash(browserToken, row.browser_hash) &&
++        row.purpose === (auth ? 'step_up' : 'login') &&
++        row.session_id === (auth?.session.id ?? null);
++      if (!bound || row.consumed_at || row.expires_at <= now || row.attempts >= 5) {
++        await this.hasher.verifyNothing(input.loginCode);
++        return null;
++      }
++      const valid = row.code_hash
++        ? await this.hasher.verify(row.code_hash, input.loginCode)
++        : await this.hasher.verifyNothing(input.loginCode);
++      await trx
++        .updateTable('email_code_challenge')
++        .set({ attempts: row.attempts + 1 })
++        .where('id', '=', row.id)
++        .execute();
++      if (!valid || !row.user_id) return null;
++      const user = await trx
++        .selectFrom('user_')
++        .selectAll()
++        .where('id', '=', row.user_id)
++        .forUpdate()
++        .executeTakeFirst();
++      if (
++        !user ||
++        user.status !== 'active' ||
++        !user.email_verified_at ||
++        (user.locked_until && user.locked_until > now) ||
++        (auth && user.id !== auth.userId)
++      )
++        return null;
++      await trx.updateTable('email_code_challenge').set({ consumed_at: now }).where('id', '=', row.id).execute();
++      const issued = auth
++        ? await this.sessions.rotate(trx, auth.session.id, { stepUpAt: now }, meta, now)
++        : await this.sessions.open(
++            trx,
++            {
++              userId: user.id,
++              authMethod: 'email',
++              persistent: row.persistent,
++              absoluteExpiresAt: new Date(
++                now.getTime() + (row.persistent ? EMAIL_CODE_LIMITS.remember : EMAIL_CODE_LIMITS.temporary),
++              ),
++            },
++            meta,
++            now,
++          );
++      if (!issued) return null;
++      await trx.updateTable('user_').set({ last_login_at: now }).where('id', '=', user.id).execute();
++      if (!auth)
++        await trx
++          .updateTable('pin_failure')
++          .set({ failures: 0, disabled_until_password_at: null })
++          .where('user_id', '=', user.id)
++          .execute();
++      await this.audit.platform(
++        trx,
++        {
++          action: auth ? 'auth.step_up' : 'auth.login',
++          actorType: 'staff',
++          actorId: user.id,
++          ip: meta.ip,
++          after: { method: 'email' },
++        },
++        now,
++      );
++      return issued;
++    });
++    // Throw after commit: failed attempts must not roll back.
++    if (!result) throw codeInvalid();
++    return result;
++  }
++}
+diff --git a/apps/api/src/modules/identity/identity.module.ts b/apps/api/src/modules/identity/identity.module.ts
+index d41c61c..fcbffe1 100644
+--- a/apps/api/src/modules/identity/identity.module.ts
++++ b/apps/api/src/modules/identity/identity.module.ts
+@@ -1,4 +1,6 @@
+ import { Module } from '@nestjs/common';
++import { EmailCodeController } from './email-code.controller';
++import { EmailCodeService } from './email-code.service';
+ import { AuthorizationModule } from '../authorization/authorization.module';
+ import { AuthController } from './auth.controller';
+ import { AuthService } from './auth.service';
+@@ -19,8 +21,9 @@ import { UserService } from './user.service';
+  */
+ @Module({
+   imports: [AuthorizationModule],
+-  controllers: [AuthController, DevicesController],
++  controllers: [AuthController, DevicesController, EmailCodeController],
+   providers: [
++    EmailCodeService,
+     SecretHasher,
+     SessionService,
+     RateLimiter,
+diff --git a/apps/api/src/modules/identity/rate-limiter.ts b/apps/api/src/modules/identity/rate-limiter.ts
+index d1f64ed..2175791 100644
+--- a/apps/api/src/modules/identity/rate-limiter.ts
++++ b/apps/api/src/modules/identity/rate-limiter.ts
+@@ -3,7 +3,14 @@ import { type Kysely, sql, type Transaction } from 'kysely';
+ import type { DB } from '../../database/db.generated';
+ 
+ export type AttemptKind =
+-  'login' | 'password_forgot' | 'password_reset' | 'step_up' | 'pin_switch' | 'invitation_accept';
++  | 'login'
++  | 'password_forgot'
++  | 'password_reset'
++  | 'step_up'
++  | 'pin_switch'
++  | 'invitation_accept'
++  | 'email_code_request'
++  | 'email_code_verify';
+ 
+ export interface Attempt {
+   kind: AttemptKind;
+diff --git a/apps/api/src/modules/identity/session.service.ts b/apps/api/src/modules/identity/session.service.ts
+index 60f2df4..7fa9ae4 100644
+--- a/apps/api/src/modules/identity/session.service.ts
++++ b/apps/api/src/modules/identity/session.service.ts
+@@ -24,7 +24,8 @@ export type RevokeReason =
+ 
+ export interface OpenSession {
+   userId: string;
+-  authMethod: 'password' | 'pin';
++  authMethod: 'password' | 'pin' | 'email';
++  persistent?: boolean;
+   trustedDeviceId?: string | null;
+   activeOrganisationId?: string | null;
+   activeLocationId?: string | null;
+@@ -59,7 +60,10 @@ export class SessionService {
+     const token = newToken();
+     const csrfToken = newToken();
+     const createdAt = spec.createdAt ?? now;
+-    const absolute = spec.absoluteExpiresAt ?? new Date(createdAt.getTime() + AUTH_LIMITS.sessionAbsoluteMs);
++    const persistent = spec.persistent ?? spec.authMethod !== 'email';
++    const lifetime =
++      spec.authMethod === 'email' ? (persistent ? 7 * 86_400_000 : 12 * 3_600_000) : AUTH_LIMITS.sessionAbsoluteMs;
++    const absolute = spec.absoluteExpiresAt ?? new Date(createdAt.getTime() + lifetime);
+     const idle = new Date(Math.min(now.getTime() + AUTH_LIMITS.sessionIdleMs, absolute.getTime()));
+     const row = await trx
+       .insertInto('session')
+@@ -68,6 +72,7 @@ export class SessionService {
+         csrf_token_hash: sha256(csrfToken),
+         user_id: spec.userId,
+         auth_method: spec.authMethod,
++        persistent,
+         trusted_device_id: spec.trustedDeviceId ?? null,
+         active_organisation_id: spec.activeOrganisationId ?? null,
+         active_location_id: spec.activeLocationId ?? null,
+@@ -138,7 +143,8 @@ export class SessionService {
+       trx,
+       {
+         userId: old.user_id,
+-        authMethod: old.auth_method as 'password' | 'pin',
++        authMethod: old.auth_method as 'password' | 'pin' | 'email',
++        persistent: old.persistent,
+         trustedDeviceId: old.trusted_device_id,
+         activeOrganisationId: old.active_organisation_id,
+         activeLocationId: old.active_location_id,
+@@ -232,7 +238,7 @@ export class SessionService {
+       .execute();
+     return rows.map((row) => ({
+       id: row.id,
+-      authMethod: row.auth_method as 'password' | 'pin',
++      authMethod: row.auth_method as 'password' | 'pin' | 'email',
+       current: row.id === currentSessionId,
+       trustedDeviceId: row.trusted_device_id,
+       createdAt: row.created_at.toISOString(),
+@@ -253,7 +259,7 @@ export function toPrincipal(row: SessionRow): SessionPrincipal {
+   return {
+     id: row.id,
+     userId: row.user_id,
+-    authMethod: row.auth_method as 'password' | 'pin',
++    authMethod: row.auth_method as 'password' | 'pin' | 'email',
+     activeOrganisationId: row.active_organisation_id,
+     activeLocationId: row.active_location_id,
+     trustedDeviceId: row.trusted_device_id,
+diff --git a/apps/api/src/modules/notifications/email-outbox.ts b/apps/api/src/modules/notifications/email-outbox.ts
+index 17e774b..522e9a5 100644
+--- a/apps/api/src/modules/notifications/email-outbox.ts
++++ b/apps/api/src/modules/notifications/email-outbox.ts
+@@ -19,7 +19,12 @@ import type { DB } from '../../database/db.generated';
+  * once by the worker (EmailDelivery, @guestit/backend).
+  */
+ export type EmailTemplate =
+-  'account_locked' | 'password_reset' | 'invitation' | 'registration_exists' | 'registration_access_request';
++  | 'account_locked'
++  | 'password_reset'
++  | 'invitation'
++  | 'registration_exists'
++  | 'registration_access_request'
++  | 'login_code';
+ 
+ /** A sign-up's verification link goes to the registration's address: there is no user yet (block B28a). */
+ export type RegistrationEmailTemplate = 'registration_verify';
+@@ -36,6 +41,7 @@ export class EmailOutbox {
+           template: EmailTemplate;
+           locale: 'nl' | 'en';
+           membershipId?: string;
++          challengeId?: string;
+           /** The sign-up an access request is about (registration_access_request). */
+           registrationId?: string;
+         }
+@@ -51,6 +57,7 @@ export class EmailOutbox {
+         template: email.template,
+         locale: email.locale,
+         membership_id: 'membershipId' in email ? (email.membershipId ?? null) : null,
++        challenge_id: 'challengeId' in email ? (email.challengeId ?? null) : null,
+         created_at: at,
+         correlation_id: currentCorrelationId() ?? null,
+       })
+diff --git a/apps/api/src/modules/onboarding/registration.controller.ts b/apps/api/src/modules/onboarding/registration.controller.ts
+index 9984d8f..8e71496 100644
+--- a/apps/api/src/modules/onboarding/registration.controller.ts
++++ b/apps/api/src/modules/onboarding/registration.controller.ts
+@@ -113,7 +113,12 @@ export class RegistrationController {
+     response: Response,
+     result: { organisationId: string; locationId: string; session: IssuedSession },
+   ): RegistrationProvisioned {
+-    setSessionCookies(response, result.session.token, result.session.csrfToken, result.session.row.absolute_expires_at);
++    setSessionCookies(
++      response,
++      result.session.token,
++      result.session.csrfToken,
++      result.session.row.persistent ? result.session.row.absolute_expires_at : undefined,
++    );
+     return {
+       outcome: 'provisioned',
+       organisationId: result.organisationId,
+diff --git a/apps/api/src/modules/onboarding/registration.service.ts b/apps/api/src/modules/onboarding/registration.service.ts
+index c848caa..882f1e8 100644
+--- a/apps/api/src/modules/onboarding/registration.service.ts
++++ b/apps/api/src/modules/onboarding/registration.service.ts
+@@ -88,7 +88,7 @@ interface RegistrationRow {
+   email: string;
+   name: string;
+   locale: string;
+-  password_hash: string;
++  password_hash: string | null;
+   restaurant_name: string;
+   town: string;
+   country: string;
+@@ -144,10 +144,10 @@ export class RegistrationService {
+   /** ONB-001, ONB-004: one answer whatever the address; the email tells the difference. */
+   async register(body: CreateRegistrationRequest, meta: ClientMeta): Promise<void> {
+     const email = body.email.trim();
+-    const violations = passwordViolations(body.password, email);
++    const violations = body.password ? passwordViolations(body.password, email) : [];
+     if (violations.length > 0) throw RegistrationErrors.passwordPolicy(violations);
+     // Hashed for every request, so an address with an account answers in the same time.
+-    const passwordHash = await this.hasher.hash(body.password);
++    const passwordHash = body.password ? await this.hasher.hash(body.password) : null;
+     const now = this.clock.now();
+     const since = new Date(now.getTime() - REGISTRATION_LIMITS.emailWindowMs);
+ 
+@@ -422,10 +422,11 @@ export class RegistrationService {
+       .returning('id')
+       .executeTakeFirst();
+     if (!user) throw RegistrationErrors.accountExists();
+-    await trx
+-      .insertInto('password_credential')
+-      .values({ user_id: user.id, password_hash: registration.password_hash, changed_at: now })
+-      .execute();
++    if (registration.password_hash)
++      await trx
++        .insertInto('password_credential')
++        .values({ user_id: user.id, password_hash: registration.password_hash, changed_at: now })
++        .execute();
+ 
+     const country = registration.country;
+     const { rows } = await sql<{ organisation: string; public: string }>`
+@@ -478,7 +479,12 @@ export class RegistrationService {
+       },
+       now,
+     );
+-    const session = await this.sessions.open(trx, { userId: user.id, authMethod: 'password' }, meta, now);
++    const session = await this.sessions.open(
++      trx,
++      { userId: user.id, authMethod: registration.password_hash ? 'password' : 'email' },
++      meta,
++      now,
++    );
+     return { ...created, session };
+   }
+ 
+diff --git a/apps/api/src/modules/tenancy/access.guard.ts b/apps/api/src/modules/tenancy/access.guard.ts
+index 5242420..3e92e70 100644
+--- a/apps/api/src/modules/tenancy/access.guard.ts
++++ b/apps/api/src/modules/tenancy/access.guard.ts
+@@ -89,7 +89,7 @@ export class AccessGuard implements CanActivate {
+     if (rule.kind === 'session') {
+       const session = identity.session;
+       if (!session) throw ApiError.unauthenticated();
+-      if (rule.passwordOnly && session.authMethod !== 'password') throw passwordSessionRequired();
++      if (rule.passwordOnly && session.authMethod === 'pin') throw passwordSessionRequired();
+       if (rule.stepUp && !this.steppedUp(session)) throw stepUpRequired();
+       attachAuthContext(request, { userId: identity.userId, session });
+       return true;
+diff --git a/apps/api/src/modules/tenancy/access.ts b/apps/api/src/modules/tenancy/access.ts
+index f78ba7d..c6cdcc3 100644
+--- a/apps/api/src/modules/tenancy/access.ts
++++ b/apps/api/src/modules/tenancy/access.ts
+@@ -83,7 +83,7 @@ export const RequireTrustedDevice = () => SetMetadata(ACCESS_RULE, { kind: 'trus
+ export interface SessionPrincipal {
+   id: string;
+   userId: string;
+-  authMethod: 'password' | 'pin';
++  authMethod: 'password' | 'pin' | 'email';
+   activeOrganisationId: string | null;
+   activeLocationId: string | null;
+   trustedDeviceId: string | null;
+diff --git a/apps/api/src/modules/tenancy/route-scan.test.ts b/apps/api/src/modules/tenancy/route-scan.test.ts
+index 83a7477..37a7e83 100644
+--- a/apps/api/src/modules/tenancy/route-scan.test.ts
++++ b/apps/api/src/modules/tenancy/route-scan.test.ts
+@@ -157,6 +157,8 @@ describe('route scan (blocks B04–B16)', () => {
+       'POST /admin/support-access/:supportAccessId/end',
+       'POST /admin/support-access/:supportAccessId/revoke',
+       'POST /auth/devices',
++      'POST /auth/email-code/request',
++      'POST /auth/email-code/verify',
+       'POST /auth/email/verify',
+       'POST /auth/invitations/accept',
+       'POST /auth/login',
+@@ -165,6 +167,8 @@ describe('route scan (blocks B04–B16)', () => {
+       'POST /auth/password/reset',
+       'POST /auth/pin-switch',
+       'POST /auth/step-up',
++      'POST /auth/step-up/email-code/request',
++      'POST /auth/step-up/email-code/verify',
+       'POST /integrations/messaging/:provider/webhook',
+       'POST /integrations/pos/:connectionId/events',
+       'POST /manage/:token/cancel',
+@@ -282,6 +286,8 @@ describe('route scan (blocks B04–B16)', () => {
+       'GET /public/book/:slug/availability',
+       'GET /public/book/:slug/availability/month',
+       'GET /public/book/:slug/experiences',
++      'POST /auth/email-code/request',
++      'POST /auth/email-code/verify',
+       'POST /auth/email/verify',
+       'POST /auth/invitations/accept',
+       'POST /auth/login',
+diff --git a/apps/api/test/identity/email-code.security.test.ts b/apps/api/test/identity/email-code.security.test.ts
+new file mode 100644
+index 0000000..7a5a4b5
+--- /dev/null
++++ b/apps/api/test/identity/email-code.security.test.ts
+@@ -0,0 +1,190 @@
++import type { INestApplication } from '@nestjs/common';
++import { createDatabase, EmailDelivery, type MailMessage } from '@guestit/backend';
++import { EmailCodeChallenge, SESSION_COOKIE } from '@guestit/contracts';
++import { Client } from 'pg';
++import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
++import { Browser, createStaff, errorOf } from '../support/auth-client';
++import { FakeClock, startTestApp } from '../support/test-app';
++import { startTestDatabase, type TestDatabase } from '../support/test-database';
++
++let tdb: TestDatabase;
++let app: INestApplication;
++let owner: Client;
++let deliveryDb: ReturnType<typeof createDatabase>;
++const clock = new FakeClock();
++const logs: string[] = [];
++const mail: MailMessage[] = [];
++let delivery: EmailDelivery;
++beforeAll(async () => {
++  tdb = await startTestDatabase();
++  app = await startTestApp({ url: tdb.appUrl, identity: 'session', clock, logs });
++  owner = new Client({ connectionString: tdb.migrationUrl });
++  await owner.connect();
++  deliveryDb = createDatabase(tdb.appUrl);
++  delivery = new EmailDelivery(
++    deliveryDb,
++    {
++      send: async (message) => {
++        mail.push(message);
++      },
++    },
++    { appBaseUrl: 'https://book.test.invalid', now: () => clock.now() },
++  );
++}, 180_000);
++beforeEach(() => clock.advance(16 * 60_000));
++afterAll(async () => {
++  await owner?.end();
++  await deliveryDb?.destroy();
++  await app?.close();
++  await tdb?.stop();
++});
++
++async function challenge(browser: Browser, email: string, remember = false) {
++  const res = await browser.send('post', '/auth/email-code/request', { email, remember });
++  expect(res.status, JSON.stringify(res.body)).toBe(202);
++  return EmailCodeChallenge.parse(res.body);
++}
++async function deliveredCode(challengeId: string) {
++  const { rows } = await owner.query('SELECT id FROM email_outbox WHERE challenge_id = $1', [challengeId]);
++  expect(rows).toHaveLength(1);
++  expect(await delivery.deliver(rows[0].id)).toBe('sent');
++  const loginCode = /\b\d{6}\b/.exec(mail.at(-1)!.text)![0];
++  expect(await delivery.deliver(rows[0].id)).toBe('already_done');
++  return loginCode;
++}
++async function signIn(remember = false) {
++  const user = await createStaff(app);
++  const browser = new Browser(app);
++  const requested = await challenge(browser, user.email, remember);
++  const loginCode = await deliveredCode(requested.challengeId);
++  const response = await browser.send('post', '/auth/email-code/verify', {
++    challengeId: requested.challengeId,
++    loginCode,
++  });
++  expect(response.status, JSON.stringify(response.body)).toBe(200);
++  return { browser, response, user, loginCode };
++}
++
++describe('passwordless identity with real PostgreSQL and worker delivery', () => {
++  it('returns the same public shape for known, unknown, disabled and unverified addresses; never returns a code', async () => {
++    const active = await createStaff(app);
++    const unverified = await createStaff(app, { verified: false });
++    const disabled = await createStaff(app);
++    await owner.query("UPDATE user_ SET status = 'disabled' WHERE id = $1", [disabled.id]);
++    for (const email of [active.email, unverified.email, disabled.email, 'unknown@test.invalid']) {
++      const value = await challenge(new Browser(app), email);
++      expect(Object.keys(value).sort()).toEqual(['challengeId', 'expiresAt', 'resendAt']);
++      const { rows } = await owner.query('SELECT id FROM email_outbox WHERE challenge_id = $1', [value.challengeId]);
++      expect(rows).toHaveLength(email === active.email ? 1 : 0);
++    }
++  });
++  it('requires the requesting browser and permits exactly one concurrent consumption', async () => {
++    const user = await createStaff(app);
++    const browser = new Browser(app);
++    const { challengeId } = await challenge(browser, user.email);
++    const loginCode = await deliveredCode(challengeId);
++    expect((await new Browser(app).send('post', '/auth/email-code/verify', { challengeId, loginCode })).status).toBe(
++      401,
++    );
++    const copy = new Browser(app);
++    for (const [name, value] of browser.cookies) copy.cookies.set(name, value);
++    const results = await Promise.all([
++      browser.send('post', '/auth/email-code/verify', { challengeId, loginCode }),
++      copy.send('post', '/auth/email-code/verify', { challengeId, loginCode }),
++    ]);
++    expect(results.map((r) => r.status).sort()).toEqual([200, 401]);
++    expect((await owner.query('SELECT count(*)::int AS n FROM session WHERE user_id = $1', [user.id])).rows[0].n).toBe(
++      1,
++    );
++    expect(logs.join('\n')).not.toContain(loginCode);
++    const row = (await owner.query('SELECT * FROM email_code_challenge WHERE id = $1', [challengeId])).rows[0];
++    expect(row.code_hash).toMatch(/^\$argon2id\$/);
++    expect(row.consumed_at).not.toBeNull();
++    expect(JSON.stringify(row)).not.toContain(`"${loginCode}"`);
++  });
++  it('commits failed attempts and refuses the correct code after five guesses', async () => {
++    const user = await createStaff(app);
++    const browser = new Browser(app);
++    const { challengeId } = await challenge(browser, user.email);
++    const loginCode = await deliveredCode(challengeId);
++    const wrong = loginCode === '000000' ? '111111' : '000000';
++    for (let n = 0; n < 5; n++)
++      expect((await browser.send('post', '/auth/email-code/verify', { challengeId, loginCode: wrong })).status).toBe(
++        401,
++      );
++    expect(errorOf(await browser.send('post', '/auth/email-code/verify', { challengeId, loginCode })).code).toBe(
++      'CODE_INVALID',
++    );
++    expect(
++      (await owner.query('SELECT attempts FROM email_code_challenge WHERE id = $1', [challengeId])).rows[0].attempts,
++    ).toBe(5);
++  });
++  it('rejects expired codes and accounts disabled after delivery', async () => {
++    const user = await createStaff(app);
++    const browser = new Browser(app);
++    const { challengeId } = await challenge(browser, user.email);
++    const loginCode = await deliveredCode(challengeId);
++    await owner.query("UPDATE user_ SET status = 'disabled' WHERE id = $1", [user.id]);
++    expect((await browser.send('post', '/auth/email-code/verify', { challengeId, loginCode })).status).toBe(401);
++    await owner.query("UPDATE user_ SET status = 'active' WHERE id = $1", [user.id]);
++    clock.advance(10 * 60_000);
++    expect((await browser.send('post', '/auth/email-code/verify', { challengeId, loginCode })).status).toBe(401);
++  });
++  it('uses browser-session cookies and a 12-hour server maximum without remember', async () => {
++    const { browser, response } = await signIn();
++    const sessionCookie = (response.headers['set-cookie'] as unknown as string[]).find((v) =>
++      v.startsWith(SESSION_COOKIE),
++    )!;
++    expect(sessionCookie).toContain('HttpOnly');
++    expect(sessionCookie).toContain('Secure');
++    expect(sessionCookie).not.toContain('Expires=');
++    expect(Date.parse(response.body.session.absoluteExpiresAt) - clock.now().getTime()).toBe(12 * 3_600_000);
++    clock.advance(12 * 3_600_000);
++    expect((await browser.send('get', '/me')).status).toBe(401);
++  });
++  it('caps remembered sessions at seven days; email step-up rotates, preserves expiry and enforces CSRF', async () => {
++    const { browser, response } = await signIn(true);
++    const before = browser.cookies.get(SESSION_COOKIE);
++    expect(Date.parse(response.body.session.absoluteExpiresAt) - clock.now().getTime()).toBe(7 * 86_400_000);
++    clock.advance(2 * 60_000);
++    expect((await browser.send('post', '/auth/step-up/email-code/request', undefined, { csrf: null })).status).toBe(
++      403,
++    );
++    const req = await browser.send('post', '/auth/step-up/email-code/request');
++    expect(req.status).toBe(202);
++    const { challengeId } = EmailCodeChallenge.parse(req.body);
++    const loginCode = await deliveredCode(challengeId);
++    expect((await browser.send('post', '/auth/email-code/verify', { challengeId, loginCode })).status).toBe(401);
++    const stepped = await browser.send('post', '/auth/step-up/email-code/verify', { challengeId, loginCode });
++    expect(stepped.status, JSON.stringify(stepped.body)).toBe(200);
++    expect(stepped.body.session.absoluteExpiresAt).toBe(response.body.session.absoluteExpiresAt);
++    expect(stepped.body.session.stepUpUntil).not.toBeNull();
++    expect(browser.cookies.get(SESSION_COOKIE)).not.toBe(before);
++    expect(
++      (stepped.headers['set-cookie'] as unknown as string[]).some(
++        (v) => v.startsWith(SESSION_COOKIE) && v.includes('Expires='),
++      ),
++    ).toBe(true);
++    expect((await browser.send('put', '/auth/pin', { pin: '482915' })).status).toBe(204);
++    clock.advance(7 * 86_400_000);
++    expect((await browser.send('get', '/me')).status).toBe(401);
++  });
++  it('limits address resends without disclosing the limit and enforces the IP request cap', async () => {
++    const user = await createStaff(app);
++    const browser = new Browser(app);
++    await challenge(browser, user.email);
++    await challenge(browser, user.email);
++    expect(
++      (
++        await owner.query(
++          "SELECT count(*)::int AS n FROM email_outbox WHERE user_id = $1 AND template = 'login_code'",
++          [user.id],
++        )
++      ).rows[0].n,
++    ).toBe(1);
++    for (let i = 2; i < 20; i++) await challenge(browser, `unknown-${i}@test.invalid`);
++    expect(
++      (await browser.send('post', '/auth/email-code/request', { email: user.email, remember: false })).status,
++    ).toBe(429);
++  });
++});
+diff --git a/apps/api/test/onboarding/registration.integration.test.ts b/apps/api/test/onboarding/registration.integration.test.ts
+index d339f80..0378eb9 100644
+--- a/apps/api/test/onboarding/registration.integration.test.ts
++++ b/apps/api/test/onboarding/registration.integration.test.ts
+@@ -62,6 +62,19 @@ const platformAudit = async (entityId: string) =>
+   ).rows;
+ 
+ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
++  it('registers without a password, verifies by email and opens a short email session', async () => {
++    const body = signUpBody({ restaurantName: 'Passwordless Garden', town: 'Delft' });
++    delete body.password;
++    const who = visitor(h);
++    const link = await signUpAndOpenLink(h, who, body);
++    const verified = await who.verify(link.id, link.token);
++    expect(verified.status, JSON.stringify(verified.body)).toBe(201);
++    const outcome = RegistrationProvisioned.parse(verified.body);
++    expect(outcome.session.authMethod).toBe('email');
++    expect(Date.parse(outcome.session.absoluteExpiresAt) - h.clock.now().getTime()).toBe(12 * 3_600_000);
++    const user = Me.parse((await who.browser.send('get', '/me')).body).user;
++    expect(await count(h.owner, 'SELECT count(*) AS n FROM password_credential WHERE user_id = $1', [user.id])).toBe(0);
++  });
+   it('the sign-up page learns the captcha provider and the countries without a session', async () => {
+     const res = await visitor(h).raw().get('/onboarding/settings');
+     expect(res.status).toBe(200);
+@@ -87,7 +100,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
+     ).rows;
+     expect(stored?.status).toBe('pending');
+     expect(stored?.password_hash.startsWith('$argon2id$')).toBe(true);
+-    expect(stored?.password_hash).not.toContain(body.password);
++    expect(stored?.password_hash).not.toContain(body.password!);
+     // The token is minted when the email is sent, never before.
+     expect(stored?.token_hash).toBeNull();
+ 
+@@ -149,7 +162,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
+ 
+     // The password chosen at sign-up signs in later.
+     const again = visitor(h);
+-    expect((await again.browser.login(body.email, body.password)).status).toBe(200);
++    expect((await again.browser.login(body.email, body.password!)).status).toBe(200);
+ 
+     // Audit: started, verified (platform), organisation created and trial started (tenant) — no token anywhere.
+     expect((await platformAudit(link.id)).map((row) => row.action)).toEqual([
+@@ -166,7 +179,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
+       await tenantAudit(outcome.organisationId, 'trial.started'),
+     ]);
+     expect(everything).not.toContain(link.token);
+-    expect(everything).not.toContain(body.password);
++    expect(everything).not.toContain(body.password!);
+   });
+ 
+   it('the same link twice provisions once; a wrong or expired link is refused', async () => {
+@@ -204,7 +217,7 @@ describe('signing up and verifying (ONB-001 to ONB-003, ONB-008)', () => {
+     expect(theirs.id).not.toBe(mine.id);
+ 
+     expect((await first.verify(mine.id, mine.token)).status).toBe(201);
+-    expect((await visitor(h).browser.login(body.email, body.password)).status).toBe(200);
++    expect((await visitor(h).browser.login(body.email, body.password!)).status).toBe(200);
+     expect((await visitor(h).browser.login(body.email, 'someone else entirely 99')).status).toBe(401);
+     expect(errorOf(await attacker.verify(theirs.id, theirs.token)).code).toBe('REGISTRATION_ACCOUNT_EXISTS');
+   });
+diff --git a/apps/web/browser-checks/cms-navigation.spec.ts b/apps/web/browser-checks/cms-navigation.spec.ts
+index 4a0c913..d2b4f36 100644
+--- a/apps/web/browser-checks/cms-navigation.spec.ts
++++ b/apps/web/browser-checks/cms-navigation.spec.ts
+@@ -195,11 +195,11 @@ for (const width of [320, 390, 768]) {
+ }
+ 
+ for (const width of [1440, 390, 320]) {
+-  test(`login ${width}: CMS photo, password controls and English`, async ({ page }, info) => {
++  test(`login ${width}: CMS photo, passwordless welcome and English`, async ({ page }, info) => {
+     await page.setViewportSize({ width, height: 900 });
+     const check = await syntheticApi(page, false);
+     await page.goto('/login');
+-    await expect(page.getByLabel('Wachtwoord', { exact: true })).toBeVisible();
++    await expect(page.getByRole('heading', { name: 'Welkom bij Guestit Book' })).toBeVisible();
+     await expect(page).toHaveTitle('Inloggen · Guestit Book');
+     const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
+     await expect(brand).toHaveCount(1);
+@@ -231,7 +231,7 @@ for (const width of [1440, 390, 320]) {
+     await noPageOverflow(page);
+     await page.screenshot({ path: info.outputPath(`login-${width}.png`), fullPage: true });
+     await page.getByRole('button', { name: 'English', exact: true }).click();
+-    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
++    await expect(page.getByRole('heading', { name: 'Welcome to Guestit Book' })).toBeVisible();
+     await expect(brand).toHaveCount(1);
+     await noPageOverflow(page);
+     check();
+diff --git a/apps/web/browser-checks/passwordless.spec.ts b/apps/web/browser-checks/passwordless.spec.ts
+new file mode 100644
+index 0000000..241ef3d
+--- /dev/null
++++ b/apps/web/browser-checks/passwordless.spec.ts
+@@ -0,0 +1,84 @@
++import { expect, test } from '@playwright/test';
++
++// Presentation-only HTTP doubles. Real verification is covered by email-code.security.test.ts and staff.e2e.ts.
++for (const width of [1440, 768, 390, 320]) {
++  test(`passwordless login ${width}: stable card, input, errors, loading, language and reduced motion`, async ({
++    page,
++  }, info) => {
++    await page.setViewportSize({ width, height: 1000 });
++    await page.emulateMedia({ reducedMotion: 'reduce' });
++    await page.route('**/api/client-config', (route) => route.fulfill({ json: { errorMonitoringDsn: null } }));
++    await page.route('**/api/me', (route) =>
++      route.fulfill({ status: 401, json: { error: { type: 'auth', code: 'UNAUTHENTICATED', message: 'Sign in' } } }),
++    );
++    let release: (() => void) | undefined;
++    await page.route('**/api/auth/email-code/request', async (route) => {
++      expect(route.request().postDataJSON()).toEqual({ email: 'manager@example.nl', remember: true });
++      await new Promise<void>((resolve) => {
++        release = resolve;
++      });
++      await route.fulfill({
++        status: 202,
++        json: {
++          challengeId: '0192f0a0-0000-7000-8000-00000000c001',
++          expiresAt: new Date(Date.now() + 600_000).toISOString(),
++          resendAt: new Date(Date.now() + 60_000).toISOString(),
++        },
++      });
++    });
++    await page.route('**/api/auth/email-code/verify', (route) =>
++      route.fulfill({ status: 401, json: { error: { type: 'auth', code: 'CODE_INVALID', message: 'Invalid code' } } }),
++    );
++    await page.goto('/login');
++    await page.evaluate(() => document.fonts.ready);
++    const geometry = () =>
++      page.locator('.auth-card').evaluate((el) => {
++        const r = el.getBoundingClientRect();
++        return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
++      });
++    const inputGeometry = () =>
++      page.locator('.login-input-slot input').evaluate((el) => {
++        const r = el.getBoundingClientRect();
++        return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
++      });
++    const initial = await geometry();
++    await page.screenshot({ path: info.outputPath(`welcome-${width}.png`), fullPage: true });
++    await page.getByRole('button', { name: /Inloggen Je hebt/ }).focus();
++    await page.keyboard.press('Enter');
++    const field = page.getByLabel('E-mailadres');
++    await expect(field).toBeFocused();
++    expect(await geometry()).toEqual(initial);
++    const position = await inputGeometry();
++    await field.fill('manager@example.nl');
++    await page.getByRole('checkbox').check();
++    await page.screenshot({ path: info.outputPath(`email-${width}.png`), fullPage: true });
++    await page.getByRole('button', { name: 'Doorgaan met e-mail' }).click();
++    await expect(page.getByRole('button', { name: 'Even geduld…' })).toBeDisabled();
++    expect(await inputGeometry()).toEqual(position);
++    expect(await geometry()).toEqual(initial);
++    await expect.poll(() => !!release).toBe(true);
++    release!();
++    const code = page.getByLabel('Code van 6 cijfers');
++    await expect(code).toBeFocused();
++    expect(await inputGeometry()).toEqual(position);
++    expect(await geometry()).toEqual(initial);
++    await code.fill('123456');
++    await page.getByRole('button', { name: 'Inloggen met code' }).click();
++    await expect(page.getByRole('alert')).toBeVisible();
++    await expect(code).toHaveValue('');
++    expect(await inputGeometry()).toEqual(position);
++    expect(await geometry()).toEqual(initial);
++    await page.screenshot({ path: info.outputPath(`code-error-${width}.png`), fullPage: true });
++    await page.getByRole('button', { name: 'English', exact: true }).click();
++    await expect(page.getByLabel('6-digit code')).toBeVisible();
++    expect(await inputGeometry()).toEqual(position);
++    expect(await geometry()).toEqual(initial);
++    expect(
++      await page
++        .locator('.login-orbit')
++        .first()
++        .evaluate((el) => getComputedStyle(el).animationName),
++    ).toBe('none');
++    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
++  });
++}
+diff --git a/apps/web/e2e/screens.e2e.ts b/apps/web/e2e/screens.e2e.ts
+index 3114430..e2bbbd6 100644
+--- a/apps/web/e2e/screens.e2e.ts
++++ b/apps/web/e2e/screens.e2e.ts
+@@ -49,10 +49,7 @@ for (const { lang, english } of LANGS) {
+     await shot('05-pin-not-trusted');
+ 
+     // An organisation admin: the location picker.
+-    await page.goto('/login');
+-    await page.getByLabel(english ? 'Email address' : 'E-mailadres').fill(env.people.admin.email);
+-    await page.getByLabel(english ? 'Password' : 'Wachtwoord', { exact: true }).fill(env.people.admin.password);
+-    await page.getByRole('button', { name: english ? 'Sign in' : 'Inloggen' }).click();
++    await signIn(page, env.people.admin);
+     await expect(page).toHaveURL(/select-location/);
+     await toLanguage(page);
+     await shot('06-select-location');
+diff --git a/apps/web/e2e/signup.e2e.ts b/apps/web/e2e/signup.e2e.ts
+index d625cb0..024b58a 100644
+--- a/apps/web/e2e/signup.e2e.ts
++++ b/apps/web/e2e/signup.e2e.ts
+@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
+ import { resolve } from 'node:path';
+ import { hash } from '@node-rs/argon2';
+ import { type Browser, expect, type Page, test } from '@playwright/test';
+-import { signIn } from './support/actions';
++import { signIn, signInWithCode } from './support/actions';
+ import { type Person, readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
+ import { confirmationTo } from './support/mail';
+ 
+@@ -22,7 +22,6 @@ const env = readEnvironment();
+ const SHOTS = process.env.E2E_SCREENSHOTS === '1';
+ const OUT = resolve(ROOT, 'docs/implementation/screenshots/b28a');
+ const run = Date.now().toString(36);
+-const PASSWORD = 'een lang genoeg wachtwoord 42';
+ let worker: number | undefined;
+ let demo: { name: string; town: string };
+ let firstRestaurant = '';
+@@ -66,13 +65,12 @@ test('a restaurant signs up, opens the link and works in its 30-day trial with t
+   const email = `signup-${run}@e2e.invalid`;
+   firstRestaurant = `Café Zonnig ${run}`;
+   await page.goto('/login');
+-  await page.getByRole('link', { name: 'Nieuw? Registreer je restaurant' }).click();
++  await page.getByRole('link', { name: /Restaurant aanmelden/ }).click();
+   await expect(page.getByRole('heading', { name: 'Registreer je restaurant', level: 1 })).toBeVisible();
+   await page.getByLabel('Naam van het restaurant').fill(firstRestaurant);
+   await page.getByLabel('Plaats').fill('Gouda');
+   await page.getByLabel('Je naam').fill('Sanne de Vries');
+   await page.getByLabel('E-mailadres').fill(email);
+-  await page.getByLabel(/^Kies een wachtwoord/).fill(PASSWORD);
+   await shot(page, '01-signup.desktop.nl');
+   await page.getByRole('button', { name: 'Registreren' }).click();
+   await expect(page.getByText(`Kijk in je inbox: we hebben een e-mail gestuurd naar ${email}.`)).toBeVisible();
+@@ -95,9 +93,9 @@ test('a restaurant signs up, opens the link and works in its 30-day trial with t
+   await expect(checklist.getByRole('link', { name: 'Stel je openingstijden in' })).toBeVisible();
+   await shot(page, '04-workspace-trial.desktop.nl');
+ 
+-  // The password chosen at sign-up signs in later.
++  // The verified owner can return using an emailed code, without a password.
+   const later = await visitor(browser, 'nl-NL');
+-  await signIn(later, { email, name: 'Sanne de Vries', password: PASSWORD });
++  await signInWithCode(later, email);
+   await expect(later).toHaveURL(/\/l\/[^/]+\/reservations/);
+ });
+ 
+@@ -113,7 +111,6 @@ test('a look-alike of an existing restaurant is offered access, or set up with a
+   await page.getByLabel('Town').fill(demo.town);
+   await page.getByLabel('Your name').fill('Joris Jansen');
+   await page.getByLabel('Email address').fill(email);
+-  await page.getByLabel(/^Choose a password/).fill(PASSWORD);
+   await shot(page, '05-signup.mobile.en');
+   await page.getByRole('button', { name: 'Register' }).click();
+   await expect(page.getByText(/Check your inbox/)).toBeVisible();
+diff --git a/apps/web/e2e/staff.e2e.ts b/apps/web/e2e/staff.e2e.ts
+index e7541f3..bb8b991 100644
+--- a/apps/web/e2e/staff.e2e.ts
++++ b/apps/web/e2e/staff.e2e.ts
+@@ -1,5 +1,5 @@
+ import { expect, test } from '@playwright/test';
+-import { signIn } from './support/actions';
++import { deliverSignInCode, signIn } from './support/actions';
+ import { readEnvironment } from './support/environment';
+ 
+ // Block B16 end to end, against the real api and database.
+@@ -19,7 +19,7 @@ test('without a session every staff route goes to sign-in (acceptance 1)', async
+   for (const path of ['/', '/select-location', `/l/${env.locations.utrecht}/reservations`, '/org/overview']) {
+     await page.goto(path);
+     await expect(page).toHaveURL(/\/login/);
+-    await expect(page.getByRole('heading', { level: 1, name: 'Inloggen' })).toBeVisible();
++    await expect(page.getByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeVisible();
+   }
+ });
+ 
+@@ -53,10 +53,15 @@ test('an organisation admin chooses between the locations of the organisation',
+ 
+ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
+   await page.goto('/login');
+-  await page.getByLabel('E-mailadres').focus();
++  await page.getByRole('button', { name: /Inloggen Je hebt/ }).focus();
++  await page.keyboard.press('Enter');
++  await expect(page.getByLabel('E-mailadres')).toBeFocused();
+   await page.keyboard.type(env.people.manager.email);
+-  await page.keyboard.press('Tab');
+-  await page.keyboard.type(env.people.manager.password);
++  const requested = page.waitForResponse((r) => r.url().endsWith('/auth/email-code/request'));
++  await page.keyboard.press('Enter');
++  const code = await deliverSignInCode(await (await requested).json());
++  await expect(page.getByLabel('Code van 6 cijfers')).toBeFocused();
++  await page.keyboard.type(code);
+   await page.keyboard.press('Enter');
+   await expect(page.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+   // The day moves with the keyboard too.
+@@ -69,29 +74,30 @@ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
+   await expect(page).not.toHaveURL(/date=/);
+ });
+ 
+-test('a wrong password shows one generic message', async ({ page }) => {
++test('a wrong code shows one generic message', async ({ page }) => {
+   await page.goto('/login');
+-  await page.getByLabel('E-mailadres').fill(env.people.manager.email);
+-  await page.getByLabel('Wachtwoord', { exact: true }).fill('certainly not the password');
+-  await page.getByRole('button', { name: 'Inloggen' }).click();
++  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
++  await page.getByLabel('E-mailadres').fill('unknown@e2e.invalid');
++  await page.getByRole('button', { name: 'Doorgaan met e-mail' }).click();
++  await page.getByLabel('Code van 6 cijfers').fill('123456');
++  await page.getByRole('button', { name: 'Inloggen met code' }).click();
+   await expect(page.getByRole('alert')).toBeVisible();
+-  await expect(page.getByLabel('Wachtwoord', { exact: true })).toHaveValue('');
++  await expect(page.getByLabel('Code van 6 cijfers')).toHaveValue('');
+ });
+ 
+ test('language switch keeps unsaved input and is saved for the user (acceptances 5 and 6)', async ({ page }) => {
+   await page.goto('/login');
++  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
+   await page.getByLabel('E-mailadres').fill('half-typed@exam');
+   await page.getByRole('button', { name: 'English' }).click();
+   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+   await expect(page.getByLabel('Email address')).toHaveValue('half-typed@exam');
+   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+   await page.reload();
+-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
++  await expect(page.getByRole('heading', { level: 1, name: 'Welcome to Guestit Book' })).toBeVisible();
+ 
+   // Signed in (stored language Dutch wins after sign-in), switch with a half-typed PIN.
+-  await page.getByLabel('Email address').fill(env.people.manager.email);
+-  await page.getByLabel('Password', { exact: true }).fill(env.people.manager.password);
+-  await page.getByRole('button', { name: 'Sign in' }).click();
++  await signIn(page, env.people.manager);
+   await expect(page.getByRole('heading', { name: 'Geen reserveringen' })).toBeVisible();
+   await page.getByRole('link', { name: 'Mijn account' }).click();
+   await page.getByLabel('Nieuwe pincode').fill('1234');
+diff --git a/apps/web/e2e/support/actions.ts b/apps/web/e2e/support/actions.ts
+index d504dd3..b1302c3 100644
+--- a/apps/web/e2e/support/actions.ts
++++ b/apps/web/e2e/support/actions.ts
+@@ -1,11 +1,66 @@
+ import { expect, type Page } from '@playwright/test';
+ import type { Person } from './environment';
++import { mailsTo, readEnvironment, SMTP_PORT, WEB_BASE_URL } from './environment';
++import { decoded } from './mail';
++import { createDatabase, EmailDelivery, smtpTransport } from '@guestit/backend';
++import type { EmailCodeChallenge } from '@guestit/contracts';
+ 
+-export async function signIn(page: Page, person: Person) {
++/** Drive exactly the worker's email delivery through the real local SMTP catcher. */
++export async function deliverSignInCode(challenge: EmailCodeChallenge) {
++  const db = createDatabase(readEnvironment().appUrl);
++  let loginCode = '';
++  const transport = smtpTransport(`smtp://127.0.0.1:${SMTP_PORT}`, 'book@e2e.invalid');
++  try {
++    const row = await db
++      .selectFrom('email_outbox')
++      .select('id')
++      .where('challenge_id', '=', challenge.challengeId)
++      .executeTakeFirstOrThrow();
++    const delivery = new EmailDelivery(
++      db,
++      {
++        send: async (message) => {
++          loginCode = /\b\d{6}\b/.exec(message.text)![0];
++          return transport.send(message);
++        },
++      },
++      { appBaseUrl: WEB_BASE_URL, now: () => new Date() },
++    );
++    const outcome = await delivery.deliver(row.id);
++    if (outcome === 'already_done') {
++      const address = await db
++        .selectFrom('email_code_challenge')
++        .innerJoin('user_', 'user_.id', 'email_code_challenge.user_id')
++        .select('user_.email')
++        .where('email_code_challenge.id', '=', challenge.challengeId)
++        .executeTakeFirstOrThrow();
++      loginCode = /\b\d{6}\b/.exec(decoded(mailsTo(address.email).at(-1)!))![0];
++    } else expect(outcome).toBe('sent');
++    return loginCode;
++  } finally {
++    await db.destroy();
++  }
++}
++
++export async function signInWithCode(page: Page, email: string) {
+   await page.goto('/login');
+-  await page.getByLabel('E-mailadres').fill(person.email);
+-  await page.getByLabel('Wachtwoord', { exact: true }).fill(person.password);
+-  await page.getByRole('button', { name: 'Inloggen' }).click();
++  await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
++  await page.getByLabel('E-mailadres').fill(email);
++  const requested = page.waitForResponse((r) => r.url().endsWith('/auth/email-code/request'));
++  await page.getByRole('button', { name: 'Doorgaan met e-mail' }).click();
++  const code = await deliverSignInCode(await (await requested).json());
++  await page.getByLabel('Code van 6 cijfers').fill(code);
++  await page.getByRole('button', { name: 'Inloggen met code' }).click();
++}
++
++export async function signIn(page: Page, person: Person) {
++  // Business-flow fixtures use the retained legacy API. Passwordless UI/mail
++  // coverage lives in staff.e2e.ts, without relaxing production code limits.
++  const response = await page.request.post('/api/auth/login', {
++    data: { email: person.email, password: person.password },
++  });
++  expect(response.status()).toBe(200);
++  await page.goto('/');
+ }
+ 
+ export async function signOut(page: Page) {
+diff --git a/apps/web/e2e/support/environment.ts b/apps/web/e2e/support/environment.ts
+index 3012124..fba921a 100644
+--- a/apps/web/e2e/support/environment.ts
++++ b/apps/web/e2e/support/environment.ts
+@@ -287,7 +287,7 @@ export async function startEnvironment(): Promise<void> {
+   const api = spawn('node', ['apps/api/dist/main.js'], {
+     cwd: ROOT,
+     detached: true,
+-    stdio: 'ignore',
++    stdio: ['ignore', 'ignore', 'pipe'],
+     env: {
+       ...process.env,
+       NODE_ENV: 'development',
+@@ -314,6 +314,10 @@ export async function startEnvironment(): Promise<void> {
+       ...MESSAGING_ENV,
+     },
+   });
++  let startupError = '';
++  api.stderr?.on('data', (chunk: Buffer) => {
++    startupError = (startupError + chunk.toString()).slice(-8000);
++  });
+   api.unref();
+   const files = spawn(
+     'node',
+@@ -321,7 +325,13 @@ export async function startEnvironment(): Promise<void> {
+     { detached: true, stdio: 'ignore' },
+   );
+   files.unref();
+-  await waitForApi(api);
++  try {
++    await waitForApi(api);
++  } catch (error) {
++    stopProcess(api.pid!);
++    stopProcess(files.pid!);
++    throw new Error(`${String(error)}\n${startupError}`, { cause: error });
++  }
+ 
+   rmSync(MAIL_FILE, { force: true });
+   writeFileSync(MAIL_FILE, '');
+diff --git a/apps/web/src/app/app.test.tsx b/apps/web/src/app/app.test.tsx
+index c68774d..965aa3a 100644
+--- a/apps/web/src/app/app.test.tsx
++++ b/apps/web/src/app/app.test.tsx
+@@ -11,6 +11,19 @@ beforeEach(() => {
+ afterEach(() => vi.unstubAllGlobals());
+ 
+ const locations = (...items: ReturnType<typeof location>[]) => ok({ items });
++const codeChallenge = () =>
++  ok({
++    challengeId: '0192f0a0-0000-7000-8000-00000000c001',
++    expiresAt: new Date(Date.now() + 600_000).toISOString(),
++    resendAt: new Date(Date.now() + 60_000).toISOString(),
++  });
++async function enterCode(email: string) {
++  fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
++  fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: email } });
++  fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
++  fireEvent.change(await screen.findByLabelText('Code van 6 cijfers'), { target: { value: '123456' } });
++  fireEvent.click(screen.getByRole('button', { name: 'Inloggen met code' }));
++}
+ 
+ describe('the auth guard (acceptance 1)', () => {
+   it.each(['/', '/select-location', `/l/${LOC_A}/reservations`, `/l/${LOC_A}/account`, '/org/x', '/admin'])(
+@@ -18,7 +31,7 @@ describe('the auth guard (acceptance 1)', () => {
+     async (path) => {
+       fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
+       const { router } = renderApp(path);
+-      expect(await screen.findByRole('heading', { level: 1, name: 'Inloggen' })).toBeInTheDocument();
++      expect(await screen.findByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeInTheDocument();
+       expect(router.state.location.pathname).toBe('/login');
+     },
+   );
+@@ -27,18 +40,17 @@ describe('the auth guard (acceptance 1)', () => {
+     let signedIn = false;
+     fakeApi({
+       'GET /me': () => (signedIn ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
+-      'POST /auth/login': () => {
++      'POST /auth/email-code/request': codeChallenge,
++      'POST /auth/email-code/verify': () => {
+         signedIn = true;
+         return ok({ csrfToken: 'x', session: session() });
+       },
+       [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+     });
+     const { router } = renderApp(`/l/${LOC_A}/account`);
+-    await screen.findByRole('heading', { name: 'Inloggen' });
++    await screen.findByRole('heading', { name: 'Welkom bij Guestit Book' });
+     expect(router.state.location.search).toContain(encodeURIComponent(`/l/${LOC_A}/account`));
+-    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'manager@test.invalid' } });
+-    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'correct horse battery' } });
+-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
++    await enterCode('manager@test.invalid');
+     expect(await screen.findByRole('heading', { level: 1, name: 'Mijn account' })).toBeInTheDocument();
+   });
+ 
+@@ -58,31 +70,29 @@ describe('the auth guard (acceptance 1)', () => {
+     expect(router.state.location.pathname).toBe('/login');
+   });
+ 
+-  it('a wrong password shows the generic message and clears the password field', async () => {
++  it('a wrong code shows the generic message, clears the code and keeps the address', async () => {
+     fakeApi({
+       'GET /me': () => error(401, 'UNAUTHENTICATED'),
+-      'POST /auth/login': () => error(401, 'INVALID_CREDENTIALS'),
++      'POST /auth/email-code/request': codeChallenge,
++      'POST /auth/email-code/verify': () => error(401, 'CODE_INVALID'),
+     });
+     renderApp('/login');
+-    await screen.findByRole('heading', { name: 'Inloggen' });
+-    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+-    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'wrong password!' } });
+-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
++    await enterCode('a@test.invalid');
+     expect(await screen.findByRole('alert')).toBeInTheDocument();
+-    expect(screen.getByLabelText('Wachtwoord')).toHaveValue('');
++    expect(screen.getByLabelText('Code van 6 cijfers')).toHaveValue('');
++    fireEvent.click(screen.getByRole('button', { name: 'E-mailadres wijzigen' }));
+     expect(screen.getByLabelText('E-mailadres')).toHaveValue('a@test.invalid');
+   });
+ 
+   it('never follows an open redirect in ?next=', async () => {
+     fakeApi({
+       'GET /me': () => ok(me({ locationId: LOC_A })),
+-      'POST /auth/login': () => ok({ csrfToken: 'x', session: session() }),
++      'POST /auth/email-code/request': codeChallenge,
++      'POST /auth/email-code/verify': () => ok({ csrfToken: 'x', session: session() }),
+       [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+     });
+     const { router } = renderApp('/login?next=//evil.example/x');
+-    fireEvent.change(await screen.findByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
+-    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'a long password' } });
+-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
++    await enterCode('a@test.invalid');
+     await screen.findByRole('heading', { name: 'Reserveringen' });
+     expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
+   });
+@@ -164,6 +174,7 @@ describe('language (acceptances 5 and 6)', () => {
+   it('switching on the sign-in screen keeps what was typed', async () => {
+     fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
+     renderApp('/login');
++    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+     const email = await screen.findByLabelText('E-mailadres');
+     fireEvent.change(email, { target: { value: 'half-typed@exa' } });
+     fireEvent.click(screen.getByRole('button', { name: 'English' }));
+diff --git a/apps/web/src/app/keyboard.test.tsx b/apps/web/src/app/keyboard.test.tsx
+index bc98e95..e292d5a 100644
+--- a/apps/web/src/app/keyboard.test.tsx
++++ b/apps/web/src/app/keyboard.test.tsx
+@@ -61,6 +61,46 @@ describe('menus (acceptance 3)', () => {
+ });
+ 
+ describe('step-up inline (acceptance 7)', () => {
++  it('confirms an email session with a code, retries the action and restores focus', async () => {
++    let steppedUp = false;
++    const api = fakeApi({
++      'GET /me': () => ok({ ...me({ locationId: LOC_A }), session: session({ authMethod: 'email' }) }),
++      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
++      'GET /auth/sessions': () => ok({ items: [] }),
++      'PUT /auth/pin': () => (steppedUp ? ok() : error(403, 'STEP_UP_REQUIRED')),
++      'POST /auth/step-up/email-code/request': () =>
++        ok({
++          challengeId: '0192f0a0-0000-7000-8000-00000000c001',
++          expiresAt: new Date(Date.now() + 600_000).toISOString(),
++          resendAt: new Date(Date.now() + 60_000).toISOString(),
++        }),
++      'POST /auth/step-up/email-code/verify': (body) => {
++        if ((body as { loginCode: string }).loginCode !== '987654') return error(401, 'CODE_INVALID');
++        steppedUp = true;
++        return ok({ csrfToken: 'x', session: session({ authMethod: 'email' }) });
++      },
++    });
++    renderApp(`/l/${LOC_A}/account`);
++    fireEvent.change(await screen.findByLabelText('Nieuwe pincode'), { target: { value: '135790' } });
++    expect(screen.queryByLabelText('Nieuw wachtwoord')).not.toBeInTheDocument();
++    const submit = screen.getByRole('button', { name: 'Pincode opslaan' });
++    submit.focus();
++    fireEvent.click(submit);
++    const send = await screen.findByRole('button', { name: 'Doorgaan met e-mail' });
++    await waitFor(() => expect(send).toHaveFocus());
++    fireEvent.click(send);
++    const code = await screen.findByLabelText('Code van 6 cijfers');
++    await waitFor(() => expect(code).toHaveFocus());
++    fireEvent.change(code, { target: { value: '000000' } });
++    fireEvent.keyDown(code, { key: 'Enter' });
++    expect(await screen.findByRole('alert')).toBeInTheDocument();
++    fireEvent.change(code, { target: { value: '987654' } });
++    fireEvent.keyDown(code, { key: 'Enter' });
++    await waitFor(() => expect(api.count('PUT /auth/pin')).toBe(2));
++    await waitFor(() => expect(submit).toHaveFocus());
++    expect(api.count('POST /auth/step-up')).toBe(0);
++  });
++
+   it('asks for the password in the page, focuses it, and repeats the action after confirming', async () => {
+     let steppedUp = false;
+     const api = fakeApi({
+@@ -192,7 +232,7 @@ describe('PIN switch (acceptance 7)', () => {
+     fakeApi({});
+     renderApp('/pin');
+     expect(await screen.findByText(/niet vertrouwd/)).toBeInTheDocument();
+-    expect(screen.getByRole('link', { name: 'Inloggen met wachtwoord' })).toHaveAttribute('href', '/login');
++    expect(screen.getByRole('link', { name: 'Inloggen met e-mail' })).toHaveAttribute('href', '/login');
+   });
+ 
+   it('a device whose trust was revoked is forgotten', async () => {
+diff --git a/apps/web/src/features/account/AccountPage.tsx b/apps/web/src/features/account/AccountPage.tsx
+index 19b2ac4..2e1b4c3 100644
+--- a/apps/web/src/features/account/AccountPage.tsx
++++ b/apps/web/src/features/account/AccountPage.tsx
+@@ -77,8 +77,8 @@ export function AccountPage() {
+           <Section title={t('account.profile')} intro={t('account.languageIntro')} icon="globe">
+             <LanguageSwitch onChange={(next) => saveLocale.mutate(next)} />
+           </Section>
+-          {me.session.authMethod === 'password' ? <PinSection /> : null}
+-          <PasswordSection />
++          {me.session.authMethod !== 'pin' ? <PinSection /> : null}
++          {me.session.authMethod !== 'email' ? <PasswordSection /> : null}
+           <SessionsSection locale={locale} />
+           {holdsAt(me, 'device.trust', location) ? <DeviceSection /> : null}
+         </div>
+@@ -118,7 +118,11 @@ export function AccountPage() {
+                 <dt>{t('account.security.verification')}</dt>
+                 <dd>
+                   <Icon name="shield" />
+-                  {t('account.security.verificationValue')}
++                  {t(
++                    me.session.authMethod === 'password'
++                      ? 'account.security.verificationValue'
++                      : 'auth.code.stepUpTitle',
++                  )}
+                 </dd>
+               </div>
+             </dl>
+@@ -126,12 +130,14 @@ export function AccountPage() {
+           </Section>
+           <Section title={t('account.help.title')} icon="help">
+             <div className="account-help">
+-              {(['password', 'pin', 'sessions'] as const).map((topic) => (
+-                <details key={topic}>
+-                  <summary>{t(`account.help.${topic}.title`)}</summary>
+-                  <p>{t(`account.help.${topic}.body`)}</p>
+-                </details>
+-              ))}
++              {([me.session.authMethod === 'password' ? 'password' : 'email', 'pin', 'sessions'] as const).map(
++                (topic) => (
++                  <details key={topic}>
++                    <summary>{t(`account.help.${topic}.title`)}</summary>
++                    <p>{t(`account.help.${topic}.body`)}</p>
++                  </details>
++                ),
++              )}
+             </div>
+           </Section>
+         </aside>
+diff --git a/apps/web/src/features/auth/AuthLayout.tsx b/apps/web/src/features/auth/AuthLayout.tsx
+index cb52350..8a68289 100644
+--- a/apps/web/src/features/auth/AuthLayout.tsx
++++ b/apps/web/src/features/auth/AuthLayout.tsx
+@@ -2,19 +2,35 @@ import { type ReactNode, useEffect } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { LanguageSwitch } from '../../ui/LanguageSwitch';
+ import { Wordmark } from '../../ui/Wordmark';
++import '../../styles/login.css';
+ 
+ /**
+  * Owner-supplied CMS 35751e4 visual reference: form and language switch
+  * on the left, curved restaurant photo on the right. Existing auth flows
+  * and the separate login tokens (DR-27 b) remain in use.
+  */
+-export function AuthLayout({ title, children }: { title: string; children: ReactNode }) {
++export function AuthLayout({
++  title,
++  children,
++  stableLogin = false,
++}: {
++  title: string;
++  children: ReactNode;
++  stableLogin?: boolean;
++}) {
+   const { t } = useTranslation();
+   useEffect(() => {
+     document.title = `${title} · ${t('app.documentTitle')}`;
+   }, [title, t]);
+   return (
+-    <div className="auth">
++    <div className={`auth${stableLogin ? ' auth-login' : ''}`}>
++      {stableLogin ? (
++        <div className="login-ambient" aria-hidden="true">
++          <i className="login-orbit orbit-one" />
++          <i className="login-orbit orbit-two" />
++          <i className="login-ring" />
++        </div>
++      ) : null}
+       <main className="auth-card" id="main">
+         <div className="auth-pane">
+           <div className="auth-inner">
+diff --git a/apps/web/src/features/auth/SignInPage.tsx b/apps/web/src/features/auth/SignInPage.tsx
+index 238c002..eac0941 100644
+--- a/apps/web/src/features/auth/SignInPage.tsx
++++ b/apps/web/src/features/auth/SignInPage.tsx
+@@ -1,12 +1,13 @@
++import type { EmailCodeChallenge } from '@guestit/contracts';
+ import { useQueryClient } from '@tanstack/react-query';
+-import { type FormEvent, useState } from 'react';
++import { type FormEvent, useEffect, useRef, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { Link, useNavigate, useSearchParams } from 'react-router';
+ import { api } from '../../lib/api/endpoints';
+-import { errorKey } from '../../lib/api/messages';
++import { errorKey, isCode } from '../../lib/api/messages';
+ import { safeNext, trustedDevice } from '../../lib/session/browser-memory';
+ import { Alert } from '../../ui/Alert';
+-import { PasswordField, TextField } from '../../ui/Field';
++import { TextField } from '../../ui/Field';
+ import { AuthLayout } from './AuthLayout';
+ 
+ const NOTICES: Record<string, string> = {
+@@ -15,66 +16,204 @@ const NOTICES: Record<string, string> = {
+   reset: 'auth.reset.done',
+ };
+ 
+-/** Email and password sign-in (AUTH-001; L-02 rebuilt for passwords, DR-28). */
++/** Three steps share fixed geometry, including reserved feedback space. */
+ export function SignInPage() {
+   const { t } = useTranslation();
+   const navigate = useNavigate();
+   const queryClient = useQueryClient();
+   const [params] = useSearchParams();
+   const [email, setEmail] = useState('');
+-  const [password, setPassword] = useState('');
++  const [step, setStep] = useState<'welcome' | 'email' | 'code'>('welcome');
++  const [loginCode, setCode] = useState('');
++  const [remember, setRemember] = useState(false);
++  const [challenge, setChallenge] = useState<EmailCodeChallenge | null>(null);
++  const [now, setNow] = useState(Date.now);
++  const form = useRef<HTMLFormElement>(null);
+   const [error, setError] = useState<unknown>(null);
+   const [busy, setBusy] = useState(false);
+   const notice = NOTICES[params.get('reason') ?? ''];
++  const seconds = challenge ? Math.max(0, Math.ceil((Date.parse(challenge.resendAt) - now) / 1000)) : 0;
++  const expired = challenge !== null && now >= Date.parse(challenge.expiresAt);
++
++  useEffect(() => {
++    if (step !== 'welcome') form.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
++  }, [step]);
++  useEffect(() => {
++    if (!challenge) return;
++    const timer = window.setInterval(() => setNow(Date.now()), 1000);
++    return () => window.clearInterval(timer);
++  }, [challenge]);
++  const requestCode = async () => {
++    setBusy(true);
++    setError(null);
++    try {
++      setChallenge(await api.requestEmailCode(email.trim(), remember));
++      setCode('');
++      setNow(Date.now());
++      setStep('code');
++    } catch (failure) {
++      setError(failure);
++    } finally {
++      setBusy(false);
++    }
++  };
+ 
+   const submit = async (event: FormEvent) => {
+     event.preventDefault();
++    if (busy) return;
++    if (step === 'email') {
++      await requestCode();
++      return;
++    }
++    if (!challenge) return;
+     setBusy(true);
+     setError(null);
+     try {
+-      await api.login(email.trim(), password);
++      await api.verifyEmailCode(challenge.challengeId, loginCode);
+       queryClient.clear();
+       await navigate(safeNext(params.get('next')) ?? '/', { replace: true });
+     } catch (failure) {
+       setError(failure);
+-      setPassword('');
++      setCode('');
+       setBusy(false);
+     }
+   };
+ 
+   return (
+-    <AuthLayout title={t('auth.signIn.title')}>
+-      <h1>{t('auth.signIn.title')}</h1>
+-      <p className="lead">{t('auth.signIn.subtitle')}</p>
+-      {notice && !error ? <Alert tone="info">{t(notice)}</Alert> : null}
+-      {error ? <Alert tone="error">{t(errorKey(error))}</Alert> : null}
+-      <form onSubmit={(event) => void submit(event)} noValidate>
+-        <TextField
+-          label={t('auth.signIn.email')}
+-          type="email"
+-          name="email"
+-          autoComplete="username"
+-          required
+-          value={email}
+-          onChange={(event) => setEmail(event.target.value)}
+-        />
+-        <PasswordField
+-          label={t('auth.signIn.password')}
+-          name="password"
+-          autoComplete="current-password"
+-          required
+-          value={password}
+-          onChange={(event) => setPassword(event.target.value)}
+-        />
+-        <button type="submit" className="auth-submit" disabled={busy || !email || !password}>
+-          {busy ? t('auth.signIn.submitting') : t('auth.signIn.submit')}
+-        </button>
+-      </form>
+-      <div className="auth-links">
+-        <Link to="/forgot-password">{t('auth.signIn.forgot')}</Link>
+-        {trustedDevice.get() ? <Link to="/pin">{t('auth.signIn.pinSwitch')}</Link> : null}
+-        <Link to="/signup">{t('auth.signIn.signUp')}</Link>
+-      </div>
++    <AuthLayout title={t('auth.signIn.title')} stableLogin>
++      <section className="login-flow" aria-busy={busy}>
++        <header className="login-heading">
++          <h1>{t(`auth.code.${step}Title`)}</h1>
++          <p className="lead">{t(`auth.code.${step}Intro`, { email })}</p>
++        </header>
++        <div className="login-feedback">
++          {error ? (
++            <Alert tone="error">{t(isCode(error, 'CODE_INVALID') ? 'auth.code.invalid' : errorKey(error))}</Alert>
++          ) : expired && step === 'code' ? (
++            <Alert tone="info">{t('auth.code.expired')}</Alert>
++          ) : notice ? (
++            <Alert tone="info">{t(notice)}</Alert>
++          ) : null}
++        </div>
++        {step === 'welcome' ? (
++          <div className="login-choices">
++            <button
++              className="login-choice"
++              type="button"
++              onClick={() => {
++                setError(null);
++                setStep('email');
++              }}
++            >
++              <span className="login-choice-icon" aria-hidden="true">
++                ↗
++              </span>
++              <span>
++                <strong>{t('auth.code.signIn')}</strong>
++                <small>{t('auth.code.signInHint')}</small>
++              </span>
++              <span aria-hidden="true">→</span>
++            </button>
++            <Link className="login-choice" to="/signup">
++              <span className="login-choice-icon" aria-hidden="true">
++                +
++              </span>
++              <span>
++                <strong>{t('auth.signIn.signUp')}</strong>
++                <small>{t('auth.code.signUpHint')}</small>
++              </span>
++              <span aria-hidden="true">→</span>
++            </Link>
++          </div>
++        ) : (
++          <form ref={form} onSubmit={(event) => void submit(event)} className="login-form">
++            <div className="login-input-slot">
++              {step === 'email' ? (
++                <TextField
++                  label={t('auth.signIn.email')}
++                  type="email"
++                  name="email"
++                  autoComplete="username"
++                  required
++                  maxLength={254}
++                  value={email}
++                  onChange={(event) => setEmail(event.target.value)}
++                  disabled={busy}
++                />
++              ) : (
++                <TextField
++                  label={t('auth.code.label')}
++                  name="loginCode"
++                  inputMode="numeric"
++                  autoComplete="one-time-code"
++                  pattern="[0-9]{6}"
++                  maxLength={6}
++                  required
++                  value={loginCode}
++                  onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
++                  disabled={busy}
++                  className="login-code-input"
++                />
++              )}
++            </div>
++            <div className="login-option-slot">
++              {step === 'email' ? (
++                <label className="login-remember">
++                  <input
++                    type="checkbox"
++                    checked={remember}
++                    onChange={(event) => setRemember(event.target.checked)}
++                    disabled={busy}
++                  />
++                  <span>
++                    <strong>{t('auth.code.remember')}</strong>
++                    <small>{t('auth.code.rememberHint')}</small>
++                  </span>
++                </label>
++              ) : (
++                <p className="login-code-hint">{t('auth.code.deliveryHint')}</p>
++              )}
++            </div>
++            <button
++              type="submit"
++              className="auth-submit"
++              disabled={busy || (step === 'email' ? !email.trim() : loginCode.length !== 6 || expired)}
++            >
++              {busy ? t('auth.code.working') : t(step === 'email' ? 'auth.code.send' : 'auth.code.verify')}
++            </button>
++            <div className="auth-links">
++              <button
++                type="button"
++                className="auth-link"
++                disabled={busy}
++                onClick={() => {
++                  setError(null);
++                  setCode('');
++                  setStep(step === 'code' ? 'email' : 'welcome');
++                }}
++              >
++                {t(step === 'code' ? 'auth.code.changeEmail' : 'auth.code.back')}
++              </button>
++              {step === 'code' ? (
++                <button
++                  type="button"
++                  className="auth-link"
++                  disabled={busy || seconds > 0}
++                  onClick={() => void requestCode()}
++                >
++                  {seconds > 0 ? t('auth.code.resendIn', { seconds }) : t('auth.code.resend')}
++                </button>
++              ) : null}
++            </div>
++          </form>
++        )}
++        <p className="login-safety">{t('auth.code.safety')}</p>
++        {trustedDevice.get() ? (
++          <Link className="auth-link login-pin" to="/pin">
++            {t('auth.signIn.pinSwitch')}
++          </Link>
++        ) : null}
++      </section>
+     </AuthLayout>
+   );
+ }
+diff --git a/apps/web/src/features/auth/StepUp.tsx b/apps/web/src/features/auth/StepUp.tsx
+index f05092b..ca47e33 100644
+--- a/apps/web/src/features/auth/StepUp.tsx
++++ b/apps/web/src/features/auth/StepUp.tsx
+@@ -1,11 +1,12 @@
+ import { useQueryClient } from '@tanstack/react-query';
++import type { EmailCodeChallenge, Me } from '@guestit/contracts';
+ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { api } from '../../lib/api/endpoints';
+ import { errorKey, isCode } from '../../lib/api/messages';
+ import { ME_KEY } from '../../lib/session/session';
+ import { Alert } from '../../ui/Alert';
+-import { PasswordField } from '../../ui/Field';
++import { PasswordField, TextField } from '../../ui/Field';
+ 
+ /** Thrown when the user closes the step-up panel instead of confirming. */
+ export class StepUpCancelled extends Error {
+@@ -23,7 +24,8 @@ interface Pending {
+ 
+ /**
+  * Step-up for sensitive actions (AUTH-009; acceptance 7): when the API
+- * answers 403 STEP_UP_REQUIRED, an inline panel asks for the password right
++ * answers 403 STEP_UP_REQUIRED, an inline panel asks for fresh email proof
++ * (or a password for a legacy password session) right
+  * where the action was started — never a pop-up dialog (DR-27 a) — and the
+  * action runs again after confirmation. Focus moves into the panel and
+  * returns to where it was when the panel closes.
+@@ -71,20 +73,30 @@ function StepUpPanel({ onConfirmed, onCancel }: { onConfirmed: () => void; onCan
+   const queryClient = useQueryClient();
+   const headingId = useId();
+   const [password, setPassword] = useState('');
++  const method = queryClient.getQueryData<Me>(ME_KEY)?.session.authMethod;
++  const emailMode = method === 'email' || method === 'pin';
++  const [challenge, setChallenge] = useState<EmailCodeChallenge | null>(null);
+   const [error, setError] = useState<unknown>(null);
+   const [busy, setBusy] = useState(false);
+   const region = useRef<HTMLElement>(null);
+ 
+   useEffect(() => {
+-    region.current?.querySelector<HTMLInputElement>('input')?.focus();
+-  }, []);
++    region.current?.querySelector<HTMLElement>('input, button')?.focus();
++  }, [challenge]);
+ 
+   const submit = async (event: { preventDefault(): void }) => {
+     event.preventDefault();
++    if (busy) return;
+     setBusy(true);
+     setError(null);
+     try {
+-      await api.stepUp(password);
++      if (emailMode && !challenge) {
++        setChallenge(await api.requestStepUpCode());
++        setBusy(false);
++        return;
++      }
++      if (emailMode && challenge) await api.verifyStepUpCode(challenge.challengeId, password);
++      else await api.stepUp(password);
+       await queryClient.invalidateQueries({ queryKey: ME_KEY });
+       onConfirmed();
+     } catch (failure) {
+@@ -105,23 +117,44 @@ function StepUpPanel({ onConfirmed, onCancel }: { onConfirmed: () => void; onCan
+         }
+       }}
+     >
+-      <h3 id={headingId}>{t('auth.stepUp.title')}</h3>
+-      <p>{t('auth.stepUp.intro')}</p>
++      <h3 id={headingId}>{t(emailMode ? 'auth.code.stepUpTitle' : 'auth.stepUp.title')}</h3>
++      <p>{t(emailMode ? 'auth.code.stepUpIntro' : 'auth.stepUp.intro')}</p>
+       {/* A div, not a nested form: the panel may sit inside another form. */}
+       <div>
+         {error ? <Alert tone="error">{t(errorKey(error))}</Alert> : null}
+-        <PasswordField
+-          label={t('auth.stepUp.password')}
+-          autoComplete="current-password"
+-          value={password}
+-          onChange={(event) => setPassword(event.target.value)}
+-          onKeyDown={(event) => {
+-            if (event.key === 'Enter') void submit(event);
+-          }}
+-        />
++        {emailMode ? (
++          challenge ? (
++            <TextField
++              label={t('auth.code.label')}
++              inputMode="numeric"
++              autoComplete="one-time-code"
++              maxLength={6}
++              value={password}
++              onChange={(event) => setPassword(event.target.value.replace(/\D/g, '').slice(0, 6))}
++              onKeyDown={(event) => {
++                if (event.key === 'Enter') void submit(event);
++              }}
++            />
++          ) : null
++        ) : (
++          <PasswordField
++            label={t('auth.stepUp.password')}
++            autoComplete="current-password"
++            value={password}
++            onChange={(event) => setPassword(event.target.value)}
++            onKeyDown={(event) => {
++              if (event.key === 'Enter') void submit(event);
++            }}
++          />
++        )}
+         <div className="actions">
+-          <button type="button" className="btn-primary" disabled={busy || !password} onClick={(e) => void submit(e)}>
+-            {t('auth.stepUp.submit')}
++          <button
++            type="button"
++            className="btn-primary"
++            disabled={busy || (emailMode ? challenge !== null && password.length !== 6 : !password)}
++            onClick={(e) => void submit(e)}
++          >
++            {t(emailMode && !challenge ? 'auth.code.send' : 'auth.stepUp.submit')}
+           </button>
+           <button type="button" className="btn" onClick={onCancel}>
+             {t('common.cancel')}
+diff --git a/apps/web/src/features/signup/SignUpPage.tsx b/apps/web/src/features/signup/SignUpPage.tsx
+index b0f7a82..b701a6f 100644
+--- a/apps/web/src/features/signup/SignUpPage.tsx
++++ b/apps/web/src/features/signup/SignUpPage.tsx
+@@ -11,9 +11,9 @@ import { type FormEvent, useId, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { Link } from 'react-router';
+ import { api } from '../../lib/api/endpoints';
+-import { errorKey, isCode, passwordPolicyKeys } from '../../lib/api/messages';
++import { errorKey, isCode } from '../../lib/api/messages';
+ import { Alert } from '../../ui/Alert';
+-import { PasswordField, TextField } from '../../ui/Field';
++import { TextField } from '../../ui/Field';
+ import { AuthLayout } from '../auth/AuthLayout';
+ import { invalidFields } from '../settings/controls';
+ 
+@@ -23,14 +23,13 @@ interface Draft {
+   country: RegistrationCountry;
+   name: string;
+   email: string;
+-  password: string;
+ }
+ 
+-const blank: Draft = { restaurantName: '', town: '', country: 'NL', name: '', email: '', password: '' };
++const blank: Draft = { restaurantName: '', town: '', country: 'NL', name: '', email: '' };
+ 
+ /**
+  * Sign a restaurant up (block B28a; FEAT-002 ONB-001; decisions B1, B5;
+- * register DR-81). One form: the restaurant, the person and their password.
++ * register DR-81, amended by DR-117). One form: the restaurant and the person.
+  * The answer is always "check your inbox" — whether the address already has
+  * an account is told by email, never here (FEAT-002 § 7). A captcha appears
+  * only after a burst of sign-ups from one network.
+@@ -55,7 +54,6 @@ export function SignUpPage() {
+       country: draft.country,
+       name: draft.name.trim(),
+       email: draft.email.trim(),
+-      password: draft.password,
+       locale: (i18n.language === 'en' ? 'en' : 'nl') as Locale,
+     };
+     try {
+@@ -76,13 +74,11 @@ export function SignUpPage() {
+   };
+ 
+   const bad = invalidFields(error);
+-  const policy = passwordPolicyKeys(error).map((key) => t(key));
+   const complete =
+     draft.restaurantName.trim() !== '' &&
+     draft.town.trim() !== '' &&
+     draft.name.trim() !== '' &&
+-    draft.email.trim() !== '' &&
+-    draft.password !== '';
++    draft.email.trim() !== '';
+   const countries = settings.data?.countries ?? REGISTRATION_COUNTRIES;
+ 
+   return (
+@@ -103,7 +99,7 @@ export function SignUpPage() {
+       ) : (
+         <>
+           <p className="lead">{t('signup.intro')}</p>
+-          {error && policy.length === 0 && bad.size === 0 ? <Alert tone="error">{t(errorKey(error))}</Alert> : null}
++          {error && bad.size === 0 ? <Alert tone="error">{t(errorKey(error))}</Alert> : null}
+           <form onSubmit={submit} noValidate>
+             <h2 className="auth-step">{t('signup.restaurant')}</h2>
+             <TextField
+@@ -158,15 +154,6 @@ export function SignUpPage() {
+               errors={bad.has('email') ? [t('signup.invalidEmail')] : []}
+               onChange={(event) => set({ email: event.target.value })}
+             />
+-            <PasswordField
+-              label={t('signup.password')}
+-              autoComplete="new-password"
+-              required
+-              hint={t('passwordPolicy.hint')}
+-              errors={policy}
+-              value={draft.password}
+-              onChange={(event) => set({ password: event.target.value })}
+-            />
+             <p className="field-hint">{t('signup.trialNote')}</p>
+             <button type="submit" className="auth-submit" disabled={busy || !complete}>
+               {busy ? t('signup.submitting') : t('signup.submit')}
+diff --git a/apps/web/src/features/signup/signup.test.tsx b/apps/web/src/features/signup/signup.test.tsx
+index 7a554df..7fe8233 100644
+--- a/apps/web/src/features/signup/signup.test.tsx
++++ b/apps/web/src/features/signup/signup.test.tsx
+@@ -30,7 +30,6 @@ function fillForm() {
+   fireEvent.change(screen.getByLabelText('Land'), { target: { value: 'BE' } });
+   fireEvent.change(screen.getByLabelText('Je naam'), { target: { value: 'Sanne de Vries' } });
+   fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@test.invalid' } });
+-  fireEvent.change(screen.getByLabelText(/^Kies een wachtwoord/), { target: { value: 'a long enough password 42' } });
+ }
+ 
+ describe('the sign-up form (ONB-001)', () => {
+@@ -41,7 +40,7 @@ describe('the sign-up form (ONB-001)', () => {
+       'POST /onboarding/registrations': () => ({ status: 202, body: { status: 'accepted' } }),
+     });
+     const { router } = renderApp('/login');
+-    fireEvent.click(await screen.findByRole('link', { name: 'Nieuw? Registreer je restaurant' }));
++    fireEvent.click(await screen.findByRole('link', { name: /Restaurant aanmelden/ }));
+     expect(router.state.location.pathname).toBe('/signup');
+     expect(await screen.findByRole('heading', { name: 'Registreer je restaurant', level: 1 })).toBeInTheDocument();
+     const submit = screen.getByRole('button', { name: 'Registreren' });
+@@ -58,26 +57,26 @@ describe('the sign-up form (ONB-001)', () => {
+       country: 'BE',
+       name: 'Sanne de Vries',
+       email: 'sanne@test.invalid',
+-      password: 'a long enough password 42',
+       locale: 'nl',
+     });
+     expect(call.headers['Idempotency-Key']).toBeUndefined();
+     expect(api.count('POST /onboarding/registrations')).toBe(1);
+   });
+ 
+-  it('shows the password policy under the password field', async () => {
++  it('shows email validation next to the field without asking for a password', async () => {
+     fakeApi({
+       'GET /me': () => error(401, 'UNAUTHENTICATED'),
+       'GET /onboarding/settings': () => settings(),
+       'POST /onboarding/registrations': () =>
+-        error(422, 'PASSWORD_POLICY', [{ field: 'password', code: 'too_short', message: 'too short' }]),
++        error(422, 'VALIDATION_FAILED', [{ field: 'email', code: 'invalid', message: 'invalid email' }]),
+     });
+     renderApp('/signup');
+     await screen.findByLabelText('Naam van het restaurant');
+     fillForm();
+     fireEvent.click(screen.getByRole('button', { name: 'Registreren' }));
+-    const password = screen.getByLabelText(/^Kies een wachtwoord/);
+-    await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'true'));
++    const email = screen.getByLabelText('E-mailadres');
++    await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'));
++    expect(screen.queryByLabelText(/^Kies een wachtwoord/)).not.toBeInTheDocument();
+     expect(screen.queryByText(/Kijk in je inbox/)).not.toBeInTheDocument();
+   });
+ 
+diff --git a/apps/web/src/lib/api/endpoints.ts b/apps/web/src/lib/api/endpoints.ts
+index 86736c8..f895573 100644
+--- a/apps/web/src/lib/api/endpoints.ts
++++ b/apps/web/src/lib/api/endpoints.ts
+@@ -293,6 +293,24 @@ export const api = {
+       schema: PosEventList,
+     }),
+   stepUp: (password: string) => apiRequest('POST', '/auth/step-up', { body: { password }, schema: SessionResponse }),
++  requestEmailCode: (email: string, remember: boolean) =>
++    apiRequest('POST', '/auth/email-code/request', {
++      body: { email, remember },
++      schema: EmailCodeChallenge,
++      anonymous: true,
++    }),
++  verifyEmailCode: (challengeId: string, loginCode: string) =>
++    apiRequest('POST', '/auth/email-code/verify', {
++      body: { challengeId, loginCode },
++      schema: SessionResponse,
++      anonymous: true,
++    }),
++  requestStepUpCode: () => apiRequest('POST', '/auth/step-up/email-code/request', { schema: EmailCodeChallenge }),
++  verifyStepUpCode: (challengeId: string, loginCode: string) =>
++    apiRequest('POST', '/auth/step-up/email-code/verify', {
++      body: { challengeId, loginCode },
++      schema: SessionResponse,
++    }),
+   setPin: (pin: string) => apiRequest('PUT', '/auth/pin', { body: { pin } }),
+   sessions: () => apiRequest('GET', '/auth/sessions', { schema: SessionList }),
+   revokeSession: (sessionId: string) => apiRequest('DELETE', `/auth/sessions/${encodeURIComponent(sessionId)}`),
+@@ -688,3 +706,4 @@ export const api = {
+   importReportCsv: (scope: Scope, id: string) =>
+     apiDownload(at(scope, `/imports/${encodeURIComponent(id)}/report${query({ format: 'csv' })}`)),
+ };
++import { EmailCodeChallenge } from '@guestit/contracts';
+diff --git a/apps/web/src/lib/api/messages.ts b/apps/web/src/lib/api/messages.ts
+index fdb2da7..2162f2f 100644
+--- a/apps/web/src/lib/api/messages.ts
++++ b/apps/web/src/lib/api/messages.ts
+@@ -23,6 +23,7 @@ const KNOWN = new Set([
+ export function errorKey(error: unknown): string {
+   if (error instanceof NetworkError) return 'errors.NETWORK';
+   if (error instanceof ApiError) {
++    if (error.code === 'CODE_INVALID') return 'auth.code.invalid';
+     if (error.status === 409) return 'errors.CONFLICT';
+     if (KNOWN.has(error.code)) return `errors.${error.code}`;
+     if (error.status >= 500) return 'errors.SERVER_ERROR';
+diff --git a/apps/web/src/lib/i18n/locales/en.json b/apps/web/src/lib/i18n/locales/en.json
+index 7e22b01..5997e0f 100644
+--- a/apps/web/src/lib/i18n/locales/en.json
++++ b/apps/web/src/lib/i18n/locales/en.json
+@@ -30,10 +30,10 @@
+     "PASSWORD_POLICY": "This password does not meet the requirements.",
+     "TOKEN_INVALID": "This link no longer works. It has been used, has expired or was withdrawn.",
+     "PIN_INVALID": "This PIN is not correct.",
+-    "PIN_SWITCH_DISABLED": "Switching with your PIN is disabled on this device after too many wrong attempts. Sign in once with your password.",
++    "PIN_SWITCH_DISABLED": "Switching with your PIN is disabled on this device after too many wrong attempts. Sign in once with an email code.",
+     "DEVICE_NOT_TRUSTED": "This device is not (or no longer) trusted for PIN switching.",
+-    "PASSWORD_SESSION_REQUIRED": "Sign in with your password instead of your PIN for this.",
+-    "STEP_UP_REQUIRED": "Confirm with your password first.",
++    "PASSWORD_SESSION_REQUIRED": "Sign in with an email code instead of your PIN for this.",
++    "STEP_UP_REQUIRED": "Confirm your identity first.",
+     "CSRF_INVALID": "Your session is no longer valid. Reload the page.",
+     "FORBIDDEN": "You do not have permission for this action.",
+     "NOT_FOUND": "Not found.",
+@@ -52,6 +52,33 @@
+     "hint": "At least 12 characters. A sentence of a few words works well."
+   },
+   "auth": {
++    "code": {
++      "stepUpTitle": "Confirm with an email code",
++      "welcomeTitle": "Welcome to Guestit Book",
++      "welcomeIntro": "Sign in to your reservations or register your restaurant.",
++      "emailTitle": "Sign in",
++      "emailIntro": "We will email you a one-time code. You do not need a password.",
++      "codeTitle": "Check your email",
++      "codeIntro": "If {{email}} has an active account, you will receive a code.",
++      "signIn": "Sign in",
++      "signInHint": "Already have an account? Receive a code by email.",
++      "signUpHint": "New here? Try Guestit Book free for 30 days.",
++      "label": "6-digit code",
++      "remember": "Stay signed in for 7 days",
++      "rememberHint": "Only on your own computer. Without this option, your session lasts up to 12 hours.",
++      "send": "Continue with email",
++      "verify": "Sign in with code",
++      "working": "Please wait…",
++      "deliveryHint": "The code is valid for 10 minutes. No email? Check your spam folder too.",
++      "invalid": "This code is incorrect, expired or already used. Try again or request a new code.",
++      "expired": "The code has expired. Request a new code.",
++      "changeEmail": "Change email",
++      "back": "Back",
++      "resend": "New code",
++      "resendIn": "New code in {{seconds}} s",
++      "safety": "Never share your code. Guestit will never ask you to disclose it.",
++      "stepUpIntro": "Confirm this action with a code sent to your own email address."
++    },
+     "sessionEnded": "Your session expired or was ended. Sign in again.",
+     "signedOut": "You are signed out.",
+     "signIn": {
+@@ -78,7 +105,7 @@
+       "intro": "Choose a new password. You are then signed out everywhere and sign in again.",
+       "newPassword": "New password",
+       "submit": "Save password",
+-      "done": "Your password has been changed. Sign in with your new password.",
++      "done": "Your password has been changed. Sign in again.",
+       "missingToken": "This link is incomplete. Open the link in the email again or request a new one.",
+       "requestNew": "Request a new link"
+     },
+@@ -99,8 +126,8 @@
+       "pinLabel": "PIN of {{name}}",
+       "submit": "Switch",
+       "otherPerson": "Someone else",
+-      "notTrusted": "This device is not trusted for PIN switching. Sign in with your email address and password.",
+-      "usePassword": "Sign in with password"
++      "notTrusted": "This device is not trusted for PIN switching. Sign in with an email code.",
++      "usePassword": "Sign in with email"
+     },
+     "stepUp": {
+       "title": "Confirm with your password",
+@@ -193,17 +220,21 @@
+       "location": "Current location",
+       "verification": "Sensitive changes",
+       "verificationValue": "Confirm with your password",
+-      "tip": "Do not recognise a session? End it and change your password."
++      "tip": "Do not recognise a session? End it and contact your administrator."
+     },
+     "help": {
+       "title": "Account help",
++      "email": {
++        "title": "Signing in safely with email",
++        "body": "Use the one-time code in the browser where you requested it. Never share it. Choose to stay signed in for 7 days only on your own computer."
++      },
+       "password": {
+         "title": "Choosing a safe password",
+         "body": "Use a unique phrase of at least 12 characters. Changing your password ends your other sessions. You may be asked for your current password to confirm this action."
+       },
+       "pin": {
+         "title": "How does my PIN work?",
+-        "body": "Your personal code has 6 digits. Set it while signed in with a password. PIN switching only works on a device that is trusted for the location."
++        "body": "Your personal code has 6 digits. Set it after signing in with email. PIN switching only works on a device that is trusted for the location."
+       },
+       "sessions": {
+         "title": "An unfamiliar session",
+@@ -246,6 +277,7 @@
+       "saved": "Your password has been changed. Your other sessions have been ended."
+     },
+     "sessions": {
++      "email": "Email code",
+       "title": "Active sessions",
+       "intro": "You are signed in here. End a session you do not recognise.",
+       "details": "Technical session details",
+@@ -2641,7 +2673,7 @@
+       "starting": "Setting up your restaurant…",
+       "invalid": "This link does not work. It may have expired (links work for 24 hours) or been copied incompletely.",
+       "again": "Register again",
+-      "closed": "This registration has already been completed. Sign in with your email address and password.",
++      "closed": "This registration has already been completed. Sign in with your email address.",
+       "signIn": "Go to sign in",
+       "limited": "Too many restaurants were registered from your connection today. Please try again tomorrow.",
+       "duplicateIntro": "We already know a restaurant like {{restaurant}} in {{town}}.",
+diff --git a/apps/web/src/lib/i18n/locales/nl.json b/apps/web/src/lib/i18n/locales/nl.json
+index 0be344a..4ba310f 100644
+--- a/apps/web/src/lib/i18n/locales/nl.json
++++ b/apps/web/src/lib/i18n/locales/nl.json
+@@ -30,10 +30,10 @@
+     "PASSWORD_POLICY": "Dit wachtwoord voldoet niet aan de eisen.",
+     "TOKEN_INVALID": "Deze link werkt niet meer. Hij is al gebruikt, verlopen of ingetrokken.",
+     "PIN_INVALID": "Deze pincode klopt niet.",
+-    "PIN_SWITCH_DISABLED": "Wisselen met je pincode is op dit apparaat uitgeschakeld na te veel foute pogingen. Log één keer in met je wachtwoord.",
++    "PIN_SWITCH_DISABLED": "Wisselen met je pincode is op dit apparaat uitgeschakeld na te veel foute pogingen. Log één keer in met een e-mailcode.",
+     "DEVICE_NOT_TRUSTED": "Dit apparaat is niet (meer) vertrouwd voor wisselen met een pincode.",
+-    "PASSWORD_SESSION_REQUIRED": "Log hiervoor in met je wachtwoord in plaats van je pincode.",
+-    "STEP_UP_REQUIRED": "Bevestig eerst met je wachtwoord.",
++    "PASSWORD_SESSION_REQUIRED": "Log hiervoor in met een e-mailcode in plaats van je pincode.",
++    "STEP_UP_REQUIRED": "Bevestig eerst je identiteit.",
+     "CSRF_INVALID": "Je sessie is niet meer geldig. Laad de pagina opnieuw.",
+     "FORBIDDEN": "Je hebt geen toestemming voor deze actie.",
+     "NOT_FOUND": "Niet gevonden.",
+@@ -52,6 +52,33 @@
+     "hint": "Minstens 12 tekens. Een zin van een paar woorden werkt goed."
+   },
+   "auth": {
++    "code": {
++      "stepUpTitle": "Bevestig met een e-mailcode",
++      "welcomeTitle": "Welkom bij Guestit Book",
++      "welcomeIntro": "Log in op je reserveringen of meld je restaurant aan.",
++      "emailTitle": "Inloggen",
++      "emailIntro": "We sturen je een eenmalige code per e-mail. Een wachtwoord heb je niet nodig.",
++      "codeTitle": "Controleer je e-mail",
++      "codeIntro": "Als {{email}} een actief account heeft, ontvang je een code.",
++      "signIn": "Inloggen",
++      "signInHint": "Je hebt al een account. Ontvang een code per e-mail.",
++      "signUpHint": "Nieuw hier? Probeer Guestit Book 30 dagen gratis.",
++      "label": "Code van 6 cijfers",
++      "remember": "7 dagen aangemeld blijven",
++      "rememberHint": "Alleen op je eigen computer. Zonder deze keuze geldt een sessie van maximaal 12 uur.",
++      "send": "Doorgaan met e-mail",
++      "verify": "Inloggen met code",
++      "working": "Even geduld…",
++      "deliveryHint": "De code is 10 minuten geldig. Geen e-mail? Controleer ook je spammap.",
++      "invalid": "Deze code is onjuist, verlopen of al gebruikt. Probeer opnieuw of vraag een nieuwe code aan.",
++      "expired": "De code is verlopen. Vraag een nieuwe code aan.",
++      "changeEmail": "E-mailadres wijzigen",
++      "back": "Terug",
++      "resend": "Nieuwe code",
++      "resendIn": "Nieuwe code over {{seconds}} s",
++      "safety": "Deel je code met niemand. Guestit vraagt je nooit om je code door te geven.",
++      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen."
++    },
+     "sessionEnded": "Je sessie is verlopen of beëindigd. Log opnieuw in.",
+     "signedOut": "Je bent uitgelogd.",
+     "signIn": {
+@@ -63,7 +90,7 @@
+       "submitting": "Bezig met inloggen…",
+       "forgot": "Wachtwoord vergeten?",
+       "pinSwitch": "Wisselen met pincode",
+-      "signUp": "Nieuw? Registreer je restaurant"
++      "signUp": "Restaurant aanmelden"
+     },
+     "forgot": {
+       "title": "Wachtwoord vergeten",
+@@ -78,7 +105,7 @@
+       "intro": "Kies een nieuw wachtwoord. Daarna word je overal uitgelogd en log je opnieuw in.",
+       "newPassword": "Nieuw wachtwoord",
+       "submit": "Wachtwoord opslaan",
+-      "done": "Je wachtwoord is gewijzigd. Log in met je nieuwe wachtwoord.",
++      "done": "Je wachtwoord is gewijzigd. Log opnieuw in.",
+       "missingToken": "Deze link is onvolledig. Open de link uit de e-mail opnieuw of vraag een nieuwe aan.",
+       "requestNew": "Nieuwe link aanvragen"
+     },
+@@ -99,8 +126,8 @@
+       "pinLabel": "Pincode van {{name}}",
+       "submit": "Wisselen",
+       "otherPerson": "Iemand anders",
+-      "notTrusted": "Dit apparaat is niet vertrouwd voor wisselen met een pincode. Log in met je e-mailadres en wachtwoord.",
+-      "usePassword": "Inloggen met wachtwoord"
++      "notTrusted": "Dit apparaat is niet vertrouwd voor wisselen met een pincode. Log in met een e-mailcode.",
++      "usePassword": "Inloggen met e-mail"
+     },
+     "stepUp": {
+       "title": "Bevestig met je wachtwoord",
+@@ -193,17 +220,21 @@
+       "location": "Huidige locatie",
+       "verification": "Gevoelige wijzigingen",
+       "verificationValue": "Bevestiging met je wachtwoord",
+-      "tip": "Herken je een sessie niet? Beëindig die en wijzig je wachtwoord."
++      "tip": "Herken je een sessie niet? Beëindig die en neem contact op met je beheerder."
+     },
+     "help": {
+       "title": "Hulp bij je account",
++      "email": {
++        "title": "Veilig inloggen met e-mail",
++        "body": "Gebruik de eenmalige code in de browser waarin je hem aanvraagt. Deel de code met niemand. Kies 7 dagen aangemeld blijven alleen op je eigen computer."
++      },
+       "password": {
+         "title": "Een veilig wachtwoord kiezen",
+         "body": "Gebruik een unieke zin van minstens 12 tekens. Na het wijzigen worden je andere sessies beëindigd. Voor deze actie kan je huidige wachtwoord worden gevraagd."
+       },
+       "pin": {
+         "title": "Hoe werkt mijn pincode?",
+-        "body": "Je persoonlijke code heeft 6 cijfers. Je stelt hem in wanneer je met een wachtwoord bent ingelogd. Wisselen met een pincode werkt alleen op een apparaat dat voor de locatie is vertrouwd."
++        "body": "Je persoonlijke code heeft 6 cijfers. Je kunt hem instellen na inloggen met e-mail. Wisselen met een pincode werkt alleen op een apparaat dat voor de locatie is vertrouwd."
+       },
+       "sessions": {
+         "title": "Een sessie niet herkennen",
+@@ -246,6 +277,7 @@
+       "saved": "Je wachtwoord is gewijzigd. Je andere sessies zijn beëindigd."
+     },
+     "sessions": {
++      "email": "E-mailcode",
+       "title": "Actieve sessies",
+       "intro": "Hier ben je ingelogd. Beëindig een sessie die je niet herkent.",
+       "details": "Technische sessiegegevens",
+@@ -2641,7 +2673,7 @@
+       "starting": "Je restaurant wordt ingericht…",
+       "invalid": "Deze link werkt niet. Hij is misschien verlopen (links werken 24 uur) of niet volledig gekopieerd.",
+       "again": "Opnieuw registreren",
+-      "closed": "Deze registratie is al afgerond. Log in met je e-mailadres en wachtwoord.",
++      "closed": "Deze registratie is al afgerond. Log in met je e-mailadres.",
+       "signIn": "Naar inloggen",
+       "limited": "Er zijn vandaag te veel restaurants geregistreerd vanaf je verbinding. Probeer het morgen opnieuw.",
+       "duplicateIntro": "We kennen al een restaurant zoals {{restaurant}} in {{town}}.",
+diff --git a/apps/web/src/styles/login.css b/apps/web/src/styles/login.css
+new file mode 100644
+index 0000000..9c7b4c0
+--- /dev/null
++++ b/apps/web/src/styles/login.css
+@@ -0,0 +1,249 @@
++/* Welcome, email and code share fixed geometry; only the background moves. */
++.auth.auth-login {
++  position: relative;
++  isolation: isolate;
++  justify-content: flex-start;
++  padding: 64px 20px 32px;
++  background: #1e1e1b;
++}
++.auth-login .auth-card {
++  position: relative;
++  min-height: 684px;
++  flex-shrink: 0;
++  background: #fafaf8;
++}
++.auth-login .auth-pane {
++  justify-content: flex-start;
++  padding: 40px 44px;
++}
++.auth-login .auth-foot {
++  color: #bdbdb4;
++  text-align: center;
++  position: relative;
++}
++.login-flow {
++  display: grid;
++  grid-template-rows: 106px 84px 244px 54px 24px;
++}
++.login-heading .lead {
++  margin: 0;
++  overflow-wrap: anywhere;
++}
++.login-heading {
++  overflow: auto;
++}
++.login-feedback {
++  min-width: 0;
++  overflow: auto;
++  padding: 2px 0;
++}
++.login-feedback .alert {
++  margin: 0;
++  font-size: 13px;
++}
++.login-choices {
++  display: flex;
++  flex-direction: column;
++  gap: 12px;
++}
++.login-choice {
++  display: flex;
++  gap: 14px;
++  align-items: center;
++  width: 100%;
++  min-height: 100px;
++  padding: 18px;
++  text-align: left;
++  border: 1px solid #c9c9c0;
++  border-radius: 14px;
++  background: #fff;
++  color: #22221f;
++  text-decoration: none;
++}
++.login-choice:hover {
++  background: #f0f0e9;
++  border-color: #77775e;
++}
++.login-choice > span:nth-child(2) {
++  flex: 1;
++}
++.login-choice strong,
++.login-choice small,
++.login-remember strong,
++.login-remember small {
++  display: block;
++}
++.login-choice strong {
++  font-size: 17px;
++  margin-bottom: 5px;
++}
++.login-choice small {
++  color: #62625c;
++  font-size: 13px;
++  line-height: 1.45;
++}
++.login-choice-icon {
++  flex: none;
++  display: grid;
++  place-items: center;
++  width: 38px;
++  height: 38px;
++  border-radius: 10px;
++  background: #f0f0e7;
++  font-size: 24px;
++}
++.login-form {
++  display: grid;
++  grid-template-rows: 72px 80px 50px 42px;
++  min-width: 0;
++}
++.login-input-slot .field {
++  margin: 0;
++}
++.login-option-slot {
++  display: flex;
++  align-items: center;
++}
++.login-remember {
++  display: flex;
++  align-items: flex-start;
++  gap: 10px;
++  font-size: 13px;
++  line-height: 1.4;
++  cursor: pointer;
++}
++.login-remember input {
++  width: 18px;
++  height: 18px;
++  flex: none;
++  margin: 2px 0 0;
++  accent-color: #646246;
++}
++.login-remember small {
++  margin-top: 3px;
++  color: #62625c;
++  font-size: 12px;
++}
++.login-code-hint,
++.login-safety {
++  font-size: 12px;
++  line-height: 1.5;
++  color: #62625c;
++  margin: 0;
++}
++.login-safety {
++  padding-top: 12px;
++}
++.login-code-input input {
++  letter-spacing: 0.45em;
++  font-variant-numeric: tabular-nums;
++}
++.login-form .auth-submit {
++  margin: 0;
++}
++.login-form .auth-links {
++  margin: 12px 0 0;
++  flex-wrap: nowrap;
++}
++.auth-login :is(button, a, input):focus-visible {
++  outline: 3px solid #646246;
++  outline-offset: 3px;
++}
++.login-form button:disabled {
++  cursor: default;
++  opacity: 0.55;
++}
++.login-pin {
++  align-self: center;
++}
++.login-ambient {
++  position: absolute;
++  inset: 0;
++  overflow: hidden;
++  z-index: -1;
++  pointer-events: none;
++}
++.login-orbit {
++  position: absolute;
++  width: 650px;
++  height: 650px;
++  border: 44px solid #77775d22;
++  border-radius: 50%;
++  animation: login-orbit 90s linear infinite;
++}
++.orbit-one {
++  top: -440px;
++  left: -260px;
++}
++.orbit-two {
++  bottom: -480px;
++  right: -280px;
++  animation-duration: 110s;
++  animation-direction: reverse;
++}
++.login-orbit::after {
++  content: '';
++  position: absolute;
++  width: 24px;
++  height: 24px;
++  top: 8%;
++  left: 66%;
++  border-radius: 50%;
++  background: #a4a485;
++}
++.login-ring {
++  position: absolute;
++  top: 10%;
++  right: 6%;
++  width: 100px;
++  height: 100px;
++  border: 2px dashed #a4a48526;
++  border-radius: 50%;
++}
++.orbit-two::after {
++  top: 12%;
++  left: 20%;
++}
++@keyframes login-orbit {
++  to {
++    transform: rotate(360deg);
++  }
++}
++@media (max-width: 760px) {
++  .auth.auth-login {
++    padding: 16px 12px 24px;
++  }
++  .auth-login .auth-pane {
++    padding: 28px 22px;
++  }
++  .auth-login .auth-over {
++    height: 180px;
++    min-height: 180px;
++  }
++  .auth-login .auth-card {
++    min-height: 0;
++  }
++  .login-flow {
++    grid-template-rows: 126px 104px 272px 78px 24px;
++  }
++  .login-form {
++    grid-template-rows: 72px 102px 50px 48px;
++  }
++  .login-choice {
++    padding: 14px 12px;
++    gap: 10px;
++    min-height: 116px;
++  }
++  .login-choice-icon {
++    width: 30px;
++    height: 30px;
++  }
++  .login-form .auth-link {
++    font-size: 12px;
++  }
++}
++@media (prefers-reduced-motion: reduce) {
++  .login-orbit {
++    animation: none;
++  }
++}
+diff --git a/db/migrations/20261220090000_email_code_login.sql b/db/migrations/20261220090000_email_code_login.sql
+new file mode 100644
+index 0000000..7b20ca8
+--- /dev/null
++++ b/db/migrations/20261220090000_email_code_login.sql
+@@ -0,0 +1,56 @@
++-- migrate:up
++-- Owner-requested passwordless Book login (2026-11-23). Expand: legacy
++-- password sessions keep their lifetime. Email sessions have a hard 7-day
++-- maximum, or 12 hours without remember. No raw code is stored or queued.
++-- Brief locks on session/email_outbox/auth_attempt for additive columns/checks.
++ALTER TABLE session ADD COLUMN persistent boolean NOT NULL DEFAULT true;
++ALTER TABLE registration ALTER COLUMN password_hash DROP NOT NULL;
++ALTER TABLE session DROP CONSTRAINT session_auth_method_check,
++  ADD CONSTRAINT session_auth_method_check CHECK (auth_method IN ('password', 'pin', 'email'));
++ALTER TABLE session ADD CONSTRAINT session_email_lifetime_check CHECK
++  (auth_method <> 'email' OR absolute_expires_at <= created_at +
++    CASE WHEN persistent THEN interval '7 days' ELSE interval '12 hours' END);
++
++CREATE TABLE email_code_challenge (
++  id uuid PRIMARY KEY DEFAULT app_uuid_v7(),
++  user_id uuid REFERENCES user_ (id) ON DELETE RESTRICT,
++  session_id uuid REFERENCES session (id) ON DELETE RESTRICT,
++  email_hash bytea NOT NULL CHECK (length(email_hash) = 32),
++  browser_hash bytea NOT NULL CHECK (length(browser_hash) = 32),
++  purpose text NOT NULL CHECK (purpose IN ('login', 'step_up')),
++  code_hash text,
++  persistent boolean NOT NULL,
++  attempts integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
++  created_at timestamptz NOT NULL,
++  expires_at timestamptz NOT NULL,
++  consumed_at timestamptz,
++  CONSTRAINT email_code_expiry_check CHECK (expires_at > created_at AND expires_at <= created_at + interval '10 minutes'),
++  CONSTRAINT email_code_session_check CHECK ((purpose = 'step_up') = (session_id IS NOT NULL))
++);
++COMMENT ON TABLE email_code_challenge IS 'Global identity proof before tenant selection; browser-bound, single-use email code. Argon2id hash minted by the mail worker, never raw code. Null user rows give unknown addresses the same public response.';
++CREATE INDEX email_code_address_idx ON email_code_challenge (email_hash, created_at);
++CREATE INDEX email_code_expiry_idx ON email_code_challenge (expires_at);
++REVOKE DELETE ON email_code_challenge FROM guestit_app;
++
++ALTER TABLE auth_attempt DROP CONSTRAINT auth_attempt_kind_check,
++  ADD CONSTRAINT auth_attempt_kind_check CHECK (kind IN ('login', 'password_forgot', 'password_reset', 'step_up', 'pin_switch', 'invitation_accept', 'email_code_request', 'email_code_verify'));
++ALTER TABLE email_outbox ADD COLUMN challenge_id uuid REFERENCES email_code_challenge (id) ON DELETE RESTRICT;
++ALTER TABLE email_outbox DROP CONSTRAINT email_outbox_template_check,
++  ADD CONSTRAINT email_outbox_template_check CHECK (template IN ('account_locked', 'password_reset', 'invitation', 'registration_verify', 'registration_exists', 'registration_access_request', 'trial_ending', 'trial_grace', 'trial_read_only', 'trial_deletion_notice', 'login_code'));
++
++-- migrate:down
++-- Roll back before enabling email login. Existing email sessions are evidence:
++-- old binaries cannot use them; NOT VALID preserves rows for inspection.
++-- Passwordless registrations cannot be represented by the old application;
++-- intentionally refuse rollback with such data instead of inventing passwords.
++ALTER TABLE registration ALTER COLUMN password_hash SET NOT NULL;
++ALTER TABLE email_outbox DROP CONSTRAINT email_outbox_template_check,
++  ADD CONSTRAINT email_outbox_template_check CHECK (template IN ('account_locked', 'password_reset', 'invitation', 'registration_verify', 'registration_exists', 'registration_access_request', 'trial_ending', 'trial_grace', 'trial_read_only', 'trial_deletion_notice')) NOT VALID;
++ALTER TABLE email_outbox DROP COLUMN challenge_id;
++DROP TABLE email_code_challenge;
++ALTER TABLE auth_attempt DROP CONSTRAINT auth_attempt_kind_check,
++  ADD CONSTRAINT auth_attempt_kind_check CHECK (kind IN ('login', 'password_forgot', 'password_reset', 'step_up', 'pin_switch', 'invitation_accept')) NOT VALID;
++ALTER TABLE session DROP CONSTRAINT session_email_lifetime_check;
++ALTER TABLE session DROP CONSTRAINT session_auth_method_check,
++  ADD CONSTRAINT session_auth_method_check CHECK (auth_method IN ('password', 'pin')) NOT VALID;
++ALTER TABLE session DROP COLUMN persistent;
+diff --git a/package-lock.json b/package-lock.json
+index e951004..137954e 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -13516,6 +13516,7 @@
+         "@aws-sdk/client-s3": "3.1161.0",
+         "@guestit/contracts": "0.1.0",
+         "@guestit/observability": "0.1.0",
++        "@node-rs/argon2": "2.2.2",
+         "kysely": "0.29.7",
+         "libphonenumber-js": "1.13.15",
+         "nodemailer": "10.2.1",
+diff --git a/packages/backend/package.json b/packages/backend/package.json
+index 3d2dfbb..7a92f3a 100644
+--- a/packages/backend/package.json
++++ b/packages/backend/package.json
+@@ -38,6 +38,7 @@
+     "typecheck": "tsc --noEmit -p tsconfig.json"
+   },
+   "dependencies": {
++    "@node-rs/argon2": "2.2.2",
+     "@aws-sdk/client-s3": "3.1161.0",
+     "@guestit/contracts": "0.1.0",
+     "@guestit/observability": "0.1.0",
+diff --git a/packages/backend/src/database/db.generated.ts b/packages/backend/src/database/db.generated.ts
+index 9a8848b..488aca1 100644
+--- a/packages/backend/src/database/db.generated.ts
++++ b/packages/backend/src/database/db.generated.ts
+@@ -231,7 +231,23 @@ export interface DeliveryEvent {
+   status: string;
+ }
+ 
++export interface EmailCodeChallenge {
++  attempts: Generated<number>;
++  browser_hash: Buffer;
++  code_hash: string | null;
++  consumed_at: Timestamp | null;
++  created_at: Timestamp;
++  email_hash: Buffer;
++  expires_at: Timestamp;
++  id: Generated<string>;
++  persistent: boolean;
++  purpose: string;
++  session_id: string | null;
++  user_id: string | null;
++}
++
+ export interface EmailOutbox {
++  challenge_id: string | null;
+   correlation_id: string | null;
+   created_at: Timestamp;
+   discard_reason: string | null;
+@@ -1070,7 +1086,7 @@ export interface Registration {
+   matches: Generated<string[]>;
+   name: string;
+   organisation_id: string | null;
+-  password_hash: string;
++  password_hash: string | null;
+   provisioned_at: Timestamp | null;
+   restaurant_name: string;
+   status: Generated<string>;
+@@ -1375,6 +1391,7 @@ export interface Session {
+   idle_expires_at: Timestamp;
+   ip: string | null;
+   last_seen_at: Timestamp;
++  persistent: Generated<boolean>;
+   revoked_at: Timestamp | null;
+   revoked_reason: string | null;
+   rotated_from: string | null;
+@@ -1628,6 +1645,7 @@ export interface DB {
+   combination_table: CombinationTable;
+   consent_event: ConsentEvent;
+   delivery_event: DeliveryEvent;
++  email_code_challenge: EmailCodeChallenge;
+   email_outbox: EmailOutbox;
+   entity_resolution_candidate: EntityResolutionCandidate;
+   external_product: ExternalProduct;
+diff --git a/packages/backend/src/email/delivery.ts b/packages/backend/src/email/delivery.ts
+index 20c5886..9a7f447 100644
+--- a/packages/backend/src/email/delivery.ts
++++ b/packages/backend/src/email/delivery.ts
+@@ -1,4 +1,6 @@
+ import { sql, type Transaction } from 'kysely';
++import { randomInt } from 'node:crypto';
++import { hash } from '@node-rs/argon2';
+ import type { Database } from '../database/database.ts';
+ import type { DB } from '../database/db.generated.ts';
+ import { applyTenantContext } from '../database/tenant-context.ts';
+@@ -50,6 +52,7 @@ export class EmailDelivery {
+           'template',
+           'locale',
+           'membership_id',
++          'challenge_id',
+           'sent_at',
+           'discarded_at',
+         ])
+@@ -103,7 +106,32 @@ export class EmailDelivery {
+         to = user.email;
+         values.name = user.name;
+ 
+-        if (template === 'password_reset') {
++        if (template === 'login_code') {
++          const challenge = row.challenge_id
++            ? await trx
++                .selectFrom('email_code_challenge')
++                .selectAll()
++                .where('id', '=', row.challenge_id)
++                .forUpdate()
++                .executeTakeFirst()
++            : null;
++          if (
++            !challenge ||
++            challenge.user_id !== row.user_id ||
++            challenge.consumed_at ||
++            challenge.attempts >= 5 ||
++            challenge.expires_at <= now
++          )
++            return discard('registration_closed');
++          const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
++          const codeHash = await hash(code, { algorithm: 2, memoryCost: 19_456, timeCost: 2, parallelism: 1 });
++          await trx
++            .updateTable('email_code_challenge')
++            .set({ code_hash: codeHash })
++            .where('id', '=', challenge.id)
++            .execute();
++          values.code = code;
++        } else if (template === 'password_reset') {
+           const token = await mintLinkToken(trx, { userId: row.user_id, purpose: 'password_reset' }, now);
+           values.link = `${base}/reset-password#token=${token}`;
+         } else if (template === 'account_locked') {
+diff --git a/packages/backend/src/email/locales/en.json b/packages/backend/src/email/locales/en.json
+index 5636612..529dd8d 100644
+--- a/packages/backend/src/email/locales/en.json
++++ b/packages/backend/src/email/locales/en.json
+@@ -1,4 +1,8 @@
+ {
++  "login_code": {
++    "subject": "Your Guestit Book sign-in code",
++    "body": "Hello {name},\n\nYour Guestit Book code is:\n\n{code}\n\nEnter it in the browser where you requested it. The code works once, for up to 10 minutes from the request. Guestit will never ask you to share this code. If you did not request it, ignore this email.\n\nGuestit Book"
++  },
+   "password_reset": {
+     "subject": "Reset your password",
+     "body": "Hello {name},\n\nYou asked to reset your Guestit Book password. Choose a new password with this link:\n\n{link}\n\nThe link works once and is valid for 30 minutes. If you did not ask for this, ignore this email; your password stays the same.\n\nGuestit Book"
+diff --git a/packages/backend/src/email/locales/nl.json b/packages/backend/src/email/locales/nl.json
+index 2b7ee5e..fadde7d 100644
+--- a/packages/backend/src/email/locales/nl.json
++++ b/packages/backend/src/email/locales/nl.json
+@@ -1,4 +1,8 @@
+ {
++  "login_code": {
++    "subject": "Je inlogcode voor Guestit Book",
++    "body": "Hallo {name},\n\nJe code voor Guestit Book is:\n\n{code}\n\nVul deze in in de browser waarin je de code hebt aangevraagd. De code werkt één keer, tot 10 minuten na je aanvraag. Guestit vraagt je nooit om deze code te delen. Heb je deze niet aangevraagd? Negeer dan deze e-mail.\n\nGuestit Book"
++  },
+   "password_reset": {
+     "subject": "Je wachtwoord opnieuw instellen",
+     "body": "Hallo {name},\n\nJe hebt gevraagd om je wachtwoord voor Guestit Book opnieuw in te stellen. Kies een nieuw wachtwoord via deze link:\n\n{link}\n\nDe link werkt één keer en is 30 minuten geldig. Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft ongewijzigd.\n\nGuestit Book"
+diff --git a/packages/contracts/openapi/openapi.json b/packages/contracts/openapi/openapi.json
+index f8aa84d..0353fe0 100644
+--- a/packages/contracts/openapi/openapi.json
++++ b/packages/contracts/openapi/openapi.json
+@@ -784,6 +784,70 @@
+         ],
+         "additionalProperties": false
+       },
++      "EmailCodeRequest": {
++        "type": "object",
++        "properties": {
++          "email": {
++            "type": "string",
++            "maxLength": 254,
++            "format": "email",
++            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
++          },
++          "remember": {
++            "type": "boolean"
++          }
++        },
++        "required": [
++          "email",
++          "remember"
++        ],
++        "additionalProperties": false
++      },
++      "EmailCodeChallenge": {
++        "type": "object",
++        "properties": {
++          "challengeId": {
++            "type": "string",
++            "format": "uuid",
++            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
++          },
++          "expiresAt": {
++            "type": "string",
++            "format": "date-time",
++            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
++          },
++          "resendAt": {
++            "type": "string",
++            "format": "date-time",
++            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
++          }
++        },
++        "required": [
++          "challengeId",
++          "expiresAt",
++          "resendAt"
++        ],
++        "additionalProperties": false
++      },
++      "EmailCodeVerify": {
++        "type": "object",
++        "properties": {
++          "challengeId": {
++            "type": "string",
++            "format": "uuid",
++            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
++          },
++          "loginCode": {
++            "type": "string",
++            "pattern": "^\\d{6}$"
++          }
++        },
++        "required": [
++          "challengeId",
++          "loginCode"
++        ],
++        "additionalProperties": false
++      },
+       "LoginRequest": {
+         "type": "object",
+         "properties": {
+@@ -974,7 +1038,8 @@
+                 "type": "string",
+                 "enum": [
+                   "password",
+-                  "pin"
++                  "pin",
++                  "email"
+                 ]
+               },
+               "activeOrganisationId": {
+@@ -1072,7 +1137,8 @@
+                   "type": "string",
+                   "enum": [
+                     "password",
+-                    "pin"
++                    "pin",
++                    "email"
+                   ]
+                 },
+                 "current": {
+@@ -1255,7 +1321,8 @@
+                 "type": "string",
+                 "enum": [
+                   "password",
+-                  "pin"
++                  "pin",
++                  "email"
+                 ]
+               },
+               "activeOrganisationId": {
+@@ -33198,7 +33265,6 @@
+           "country",
+           "name",
+           "email",
+-          "password",
+           "locale"
+         ],
+         "additionalProperties": false
+@@ -33273,7 +33339,8 @@
+                 "type": "string",
+                 "enum": [
+                   "password",
+-                  "pin"
++                  "pin",
++                  "email"
+                 ]
+               },
+               "activeOrganisationId": {
+@@ -33391,7 +33458,8 @@
+                     "type": "string",
+                     "enum": [
+                       "password",
+-                      "pin"
++                      "pin",
++                      "email"
+                     ]
+                   },
+                   "activeOrganisationId": {
+@@ -34644,6 +34712,340 @@
+         }
+       }
+     },
++    "/auth/email-code/request": {
++      "post": {
++        "tags": [
++          "auth"
++        ],
++        "operationId": "requestEmailCode",
++        "summary": "Request a browser-bound email code (same response for every address)",
++        "requestBody": {
++          "required": true,
++          "content": {
++            "application/json": {
++              "schema": {
++                "$ref": "#/components/schemas/EmailCodeRequest"
++              }
++            }
++          }
++        },
++        "responses": {
++          "202": {
++            "description": "Challenge; HttpOnly browser cookie, no code in response",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/EmailCodeChallenge"
++                }
++              }
++            }
++          },
++          "422": {
++            "description": "Body fails validation (VALIDATION_FAILED, with details)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "429": {
++            "description": "Too many attempts (RATE_LIMITED)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          }
++        }
++      }
++    },
++    "/auth/email-code/verify": {
++      "post": {
++        "tags": [
++          "auth"
++        ],
++        "operationId": "verifyEmailCode",
++        "summary": "Consume email code once; 12-hour session or hard 7-day remembered session",
++        "requestBody": {
++          "required": true,
++          "content": {
++            "application/json": {
++              "schema": {
++                "$ref": "#/components/schemas/EmailCodeVerify"
++              }
++            }
++          }
++        },
++        "responses": {
++          "200": {
++            "description": "Session opened or rotated; Set-Cookie __Host-guestit_session (HttpOnly) and __Host-guestit_csrf",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/SessionResponse"
++                }
++              }
++            }
++          },
++          "401": {
++            "description": "CODE_INVALID",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "422": {
++            "description": "Body fails validation (VALIDATION_FAILED, with details)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "429": {
++            "description": "Too many attempts (RATE_LIMITED)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          }
++        }
++      }
++    },
++    "/auth/step-up/email-code/request": {
++      "post": {
++        "tags": [
++          "auth"
++        ],
++        "operationId": "requestStepUpEmailCode",
++        "summary": "Send a code to the signed-in user, bound to this session",
++        "security": [
++          {
++            "session": []
++          }
++        ],
++        "parameters": [
++          {
++            "$ref": "#/components/parameters/CsrfToken"
++          }
++        ],
++        "responses": {
++          "202": {
++            "description": "Challenge",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/EmailCodeChallenge"
++                }
++              }
++            }
++          },
++          "401": {
++            "description": "No valid session (UNAUTHENTICATED)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "403": {
++            "description": "CSRF_INVALID",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "429": {
++            "description": "Too many attempts (RATE_LIMITED)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          }
++        }
++      }
++    },
++    "/auth/step-up/email-code/verify": {
++      "post": {
++        "tags": [
++          "auth"
++        ],
++        "operationId": "verifyStepUpEmailCode",
++        "summary": "Confirm sensitive action by email; rotate without extending expiry",
++        "security": [
++          {
++            "session": []
++          }
++        ],
++        "parameters": [
++          {
++            "$ref": "#/components/parameters/CsrfToken"
++          }
++        ],
++        "requestBody": {
++          "required": true,
++          "content": {
++            "application/json": {
++              "schema": {
++                "$ref": "#/components/schemas/EmailCodeVerify"
++              }
++            }
++          }
++        },
++        "responses": {
++          "200": {
++            "description": "Session opened or rotated; Set-Cookie __Host-guestit_session (HttpOnly) and __Host-guestit_csrf",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/SessionResponse"
++                }
++              }
++            }
++          },
++          "401": {
++            "description": "No valid session (UNAUTHENTICATED)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "403": {
++            "description": "CSRF_INVALID",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "422": {
++            "description": "Body fails validation (VALIDATION_FAILED, with details)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          },
++          "429": {
++            "description": "Too many attempts (RATE_LIMITED)",
++            "headers": {
++              "X-Request-Id": {
++                "$ref": "#/components/headers/RequestId"
++              }
++            },
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/ErrorEnvelope"
++                }
++              }
++            }
++          }
++        }
++      }
++    },
+     "/auth/login": {
+       "post": {
+         "tags": [
+diff --git a/packages/contracts/openapi/schema.d.ts b/packages/contracts/openapi/schema.d.ts
+index ce3f69b..463fb28 100644
+--- a/packages/contracts/openapi/schema.d.ts
++++ b/packages/contracts/openapi/schema.d.ts
+@@ -108,6 +108,74 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/auth/email-code/request": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Request a browser-bound email code (same response for every address) */
++        post: operations["requestEmailCode"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/auth/email-code/verify": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Consume email code once; 12-hour session or hard 7-day remembered session */
++        post: operations["verifyEmailCode"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/auth/step-up/email-code/request": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Send a code to the signed-in user, bound to this session */
++        post: operations["requestStepUpEmailCode"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/auth/step-up/email-code/verify": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        /** Confirm sensitive action by email; rotate without extending expiry */
++        post: operations["verifyStepUpEmailCode"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/auth/login": {
+         parameters: {
+             query?: never;
+@@ -3090,6 +3158,24 @@ export interface components {
+             email?: string | null;
+             version: number;
+         };
++        EmailCodeRequest: {
++            /** Format: email */
++            email: string;
++            remember: boolean;
++        };
++        EmailCodeChallenge: {
++            /** Format: uuid */
++            challengeId: string;
++            /** Format: date-time */
++            expiresAt: string;
++            /** Format: date-time */
++            resendAt: string;
++        };
++        EmailCodeVerify: {
++            /** Format: uuid */
++            challengeId: string;
++            loginCode: string;
++        };
+         LoginRequest: {
+             email: string;
+             password: string;
+@@ -3135,7 +3221,7 @@ export interface components {
+                 /** Format: uuid */
+                 id: string;
+                 /** @enum {string} */
+-                authMethod: "password" | "pin";
++                authMethod: "password" | "pin" | "email";
+                 activeOrganisationId: string | null;
+                 activeLocationId: string | null;
+                 trustedDeviceId: string | null;
+@@ -3151,7 +3237,7 @@ export interface components {
+                 /** Format: uuid */
+                 id: string;
+                 /** @enum {string} */
+-                authMethod: "password" | "pin";
++                authMethod: "password" | "pin" | "email";
+                 current: boolean;
+                 trustedDeviceId: string | null;
+                 /** Format: date-time */
+@@ -3197,7 +3283,7 @@ export interface components {
+                 /** Format: uuid */
+                 id: string;
+                 /** @enum {string} */
+-                authMethod: "password" | "pin";
++                authMethod: "password" | "pin" | "email";
+                 activeOrganisationId: string | null;
+                 activeLocationId: string | null;
+                 trustedDeviceId: string | null;
+@@ -8908,7 +8994,7 @@ export interface components {
+             name: string;
+             /** Format: email */
+             email: string;
+-            password: string;
++            password?: string;
+             /** @enum {string} */
+             locale: "nl" | "en";
+         };
+@@ -8931,7 +9017,7 @@ export interface components {
+                 /** Format: uuid */
+                 id: string;
+                 /** @enum {string} */
+-                authMethod: "password" | "pin";
++                authMethod: "password" | "pin" | "email";
+                 activeOrganisationId: string | null;
+                 activeLocationId: string | null;
+                 trustedDeviceId: string | null;
+@@ -8954,7 +9040,7 @@ export interface components {
+                 /** Format: uuid */
+                 id: string;
+                 /** @enum {string} */
+-                authMethod: "password" | "pin";
++                authMethod: "password" | "pin" | "email";
+                 activeOrganisationId: string | null;
+                 activeLocationId: string | null;
+                 trustedDeviceId: string | null;
+@@ -9503,6 +9589,228 @@ export interface operations {
+             };
+         };
+     };
++    requestEmailCode: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["EmailCodeRequest"];
++            };
++        };
++        responses: {
++            /** @description Challenge; HttpOnly browser cookie, no code in response */
++            202: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["EmailCodeChallenge"];
++                };
++            };
++            /** @description Body fails validation (VALIDATION_FAILED, with details) */
++            422: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description Too many attempts (RATE_LIMITED) */
++            429: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++        };
++    };
++    verifyEmailCode: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["EmailCodeVerify"];
++            };
++        };
++        responses: {
++            /** @description Session opened or rotated; Set-Cookie __Host-guestit_session (HttpOnly) and __Host-guestit_csrf */
++            200: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["SessionResponse"];
++                };
++            };
++            /** @description CODE_INVALID */
++            401: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description Body fails validation (VALIDATION_FAILED, with details) */
++            422: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description Too many attempts (RATE_LIMITED) */
++            429: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++        };
++    };
++    requestStepUpEmailCode: {
++        parameters: {
++            query?: never;
++            header: {
++                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
++                "X-CSRF-Token": components["parameters"]["CsrfToken"];
++            };
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            /** @description Challenge */
++            202: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["EmailCodeChallenge"];
++                };
++            };
++            /** @description No valid session (UNAUTHENTICATED) */
++            401: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description CSRF_INVALID */
++            403: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description Too many attempts (RATE_LIMITED) */
++            429: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++        };
++    };
++    verifyStepUpEmailCode: {
++        parameters: {
++            query?: never;
++            header: {
++                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
++                "X-CSRF-Token": components["parameters"]["CsrfToken"];
++            };
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["EmailCodeVerify"];
++            };
++        };
++        responses: {
++            /** @description Session opened or rotated; Set-Cookie __Host-guestit_session (HttpOnly) and __Host-guestit_csrf */
++            200: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["SessionResponse"];
++                };
++            };
++            /** @description No valid session (UNAUTHENTICATED) */
++            401: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description CSRF_INVALID */
++            403: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description Body fails validation (VALIDATION_FAILED, with details) */
++            422: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++            /** @description Too many attempts (RATE_LIMITED) */
++            429: {
++                headers: {
++                    "X-Request-Id": components["headers"]["RequestId"];
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["ErrorEnvelope"];
++                };
++            };
++        };
++    };
+     login: {
+         parameters: {
+             query?: never;
+diff --git a/packages/contracts/src/auth/auth.ts b/packages/contracts/src/auth/auth.ts
+index cfd98f1..21d3592 100644
+--- a/packages/contracts/src/auth/auth.ts
++++ b/packages/contracts/src/auth/auth.ts
+@@ -86,7 +86,7 @@ export type TrustDeviceRequest = z.infer<typeof TrustDeviceRequest>;
+ export const PinSwitchRequest = z.strictObject({ userId: z.uuid(), pin: Pin });
+ export type PinSwitchRequest = z.infer<typeof PinSwitchRequest>;
+ 
+-export const AuthMethod = z.enum(['password', 'pin']);
++export const AuthMethod = z.enum(['password', 'pin', 'email']);
+ export type AuthMethod = z.infer<typeof AuthMethod>;
+ 
+ const Instant = z.iso.datetime({ offset: true });
+@@ -150,6 +150,7 @@ export type Me = z.infer<typeof Me>;
+ 
+ /** Stable error codes of the auth routes (in addition to the common ones). */
+ export const AuthErrorCode = z.enum([
++  'CODE_INVALID',
+   'INVALID_CREDENTIALS',
+   'RATE_LIMITED',
+   'CSRF_INVALID',
+diff --git a/packages/contracts/src/auth/email-code.ts b/packages/contracts/src/auth/email-code.ts
+new file mode 100644
+index 0000000..2950120
+--- /dev/null
++++ b/packages/contracts/src/auth/email-code.ts
+@@ -0,0 +1,19 @@
++import { z } from 'zod';
++
++/** Email proof is bound to the requesting browser; no secret is returned in JSON. */
++export const EmailCodeRequest = z.strictObject({
++  email: z.email().max(254),
++  remember: z.boolean(),
++});
++export type EmailCodeRequest = z.infer<typeof EmailCodeRequest>;
++export const EmailCodeChallenge = z.strictObject({
++  challengeId: z.uuid(),
++  expiresAt: z.iso.datetime(),
++  resendAt: z.iso.datetime(),
++});
++export type EmailCodeChallenge = z.infer<typeof EmailCodeChallenge>;
++export const EmailCodeVerify = z.strictObject({
++  challengeId: z.uuid(),
++  loginCode: z.string().regex(/^\d{6}$/),
++});
++export type EmailCodeVerify = z.infer<typeof EmailCodeVerify>;
+diff --git a/packages/contracts/src/contracts.test.ts b/packages/contracts/src/contracts.test.ts
+index d905aed..5fc0d80 100644
+--- a/packages/contracts/src/contracts.test.ts
++++ b/packages/contracts/src/contracts.test.ts
+@@ -64,6 +64,8 @@ describe('contracts smoke', () => {
+       '/auth/devices',
+       '/auth/devices/{deviceId}',
+       '/auth/devices/{deviceId}/staff',
++      '/auth/email-code/request',
++      '/auth/email-code/verify',
+       '/auth/email/verify',
+       '/auth/invitations/accept',
+       '/auth/locale',
+@@ -77,6 +79,8 @@ describe('contracts smoke', () => {
+       '/auth/sessions',
+       '/auth/sessions/{sessionId}',
+       '/auth/step-up',
++      '/auth/step-up/email-code/request',
++      '/auth/step-up/email-code/verify',
+       '/client-config',
+       '/health',
+       '/health/ready',
+@@ -281,6 +285,8 @@ describe('contracts smoke', () => {
+       '/public/book/{slug}/experience-events',
+       '/manage/{token}/cancel',
+       '/auth/login',
++      '/auth/email-code/request',
++      '/auth/email-code/verify',
+       '/auth/password/forgot',
+       '/auth/password/reset',
+       '/auth/email/verify',
+diff --git a/packages/contracts/src/index.ts b/packages/contracts/src/index.ts
+index 8030502..e9bc9d8 100644
+--- a/packages/contracts/src/index.ts
++++ b/packages/contracts/src/index.ts
+@@ -41,3 +41,4 @@ export * from './waitlist/waitlist.ts';
+ // The OpenAPI registry lives in ./openapi/registry.ts and is used only by the
+ // generator and the contract tests, never by application bundles.
+ export * from './imports/imports.ts';
++export * from './auth/email-code.ts';
+diff --git a/packages/contracts/src/onboarding/registration.ts b/packages/contracts/src/onboarding/registration.ts
+index 4a0dd70..139b9cc 100644
+--- a/packages/contracts/src/onboarding/registration.ts
++++ b/packages/contracts/src/onboarding/registration.ts
+@@ -51,7 +51,7 @@ export const CreateRegistrationRequest = z.strictObject({
+   name: trimmed(200),
+   email: z.email().max(254),
+   /** Checked against the password policy before anything else happens; never stored in clear. */
+-  password: z.string().min(1).max(256),
++  password: z.string().min(1).max(256).optional(),
+   locale: Locale,
+ });
+ export type CreateRegistrationRequest = z.infer<typeof CreateRegistrationRequest>;
+diff --git a/packages/contracts/src/openapi/registry.ts b/packages/contracts/src/openapi/registry.ts
+index 1e08f03..6241c68 100644
+--- a/packages/contracts/src/openapi/registry.ts
++++ b/packages/contracts/src/openapi/registry.ts
+@@ -863,6 +863,9 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
+  */
+ function registerAuth(registry: OpenAPIRegistry): void {
+   const schemas = {
++    EmailCodeRequest,
++    EmailCodeChallenge,
++    EmailCodeVerify,
+     LoginRequest,
+     StepUpRequest,
+     ForgotPasswordRequest,
+@@ -920,6 +923,45 @@ function registerAuth(registry: OpenAPIRegistry): void {
+   );
+ 
+   const paths: Parameters<OpenAPIRegistry['registerPath']>[0][] = [
++    {
++      method: 'post',
++      path: '/auth/email-code/request',
++      operationId: 'requestEmailCode',
++      summary: 'Request a browser-bound email code (same response for every address)',
++      request: { body: body('EmailCodeRequest') },
++      responses: {
++        202: withRequestId('Challenge; HttpOnly browser cookie, no code in response', 'EmailCodeChallenge'),
++        ...invalid,
++        ...limited,
++      },
++    },
++    {
++      method: 'post',
++      path: '/auth/email-code/verify',
++      operationId: 'verifyEmailCode',
++      summary: 'Consume email code once; 12-hour session or hard 7-day remembered session',
++      request: { body: body('EmailCodeVerify') },
++      responses: { 200: sessionOpened, 401: err('CODE_INVALID'), ...invalid, ...limited },
++    },
++    {
++      method: 'post',
++      path: '/auth/step-up/email-code/request',
++      operationId: 'requestStepUpEmailCode',
++      summary: 'Send a code to the signed-in user, bound to this session',
++      security: session,
++      parameters: [csrf],
++      responses: { 202: withRequestId('Challenge', 'EmailCodeChallenge'), ...mutation, ...limited },
++    },
++    {
++      method: 'post',
++      path: '/auth/step-up/email-code/verify',
++      operationId: 'verifyStepUpEmailCode',
++      summary: 'Confirm sensitive action by email; rotate without extending expiry',
++      security: session,
++      parameters: [csrf],
++      request: { body: body('EmailCodeVerify') },
++      responses: { 200: sessionOpened, ...mutation, ...invalid, ...limited },
++    },
+     {
+       method: 'post',
+       path: '/auth/login',
+@@ -4439,3 +4481,4 @@ function registerOnboarding(registry: OpenAPIRegistry): void {
+   ];
+   for (const path of paths) registry.registerPath({ tags: ['onboarding'], ...path });
+ }
++import { EmailCodeRequest, EmailCodeChallenge, EmailCodeVerify } from '../auth/email-code.ts';
+diff --git a/packages/observability/src/redaction.ts b/packages/observability/src/redaction.ts
+index fee307c..1752ac3 100644
+--- a/packages/observability/src/redaction.ts
++++ b/packages/observability/src/redaction.ts
+@@ -17,6 +17,9 @@ export const REDACTED = '[redacted]';
+ export const REDACTED_KEYS: readonly string[] = [
+   // passwords and PINs
+   'password',
++  'logincode',
++  'codehash',
++  'browserhash',
+   'passwd',
+   'passwordhash',
+   'newpassword',
+diff --git a/scripts/check_tenancy.py b/scripts/check_tenancy.py
+index b540654..dd1595a 100644
+--- a/scripts/check_tenancy.py
++++ b/scripts/check_tenancy.py
+@@ -35,6 +35,7 @@ UNSCOPED_TABLES = {
+     "organisation": "the tenant root: its scope is its own id (row-level security on id)",
+     "user_": _GLOBAL_IDENTITY,
+     "password_credential": _GLOBAL_IDENTITY,
++    "email_code_challenge": _GLOBAL_IDENTITY + " (browser-bound email proof before tenant selection; hash only)",
+     "staff_pin": _GLOBAL_IDENTITY,
+     "session": _GLOBAL_IDENTITY,
+     "one_time_token": _GLOBAL_IDENTITY,

@@ -77,8 +77,8 @@ export function AccountPage() {
           <Section title={t('account.profile')} intro={t('account.languageIntro')} icon="globe">
             <LanguageSwitch onChange={(next) => saveLocale.mutate(next)} />
           </Section>
-          {me.session.authMethod === 'password' ? <PinSection /> : null}
-          <PasswordSection />
+          {me.session.authMethod !== 'pin' ? <PinSection /> : null}
+          {me.session.authMethod !== 'email' ? <PasswordSection /> : null}
           <SessionsSection locale={locale} />
           {holdsAt(me, 'device.trust', location) ? <DeviceSection /> : null}
         </div>
@@ -118,7 +118,11 @@ export function AccountPage() {
                 <dt>{t('account.security.verification')}</dt>
                 <dd>
                   <Icon name="shield" />
-                  {t('account.security.verificationValue')}
+                  {t(
+                    me.session.authMethod === 'password'
+                      ? 'account.security.verificationValue'
+                      : 'auth.code.stepUpTitle',
+                  )}
                 </dd>
               </div>
             </dl>
@@ -126,12 +130,14 @@ export function AccountPage() {
           </Section>
           <Section title={t('account.help.title')} icon="help">
             <div className="account-help">
-              {(['password', 'pin', 'sessions'] as const).map((topic) => (
-                <details key={topic}>
-                  <summary>{t(`account.help.${topic}.title`)}</summary>
-                  <p>{t(`account.help.${topic}.body`)}</p>
-                </details>
-              ))}
+              {([me.session.authMethod === 'password' ? 'password' : 'email', 'pin', 'sessions'] as const).map(
+                (topic) => (
+                  <details key={topic}>
+                    <summary>{t(`account.help.${topic}.title`)}</summary>
+                    <p>{t(`account.help.${topic}.body`)}</p>
+                  </details>
+                ),
+              )}
             </div>
           </Section>
         </aside>

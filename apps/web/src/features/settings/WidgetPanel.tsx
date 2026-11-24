@@ -7,7 +7,7 @@ import { useLocationDraft } from './useLocationDraft';
 /** The prototype's four styles (WSTYLE); corners rounded to the allowed 8, 12 or 16. */
 export const STYLE_PRESETS: Record<WidgetStyle, { accent: string; headings: WidgetHeadings; corners: WidgetCorners }> =
   {
-    classic: { accent: '#7D7B57', headings: 'serif', corners: 12 },
+    classic: { accent: '#242222', headings: 'serif', corners: 12 },
     warm: { accent: '#8A7B5A', headings: 'serif', corners: 16 },
     modern: { accent: '#1F1F1C', headings: 'sans', corners: 8 },
     fresh: { accent: '#4D8A8C', headings: 'sans', corners: 12 },

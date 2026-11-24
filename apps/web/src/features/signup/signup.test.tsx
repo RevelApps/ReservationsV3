@@ -30,7 +30,6 @@ function fillForm() {
   fireEvent.change(screen.getByLabelText('Land'), { target: { value: 'BE' } });
   fireEvent.change(screen.getByLabelText('Je naam'), { target: { value: 'Sanne de Vries' } });
   fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@test.invalid' } });
-  fireEvent.change(screen.getByLabelText(/^Kies een wachtwoord/), { target: { value: 'a long enough password 42' } });
 }
 
 describe('the sign-up form (ONB-001)', () => {
@@ -41,7 +40,7 @@ describe('the sign-up form (ONB-001)', () => {
       'POST /onboarding/registrations': () => ({ status: 202, body: { status: 'accepted' } }),
     });
     const { router } = renderApp('/login');
-    fireEvent.click(await screen.findByRole('link', { name: 'Nieuw? Registreer je restaurant' }));
+    fireEvent.click(await screen.findByRole('link', { name: /Restaurant aanmelden/ }));
     expect(router.state.location.pathname).toBe('/signup');
     expect(await screen.findByRole('heading', { name: 'Registreer je restaurant', level: 1 })).toBeInTheDocument();
     const submit = screen.getByRole('button', { name: 'Registreren' });
@@ -58,26 +57,26 @@ describe('the sign-up form (ONB-001)', () => {
       country: 'BE',
       name: 'Sanne de Vries',
       email: 'sanne@test.invalid',
-      password: 'a long enough password 42',
       locale: 'nl',
     });
     expect(call.headers['Idempotency-Key']).toBeUndefined();
     expect(api.count('POST /onboarding/registrations')).toBe(1);
   });
 
-  it('shows the password policy under the password field', async () => {
+  it('shows email validation next to the field without asking for a password', async () => {
     fakeApi({
       'GET /me': () => error(401, 'UNAUTHENTICATED'),
       'GET /onboarding/settings': () => settings(),
       'POST /onboarding/registrations': () =>
-        error(422, 'PASSWORD_POLICY', [{ field: 'password', code: 'too_short', message: 'too short' }]),
+        error(422, 'VALIDATION_FAILED', [{ field: 'email', code: 'invalid', message: 'invalid email' }]),
     });
     renderApp('/signup');
     await screen.findByLabelText('Naam van het restaurant');
     fillForm();
     fireEvent.click(screen.getByRole('button', { name: 'Registreren' }));
-    const password = screen.getByLabelText(/^Kies een wachtwoord/);
-    await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'true'));
+    const email = screen.getByLabelText('E-mailadres');
+    await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.queryByLabelText(/^Kies een wachtwoord/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Kijk in je inbox/)).not.toBeInTheDocument();
   });
 

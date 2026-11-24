@@ -1,0 +1,267 @@
+/* Welcome, email and code share fixed geometry; only the background moves. */
+.auth.auth-login {
+  position: relative;
+  isolation: isolate;
+  justify-content: flex-start;
+  padding: 64px 20px 32px;
+  background: #1e1e1b;
+}
+.auth-login .auth-card {
+  position: relative;
+  min-height: 684px;
+  flex-shrink: 0;
+  background: #fafaf8;
+}
+.auth-login .auth-pane {
+  justify-content: flex-start;
+  padding: 40px 44px;
+}
+.auth-login .auth-foot {
+  color: #bdbdb4;
+  text-align: center;
+  position: relative;
+}
+.login-flow {
+  display: grid;
+  grid-template-rows: 106px 84px 244px 54px 24px;
+}
+.login-heading .lead {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.login-heading {
+  overflow: auto;
+}
+.login-feedback {
+  min-width: 0;
+  overflow: auto;
+  padding: 2px 0;
+}
+.login-feedback .alert {
+  margin: 0;
+  font-size: 13px;
+}
+.login-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.login-choice {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 100px;
+  padding: 18px;
+  text-align: left;
+  border: 1px solid #c9c9c0;
+  border-radius: 14px;
+  background: #fff;
+  color: #22221f;
+  text-decoration: none;
+}
+.login-choice:hover {
+  background: #f0f0e9;
+  border-color: #77775e;
+}
+.login-choice > span:nth-child(2) {
+  flex: 1;
+}
+.login-choice strong,
+.login-choice small,
+.login-remember strong,
+.login-remember small {
+  display: block;
+}
+.login-choice strong {
+  font-size: 17px;
+  margin-bottom: 5px;
+}
+.login-choice small {
+  color: #62625c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.login-choice-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #f0f0e7;
+  font-size: 24px;
+}
+.login-form {
+  display: grid;
+  grid-template-rows: 72px 80px 50px 42px;
+  min-width: 0;
+}
+.login-input-slot .field {
+  margin: 0;
+}
+.login-option-slot {
+  display: flex;
+  align-items: center;
+}
+.login-remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.login-remember input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: #646246;
+}
+.login-remember small {
+  margin-top: 3px;
+  color: #62625c;
+  font-size: 12px;
+}
+.login-code-hint,
+.login-safety {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #62625c;
+  margin: 0;
+}
+.login-safety {
+  padding-top: 12px;
+}
+.login-option-slot .password-field {
+  width: 100%;
+}
+/* Room for the Show button, so the dots never run under it. */
+.auth .login-option-slot .password-field input {
+  padding-right: 72px;
+}
+.login-code-input input {
+  letter-spacing: 0.45em;
+  font-variant-numeric: tabular-nums;
+}
+.login-form .auth-submit {
+  margin: 0;
+}
+.login-form .auth-links {
+  margin: 12px 0 0;
+  flex-wrap: nowrap;
+}
+.auth-login :is(button, a, input):focus-visible {
+  outline: 3px solid #646246;
+  outline-offset: 3px;
+}
+.login-form button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.login-pin {
+  align-self: center;
+}
+.login-ambient {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+}
+.login-orbit {
+  position: absolute;
+  width: 650px;
+  height: 650px;
+  border: 44px solid #77775d22;
+  border-radius: 50%;
+  animation: login-orbit 90s linear infinite;
+}
+.orbit-one {
+  top: -440px;
+  left: -260px;
+}
+.orbit-two {
+  bottom: -480px;
+  right: -280px;
+  animation-duration: 110s;
+  animation-direction: reverse;
+}
+.login-orbit::after {
+  content: '';
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  top: 8%;
+  left: 66%;
+  border-radius: 50%;
+  background: #a4a485;
+}
+.login-ring {
+  position: absolute;
+  top: 10%;
+  right: 6%;
+  width: 100px;
+  height: 100px;
+  border: 2px dashed #a4a48526;
+  border-radius: 50%;
+}
+.orbit-two::after {
+  top: 12%;
+  left: 20%;
+}
+@keyframes login-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 760px) {
+  .auth.auth-login {
+    padding: 16px 12px 24px;
+  }
+  .auth-login .auth-pane {
+    padding: 28px 22px;
+  }
+  .auth-login .auth-over {
+    height: 180px;
+    min-height: 180px;
+  }
+  .auth-login .auth-card {
+    min-height: 0;
+  }
+  .login-flow {
+    grid-template-rows: 126px 104px 272px 78px 24px;
+  }
+  .login-form {
+    grid-template-rows: 72px 102px 50px 48px;
+  }
+  .login-choice {
+    padding: 14px 12px;
+    gap: 10px;
+    min-height: 116px;
+  }
+  .login-choice-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .login-form .auth-link {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* Two links that do not fit side by side go on two lines, each whole (the
+     row keeps its reserved height); the lower dot stays clear of the footer. */
+  .login-form .auth-links {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    align-content: flex-start;
+  }
+  .orbit-two::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-orbit {
+    animation: none;
+  }
+}

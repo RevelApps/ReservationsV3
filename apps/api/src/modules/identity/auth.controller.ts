@@ -180,7 +180,12 @@ export class AuthController {
   }
 
   private issue(response: Response, issued: IssuedSession): SessionResponse {
-    setSessionCookies(response, issued.token, issued.csrfToken, issued.row.absolute_expires_at);
+    setSessionCookies(
+      response,
+      issued.token,
+      issued.csrfToken,
+      issued.row.persistent ? issued.row.absolute_expires_at : undefined,
+    );
     return this.auth.info(issued);
   }
 }

@@ -11,6 +11,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const locations = (...items: ReturnType<typeof location>[]) => ok({ items });
+const codeChallenge = () =>
+  ok({
+    challengeId: '0192f0a0-0000-7000-8000-00000000c001',
+    expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    resendAt: new Date(Date.now() + 60_000).toISOString(),
+  });
+async function enterCode(email: string) {
+  fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+  fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: email } });
+  fireEvent.click(screen.getByRole('button', { name: 'Doorgaan met e-mail' }));
+  fireEvent.change(await screen.findByLabelText('Code van 6 cijfers'), { target: { value: '123456' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Inloggen met code' }));
+}
 
 describe('the auth guard (acceptance 1)', () => {
   it.each(['/', '/select-location', `/l/${LOC_A}/reservations`, `/l/${LOC_A}/account`, '/org/x', '/admin'])(
@@ -18,7 +31,7 @@ describe('the auth guard (acceptance 1)', () => {
     async (path) => {
       fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
       const { router } = renderApp(path);
-      expect(await screen.findByRole('heading', { level: 1, name: 'Inloggen' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Welkom bij Guestit Book' })).toBeInTheDocument();
       expect(router.state.location.pathname).toBe('/login');
     },
   );
@@ -27,18 +40,17 @@ describe('the auth guard (acceptance 1)', () => {
     let signedIn = false;
     fakeApi({
       'GET /me': () => (signedIn ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
-      'POST /auth/login': () => {
+      'POST /auth/email-code/request': codeChallenge,
+      'POST /auth/email-code/verify': () => {
         signedIn = true;
         return ok({ csrfToken: 'x', session: session() });
       },
       [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
     });
     const { router } = renderApp(`/l/${LOC_A}/account`);
-    await screen.findByRole('heading', { name: 'Inloggen' });
+    await screen.findByRole('heading', { name: 'Welkom bij Guestit Book' });
     expect(router.state.location.search).toContain(encodeURIComponent(`/l/${LOC_A}/account`));
-    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'manager@test.invalid' } });
-    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'correct horse battery' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await enterCode('manager@test.invalid');
     expect(await screen.findByRole('heading', { level: 1, name: 'Mijn account' })).toBeInTheDocument();
   });
 
@@ -58,31 +70,69 @@ describe('the auth guard (acceptance 1)', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
-  it('a wrong password shows the generic message and clears the password field', async () => {
+  it('a wrong code shows the generic message, clears the code and keeps the address', async () => {
     fakeApi({
       'GET /me': () => error(401, 'UNAUTHENTICATED'),
-      'POST /auth/login': () => error(401, 'INVALID_CREDENTIALS'),
+      'POST /auth/email-code/request': codeChallenge,
+      'POST /auth/email-code/verify': () => error(401, 'CODE_INVALID'),
     });
     renderApp('/login');
-    await screen.findByRole('heading', { name: 'Inloggen' });
-    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
-    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'wrong password!' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await enterCode('a@test.invalid');
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByLabelText('Wachtwoord')).toHaveValue('');
+    expect(screen.getByLabelText('Code van 6 cijfers')).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'E-mailadres wijzigen' }));
     expect(screen.getByLabelText('E-mailadres')).toHaveValue('a@test.invalid');
+  });
+
+  // Owner 2026-11-24 (DR-119): a small password link stays as a backup.
+  it('signs in with a password from the backup link, keeping the address; no code is requested', async () => {
+    let signedIn = false;
+    const api = fakeApi({
+      'GET /me': () => (signedIn ? ok(me({ locationId: LOC_A })) : error(401, 'UNAUTHENTICATED')),
+      'POST /auth/login': () => {
+        signedIn = true;
+        return ok({ csrfToken: 'x', session: session() });
+      },
+      [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
+    });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'manager@test.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Inloggen met wachtwoord' })).toBeInTheDocument();
+    expect(screen.getByLabelText('E-mailadres')).toHaveValue('manager@test.invalid');
+    expect(screen.getByRole('link', { name: 'Wachtwoord vergeten?' })).toHaveAttribute('href', '/forgot-password');
+    const submit = screen.getByRole('button', { name: 'Inloggen' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Wachtwoord', { exact: true }), { target: { value: 'geheim wachtwoord' } });
+    fireEvent.click(submit);
+    await screen.findByRole('heading', { name: 'Reserveringen' });
+    expect(api.calls.find((c) => c.key === 'POST /auth/login')?.body).toEqual({
+      email: 'manager@test.invalid',
+      password: 'geheim wachtwoord',
+    });
+    expect(api.count('POST /auth/email-code/request')).toBe(0);
+  });
+
+  it('from the password step, "sign in with a code" returns to the email step', async () => {
+    fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
+    renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met wachtwoord' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inloggen met een code' }));
+    expect(screen.getByRole('button', { name: 'Doorgaan met e-mail' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Wachtwoord', { exact: true })).not.toBeInTheDocument();
   });
 
   it('never follows an open redirect in ?next=', async () => {
     fakeApi({
       'GET /me': () => ok(me({ locationId: LOC_A })),
-      'POST /auth/login': () => ok({ csrfToken: 'x', session: session() }),
+      'POST /auth/email-code/request': codeChallenge,
+      'POST /auth/email-code/verify': () => ok({ csrfToken: 'x', session: session() }),
       [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
     });
     const { router } = renderApp('/login?next=//evil.example/x');
-    fireEvent.change(await screen.findByLabelText('E-mailadres'), { target: { value: 'a@test.invalid' } });
-    fireEvent.change(screen.getByLabelText('Wachtwoord'), { target: { value: 'a long password' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Inloggen' }));
+    await enterCode('a@test.invalid');
     await screen.findByRole('heading', { name: 'Reserveringen' });
     expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
   });
@@ -164,6 +214,7 @@ describe('language (acceptances 5 and 6)', () => {
   it('switching on the sign-in screen keeps what was typed', async () => {
     fakeApi({ 'GET /me': () => error(401, 'UNAUTHENTICATED') });
     renderApp('/login');
+    fireEvent.click(await screen.findByRole('button', { name: /^Inloggen/ }));
     const email = await screen.findByLabelText('E-mailadres');
     fireEvent.change(email, { target: { value: 'half-typed@exa' } });
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
