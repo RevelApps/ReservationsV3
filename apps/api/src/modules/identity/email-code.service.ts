@@ -84,14 +84,17 @@ export class EmailCodeService {
       const ipHash = sha256(meta.ip ?? '');
       const previous = await trx
         .selectFrom('email_code_challenge')
-        .select(['created_at', 'ip_hash'])
+        .select(['created_at', 'ip_hash', 'user_id'])
         .where('email_hash', '=', emailHash)
         .where('created_at', '>', recent)
         .orderBy('created_at', 'desc')
         .execute();
       // The resend limit is per address *and network*: a stranger elsewhere
       // cannot use up someone else's codes (review 2026-11-24, finding 1).
-      const fromHere = previous.filter((p) => p.ip_hash.equals(ipHash));
+      // Only codes actually sent count here: a request that sent nothing must
+      // not push the next code back (owner 2026-11-24, "the code never arrives").
+      // The per-address ceiling below still counts every request.
+      const fromHere = previous.filter((p) => p.user_id !== null && p.ip_hash.equals(ipHash));
       const eligible =
         user?.status === 'active' && user.email_verified_at && (!user.locked_until || user.locked_until <= now);
       // After too many wrong codes in a day no new code is sent (finding 2):

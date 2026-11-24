@@ -15,6 +15,7 @@ export function DemoCode({ email, since, onUse }: { email: string; since: Date; 
   const { t } = useTranslation();
   const [code, setCode] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [late, setLate] = useState(false);
 
   // A new request remounts this card (the caller keys it by the request time).
   useEffect(() => {
@@ -33,8 +34,10 @@ export function DemoCode({ email, since, onUse }: { email: string; since: Date; 
       }
     };
     void poll();
+    const slow = setTimeout(() => setLate(true), 15_000);
     return () => {
       stop = true;
+      clearTimeout(slow);
     };
   }, [email, since]);
 
@@ -69,7 +72,7 @@ export function DemoCode({ email, since, onUse }: { email: string; since: Date; 
           </button>
         </>
       ) : (
-        <p>{t('auth.demoInbox.waiting')}</p>
+        <p>{t(late ? 'auth.demoInbox.notSent' : 'auth.demoInbox.waiting')}</p>
       )}
       <small>{t('auth.demoInbox.note')}</small>
     </aside>

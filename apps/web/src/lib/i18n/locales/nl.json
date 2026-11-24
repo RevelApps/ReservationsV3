@@ -152,7 +152,8 @@
       "waiting": "Wachten op de e-mail…",
       "use": "Code invullen",
       "close": "Sluiten",
-      "note": "Alleen zichtbaar in de demo-omgeving, nooit in productie."
+      "note": "Alleen zichtbaar in de demo-omgeving, nooit in productie.",
+      "notSent": "Er is geen code verstuurd. Dat gebeurt als je binnen een minuut opnieuw een code vraagt, of als dit e-mailadres geen actief account heeft. Wacht even en vraag een nieuwe code."
     }
   },
   "shell": {

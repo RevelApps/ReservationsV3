@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Resend minute, 2026-11-24 (same branch):** a code request inside the resend minute no longer pushes the next code back (only sent codes count for the gap and the per-address-and-network limit); the demo card says when no code was sent. Security suite 243/243. The demo accounts on this laptop were renamed to test…@guestit.nl (local database only).
+
 **Guest colours and tablet top bar, 2026-11-24 (same branch):** the public booking pages use the staff palette and the widget's default accent is the staff charcoal `#242222` (register DR-121; migration `20261224090000_widget_accent_staff`, default only). On tablets the top bar and rail no longer scroll away after navigating (FEAT-011). Results: verify green, integration 46/47 files (the storage test needs Docker, NOT RUN), migration 22/22, e2e 103 passed / 26 skipped, browser checks 29/29.
 
 **Demo inbox, 2026-11-24 (same branch):** the owner asked to show the sign-in code in the app for demos. A marked *Demo-inbox* card on the code screen shows the emailed code, dev server only (register DR-120); a production build contains none of it.

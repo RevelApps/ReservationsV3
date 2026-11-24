@@ -77,6 +77,8 @@ existing email verification link and trial provisioning; its email proof opens
 a non-persistent 12-hour session. Existing credential records and
 invitation/password-recovery routes remain compatible.
 
+**Resend minute (owner 2026-11-24).** The one-minute resend gap and the three-per-15-minutes limit per address and network count only codes that were actually sent; a request inside the minute sends nothing and does not push the next code back. The ceiling of ten requests per address counts every request.
+
 **Demo inbox (DR-120, development only).** For local demos the dev server can
 show the code that was just emailed in a marked card on the code screen. It
 reads the local mail catcher's file through a Vite dev-server route that exists

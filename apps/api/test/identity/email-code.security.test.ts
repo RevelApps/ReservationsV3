@@ -214,6 +214,18 @@ describe('passwordless identity with real PostgreSQL and worker delivery', () =>
     expect(await sent(more.challengeId)).toBe(0);
   });
 
+  it('a request inside the resend minute sends nothing and does not push the next code back', async () => {
+    const user = await createStaff(app);
+    const first = await challenge(new Browser(app), user.email);
+    expect(await sent(first.challengeId)).toBe(1);
+    clock.advance(30_000);
+    const early = await challenge(new Browser(app), user.email);
+    expect(await sent(early.challengeId)).toBe(0);
+    clock.advance(31_000); // 61 s after the code that was sent, 31 s after the early request
+    const next = await challenge(new Browser(app), user.email);
+    expect(await sent(next.challengeId)).toBe(1);
+  });
+
   it('caps codes per address across all networks against mail flooding', async () => {
     const user = await createStaff(app);
     for (let i = 0; i < EMAIL_CODE_LIMITS.perAddress; i++) {

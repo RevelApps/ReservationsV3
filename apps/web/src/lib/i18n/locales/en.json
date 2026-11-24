@@ -152,7 +152,8 @@
       "waiting": "Waiting for the email…",
       "use": "Fill in code",
       "close": "Close",
-      "note": "Shown only in the demo environment, never in production."
+      "note": "Shown only in the demo environment, never in production.",
+      "notSent": "No code was sent. That happens when you ask again within a minute, or when this address has no active account. Wait a moment and ask for a new code."
     }
   },
   "shell": {
