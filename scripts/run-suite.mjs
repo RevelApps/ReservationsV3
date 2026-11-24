@@ -6,7 +6,7 @@
 // A suite with test files always runs. Only an empty suite whose activating
 // block has not started is reported as not applicable (scripts/suite-activation.mjs).
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { classify, isGreen, parseBlockStatuses, suiteRequirements } from './suite-activation.mjs';
@@ -82,6 +82,16 @@ function runSuite(suite) {
       env: { ...process.env, TEST_SUITE: suite },
     });
     if (result.status !== 0) return classify({ required, fileCount: files.length, ran: false });
+    // The presentation checks with synthetic API answers (apps/web/browser-checks) run with the e2e suite.
+    if (suite === 'e2e' && existsSync(join(ws, 'playwright.ui.config.ts'))) {
+      console.log(`\n▶ e2e presentation checks · ${relative(ROOT, ws)}`);
+      const ui = spawnSync('npx', ['--no-install', 'playwright', 'test', '-c', 'playwright.ui.config.ts'], {
+        cwd: ws,
+        stdio: 'inherit',
+        env: { ...process.env, TEST_SUITE: suite },
+      });
+      if (ui.status !== 0) return classify({ required, fileCount: files.length, ran: false });
+    }
   }
   return classify({ required, fileCount: targets.length, ran: true });
 }

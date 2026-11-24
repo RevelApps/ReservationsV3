@@ -8,6 +8,7 @@ import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, formatDayShort, isBusinessDate } from '../../lib/i18n';
 import { Icon } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
+import { stackTable } from '../../ui/stackTable';
 
 /**
  * HQ overview (block B22c; register DR-75 c): one business date for every
@@ -149,7 +150,7 @@ function LocationCard({ day, date }: { day: HqLocationDay; date: string }) {
       {day.items.length === 0 ? (
         <p className="empty-note">{t('hq.overview.empty')}</p>
       ) : (
-        <table className="tbl hqlist">
+        <table className="tbl hqlist stack" ref={stackTable}>
           <thead>
             <tr>
               <th>{t('res.list.time')}</th>

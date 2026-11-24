@@ -2,7 +2,7 @@
   "name": "@guestit/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Guestit Reservations web app \u2014 staff and public booking entry points (decision DR-30), Dutch and English.",
+  "description": "Guestit Reservations web app — staff and public booking entry points (decision DR-30), Dutch and English.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "@sentry/react": "11.11.0",
     "@tanstack/react-query": "5.105.0",
     "i18next": "26.5.11",
+    "libphonenumber-js": "1.13.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "17.1.9",

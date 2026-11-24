@@ -15,6 +15,7 @@ export const BOOKING_PILL: Record<BookingStatus, string> = {
 export function blockClass(r: Reservation): string {
   if (r.bookingStatus === 'cancelled') return 'gean';
   if (r.bookingStatus === 'no_show') return 'no';
+  if (r.visitStatus === 'done') return 'done';
   if (r.visitStatus === 'seated' || r.visitStatus === 'arrived') return 'arr';
   if (r.bookingStatus === 'request') return 'aanv';
   if (r.source === 'walkin') return 'walk';

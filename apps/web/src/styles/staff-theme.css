@@ -1,0 +1,398 @@
+/* Guestit Staff reference, applied only to the authenticated Reservations shell.
+   See docs/implementation/STAFF-THEME-2026-11-21.md for provenance and contrast.
+   Keep the shared root tokens: public booking and sign-in do not inherit this theme. */
+.cms-shell {
+  --navigation-bg: #1a1a1a;
+  --navigation-hover: #333333;
+  --navigation-selected: #2a2a2a;
+  --navigation-text: #f5f5f5;
+  --navigation-muted: #c4c4c4;
+  --navigation-border: #444444;
+  --brand-coral: #f0726a;
+  --workspace-bg: #f8f6f5;
+  --panel-bg: #ffffff;
+  --text-primary: #242222;
+  --text-secondary: #625d59;
+  --border-subtle: #dedad7;
+  --border-control: #898581;
+  --hover-bg: #f0edeb;
+  --selection-bg: #fff0ed;
+  --selection-marker: #b5453e;
+  --focus-ring: #2563eb;
+  --focus-on-dark: #93c5fd;
+  --action-bg: #242222;
+  --action-hover: #3b3836;
+  --action-text: #ffffff;
+  --disabled-bg: #e8e4e1;
+  --disabled-text: #655f5b;
+  --loading-bg: #e7edf6;
+  --loading-text: #245a85;
+  --status-positive-bg: #edf7f0;
+  --status-positive-text: #256747;
+  --status-info-bg: #edf4fb;
+  --status-info-text: #245a85;
+  --status-warning-bg: #fff4db;
+  --status-warning-text: #795215;
+  --status-danger-bg: #fceceb;
+  --status-danger-text: #9c2f2f;
+  --status-neutral-bg: #f0eeec;
+  --status-neutral-text: #625d59;
+
+  /* Bridge the existing shared components to the semantic theme. */
+  --surface-0: var(--workspace-bg);
+  --surface-1: var(--panel-bg);
+  --input-bg: var(--panel-bg);
+  --ink: var(--text-primary);
+  --ink-2: var(--text-secondary);
+  --ink-3: var(--text-secondary);
+  --hairline: var(--border-subtle);
+  --divider: var(--border-subtle);
+  --hover: var(--hover-bg);
+  --selected: var(--selection-bg);
+  --signal: var(--action-bg);
+  --signal-press: var(--action-hover);
+  --signal-ink: var(--text-primary);
+  --signal-soft: var(--hover-bg);
+  --signal-tint: var(--hover-bg);
+  --signal-tint-ink: var(--text-primary);
+  --color-brand-primary: var(--action-bg);
+  --color-brand-primary-hover: var(--action-hover);
+  --color-brand-primary-light: var(--border-control);
+  --color-brand-tint: var(--hover-bg);
+  --color-bg: var(--workspace-bg);
+  --color-surface: var(--panel-bg);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-disabled: var(--disabled-text);
+  --color-border: var(--border-subtle);
+  --color-success: var(--status-positive-text);
+  --color-info: var(--status-info-text);
+  --color-warning: var(--status-warning-text);
+  --color-error: var(--status-danger-text);
+  --positive: var(--status-positive-text);
+  --positive-soft: var(--status-positive-bg);
+  --caution: var(--status-warning-text);
+  --caution-ink: var(--status-warning-text);
+  --caution-soft: var(--status-warning-bg);
+  --critical: var(--status-danger-text);
+  --critical-ink: var(--status-danger-text);
+  --critical-soft: var(--status-danger-bg);
+  --info-soft: var(--status-info-bg);
+  --nav-bg: var(--navigation-bg);
+  --nav-2: var(--navigation-selected);
+  --nav-ink: var(--navigation-text);
+  --nav-ink-2: var(--navigation-muted);
+  --nav-line: var(--navigation-border);
+  --nav-hover: var(--navigation-hover);
+  background: var(--workspace-bg);
+  color: var(--text-primary);
+}
+
+.cms-shell .cms-topbar,
+.cms-shell .cms-rail {
+  background: var(--navigation-bg);
+  color: var(--navigation-text);
+  border-color: var(--navigation-border);
+}
+.cms-shell .cms-topbar .guestit-brand {
+  color: var(--navigation-text);
+  font-size: 22px;
+}
+.cms-shell .guestit-wordmark-dot {
+  color: var(--brand-coral);
+}
+.cms-shell .cms-location,
+.cms-shell .cms-avatar {
+  background: var(--navigation-selected);
+  color: var(--navigation-text);
+  border: 1px solid var(--navigation-border);
+}
+.cms-shell .cms-location:hover,
+.cms-shell .cms-avatar:hover {
+  background: var(--navigation-hover);
+}
+.cms-shell .cms-location-dot {
+  background: var(--navigation-muted);
+}
+.cms-shell .cms-module {
+  color: var(--navigation-muted);
+  position: relative;
+}
+.cms-shell .cms-module:hover {
+  background: var(--navigation-hover);
+  color: var(--navigation-text);
+}
+.cms-shell .cms-module[aria-current] {
+  background: var(--navigation-selected);
+  color: var(--navigation-text);
+}
+.cms-shell .cms-module[aria-current]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--brand-coral);
+}
+.cms-shell .cms-page:hover {
+  background: var(--hover-bg);
+}
+.cms-shell .cms-page[aria-current] {
+  background: var(--selection-bg);
+  color: var(--text-primary);
+  box-shadow: inset 3px 0 var(--selection-marker);
+}
+.cms-shell .cms-count {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+.cms-shell .cms-search input {
+  border-color: var(--border-control);
+}
+.cms-shell .cms-search-results {
+  color: var(--text-primary);
+}
+.cms-shell .cms-topbar .seg {
+  background: var(--navigation-bg);
+  border-color: var(--navigation-border);
+}
+.cms-shell .cms-topbar .seg button {
+  color: var(--navigation-muted);
+  border-color: var(--navigation-border);
+}
+.cms-shell .cms-topbar .seg button[aria-pressed='true'] {
+  color: var(--navigation-text);
+  background: var(--navigation-hover);
+}
+
+/* Keep hover, persistent selection and focus three different signals. */
+.cms-shell .tbl tbody tr:hover {
+  background: var(--hover-bg);
+}
+.cms-shell .tbl tbody tr.on {
+  background: var(--selection-bg);
+  box-shadow: inset 3px 0 var(--selection-marker);
+}
+.cms-shell .tbl tbody tr.on td:first-child {
+  /* Preserve a reservation-type stripe alongside the selection marker. */
+  box-shadow: inset 3px 0 var(--selection-marker);
+}
+.cms-shell .tbl tbody tr.on.typed td:first-child {
+  box-shadow:
+    inset 3px 0 var(--selection-marker),
+    inset 7px 0 var(--tc);
+}
+.cms-shell .pivot button.on {
+  color: var(--text-primary);
+  border-bottom-color: var(--selection-marker);
+}
+.cms-shell .pill.cau {
+  color: var(--status-warning-text);
+}
+.cms-shell .pill.sig,
+.cms-shell .pill.vio {
+  color: var(--text-primary);
+}
+.cms-shell :is(.chip.on, .mx-svc, .mx-zone b, .mx-ghost, .mob-tijd, .linkrow .tx .pill.sig) {
+  color: var(--text-primary);
+}
+.cms-shell .mx-blk.concept {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--hover-bg),
+    var(--hover-bg) 6px,
+    var(--border-subtle) 6px,
+    var(--border-subtle) 12px
+  );
+  color: var(--text-primary);
+}
+.cms-shell .vmsg.fout {
+  color: var(--status-danger-text);
+  border-color: var(--status-danger-text);
+}
+.cms-shell .vmsg.waar {
+  color: var(--status-warning-text);
+  border-color: var(--status-warning-text);
+}
+.cms-shell .pill[data-visit='arrived'],
+.cms-shell .pill[data-visit='seated'] {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+.cms-shell .pill[data-visit='done'] {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+}
+.cms-shell :is(.mx-blk, .mx-legend .lg).bev,
+.cms-shell :is(.mx-blk, .mx-legend .lg).walk {
+  background: var(--status-positive-bg);
+  color: var(--status-positive-text);
+  border-color: var(--status-positive-text);
+}
+.cms-shell :is(.mx-blk, .mx-legend .lg).arr {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+  border-color: var(--status-info-text);
+}
+.cms-shell :is(.mx-blk, .mx-legend .lg).aanv {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  border-color: var(--status-warning-text);
+}
+.cms-shell :is(.mx-blk, .mx-legend .lg).no {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-text);
+  border-color: var(--status-danger-text);
+}
+.cms-shell .mx-blk.gean {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  opacity: 1;
+}
+.cms-shell :is(.mx-blk, .mx-legend .lg).done {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-text);
+  border-color: var(--border-control);
+}
+.cms-shell .mx-blk.sel {
+  outline: 2px solid var(--selection-marker);
+  box-shadow: inset 3px 0 var(--selection-marker);
+}
+.cms-shell .ftile.bezet {
+  background: var(--status-info-bg);
+  border-color: var(--status-info-text);
+}
+.cms-shell .ft-dot.bezet {
+  background: var(--status-info-text);
+}
+.cms-shell .alert-info {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+}
+.cms-shell .state[role='alert'],
+.cms-shell .state[role='alert'] h2,
+.cms-shell .state[role='alert'] .state-icon {
+  color: var(--status-danger-text);
+  stroke: currentColor;
+}
+
+/* Existing forms and actions keep their sizes, labels and handlers. */
+.cms-shell :is(.field input, .field select, .field textarea, .selin, .datein, .searchin) {
+  border-color: var(--border-control);
+}
+.cms-shell .field-invalid input,
+.cms-shell [aria-invalid='true'] {
+  border-color: var(--status-danger-text);
+}
+.cms-shell .btn-primary {
+  background: var(--action-bg);
+  color: var(--action-text);
+}
+.cms-shell .btn-primary:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--action-hover);
+}
+.cms-shell :is(.btn, .btn-primary, .btn-secondary, .btn-danger):disabled:not([aria-busy='true']),
+.cms-shell :is(input, select, textarea):disabled {
+  opacity: 1;
+  color: var(--disabled-text);
+  background: var(--disabled-bg);
+  border-color: var(--border-subtle);
+}
+.cms-shell button[aria-busy='true'],
+.cms-shell .account-card .btn-primary[aria-disabled='true'] {
+  opacity: 1;
+  color: var(--loading-text);
+  background: var(--loading-bg);
+  cursor: wait;
+}
+.cms-shell button[aria-busy='true']::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.cms-shell :is(input, select, textarea):focus {
+  border-color: var(--focus-ring);
+  box-shadow: none;
+}
+.cms-shell :focus-visible,
+.cms-shell :is(input, select, textarea):focus-visible,
+.cms-shell .mx-blk:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cms-shell :is(.cms-module, .cms-page, .seg button, .iconseg button, .pivot button):focus-visible {
+  outline-offset: -3px;
+}
+.cms-shell .cms-rail :focus-visible,
+.cms-shell .cms-topbar :is(.cms-brand, .cms-location, .cms-avatar, .seg button):focus-visible {
+  outline-color: var(--focus-on-dark);
+}
+
+/* Account shares the same semantic palette; its approved layout is retained. */
+.cms-shell .account-page {
+  --account-accent: var(--action-bg);
+}
+.cms-shell .account-icon,
+.cms-shell .account-initials {
+  background: var(--hover-bg);
+}
+.cms-shell .account-profile {
+  background: var(--navigation-bg);
+}
+.cms-shell .account-profile p {
+  color: var(--navigation-muted);
+}
+.cms-shell .account-session-current {
+  background: var(--status-positive-bg);
+}
+.cms-shell .account-current {
+  background: var(--status-positive-bg);
+  color: var(--status-positive-text);
+}
+/* Provider-owned toasts sit outside the shell, but only receive this override while it exists. */
+#root:has(.cms-shell) > .toast-region .toast {
+  background: #242222;
+}
+
+@media (max-width: 1100px) and (min-width: 561px) {
+  .cms-shell .cms-topbar .guestit-brand {
+    font-size: 18px;
+  }
+  .cms-shell .cms-location {
+    max-width: 150px;
+  }
+  .cms-shell .cms-search {
+    min-width: 100px;
+    width: auto;
+    flex: 1;
+  }
+  .cms-shell .cms-utilities > .seg {
+    margin-right: 0;
+  }
+  .cms-shell .cms-utilities > .seg button {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 560px) {
+  .cms-shell .cms-topbar .guestit-brand {
+    font-size: 17px;
+  }
+  .cms-shell .cms-location {
+    max-width: calc(100vw - 235px);
+  }
+  .cms-shell .cms-location-dot {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cms-shell button[aria-busy='true']::before {
+    animation: none;
+  }
+}

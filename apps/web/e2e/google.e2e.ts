@@ -134,7 +134,7 @@ test('a guest books through the link on a phone: Google · link, and only then "
   await expect(status(page)).toHaveText('Verbonden');
   await expect(page.getByText(/Er zijn gasten via je Google-link geboekt — de eerste op/)).toBeVisible();
   await shot(page, '04-connected.desktop.nl');
-  await page.goto(`/l/${UTRECHT}/reservations?date=${amsterdam(73)}`);
+  await page.goto(`/l/${UTRECHT}/reservations?date=${amsterdam(73)}&view=list`);
   const line = page.getByRole('row').filter({ hasText: 'Gijs Google' });
   await expect(line).toContainText('Google · reserveringslink');
   await line.getByRole('button', { name: 'Gijs Google', exact: true }).click();

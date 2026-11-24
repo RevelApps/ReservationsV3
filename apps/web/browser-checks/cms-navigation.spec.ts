@@ -1,0 +1,276 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const ORG = '0192f0a0-0000-7000-8000-0000000000a1';
+const LOC = '0192f0a0-0000-7000-8000-0000000000b1';
+const BASE = `/l/${LOC}`;
+const NOW = '2026-11-21T09:00:00.000Z';
+
+async function syntheticApi(page: Page, signedIn = true, account = false) {
+  let locale = 'nl';
+  const unexpected: string[] = [];
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const location = {
+    id: LOC,
+    organisationId: ORG,
+    name: 'Guestit Demo',
+    slug: 'guestit-demo',
+    publicSlug: 'guestit-demo',
+    timezone: 'Europe/Amsterdam',
+    address: { line: null, postalCode: null, town: 'Utrecht', country: 'NL' },
+    phone: null,
+    email: null,
+    vatNumber: null,
+    cocNumber: null,
+    externallyOwned: false,
+    version: 1,
+    createdAt: NOW,
+    updatedAt: NOW,
+    archivedAt: null,
+  };
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/api/, '');
+    let body: unknown;
+    if (path === '/client-config') body = { errorMonitoring: { enabled: false } };
+    else if (path === '/auth/locale') {
+      locale = route.request().postDataJSON().locale;
+      await route.fulfill({ status: 204 });
+      return;
+    } else if (path === '/me') {
+      if (!signedIn) {
+        await route.fulfill({
+          status: 401,
+          json: { error: { type: 'auth', code: 'UNAUTHENTICATED', message: 'Sign in' } },
+        });
+        return;
+      }
+      body = {
+        user: {
+          id: '0192f0a0-0000-7000-8000-0000000000d1',
+          email: account ? 'mila.manager@guestit-demo.invalid' : 'demo@test.invalid',
+          name: account ? 'Mila Manager' : 'Demo Manager',
+          locale,
+        },
+        session: {
+          id: '0192f0a0-0000-7000-8000-0000000000c1',
+          authMethod: 'password',
+          activeOrganisationId: null,
+          activeLocationId: null,
+          trustedDeviceId: null,
+          stepUpUntil: null,
+          idleExpiresAt: '2099-01-01T00:00:00.000Z',
+          absoluteExpiresAt: '2099-01-02T00:00:00.000Z',
+        },
+        memberships: [
+          {
+            membershipId: '0192f0a0-0000-7000-8000-0000000000e1',
+            scope: 'location',
+            organisationId: ORG,
+            locationId: LOC,
+            role: { key: 'location_manager', name: 'Location manager' },
+            permissions: ['location.read', 'reservation.read', 'report.read'],
+          },
+        ],
+      };
+    } else if (path === `/orgs/${ORG}/locations`) body = { items: [location] };
+    else if (path === `/orgs/${ORG}/locations/${LOC}`) body = location;
+    else if (path.endsWith('/operational-day'))
+      body = {
+        locationId: LOC,
+        timeZone: 'Europe/Amsterdam',
+        businessDate: '2026-11-21',
+        weekday: 6,
+        today: '2026-11-21',
+        services: [],
+      };
+    else if (path.endsWith('/floor'))
+      body = {
+        locationId: LOC,
+        timeZone: 'Europe/Amsterdam',
+        date: '2026-11-21',
+        zones: [],
+        tables: [],
+        combinations: [],
+        blocks: [],
+      };
+    else if (path === '/auth/sessions' && account)
+      body = {
+        items: [
+          {
+            id: '0192f0a0-0000-7000-8000-0000000000c2',
+            current: false,
+            authMethod: 'password',
+            lastSeenAt: '2026-11-20T08:12:00Z',
+            userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CriOS/157.0 Mobile Safari/604.1',
+          },
+          {
+            id: '0192f0a0-0000-7000-8000-0000000000c1',
+            current: true,
+            authMethod: 'password',
+            lastSeenAt: NOW,
+            userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/157.0.0.0 Safari/537.36',
+          },
+          {
+            id: '0192f0a0-0000-7000-8000-0000000000c3',
+            current: false,
+            authMethod: 'pin',
+            lastSeenAt: '2026-11-18T16:03:00Z',
+            userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) Version/18.0 Mobile Safari/604.1',
+          },
+        ].map((session) => ({
+          ...session,
+          trustedDeviceId: null,
+          createdAt: '2026-11-17T08:00:00.000Z',
+          idleExpiresAt: '2099-01-01T00:00:00.000Z',
+          absoluteExpiresAt: '2099-01-02T00:00:00.000Z',
+          ip: null,
+        })),
+      };
+    else if (/\/(reservations|unassigned|waitlist|phases|offers|tags|reservation-types|sessions)$/.test(path))
+      body = { items: [] };
+    else {
+      unexpected.push(path);
+      await route.fulfill({ status: 404, json: { error: { type: 'not_found', code: 'NOT_FOUND', message: path } } });
+      return;
+    }
+    await route.fulfill({ json: body });
+  });
+  return () => {
+    expect(unexpected).toEqual([]);
+    expect(errors).toEqual([]);
+  };
+}
+
+async function noPageOverflow(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+}
+
+test('desktop: persistent modules, page memory, keyboard search and Escape focus', async ({ page }, info) => {
+  const check = await syntheticApi(page);
+  await page.goto(`${BASE}/floor`);
+  const pages = page.getByRole('navigation', { name: 'Paginamenu' });
+  await expect(pages.getByRole('link', { name: 'Tafeloverzicht' })).toHaveAttribute('aria-current', 'page');
+  await page.screenshot({ path: info.outputPath('navigation-desktop.png'), fullPage: true });
+  await pages.getByRole('link', { name: 'Tafeloverzicht' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Paginamenu' })).toBeFocused();
+  await page.getByRole('button', { name: 'Instellingen' }).click();
+  await expect(page).toHaveURL(new RegExp(`${BASE}/settings/gtags$`));
+  await expect(page.getByRole('link', { name: 'Rapportages' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('settings-desktop.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Reserveringen', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${BASE}/floor$`));
+  const search = page.getByRole('searchbox');
+  await search.fill('wachtlijst');
+  await search.press('ArrowDown');
+  await expect(page.getByRole('search').getByRole('link')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${BASE}/waitlist$`));
+  await expect(search).toHaveValue('');
+  await noPageOverflow(page);
+  check();
+});
+
+for (const width of [320, 390, 768]) {
+  test(`compact ${width}: menu selection, focus and no horizontal overflow`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const check = await syntheticApi(page);
+    await page.goto(`${BASE}/floor`);
+    const toggle = page.getByRole('button', { name: 'Paginamenu' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await noPageOverflow(page);
+    await page.screenshot({ path: info.outputPath(`navigation-${width}.png`), fullPage: true });
+    await toggle.click();
+    await expect(page.getByRole('link', { name: 'Wachtlijst', exact: true })).toBeInViewport();
+    await noPageOverflow(page);
+    await page.screenshot({ path: info.outputPath(`menu-${width}.png`), fullPage: true });
+    await page.getByRole('link', { name: 'Wachtlijst', exact: true }).click();
+    await expect(page.getByRole('main')).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await page.getByRole('button', { name: 'Instellingen' }).click();
+    await expect(page.getByRole('link', { name: 'Gastkenmerken', exact: true })).toBeVisible();
+    await noPageOverflow(page);
+    check();
+  });
+}
+
+for (const width of [1440, 390, 320]) {
+  test(`login ${width}: CMS photo, password controls and English`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const check = await syntheticApi(page, false);
+    await page.goto('/login');
+    await expect(page.getByLabel('Wachtwoord', { exact: true })).toBeVisible();
+    await expect(page).toHaveTitle('Inloggen · Guestit Book');
+    const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
+    await expect(brand).toHaveCount(1);
+    await expect(brand).toMatchAriaSnapshot('- img "Guestit Book"');
+    await expect(brand).toBeInViewport();
+    await page.evaluate(() => document.fonts.ready);
+    const typography = await brand.evaluate((el) => {
+      const word = el.querySelector('.guestit-wordmark')!;
+      const product = el.querySelector('.guestit-product')!;
+      const w = word.getBoundingClientRect();
+      const p = product.getBoundingClientRect();
+      return {
+        singleRow: p.left > w.right && p.top < w.bottom && p.bottom > w.top,
+        visible: el.getBoundingClientRect().right <= innerWidth,
+        wordWeight: Number(getComputedStyle(word).fontWeight),
+        productWeight: Number(getComputedStyle(product).fontWeight),
+        dot: getComputedStyle(el.querySelector('.guestit-wordmark-dot')!).color,
+      };
+    });
+    expect(typography.singleRow).toBe(true);
+    expect(typography.visible).toBe(true);
+    expect(typography.productWeight).toBeLessThan(typography.wordWeight);
+    expect(typography.dot).toBe('rgb(240, 114, 106)');
+    const photo = await page.locator('.auth-over').evaluate((el) => getComputedStyle(el).backgroundImage);
+    expect(photo).toContain('auth-photo');
+    const imageUrl = /url\("?([^")]+)"?\)/.exec(photo)?.[1];
+    expect(imageUrl).toBeTruthy();
+    expect((await page.request.get(imageUrl!)).ok()).toBe(true);
+    await noPageOverflow(page);
+    await page.screenshot({ path: info.outputPath(`login-${width}.png`), fullPage: true });
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    await expect(brand).toHaveCount(1);
+    await noPageOverflow(page);
+    check();
+  });
+}
+
+for (const width of [1600, 768, 390, 320]) {
+  test(`account ${width}: responsive dashboard, matching passwords and readable sessions`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width >= 1180 ? 1500 : 1000 });
+    const check = await syntheticApi(page, true, true);
+    await page.goto(`${BASE}/account`);
+    await expect(page.getByRole('heading', { name: 'Mijn account', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Jouw profiel', exact: true })).toContainText('Mila Manager');
+    await expect(
+      page.getByRole('region', { name: 'Actieve sessies', exact: true }).getByRole('listitem').first(),
+    ).toContainText('Deze sessie');
+    await noPageOverflow(page);
+    if (width >= 1180) {
+      const layout = await page.locator('.account-page').boundingBox();
+      expect(layout!.width).toBeGreaterThan(1100);
+    }
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ path: info.outputPath(`account-${width}.png`), fullPage: true });
+    await page.getByLabel('Nieuw wachtwoord', { exact: true }).fill('a unique password phrase');
+    await page.getByLabel('Herhaal nieuw wachtwoord', { exact: true }).fill('a different password phrase');
+    await expect(page.getByRole('button', { name: 'Wachtwoord wijzigen', exact: true })).toBeDisabled();
+    await expect(page.getByText('De wachtwoorden komen niet overeen.')).toBeVisible();
+    await page.getByLabel('Herhaal nieuw wachtwoord', { exact: true }).fill('a unique password phrase');
+    await expect(page.getByRole('button', { name: 'Wachtwoord wijzigen', exact: true })).toBeEnabled();
+    const sessions = page.getByRole('region', { name: 'Actieve sessies', exact: true });
+    await sessions.locator('summary').first().click();
+    await noPageOverflow(page);
+    await page
+      .getByRole('region', { name: 'Gegevens', exact: true })
+      .getByRole('button', { name: 'English', exact: true })
+      .click();
+    await expect(page.getByLabel('New password', { exact: true })).toHaveValue('a unique password phrase');
+    await expect(page).toHaveTitle('Guestit Demo · Guestit Book');
+    await noPageOverflow(page);
+    check();
+  });
+}

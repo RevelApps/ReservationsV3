@@ -11,6 +11,7 @@ import { publicRoutes } from './routes';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/public.css';
+import '../styles/responsive.css';
 
 // Public booking entry point (reserve.guestit.com, decision B17; register
 // DR-30; ADR 0012): /book/<slug> and /manage/<token>. It must never import

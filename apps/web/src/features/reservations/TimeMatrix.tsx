@@ -237,6 +237,7 @@ export function TimeMatrix(props: Props) {
       `${name} · ${t('res.guests', { count: r.partySize })}`,
       type?.name,
       `${r.time} (${r.durationMinutes} min) · ${seat?.label ?? t('res.noTable')}`,
+      `${t(`res.booking.${r.bookingStatus}`)} · ${t(`res.visit.${r.visitStatus}`)}`,
       r.occasion,
       r.note,
       r.tags.join(', ') || null,
@@ -255,6 +256,7 @@ export function TimeMatrix(props: Props) {
           width: Math.max(26, (dragging && drag?.mode === 'resize' ? (drag.minutes / SLOT_MINUTES) * COL : w) - 2),
         }}
         title={title}
+        aria-description={`${t(`res.booking.${r.bookingStatus}`)} · ${t(`res.visit.${r.visitStatus}`)}`}
         aria-label={`${name}, ${r.time}, ${t('res.guests', { count: r.partySize })}${type ? `, ${type.name}` : ''}${hasAdditionalInfo(infoFacts(r)) ? `, ${infoLabel(t, i18n.resolvedLanguage ?? 'nl', infoFacts(r))}` : ''}${r.hasExperience ? `, ${t(r.experienceIssued ? 'bx.mark.issued' : 'bx.mark.open')}` : ''}${r.assignment?.locked ? `, ${t('assignment.locked')}` : r.assignment?.state === 'provisional' ? `, ${t('assignment.provisional')}` : ''}`}
         onClick={() => {
           if (swallowClick.current) {
@@ -427,6 +429,9 @@ export function TimeMatrix(props: Props) {
         </span>
         <span>
           <i className="lg arr" /> {t('res.visit.seated')}
+        </span>
+        <span>
+          <i className="lg done" /> {t('res.visit.done')}
         </span>
         <span>
           <i className="lg aanv" /> {t('res.booking.request')}

@@ -6,6 +6,7 @@ import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
 import { formatDateTime } from '../../lib/i18n';
 import { useScope } from '../reservations/queries';
+import { stackTable } from '../../ui/stackTable';
 
 /**
  * The notification log (block B22b; DR-74 f): newest first, 50 per page, the
@@ -60,7 +61,7 @@ export function NotificationList({ reservationId }: { reservationId?: string }) 
   const at = (instant: string) => formatDateTime(instant, locale, location.timezone);
   return (
     <>
-      <table className="tbl msglog">
+      <table className="tbl msglog stack" ref={stackTable}>
         <thead>
           <tr>
             <th>{t('notify.col.time')}</th>

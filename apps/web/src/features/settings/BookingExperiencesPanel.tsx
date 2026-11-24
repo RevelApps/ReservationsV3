@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, Switch, TextInput, WEEKDAYS } from './controls';
@@ -184,20 +185,23 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
             </table>
           )}
         </div>
-        <div className="edwrap">
-          {selected === null ? (
+        {selected === null ? (
+          <div className="introwrap">
             <Intro />
-          ) : (
-            <Editor
-              key={selected}
-              experience={current}
-              readOnly={readOnly}
-              onDone={setSelected}
-              onClose={() => setSelected(null)}
-            />
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
+      {selected !== null ? (
+        <SlideOver label={t('settings.bx.title')} onClose={() => setSelected(null)}>
+          <Editor
+            key={selected}
+            experience={current}
+            readOnly={readOnly}
+            onDone={() => setSelected(null)}
+            onClose={() => setSelected(null)}
+          />
+        </SlideOver>
+      ) : null}
     </>
   );
 }

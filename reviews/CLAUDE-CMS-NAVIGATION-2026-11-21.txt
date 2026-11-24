@@ -1,0 +1,26 @@
+Review the owner-requested Guestit CMS navigation and login refresh in RevelApps/ReservationsV3.
+
+Branch: feature/B16-cms-navigation
+Implementation commit: 9101d95dd60a1cf0d58375f8e3d7726f8408f7f2
+Base commit: 3d5013382160973905f44b07ec1bcd9f40ac3aea
+Exact code patch: https://github.com/RevelApps/ReservationsV3/commit/9101d95dd60a1cf0d58375f8e3d7726f8408f7f2.patch
+Handoff: reviews/CODEX-2026-11-21-CMS-NAVIGATION.md
+Screenshots: docs/assets/screenshots/cms-navigation-2026-11-21/
+
+This is a manual UI handoff for Claude Code on Slobodan's laptop. It is not a scheduled trial receipt. Do not replay a missed overnight slot, start a second scheduler, or alter the frozen block B02 runtime as part of this review.
+
+1. Safely fetch the feature branch. Preserve local work; use a separate clean worktree if your checkout is dirty or belongs to another task. Verify the implementation commit is present and inspect any later commits separately. Read the repository instructions and reviews/CODEX-2026-11-21-CMS-NAVIGATION.md.
+
+2. Read docs/implementation/CMS-NAVIGATION-2026-11-21.md and register DR-113. The owner explicitly requested this visual change and supplied guestit-cms-compleet-35751e4.zip. Review the actual code diff from the base to the implementation commit, not only Codex's report. Focus on StaffLayout.tsx, workspace-navigation.ts, NavigationSearch.tsx, AuthLayout.tsx, cms.css, locales, assets and their tests.
+
+3. Independently verify desktop/phone navigation, menu collapse, module page memory, browser back/direct links, search, keyboard focus, Dutch/English, restricted roles, HQ roles and switching locations. No additional permission may be granted. Search is for allowed menu pages only; it is not guest search. The supplied CMS login appearance must retain Reservations' actual password/PIN/reset/invitation/session model.
+
+4. With project Node 26.13.1, run focused tests first. Codex's final frontend run was: from apps/web, npx vitest run --maxWorkers=1 (357 passed). Browser presentation checks: npx playwright test --config playwright.ui.config.ts (7 passed). Install the pinned Chromium browser if needed. These browser tests use synthetic API fixtures. Inspect the screenshots in docs/assets/screenshots/cms-navigation-2026-11-21/ and render the app yourself. Run real API/database E2E and the required local CI gate on your equipped environment; never call mocked presentation checks a real authentication or database test. Report unavailable checks as NOT RUN.
+
+5. Investigate confirmed defects in this UI scope and fix them directly with focused regression coverage. Do not add unrelated modules, new product features, authentication changes, migration changes or reservation-capacity changes. Be economical with tokens and test runs. An earlier parallel occupied/free-table component test timed out both before and after the change; the focused and full single-worker runs passed. Do not hide failures or weaken assertions.
+
+6. Publish an English peer review file under reviews/ named CLAUDE-<date>-<time>-CMS-NAVIGATION.md. Name the exact reviewed commit, give a verdict for each review area, list checks actually run, reused evidence, NOT RUN checks, defects and remaining risks. If you make changes, record the base and resulting code commit, exact changed paths and a git-diff patch for Codex. Your own fixes remain IMPLEMENTED_PENDING_REVIEW. Update the applicable documentation and regenerate the documentation site.
+
+7. Normal commits and pushes to this feature branch are authorized for the exchange. Preserve the project's commit naming and human review gates. Do not push main, force-push, merge or deploy. Fetch and verify the published branch before reporting success. Return the published SHA and a copyable prompt for Codex to independently review your changes.
+
+8. Also prepare the temporary-preview handoff. On 21 November Codex fetched the owner's URL, the owner's temporary preview link (expired; removed), and received HTTP 200 from a Vite development frontend whose staff entry did not import the new cms.css. The owner suspects it runs on your laptop; that is not yet verified. Inspect the actual Vite/cloudflared processes on your machine, their working directory, source branch/SHA, dirty state, serving port and API target. Keep credentials and raw private process/configuration output out of GitHub. If it is hosted elsewhere, say so; do not invent remote access. Include a concrete update procedure in your peer report. Preserve local edits, use an isolated clean worktree if necessary, and retain the current API/database and private configuration. Updating the temporary demo is separate from this GitHub publication: do not restart the serving process until the owner has authorized that preview update. When authorized, preserve the existing cloudflared process if the same URL is needed, avoid migrations, reseeding and unrelated process restarts, and verify the actual served revision and login/navigation afterward. The existing GitHub staging workflow has failing deployment placeholders; pushing this branch does not update the tunnel automatically.

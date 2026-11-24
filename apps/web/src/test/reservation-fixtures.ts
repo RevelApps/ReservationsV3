@@ -1,5 +1,5 @@
 import type { Floor, OperationalDay, Reservation, WaitlistEntry } from '@guestit/contracts';
-import { LOC_A } from './harness';
+import { LOC_A } from './ids';
 
 /**
  * A restaurant for the B17 screen tests, like the api's capacity fixture:

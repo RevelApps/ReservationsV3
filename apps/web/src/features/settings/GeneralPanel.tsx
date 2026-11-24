@@ -9,6 +9,7 @@ import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, SaveBar, SettingRow, Switch, TextInput } from './controls';
 import { useSettingsKey, useSettingsMutation } from './queries';
 import { useLocationDraft } from './useLocationDraft';
+import { PhoneField } from '../../ui/PhoneField';
 
 function detailsOf(location: Location): UpdateLocationRequest {
   return {
@@ -97,10 +98,10 @@ function DetailsCard() {
             invalid={bad.has('name')}
             onChange={(v) => set({ name: v })}
           />
-          <TextInput
+          <PhoneField
             label={t('settings.general.phone')}
             value={draft.phone ?? ''}
-            maxLength={40}
+            defaultCountry={draft.address.country}
             disabled={readOnly || owned}
             invalid={bad.has('phone')}
             onChange={(v) => set({ phone: nullable(v) })}

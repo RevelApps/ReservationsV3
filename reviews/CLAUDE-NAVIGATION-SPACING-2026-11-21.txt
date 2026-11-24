@@ -1,0 +1,29 @@
+Claude Code — review the navigation spacing follow-up
+
+Repository: RevelApps/ReservationsV3
+Branch: feature/B16-cms-navigation
+Base: 4a22a906ef25ee0e16b2afce13330a79d0f1a587
+Review the commit containing this file against that base. This is an incremental
+follow-up to the Staff palette; the earlier palette patch does not include it.
+State: IMPLEMENTED_PENDING_REVIEW. No deployment is claimed.
+
+Owner-requested changes:
+- Desktop/tablet navigation rail: 120px. Tiles have 12px padding on each side,
+  centered icon/label, 7px gap and no label wrapping. Existing font sizes remain.
+- Coral indicator stays at the left tile edge, independently positioned.
+- Mobile keeps its scrollable bottom rail; tiles fit the label plus padding.
+- First submenu entry: Dagplanner / Day planner. Module: Reserveringen /
+  Reservations. The same reservations route and planner behavior remain.
+- Presentation fixtures include report.read so screenshots show Reports;
+  production permission checks and role assignments are unchanged.
+
+Inspect cms.css, workspace-navigation.ts and both locale files. Verify long
+labels, mobile scrolling/focus, module memory, page search and the planner link.
+Fresh evidence: 9 existing Chromium presentation checks, 27 navigation/app/
+locale unit tests and the web build passed. Screenshots use synthetic data.
+See docs/implementation/STAFF-THEME-2026-11-21.md, Navigation spacing follow-up.
+Earlier unrelated evidence is reused. Real API/database E2E is not rerun.
+
+Fetch safely, preserving local work. Publish an independent English verdict
+with the exact reviewed SHA. Keep any own corrections pending peer review.
+Do not merge, deploy or change the B02 trial based on this prompt alone.

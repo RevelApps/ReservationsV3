@@ -1,15 +1,12 @@
 import type { Locale } from '@guestit/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { periodRange } from '../features/assignments/model';
 import { useWorkList } from '../features/assignments/queries';
-import { useCanChangeHq, useFirstSection } from '../features/settings/queries';
-import { HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
 import { GettingStarted } from '../features/signup/GettingStarted';
 import { TrialBanner } from '../features/signup/TrialBanner';
-import { useCan, useHqCan } from '../lib/session/permissions';
 import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
 import { ME_KEY } from '../lib/session/session';
@@ -17,7 +14,10 @@ import { Icon } from '../ui/Icon';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
 import { Menu } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
+import { Wordmark } from '../ui/Wordmark';
 import { useCurrent } from './LocationContext';
+import { NavigationSearch } from './NavigationSearch';
+import { currentNavigation, groupItems, type NavigationGroup, useWorkspaceNavigation } from './workspace-navigation';
 
 /** Saves a language change for the signed-in user (PUT /auth/locale, register DR-50). */
 export function useSaveLocale() {
@@ -31,37 +31,62 @@ export function useSaveLocale() {
   });
 }
 
-/**
- * The workspace shell (A-00): dark side navigation, top bar with the
- * location switch, language and user menu, and the main area. Collapsing the
- * navigation is remembered for the visit only.
- */
+// Below 1280 px the page menu is an overlay (styles/responsive.css): it starts closed and closes after a choice.
+const compactNavigation = () => window.matchMedia?.('(max-width: 1279px)').matches ?? false;
+
+/** CMS navigation: a persistent module rail, its page menu, and a full-width top bar (B16). */
 export function StaffLayout() {
   const { t } = useTranslation();
   const { me, location, locations } = useCurrent();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const saveLocale = useSaveLocale();
-  const [collapsed, setCollapsed] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(() => !compactNavigation());
   const base = `/l/${location.id}`;
-  const can = useCan();
-  const hqCan = useHqCan();
-  const hq = useCanChangeHq();
-  const firstSection = useFirstSection();
-  // In settings the navigation shows the settings menu (the prototype's second level, block B22a).
   const pathname = useLocation().pathname;
-  const inSettings = pathname.startsWith(`${base}/settings`);
-  // The location home shows the getting-started checklist during a trial (block B28a).
   const atHome = pathname === `${base}/reservations`;
-  // Today's bookings without a table (the prototype's badge on "Nog toe te wijzen").
   const today = businessDate(new Date(), location.timezone);
   const workList = useWorkList(periodRange('today', today));
-  const toAssign = workList.data?.items.length ?? 0;
+  const groups = useWorkspaceNavigation(workList.data?.items.length ?? 0);
+  const current = currentNavigation(groups, pathname);
+  const group = current?.group ?? groups[0]!;
+  // A section with one page has no page menu: its rail entry opens that page (My account, Reports).
+  const single = (g: NavigationGroup) => groupItems(g).length === 1;
+  const showPanel = panelOpen && !single(group);
+  const lastPages = useRef(new Map<string, string>());
+  const panelButton = useRef<HTMLButtonElement>(null);
+  const focusContent = useRef(false);
+  const focusPanelButton = useRef(false);
+  const main = useRef<HTMLElement>(null);
 
   useEffect(() => {
     document.title = `${location.name} · ${t('app.documentTitle')}`;
   }, [location.name, t]);
+  useEffect(() => {
+    if (current) lastPages.current.set(`${base}/${current.group.id}`, current.item.to);
+  }, [base, current]);
+  useEffect(() => {
+    if (focusPanelButton.current && !panelOpen) {
+      panelButton.current?.focus();
+      focusPanelButton.current = false;
+    }
+    if (focusContent.current) {
+      main.current?.focus();
+      focusContent.current = false;
+    }
+  }, [pathname, panelOpen]);
 
+  const pageChosen = () => {
+    if (compactNavigation()) {
+      main.current?.focus();
+      focusContent.current = true;
+      setPanelOpen(false);
+    }
+  };
+  const closePanel = () => {
+    focusPanelButton.current = true;
+    setPanelOpen(false);
+  };
   const signOut = async () => {
     try {
       await api.logout();
@@ -70,7 +95,6 @@ export function StaffLayout() {
       await navigate('/login?reason=signed-out', { replace: true });
     }
   };
-
   const initials = me.user.name
     .split(/\s+/)
     .filter(Boolean)
@@ -79,187 +103,24 @@ export function StaffLayout() {
     .join('');
 
   return (
-    <div className="shell">
+    <div className="shell cms-shell">
       <a className="skip-link" href="#main">
         {t('app.skipToContent')}
       </a>
-      <nav className={`gnav${collapsed ? ' collapsed' : ''}`} aria-label={t('shell.nav.label')}>
-        <div className="gnav-brand">
-          <span className="gnav-logo" aria-hidden="true">
-            G
-          </span>
-          <span className="gnav-wm">
-            <b>Guestit</b>
-            <small>{t('day.title')}</small>
-          </span>
-        </div>
-        <div className="gnav-scroll">
-          {inSettings ? (
-            <>
-              <NavLink className="gnav-back" to={`${base}/reservations`}>
-                <Icon name="left" />
-                <span className="lbl">{t('settings.back')}</span>
-              </NavLink>
-              {SETTINGS_GROUPS.map(({ group, sections }) => {
-                const visible = sections.filter((s) => can(s.read));
-                if (visible.length === 0) return null;
-                return (
-                  <div key={group} role="group" aria-label={t(`settings.groups.${group}`)}>
-                    <div className="gnav-grp" aria-hidden="true">
-                      {collapsed ? '···' : t(`settings.groups.${group}`)}
-                    </div>
-                    <ul>
-                      {visible.map((s) => (
-                        <li key={s.key}>
-                          <NavLink className="gnav-item" to={`${base}/settings/${s.key}`}>
-                            <Icon name={s.icon} />
-                            <span className="lbl">{t(`settings.nav.${s.key}`)}</span>
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-              {hq ? (
-                <div role="group" aria-label={t('settings.groups.organisation')}>
-                  <div className="gnav-grp" aria-hidden="true">
-                    {collapsed ? '···' : t('settings.groups.organisation')}
-                  </div>
-                  <ul>
-                    <li>
-                      <NavLink className="gnav-item" to={`${base}/settings/${HQ_SECTION.key}`}>
-                        <Icon name={HQ_SECTION.icon} />
-                        <span className="lbl">{t('settings.nav.hq')}</span>
-                      </NavLink>
-                    </li>
-                  </ul>
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <ul>
-              <li>
-                <NavLink className="gnav-item" to={`${base}/reservations`}>
-                  <Icon name="calendar" />
-                  <span className="lbl">{t('shell.nav.reservations')}</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className="gnav-item" to={`${base}/assign`}>
-                  <Icon name="seat" />
-                  <span className="lbl">{t('shell.nav.assign')}</span>
-                  {toAssign ? (
-                    <span className="cnt" aria-label={t('shell.nav.assignCount', { count: toAssign })}>
-                      {toAssign}
-                    </span>
-                  ) : null}
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className="gnav-item" to={`${base}/floor`}>
-                  <Icon name="grid" />
-                  <span className="lbl">{t('shell.nav.floor')}</span>
-                </NavLink>
-              </li>
-              <li>
-                <NavLink className="gnav-item" to={`${base}/waitlist`}>
-                  <Icon name="waitlist" />
-                  <span className="lbl">{t('shell.nav.waitlist')}</span>
-                </NavLink>
-              </li>
-              {can('report.read') ? (
-                <li>
-                  <NavLink className="gnav-item" to={`${base}/reports`}>
-                    <Icon name="chart" />
-                    <span className="lbl">{t('shell.nav.reports')}</span>
-                  </NavLink>
-                </li>
-              ) : null}
-              <li>
-                <NavLink className="gnav-item" to={`${base}/account`}>
-                  <Icon name="user" />
-                  <span className="lbl">{t('shell.nav.account')}</span>
-                </NavLink>
-              </li>
-            </ul>
-          )}
-          {!inSettings && (hqCan('reservation.read') || hqCan('location.read') || hqCan('report.read')) ? (
-            <div role="group" aria-label={t('shell.nav.hq')}>
-              <div className="gnav-grp" aria-hidden="true">
-                {collapsed ? '···' : t('shell.nav.hq')}
-              </div>
-              <ul>
-                {hqCan('reservation.read') ? (
-                  <li>
-                    <NavLink className="gnav-item" end to={`${base}/hq`}>
-                      <Icon name="matrix" />
-                      <span className="lbl">{t('shell.nav.hqOverview')}</span>
-                    </NavLink>
-                  </li>
-                ) : null}
-                {hqCan('location.read') ? (
-                  <li>
-                    <NavLink className="gnav-item" to={`${base}/hq/locations`}>
-                      <Icon name="location" />
-                      <span className="lbl">{t('shell.nav.hqLocations')}</span>
-                    </NavLink>
-                  </li>
-                ) : null}
-                {hqCan('report.read') ? (
-                  <li>
-                    <NavLink className="gnav-item" to={`${base}/hq/reports`}>
-                      <Icon name="chart" />
-                      <span className="lbl">{t('shell.nav.hqReports')}</span>
-                    </NavLink>
-                  </li>
-                ) : null}
-                {hqCan('settings.modify') ? (
-                  <li>
-                    <NavLink className="gnav-item" to={`${base}/hq/siblings`}>
-                      <Icon name="users" />
-                      <span className="lbl">{t('shell.nav.hqSiblings')}</span>
-                    </NavLink>
-                  </li>
-                ) : null}
-              </ul>
-            </div>
-          ) : null}
-        </div>
-        <div className="gnav-foot">
-          {firstSection ? (
-            <Link
-              className="gnav-item"
-              to={`${base}/settings/${firstSection}`}
-              aria-current={inSettings ? 'page' : undefined}
-            >
-              <Icon name="gear" />
-              <span className="lbl">{t('settings.title')}</span>
-            </Link>
-          ) : null}
-          <button
-            type="button"
-            className="gnav-item"
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((c) => !c)}
-          >
-            <Icon name={collapsed ? 'right' : 'left'} />
-            <span className="lbl">{collapsed ? t('shell.nav.expand') : t('shell.nav.collapse')}</span>
-            {collapsed ? <span className="sr-only">{t('shell.nav.expand')}</span> : null}
-          </button>
-        </div>
-      </nav>
-      <div className="workspace">
-        <header className="topbar">
+      <header className="topbar cms-topbar">
+        <Link className="cms-brand" to={`${base}/reservations`} aria-label={t('app.productName')} onClick={pageChosen}>
+          <Wordmark product="book" />
+        </Link>
+        <NavigationSearch key={location.id} groups={groups} onNavigate={pageChosen} />
+        <div className="cms-utilities">
           <Menu
             label={t('shell.location.switch')}
-            align="left"
-            triggerClassName="locswitch"
+            triggerClassName="cms-location"
             trigger={
               <>
-                <Icon name="location" className="chev" />
+                <span className="cms-location-dot" aria-hidden="true" />
                 <span className="nm">{location.name}</span>
-                <Icon name="chev" className="chev" />
+                <Icon name="chev" />
               </>
             }
           >
@@ -269,39 +130,155 @@ export function StaffLayout() {
                 type="button"
                 role="menuitemradio"
                 aria-checked={l.id === location.id}
-                onClick={() => void navigate(`/l/${l.id}/reservations`)}
+                onClick={() => {
+                  pageChosen();
+                  void navigate(`/l/${l.id}/reservations`);
+                }}
               >
                 {l.name}
               </button>
             ))}
           </Menu>
-          <span className="spacer" />
-          <LanguageSwitch onChange={(locale) => saveLocale.mutate(locale)} />
-          <Menu label={t('shell.user.menu')} triggerClassName="av" trigger={<span aria-hidden="true">{initials}</span>}>
-            <>
-              <div className="menu-label" role="presentation">
-                <b>{me.user.name}</b>
-                <br />
-                {me.session.authMethod === 'pin' ? t('shell.user.pinSession') : me.user.email}
-              </div>
-              <button type="button" role="menuitem" onClick={() => void navigate(`${base}/account`)}>
-                {t('shell.user.account')}
-              </button>
-              <button type="button" role="menuitem" onClick={() => void navigate('/pin')}>
-                {t('shell.user.switchUser')}
-              </button>
-              <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
-                {t('shell.user.signOut')}
-              </button>
-            </>
+          <Menu
+            label={t('shell.user.menu')}
+            triggerClassName="cms-avatar"
+            trigger={<span aria-hidden="true">{initials}</span>}
+          >
+            <div className="menu-label" role="presentation">
+              <b>{me.user.name}</b>
+              <br />
+              {me.session.authMethod === 'pin' ? t('shell.user.pinSession') : me.user.email}
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                pageChosen();
+                void navigate(`${base}/account`);
+              }}
+            >
+              {t('shell.user.account')}
+            </button>
+            <button type="button" role="menuitem" onClick={() => void navigate('/pin')}>
+              {t('shell.user.switchUser')}
+            </button>
+            <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
+              {t('shell.user.signOut')}
+            </button>
           </Menu>
-        </header>
-        <div className="work">
-          <main className="work-main" id="main" tabIndex={-1}>
-            <TrialBanner />
-            {atHome ? <GettingStarted /> : null}
-            <Outlet />
-          </main>
+          <LanguageSwitch onChange={(locale) => saveLocale.mutate(locale)} />
+        </div>
+      </header>
+      <div className="cms-body">
+        <nav className="cms-rail" aria-label={t('shell.nav.label')}>
+          {groups.map((g) => {
+            const active = group.id === g.id;
+            if (single(g))
+              return (
+                <NavLink key={g.id} className="cms-module" to={groupItems(g)[0]!.to} onClick={pageChosen}>
+                  <Icon name={g.icon} />
+                  <span>{g.label}</span>
+                </NavLink>
+              );
+            return (
+              <button
+                key={g.id}
+                type="button"
+                className="cms-module"
+                aria-current={active ? 'true' : undefined}
+                aria-expanded={active && showPanel}
+                aria-controls={active && showPanel ? 'workspace-pages' : undefined}
+                onClick={() => {
+                  if (active) setPanelOpen((open) => !open);
+                  else {
+                    setPanelOpen(true);
+                    const remembered = lastPages.current.get(`${base}/${g.id}`);
+                    const items = groupItems(g);
+                    void navigate(items.find((i) => i.to === remembered)?.to ?? items[0]!.to);
+                  }
+                }}
+              >
+                <Icon name={g.icon} />
+                <span>{g.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+        {showPanel ? (
+          <nav
+            className="cms-panel"
+            id="workspace-pages"
+            aria-label={t('shell.nav.pages')}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                closePanel();
+              }
+            }}
+          >
+            <div className="cms-panel-heading">
+              <span>{group.label}</span>
+              <button
+                className="cms-panel-close"
+                type="button"
+                aria-label={t('shell.nav.collapse')}
+                onClick={closePanel}
+              >
+                <Icon name="x" />
+              </button>
+            </div>
+            {group.id === 'settings' ? (
+              <Link className="cms-back" to={`${base}/reservations`} onClick={pageChosen}>
+                {t('settings.back')}
+              </Link>
+            ) : null}
+            {group.sections.map((section, index) => (
+              <div key={section.label ?? index} role="group" aria-label={section.label}>
+                {section.label ? <p className="cms-group-title">{section.label}</p> : null}
+                <ul>
+                  {section.items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink to={item.to} end className="cms-page" onClick={pageChosen}>
+                        <span>{item.label}</span>
+                        {item.count ? (
+                          <span className="cms-count" aria-label={item.countLabel}>
+                            {item.count}
+                          </span>
+                        ) : null}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        ) : null}
+        <div className="workspace">
+          <div className="cms-page-context">
+            <button
+              ref={panelButton}
+              type="button"
+              className="cms-panel-toggle"
+              aria-expanded={showPanel}
+              aria-controls={showPanel ? 'workspace-pages' : undefined}
+              disabled={single(group)}
+              onClick={() => setPanelOpen((open) => !open)}
+            >
+              <Icon name="menu" />
+              <span>{t('shell.nav.pages')}</span>
+            </button>
+            <span>
+              {group.label}
+              {current && current.item.label !== group.label ? ` / ${current.item.label}` : ''}
+            </span>
+          </div>
+          <div className="work">
+            <main ref={main} className="work-main" id="main" tabIndex={-1}>
+              <TrialBanner />
+              {atHome ? <GettingStarted /> : null}
+              <Outlet />
+            </main>
+          </div>
         </div>
       </div>
     </div>

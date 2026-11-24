@@ -162,7 +162,7 @@ test('Floor Staff see the gift and record the reward; a move asks to keep or dro
   const floor = await browser.newPage();
   await signIn(floor, env.people.floorStaff);
   await expect(floor).toHaveURL(/\/l\/[^/]+\/reservations/);
-  await floor.goto(`/l/${UTRECHT}/reservations?date=${amsterdam(70)}`);
+  await floor.goto(`/l/${UTRECHT}/reservations?date=${amsterdam(70)}&view=list`);
   const row = floor.getByRole('row').filter({ hasText: 'Vera Vroeg' });
   await expect(row.getByRole('img', { name: 'Booking Experience, beloning nog te verstrekken' })).toBeVisible();
   await row.getByRole('button', { name: 'Vera Vroeg', exact: true }).click();
@@ -178,7 +178,7 @@ test('Floor Staff see the gift and record the reward; a move asks to keep or dro
   const manager = await browser.newPage();
   await signIn(manager, env.people.manager);
   await expect(manager).toHaveURL(/\/l\/[^/]+\/reservations/);
-  await manager.goto(`/l/${UTRECHT}/reservations?date=${amsterdam(70)}`);
+  await manager.goto(`/l/${UTRECHT}/reservations?date=${amsterdam(70)}&view=list`);
   await manager
     .getByRole('row')
     .filter({ hasText: 'Vera Vroeg' })

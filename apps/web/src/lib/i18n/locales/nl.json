@@ -1,7 +1,8 @@
 {
   "app": {
-    "documentTitle": "Guestit Reserveringen",
-    "productName": "Guestit Reserveringen",
+    "brand": "Guestit",
+    "documentTitle": "Guestit Book",
+    "productName": "Guestit Book",
     "skipToContent": "Naar de inhoud"
   },
   "language": {
@@ -84,7 +85,7 @@
     },
     "invitation": {
       "title": "Uitnodiging accepteren",
-      "intro": "Je bent uitgenodigd voor Guestit Reserveringen.",
+      "intro": "Je bent uitgenodigd voor Guestit Book.",
       "newAccount": "Nieuw bij Guestit? Kies een wachtwoord.",
       "existingAccount": "Heb je al een account? Vul je huidige wachtwoord in.",
       "name": "Je naam (optioneel)",
@@ -109,16 +110,25 @@
       "submit": "Bevestigen"
     },
     "panel": {
-      "kicker": "Guestit Reserveringen",
       "title": "Elke gast een goede plek",
       "body": "Reserveringen, tafels en gasten van al je zaken op één plek.",
       "foot": "Guestit · gehost in de EU"
     }
   },
   "shell": {
+    "search": {
+      "label": "Zoek een pagina",
+      "placeholder": "Zoek in het menu…",
+      "results_one": "{{count}} pagina gevonden",
+      "results_other": "{{count}} pagina’s gevonden"
+    },
     "nav": {
+      "pages": "Paginamenu",
+      "management": "Instellingen",
+      "reportsModule": "Rapportages",
       "label": "Hoofdmenu",
       "reservations": "Reserveringen",
+      "dayPlanner": "Dagplanner",
       "account": "Mijn account",
       "collapse": "Menu inklappen",
       "expand": "Menu uitklappen",
@@ -172,6 +182,51 @@
   },
   "account": {
     "title": "Mijn account",
+    "intro": "Beheer je accountgegevens, beveiliging en actieve sessies.",
+    "overview": "Accountoverzicht",
+    "identity": "Jouw profiel",
+    "saving": "Bezig met opslaan…",
+    "security": {
+      "title": "Beveiliging",
+      "intro": "Je huidige toegang in één overzicht.",
+      "method": "Ingelogd met",
+      "location": "Huidige locatie",
+      "verification": "Gevoelige wijzigingen",
+      "verificationValue": "Bevestiging met je wachtwoord",
+      "tip": "Herken je een sessie niet? Beëindig die en wijzig je wachtwoord."
+    },
+    "help": {
+      "title": "Hulp bij je account",
+      "password": {
+        "title": "Een veilig wachtwoord kiezen",
+        "body": "Gebruik een unieke zin van minstens 12 tekens. Na het wijzigen worden je andere sessies beëindigd. Voor deze actie kan je huidige wachtwoord worden gevraagd."
+      },
+      "pin": {
+        "title": "Hoe werkt mijn pincode?",
+        "body": "Je persoonlijke code heeft 6 cijfers. Je stelt hem in wanneer je met een wachtwoord bent ingelogd. Wisselen met een pincode werkt alleen op een apparaat dat voor de locatie is vertrouwd."
+      },
+      "sessions": {
+        "title": "Een sessie niet herkennen",
+        "body": "Een sessie is een plek waar je bent ingelogd. Apparaat- en browsernamen zijn afgeleid van de informatie die de browser doorgeeft; het exacte model is niet bekend. Beëindig onbekende sessies. Neem bij twijfel contact op met je beheerder."
+      }
+    },
+    "sessionDevice": {
+      "ipad": "iPad",
+      "iphone": "iPhone / iPod",
+      "android": "Android-apparaat",
+      "windows": "Windows-computer",
+      "mac": "Mac",
+      "linux": "Linux-computer",
+      "unknown": "Onbekend apparaat"
+    },
+    "sessionBrowser": {
+      "edge": "Microsoft Edge",
+      "opera": "Opera",
+      "firefox": "Firefox",
+      "chrome": "Chrome",
+      "safari": "Safari",
+      "unknown": "Onbekende browser"
+    },
     "profile": "Gegevens",
     "languageIntro": "De taal van de app en van e-mails aan jou.",
     "pin": {
@@ -185,17 +240,21 @@
     "password": {
       "title": "Wachtwoord wijzigen",
       "label": "Nieuw wachtwoord",
+      "confirm": "Herhaal nieuw wachtwoord",
+      "mismatch": "De wachtwoorden komen niet overeen.",
       "submit": "Wachtwoord wijzigen",
       "saved": "Je wachtwoord is gewijzigd. Je andere sessies zijn beëindigd."
     },
     "sessions": {
       "title": "Actieve sessies",
       "intro": "Hier ben je ingelogd. Beëindig een sessie die je niet herkent.",
+      "details": "Technische sessiegegevens",
+      "revokeNamed": "Beëindig sessie op {{name}}",
       "current": "Deze sessie",
       "password": "Wachtwoord",
       "pin": "Pincode",
       "lastSeen": "Laatst actief {{when}}",
-      "revoke": "Beëindigen",
+      "revoke": "Sessie beëindigen",
       "revokeOthers": "Alle andere sessies beëindigen",
       "none": "Geen andere sessies."
     },
@@ -311,8 +370,6 @@
       "filteredBody": "Pas je filter of zoekopdracht aan."
     },
     "panel": {
-      "emptyTitle": "Geen reservering geopend",
-      "emptyBody": "Kies een reservering om de details te zien.",
       "goneTitle": "Reservering niet gevonden",
       "goneBody": "Deze reservering staat niet (meer) op deze dag."
     },
@@ -559,12 +616,9 @@
       "high": "Voorrang"
     },
     "offered": "Aangeboden",
+    "waiting": "Wachtend",
     "offerExpired": "Aanbod verlopen",
     "meta": "Plaats {{position}} · {{party}} · wacht sinds {{since}}",
-    "panel": {
-      "emptyTitle": "Geen gast geopend",
-      "emptyBody": "Kies iemand van de wachtlijst om een plek aan te bieden of de gegevens te wijzigen."
-    },
     "section": {
       "guest": "1. De gast",
       "guestSub": "Zonder telefoonnummer kunnen we geen plek aanbieden.",
@@ -669,9 +723,7 @@
       "zoneTitle": "2. Zone",
       "zoneSub": "Zonder tafel telt de reservering mee in de capaciteit van deze zone.",
       "open": "Reservering openen",
-      "foot": "Wijzigingen lopen door dezelfde controle als de tijdmatrix",
-      "emptyTitle": "Geen reservering gekozen",
-      "emptyBody": "Kies een reservering om zelf een tafel, combinatie of zone te kiezen, of geef haar met één klik de beste tafel."
+      "foot": "Wijzigingen lopen door dezelfde controle als de tijdmatrix"
     }
   },
   "floor": {
@@ -2543,7 +2595,7 @@
   },
   "signup": {
     "title": "Registreer je restaurant",
-    "intro": "Probeer Guestit Reserveringen 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
+    "intro": "Probeer Guestit Book 30 dagen gratis. We sturen je een link om je e-mailadres te bevestigen; je restaurant wordt ingericht zodra je die opent.",
     "restaurant": "Je restaurant",
     "restaurantName": "Naam van het restaurant",
     "town": "Plaats",
@@ -2976,5 +3028,8 @@
       "eveningsTitle": "Per avond",
       "note": "Kosten zijn een schatting: verstrekte stuks × de kostprijs in de afspraak."
     }
+  },
+  "phone": {
+    "country": "Landcode"
   }
 }

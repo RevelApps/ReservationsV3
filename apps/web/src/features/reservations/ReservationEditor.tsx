@@ -20,6 +20,7 @@ import { ApiError } from '../../lib/api/client';
 import { api } from '../../lib/api/endpoints';
 import { addDays, formatBusinessDate, formatDateTime } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
+import { PhoneField } from '../../ui/PhoneField';
 import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
@@ -606,7 +607,9 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             <div className="op-chips">
               <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
               {live && r.visitStatus !== 'expected' ? (
-                <span className="pill sig">{t(`res.visit.${r.visitStatus}`)}</span>
+                <span className="pill sig" data-visit={r.visitStatus}>
+                  {t(`res.visit.${r.visitStatus}`)}
+                </span>
               ) : null}
               {r.assignment?.locked ? (
                 <span className="pill neu" title={t('assignment.lockedHint')}>
@@ -1001,17 +1004,12 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                     onChange={(e) => set('name', e.target.value)}
                   />
                 </div>
-                <div className="field">
-                  <label htmlFor={`${id}-phone`}>{t('res.field.phone')}</label>
-                  <input
-                    id={`${id}-phone`}
-                    type="tel"
-                    value={form.phone}
-                    maxLength={32}
-                    autoComplete="off"
-                    onChange={(e) => set('phone', e.target.value)}
-                  />
-                </div>
+                <PhoneField
+                  label={t('res.field.phone')}
+                  value={form.phone}
+                  defaultCountry={location.address.country}
+                  onChange={(v) => set('phone', v)}
+                />
                 <div className="field">
                   <label htmlFor={`${id}-email`}>{t('res.field.email')}</label>
                   <input
@@ -1158,7 +1156,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             <button type="button" className="btn-quiet" onClick={onClose}>
               {t('common.cancel')}
             </button>
-            <button type="button" className="btn-primary" disabled={busy} onClick={submit}>
+            <button type="button" className="btn-primary" disabled={busy} aria-busy={busy} onClick={submit}>
               {t('res.editor.create')}
             </button>
           </>
@@ -1175,7 +1173,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
             >
               {t('res.editor.discard')}
             </button>
-            <button type="button" className="btn-primary" disabled={!dirty || busy} onClick={submit}>
+            <button type="button" className="btn-primary" disabled={!dirty || busy} aria-busy={busy} onClick={submit}>
               {t('res.editor.save')}
             </button>
           </>

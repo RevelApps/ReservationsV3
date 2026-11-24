@@ -145,7 +145,7 @@ test('the organisation admin connects a POS; signed walk-ins arrive, the log exp
   await shot(page, '03-event-log');
 
   // The walk-ins are in the day list with their origin.
-  await page.goto(`/l/${AMERSFOORT}/reservations`);
+  await page.goto(`/l/${AMERSFOORT}/reservations?view=list`);
   const list = page.getByRole('table', { name: 'Reserveringen' });
   await expect(list.getByText('Walk-in · kassa').first()).toBeVisible();
   await shot(page, '04-day-list-walk-in-pos');
