@@ -24,7 +24,8 @@ export type RevokeReason =
 
 export interface OpenSession {
   userId: string;
-  authMethod: 'password' | 'pin';
+  authMethod: 'password' | 'pin' | 'email';
+  persistent?: boolean;
   trustedDeviceId?: string | null;
   activeOrganisationId?: string | null;
   activeLocationId?: string | null;
@@ -59,7 +60,10 @@ export class SessionService {
     const token = newToken();
     const csrfToken = newToken();
     const createdAt = spec.createdAt ?? now;
-    const absolute = spec.absoluteExpiresAt ?? new Date(createdAt.getTime() + AUTH_LIMITS.sessionAbsoluteMs);
+    const persistent = spec.persistent ?? spec.authMethod !== 'email';
+    const lifetime =
+      spec.authMethod === 'email' ? (persistent ? 7 * 86_400_000 : 12 * 3_600_000) : AUTH_LIMITS.sessionAbsoluteMs;
+    const absolute = spec.absoluteExpiresAt ?? new Date(createdAt.getTime() + lifetime);
     const idle = new Date(Math.min(now.getTime() + AUTH_LIMITS.sessionIdleMs, absolute.getTime()));
     const row = await trx
       .insertInto('session')
@@ -68,6 +72,7 @@ export class SessionService {
         csrf_token_hash: sha256(csrfToken),
         user_id: spec.userId,
         auth_method: spec.authMethod,
+        persistent,
         trusted_device_id: spec.trustedDeviceId ?? null,
         active_organisation_id: spec.activeOrganisationId ?? null,
         active_location_id: spec.activeLocationId ?? null,
@@ -138,7 +143,8 @@ export class SessionService {
       trx,
       {
         userId: old.user_id,
-        authMethod: old.auth_method as 'password' | 'pin',
+        authMethod: old.auth_method as 'password' | 'pin' | 'email',
+        persistent: old.persistent,
         trustedDeviceId: old.trusted_device_id,
         activeOrganisationId: old.active_organisation_id,
         activeLocationId: old.active_location_id,
@@ -232,7 +238,7 @@ export class SessionService {
       .execute();
     return rows.map((row) => ({
       id: row.id,
-      authMethod: row.auth_method as 'password' | 'pin',
+      authMethod: row.auth_method as 'password' | 'pin' | 'email',
       current: row.id === currentSessionId,
       trustedDeviceId: row.trusted_device_id,
       createdAt: row.created_at.toISOString(),
@@ -253,7 +259,7 @@ export function toPrincipal(row: SessionRow): SessionPrincipal {
   return {
     id: row.id,
     userId: row.user_id,
-    authMethod: row.auth_method as 'password' | 'pin',
+    authMethod: row.auth_method as 'password' | 'pin' | 'email',
     activeOrganisationId: row.active_organisation_id,
     activeLocationId: row.active_location_id,
     trustedDeviceId: row.trusted_device_id,

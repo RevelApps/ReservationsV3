@@ -19,7 +19,12 @@ import type { DB } from '../../database/db.generated';
  * once by the worker (EmailDelivery, @guestit/backend).
  */
 export type EmailTemplate =
-  'account_locked' | 'password_reset' | 'invitation' | 'registration_exists' | 'registration_access_request';
+  | 'account_locked'
+  | 'password_reset'
+  | 'invitation'
+  | 'registration_exists'
+  | 'registration_access_request'
+  | 'login_code';
 
 /** A sign-up's verification link goes to the registration's address: there is no user yet (block B28a). */
 export type RegistrationEmailTemplate = 'registration_verify';
@@ -36,6 +41,7 @@ export class EmailOutbox {
           template: EmailTemplate;
           locale: 'nl' | 'en';
           membershipId?: string;
+          challengeId?: string;
           /** The sign-up an access request is about (registration_access_request). */
           registrationId?: string;
         }
@@ -51,6 +57,7 @@ export class EmailOutbox {
         template: email.template,
         locale: email.locale,
         membership_id: 'membershipId' in email ? (email.membershipId ?? null) : null,
+        challenge_id: 'challengeId' in email ? (email.challengeId ?? null) : null,
         created_at: at,
         correlation_id: currentCorrelationId() ?? null,
       })

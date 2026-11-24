@@ -88,7 +88,7 @@ interface RegistrationRow {
   email: string;
   name: string;
   locale: string;
-  password_hash: string;
+  password_hash: string | null;
   restaurant_name: string;
   town: string;
   country: string;
@@ -144,10 +144,10 @@ export class RegistrationService {
   /** ONB-001, ONB-004: one answer whatever the address; the email tells the difference. */
   async register(body: CreateRegistrationRequest, meta: ClientMeta): Promise<void> {
     const email = body.email.trim();
-    const violations = passwordViolations(body.password, email);
+    const violations = body.password ? passwordViolations(body.password, email) : [];
     if (violations.length > 0) throw RegistrationErrors.passwordPolicy(violations);
     // Hashed for every request, so an address with an account answers in the same time.
-    const passwordHash = await this.hasher.hash(body.password);
+    const passwordHash = body.password ? await this.hasher.hash(body.password) : null;
     const now = this.clock.now();
     const since = new Date(now.getTime() - REGISTRATION_LIMITS.emailWindowMs);
 
@@ -422,10 +422,11 @@ export class RegistrationService {
       .returning('id')
       .executeTakeFirst();
     if (!user) throw RegistrationErrors.accountExists();
-    await trx
-      .insertInto('password_credential')
-      .values({ user_id: user.id, password_hash: registration.password_hash, changed_at: now })
-      .execute();
+    if (registration.password_hash)
+      await trx
+        .insertInto('password_credential')
+        .values({ user_id: user.id, password_hash: registration.password_hash, changed_at: now })
+        .execute();
 
     const country = registration.country;
     const { rows } = await sql<{ organisation: string; public: string }>`
@@ -478,7 +479,12 @@ export class RegistrationService {
       },
       now,
     );
-    const session = await this.sessions.open(trx, { userId: user.id, authMethod: 'password' }, meta, now);
+    const session = await this.sessions.open(
+      trx,
+      { userId: user.id, authMethod: registration.password_hash ? 'password' : 'email' },
+      meta,
+      now,
+    );
     return { ...created, session };
   }
 

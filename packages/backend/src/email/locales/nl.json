@@ -1,4 +1,8 @@
 {
+  "login_code": {
+    "subject": "Je inlogcode voor Guestit Book",
+    "body": "Hallo {name},\n\nJe code voor Guestit Book is:\n\n{code}\n\nVul deze in in de browser waarin je de code hebt aangevraagd. De code werkt één keer, tot 10 minuten na je aanvraag. Guestit vraagt je nooit om deze code te delen. Heb je deze niet aangevraagd? Negeer dan deze e-mail.\n\nGuestit Book"
+  },
   "password_reset": {
     "subject": "Je wachtwoord opnieuw instellen",
     "body": "Hallo {name},\n\nJe hebt gevraagd om je wachtwoord voor Guestit Book opnieuw in te stellen. Kies een nieuw wachtwoord via deze link:\n\n{link}\n\nDe link werkt één keer en is 30 minuten geldig. Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren; je wachtwoord blijft ongewijzigd.\n\nGuestit Book"

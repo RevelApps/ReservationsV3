@@ -61,6 +61,46 @@ describe('menus (acceptance 3)', () => {
 });
 
 describe('step-up inline (acceptance 7)', () => {
+  it('confirms an email session with a code, retries the action and restores focus', async () => {
+    let steppedUp = false;
+    const api = fakeApi({
+      'GET /me': () => ok({ ...me({ locationId: LOC_A }), session: session({ authMethod: 'email' }) }),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+      'GET /auth/sessions': () => ok({ items: [] }),
+      'PUT /auth/pin': () => (steppedUp ? ok() : error(403, 'STEP_UP_REQUIRED')),
+      'POST /auth/step-up/email-code/request': () =>
+        ok({
+          challengeId: '0192f0a0-0000-7000-8000-00000000c001',
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          resendAt: new Date(Date.now() + 60_000).toISOString(),
+        }),
+      'POST /auth/step-up/email-code/verify': (body) => {
+        if ((body as { loginCode: string }).loginCode !== '987654') return error(401, 'CODE_INVALID');
+        steppedUp = true;
+        return ok({ csrfToken: 'x', session: session({ authMethod: 'email' }) });
+      },
+    });
+    renderApp(`/l/${LOC_A}/account`);
+    fireEvent.change(await screen.findByLabelText('Nieuwe pincode'), { target: { value: '135790' } });
+    expect(screen.queryByLabelText('Nieuw wachtwoord')).not.toBeInTheDocument();
+    const submit = screen.getByRole('button', { name: 'Pincode opslaan' });
+    submit.focus();
+    fireEvent.click(submit);
+    const send = await screen.findByRole('button', { name: 'Doorgaan met e-mail' });
+    await waitFor(() => expect(send).toHaveFocus());
+    fireEvent.click(send);
+    const code = await screen.findByLabelText('Code van 6 cijfers');
+    await waitFor(() => expect(code).toHaveFocus());
+    fireEvent.change(code, { target: { value: '000000' } });
+    fireEvent.keyDown(code, { key: 'Enter' });
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.change(code, { target: { value: '987654' } });
+    fireEvent.keyDown(code, { key: 'Enter' });
+    await waitFor(() => expect(api.count('PUT /auth/pin')).toBe(2));
+    await waitFor(() => expect(submit).toHaveFocus());
+    expect(api.count('POST /auth/step-up')).toBe(0);
+  });
+
   it('asks for the password in the page, focuses it, and repeats the action after confirming', async () => {
     let steppedUp = false;
     const api = fakeApi({
@@ -192,7 +232,7 @@ describe('PIN switch (acceptance 7)', () => {
     fakeApi({});
     renderApp('/pin');
     expect(await screen.findByText(/niet vertrouwd/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Inloggen met wachtwoord' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Inloggen met e-mail' })).toHaveAttribute('href', '/login');
   });
 
   it('a device whose trust was revoked is forgotten', async () => {

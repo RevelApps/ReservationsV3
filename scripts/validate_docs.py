@@ -319,15 +319,29 @@ check("the .NET system appears only as a third-party, external source", not dotn
 check("ADR 0014 fixes Node.js/NestJS, PostgreSQL, Kysely and dbmate",
       all(x in read("docs/adr/0014-technology-stack.md") for x in ("NestJS", "PostgreSQL", "Kysely", "dbmate", "React")))
 passwordless = []
+email_code_amendment = (
+    "DR-117" in read("GUESTIT-IMPLEMENTATION-MASTER.md")
+    and "DR-117" in read("docs/decisions/DECISION-REGISTER.md")
+    and exists("docs/features/FEAT-010-book-passwordless-login/FEATURE-PROMPT.md")
+)
+email_code_docs = {
+    "GUESTIT-IMPLEMENTATION-MASTER.md", "DEVELOPMENT-STATUS.md",
+    "docs/security/AUTHENTICATION.md", "docs/implementation/BOOK-LOGIN-2026-11-23.md",
+}
 for path in markdown_files(include_history=False):
     if path.startswith("docs/decisions/") or path == "docs/adr/0001-guestit-identity.md":
+        continue
+    # DR-117 explicitly supersedes the original B1 password-only requirement.
+    # Keep the old drift check for unrelated documents and historical features.
+    if email_code_amendment and (path in email_code_docs or
+            path.startswith("docs/features/FEAT-010-book-passwordless-login/")):
         continue
     for para in paragraphs(read(path)):
         if re.search(r"passwordless|magic link|login code", para, re.I) and not re.search(
                 r"superseded|was |obsolete|version 1\.0|v1\.0|replaced|instead of|no longer|simulated|"
                 r"demo|not a model|previous|earlier|not chosen", para, re.I):
             passwordless.append((path, para[:90]))
-check("passwordless sign-in appears only as history or as the demo's simulation", not passwordless, passwordless[:4])
+check("email-code sign-in is limited to DR-117 scope or historical/demo descriptions", not passwordless, passwordless[:4])
 
 # ---------------------------------------------------------------- 5. links
 FUTURE = (re.compile(r"(^|/)reviews/(B\d\d|REVIEW-\d)"), re.compile(r"PHASE-0-PLAN\.md$"),

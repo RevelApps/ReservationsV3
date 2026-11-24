@@ -35,6 +35,7 @@ UNSCOPED_TABLES = {
     "organisation": "the tenant root: its scope is its own id (row-level security on id)",
     "user_": _GLOBAL_IDENTITY,
     "password_credential": _GLOBAL_IDENTITY,
+    "email_code_challenge": _GLOBAL_IDENTITY + " (browser-bound email proof before tenant selection; hash only)",
     "staff_pin": _GLOBAL_IDENTITY,
     "session": _GLOBAL_IDENTITY,
     "one_time_token": _GLOBAL_IDENTITY,

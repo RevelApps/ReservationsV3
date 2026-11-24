@@ -195,6 +195,25 @@ the decisions on 2026-11-11.
 
 ---
 
+## DR-117 — Passwordless Book entry (2026-11-23)
+
+**RESOLVED product direction; implementation pending independent security review.**
+The owner requests welcome choices for sign-in/restaurant signup, email-code
+authentication, optional seven-day remembered sessions and the prototype's
+floating background dot, retaining the existing photo and Book branding. The
+owner additionally requires a login field/card that does not move across steps.
+This explicitly supersedes B1's password-only normal login/signup and B2's
+30-day lifetime for new email sessions. Legacy password/PIN endpoints retain
+their contracts and lifetimes; email sessions last at most seven days with
+opt-in, otherwise twelve hours with non-persistent cookies. New signup uses
+existing email verification without creating a password credential. Sensitive
+actions still need fresh proof and CSRF. Routes, roles and public booking remain.
+
+See [FEAT-010](../features/FEAT-010-book-passwordless-login/FEATURE-PROMPT.md)
+and [evidence](../implementation/BOOK-LOGIN-2026-11-23.md). Implemented on
+`feature/B05-book-passwordless`. Publishing the feature for review does not
+authorize merging, deployment, deletion or restarting the expired B02 trial.
+
 ## 3. Changes to the approved v1.0 requirements
 
 Every change below comes from a decision of 2026-11-11. The v1.0 text is kept

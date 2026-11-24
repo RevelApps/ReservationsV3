@@ -195,11 +195,11 @@ for (const width of [320, 390, 768]) {
 }
 
 for (const width of [1440, 390, 320]) {
-  test(`login ${width}: CMS photo, password controls and English`, async ({ page }, info) => {
+  test(`login ${width}: CMS photo, passwordless welcome and English`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     const check = await syntheticApi(page, false);
     await page.goto('/login');
-    await expect(page.getByLabel('Wachtwoord', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welkom bij Guestit Book' })).toBeVisible();
     await expect(page).toHaveTitle('Inloggen · Guestit Book');
     const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
     await expect(brand).toHaveCount(1);
@@ -231,7 +231,7 @@ for (const width of [1440, 390, 320]) {
     await noPageOverflow(page);
     await page.screenshot({ path: info.outputPath(`login-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: 'English', exact: true }).click();
-    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Welcome to Guestit Book' })).toBeVisible();
     await expect(brand).toHaveCount(1);
     await noPageOverflow(page);
     check();

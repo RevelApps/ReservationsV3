@@ -17,6 +17,9 @@ export const REDACTED = '[redacted]';
 export const REDACTED_KEYS: readonly string[] = [
   // passwords and PINs
   'password',
+  'logincode',
+  'codehash',
+  'browserhash',
   'passwd',
   'passwordhash',
   'newpassword',

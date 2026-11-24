@@ -3,7 +3,14 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 
 export type AttemptKind =
-  'login' | 'password_forgot' | 'password_reset' | 'step_up' | 'pin_switch' | 'invitation_accept';
+  | 'login'
+  | 'password_forgot'
+  | 'password_reset'
+  | 'step_up'
+  | 'pin_switch'
+  | 'invitation_accept'
+  | 'email_code_request'
+  | 'email_code_verify';
 
 export interface Attempt {
   kind: AttemptKind;

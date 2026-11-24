@@ -31,10 +31,10 @@
     "PASSWORD_POLICY": "Dit wachtwoord voldoet niet aan de eisen.",
     "TOKEN_INVALID": "Deze link werkt niet meer. Hij is al gebruikt, verlopen of ingetrokken.",
     "PIN_INVALID": "Deze pincode klopt niet.",
-    "PIN_SWITCH_DISABLED": "Wisselen met je pincode is op dit apparaat uitgeschakeld na te veel foute pogingen. Log één keer in met je wachtwoord.",
+    "PIN_SWITCH_DISABLED": "Wisselen met je pincode is op dit apparaat uitgeschakeld na te veel foute pogingen. Log één keer in met een e-mailcode.",
     "DEVICE_NOT_TRUSTED": "Dit apparaat is niet (meer) vertrouwd voor wisselen met een pincode.",
-    "PASSWORD_SESSION_REQUIRED": "Log hiervoor in met je wachtwoord in plaats van je pincode.",
-    "STEP_UP_REQUIRED": "Bevestig eerst met je wachtwoord.",
+    "PASSWORD_SESSION_REQUIRED": "Log hiervoor in met een e-mailcode in plaats van je pincode.",
+    "STEP_UP_REQUIRED": "Bevestig eerst je identiteit.",
     "CSRF_INVALID": "Je sessie is niet meer geldig. Laad de pagina opnieuw.",
     "FORBIDDEN": "Je hebt geen toestemming voor deze actie.",
     "NOT_FOUND": "Niet gevonden.",
@@ -53,6 +53,33 @@
     "hint": "Minstens 12 tekens. Een zin van een paar woorden werkt goed."
   },
   "auth": {
+    "code": {
+      "stepUpTitle": "Bevestig met een e-mailcode",
+      "welcomeTitle": "Welkom bij Guestit Book",
+      "welcomeIntro": "Log in op je reserveringen of meld je restaurant aan.",
+      "emailTitle": "Inloggen",
+      "emailIntro": "We sturen je een eenmalige code per e-mail. Een wachtwoord heb je niet nodig.",
+      "codeTitle": "Controleer je e-mail",
+      "codeIntro": "Als {{email}} een actief account heeft, ontvang je een code.",
+      "signIn": "Inloggen",
+      "signInHint": "Je hebt al een account. Ontvang een code per e-mail.",
+      "signUpHint": "Nieuw hier? Probeer Guestit Book 30 dagen gratis.",
+      "label": "Code van 6 cijfers",
+      "remember": "7 dagen aangemeld blijven",
+      "rememberHint": "Alleen op je eigen computer. Zonder deze keuze geldt een sessie van maximaal 12 uur.",
+      "send": "Doorgaan met e-mail",
+      "verify": "Inloggen met code",
+      "working": "Even geduld…",
+      "deliveryHint": "De code is 10 minuten geldig. Geen e-mail? Controleer ook je spammap.",
+      "invalid": "Deze code is onjuist, verlopen of al gebruikt. Probeer opnieuw of vraag een nieuwe code aan.",
+      "expired": "De code is verlopen. Vraag een nieuwe code aan.",
+      "changeEmail": "E-mailadres wijzigen",
+      "back": "Terug",
+      "resend": "Nieuwe code",
+      "resendIn": "Nieuwe code over {{seconds}} s",
+      "safety": "Deel je code met niemand. Guestit vraagt je nooit om je code door te geven.",
+      "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen."
+    },
     "sessionEnded": "Je sessie is verlopen of beëindigd. Log opnieuw in.",
     "signedOut": "Je bent uitgelogd.",
     "signIn": {
@@ -64,7 +91,7 @@
       "submitting": "Bezig met inloggen…",
       "forgot": "Wachtwoord vergeten?",
       "pinSwitch": "Wisselen met pincode",
-      "signUp": "Nieuw? Registreer je restaurant"
+      "signUp": "Restaurant aanmelden"
     },
     "forgot": {
       "title": "Wachtwoord vergeten",
@@ -79,7 +106,7 @@
       "intro": "Kies een nieuw wachtwoord. Daarna word je overal uitgelogd en log je opnieuw in.",
       "newPassword": "Nieuw wachtwoord",
       "submit": "Wachtwoord opslaan",
-      "done": "Je wachtwoord is gewijzigd. Log in met je nieuwe wachtwoord.",
+      "done": "Je wachtwoord is gewijzigd. Log opnieuw in.",
       "missingToken": "Deze link is onvolledig. Open de link uit de e-mail opnieuw of vraag een nieuwe aan.",
       "requestNew": "Nieuwe link aanvragen"
     },
@@ -100,8 +127,8 @@
       "pinLabel": "Pincode van {{name}}",
       "submit": "Wisselen",
       "otherPerson": "Iemand anders",
-      "notTrusted": "Dit apparaat is niet vertrouwd voor wisselen met een pincode. Log in met je e-mailadres en wachtwoord.",
-      "usePassword": "Inloggen met wachtwoord"
+      "notTrusted": "Dit apparaat is niet vertrouwd voor wisselen met een pincode. Log in met een e-mailcode.",
+      "usePassword": "Inloggen met e-mail"
     },
     "stepUp": {
       "title": "Bevestig met je wachtwoord",
@@ -127,7 +154,7 @@
       "management": "Instellingen",
       "reportsModule": "Rapportages",
       "label": "Hoofdmenu",
-      "reservations": "Reserveringen",
+      "reservations": "Boekingen",
       "dayPlanner": "Dagplanner",
       "account": "Mijn account",
       "collapse": "Menu inklappen",
@@ -193,17 +220,21 @@
       "location": "Huidige locatie",
       "verification": "Gevoelige wijzigingen",
       "verificationValue": "Bevestiging met je wachtwoord",
-      "tip": "Herken je een sessie niet? Beëindig die en wijzig je wachtwoord."
+      "tip": "Herken je een sessie niet? Beëindig die en neem contact op met je beheerder."
     },
     "help": {
       "title": "Hulp bij je account",
+      "email": {
+        "title": "Veilig inloggen met e-mail",
+        "body": "Gebruik de eenmalige code in de browser waarin je hem aanvraagt. Deel de code met niemand. Kies 7 dagen aangemeld blijven alleen op je eigen computer."
+      },
       "password": {
         "title": "Een veilig wachtwoord kiezen",
         "body": "Gebruik een unieke zin van minstens 12 tekens. Na het wijzigen worden je andere sessies beëindigd. Voor deze actie kan je huidige wachtwoord worden gevraagd."
       },
       "pin": {
         "title": "Hoe werkt mijn pincode?",
-        "body": "Je persoonlijke code heeft 6 cijfers. Je stelt hem in wanneer je met een wachtwoord bent ingelogd. Wisselen met een pincode werkt alleen op een apparaat dat voor de locatie is vertrouwd."
+        "body": "Je persoonlijke code heeft 6 cijfers. Je kunt hem instellen na inloggen met e-mail. Wisselen met een pincode werkt alleen op een apparaat dat voor de locatie is vertrouwd."
       },
       "sessions": {
         "title": "Een sessie niet herkennen",
@@ -246,6 +277,7 @@
       "saved": "Je wachtwoord is gewijzigd. Je andere sessies zijn beëindigd."
     },
     "sessions": {
+      "email": "E-mailcode",
       "title": "Actieve sessies",
       "intro": "Hier ben je ingelogd. Beëindig een sessie die je niet herkent.",
       "details": "Technische sessiegegevens",
@@ -2633,7 +2665,7 @@
       "starting": "Je restaurant wordt ingericht…",
       "invalid": "Deze link werkt niet. Hij is misschien verlopen (links werken 24 uur) of niet volledig gekopieerd.",
       "again": "Opnieuw registreren",
-      "closed": "Deze registratie is al afgerond. Log in met je e-mailadres en wachtwoord.",
+      "closed": "Deze registratie is al afgerond. Log in met je e-mailadres.",
       "signIn": "Naar inloggen",
       "limited": "Er zijn vandaag te veel restaurants geregistreerd vanaf je verbinding. Probeer het morgen opnieuw.",
       "duplicateIntro": "We kennen al een restaurant zoals {{restaurant}} in {{town}}.",
