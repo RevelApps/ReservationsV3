@@ -1,8 +1,8 @@
 {
   "app": {
     "brand": "Guestit",
-    "documentTitle": "Guestit Reservations",
-    "productName": "Guestit Reservations",
+    "documentTitle": "Guestit Book",
+    "productName": "Guestit Book",
     "skipToContent": "Skip to content"
   },
   "language": {
@@ -85,7 +85,7 @@
     },
     "invitation": {
       "title": "Accept invitation",
-      "intro": "You have been invited to Guestit Reservations.",
+      "intro": "You have been invited to Guestit Book.",
       "newAccount": "New to Guestit? Choose a password.",
       "existingAccount": "Already have an account? Enter your current password.",
       "name": "Your name (optional)",
@@ -2595,7 +2595,7 @@
   },
   "signup": {
     "title": "Register your restaurant",
-    "intro": "Try Guestit Reservations free for 30 days. We send you a link to confirm your email address; your restaurant is set up when you open it.",
+    "intro": "Try Guestit Book free for 30 days. We send you a link to confirm your email address; your restaurant is set up when you open it.",
     "restaurant": "Your restaurant",
     "restaurantName": "Restaurant name",
     "town": "Town",

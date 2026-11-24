@@ -1,10 +1,11 @@
 # Development status
 
-The live progress record for Guestit Reservations. Claude Code updates it at
+The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
 **FEAT-011, 2026-11-23 (local branch `feature/FEAT-011-staff-design-responsive`, not pushed):** the Codex Staff design is finished with the review fixes (Dutch section **Instellingen**, one-page sections open from the rail, Staff colours on avatar and account, presentation checks inside `npm run test:e2e`), and the whole app is responsive from 320 to 1440 px: labelled card rows for working lists on phones, an overlay page menu below 1280 px, a fitting phone menu bar, wrapping headers (register DR-117; [feature](docs/features/FEAT-011-staff-design-responsive/FEATURE-PROMPT.md)). Web unit tests 378/378, presentation checks 25/25; full e2e 102 passed, 26 skipped (the on-request screenshot specs). State: **IMPLEMENTED_PENDING_REVIEW**.
+**Product-name follow-up, 2026-11-23:** the owner renamed the product to **Guestit Book** (`guestit. book` in the wordmark). Existing login/workspace branding, Dutch/English page titles, onboarding copy and account/trial emails use the new name; Dutch navigation remains **Reserveringen**. State: **IMPLEMENTED_PENDING_REVIEW** on `feature/B16-cms-navigation` (DR-118; [scope, checks and Claude handoff](docs/implementation/BOOK-BRAND-2026-11-23.md)). Historical entries below retain the names used at the time. This is separate from the expired B02 trial.
 
 **Navigation spacing follow-up, 2026-11-21:** owner-requested 12px horizontal tile padding, a 7px icon/label gap, a 120px desktop/tablet rail and single-line labels at the existing shared size. The first submenu item is now **Dagplanner / Day planner**; its route is unchanged. Nine existing browser checks and 27 focused unit checks passed; updated screenshots include the permitted Reports module. State: **IMPLEMENTED_PENDING_REVIEW**. [Claude instructions](reviews/CLAUDE-NAVIGATION-SPACING-2026-11-21.txt) and [evidence](docs/implementation/STAFF-THEME-2026-11-21.md).
 
