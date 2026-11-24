@@ -60,7 +60,7 @@
       "emailTitle": "Sign in",
       "emailIntro": "We will email you a one-time code. You do not need a password.",
       "passwordTitle": "Sign in with password",
-      "passwordIntro": "Have a password? You can sign in with it. An email code remains the quickest way.",
+      "passwordIntro": "Sign in with your email address and password.",
       "usePassword": "Sign in with password",
       "useCode": "Sign in with a code",
       "codeTitle": "Check your email",

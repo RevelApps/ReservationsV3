@@ -134,6 +134,13 @@
 .login-safety {
   padding-top: 12px;
 }
+.login-option-slot .password-field {
+  width: 100%;
+}
+/* Room for the Show button, so the dots never run under it. */
+.auth .login-option-slot .password-field input {
+  padding-right: 72px;
+}
 .login-code-input input {
   letter-spacing: 0.45em;
   font-variant-numeric: tabular-nums;

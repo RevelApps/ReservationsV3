@@ -60,7 +60,7 @@
       "emailTitle": "Inloggen",
       "emailIntro": "We sturen je een eenmalige code per e-mail. Een wachtwoord heb je niet nodig.",
       "passwordTitle": "Inloggen met wachtwoord",
-      "passwordIntro": "Heb je een wachtwoord? Dan kun je daarmee inloggen. Een code per e-mail blijft de snelste manier.",
+      "passwordIntro": "Log in met je e-mailadres en je wachtwoord.",
       "usePassword": "Inloggen met wachtwoord",
       "useCode": "Inloggen met een code",
       "codeTitle": "Controleer je e-mail",
