@@ -77,6 +77,13 @@ existing email verification link and trial provisioning; its email proof opens
 a non-persistent 12-hour session. Existing credential records and
 invitation/password-recovery routes remain compatible.
 
+**Demo inbox (DR-120, development only).** For local demos the dev server can
+show the code that was just emailed in a marked card on the code screen. It
+reads the local mail catcher's file through a Vite dev-server route that exists
+only with `DEMO_INBOX_FILE` set, and the card renders only in development with
+`VITE_DEMO_INBOX=on`; production builds contain neither. Never enable it where
+real accounts exist.
+
 ## Legacy sign-in with email and password
 
 ```mermaid

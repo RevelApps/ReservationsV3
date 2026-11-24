@@ -9,6 +9,7 @@ import { safeNext, trustedDevice } from '../../lib/session/browser-memory';
 import { Alert } from '../../ui/Alert';
 import { PasswordField, TextField } from '../../ui/Field';
 import { AuthLayout } from './AuthLayout';
+import { DEMO_INBOX, DemoCode } from './DemoCode';
 
 const NOTICES: Record<string, string> = {
   ended: 'auth.sessionEnded',
@@ -32,6 +33,7 @@ export function SignInPage() {
   const [loginCode, setCode] = useState('');
   const [remember, setRemember] = useState(false);
   const [challenge, setChallenge] = useState<EmailCodeChallenge | null>(null);
+  const [requestedAt, setRequestedAt] = useState(() => new Date());
   const [now, setNow] = useState(Date.now);
   const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<unknown>(null);
@@ -52,6 +54,7 @@ export function SignInPage() {
     setBusy(true);
     setError(null);
     try {
+      setRequestedAt(new Date());
       setChallenge(await api.requestEmailCode(email.trim(), remember));
       setCode('');
       setNow(Date.now());
@@ -272,6 +275,9 @@ export function SignInPage() {
             </div>
           </form>
         )}
+        {DEMO_INBOX && step === 'code' && challenge ? (
+          <DemoCode key={requestedAt.getTime()} email={email.trim()} since={requestedAt} onUse={setCode} />
+        ) : null}
         <p className="login-safety">{t('auth.code.safety')}</p>
         {trustedDevice.get() ? (
           <Link className="auth-link login-pin" to="/pin">

@@ -45,6 +45,7 @@ Branch `feature/B05-passwordless-review`, built on FEAT-011 with Codex's
 | 4 | Per-network limits | MODIFIED | Requests 60 per 15 minutes (was 20); only wrong codes count for verification (a success row cancels its reservation). |
 | 5 | Trial e2e | MODIFIED | `trial-lifecycle.e2e.ts` signs up without a password and confirms the data download with an emailed code. |
 | 6 | Phone layout | MODIFIED | Link row wraps whole links at ≤ 760 px; the lower dot no longer crosses the footer. |
+| 8 | Demo inbox | NEW | DR-120: a *Demo-inbox* card shows the emailed code in the local demo only (dev server, `DEMO_INBOX_FILE` + `VITE_DEMO_INBOX=on`); absent from production builds. |
 | 7 | Tests | NEW | Four security tests (stranger, per-address ceiling, daily wrong codes, verify counting); password-backup unit and e2e tests. |
 
 Not changed (accepted, recorded in DR-119): the global caps of 600 per minute

@@ -144,6 +144,15 @@
       "title": "A good table for every guest",
       "body": "Reservations, tables and guests of all your restaurants in one place.",
       "foot": "Guestit · hosted in the EU"
+    },
+    "demoInbox": {
+      "badge": "Demo",
+      "title": "Demo inbox",
+      "codeFor": "Code emailed to {{email}}:",
+      "waiting": "Waiting for the email…",
+      "use": "Fill in code",
+      "close": "Close",
+      "note": "Shown only in the demo environment, never in production."
     }
   },
   "shell": {

@@ -144,6 +144,15 @@
       "title": "Elke gast een goede plek",
       "body": "Reserveringen, tafels en gasten van al je zaken op één plek.",
       "foot": "Guestit · gehost in de EU"
+    },
+    "demoInbox": {
+      "badge": "Demo",
+      "title": "Demo-inbox",
+      "codeFor": "Code die naar {{email}} is gemaild:",
+      "waiting": "Wachten op de e-mail…",
+      "use": "Code invullen",
+      "close": "Sluiten",
+      "note": "Alleen zichtbaar in de demo-omgeving, nooit in productie."
     }
   },
   "shell": {

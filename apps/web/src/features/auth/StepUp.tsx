@@ -7,6 +7,7 @@ import { errorKey, isCode } from '../../lib/api/messages';
 import { ME_KEY } from '../../lib/session/session';
 import { Alert } from '../../ui/Alert';
 import { PasswordField, TextField } from '../../ui/Field';
+import { DEMO_INBOX, DemoCode } from './DemoCode';
 
 /** Thrown when the user closes the step-up panel instead of confirming. */
 export class StepUpCancelled extends Error {
@@ -73,7 +74,9 @@ function StepUpPanel({ onConfirmed, onCancel }: { onConfirmed: () => void; onCan
   const queryClient = useQueryClient();
   const headingId = useId();
   const [password, setPassword] = useState('');
-  const method = queryClient.getQueryData<Me>(ME_KEY)?.session.authMethod;
+  const me = queryClient.getQueryData<Me>(ME_KEY);
+  const method = me?.session.authMethod;
+  const [requestedAt, setRequestedAt] = useState(() => new Date());
   const emailMode = method === 'email' || method === 'pin';
   const [challenge, setChallenge] = useState<EmailCodeChallenge | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -91,6 +94,7 @@ function StepUpPanel({ onConfirmed, onCancel }: { onConfirmed: () => void; onCan
     setError(null);
     try {
       if (emailMode && !challenge) {
+        setRequestedAt(new Date());
         setChallenge(await api.requestStepUpCode());
         setBusy(false);
         return;
@@ -147,6 +151,9 @@ function StepUpPanel({ onConfirmed, onCancel }: { onConfirmed: () => void; onCan
             }}
           />
         )}
+        {DEMO_INBOX && emailMode && challenge && me ? (
+          <DemoCode key={requestedAt.getTime()} email={me.user.email} since={requestedAt} onUse={setPassword} />
+        ) : null}
         <div className="actions">
           <button
             type="button"
