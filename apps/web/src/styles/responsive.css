@@ -91,6 +91,255 @@
   }
 }
 
+/* ---- Phone: a reservation is a card of two lines (DR-129) ----------------- */
+@media (max-width: 640px) {
+  .tbl.rescards tbody tr:not(:has(> td[colspan])) {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'time guest guest status'
+      'party table qa qa'
+      'party src qa qa';
+    column-gap: 8px;
+    padding: 9px 12px;
+  }
+  .tbl.rescards tbody td:not([colspan]) {
+    padding: 1px 0;
+    width: auto;
+  }
+  .tbl.rescards tbody td::before {
+    content: none;
+  }
+  .tbl.rescards .c-time {
+    grid-area: time;
+  }
+  /* The service view adds "until 14:30" under the time, on one line. */
+  .tbl.rescards.ends tbody tr:not(:has(> td[colspan])) {
+    grid-template-columns: 62px minmax(0, 1fr) auto auto;
+  }
+  .tbl.rescards .c-time .t-sm {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .tbl.rescards .c-guest {
+    grid-area: guest;
+    display: block;
+  }
+  .tbl.rescards .c-guest .under {
+    max-width: 100%;
+  }
+  .tbl.rescards .c-party {
+    grid-area: party;
+    gap: 4px;
+    align-items: center;
+    align-content: start;
+  }
+  .tbl.rescards .c-table {
+    grid-area: table;
+    gap: 2px 6px;
+  }
+  .tbl.rescards .c-table.placed::before {
+    content: attr(data-label) / '';
+    flex: none;
+    font-family: var(--font-sans, inherit);
+    font-size: var(--fs-cap);
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .tbl.rescards .c-table .pill {
+    margin: 0;
+  }
+  .tbl.rescards tbody .col-src {
+    grid-area: src;
+    display: block;
+    font-size: var(--fs-cap);
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tbl.rescards .c-status {
+    grid-area: status;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+  .tbl.rescards .col-qa {
+    grid-area: qa;
+    align-self: end;
+    justify-content: flex-end;
+  }
+  .tbl.rescards .qa {
+    gap: 4px;
+  }
+  .tbl.rescards .qa .icbtn {
+    width: 36px;
+    height: 36px;
+  }
+  .cardicon {
+    display: inline;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    fill: none;
+    stroke: var(--ink-3);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tbl.rescards tbody tr.typed {
+    box-shadow: inset 4px 0 0 var(--tc);
+  }
+  .tbl.rescards tbody tr.typed > td:first-child {
+    box-shadow: none;
+  }
+}
+
+/* ---- Phone: the day header in four lines (DR-129) -------------------------
+   1 title, day/service, new · 2 date · 3 counts · 4 search, view, filters.
+   Zones and the forecast open with the filters; a chosen zone stays in view. */
+@media (max-width: 640px) {
+  .dayhead-bar {
+    gap: 0 8px;
+  }
+  /* Every line after the first keeps 8 px above it; the forced line break has no height. */
+  .dayhead-bar
+    :is(.datenav, .ph-mid > .btn-secondary, .ph-tel, .pill, .srch, .ph-right > .iconseg, .filterwrap, .zonewrap) {
+    margin-top: 8px;
+  }
+  .dayhead-bar > .ph-left,
+  .dayhead-bar > .ph-mid,
+  .dayhead-bar > .ph-right {
+    display: contents;
+  }
+  .dayhead-bar h1 {
+    order: 1;
+    flex: 1 0 auto;
+    hyphens: none;
+  }
+  .dayhead-bar .dagdienst {
+    order: 2;
+  }
+  .dayhead-bar .ph-right > .btn-primary {
+    order: 3;
+    flex: none;
+    width: var(--btn-h);
+    padding: 0;
+    justify-content: center;
+  }
+  .dayhead-bar .ph-right .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .dayhead-bar .datenav {
+    order: 4;
+    /* Too wide to stand beside the title; "Today" still fits next to it. */
+    flex: 1 1 68%;
+    min-width: 0;
+  }
+  .dayhead-bar .datenav .datebox {
+    flex: 1 1 auto;
+    max-width: none;
+    text-align: center;
+  }
+  .dayhead-bar .ph-mid > .btn-secondary {
+    order: 5;
+    flex: none;
+  }
+  .dayhead-bar .ph-mid > .btn-secondary:disabled {
+    display: none;
+  }
+  .dayhead-bar .ph-mid:has(> .btn-secondary:not(:disabled)) .date-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .dayhead-bar .ph-mid:has(> .btn-secondary:not(:disabled)) .date-short {
+    display: inline;
+  }
+  .dayhead-bar .ph-tel {
+    order: 6;
+    flex: 1 1 auto;
+  }
+  .dayhead-bar .ph-left > .pill.cau {
+    order: 7;
+  }
+  .dayhead-bar .srch.klein {
+    order: 9;
+    flex: 1 1 0;
+    min-width: 100px;
+    max-width: none;
+  }
+  /* The tools start on their own line, whatever the counts leave. */
+  .dayhead-bar::after {
+    content: '';
+    order: 8;
+    flex: 0 0 100%;
+  }
+  .dayhead-bar .ph-right > .iconseg {
+    order: 10;
+  }
+  .dayhead-bar .filterwrap {
+    order: 11;
+  }
+  .dayhead-bar .zonewrap {
+    order: 12;
+    flex: 1 1 100%;
+  }
+  .dayhead-bar .dayforecast {
+    order: 13;
+  }
+  .dayhead-bar:not(.more) .dayforecast,
+  .dayhead-bar:not(.more, .zoned) .zonewrap {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .tbl.rescards tbody tr:not(:has(> td[colspan])) {
+    column-gap: 6px;
+    padding: 9px 10px;
+  }
+  .tbl.rescards .qa .icbtn {
+    width: 32px;
+  }
+  .dayhead-bar .ph-tel {
+    font-size: var(--fs-cap);
+  }
+  .dayhead-bar .datenav {
+    flex-basis: 60%;
+    gap: 6px;
+  }
+  .dayhead-bar .datenav .datebox {
+    min-width: 0;
+    padding: 0 4px;
+  }
+  .dayhead-bar h1 {
+    font-size: 17px;
+  }
+  .dayhead-bar .iconseg.dagdienst button {
+    padding: 0 8px;
+  }
+  .dayhead-bar .date-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .dayhead-bar .date-short {
+    display: inline;
+  }
+}
+
 /* Tablet upright: the same lists stay tables, with tighter cells so every column fits. */
 @media (min-width: 641px) and (max-width: 820px) {
   .tbl.rowcards th,
@@ -212,6 +461,12 @@
   }
   .cms-shell .cms-module span {
     max-width: 100%;
+  }
+  /* The bar is at the bottom of the screen: the red line lies on the tile's bottom edge (DR-129). */
+  .cms-shell .cms-module[aria-current]::before {
+    inset: auto 14px 0;
+    width: auto;
+    height: 3px;
   }
 }
 

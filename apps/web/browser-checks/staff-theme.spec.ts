@@ -354,7 +354,7 @@ for (const width of [320, 390]) {
     await expect(table).toBeVisible();
     await expect(table.locator('thead')).toHaveCSS('position', 'absolute');
     const row = table.getByRole('row').filter({ hasText: 'Familie Jansen' });
-    await expect(row).toHaveCSS('display', 'block');
+    await expect(row).toHaveCSS('display', 'grid');
     await expect(row.getByRole('cell').first()).toHaveAttribute('data-label', 'Tijd');
     const guest = row.getByRole('cell').nth(1);
     await expect(guest).toHaveAttribute('data-label', 'Gast');
@@ -495,12 +495,84 @@ for (const width of [320, 390]) {
   test(`phone ${width}: list and time matrix are one tap apart`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const api = await scenario(page);
+    // The day opens as the list on a phone (register DR-130).
     await page.goto(DAY);
+    const table = page.getByRole('table', { name: 'Reserveringen' });
+    const views = page.getByRole('group', { name: 'Lijst of tijdmatrix' });
+    await expect(table).toBeVisible();
+    await expect(page.locator('.mx-blk')).toHaveCount(0);
+    await views.getByRole('button', { name: 'Tijdmatrix' }).click();
     await expect(page.locator('.mx-blk').first()).toBeVisible();
-    await page.getByRole('group', { name: 'Lijst of tijdmatrix' }).getByRole('button', { name: 'Lijst' }).click();
-    await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
+    await expect(page).toHaveURL(/view=matrix/);
+    await page.reload();
+    await expect(page.locator('.mx-blk').first()).toBeVisible();
+    await views.getByRole('button', { name: 'Lijst' }).click();
+    await expect(table).toBeVisible();
     await nothingSticksOut(page);
     await noOverflow(page);
+    api.check();
+  });
+}
+
+for (const [width, height, touch, list] of [
+  [844, 390, true, true],
+  [744, 1133, true, false],
+  [1133, 744, true, false],
+  [1440, 900, false, false],
+] as const) {
+  test.describe(`first view at ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    test(`the day opens as the ${list ? 'list' : 'time matrix'}`, async ({ page }) => {
+      const api = await scenario(page);
+      await page.goto(DAY);
+      await expect(
+        list ? page.getByRole('table', { name: 'Reserveringen' }) : page.locator('.mx-blk').first(),
+      ).toBeVisible();
+      await expect(page.locator('.mx-blk').first()).toBeVisible({ visible: !list });
+      api.check();
+    });
+  });
+}
+
+// Phone: compact reservation cards, the day header in four lines, the red line under the module (register DR-129).
+for (const width of [320, 390, 430, 640]) {
+  test(`phone ${width}: compact cards and a compact day header`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const api = await scenario(page);
+    await page.goto(LIST);
+    const row = page
+      .getByRole('table', { name: 'Reserveringen' })
+      .getByRole('row')
+      .filter({ hasText: 'Familie Jansen' });
+    await expect(row).toBeVisible();
+    expect((await row.boundingBox())!.height).toBeLessThan(160);
+    // Time, name and status share the first line.
+    const top = async (selector: string) => (await row.locator(selector).boundingBox())!.y;
+    expect(Math.abs((await top('.c-time')) - (await top('.c-status')))).toBeLessThan(8);
+    expect(Math.abs((await top('.c-time')) - (await top('.c-guest')))).toBeLessThan(8);
+    const head = page.locator('.dayhead-bar');
+    expect((await head.boundingBox())!.height).toBeLessThan(220);
+    for (const name of ['Vorige dag', 'Volgende dag', 'Filters', 'Lijst'])
+      await expect(head.getByRole('button', { name, exact: true })).toBeInViewport();
+    await expect(head.getByRole('searchbox')).toBeInViewport();
+    const title = await page.locator('#day-title').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(title).toBeLessThanOrEqual(0);
+    const date = await head.locator('.datebox').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(date).toBeLessThanOrEqual(0);
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    await head.getByRole('button', { name: 'Filters', exact: true }).click();
+    await expect(page.locator('#res-filters')).toBeVisible();
+    await nothingSticksOut(page);
+    if (width <= 560) {
+      const line = await page.locator('.cms-module[aria-current]').evaluate((el) => {
+        const s = getComputedStyle(el, '::before');
+        return { bottom: s.bottom, height: s.height, width: parseFloat(s.width) };
+      });
+      expect(line).toMatchObject({ bottom: '0px', height: '3px' });
+      expect(line.width).toBeGreaterThan(20);
+    }
+    await page.screenshot({ path: info.outputPath(`phone-compact-${width}.png`) });
     api.check();
   });
 }

@@ -59,6 +59,7 @@
   color: #fff;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
 }
 .demo-inbox small {
   color: #6b5a1a;

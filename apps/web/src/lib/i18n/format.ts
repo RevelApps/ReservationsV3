@@ -47,6 +47,18 @@ export function formatBusinessDate(date: string, locale: Locale): string {
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
+/** The date where a phone has little room: "wo 25 nov" / "Wed 25 Nov", with the year only in another year. */
+export function formatBusinessDateShort(date: string, locale: Locale, today: string): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat(TAG[locale], {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 /** A business date in a compact header: "ma 28" / "Mon 28" (block B22c week strip). */
 export function formatDayShort(date: string, locale: Locale): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];

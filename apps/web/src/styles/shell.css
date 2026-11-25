@@ -451,9 +451,11 @@
   flex-wrap: wrap;
   padding: 8px 16px;
   background: var(--signal-tint);
-  border-bottom: 1px solid var(--hairline);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
   font-size: var(--fs-ui);
   flex: none;
+  margin-bottom: 16px;
 }
 /* Block B28b: the download in the banner sits at its end; the password panel takes the full width. */
 .trial-banner .trial-download {
@@ -463,10 +465,13 @@
 .trial-banner .inline-panel {
   flex-basis: 100%;
 }
+/* Both edges in line with the trial banner and the day; the square footer stays inside the rounded border. */
 .edcard.checklist {
-  margin: 16px 16px 0;
+  margin: 0 0 24px;
+  max-width: none;
   flex: none;
   height: auto;
+  overflow: hidden;
 }
 .checklist .pbody {
   flex: none;

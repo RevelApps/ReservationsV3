@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
-import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
+import { addDays, businessDate, formatBusinessDate, formatBusinessDateShort, isBusinessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
+import { useMedia } from '../../ui/useMedia';
 import { describeProblem } from './labels';
 import {
   activeFilterCount,
@@ -37,10 +38,13 @@ import { useNow } from './useNow';
 const STATUSES: BookingStatus[] = ['confirmed', 'request', 'cancelled', 'no_show'];
 const VISITS: VisitStatus[] = ['expected', 'arrived', 'seated', 'done'];
 
+/** A phone, also on its side: there the day opens as the list (register DR-130). */
+const LIST_FIRST = '(max-width: 640px), (max-height: 500px) and (pointer: coarse)';
+
 /**
  * The reservations screen (A-01; the prototype's SCR.res): the business date
  * in the location's own zone, as a day or per service, as a list or a time
- * matrix (the default, as in the approved UI), with search and filters; the
+ * matrix (the default, as in the approved UI; on a phone the list is), with search and filters; the
  * editor opens as a slide-over (ui/SlideOver; register DR-27). State
  * that is worth sharing or reloading (date, view, service, zone, open
  * reservation) lives in the address; search and filters are per visit.
@@ -60,8 +64,11 @@ export function ReservationsPage() {
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const mode = params.get('mode') === 'service' ? 'service' : 'day';
-  // The time matrix is the default of the day view (approved UI: resView 'matrix'); the service view is a list.
-  const view = mode === 'day' && params.get('view') !== 'list' ? 'matrix' : 'list';
+  // The time matrix is the default of the day view (approved UI: resView 'matrix'), on a phone the list is;
+  // a view in the address wins. The service view is a list.
+  const listFirst = useMedia(LIST_FIRST);
+  const chosenView = params.get('view') ?? (listFirst ? 'list' : 'matrix');
+  const view = mode === 'day' && chosenView !== 'list' ? 'matrix' : 'list';
   const zone = params.get('zone');
   const selected = params.get('r');
 
@@ -310,7 +317,7 @@ export function ReservationsPage() {
 
   return (
     <div className={`resscreen${selected ? ' panel-open' : ''}`}>
-      <div className="planhead">
+      <div className={`planhead dayhead-bar${filtersOpen ? ' more' : ''}${zone ? ' zoned' : ''}`}>
         <div className="ph-left">
           <h1 id="day-title">{t('day.title')}</h1>
           <span className="iconseg dagdienst" role="group" aria-label={t('res.mode.label')}>
@@ -364,7 +371,12 @@ export function ReservationsPage() {
               <Icon name="left" />
             </button>
             <span className="datebox" aria-live="polite">
-              <time dateTime={date}>{label}</time>
+              <time dateTime={date}>
+                <span className="date-full">{label}</span>
+                <span className="date-short" aria-hidden="true">
+                  {formatBusinessDateShort(date, locale, today)}
+                </span>
+              </time>
             </span>
             <button
               type="button"
@@ -437,7 +449,7 @@ export function ReservationsPage() {
               aria-label={t('res.view.matrix')}
               title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
               disabled={mode === 'service'}
-              onClick={() => update({ view: null })}
+              onClick={() => update({ view: listFirst ? 'matrix' : null })}
             >
               <Icon name="matrix" />
             </button>

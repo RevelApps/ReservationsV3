@@ -8,7 +8,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function setup(permissions = ['location.read', 'reservation.read', 'settings.modify', 'report.read'], compact = false) {
-  vi.stubGlobal('matchMedia', () => ({ matches: compact }));
+  vi.stubGlobal('matchMedia', () => ({ matches: compact, addEventListener: () => {}, removeEventListener: () => {} }));
   return fakeApi({
     'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
     [`GET /orgs/${ORG}/locations`]: () =>

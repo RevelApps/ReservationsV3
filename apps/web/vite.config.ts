@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
-import { type CaughtMail, latestLoginCode } from './src/lib/demo/demo-inbox';
+import { type CaughtMail, latestLoginCode, latestRegistrationLink } from './src/lib/demo/demo-inbox';
 
 // The API under /api on the same origin, so the session cookies travel
 // without CORS (register DR-51). In production the reverse proxy does the
@@ -43,8 +43,9 @@ export function securityHeaders(file = resolve(import.meta.dirname, 'security-he
 }
 
 /**
- * Demo inbox (register DR-120): GET /__demo/login-code?email=…&since=… answers
- * the newest sign-in code from the local mail catcher's file. Dev server only
+ * Demo inbox (register DR-120, DR-128): GET /__demo/login-code?email=…&since=… and
+ * /__demo/registration-link?email=…&since=… answer the newest sign-in code or
+ * registration link from the local mail catcher's file. Dev server only
  * (configureServer — never preview or the production build) and only when
  * DEMO_INBOX_FILE names that file; the screen side also needs VITE_DEMO_INBOX=on.
  */
@@ -59,22 +60,25 @@ function demoInbox(file = process.env.DEMO_INBOX_FILE): Plugin {
     name: 'guestit-demo-inbox',
     configureServer: (server) => {
       if (!file) return;
-      server.middlewares.use('/__demo/login-code', (req, res) => {
-        const url = new URL(req.url ?? '', 'http://localhost');
-        const email = url.searchParams.get('email') ?? '';
-        const since = new Date(url.searchParams.get('since') ?? 0);
-        const mails = existsSync(file)
-          ? readFileSync(file, 'utf8')
-              .split('\n')
-              .filter((line) => line.trim())
-              .map((line) => JSON.parse(line) as CaughtMail)
-          : [];
-        const found = email && !Number.isNaN(since.getTime()) ? latestLoginCode(mails, email, since, subjects) : null;
-        res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('Content-Type', 'application/json');
-        res.statusCode = found ? 200 : 404;
-        res.end(JSON.stringify(found ?? {}));
-      });
+      const serve = (path: string, find: (mails: CaughtMail[], email: string, since: Date) => object | null) =>
+        server.middlewares.use(path, (req, res) => {
+          const url = new URL(req.url ?? '', 'http://localhost');
+          const email = url.searchParams.get('email') ?? '';
+          const since = new Date(url.searchParams.get('since') ?? 0);
+          const mails = existsSync(file)
+            ? readFileSync(file, 'utf8')
+                .split('\n')
+                .filter((line) => line.trim())
+                .map((line) => JSON.parse(line) as CaughtMail)
+            : [];
+          const found = email && !Number.isNaN(since.getTime()) ? find(mails, email, since) : null;
+          res.setHeader('Cache-Control', 'no-store');
+          res.setHeader('Content-Type', 'application/json');
+          res.statusCode = found ? 200 : 404;
+          res.end(JSON.stringify(found ?? {}));
+        });
+      serve('/__demo/login-code', (mails, email, since) => latestLoginCode(mails, email, since, subjects));
+      serve('/__demo/registration-link', latestRegistrationLink);
     },
   };
 }

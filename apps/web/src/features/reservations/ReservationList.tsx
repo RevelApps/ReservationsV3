@@ -55,7 +55,11 @@ export function ReservationList({ rows, selectedId, seats, zones, types, showEnd
   const phone = usePhone();
   return (
     <div className="card flush listscroll">
-      <table className="tbl rowcards" ref={stackTable} aria-label={t('res.list.label')}>
+      <table
+        className={`tbl rowcards rescards${showEnd ? ' ends' : ''}`}
+        ref={stackTable}
+        aria-label={t('res.list.label')}
+      >
         <thead>
           <tr>
             <th scope="col">{t('res.list.time')}</th>
@@ -134,7 +138,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
       onClick={() => actions.open(r.id)}
       data-reservation={r.id}
     >
-      <td className="mono" style={{ fontWeight: 600 }}>
+      <td className="mono c-time" style={{ fontWeight: 600 }}>
         {r.time}
         {plus}
         {showEnd ? (
@@ -143,7 +147,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
           </div>
         ) : null}
       </td>
-      <td>
+      <td className="c-guest">
         <button
           type="button"
           className="rowlink"
@@ -170,8 +174,11 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
         {r.tags.length ? <span className="under">{r.tags.join(' · ')}</span> : null}
         {r.note ? <span className="under">{r.note}</span> : null}
       </td>
-      <td className="mono">{r.partySize}</td>
-      <td className="mono">
+      <td className="mono c-party">
+        <Icon name="users" className="cardicon" />
+        {r.partySize}
+      </td>
+      <td className={`mono c-table${seat ? ' placed' : ''}`}>
         {seat ? (
           <>
             {seat.label}
@@ -186,7 +193,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
         )}
       </td>
       <td className="ink2 t-sm col-src">{originLabel(t, r)}</td>
-      <td>
+      <td className="c-status">
         <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
         {live && r.visitStatus !== 'expected' ? (
           <>

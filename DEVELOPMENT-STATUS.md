@@ -11,6 +11,20 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Getting-started card aligned, 2026-11-25 (same branch `fix/mobile-reservations`):** both edges of the card are in line with the trial bar and the day header, and its bottom corners show their border (owner's screenshot). Results: verify green (web 399/399), browser checks 63/63; the end-to-end suite was not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Space under the trial bar, 2026-11-25 (same branch `fix/mobile-reservations`):** 16 px between the trial bar and the screen below it, on every staff screen (was 0; owner: "also add a little gap here below the trial bar"). The bar has the rounded corners and border of a card (owner: "round the edges of the trial section as well"). Results: verify green (web 399/399), browser checks 63/63; the end-to-end suite was not rerun for this one margin. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Space under the getting-started list, 2026-11-25 (same branch `fix/mobile-reservations`):** 24 px between the list and the day header (was 0; owner: "add more space between getting started and reservation sections"). Results: verify green (web 399/399), browser checks 63/63; the end-to-end suite was not rerun for this one margin. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Registration form without scrolling, 2026-11-25 (same branch `fix/mobile-reservations`):** a wider registration card that fits desktop and tablet screens (register DR-131). Results: verify green (web 399/399), browser checks 63/63 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**List first on phones, 2026-11-25 (same branch `fix/mobile-reservations`):** the reservations screen opens as the list on a phone (register DR-130). Results: verify green (web 399/399), browser checks 53/53 on the build and on the dev server, e2e 103 passed and 26 skipped. The phone check that expected the matrix first now expects the list first; the `matchMedia` stub of `navigation.test.tsx` got its listener functions. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Phone layout of the day planner, 2026-11-25 (local branch `fix/mobile-reservations`, on top of `fix/demo-registration`):** compact reservation cards, a day header of four lines and the red line under the chosen module, phones only (register DR-129). Results: verify green (web 399/399), browser checks 49/49 on the build and on the dev server, e2e 103 passed and 26 skipped. One existing check now expects `grid` instead of `block` for a reservation card. Not tried on a physical phone. Open: on phones the time matrix is still short, because its legend takes the room below it. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Registration on the demo, 2026-11-25 (local branch `fix/demo-registration`, from main `5bc62c6`, PR #58 merged):** the demo inbox shows the registration link (register DR-128). Results: verify green (web 399/399), browser checks 45/45, e2e 103 passed and 26 skipped; on the hosted demo a registration went from form to trial workspace and back in with an emailed code. State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **Folding zones in the time matrix, 2026-11-25 (same branch `fix/ipad-layout`):** the zone bars fold (register DR-127). Results: verify green (web 395/395), browser checks 45/45 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **Folding group headings, 2026-11-25 (same branch `fix/ipad-layout`):** zones and phase stages fold on a click; a pencil opens the zone editor (register DR-126). Results: verify green (web 391/391), browser checks 44/44 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.
