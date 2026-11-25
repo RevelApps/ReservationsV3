@@ -26,7 +26,8 @@
 | 8 | Tables as labelled cards | NEW | `apps/web/src/ui/stackTable.ts` (ref helper: `data-label` from the header, explicit table roles); `className="tbl rowcards"` on nine working-list tables (named `stack` until DR-122). |
 | 9 | Page menu as an overlay below 1280 px | MODIFIED | `compactNavigation` in `StaffLayout.tsx` (was 820 px). |
 | 10 | iPad corrections (DR-122) | MODIFIED | `rowcards` class, list/matrix switch at every width, one stylesheet per entry (`entry-staff.css`, `entry-public.css`), date box, source column hidden from 821 to 900 px. |
-| 11 | Backend, contracts, database, jobs | UNCHANGED | — |
+| 11 | NL / EN in the top bar below 1280 px (DR-123) | MODIFIED | `responsive.css`, `staff-theme.css`. |
+| 12 | Backend, contracts, database, jobs | UNCHANGED | — |
 
 ## 2. Tests
 

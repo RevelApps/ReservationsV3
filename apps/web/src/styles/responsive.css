@@ -129,6 +129,25 @@
   flex: none;
 }
 
+/* Tablet and phone: the top bar shows NL / EN (the buttons keep their full
+   names for screen readers) and the location name gets the room (DR-123). */
+@media (max-width: 1279px) {
+  .topbar .lang-full {
+    display: none;
+  }
+  .topbar .lang-short {
+    display: inline;
+  }
+}
+@media (min-width: 561px) and (max-width: 1279px) {
+  .topbar .seg:has(> button[lang]) button {
+    min-width: 40px;
+  }
+  .cms-shell .cms-location {
+    max-width: min(240px, 32vw);
+  }
+}
+
 /* ---- Phone field: fits a 320 px screen ---------------------------------- */
 .phonefield {
   min-width: 0;

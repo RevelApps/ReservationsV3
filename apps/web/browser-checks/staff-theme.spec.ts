@@ -439,6 +439,20 @@ for (const [width, height] of [
     expect(date.off).toBeLessThanOrEqual(1.5);
     expect(date.lines).toBe(1);
 
+    // The top bar shows the language codes under their full names, and the whole location name.
+    const bar = page.locator('.cms-topbar');
+    for (const [name, code] of [
+      ['Nederlands', 'NL'],
+      ['English', 'EN'],
+    ] as const) {
+      const button = bar.getByRole('button', { name, exact: true });
+      await expect(button.locator('.lang-short')).toHaveText(code);
+      await expect(button.locator('.lang-short')).toBeVisible();
+      await expect(button.locator('.lang-full')).toBeHidden();
+    }
+    const cut = await bar.locator('.cms-location .nm').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(cut).toBeLessThanOrEqual(0);
+
     // The shell keeps the screen's height, and the Staff colours survive the build.
     const rail = (await page.locator('.cms-rail').boundingBox())!;
     expect(Math.round(rail.y + rail.height)).toBe(height);
@@ -478,3 +492,13 @@ for (const width of [320, 390]) {
     api.check();
   });
 }
+
+test('desktop 1440: the top bar shows the full language names', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await scenario(page);
+  await page.goto(LIST);
+  const button = page.locator('.cms-topbar').getByRole('button', { name: 'Nederlands', exact: true });
+  await expect(button.locator('.lang-full')).toBeVisible();
+  await expect(button.locator('.lang-short')).toBeHidden();
+  api.check();
+});
