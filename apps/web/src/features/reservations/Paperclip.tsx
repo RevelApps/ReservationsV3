@@ -1,8 +1,8 @@
 import { hasAdditionalInfo, isRemark, type Reservation } from '@guestit/contracts';
 import type { TFunction } from 'i18next';
-import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../ui/Icon';
+import { useMedia } from '../../ui/useMedia';
 
 /** What the paperclip reports about one reservation (FEAT-004 P2: remark, files, invoice details). */
 export interface InfoFacts {
@@ -69,16 +69,7 @@ export function Paperclip({ facts, onOpen }: { facts: InfoFacts; onOpen?: () => 
 }
 
 const PHONE = '(max-width: 820px)';
-const subscribe = (change: () => void) => {
-  const query = typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null;
-  query?.addEventListener('change', change);
-  return () => query?.removeEventListener('change', change);
-};
 /** True at phone width, where the list's paperclip is a marker only (FEAT-004 P4). */
 export function usePhone(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => (typeof window.matchMedia === 'function' ? window.matchMedia(PHONE).matches : false),
-    () => false,
-  );
+  return useMedia(PHONE);
 }

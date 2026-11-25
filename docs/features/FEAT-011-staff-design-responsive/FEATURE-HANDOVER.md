@@ -32,7 +32,8 @@
 | 14 | Group headings that fold on Tables & zones and Reservation phases; pencil for the zone editor (DR-126) | MODIFIED | `GroupHeading.tsx` (new), `ZonesPanel.tsx`, `PhasesPanel.tsx`, `settings.css`, `Icon.tsx`, locale files. |
 | 15 | Zone bars of the time matrix fold (DR-127) | MODIFIED | `TimeMatrix.tsx`, `ReservationsPage.tsx`, `GroupHeading.tsx` (now in `src/ui`), `reservations.css`. |
 | 16 | Phone: compact reservation cards, day header in four lines, red line under the chosen module (DR-129) | MODIFIED | `ReservationList.tsx`, `ReservationsPage.tsx`, `PredictionHints.tsx`, `format.ts`, `reservations.css`, `responsive.css`. |
-| 17 | Backend, contracts, database, jobs | UNCHANGED | — |
+| 17 | The day opens as the list on a phone (DR-130) | MODIFIED | `ReservationsPage.tsx`, `useMedia.ts` (new in `src/ui`), `Paperclip.tsx`. |
+| 18 | Backend, contracts, database, jobs | UNCHANGED | — |
 
 ## 2. Tests
 

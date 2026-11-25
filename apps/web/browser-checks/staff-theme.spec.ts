@@ -495,13 +495,42 @@ for (const width of [320, 390]) {
   test(`phone ${width}: list and time matrix are one tap apart`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const api = await scenario(page);
+    // The day opens as the list on a phone (register DR-130).
     await page.goto(DAY);
+    const table = page.getByRole('table', { name: 'Reserveringen' });
+    const views = page.getByRole('group', { name: 'Lijst of tijdmatrix' });
+    await expect(table).toBeVisible();
+    await expect(page.locator('.mx-blk')).toHaveCount(0);
+    await views.getByRole('button', { name: 'Tijdmatrix' }).click();
     await expect(page.locator('.mx-blk').first()).toBeVisible();
-    await page.getByRole('group', { name: 'Lijst of tijdmatrix' }).getByRole('button', { name: 'Lijst' }).click();
-    await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
+    await expect(page).toHaveURL(/view=matrix/);
+    await page.reload();
+    await expect(page.locator('.mx-blk').first()).toBeVisible();
+    await views.getByRole('button', { name: 'Lijst' }).click();
+    await expect(table).toBeVisible();
     await nothingSticksOut(page);
     await noOverflow(page);
     api.check();
+  });
+}
+
+for (const [width, height, touch, list] of [
+  [844, 390, true, true],
+  [744, 1133, true, false],
+  [1133, 744, true, false],
+  [1440, 900, false, false],
+] as const) {
+  test.describe(`first view at ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    test(`the day opens as the ${list ? 'list' : 'time matrix'}`, async ({ page }) => {
+      const api = await scenario(page);
+      await page.goto(DAY);
+      await expect(
+        list ? page.getByRole('table', { name: 'Reserveringen' }) : page.locator('.mx-blk').first(),
+      ).toBeVisible();
+      await expect(page.locator('.mx-blk').first()).toBeVisible({ visible: !list });
+      api.check();
+    });
   });
 }
 
