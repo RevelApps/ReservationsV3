@@ -451,7 +451,8 @@
   flex-wrap: wrap;
   padding: 8px 16px;
   background: var(--signal-tint);
-  border-bottom: 1px solid var(--hairline);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
   font-size: var(--fs-ui);
   flex: none;
   margin-bottom: 16px;
