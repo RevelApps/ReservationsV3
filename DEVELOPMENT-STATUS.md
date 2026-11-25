@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Touch scrolling, 2026-11-25 (same branch `fix/ipad-layout`):** a swipe on a settings card scrolls the page; the day list and the to-be-assigned list, cut off above 640 px since block B22a, scroll again (register DR-125). Results: verify green (web 387/387), browser checks 41/41 on the build and on the dev server, e2e 103 passed and 26 skipped. Not tried on a physical iPad. State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **Tablet rail, 2026-11-25 (same branch `fix/ipad-layout`):** the module rail is 104 px on tablets (was 120; register DR-124). Results: verify green (web 387/387), browser checks 38/38; end-to-end suite not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **NL / EN on tablets, 2026-11-25 (same branch `fix/ipad-layout`):** below 1280 px the top bar shows NL / EN and the whole location name fits on every iPad (register DR-123). Results: verify green (web 387/387), browser checks 38/38. The end-to-end suite was not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.

@@ -215,6 +215,33 @@
   }
 }
 
+/* A swipe that starts on a card scrolls the page (DR-125): the cards are scroll
+   containers without overflow of their own, and "contain" kept the swipe there.
+   A side panel keeps it, so the screen behind the panel stays still. */
+.work-main .modegrid > *,
+.work-main .hmgrid > *,
+.work-main .pbody {
+  overscroll-behavior: auto;
+}
+.work-main .slideover .pbody {
+  overscroll-behavior: contain;
+}
+
+/* The list of a day scrolls in its card; `.card.flush` (settings.css) cut it off (DR-125). */
+@media (min-width: 641px) {
+  .planbody > .listscroll {
+    overflow: auto;
+  }
+  /* With the suggestions above it, the list may have no height left: they scroll together. */
+  .modegrid > .planbody:has(> .suggestions) {
+    overflow-y: auto;
+  }
+  .planbody:has(> .suggestions) > .listscroll {
+    flex: none;
+    overflow: hidden;
+  }
+}
+
 /* Phone: a list grows with the page instead of scrolling in a short box
    under the day header (the time matrix keeps its own scroll area). */
 @media (max-width: 640px) {

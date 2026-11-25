@@ -21,7 +21,11 @@ const DAY = `${BASE}/reservations?date=${DATE}`;
 const LIST = `${DAY}&view=list`;
 const named = (name: string) => ({ name, phone: '+31612345678', email: 'demo@example.invalid' });
 
-async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'error' = 'ready') {
+async function scenario(
+  page: Page,
+  state: 'ready' | 'empty' | 'loading' | 'error' = 'ready',
+  extraPermissions: string[] = [],
+) {
   let rows =
     state === 'empty'
       ? []
@@ -114,6 +118,7 @@ async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'erro
               'reservation.modify',
               'reservation.service',
               'report.read',
+              ...extraPermissions,
             ],
           },
         ],
@@ -508,4 +513,73 @@ test('desktop 1440: the top bar shows the full language names', async ({ page })
   await expect(button.locator('.lang-full')).toBeVisible();
   await expect(button.locator('.lang-short')).toBeHidden();
   api.check();
+});
+
+// Touch scrolling on a tablet (register DR-125): a swipe that starts on a card scrolls.
+test.describe('touch scrolling', () => {
+  test.use({ hasTouch: true, viewport: { width: 820, height: 640 } });
+  const swipeUp = async (page: Page, target: string) => {
+    const box = (await page.locator(target).first().boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x: Math.round(box.x + box.width / 2),
+      y: Math.round(box.y + Math.min(box.height, 160) / 2),
+      yDistance: -2000,
+      gestureSourceType: 'touch',
+      speed: 4000,
+    });
+  };
+
+  test('the list of a day reaches its last row', async ({ page }) => {
+    const api = await scenario(page);
+    await page.goto(LIST);
+    const last = page.getByRole('table', { name: 'Reserveringen' }).getByRole('row').last();
+    await expect(last).toBeAttached();
+    await expect(last).not.toBeInViewport({ ratio: 1 });
+    await swipeUp(page, '.planbody > .listscroll');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    api.check();
+  });
+
+  test('a settings table scrolls the page, also on a landscape tablet', async ({ page }) => {
+    const at = '2026-09-20T10:00:00Z';
+    const common = { locationId: LOC, onlineBookable: true, priority: 1, archived: false, version: 1 };
+    const stamps = { createdAt: at, updatedAt: at, archivedAt: null };
+    const zone = { ...common, ...stamps, id: ZONE_SERRE, name: 'Serre', overbookPct: 0, sortOrder: 1 };
+    const tables = Array.from({ length: 12 }, (_, i) => ({
+      ...common,
+      ...stamps,
+      id: `0192f0a0-0000-7000-8000-0000000007${String(i).padStart(2, '0')}`,
+      zoneId: ZONE_SERRE,
+      label: String(i + 1),
+      seats: 4,
+      minParty: 2,
+      shape: 'square',
+      excluded: false,
+      attributes: [],
+      sortOrder: i,
+    }));
+    await scenario(page, 'ready', ['settings.modify']);
+    await page.route(`**/api${API}/zones`, (route) => route.fulfill({ json: { items: [zone] } }));
+    await page.route(`**/api${API}/tables`, (route) => route.fulfill({ json: { items: tables } }));
+    for (const viewport of [
+      { width: 820, height: 420 },
+      { width: 1133, height: 420 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(`${BASE}/settings/zones`);
+      const main = page.locator('.work-main');
+      await expect(page.locator('.modegrid > .card')).toBeVisible();
+      expect(await main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
+      await swipeUp(page, '.modegrid > .card');
+      await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
+    }
+  });
+
+  test('a side panel keeps its swipes to itself', async ({ page }) => {
+    const api = await scenario(page);
+    await page.goto(`${LIST}&r=new`);
+    await expect(page.locator('.slideover .pbody')).toHaveCSS('overscroll-behavior-y', 'contain');
+    api.check();
+  });
 });
