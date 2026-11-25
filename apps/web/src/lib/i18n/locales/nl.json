@@ -1288,6 +1288,8 @@
       "intro": "Zones groeperen tafels, zoals ‘Terras’ of ‘Serre’. Per tafel leg je plaatsen en kenmerken vast.",
       "archiveNote": "Een zone met tafels wordt gearchiveerd, niet verwijderd. Reserveringen blijven staan.",
       "editZone": "Zone wijzigen",
+      "editZoneNamed": "Zone {{zone}} wijzigen",
+      "viewZoneNamed": "Zone {{zone}} bekijken",
       "newZone": "Nieuwe zone",
       "unnamed": "Nieuw",
       "name": "Naam",

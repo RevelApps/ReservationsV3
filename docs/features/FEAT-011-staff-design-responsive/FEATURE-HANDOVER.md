@@ -29,7 +29,8 @@
 | 11 | NL / EN in the top bar below 1280 px (DR-123) | MODIFIED | `responsive.css`, `staff-theme.css`. |
 | 12 | Module rail 104 px on tablets (DR-124) | MODIFIED | `responsive.css`. |
 | 13 | Touch scrolling on cards; day and to-be-assigned lists scroll (DR-125) | MODIFIED | `responsive.css`. |
-| 14 | Backend, contracts, database, jobs | UNCHANGED | — |
+| 14 | Group headings that fold on Tables & zones and Reservation phases; pencil for the zone editor (DR-126) | MODIFIED | `GroupHeading.tsx` (new), `ZonesPanel.tsx`, `PhasesPanel.tsx`, `settings.css`, `Icon.tsx`, locale files. |
+| 15 | Backend, contracts, database, jobs | UNCHANGED | — |
 
 ## 2. Tests
 

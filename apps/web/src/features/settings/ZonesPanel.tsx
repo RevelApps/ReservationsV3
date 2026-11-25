@@ -7,6 +7,7 @@ import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
+import { GroupTitle, useFoldedGroups } from './GroupHeading';
 import { invalidFields, NumberInput, Switch, TextInput } from './controls';
 import { useSettingsKey, useSettingsMutation } from './queries';
 
@@ -27,6 +28,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
   const zones = useQuery({ queryKey: useSettingsKey('zones'), queryFn: () => api.zones(scope) });
   const tables = useQuery({ queryKey: useSettingsKey('tables'), queryFn: () => api.tables(scope) });
   const [selected, setSelected] = useState<Selection>(null);
+  const groups = useFoldedGroups();
   if (zones.isPending || tables.isPending) return <LoadingState />;
   if (zones.error || tables.error || !zones.data || !tables.data) {
     return <ErrorState error={zones.error ?? tables.error} onRetry={() => void zones.refetch()} />;
@@ -57,27 +59,40 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
                 const ofZone = liveTables
                   .filter((x) => x.zoneId === zone.id)
                   .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
+                const open = liveZones.length < 2 || groups.isOpen(zone.id);
                 return [
                   <tr key={zone.id}>
                     <td colSpan={3} className="grouprow">
                       <span className="spread">
-                        <button
-                          type="button"
-                          className="btn-link rowname"
-                          onClick={() => setSelected({ kind: 'zone', id: zone.id })}
-                        >
-                          {zone.name}
-                        </button>
+                        <GroupTitle
+                          title={zone.name}
+                          foldable={liveZones.length > 1}
+                          open={open}
+                          onToggle={() => groups.toggle(zone.id)}
+                        />
                         <span className="rowflex">
                           {zone.onlineBookable ? null : (
                             <span className="pill neu">{t('settings.zones.notOnline')}</span>
                           )}
+                          <button
+                            type="button"
+                            className="btn-link"
+                            aria-label={t(readOnly ? 'settings.zones.viewZoneNamed' : 'settings.zones.editZoneNamed', {
+                              zone: zone.name,
+                            })}
+                            onClick={() => setSelected({ kind: 'zone', id: zone.id })}
+                          >
+                            <Icon name={readOnly ? 'eye' : 'pencil'} />
+                          </button>
                           {readOnly ? null : (
                             <button
                               type="button"
                               className="btn-link"
                               aria-label={t('settings.zones.addTableIn', { zone: zone.name })}
-                              onClick={() => setSelected({ kind: 'table', id: 'new', zoneId: zone.id })}
+                              onClick={() => {
+                                groups.open(zone.id);
+                                setSelected({ kind: 'table', id: 'new', zoneId: zone.id });
+                              }}
                             >
                               <Icon name="plus" /> {t('settings.zones.table')}
                             </button>
@@ -86,7 +101,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
                       </span>
                     </td>
                   </tr>,
-                  ...ofZone.map((table) => (
+                  ...(open ? ofZone : []).map((table) => (
                     <tr key={table.id} className={selected?.id === table.id ? 'on' : undefined}>
                       <td>
                         <button

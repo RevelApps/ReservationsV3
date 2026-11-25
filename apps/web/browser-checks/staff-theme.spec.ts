@@ -530,6 +530,33 @@ test.describe('touch scrolling', () => {
     });
   };
 
+  const zonesScenario = async (page: Page) => {
+    const at = '2026-09-20T10:00:00Z';
+    const common = { locationId: LOC, onlineBookable: true, priority: 1, archived: false, version: 1 };
+    const stamps = { createdAt: at, updatedAt: at, archivedAt: null };
+    const zones = [
+      { ...common, ...stamps, id: ZONE_SERRE, name: 'Serre', overbookPct: 0, sortOrder: 1 },
+      { ...common, ...stamps, id: ORG, name: 'Terras', overbookPct: 0, sortOrder: 2 },
+    ];
+    const tables = Array.from({ length: 12 }, (_, i) => ({
+      ...common,
+      ...stamps,
+      id: `0192f0a0-0000-7000-8000-0000000007${String(i).padStart(2, '0')}`,
+      zoneId: i < 8 ? ZONE_SERRE : ORG,
+      label: i < 8 ? `S${i + 1}` : `T${i - 7}`,
+      seats: 4,
+      minParty: 2,
+      shape: 'square',
+      excluded: false,
+      attributes: [],
+      sortOrder: i,
+    }));
+    const api = await scenario(page, 'ready', ['settings.modify']);
+    await page.route(`**/api${API}/zones`, (route) => route.fulfill({ json: { items: zones } }));
+    await page.route(`**/api${API}/tables`, (route) => route.fulfill({ json: { items: tables } }));
+    return api;
+  };
+
   test('the list of a day reaches its last row', async ({ page }) => {
     const api = await scenario(page);
     await page.goto(LIST);
@@ -542,26 +569,7 @@ test.describe('touch scrolling', () => {
   });
 
   test('a settings table scrolls the page, also on a landscape tablet', async ({ page }) => {
-    const at = '2026-09-20T10:00:00Z';
-    const common = { locationId: LOC, onlineBookable: true, priority: 1, archived: false, version: 1 };
-    const stamps = { createdAt: at, updatedAt: at, archivedAt: null };
-    const zone = { ...common, ...stamps, id: ZONE_SERRE, name: 'Serre', overbookPct: 0, sortOrder: 1 };
-    const tables = Array.from({ length: 12 }, (_, i) => ({
-      ...common,
-      ...stamps,
-      id: `0192f0a0-0000-7000-8000-0000000007${String(i).padStart(2, '0')}`,
-      zoneId: ZONE_SERRE,
-      label: String(i + 1),
-      seats: 4,
-      minParty: 2,
-      shape: 'square',
-      excluded: false,
-      attributes: [],
-      sortOrder: i,
-    }));
-    await scenario(page, 'ready', ['settings.modify']);
-    await page.route(`**/api${API}/zones`, (route) => route.fulfill({ json: { items: [zone] } }));
-    await page.route(`**/api${API}/tables`, (route) => route.fulfill({ json: { items: tables } }));
+    await zonesScenario(page);
     for (const viewport of [
       { width: 820, height: 420 },
       { width: 1133, height: 420 },
@@ -575,6 +583,36 @@ test.describe('touch scrolling', () => {
       await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
     }
   });
+
+  // Register DR-126: a tap anywhere on a zone heading folds its tables; its own buttons keep working.
+  for (const width of [390, 820, 1133]) {
+    test(`zone headings fold at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await zonesScenario(page);
+      await page.goto(`${BASE}/settings/zones`);
+      const toggle = page.getByRole('button', { name: 'Serre', exact: true });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const row = (await page.locator('.grouprow').first().boundingBox())!;
+      expect(row.height).toBeGreaterThanOrEqual(38);
+      // The middle of the row, far from the title.
+      await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height / 2);
+      await expect(page.getByRole('button', { name: 'S1', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'T1', exact: true })).toBeVisible();
+      await toggle.tap();
+      await expect(page.getByRole('button', { name: 'S1', exact: true })).toBeVisible();
+      // The chevron stands right after the title.
+      const gap = await toggle.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el.firstChild!);
+        return el.querySelector('svg')!.getBoundingClientRect().left - text.getBoundingClientRect().right;
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(12);
+      await page.getByRole('button', { name: 'Zone Serre wijzigen' }).tap();
+      await expect(page.locator('.slideover')).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
+  }
 
   test('a side panel keeps its swipes to itself', async ({ page }) => {
     const api = await scenario(page);

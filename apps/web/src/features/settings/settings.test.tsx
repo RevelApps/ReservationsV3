@@ -181,6 +181,80 @@ describe('bookability with HQ inheritance', () => {
   });
 });
 
+describe('group headings that fold (register DR-126)', () => {
+  const common = { locationId: LOC_A, onlineBookable: true, priority: 1, archived: false, version: 1 };
+  const stamps = { createdAt: '2026-09-20T10:00:00Z', updatedAt: '2026-09-20T10:00:00Z', archivedAt: null };
+  const id = (n: number) => `0192f0a0-0000-7000-8000-0000000006${String(n).padStart(2, '0')}`;
+  const zone = (n: number, name: string) => ({
+    ...common,
+    ...stamps,
+    id: id(n),
+    name,
+    overbookPct: 0,
+    sortOrder: n,
+  });
+  const table = (n: number, zoneId: string, label: string) => ({
+    ...common,
+    ...stamps,
+    id: id(n),
+    zoneId,
+    label,
+    seats: 4,
+    minParty: 2,
+    shape: 'square',
+    excluded: false,
+    attributes: [],
+    sortOrder: n,
+  });
+  const floorOf = (zones: unknown[]) => ({
+    [`GET ${BASE}/zones`]: () => ok({ items: zones }),
+    [`GET ${BASE}/tables`]: () =>
+      ok({ items: [table(11, id(1), 'R1'), table(12, id(1), 'R2'), table(13, id(2), 'S1')] }),
+  });
+
+  it('a click on a zone hides only its tables; another click shows them', async () => {
+    setup(floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]));
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    const heading = await screen.findByRole('button', { name: 'Restaurant' });
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(heading);
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'R1' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'R2' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'S1' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(heading);
+    expect(screen.getByRole('button', { name: 'R1' })).toBeInTheDocument();
+  });
+
+  it('the pencil opens the zone and adding a table unfolds its zone', async () => {
+    setup(floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]));
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Restaurant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'R1' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tafel toevoegen in Restaurant', hidden: true }));
+    expect(screen.getByRole('button', { name: 'R1', hidden: true })).toBeInTheDocument();
+  });
+
+  it('a single zone has a plain title: nothing to fold', async () => {
+    setup(floorOf([zone(1, 'Restaurant')]));
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    expect(await screen.findByRole('button', { name: 'R1' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restaurant' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' })).toBeInTheDocument();
+  });
+
+  it('a stage of the phases folds its phases', async () => {
+    setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1), phase(2, { stage: 'seated' })] }) });
+    renderApp(`/l/${LOC_A}/settings/phases`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Voor aankomst' }));
+    expect(screen.queryByRole('button', { name: 'Fase 1' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fase 2' })).toBeInTheDocument();
+  });
+});
+
 describe('phases and offers', () => {
   it('refuses to delete a phase that is on a reservation and says why', async () => {
     const used = phase(1, { usage: 2 });

@@ -6,6 +6,7 @@ import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
+import { GroupTitle, useFoldedGroups } from './GroupHeading';
 import { invalidFields, Switch, TextInput } from './controls';
 import { usePhases, useSettingsMutation } from './queries';
 import { stackTable } from '../../ui/stackTable';
@@ -61,6 +62,7 @@ export function PhasesPanel({ readOnly }: { readOnly: boolean }) {
       version: p.version,
     }),
   );
+  const groups = useFoldedGroups();
   if (query.isPending) return <LoadingState />;
   if (query.error || !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const phases = query.data.items;
@@ -85,7 +87,14 @@ export function PhasesPanel({ readOnly }: { readOnly: boolean }) {
           <p className="sub">{t('settings.phases.count', { active, total: phases.length })}</p>
         </div>
         {readOnly ? null : (
-          <button type="button" className="btn-primary" onClick={() => setSelected('new')}>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              groups.openAll();
+              setSelected('new');
+            }}
+          >
             {t('settings.phases.add')} <Icon name="plus" />
           </button>
         )}
@@ -112,10 +121,15 @@ export function PhasesPanel({ readOnly }: { readOnly: boolean }) {
                 return [
                   <tr key={stage}>
                     <td colSpan={5} className="grouprow">
-                      {t(`settings.phases.stages.${stage}`)}
+                      <GroupTitle
+                        title={t(`settings.phases.stages.${stage}`)}
+                        foldable
+                        open={groups.isOpen(stage)}
+                        onToggle={() => groups.toggle(stage)}
+                      />
                     </td>
                   </tr>,
-                  ...group.map((p, i) => (
+                  ...(groups.isOpen(stage) ? group : []).map((p, i) => (
                     <tr key={p.id} className={selected === p.id ? 'on' : undefined}>
                       <td style={{ width: 40 }}>
                         {readOnly ? null : (
