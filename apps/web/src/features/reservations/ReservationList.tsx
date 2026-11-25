@@ -55,7 +55,7 @@ export function ReservationList({ rows, selectedId, seats, zones, types, showEnd
   const phone = usePhone();
   return (
     <div className="card flush listscroll">
-      <table className="tbl stack" ref={stackTable} aria-label={t('res.list.label')}>
+      <table className="tbl rowcards" ref={stackTable} aria-label={t('res.list.label')}>
         <thead>
           <tr>
             <th scope="col">{t('res.list.time')}</th>

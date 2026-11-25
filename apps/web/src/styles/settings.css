@@ -114,6 +114,64 @@
   text-transform: uppercase;
   color: var(--ink-2);
 }
+/* Group headings that fold their rows (register DR-126): the whole row is the
+   click area; the other controls in the row stay above it. */
+.grouprow {
+  position: relative;
+}
+.grouptitle {
+  font-weight: 600;
+  color: inherit;
+}
+/* A zone's name, as its tables below it: not in capitals. */
+.grouprow .spread .grouptitle {
+  color: var(--ink);
+  font-size: var(--fs-ui);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.grouptoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.grouptoggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.grouptoggle svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--m-base) var(--ease);
+}
+.grouptoggle[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .grouptoggle svg {
+    transition: none;
+  }
+}
+.grouprow .rowflex > * {
+  position: relative;
+  z-index: 1;
+}
 .rowname {
   font-weight: 600;
   color: var(--ink);

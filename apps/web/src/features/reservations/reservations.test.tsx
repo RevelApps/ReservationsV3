@@ -1,5 +1,5 @@
 import type { Reservation } from '@guestit/contracts';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import {
@@ -439,6 +439,45 @@ describe('the time matrix', () => {
     await waitFor(() => expect(router.state.location.search).toContain('r=new'));
     expect(await screen.findByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 19:00`);
     expect(screen.getByLabelText('Tafel')).toHaveValue(`table:${floor().tables[1]!.id}`);
+  });
+
+  it('a zone folds and unfolds on a click on its bar; the other zone stays (register DR-127)', async () => {
+    setup({ rows: [reservation(1, { time: '19:00' })] });
+    renderApp(page('&view=matrix'));
+    const kamer = await screen.findByRole('button', { name: 'Kamer', expanded: true });
+    fireEvent.click(kamer);
+    expect(kamer).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Tafel K1, 4 plaatsen')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Gast 1, 19:00, 2 gasten' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Tafel S1, 2 plaatsen')).toBeInTheDocument();
+    fireEvent.click(kamer.closest('.mx-zone')!);
+    expect(screen.getByLabelText('Tafel K1, 4 plaatsen')).toBeInTheDocument();
+  });
+
+  it('a search shows every zone, so a match is never hidden; the fold returns afterwards', async () => {
+    setup({ rows: [reservation(1, { time: '19:00' })] });
+    renderApp(page('&view=matrix'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kamer', expanded: true }));
+    const search = screen.getByRole('searchbox', { name: /gast of/i });
+    fireEvent.change(search, { target: { value: 'Gast 1' } });
+    expect(await screen.findByRole('button', { name: 'Gast 1, 19:00, 2 gasten' })).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(await screen.findByRole('button', { name: 'Kamer', expanded: false })).toBeInTheDocument();
+  });
+
+  it('the zone of an opened reservation unfolds', async () => {
+    setup({ rows: [reservation(1, { time: '19:00' })] });
+    const { router } = renderApp(page('&view=matrix'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Kamer', expanded: true }));
+    await act(() => router.navigate(`${page('&view=matrix')}&r=${reservation(1).id}`));
+    expect(await screen.findByLabelText('Tafel K1, 4 plaatsen')).toBeInTheDocument();
+  });
+
+  it('with one zone shown its bar does not fold', async () => {
+    setup({ rows: [reservation(1, { time: '19:00' })] });
+    renderApp(page(`&view=matrix&zone=${floor().zones[0]!.id}`));
+    expect(await screen.findByLabelText('Tafel K1, 4 plaatsen')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { expanded: true, name: 'Kamer' })).not.toBeInTheDocument();
   });
 });
 

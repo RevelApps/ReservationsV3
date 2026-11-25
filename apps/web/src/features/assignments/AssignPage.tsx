@@ -215,7 +215,7 @@ export function AssignPage() {
                   {t('assign.capped', { shown: WORK_LIST_MAX, total: all.length })}
                 </div>
               ) : null}
-              <table className="tbl stack" ref={stackTable} aria-label={t('assign.title')}>
+              <table className="tbl rowcards" ref={stackTable} aria-label={t('assign.title')}>
                 <thead>
                   <tr>
                     <th scope="col">{t('assign.col.arrival')}</th>

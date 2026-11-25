@@ -1,5 +1,5 @@
 /**
- * A ref for a `<table className="tbl stack">`: on a narrow screen the stylesheet
+ * A ref for a `<table className="tbl rowcards">`: on a narrow screen the stylesheet
  * shows each row as a card (styles/responsive.css), with every cell labelled by
  * its column header. This copies the visible header text into `data-label` on
  * each cell, so the labels follow the language without extra locale keys, and

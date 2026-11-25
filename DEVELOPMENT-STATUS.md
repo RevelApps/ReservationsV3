@@ -11,6 +11,18 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Folding zones in the time matrix, 2026-11-25 (same branch `fix/ipad-layout`):** the zone bars fold (register DR-127). Results: verify green (web 395/395), browser checks 45/45 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Folding group headings, 2026-11-25 (same branch `fix/ipad-layout`):** zones and phase stages fold on a click; a pencil opens the zone editor (register DR-126). Results: verify green (web 391/391), browser checks 44/44 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Touch scrolling, 2026-11-25 (same branch `fix/ipad-layout`):** a swipe on a settings card scrolls the page; the day list and the to-be-assigned list, cut off above 640 px since block B22a, scroll again (register DR-125). Results: verify green (web 387/387), browser checks 41/41 on the build and on the dev server, e2e 103 passed and 26 skipped. Not tried on a physical iPad. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**Tablet rail, 2026-11-25 (same branch `fix/ipad-layout`):** the module rail is 104 px on tablets (was 120; register DR-124). Results: verify green (web 387/387), browser checks 38/38; end-to-end suite not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**NL / EN on tablets, 2026-11-25 (same branch `fix/ipad-layout`):** below 1280 px the top bar shows NL / EN and the whole location name fits on every iPad (register DR-123). Results: verify green (web 387/387), browser checks 38/38. The end-to-end suite was not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
+
+**iPad layout, 2026-11-25 (local branch `fix/ipad-layout`, not pushed):** compared with the Codex tip `ea7401b` in WebKit at seven iPad sizes; owner: "yes fix 1-3 and the date box" (register DR-122). Fixed: list columns under their headers again (class clash `stack`, desktop too), the list/matrix switch at every width, one stylesheet per entry so the built app keeps the tablet rules and Staff tokens (the dev server hid this), the whole date above 560 px, the quick actions at 821–900 px, two tables on the iPad mini. Results: verify green (web 387/387), e2e 103 passed / 26 skipped, browser checks 37/37 on the built app and 37/37 on the dev server, WebKit audit 918 checks without sideways scroll. No physical iPad tested. Open, not changed: touch targets below 44 px (as on the Codex branch); on phones the time matrix gets very little height under the day header (existing). State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **Resend minute, 2026-11-24 (same branch):** a code request inside the resend minute no longer pushes the next code back (only sent codes count for the gap and the per-address-and-network limit); the demo card says when no code was sent. Security suite 243/243. The demo accounts on this laptop were renamed to test…@guestit.nl (local database only).
 
 **Guest colours and tablet top bar, 2026-11-24 (same branch):** the public booking pages use the staff palette and the widget's default accent is the staff charcoal `#242222` (register DR-121; migration `20261224090000_widget_accent_staff`, default only). On tablets the top bar and rail no longer scroll away after navigating (FEAT-011). Results: verify green, integration 46/47 files (the storage test needs Docker, NOT RUN), migration 22/22, e2e 103 passed / 26 skipped, browser checks 29/29.

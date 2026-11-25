@@ -1288,6 +1288,8 @@
       "intro": "Zones group tables, such as ‘Terrace’ or ‘Conservatory’. For each table you record seats and attributes.",
       "archiveNote": "A zone with tables is archived, not deleted. Reservations stay.",
       "editZone": "Change zone",
+      "editZoneNamed": "Change zone {{zone}}",
+      "viewZoneNamed": "View zone {{zone}}",
       "newZone": "New zone",
       "unnamed": "New",
       "name": "Name",

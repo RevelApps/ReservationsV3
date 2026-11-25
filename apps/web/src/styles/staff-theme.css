@@ -304,7 +304,7 @@
     font-size: 17px;
   }
   .cms-shell .cms-location {
-    max-width: calc(100vw - 235px);
+    max-width: calc(100vw - 205px);
   }
   .cms-shell .cms-location-dot {
     display: none;

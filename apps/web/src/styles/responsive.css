@@ -14,15 +14,15 @@
 
 /* ---- Tables as cards on a narrow screen (src/ui/stackTable.ts) ---------- */
 @media (max-width: 640px) {
-  .tbl.stack,
-  .tbl.stack tbody,
-  .tbl.stack tr,
-  .tbl.stack td,
-  .tbl.stack tbody th {
+  .tbl.rowcards,
+  .tbl.rowcards tbody,
+  .tbl.rowcards tr,
+  .tbl.rowcards td,
+  .tbl.rowcards tbody th {
     display: block;
     width: 100%;
   }
-  .tbl.stack thead {
+  .tbl.rowcards thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -30,15 +30,15 @@
     clip: rect(0 0 0 0);
     white-space: nowrap;
   }
-  .tbl.stack tbody tr {
+  .tbl.rowcards tbody tr {
     padding: 10px 14px;
     border-bottom: 1px solid var(--hairline);
   }
-  .tbl.stack tbody tr:last-child {
+  .tbl.rowcards tbody tr:last-child {
     border-bottom: 0;
   }
-  .tbl.stack td,
-  .tbl.stack tbody th {
+  .tbl.rowcards td,
+  .tbl.rowcards tbody th {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -50,8 +50,8 @@
     overflow-wrap: anywhere;
   }
   /* Labels form a column on the left; the values follow, left aligned. */
-  .tbl.stack td::before,
-  .tbl.stack tbody th::before {
+  .tbl.rowcards td::before,
+  .tbl.rowcards tbody th::before {
     /* Shown, not read: a screen reader already announces the column header. */
     content: attr(data-label) / '';
     flex: 0 0 96px;
@@ -61,33 +61,42 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  .tbl.stack td[data-label='']::before,
-  .tbl.stack tbody th[data-label='']::before,
-  .tbl.stack td:not([data-label])::before {
+  .tbl.rowcards td[data-label='']::before,
+  .tbl.rowcards tbody th[data-label='']::before,
+  .tbl.rowcards td:not([data-label])::before {
     content: none;
   }
   /* The first cell is the row's name: a little larger, on its own line. */
-  .tbl.stack tbody tr > :first-child {
+  .tbl.rowcards tbody tr > :first-child {
     font-size: 15px;
   }
   /* Cells hidden on a tablet (source, quick actions) return on a phone card. */
-  .tbl.stack .col-src,
-  .tbl.stack .col-qa {
+  .tbl.rowcards .col-src,
+  .tbl.rowcards .col-qa {
     display: flex;
   }
-  .tbl.stack .col-qa {
+  .tbl.rowcards .col-qa {
     padding-top: 6px;
   }
-  .tbl.stack .col-qa:not(:has(button)) {
+  .tbl.rowcards .col-qa:not(:has(button)) {
     display: none;
   }
   /* A full-width row (empty state, group heading) stays one block. */
-  .tbl.stack td[colspan] {
+  .tbl.rowcards td[colspan] {
     display: block;
     text-align: center;
   }
-  .tbl.stack td[colspan] > * {
+  .tbl.rowcards td[colspan] > * {
     text-align: inherit;
+  }
+}
+
+/* Tablet upright: the same lists stay tables, with tighter cells so every column fits. */
+@media (min-width: 641px) and (max-width: 820px) {
+  .tbl.rowcards th,
+  .tbl.rowcards td {
+    padding-left: 8px;
+    padding-right: 8px;
   }
 }
 
@@ -120,6 +129,25 @@
   flex: none;
 }
 
+/* Tablet and phone: the top bar shows NL / EN (the buttons keep their full
+   names for screen readers) and the location name gets the room (DR-123). */
+@media (max-width: 1279px) {
+  .topbar .lang-full {
+    display: none;
+  }
+  .topbar .lang-short {
+    display: inline;
+  }
+}
+@media (min-width: 561px) and (max-width: 1279px) {
+  .topbar .seg:has(> button[lang]) button {
+    min-width: 40px;
+  }
+  .cms-shell .cms-location {
+    max-width: min(240px, 32vw);
+  }
+}
+
 /* ---- Phone field: fits a 320 px screen ---------------------------------- */
 .phonefield {
   min-width: 0;
@@ -144,11 +172,19 @@
   .cms-shell .workspace {
     min-height: 0;
   }
+  /* A narrower rail than on a desktop (120 px); labels stay on one line (DR-124). */
+  .cms-shell .cms-rail {
+    width: 104px;
+  }
+  .cms-shell .cms-module {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
   .cms-shell .cms-panel {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 120px;
+    left: 104px;
     z-index: 40;
     width: 260px;
     box-shadow: 8px 0 24px rgba(0, 0, 0, 0.12);
@@ -176,6 +212,33 @@
   }
   .cms-shell .cms-module span {
     max-width: 100%;
+  }
+}
+
+/* A swipe that starts on a card scrolls the page (DR-125): the cards are scroll
+   containers without overflow of their own, and "contain" kept the swipe there.
+   A side panel keeps it, so the screen behind the panel stays still. */
+.work-main .modegrid > *,
+.work-main .hmgrid > *,
+.work-main .pbody {
+  overscroll-behavior: auto;
+}
+.work-main .slideover .pbody {
+  overscroll-behavior: contain;
+}
+
+/* The list of a day scrolls in its card; `.card.flush` (settings.css) cut it off (DR-125). */
+@media (min-width: 641px) {
+  .planbody > .listscroll {
+    overflow: auto;
+  }
+  /* With the suggestions above it, the list may have no height left: they scroll together. */
+  .modegrid > .planbody:has(> .suggestions) {
+    overflow-y: auto;
+  }
+  .planbody:has(> .suggestions) > .listscroll {
+    flex: none;
+    overflow: hidden;
   }
 }
 

@@ -9,8 +9,8 @@ interface Props {
 
 /**
  * Switches the UI language in place (acceptance 6): only text re-renders;
- * no component is remounted, so unsaved form input stays. On a phone it
- * shows the language code (block B22a; register DR-70).
+ * no component is remounted, so unsaved form input stays. In the top
+ * bar of a tablet or phone it shows the language code (register DR-70, DR-123).
  */
 export function LanguageSwitch({ onChange }: Props) {
   const { t, i18n } = useTranslation();

@@ -21,7 +21,11 @@ const DAY = `${BASE}/reservations?date=${DATE}`;
 const LIST = `${DAY}&view=list`;
 const named = (name: string) => ({ name, phone: '+31612345678', email: 'demo@example.invalid' });
 
-async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'error' = 'ready') {
+async function scenario(
+  page: Page,
+  state: 'ready' | 'empty' | 'loading' | 'error' = 'ready',
+  extraPermissions: string[] = [],
+) {
   let rows =
     state === 'empty'
       ? []
@@ -75,7 +79,8 @@ async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'erro
     updatedAt: '2026-09-20T10:00:00Z',
     archivedAt: null,
   };
-  await page.route('**/api/**', async (route) => {
+  // Only the API itself: the dev server also serves source files from /src/lib/api.
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname.replace(/^\/api/, '');
@@ -113,6 +118,7 @@ async function scenario(page: Page, state: 'ready' | 'empty' | 'loading' | 'erro
               'reservation.modify',
               'reservation.service',
               'report.read',
+              ...extraPermissions,
             ],
           },
         ],
@@ -326,7 +332,7 @@ async function nothingSticksOut(page: Page) {
   const out = await page.evaluate(() => {
     const vw = innerWidth;
     // The header of a stacked table is visually hidden (clipped) but kept for screen readers.
-    const scrollArea = '.mx-wrap, .zoneseg, .bars, .reporttable, .hqweek, .tbl.stack thead';
+    const scrollArea = '.mx-wrap, .zoneseg, .bars, .reporttable, .hqweek, .tbl.rowcards thead';
     return [...document.querySelectorAll('body *')]
       .filter((el) => {
         const r = el.getBoundingClientRect();
@@ -386,9 +392,252 @@ for (const width of [768, 1024]) {
     await toggle.click();
     await expect(page.locator('.cms-panel')).toBeVisible();
     await expect(page.locator('.cms-panel')).toHaveCSS('position', 'absolute');
+    // It opens against the rail.
+    const rail = (await page.locator('.cms-rail').boundingBox())!;
+    expect((await page.locator('.cms-panel').boundingBox())!.x).toBe(rail.x + rail.width);
     expect((await page.locator('main#main').boundingBox())!.width).toBe(before!.width);
     await nothingSticksOut(page);
     await noOverflow(page);
     api.check();
   });
 }
+
+// FEAT-011 on iPads (register DR-122): Safari's visible area on an iPad mini, 10.2", 11" and 13".
+// These run on the built app: the order of the stylesheets there decided which tablet rule won.
+for (const [width, height] of [
+  [744, 1026],
+  [810, 989],
+  [834, 1103],
+  [1032, 1269],
+  [1133, 643],
+  [1180, 713],
+] as const) {
+  test(`iPad ${width}x${height}: list, view switch, date, shell and reservation panel`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    const api = await scenario(page);
+    await page.goto(LIST);
+    const table = page.getByRole('table', { name: 'Reserveringen' });
+    await expect(table.getByText('Familie Jansen')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+
+    // Every column header stands above its own column, and the list fills its card.
+    const layout = await table.evaluate((el: HTMLTableElement) => {
+      const left = (cells: HTMLCollectionOf<HTMLTableCellElement>) =>
+        [...cells].filter((c) => c.getClientRects().length).map((c) => Math.round(c.getBoundingClientRect().left));
+      return {
+        head: left(el.tHead!.rows[0]!.cells),
+        row: left(el.tBodies[0]!.rows[0]!.cells),
+        gap: el.parentElement!.clientWidth - el.tHead!.rows[0]!.getBoundingClientRect().width,
+      };
+    });
+    expect(layout.head).toEqual(layout.row);
+    expect(Math.abs(layout.gap)).toBeLessThanOrEqual(1);
+
+    // The date is whole and stands in the middle of its box.
+    const date = await page.locator('.datebox').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const text = el.querySelector('time')!.getBoundingClientRect();
+      return {
+        cut: el.scrollWidth - el.clientWidth,
+        off: Math.abs((box.top + box.bottom - text.top - text.bottom) / 2),
+        lines: el.querySelector('time')!.getClientRects().length,
+      };
+    });
+    expect(date.cut).toBeLessThanOrEqual(0);
+    expect(date.off).toBeLessThanOrEqual(1.5);
+    expect(date.lines).toBe(1);
+
+    // The top bar shows the language codes under their full names, and the whole location name.
+    const bar = page.locator('.cms-topbar');
+    for (const [name, code] of [
+      ['Nederlands', 'NL'],
+      ['English', 'EN'],
+    ] as const) {
+      const button = bar.getByRole('button', { name, exact: true });
+      await expect(button.locator('.lang-short')).toHaveText(code);
+      await expect(button.locator('.lang-short')).toBeVisible();
+      await expect(button.locator('.lang-full')).toBeHidden();
+    }
+    const cut = await bar.locator('.cms-location .nm').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(cut).toBeLessThanOrEqual(0);
+
+    // The shell keeps the screen's height, and the Staff colours survive the build.
+    const rail = (await page.locator('.cms-rail').boundingBox())!;
+    expect(Math.round(rail.y + rail.height)).toBe(height);
+    // The tablet rail is 104 px wide and every label fits on one line.
+    expect(rail.width).toBe(104);
+    for (const label of await page.locator('.cms-module').all())
+      expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(page.locator('.cms-page-context')).toHaveCSS('color', 'rgb(98, 93, 89)');
+
+    // List and time matrix are one tap apart.
+    const views = page.getByRole('group', { name: 'Lijst of tijdmatrix' });
+    await views.getByRole('button', { name: 'Tijdmatrix' }).click();
+    await expect(page.locator('.mx-blk').first()).toBeVisible();
+    await views.getByRole('button', { name: 'Lijst' }).click();
+    await expect(table).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`ipad-${width}.png`) });
+
+    // The reservation panel shows every field whole.
+    await page.getByRole('button', { name: 'Familie Jansen', exact: true }).click();
+    const panel = page.locator('.slideover');
+    await expect(panel.locator('.edcard h2')).toHaveText('Familie Jansen');
+    expect((await panel.boundingBox())!.width).toBe(width <= 820 ? width : 560);
+    const body = await panel.locator('.pbody').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(body).toBeLessThanOrEqual(0);
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    api.check();
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`phone ${width}: list and time matrix are one tap apart`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const api = await scenario(page);
+    await page.goto(DAY);
+    await expect(page.locator('.mx-blk').first()).toBeVisible();
+    await page.getByRole('group', { name: 'Lijst of tijdmatrix' }).getByRole('button', { name: 'Lijst' }).click();
+    await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    api.check();
+  });
+}
+
+test('desktop 1440: the top bar shows the full language names', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const api = await scenario(page);
+  await page.goto(LIST);
+  const button = page.locator('.cms-topbar').getByRole('button', { name: 'Nederlands', exact: true });
+  await expect(button.locator('.lang-full')).toBeVisible();
+  await expect(button.locator('.lang-short')).toBeHidden();
+  api.check();
+});
+
+// Touch scrolling on a tablet (register DR-125): a swipe that starts on a card scrolls.
+test.describe('touch scrolling', () => {
+  test.use({ hasTouch: true, viewport: { width: 820, height: 640 } });
+  const swipeUp = async (page: Page, target: string) => {
+    const box = (await page.locator(target).first().boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x: Math.round(box.x + box.width / 2),
+      y: Math.round(box.y + Math.min(box.height, 160) / 2),
+      yDistance: -2000,
+      gestureSourceType: 'touch',
+      speed: 4000,
+    });
+  };
+
+  const zonesScenario = async (page: Page) => {
+    const at = '2026-09-20T10:00:00Z';
+    const common = { locationId: LOC, onlineBookable: true, priority: 1, archived: false, version: 1 };
+    const stamps = { createdAt: at, updatedAt: at, archivedAt: null };
+    const zones = [
+      { ...common, ...stamps, id: ZONE_SERRE, name: 'Serre', overbookPct: 0, sortOrder: 1 },
+      { ...common, ...stamps, id: ORG, name: 'Terras', overbookPct: 0, sortOrder: 2 },
+    ];
+    const tables = Array.from({ length: 12 }, (_, i) => ({
+      ...common,
+      ...stamps,
+      id: `0192f0a0-0000-7000-8000-0000000007${String(i).padStart(2, '0')}`,
+      zoneId: i < 8 ? ZONE_SERRE : ORG,
+      label: i < 8 ? `S${i + 1}` : `T${i - 7}`,
+      seats: 4,
+      minParty: 2,
+      shape: 'square',
+      excluded: false,
+      attributes: [],
+      sortOrder: i,
+    }));
+    const api = await scenario(page, 'ready', ['settings.modify']);
+    await page.route(`**/api${API}/zones`, (route) => route.fulfill({ json: { items: zones } }));
+    await page.route(`**/api${API}/tables`, (route) => route.fulfill({ json: { items: tables } }));
+    return api;
+  };
+
+  test('the list of a day reaches its last row', async ({ page }) => {
+    const api = await scenario(page);
+    await page.goto(LIST);
+    const last = page.getByRole('table', { name: 'Reserveringen' }).getByRole('row').last();
+    await expect(last).toBeAttached();
+    await expect(last).not.toBeInViewport({ ratio: 1 });
+    await swipeUp(page, '.planbody > .listscroll');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    api.check();
+  });
+
+  test('a settings table scrolls the page, also on a landscape tablet', async ({ page }) => {
+    await zonesScenario(page);
+    for (const viewport of [
+      { width: 820, height: 420 },
+      { width: 1133, height: 420 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto(`${BASE}/settings/zones`);
+      const main = page.locator('.work-main');
+      await expect(page.locator('.modegrid > .card')).toBeVisible();
+      expect(await main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(20);
+      await swipeUp(page, '.modegrid > .card');
+      await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
+    }
+  });
+
+  // Register DR-126: a tap anywhere on a zone heading folds its tables; its own buttons keep working.
+  for (const width of [390, 820, 1133]) {
+    test(`zone headings fold at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await zonesScenario(page);
+      await page.goto(`${BASE}/settings/zones`);
+      const toggle = page.getByRole('button', { name: 'Serre', exact: true });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const row = (await page.locator('.grouprow').first().boundingBox())!;
+      expect(row.height).toBeGreaterThanOrEqual(38);
+      // The middle of the row, far from the title.
+      await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height / 2);
+      await expect(page.getByRole('button', { name: 'S1', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'T1', exact: true })).toBeVisible();
+      await toggle.tap();
+      await expect(page.getByRole('button', { name: 'S1', exact: true })).toBeVisible();
+      // The chevron stands right after the title.
+      const gap = await toggle.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el.firstChild!);
+        return el.querySelector('svg')!.getBoundingClientRect().left - text.getBoundingClientRect().right;
+      });
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThanOrEqual(12);
+      await page.getByRole('button', { name: 'Zone Serre wijzigen' }).tap();
+      await expect(page.locator('.slideover')).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    });
+  }
+
+  // Register DR-127: the whole zone bar of the time matrix folds, also when it is scrolled sideways.
+  test('zones of the time matrix fold on a tap', async ({ page }) => {
+    const api = await scenario(page);
+    await page.goto(`${DAY}&view=matrix`);
+    const zone = page.locator('.mx-zone').first();
+    const toggle = zone.getByRole('button');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const lanes = await page.locator('.mx-row').count();
+    await page.locator('.mx-wrap').evaluate((el) => el.scrollTo(300, 0));
+    const wrap = (await page.locator('.mx-wrap').boundingBox())!;
+    const bar = (await zone.boundingBox())!;
+    await page.touchscreen.tap(wrap.x + wrap.width - 40, bar.y + bar.height / 2);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(await page.locator('.mx-row').count()).toBeLessThan(lanes);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.mx-row')).toHaveCount(lanes);
+    api.check();
+  });
+
+  test('a side panel keeps its swipes to itself', async ({ page }) => {
+    const api = await scenario(page);
+    await page.goto(`${LIST}&r=new`);
+    await expect(page.locator('.slideover .pbody')).toHaveCSS('overscroll-behavior-y', 'contain');
+    api.check();
+  });
+});

@@ -1132,6 +1132,42 @@ body:has(.toast) .planbody .mx-wrap {
   padding: 0 12px;
   white-space: nowrap;
 }
+/* A zone folds (register DR-127): its whole bar is the click area. */
+.mx-zone.foldable {
+  cursor: pointer;
+}
+.mx-zone + .mx-zone {
+  border-top: 0;
+}
+.mx-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  cursor: pointer;
+}
+.mx-fold svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--m-base) var(--ease);
+}
+.mx-fold[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-fold svg {
+    transition: none;
+  }
+}
 .mx-zone b {
   font-weight: 700;
   color: #4b4a34;
@@ -1797,11 +1833,8 @@ body:has(.toast) .planbody .mx-wrap {
   .fgrid3 {
     grid-template-columns: 1fr;
   }
-  /* on a phone nothing sticks out: the toolbar wraps, the matrix toggle makes
-     way (the list is the phone view, as in the prototype) and the search fills its line */
-  .ph-right .iconseg {
-    display: none;
-  }
+  /* nothing sticks out: the toolbar wraps and the search fills its line. The
+     list/matrix switch stays: the matrix is the default view (register DR-116) */
   .ph-right .srch.klein {
     flex: 1 1 auto;
     width: auto;
@@ -1834,14 +1867,39 @@ body:has(.toast) .planbody .mx-wrap {
     flex: 1 1 100%;
     margin-left: 0;
   }
+}
+/* the date stays on one line; only on a phone may it be cut short */
+@media (max-width: 1000px) {
+  .datenav .datebox {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 560px) {
   .datenav .datebox {
     display: block;
+    line-height: calc(var(--btn-h) - 2px);
     text-align: left;
     min-width: 0;
     max-width: 150px;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+/* small phone: the new-reservation button shows its plus; its name stays for screen readers */
+@media (max-width: 420px) {
+  .ph-right .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+}
+/* 11" tablet upright: without the source column the quick actions fit */
+@media (min-width: 821px) and (max-width: 900px) {
+  .tbl .col-src {
+    display: none;
   }
 }
 
