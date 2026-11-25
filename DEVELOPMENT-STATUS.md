@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Phone layout of the day planner, 2026-11-25 (local branch `fix/mobile-reservations`, on top of `fix/demo-registration`):** compact reservation cards, a day header of four lines and the red line under the chosen module, phones only (register DR-129). Results: verify green (web 399/399), browser checks 49/49 on the build and on the dev server, e2e 103 passed and 26 skipped. One existing check now expects `grid` instead of `block` for a reservation card. Not tried on a physical phone. Open: on phones the time matrix is still short, because its legend takes the room below it. State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **Registration on the demo, 2026-11-25 (local branch `fix/demo-registration`, from main `5bc62c6`, PR #58 merged):** the demo inbox shows the registration link (register DR-128). Results: verify green (web 399/399), browser checks 45/45, e2e 103 passed and 26 skipped; on the hosted demo a registration went from form to trial workspace and back in with an emailed code. State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **Folding zones in the time matrix, 2026-11-25 (same branch `fix/ipad-layout`):** the zone bars fold (register DR-127). Results: verify green (web 395/395), browser checks 45/45 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.

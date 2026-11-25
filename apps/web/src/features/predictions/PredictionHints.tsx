@@ -22,7 +22,7 @@ export function DayForecast({ date }: { date: string }) {
       : t('predict.cancellations', { value: number(expected.cancellations, locale, 1) }),
   ].filter(Boolean);
   return (
-    <span className="pill neu" title={t('predict.dayHint')} data-testid="day-forecast">
+    <span className="pill neu dayforecast" title={t('predict.dayHint')} data-testid="day-forecast">
       {t('predict.expected', { parts: parts.join(' · ') })}
     </span>
   );

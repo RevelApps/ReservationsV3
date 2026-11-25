@@ -1644,6 +1644,11 @@ body:has(.toast) .planbody .mx-wrap {
   background: var(--surface-1);
   font-size: var(--fs-input);
 }
+/* Phone only (styles/responsive.css). */
+.cardicon,
+.date-short {
+  display: none;
+}
 .rowlink {
   font-weight: 600;
   text-align: left;

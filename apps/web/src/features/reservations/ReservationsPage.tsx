@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
-import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
+import { addDays, businessDate, formatBusinessDate, formatBusinessDateShort, isBusinessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
@@ -310,7 +310,7 @@ export function ReservationsPage() {
 
   return (
     <div className={`resscreen${selected ? ' panel-open' : ''}`}>
-      <div className="planhead">
+      <div className={`planhead dayhead-bar${filtersOpen ? ' more' : ''}${zone ? ' zoned' : ''}`}>
         <div className="ph-left">
           <h1 id="day-title">{t('day.title')}</h1>
           <span className="iconseg dagdienst" role="group" aria-label={t('res.mode.label')}>
@@ -364,7 +364,12 @@ export function ReservationsPage() {
               <Icon name="left" />
             </button>
             <span className="datebox" aria-live="polite">
-              <time dateTime={date}>{label}</time>
+              <time dateTime={date}>
+                <span className="date-full">{label}</span>
+                <span className="date-short" aria-hidden="true">
+                  {formatBusinessDateShort(date, locale, today)}
+                </span>
+              </time>
             </span>
             <button
               type="button"

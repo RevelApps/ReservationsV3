@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, businessDate, formatBusinessDate, formatMoney, formatTime, isBusinessDate } from './format';
+import {
+  addDays,
+  businessDate,
+  formatBusinessDate,
+  formatBusinessDateShort,
+  formatMoney,
+  formatTime,
+  isBusinessDate,
+} from './format';
 
 describe('dates and amounts (block B16; ADR 0016)', () => {
   it('takes the business date in the location’s zone, not the browser’s', () => {
@@ -24,6 +32,9 @@ describe('dates and amounts (block B16; ADR 0016)', () => {
   it('formats in Dutch and English', () => {
     expect(formatBusinessDate('2026-09-19', 'nl')).toBe('zaterdag 19 september 2026');
     expect(formatBusinessDate('2026-09-19', 'en')).toBe('Saturday, 19 September 2026');
+    expect(formatBusinessDateShort('2026-11-26', 'nl', '2026-11-25')).toBe('do 26 nov');
+    expect(formatBusinessDateShort('2027-01-02', 'nl', '2026-11-25')).toBe('za 2 jan 2027');
+    expect(formatBusinessDateShort('2026-11-26', 'en', '2026-11-25')).toMatch(/^Thu,? 26 Nov$/);
     expect(formatTime('2026-09-19T18:30:00Z', 'nl', 'Europe/Amsterdam')).toBe('20:30');
     expect(formatMoney(1250, 'EUR', 'nl').replace(/\s/g, ' ')).toBe('€ 12,50');
     expect(formatMoney(1250, 'EUR', 'en')).toBe('€12.50');

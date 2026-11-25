@@ -354,7 +354,7 @@ for (const width of [320, 390]) {
     await expect(table).toBeVisible();
     await expect(table.locator('thead')).toHaveCSS('position', 'absolute');
     const row = table.getByRole('row').filter({ hasText: 'Familie Jansen' });
-    await expect(row).toHaveCSS('display', 'block');
+    await expect(row).toHaveCSS('display', 'grid');
     await expect(row.getByRole('cell').first()).toHaveAttribute('data-label', 'Tijd');
     const guest = row.getByRole('cell').nth(1);
     await expect(guest).toHaveAttribute('data-label', 'Gast');
@@ -501,6 +501,49 @@ for (const width of [320, 390]) {
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
     await nothingSticksOut(page);
     await noOverflow(page);
+    api.check();
+  });
+}
+
+// Phone: compact reservation cards, the day header in four lines, the red line under the module (register DR-129).
+for (const width of [320, 390, 430, 640]) {
+  test(`phone ${width}: compact cards and a compact day header`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const api = await scenario(page);
+    await page.goto(LIST);
+    const row = page
+      .getByRole('table', { name: 'Reserveringen' })
+      .getByRole('row')
+      .filter({ hasText: 'Familie Jansen' });
+    await expect(row).toBeVisible();
+    expect((await row.boundingBox())!.height).toBeLessThan(160);
+    // Time, name and status share the first line.
+    const top = async (selector: string) => (await row.locator(selector).boundingBox())!.y;
+    expect(Math.abs((await top('.c-time')) - (await top('.c-status')))).toBeLessThan(8);
+    expect(Math.abs((await top('.c-time')) - (await top('.c-guest')))).toBeLessThan(8);
+    const head = page.locator('.dayhead-bar');
+    expect((await head.boundingBox())!.height).toBeLessThan(220);
+    for (const name of ['Vorige dag', 'Volgende dag', 'Filters', 'Lijst'])
+      await expect(head.getByRole('button', { name, exact: true })).toBeInViewport();
+    await expect(head.getByRole('searchbox')).toBeInViewport();
+    const title = await page.locator('#day-title').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(title).toBeLessThanOrEqual(0);
+    const date = await head.locator('.datebox').evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(date).toBeLessThanOrEqual(0);
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    await head.getByRole('button', { name: 'Filters', exact: true }).click();
+    await expect(page.locator('#res-filters')).toBeVisible();
+    await nothingSticksOut(page);
+    if (width <= 560) {
+      const line = await page.locator('.cms-module[aria-current]').evaluate((el) => {
+        const s = getComputedStyle(el, '::before');
+        return { bottom: s.bottom, height: s.height, width: parseFloat(s.width) };
+      });
+      expect(line).toMatchObject({ bottom: '0px', height: '3px' });
+      expect(line.width).toBeGreaterThan(20);
+    }
+    await page.screenshot({ path: info.outputPath(`phone-compact-${width}.png`) });
     api.check();
   });
 }
