@@ -172,11 +172,19 @@
   .cms-shell .workspace {
     min-height: 0;
   }
+  /* A narrower rail than on a desktop (120 px); labels stay on one line (DR-124). */
+  .cms-shell .cms-rail {
+    width: 104px;
+  }
+  .cms-shell .cms-module {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
   .cms-shell .cms-panel {
     position: absolute;
     top: 0;
     bottom: 0;
-    left: 120px;
+    left: 104px;
     z-index: 40;
     width: 260px;
     box-shadow: 8px 0 24px rgba(0, 0, 0, 0.12);

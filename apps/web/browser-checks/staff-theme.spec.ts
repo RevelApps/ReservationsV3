@@ -387,6 +387,9 @@ for (const width of [768, 1024]) {
     await toggle.click();
     await expect(page.locator('.cms-panel')).toBeVisible();
     await expect(page.locator('.cms-panel')).toHaveCSS('position', 'absolute');
+    // It opens against the rail.
+    const rail = (await page.locator('.cms-rail').boundingBox())!;
+    expect((await page.locator('.cms-panel').boundingBox())!.x).toBe(rail.x + rail.width);
     expect((await page.locator('main#main').boundingBox())!.width).toBe(before!.width);
     await nothingSticksOut(page);
     await noOverflow(page);
@@ -456,6 +459,10 @@ for (const [width, height] of [
     // The shell keeps the screen's height, and the Staff colours survive the build.
     const rail = (await page.locator('.cms-rail').boundingBox())!;
     expect(Math.round(rail.y + rail.height)).toBe(height);
+    // The tablet rail is 104 px wide and every label fits on one line.
+    expect(rail.width).toBe(104);
+    for (const label of await page.locator('.cms-module').all())
+      expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await expect(page.locator('.cms-page-context')).toHaveCSS('color', 'rgb(98, 93, 89)');
 
     // List and time matrix are one tap apart.

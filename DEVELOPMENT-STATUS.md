@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Tablet rail, 2026-11-25 (same branch `fix/ipad-layout`):** the module rail is 104 px on tablets (was 120; register DR-124). Results: verify green (web 387/387), browser checks 38/38; end-to-end suite not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **NL / EN on tablets, 2026-11-25 (same branch `fix/ipad-layout`):** below 1280 px the top bar shows NL / EN and the whole location name fits on every iPad (register DR-123). Results: verify green (web 387/387), browser checks 38/38. The end-to-end suite was not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **iPad layout, 2026-11-25 (local branch `fix/ipad-layout`, not pushed):** compared with the Codex tip `ea7401b` in WebKit at seven iPad sizes; owner: "yes fix 1-3 and the date box" (register DR-122). Fixed: list columns under their headers again (class clash `stack`, desktop too), the list/matrix switch at every width, one stylesheet per entry so the built app keeps the tablet rules and Staff tokens (the dev server hid this), the whole date above 560 px, the quick actions at 821–900 px, two tables on the iPad mini. Results: verify green (web 387/387), e2e 103 passed / 26 skipped, browser checks 37/37 on the built app and 37/37 on the dev server, WebKit audit 918 checks without sideways scroll. No physical iPad tested. Open, not changed: touch targets below 44 px (as on the Codex branch); on phones the time matrix gets very little height under the day header (existing). State: **IMPLEMENTED_PENDING_REVIEW**.
