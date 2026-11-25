@@ -86,7 +86,7 @@ export function SignUpPage() {
   const countries = settings.data?.countries ?? REGISTRATION_COUNTRIES;
 
   return (
-    <AuthLayout title={t('signup.title')}>
+    <AuthLayout title={t('signup.title')} wide>
       <h1>{t('signup.title')}</h1>
       {sentTo ? (
         <>
@@ -116,49 +116,53 @@ export function SignUpPage() {
               errors={bad.has('restaurantName') ? [t('signup.invalid')] : []}
               onChange={(event) => set({ restaurantName: event.target.value })}
             />
-            <TextField
-              label={t('signup.town')}
-              autoComplete="address-level2"
-              required
-              maxLength={100}
-              value={draft.town}
-              errors={bad.has('town') ? [t('signup.invalid')] : []}
-              onChange={(event) => set({ town: event.target.value })}
-            />
-            <div className="field">
-              <label htmlFor={`${id}-country`}>{t('signup.country')}</label>
-              <select
-                id={`${id}-country`}
-                value={draft.country}
-                onChange={(event) => set({ country: event.target.value as RegistrationCountry })}
-              >
-                {countries.map((code) => (
-                  <option key={code} value={code}>
-                    {t(`signup.countries.${code}`)}
-                  </option>
-                ))}
-              </select>
+            <div className="auth-pair">
+              <TextField
+                label={t('signup.town')}
+                autoComplete="address-level2"
+                required
+                maxLength={100}
+                value={draft.town}
+                errors={bad.has('town') ? [t('signup.invalid')] : []}
+                onChange={(event) => set({ town: event.target.value })}
+              />
+              <div className="field">
+                <label htmlFor={`${id}-country`}>{t('signup.country')}</label>
+                <select
+                  id={`${id}-country`}
+                  value={draft.country}
+                  onChange={(event) => set({ country: event.target.value as RegistrationCountry })}
+                >
+                  {countries.map((code) => (
+                    <option key={code} value={code}>
+                      {t(`signup.countries.${code}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
             <h2 className="auth-step">{t('signup.you')}</h2>
-            <TextField
-              label={t('signup.name')}
-              autoComplete="name"
-              required
-              maxLength={200}
-              value={draft.name}
-              errors={bad.has('name') ? [t('signup.invalid')] : []}
-              onChange={(event) => set({ name: event.target.value })}
-            />
-            <TextField
-              label={t('signup.email')}
-              type="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-              value={draft.email}
-              errors={bad.has('email') ? [t('signup.invalidEmail')] : []}
-              onChange={(event) => set({ email: event.target.value })}
-            />
+            <div className="auth-pair">
+              <TextField
+                label={t('signup.name')}
+                autoComplete="name"
+                required
+                maxLength={200}
+                value={draft.name}
+                errors={bad.has('name') ? [t('signup.invalid')] : []}
+                onChange={(event) => set({ name: event.target.value })}
+              />
+              <TextField
+                label={t('signup.email')}
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                value={draft.email}
+                errors={bad.has('email') ? [t('signup.invalidEmail')] : []}
+                onChange={(event) => set({ email: event.target.value })}
+              />
+            </div>
             <p className="field-hint">{t('signup.trialNote')}</p>
             <button type="submit" className="auth-submit" disabled={busy || !complete}>
               {busy ? t('signup.submitting') : t('signup.submit')}

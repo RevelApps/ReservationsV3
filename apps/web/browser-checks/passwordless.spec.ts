@@ -82,3 +82,58 @@ for (const width of [1440, 768, 390, 320]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+// The registration form fits the height of a desktop or tablet screen (register DR-131); a phone scrolls.
+for (const [width, height, fits] of [
+  [1920, 950, true],
+  [1720, 847, true],
+  [1440, 700, true],
+  [1280, 600, true],
+  [1133, 674, true],
+  [1024, 690, true],
+  [820, 1110, true],
+  [768, 950, true],
+  [744, 1060, true],
+  [390, 740, false],
+] as const) {
+  test(`registration ${width} × ${height}: ${fits ? 'the whole form fits' : 'nothing sticks out'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.route('**/api/client-config', (route) => route.fulfill({ json: { errorMonitoringDsn: null } }));
+    await page.route('**/api/me', (route) =>
+      route.fulfill({ status: 401, json: { error: { type: 'auth', code: 'UNAUTHENTICATED', message: 'Sign in' } } }),
+    );
+    await page.route('**/api/onboarding/settings', (route) =>
+      route.fulfill({ json: { captcha: { provider: 'unconfigured' }, countries: ['NL', 'BE', 'DE', 'GB', 'FR'] } }),
+    );
+    await page.goto('/signup');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByLabel('Naam van het restaurant')).toBeVisible();
+    for (const [lang, name] of [
+      ['nl', 'Registreren'],
+      ['en', 'Register'],
+    ] as const) {
+      await page.locator(`button[lang="${lang}"]`).click();
+      const submit = page.getByRole('button', { name, exact: true });
+      await expect(submit).toBeVisible();
+      const over = await page.evaluate(() => {
+        const s = document.scrollingElement!;
+        return { x: s.scrollWidth - innerWidth, y: s.scrollHeight - innerHeight };
+      });
+      expect(over.x).toBeLessThanOrEqual(0);
+      if (!fits) continue;
+      expect(over.y).toBeLessThanOrEqual(0);
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      const [link, languages] = await Promise.all([
+        page.locator('.auth-links a').boundingBox(),
+        page.locator('.auth-languages .seg').boundingBox(),
+      ]);
+      const apart =
+        link!.x + link!.width <= languages!.x ||
+        link!.y + link!.height <= languages!.y ||
+        languages!.y + languages!.height <= link!.y;
+      expect(apart).toBe(true);
+    }
+  });
+}

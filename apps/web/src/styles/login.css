@@ -265,3 +265,111 @@
     animation: none;
   }
 }
+
+/* Registration: a wider card, so the whole form fits the height of the screen (DR-131). */
+@media (min-width: 900px), (min-width: 561px) and (max-width: 760px) {
+  .auth.auth-wide .auth-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 14px;
+  }
+}
+/* Upright tablet: town and country only; an email address needs the whole line. */
+@media (min-width: 761px) and (max-width: 899px) {
+  .auth.auth-wide .auth-card {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .auth.auth-wide .auth-step + .field + .auth-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 12px;
+  }
+}
+@media (min-width: 900px) {
+  .auth.auth-wide .auth-card {
+    width: min(1240px, 100%);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .auth.auth-wide .auth-inner {
+    position: relative;
+  }
+  /* The language switch shares the last line with the sign-in link. */
+  .auth.auth-wide .auth-languages {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+  }
+  .auth.auth-wide .auth-links {
+    min-height: 40px;
+    align-items: center;
+    padding-right: 210px;
+  }
+}
+@media (min-width: 900px) and (max-height: 820px), (min-width: 761px) and (max-width: 899px) and (max-height: 1000px) {
+  .auth.auth-wide {
+    padding: 12px 16px;
+    gap: 8px;
+  }
+  .auth.auth-wide .auth-card {
+    min-height: 0;
+  }
+  .auth.auth-wide .auth-pane {
+    padding: 26px 40px 22px;
+  }
+  .auth.auth-wide .auth-brand {
+    margin-bottom: 14px;
+  }
+  .auth.auth-wide .auth-brand .guestit-brand {
+    font-size: 25px;
+  }
+  .auth.auth-wide h1 {
+    font-size: 23px;
+    margin-bottom: 6px;
+  }
+  .auth.auth-wide .lead {
+    font-size: 14px;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+  .auth.auth-wide .auth-step {
+    font-size: 12px;
+    margin: 12px 0 8px;
+  }
+  .auth.auth-wide .field {
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .auth.auth-wide .field-hint {
+    font-size: 12.5px;
+  }
+  .auth.auth-wide .auth-links {
+    margin-top: 10px;
+  }
+}
+@media (min-width: 900px) and (max-height: 660px) {
+  .auth.auth-wide {
+    padding: 8px 16px;
+    gap: 4px;
+  }
+  .auth.auth-wide .auth-pane {
+    padding: 18px 36px 14px;
+  }
+  .auth.auth-wide .auth-brand {
+    margin-bottom: 8px;
+  }
+  .auth.auth-wide h1 {
+    font-size: 21px;
+  }
+  .auth.auth-wide .field input,
+  .auth.auth-wide .field select,
+  .auth.auth-wide .auth-submit {
+    height: 40px;
+  }
+  .auth.auth-wide .auth-step {
+    margin: 8px 0 6px;
+  }
+  .auth.auth-wide .field {
+    margin-bottom: 8px;
+  }
+}

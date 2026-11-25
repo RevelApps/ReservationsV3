@@ -13,17 +13,20 @@ export function AuthLayout({
   title,
   children,
   stableLogin = false,
+  wide = false,
 }: {
   title: string;
   children: ReactNode;
   stableLogin?: boolean;
+  /** A longer form: a wider card that fits the height of a desktop or tablet screen (register DR-131). */
+  wide?: boolean;
 }) {
   const { t } = useTranslation();
   useEffect(() => {
     document.title = `${title} · ${t('app.documentTitle')}`;
   }, [title, t]);
   return (
-    <div className={`auth${stableLogin ? ' auth-login' : ''}`}>
+    <div className={`auth${stableLogin ? ' auth-login' : ''}${wide ? ' auth-wide' : ''}`}>
       {stableLogin ? (
         <div className="login-ambient" aria-hidden="true">
           <i className="login-orbit orbit-one" />
