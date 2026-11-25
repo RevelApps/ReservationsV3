@@ -108,7 +108,7 @@ export function WaitlistPage() {
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : (
             <div className="card flush listscroll">
-              <table className="tbl stack" ref={stackTable} aria-label={t('wait.title')}>
+              <table className="tbl rowcards" ref={stackTable} aria-label={t('wait.title')}>
                 <thead>
                   <tr>
                     <th scope="col">#</th>

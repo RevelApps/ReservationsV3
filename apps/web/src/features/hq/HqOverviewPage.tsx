@@ -150,7 +150,7 @@ function LocationCard({ day, date }: { day: HqLocationDay; date: string }) {
       {day.items.length === 0 ? (
         <p className="empty-note">{t('hq.overview.empty')}</p>
       ) : (
-        <table className="tbl hqlist stack" ref={stackTable}>
+        <table className="tbl hqlist rowcards" ref={stackTable}>
           <thead>
             <tr>
               <th>{t('res.list.time')}</th>

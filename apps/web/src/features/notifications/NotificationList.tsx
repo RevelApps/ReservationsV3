@@ -61,7 +61,7 @@ export function NotificationList({ reservationId }: { reservationId?: string }) 
   const at = (instant: string) => formatDateTime(instant, locale, location.timezone);
   return (
     <>
-      <table className="tbl msglog stack" ref={stackTable}>
+      <table className="tbl msglog rowcards" ref={stackTable}>
         <thead>
           <tr>
             <th>{t('notify.col.time')}</th>

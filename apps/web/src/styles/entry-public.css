@@ -1,0 +1,9 @@
+/* Every stylesheet of the public booking entry (src/public/main.tsx), in cascade order.
+   One file per entry on purpose (register DR-122): imported one by one, the
+   sheets both entries use became a shared chunk that the build loaded first,
+   so tokens and tablet rules lost to the sheets they are meant to override. */
+@import './tokens.css';
+@import './base.css';
+@import './theme-tokens.css';
+@import './public.css';
+@import './responsive.css';

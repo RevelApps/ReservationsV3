@@ -450,7 +450,7 @@ export function ReservationsPage() {
           </span>
           {can('reservation.create') ? (
             <button type="button" className="btn-primary" onClick={() => startNew()}>
-              {t('res.new')} <Icon name="plus" />
+              <span className="btn-label">{t('res.new')}</span> <Icon name="plus" />
             </button>
           ) : null}
         </div>

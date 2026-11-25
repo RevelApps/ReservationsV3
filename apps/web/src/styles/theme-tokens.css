@@ -1,7 +1,8 @@
 /* The Guestit Staff palette as tokens, shared by the staff shell and the public
    booking pages (owner 2026-11-24, register DR-121). Variables only: the rules
-   stay in staff-theme.css (staff) and public.css (guests), so loading this file
-   from both entries cannot change which rule wins. A restaurant's own accent
+   stay in staff-theme.css (staff) and public.css (guests). It must come after
+   cms.css, whose .cms-shell tokens it replaces; entry-staff.css keeps that order
+   in the build too (register DR-122). A restaurant's own accent
    colour still overrides --pub-accent. Sign-in keeps the root tokens.
    Provenance and contrast: docs/implementation/STAFF-THEME-2026-11-21.md. */
 .cms-shell,

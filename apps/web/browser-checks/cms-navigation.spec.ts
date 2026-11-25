@@ -28,7 +28,8 @@ async function syntheticApi(page: Page, signedIn = true, account = false) {
     updatedAt: NOW,
     archivedAt: null,
   };
-  await page.route('**/api/**', async (route) => {
+  // Only the API itself: the dev server also serves source files from /src/lib/api.
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api/, '');
     let body: unknown;
     if (path === '/client-config') body = { errorMonitoring: { enabled: false } };

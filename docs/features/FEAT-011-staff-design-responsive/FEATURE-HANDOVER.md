@@ -23,9 +23,10 @@
 | 5 | Staff colours on avatar and account page | MODIFIED | `cms.css`, `account.css`. |
 | 6 | Presentation checks in the e2e suite | MODIFIED | `scripts/run-suite.mjs`. |
 | 7 | Responsive layer | NEW | `apps/web/src/styles/responsive.css`, loaded last by the staff and public entries. |
-| 8 | Tables as labelled cards | NEW | `apps/web/src/ui/stackTable.ts` (ref helper: `data-label` from the header, explicit table roles); `className="tbl stack"` on eight working-list tables. |
+| 8 | Tables as labelled cards | NEW | `apps/web/src/ui/stackTable.ts` (ref helper: `data-label` from the header, explicit table roles); `className="tbl rowcards"` on nine working-list tables (named `stack` until DR-122). |
 | 9 | Page menu as an overlay below 1280 px | MODIFIED | `compactNavigation` in `StaffLayout.tsx` (was 820 px). |
-| 10 | Backend, contracts, database, jobs | UNCHANGED | — |
+| 10 | iPad corrections (DR-122) | MODIFIED | `rowcards` class, list/matrix switch at every width, one stylesheet per entry (`entry-staff.css`, `entry-public.css`), date box, source column hidden from 821 to 900 px. |
+| 11 | Backend, contracts, database, jobs | UNCHANGED | — |
 
 ## 2. Tests
 
@@ -35,6 +36,11 @@
   are labelled cards, the labels are not read twice, quick actions reachable,
   the menu bar fits, nothing sticks out, waitlist fits; at 768 and 1024 px: the
   page menu starts closed and opens over the screen without narrowing it.
+- The same file, at six iPad sizes (744, 810, 834, 1032, 1133 and 1180 px wide):
+  column headers above their columns, the list fills its card, the whole date,
+  the shell at screen height, the Staff text colour, the view switch and an
+  uncut reservation panel; at 320 and 390 px the view switch. They run on the
+  built app; `UI_CHECK_SERVER=dev` runs them on the dev server (DR-122).
 - Existing checks updated for the review fixes ("Instellingen", Reports as a link).
 - A local audit of about 48 screens at seven widths with the demo data found
   no sideways page scroll and no clipped content (the tool and its demo

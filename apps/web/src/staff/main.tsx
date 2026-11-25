@@ -7,19 +7,7 @@ import { routes } from '../app/routes';
 import { installGlobalErrorHandlers, MonitoringErrorReporter, startErrorMonitoring } from '../lib/observability';
 import { createI18n } from '../lib/i18n';
 import { uiLocale } from '../lib/session/browser-memory';
-import '../styles/tokens.css';
-import '../styles/base.css';
-import '../styles/auth.css';
-import '../styles/shell.css';
-import '../styles/reservations.css';
-import '../styles/settings.css';
-import '../styles/reports.css';
-import '../styles/attachments.css';
-import '../styles/admin.css';
-import '../styles/cms.css';
-import '../styles/theme-tokens.css';
-import '../styles/staff-theme.css';
-import '../styles/responsive.css';
+import '../styles/entry-staff.css';
 
 // Staff entry point (decision DR-30): workspace, HQ and Guestit Admin.
 // Errors go to the console and, when the server switches it on, to error monitoring (block B26, DR-107 c).

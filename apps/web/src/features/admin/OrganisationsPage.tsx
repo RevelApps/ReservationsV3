@@ -109,7 +109,7 @@ export function OrganisationsPage() {
           {items.length === 0 ? (
             <EmptyState title={t('admin.orgs.empty')} />
           ) : (
-            <table className="tbl stack" ref={stackTable} aria-label={t('admin.orgs.title')}>
+            <table className="tbl rowcards" ref={stackTable} aria-label={t('admin.orgs.title')}>
               <thead>
                 <tr>
                   <th>{t('admin.orgs.name')}</th>
@@ -162,7 +162,7 @@ function TrialPanel({
       </div>
       {trials.length > 0 ? (
         <div className="admscroll">
-          <table className="tbl stack" ref={stackTable} aria-label={t('admin.trial.title')}>
+          <table className="tbl rowcards" ref={stackTable} aria-label={t('admin.trial.title')}>
             <thead>
               <tr>
                 <th>{t('admin.orgs.name')}</th>

@@ -92,7 +92,7 @@ export function PhasesPanel({ readOnly }: { readOnly: boolean }) {
       </div>
       <div className="modegrid">
         <div className="card flush listscroll">
-          <table className="tbl stack" ref={stackTable}>
+          <table className="tbl rowcards" ref={stackTable}>
             <thead>
               <tr>
                 <th>

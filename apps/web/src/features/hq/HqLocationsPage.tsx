@@ -74,7 +74,7 @@ export function HqLocationsPage() {
       </div>
       <div className="setstack">
         <div className="edcard setcard">
-          <table className="tbl stack" ref={stackTable} aria-label={t('hq.locations.title')}>
+          <table className="tbl rowcards" ref={stackTable} aria-label={t('hq.locations.title')}>
             <thead>
               <tr>
                 <th>{t('settings.general.name')}</th>
