@@ -1,9 +1,10 @@
 import { type Floor, hasAdditionalInfo, type Locale, type OperationalDay, type Reservation } from '@guestit/contracts';
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { GiftMark } from '../experiences/RewardPanel';
 import { infoFacts, infoLabel, Paperclip } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '../../lib/i18n';
+import type { useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import type { TypeInfo } from './ReservationList';
 import { blockClass } from './labels';
@@ -31,6 +32,10 @@ interface Props {
   day: OperationalDay | undefined;
   window: MatrixWindow;
   zoneFilter: string | null;
+  /** Folded zones (register DR-127); the page keeps them, so they stay folded on another day. */
+  folds: ReturnType<typeof useFoldedGroups>;
+  /** While searching or filtering every zone is shown: a match is never hidden in a folded zone. */
+  showAll: boolean;
   seats: Map<string, SeatInfo>;
   /** The location's reservation types by id (block B29): a band in the type's colour. */
   types: Map<string, TypeInfo>;
@@ -72,6 +77,8 @@ export function TimeMatrix(props: Props) {
     day,
     window,
     zoneFilter,
+    folds,
+    showAll,
     seats,
     types,
     selectedId,
@@ -115,6 +122,21 @@ export function TimeMatrix(props: Props) {
     }
     return map;
   }, [rows, zones]);
+
+  // The zone of the reservation that is opened (or was just made) unfolds.
+  const selected = selectedId ? rows.find((r) => r.id === selectedId) : undefined;
+  const selectedTables = selected?.seatId ? seats.get(selected.seatId)?.tableIds : undefined;
+  const selectedZones = selectedTables
+    ? floor.tables.filter((tb) => selectedTables.includes(tb.id)).map((tb) => tb.zoneId)
+    : selected?.zoneId
+      ? [selected.zoneId]
+      : [];
+  const unfold = selectedZones.join(' ');
+  const openZone = folds.open;
+  useEffect(() => {
+    for (const id of unfold.split(' ')) if (id) openZone(id);
+  }, [selectedId, unfold, openZone]);
+  const foldable = zones.length > 1 && !showAll;
 
   const services = day?.services ?? [];
   const inService = (at: number) =>
@@ -356,11 +378,24 @@ export function TimeMatrix(props: Props) {
                   (a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, undefined, { numeric: true }),
                 );
               const lanes = unassigned.get(zone.id) ?? [];
+              const open = !foldable || folds.isOpen(zone.id);
               return (
                 <Fragment key={zone.id}>
-                  <div className="mx-zone" style={{ width: TAB + width }}>
+                  {/* The whole bar folds; the button in it is there for the keyboard and its click reaches the bar. */}
+                  <div
+                    className={`mx-zone${foldable ? ' foldable' : ''}`}
+                    style={{ width: TAB + width }}
+                    onClick={foldable ? () => folds.toggle(zone.id) : undefined}
+                  >
                     <span className="mx-zone-in">
-                      <b>{zone.name}</b>
+                      {foldable ? (
+                        <button type="button" className="mx-fold" aria-expanded={open}>
+                          <b>{zone.name}</b>
+                          <Icon name="chev" />
+                        </button>
+                      ) : (
+                        <b>{zone.name}</b>
+                      )}
                       <span className="ink3">
                         {t('res.matrix.zoneInfo', {
                           tables: tables.length,
@@ -369,7 +404,7 @@ export function TimeMatrix(props: Props) {
                       </span>
                     </span>
                   </div>
-                  {tables.map((table) => {
+                  {(open ? tables : []).map((table) => {
                     const laneKey = `t:${table.id}`;
                     const items = byTable.get(table.id) ?? [];
                     return (
@@ -397,7 +432,7 @@ export function TimeMatrix(props: Props) {
                       </div>
                     );
                   })}
-                  {lanes.map((items, index) => {
+                  {(open ? lanes : []).map((items, index) => {
                     const laneKey = `z:${zone.id}:${index}`;
                     return (
                       <div key={laneKey} className="mx-row">

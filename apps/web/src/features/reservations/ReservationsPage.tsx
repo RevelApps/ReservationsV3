@@ -7,6 +7,7 @@ import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
+import { useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
@@ -73,6 +74,7 @@ export function ReservationsPage() {
   // Block B31: the paperclip asks the details to show the additional information (FEAT-004 P4).
   const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const folds = useFoldedGroups();
   // A new reservation at a table (block B18: a free table on the floor overview links here with ?table=).
   const [defaults, setDefaults] = useState<EditorDefaults>(() => {
     const table = params.get('table');
@@ -279,6 +281,8 @@ export function ReservationsPage() {
         day={day.data}
         window={window}
         zoneFilter={zone}
+        folds={folds}
+        showAll={q.trim() !== '' || status !== null || visit !== null || unassigned || type !== null || invoice}
         seats={seats}
         types={types}
         selectedId={selected}

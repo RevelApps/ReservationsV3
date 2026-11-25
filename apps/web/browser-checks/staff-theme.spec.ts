@@ -614,6 +614,26 @@ test.describe('touch scrolling', () => {
     });
   }
 
+  // Register DR-127: the whole zone bar of the time matrix folds, also when it is scrolled sideways.
+  test('zones of the time matrix fold on a tap', async ({ page }) => {
+    const api = await scenario(page);
+    await page.goto(`${DAY}&view=matrix`);
+    const zone = page.locator('.mx-zone').first();
+    const toggle = zone.getByRole('button');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const lanes = await page.locator('.mx-row').count();
+    await page.locator('.mx-wrap').evaluate((el) => el.scrollTo(300, 0));
+    const wrap = (await page.locator('.mx-wrap').boundingBox())!;
+    const bar = (await zone.boundingBox())!;
+    await page.touchscreen.tap(wrap.x + wrap.width - 40, bar.y + bar.height / 2);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(await page.locator('.mx-row').count()).toBeLessThan(lanes);
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.mx-row')).toHaveCount(lanes);
+    api.check();
+  });
+
   test('a side panel keeps its swipes to itself', async ({ page }) => {
     const api = await scenario(page);
     await page.goto(`${LIST}&r=new`);

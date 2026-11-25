@@ -3,11 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
+import { GroupTitle, useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
-import { GroupTitle, useFoldedGroups } from './GroupHeading';
 import { invalidFields, NumberInput, Switch, TextInput } from './controls';
 import { useSettingsKey, useSettingsMutation } from './queries';
 

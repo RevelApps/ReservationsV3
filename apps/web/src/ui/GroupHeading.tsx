@@ -1,9 +1,13 @@
-import { useState } from 'react';
-import { Icon } from '../../ui/Icon';
+import { useCallback, useState } from 'react';
+import { Icon } from './Icon';
 
-/** Which groups of a settings table are folded; every group starts open (register DR-126). */
+/** Which groups of a table (or zones of the time matrix) are folded; every group starts open (register DR-126). */
 export function useFoldedGroups() {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const open = useCallback(
+    (id: string) => setFolded((now) => (now.has(id) ? new Set([...now].filter((x) => x !== id)) : now)),
+    [],
+  );
   return {
     isOpen: (id: string) => !folded.has(id),
     toggle: (id: string) =>
@@ -12,7 +16,7 @@ export function useFoldedGroups() {
         if (!next.delete(id)) next.add(id);
         return next;
       }),
-    open: (id: string) => setFolded((now) => new Set([...now].filter((x) => x !== id))),
+    open,
     openAll: () => setFolded(new Set()),
   };
 }
