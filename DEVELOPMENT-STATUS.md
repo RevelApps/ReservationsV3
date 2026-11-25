@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Space under the getting-started list, 2026-11-25 (same branch `fix/mobile-reservations`):** 24 px between the list and the day header (was 0; owner: "add more space between getting started and reservation sections"). Results: verify green (web 399/399), browser checks 63/63; the end-to-end suite was not rerun for this one margin. State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **Registration form without scrolling, 2026-11-25 (same branch `fix/mobile-reservations`):** a wider registration card that fits desktop and tablet screens (register DR-131). Results: verify green (web 399/399), browser checks 63/63 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **List first on phones, 2026-11-25 (same branch `fix/mobile-reservations`):** the reservations screen opens as the list on a phone (register DR-130). Results: verify green (web 399/399), browser checks 53/53 on the build and on the dev server, e2e 103 passed and 26 skipped. The phone check that expected the matrix first now expects the list first; the `matchMedia` stub of `navigation.test.tsx` got its listener functions. State: **IMPLEMENTED_PENDING_REVIEW**.

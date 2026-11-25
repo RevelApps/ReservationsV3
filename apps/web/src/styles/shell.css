@@ -464,7 +464,7 @@
   flex-basis: 100%;
 }
 .edcard.checklist {
-  margin: 16px 16px 0;
+  margin: 16px 16px 24px;
   flex: none;
   height: auto;
 }
