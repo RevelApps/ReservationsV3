@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Registration on the demo, 2026-11-25 (local branch `fix/demo-registration`, from main `5bc62c6`, PR #58 merged):** the demo inbox shows the registration link (register DR-128). Results: verify green (web 399/399), browser checks 45/45, e2e 103 passed and 26 skipped; on the hosted demo a registration went from form to trial workspace and back in with an emailed code. State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **Folding zones in the time matrix, 2026-11-25 (same branch `fix/ipad-layout`):** the zone bars fold (register DR-127). Results: verify green (web 395/395), browser checks 45/45 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **Folding group headings, 2026-11-25 (same branch `fix/ipad-layout`):** zones and phase stages fold on a click; a pencil opens the zone editor (register DR-126). Results: verify green (web 391/391), browser checks 44/44 on the build and on the dev server, e2e 103 passed and 26 skipped. State: **IMPLEMENTED_PENDING_REVIEW**.

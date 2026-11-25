@@ -85,6 +85,8 @@ reads the local mail catcher's file through a Vite dev-server route that exists
 only with `DEMO_INBOX_FILE` set, and the card renders only in development with
 `VITE_DEMO_INBOX=on`; production builds contain neither. Never enable it where
 real accounts exist.
+Since DR-128 the same card shows the link that confirms a registration, under
+the same switches; no other emailed link is shown.
 
 ## Legacy sign-in with email and password
 

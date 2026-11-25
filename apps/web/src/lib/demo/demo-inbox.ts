@@ -1,6 +1,7 @@
 /**
- * Demo inbox (owner 2026-11-24, register DR-120): finds the newest sign-in
- * code in the local mail catcher's file, so a demo can show the code on screen.
+ * Demo inbox (owner 2026-11-24, register DR-120 and DR-128): finds the newest
+ * sign-in code or registration link in the local mail catcher's file, so a demo
+ * can show it on screen.
  * Development only — used by the dev-server middleware in vite.config.ts, which
  * runs only when DEMO_INBOX_FILE is set. Production never reads mail.
  */
@@ -59,6 +60,30 @@ export function latestLoginCode(
     if (!subjects.includes(subject)) continue;
     const code = /^\s*(\d{6})\s*$/m.exec(body)?.[1];
     if (code) return { code, at: mail.at };
+  }
+  return null;
+}
+
+/**
+ * The newest registration link sent to `email` at or after `since`, as a path:
+ * the demo may be open on another address than the one in the email. Only the
+ * registration email carries such a link; a password or invitation link is
+ * never returned.
+ */
+export function latestRegistrationLink(
+  mails: CaughtMail[],
+  email: string,
+  since: Date,
+): { path: string; at: string } | null {
+  const address = email.trim().toLowerCase();
+  for (const mail of [...mails].reverse()) {
+    if (Date.parse(mail.at) < since.getTime()) break;
+    if (!mail.to.some((to) => to.toLowerCase() === address)) continue;
+    const { body } = parse(mail.raw);
+    const path = /^\s*https?:\/\/[^/\s]+(\/signup\/verify#id=[0-9a-f-]{36}&token=[A-Za-z0-9_-]{20,200})\s*$/m.exec(
+      body,
+    )?.[1];
+    if (path) return { path, at: mail.at };
   }
   return null;
 }

@@ -151,6 +151,9 @@
       "codeFor": "Code emailed to {{email}}:",
       "waiting": "Waiting for the email…",
       "use": "Fill in code",
+      "linkFor": "Registration link emailed to {{email}}:",
+      "openLink": "Confirm registration",
+      "linkNotSent": "No registration link was sent. That happens when this address already has an account (sign in instead), or after three registrations with this address within an hour.",
       "close": "Close",
       "note": "Shown only in the demo environment, never in production.",
       "notSent": "No code was sent. That happens when you ask again within a minute, or when this address has no active account. Wait a moment and ask for a new code."

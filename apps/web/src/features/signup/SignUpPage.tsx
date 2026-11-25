@@ -15,6 +15,7 @@ import { errorKey, isCode } from '../../lib/api/messages';
 import { Alert } from '../../ui/Alert';
 import { TextField } from '../../ui/Field';
 import { AuthLayout } from '../auth/AuthLayout';
+import { DEMO_INBOX, DemoRegistrationLink } from '../auth/DemoCode';
 import { invalidFields } from '../settings/controls';
 
 interface Draft {
@@ -40,6 +41,7 @@ export function SignUpPage() {
   const settings = useQuery({ queryKey: ['signup', 'settings'], queryFn: () => api.registrationSettings() });
   const [draft, setDraft] = useState<Draft>(blank);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState(() => new Date());
   const [captchaNeeded, setCaptchaNeeded] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -56,8 +58,10 @@ export function SignUpPage() {
       email: draft.email.trim(),
       locale: (i18n.language === 'en' ? 'en' : 'nl') as Locale,
     };
+    const at = new Date();
     try {
       await api.register(body, captcha);
+      setSentAt(at);
       setSentTo(body.email);
       setCaptchaNeeded(false);
     } catch (failure) {
@@ -88,6 +92,7 @@ export function SignUpPage() {
         <>
           <Alert tone="success">{t('signup.sent', { email: sentTo })}</Alert>
           <p className="lead">{t('signup.sentHint')}</p>
+          {DEMO_INBOX ? <DemoRegistrationLink key={sentAt.getTime()} email={sentTo} since={sentAt} /> : null}
         </>
       ) : captchaNeeded ? (
         <Captcha
