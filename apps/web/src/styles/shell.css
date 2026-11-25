@@ -465,10 +465,13 @@
 .trial-banner .inline-panel {
   flex-basis: 100%;
 }
+/* Both edges in line with the trial banner and the day; the square footer stays inside the rounded border. */
 .edcard.checklist {
-  margin: 0 16px 24px;
+  margin: 0 0 24px;
+  max-width: none;
   flex: none;
   height: auto;
+  overflow: hidden;
 }
 .checklist .pbody {
   flex: none;
