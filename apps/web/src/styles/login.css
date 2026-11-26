@@ -223,9 +223,9 @@
   .auth-login .auth-pane {
     padding: 28px 22px;
   }
+  /* Phones show no restaurant photo on the login screen (owner 2026-11-26). */
   .auth-login .auth-over {
-    height: 180px;
-    min-height: 180px;
+    display: none;
   }
   .auth-login .auth-card {
     min-height: 0;

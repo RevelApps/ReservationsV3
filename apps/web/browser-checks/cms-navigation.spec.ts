@@ -224,6 +224,10 @@ for (const width of [1440, 390, 320]) {
     expect(typography.visible).toBe(true);
     expect(typography.productWeight).toBeLessThan(typography.wordWeight);
     expect(typography.dot).toBe('rgb(240, 114, 106)');
+    // Phones show no photo on the login screen (owner 2026-11-26); wider screens keep it.
+    if (width < 761) {
+      await expect(page.locator('.auth-over')).toBeHidden();
+    }
     const photo = await page.locator('.auth-over').evaluate((el) => getComputedStyle(el).backgroundImage);
     expect(photo).toContain('auth-photo');
     const imageUrl = /url\("?([^")]+)"?\)/.exec(photo)?.[1];
