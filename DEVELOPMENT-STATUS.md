@@ -11,6 +11,8 @@ The live progress record for Guestit Book. Claude Code updates it at
 the end of every block and every session; the product owner reads it to see
 where things stand.
 
+**Login buttons higher on phones, 2026-11-26 (same branch `fix/mobile-reservations`):** on the phone welcome screen the two choices (*Inloggen*, *Restaurant aanmelden*) sit right under the welcome text instead of about 100 px lower (owner: "the buttons are too far low"). When there is no message to show, they take the empty message slot (`apps/web/src/styles/login.css`). The card stays the same size on every login step, so the steps still don't jump. Results: verify green (web 399/399), browser checks 63/63 on the build, plus the login checks on the dev server; the end-to-end suite was not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
+
 **Getting-started card aligned, 2026-11-25 (same branch `fix/mobile-reservations`):** both edges of the card are in line with the trial bar and the day header, and its bottom corners show their border (owner's screenshot). Results: verify green (web 399/399), browser checks 63/63; the end-to-end suite was not rerun for this style change. State: **IMPLEMENTED_PENDING_REVIEW**.
 
 **Space under the trial bar, 2026-11-25 (same branch `fix/mobile-reservations`):** 16 px between the trial bar and the screen below it, on every staff screen (was 0; owner: "also add a little gap here below the trial bar"). The bar has the rounded corners and border of a card (owner: "round the edges of the trial section as well"). Results: verify green (web 399/399), browser checks 63/63; the end-to-end suite was not rerun for this one margin. State: **IMPLEMENTED_PENDING_REVIEW**.

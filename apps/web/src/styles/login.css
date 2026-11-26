@@ -233,6 +233,15 @@
   .login-flow {
     grid-template-rows: 126px 104px 272px 78px 24px;
   }
+  /* Phone welcome step: with no message to show, the two choices move up into
+     the empty message slot instead of sitting low in the card. The card keeps
+     its size, so the steps still do not jump. */
+  .login-feedback:empty:has(+ .login-choices) {
+    display: none;
+  }
+  .login-feedback:empty + .login-choices {
+    grid-row: 2 / span 2;
+  }
   .login-form {
     grid-template-rows: 72px 102px 50px 48px;
   }
