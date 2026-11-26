@@ -386,3 +386,60 @@
     margin-bottom: 8px;
   }
 }
+/* Laptop and desktop: tighter gaps between the texts, so the whole login card
+   fits the height of a laptop screen (owner 2026-11-26). The rows stay fixed,
+   so the card still keeps its size on every step. */
+@media (min-width: 900px) {
+  .auth.auth-login {
+    padding: 24px 20px 20px;
+  }
+  .auth.auth-login .auth-card {
+    min-height: 0;
+  }
+  .auth.auth-login .auth-pane {
+    padding: 28px 44px;
+  }
+  .auth.auth-login .auth-brand {
+    margin-bottom: 18px;
+  }
+  .auth.auth-login .login-flow {
+    grid-template-rows: 92px 64px 244px 48px 24px;
+  }
+  .auth.auth-login .login-heading h1 {
+    margin-bottom: 6px;
+  }
+  .auth.auth-login .login-heading .lead {
+    margin-bottom: 0;
+    line-height: 1.45;
+  }
+  .auth.auth-login .login-form {
+    grid-template-rows: 72px 84px 50px 38px;
+  }
+  .auth.auth-login .login-form .auth-links {
+    margin-top: 8px;
+  }
+  .auth.auth-login .auth-languages {
+    margin-top: 16px;
+  }
+}
+/* A narrow laptop window: the intro under the heading can need three lines. */
+@media (min-width: 900px) and (max-width: 1099px) {
+  .auth.auth-login .login-flow {
+    grid-template-rows: 106px 64px 244px 48px 24px;
+  }
+}
+/* A short laptop screen: less space around the card. */
+@media (min-width: 900px) and (max-height: 760px) {
+  .auth.auth-login {
+    padding: 16px 20px 12px;
+  }
+  .auth.auth-login .auth-pane {
+    padding: 22px 44px;
+  }
+  .auth.auth-login .auth-brand {
+    margin-bottom: 14px;
+  }
+  .auth.auth-login .auth-languages {
+    margin-top: 12px;
+  }
+}
