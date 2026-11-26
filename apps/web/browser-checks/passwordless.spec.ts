@@ -41,12 +41,24 @@ for (const width of [1440, 768, 390, 320]) {
         const r = el.getBoundingClientRect();
         return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height };
       });
-    const initial = await geometry();
+    let initial = await geometry();
     await page.screenshot({ path: info.outputPath(`welcome-${width}.png`), fullPage: true });
     await page.getByRole('button', { name: /Inloggen Je hebt/ }).focus();
     await page.keyboard.press('Enter');
     const field = page.getByLabel('E-mailadres');
     await expect(field).toBeFocused();
+    if (width < 761) {
+      // Phones: the welcome step ends after its two choices (owner 2026-11-26), so
+      // it is shorter; it keeps its top and width, and the later steps all match.
+      const email = await geometry();
+      expect({ x: email.x, y: email.y, width: email.width }).toEqual({
+        x: initial.x,
+        y: initial.y,
+        width: initial.width,
+      });
+      expect(email.height).toBeGreaterThan(initial.height);
+      initial = email;
+    }
     expect(await geometry()).toEqual(initial);
     const position = await inputGeometry();
     await field.fill('manager@example.nl');

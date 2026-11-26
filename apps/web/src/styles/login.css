@@ -223,15 +223,28 @@
   .auth-login .auth-pane {
     padding: 28px 22px;
   }
+  /* Phones show no restaurant photo on the login screen (owner 2026-11-26). */
   .auth-login .auth-over {
-    height: 180px;
-    min-height: 180px;
+    display: none;
   }
   .auth-login .auth-card {
     min-height: 0;
   }
   .login-flow {
     grid-template-rows: 126px 104px 272px 78px 24px;
+  }
+  /* Phone welcome step: no reserved rows. With no message to show, the two
+     choices follow the welcome text and the card ends after its content
+     (owner 2026-11-26); the email and code steps keep their fixed rows. */
+  .login-flow:has(> .login-choices) {
+    grid-template-rows: none;
+    row-gap: 20px;
+  }
+  .login-feedback:empty:has(+ .login-choices) {
+    display: none;
+  }
+  .login-flow:has(> .login-choices) .login-safety {
+    padding-top: 0;
   }
   .login-form {
     grid-template-rows: 72px 102px 50px 48px;
