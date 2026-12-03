@@ -141,6 +141,7 @@ export interface BookingExperience {
   shift_later_min: Generated<number[]>;
   status: Generated<string>;
   total_cap: number | null;
+  translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
   updated_by: string | null;
   valid_from: Timestamp | null;
@@ -603,6 +604,7 @@ export interface Location {
   coc_number: string | null;
   country: string;
   created_at: Generated<Timestamp>;
+  default_language: Generated<string>;
   email: string | null;
   id: Generated<string>;
   name: string;
@@ -831,6 +833,7 @@ export interface Offer {
   online: Generated<boolean>;
   organisation_id: string;
   to_time: string | null;
+  translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
   valid_from: Timestamp | null;
   valid_to: Timestamp | null;
@@ -1284,6 +1287,7 @@ export interface ReservationType {
   name: string;
   organisation_id: string;
   position: number;
+  translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
 }

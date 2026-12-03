@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Locale } from '../common/locale.ts';
 
 /**
  * Notifications to guests (block B22b; SYS-001, SYS-002, SET-005; register
@@ -18,7 +19,7 @@ export const NotificationTemplateKey = z.enum([
 ]);
 export type NotificationTemplateKey = z.infer<typeof NotificationTemplateKey>;
 
-export const NotificationLocale = z.enum(['nl', 'en']);
+export const NotificationLocale = Locale;
 export type NotificationLocale = z.infer<typeof NotificationLocale>;
 
 export const NOTIFICATION_PLACEHOLDERS = [

@@ -11,7 +11,7 @@ import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
 import { ME_KEY } from '../lib/session/session';
 import { Icon } from '../ui/Icon';
-import { LanguageSwitch } from '../ui/LanguageSwitch';
+import { LanguageMenuItems } from '../ui/LanguageSwitch';
 import { Menu } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
 import { Wordmark } from '../ui/Wordmark';
@@ -162,11 +162,11 @@ export function StaffLayout() {
             <button type="button" role="menuitem" onClick={() => void navigate('/pin')}>
               {t('shell.user.switchUser')}
             </button>
+            <LanguageMenuItems onChange={(locale) => saveLocale.mutate(locale)} />
             <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
               {t('shell.user.signOut')}
             </button>
           </Menu>
-          <LanguageSwitch onChange={(locale) => saveLocale.mutate(locale)} />
         </div>
       </header>
       <div className="cms-body">

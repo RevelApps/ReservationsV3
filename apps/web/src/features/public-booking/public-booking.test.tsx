@@ -1,6 +1,7 @@
 import { CAPTCHA_HEADER, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { guestLanguage } from '../../public/language';
 import { error, fakeApi, ok } from '../../test/harness';
 import { booked, day, hold, month, publicLocation, renderPublic, SLUG, slot, TODAY } from '../../test/public-kit';
 
@@ -57,6 +58,19 @@ describe('the booking page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(await screen.findByRole('heading', { name: 'Book a table', level: 1 })).toBeVisible();
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('FEAT-019: shows the four languages as codes and starts in the location language when nothing else names one', async () => {
+    guestLanguage.set('location');
+    api({ [`GET ${BOOK}`]: () => ok(publicLocation({ defaultLanguage: 'de' })) });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByRole('heading', { name: 'Tisch reservieren', level: 1 })).toBeVisible();
+    for (const name of ['Nederlands', 'English', 'Deutsch', 'Français'])
+      expect(screen.getByRole('button', { name })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Deutsch' })).toHaveTextContent('DE');
+    fireEvent.click(screen.getByRole('button', { name: 'Français' }));
+    expect(await screen.findByRole('heading', { name: /réserver une table/i, level: 1 })).toBeVisible();
+    expect(document.documentElement.lang).toBe('fr');
   });
 
   it('books end to end: a time takes a hold, confirming consumes it, the manage link is shown once', async () => {

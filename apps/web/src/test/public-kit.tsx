@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Locale } from '@guestit/contracts';
 import { render } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -10,7 +11,7 @@ import { publicRoutes } from '../public/routes';
  * own providers, as public/main.tsx mounts them, plus answers shaped exactly
  * like the contract (the client parses every answer with its Zod schema).
  */
-export function renderPublic(path: string, locale: 'nl' | 'en' = 'nl') {
+export function renderPublic(path: string, locale: Locale = 'nl') {
   const router = createMemoryRouter(publicRoutes, { initialEntries: [path] });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const i18n = createI18n(locale);
@@ -41,7 +42,8 @@ export function publicLocation(overrides: Record<string, unknown> = {}) {
     leadMinutes: 60,
     horizonDays: 90,
     cancelHours: 24,
-    languages: ['nl', 'en'],
+    languages: ['nl', 'en', 'de', 'fr'],
+    defaultLanguage: 'nl',
     widget: {
       style: 'classic',
       accent: '#7D7B57',

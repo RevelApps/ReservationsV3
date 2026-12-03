@@ -3,23 +3,27 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { EMAIL_LOCALES, emailText } from './texts.ts';
 import { smtpTransport } from './transport.ts';
 
-// Block B07: email texts come from the locale files in both languages, and
+// Block B07: email texts come from the locale files in every language (FEAT-019), and
 // the SMTP transport really speaks SMTP (a minimal in-process server).
 
 const placeholders = (text: string) => [...text.matchAll(/\{([a-z]+)\}/g)].map((m) => m[1]).sort();
 
 describe('email texts (locale files)', () => {
-  it('Dutch and English have the same templates, keys and placeholders', () => {
-    const { nl, en } = EMAIL_LOCALES;
-    expect(Object.keys(en).sort()).toEqual(Object.keys(nl).sort());
-    for (const template of Object.keys(nl) as (keyof typeof nl)[]) {
-      const nlEntry = nl[template] as Record<string, string>;
-      const enEntry = en[template] as Record<string, string>;
-      expect(Object.keys(enEntry).sort(), template).toEqual(Object.keys(nlEntry).sort());
-      for (const key of Object.keys(nlEntry)) {
-        expect(placeholders(enEntry[key]!), `${template}.${key}`).toEqual(placeholders(nlEntry[key]!));
+  it('every language has the templates, keys and placeholders of Dutch (FEAT-019)', () => {
+    const { nl } = EMAIL_LOCALES;
+    for (const [locale, file] of Object.entries(EMAIL_LOCALES)) {
+      expect(Object.keys(file).sort(), locale).toEqual(Object.keys(nl).sort());
+      for (const template of Object.keys(nl) as (keyof typeof nl)[]) {
+        const nlEntry = nl[template] as Record<string, string>;
+        const entry = file[template] as Record<string, string>;
+        expect(Object.keys(entry).sort(), `${locale}.${template}`).toEqual(Object.keys(nlEntry).sort());
+        for (const key of Object.keys(nlEntry)) {
+          expect(entry[key]!.trim(), `${locale}.${template}.${key}`).not.toBe('');
+          expect(placeholders(entry[key]!), `${locale}.${template}.${key}`).toEqual(placeholders(nlEntry[key]!));
+        }
       }
     }
+    expect(Object.keys(EMAIL_LOCALES).sort()).toEqual(['de', 'en', 'fr', 'nl']);
   });
 
   it('fills placeholders and refuses a missing value instead of sending "{link}"', () => {

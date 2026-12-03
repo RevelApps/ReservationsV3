@@ -4,6 +4,7 @@ import {
   type GoogleState,
   type GoogleStatus,
   type UpdateGoogleIntegrationRequest,
+  localeTag,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -158,7 +159,7 @@ function LinkCard({ g, readOnly }: { g: GoogleIntegration; readOnly: boolean }) 
             <span className="t-sm ink3">
               {g.check.checkedAt
                 ? t('settings.google.link.checkedAt', {
-                    when: new Date(g.check.checkedAt).toLocaleString(locale === 'en' ? 'en-GB' : 'nl-NL', {
+                    when: new Date(g.check.checkedAt).toLocaleString(localeTag(locale), {
                       dateStyle: 'medium',
                       timeStyle: 'short',
                     }),

@@ -6,7 +6,7 @@ import { useSaveLocale } from '../../app/StaffLayout';
 import { api } from '../../lib/api/endpoints';
 import { useMe } from '../../lib/session/session';
 import { Icon } from '../../ui/Icon';
-import { LanguageSwitch } from '../../ui/LanguageSwitch';
+import { LanguageMenuItems } from '../../ui/LanguageSwitch';
 import { Menu } from '../../ui/Menu';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { Wordmark } from '../../ui/Wordmark';
@@ -115,7 +115,6 @@ export function AdminLayout() {
             <span className="nm">{t('admin.title')}</span>
           </span>
           <span className="spacer" />
-          <LanguageSwitch onChange={(locale) => saveLocale.mutate(locale)} />
           <Menu
             label={t('shell.user.menu')}
             triggerClassName="av"
@@ -127,6 +126,7 @@ export function AdminLayout() {
                 <br />
                 {me.data.user.email}
               </div>
+              <LanguageMenuItems onChange={(locale) => saveLocale.mutate(locale)} />
               <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
                 {t('shell.user.signOut')}
               </button>

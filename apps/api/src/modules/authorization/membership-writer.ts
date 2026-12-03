@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type Membership, PermissionKey } from '@guestit/contracts';
+import { type Membership, PermissionKey, type Locale } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { mapDatabaseError } from '../../common/database-errors';
 import type { DB } from '../../database/db.generated';
@@ -23,7 +23,7 @@ export interface Invitation {
   email: string;
   /** Used only when the address has no account yet. */
   name: string;
-  locale: 'nl' | 'en';
+  locale: Locale;
   /** null: the system (the owner invitation of onboarding). */
   invitedBy: string | null;
 }
@@ -119,7 +119,7 @@ export class MembershipWriter {
     });
     await this.outbox.enqueue(
       trx,
-      { userId: user.id, template: 'invitation', locale: user.locale as 'nl' | 'en', membershipId: row.id },
+      { userId: user.id, template: 'invitation', locale: user.locale as Locale, membershipId: row.id },
       now,
     );
     await this.audit.tenant(

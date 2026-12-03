@@ -17,7 +17,9 @@ describe('browser memory (public ids only; register DR-51)', () => {
     expect(uiLocale.get()).toBeNull();
     uiLocale.set('en');
     expect(uiLocale.get()).toBe('en');
-    localStorage.setItem('guestit.locale', 'de');
+    uiLocale.set('fr');
+    expect(uiLocale.get()).toBe('fr');
+    localStorage.setItem('guestit.locale', 'es');
     expect(uiLocale.get()).toBeNull();
   });
 

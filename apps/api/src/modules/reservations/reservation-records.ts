@@ -2,7 +2,7 @@ import { resolveLocal, toLocal, type Occurrence } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
-import type { InvoiceDetails, ReservationExperience, TableAttribute } from '@guestit/contracts';
+import type { InvoiceDetails, ReservationExperience, TableAttribute, Locale } from '@guestit/contracts';
 import { agreementJson, toAgreement } from '../experiences/experience-records';
 import { BUILT_IN_DEFAULTS, resolve } from '../settings/settings-records';
 import type { BookingStatus, VisitStatus } from './reservation-transitions';
@@ -17,7 +17,7 @@ import type { BookingStatus, VisitStatus } from './reservation-transitions';
 export type Source = 'widget' | 'google' | 'thefork' | 'phone' | 'walkin' | 'manual';
 /** A stored reservation's source: also `import`, which only an import commit sets (block B25). */
 export type StoredSource = Source | 'import';
-export type Language = 'nl' | 'en';
+export type Language = Locale;
 
 export type DepositInput =
   { status: 'none' } | { status: 'required' | 'waived'; amount: string | number; currency: string };

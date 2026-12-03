@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import type { Locale } from '@guestit/contracts';
 import {
   type CreateRegistrationRequest,
   REGISTRATION_TIME_ZONES,
@@ -169,7 +170,7 @@ export class RegistrationService {
         if (user.status === 'active' && Number(recent.n) < REGISTRATION_LIMITS.emailsPerAddress) {
           await this.outbox.enqueue(
             trx,
-            { userId: user.id, template: 'registration_exists', locale: user.locale as 'nl' | 'en' },
+            { userId: user.id, template: 'registration_exists', locale: user.locale as Locale },
             now,
           );
         }
@@ -324,7 +325,7 @@ export class RegistrationService {
           {
             userId: admin.id,
             template: 'registration_access_request',
-            locale: admin.locale as 'nl' | 'en',
+            locale: admin.locale as Locale,
             registrationId: id,
           },
           now,

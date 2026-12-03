@@ -4,6 +4,7 @@ import {
   type JobScope,
   type NotificationLocale,
   type NotificationTemplateKey,
+  localeTag,
 } from '@guestit/contracts';
 import type { Logger } from '@guestit/observability/node';
 import { sql, type Transaction } from 'kysely';
@@ -427,7 +428,7 @@ export async function smsOptedOut(
 
 /** "vrijdag 20 november" / "Friday 20 November", on the location's calendar (ADR 0016). */
 export function longDate(instant: Date, zone: string, locale: NotificationLocale): string {
-  return new Intl.DateTimeFormat(locale === 'nl' ? 'nl-NL' : 'en-GB', {
+  return new Intl.DateTimeFormat(localeTag(locale), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

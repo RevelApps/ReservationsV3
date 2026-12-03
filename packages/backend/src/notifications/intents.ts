@@ -1,4 +1,5 @@
 import type { NotificationTemplateKey } from '@guestit/contracts';
+import type { Locale } from '@guestit/contracts';
 import type { Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
 import type { JobQueue } from '../jobs/queue.ts';
@@ -79,7 +80,7 @@ export function reminderDue(startAt: Date, bookedAt: Date, minDays: number): Dat
 interface Subject {
   reservationId?: string;
   waitlistEntryId?: string;
-  language: 'nl' | 'en';
+  language: Locale;
   email: string | null;
   phone: string | null;
 }
@@ -102,7 +103,7 @@ export class NotificationPlanner {
         .executeTakeFirstOrThrow();
       const subject: Subject = {
         waitlistEntryId: intent.waitlistEntryId,
-        language: entry.language as 'nl' | 'en',
+        language: entry.language as Locale,
         email: entry.email,
         phone: entry.phone,
       };
@@ -128,7 +129,7 @@ export class NotificationPlanner {
       .executeTakeFirstOrThrow();
     const subject: Subject = {
       reservationId: intent.reservationId,
-      language: reservation.language as 'nl' | 'en',
+      language: reservation.language as Locale,
       email: reservation.guest_email ?? reservation.profile_email ?? null,
       phone: reservation.guest_phone ?? reservation.profile_phone ?? null,
     };

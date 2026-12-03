@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Locale } from '@guestit/contracts';
 import type { Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
@@ -71,7 +72,7 @@ export class GuestLinker {
     trx: Transaction<DB>,
     organisationId: string,
     contact: BookingContact,
-    options: { language: 'nl' | 'en'; actor: AuditActor; now: Date; consentSource: 'staff' | 'booking' },
+    options: { language: Locale; actor: AuditActor; now: Date; consentSource: 'staff' | 'booking' },
   ): Promise<LinkResult> {
     const normalised = await this.normalise(trx, organisationId, contact);
     if (!normalised.email && !normalised.phone) return { guestId: null, outcome: 'none', contact: normalised };
@@ -86,7 +87,8 @@ export class GuestLinker {
       outcome = 'matched';
       await trx
         .updateTable('guest')
-        .set({ last_activity_at: options.now })
+        // FEAT-019 item 3: the language of the latest booking is the guest's language from now on.
+        .set({ last_activity_at: options.now, language: options.language })
         .where('organisation_id', '=', organisationId)
         .where('id', '=', guestId)
         .execute();

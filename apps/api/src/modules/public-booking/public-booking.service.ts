@@ -16,6 +16,7 @@ import type {
   PublicReservationRequest,
   PublicReservationResult,
 } from '@guestit/contracts';
+import { SUPPORTED_LOCALES, type Locale } from '@guestit/contracts';
 import { localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
 import { randomBytes } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
@@ -79,7 +80,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.inScope(scope, async (trx) => {
       const location = await trx
         .selectFrom('location')
-        .select(['name', 'town', 'phone', 'timezone'])
+        .select(['name', 'town', 'phone', 'timezone', 'default_language'])
         .where('organisation_id', '=', scope.organisationId)
         .where('id', '=', scope.locationId)
         .executeTakeFirstOrThrow();
@@ -106,7 +107,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         leadMinutes: settings.leadMinutes,
         horizonDays: settings.horizonDays,
         cancelHours: settings.cancelHours,
-        languages: ['nl', 'en'],
+        languages: [...SUPPORTED_LOCALES],
+        defaultLanguage: location.default_language as Locale,
         widget,
         deposit: settings.deposit ? { ...settings.deposit, perGuest: String(Number(settings.deposit.perGuest)) } : null,
         offers: offers.map((o) => ({

@@ -9,6 +9,8 @@
     "label": "Language",
     "nl": "Nederlands",
     "en": "English",
+    "de": "Deutsch",
+    "fr": "Français",
     "saveFailed": "Your language choice was not saved. It applies in this browser only until you try again."
   },
   "common": {
@@ -64,7 +66,7 @@
       "usePassword": "Sign in with password",
       "useCode": "Sign in with a code",
       "codeTitle": "Check your email",
-      "codeIntro": "If {{email}} has an active account, you will receive a code.",
+      "codeIntro": "If {email} has an active account, you will receive a code.",
       "signIn": "Sign in",
       "signInHint": "Already have an account? Receive a code by email.",
       "signUpHint": "New here? Try Guestit Book free for 30 days.",
@@ -80,7 +82,7 @@
       "changeEmail": "Change email",
       "back": "Back",
       "resend": "New code",
-      "resendIn": "New code in {{seconds}} s",
+      "resendIn": "New code in {seconds} s",
       "safety": "Never share your code. Guestit will never ask you to disclose it.",
       "stepUpIntro": "Confirm this action with a code sent to your own email address."
     },
@@ -128,7 +130,7 @@
       "title": "Who is working?",
       "intro": "Choose your name and enter your PIN.",
       "nobody": "Nobody at this location can switch with a PIN yet.",
-      "pinLabel": "PIN of {{name}}",
+      "pinLabel": "PIN of {name}",
       "submit": "Switch",
       "otherPerson": "Someone else",
       "notTrusted": "This device is not trusted for PIN switching. Sign in with an email code.",
@@ -148,10 +150,10 @@
     "demoInbox": {
       "badge": "Demo",
       "title": "Demo inbox",
-      "codeFor": "Code emailed to {{email}}:",
+      "codeFor": "Code emailed to {email}:",
       "waiting": "Waiting for the email…",
       "use": "Fill in code",
-      "linkFor": "Registration link emailed to {{email}}:",
+      "linkFor": "Registration link emailed to {email}:",
       "openLink": "Confirm registration",
       "linkNotSent": "No registration link was sent. That happens when this address already has an account (sign in instead), or after three registrations with this address within an hour.",
       "close": "Close",
@@ -163,8 +165,7 @@
     "search": {
       "label": "Find a page",
       "placeholder": "Search the menu…",
-      "results_one": "{{count}} page found",
-      "results_other": "{{count}} pages found"
+      "results": "{count, plural, one {# page found} other {# pages found}}"
     },
     "nav": {
       "pages": "Page menu",
@@ -178,8 +179,7 @@
       "expand": "Expand menu",
       "waitlist": "Waitlist",
       "assign": "To be assigned",
-      "assignCount_one": "{{count}} booking without a table today",
-      "assignCount_other": "{{count}} bookings without a table today",
+      "assignCount": "{count, plural, one {# booking without a table today} other {# bookings without a table today}}",
       "floor": "Floor overview",
       "hq": "Head office",
       "hqOverview": "Overview",
@@ -191,7 +191,7 @@
     "location": {
       "label": "Location",
       "switch": "Switch location",
-      "current": "Current location: {{name}}"
+      "current": "Current location: {name}"
     },
     "user": {
       "menu": "User menu",
@@ -210,8 +210,7 @@
     "intro": "You have access to several locations. Choose one; you can switch later.",
     "lastUsed": "Last used",
     "none": "You do not have access to a location yet. Ask your administrator for an invitation.",
-    "count_one": "{{count}} location",
-    "count_other": "{{count}} locations",
+    "count": "{count, plural, one {# location} other {# locations}}",
     "toAdmin": "To Guestit Admin"
   },
   "day": {
@@ -221,8 +220,7 @@
     "today": "Today",
     "dateLabel": "Date",
     "emptyTitle": "No reservations",
-    "reservations_one": "{{count}} reservation",
-    "reservations_other": "{{count}} reservations"
+    "reservations": "{count, plural, one {# reservation} other {# reservations}}"
   },
   "account": {
     "title": "My account",
@@ -298,11 +296,11 @@
       "title": "Active sessions",
       "intro": "You are signed in here. End a session you do not recognise.",
       "details": "Technical session details",
-      "revokeNamed": "End session on {{name}}",
+      "revokeNamed": "End session on {name}",
       "current": "This session",
       "password": "Password",
       "pin": "PIN",
-      "lastSeen": "Last active {{when}}",
+      "lastSeen": "Last active {when}",
       "revoke": "End session",
       "revokeOthers": "End all other sessions",
       "none": "No other sessions."
@@ -312,7 +310,7 @@
       "intro": "Trust a shared device (for example the iPad at the entrance) so colleagues can switch on it with their PIN.",
       "label": "Device name",
       "submit": "Trust this device",
-      "trusted": "This device is trusted for {{location}}.",
+      "trusted": "This device is trusted for {location}.",
       "isTrusted": "This device is trusted for PIN switching."
     }
   },
@@ -331,11 +329,9 @@
     "noTable": "no table",
     "toPlace": "to be seated",
     "nextDayTitle": "next calendar day",
-    "until": "until {{time}}",
-    "guests_one": "{{count}} guest",
-    "guests_other": "{{count}} guests",
-    "withoutTable_one": "{{count}} without a table",
-    "withoutTable_other": "{{count}} without a table",
+    "until": "until {time}",
+    "guests": "{count, plural, one {# guest} other {# guests}}",
+    "withoutTable": "{count, plural, one {# without a table} other {# without a table}}",
     "booking": {
       "confirmed": "Confirmed",
       "request": "Requested",
@@ -405,16 +401,14 @@
     "service": {
       "label": "Choose a service",
       "none": "No service on this day.",
-      "outside_one": "Outside the services · {{count}}",
-      "outside_other": "Outside the services · {{count}}",
+      "outside": "{count, plural, one {Outside the services · #} other {Outside the services · #}}",
       "outsideTitle": "These reservations fall outside every service, for example after the opening hours changed",
-      "crosses": "Runs until {{time}} the next day; times after midnight are marked +1.",
-      "toAssign_one": "To assign · {{count}}",
-      "toAssign_other": "To assign · {{count}}"
+      "crosses": "Runs until {time} the next day; times after midnight are marked +1.",
+      "toAssign": "{count, plural, one {To assign · #} other {To assign · #}}"
     },
     "empty": {
-      "none": "There are no reservations for {{date}} yet.",
-      "closed": "There are no services on {{date}}.",
+      "none": "There are no reservations for {date} yet.",
+      "closed": "There are no services on {date}.",
       "filteredTitle": "No reservations found",
       "filteredBody": "Change your filter or search."
     },
@@ -436,8 +430,8 @@
       "label": "Time matrix",
       "table": "Table",
       "seats": "p",
-      "zoneInfo": "{{tables}} tables · {{seats}} seats",
-      "lane": "Table {{table}}, {{seats}} seats",
+      "zoneInfo": "{tables} tables · {seats} seats",
+      "lane": "Table {table}, {seats} seats",
       "unassigned": "Without a table",
       "hint": "Drag a block to move it · drag its edge to change the length."
     },
@@ -463,9 +457,9 @@
       "created": "Reservation saved.",
       "saved": "Changes saved.",
       "nameRequired": "Enter the guest's name.",
-      "updated": "Last changed {{at}}",
+      "updated": "Last changed {at}",
       "draftHint": "Draft — counts only once saved",
-      "noShowFee": "No-show fee {{amount}} (not charged)",
+      "noShowFee": "No-show fee {amount} (not charged)",
       "readOnlyHint": "You can view this reservation; changing it is not part of your role.",
       "section": {
         "booking": "1. Reservation",
@@ -485,15 +479,13 @@
       "partyMore": "One guest more",
       "seat": "Table",
       "noTableYet": "Not assigned yet",
-      "zoneOnly": "Zone {{zone}} — no table yet",
+      "zoneOnly": "Zone {zone} — no table yet",
       "tables": "Tables",
-      "seatSize_one": "{{count}} seat",
-      "seatSize_other": "{{count}} seats",
+      "seatSize": "{count, plural, one {# seat} other {# seats}}",
       "seatHint": "The server checks whether the table is free at that time.",
       "duration": "Length of stay",
       "durationDefault": "Default for this party",
-      "minutes_one": "{{count}} minute",
-      "minutes_other": "{{count}} minutes",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
       "bookingStatus": "Booking status",
       "source": "Source",
       "name": "Name",
@@ -508,8 +500,8 @@
     },
     "occurrence": {
       "legend": "Which time do you mean?",
-      "first": "{{time}} the first time (summer time, {{offset}})",
-      "second": "{{time}} the second time (winter time, {{offset}})",
+      "first": "{time} the first time (summer time, {offset})",
+      "second": "{time} the second time (winter time, {offset})",
       "chosen": {
         "first": "The first time (summer time)",
         "second": "The second time (winter time)"
@@ -633,7 +625,7 @@
       "off": "(off)",
       "hint": "What the guest comes for. Only your team sees the colour.",
       "noneYet": "No reservation types yet. Add them in Settings → Reservation types.",
-      "only": "Show only {{name}}",
+      "only": "Show only {name}",
       "onlyNone": "Show only reservations without a type",
       "perType": "Reservations per type",
       "all": "All types",
@@ -667,7 +659,7 @@
     "offered": "Offered",
     "waiting": "Waiting",
     "offerExpired": "Offer expired",
-    "meta": "Position {{position}} · {{party}} · waiting since {{since}}",
+    "meta": "Position {position} · {party} · waiting since {since}",
     "section": {
       "guest": "1. The guest",
       "guestSub": "Without a phone number we cannot offer a place.",
@@ -688,7 +680,7 @@
     },
     "offer": {
       "title": "Offer",
-      "summary": "Table {{table}} offered; the guest can answer until {{until}}.",
+      "summary": "Table {table} offered; the guest can answer until {until}.",
       "call": "Call the guest:"
     },
     "answer": {
@@ -701,15 +693,15 @@
       "added": "Guest added to the waitlist.",
       "saved": "Changes saved.",
       "removed": "Guest removed from the waitlist.",
-      "offered": "Table {{table}} offered. Call the guest."
+      "offered": "Table {table} offered. Call the guest."
     },
     "outcome": {
-      "seated": "The guest is seated at table {{table}}.",
-      "moved": "The offered table was taken; the guest is seated at table {{table}}.",
+      "seated": "The guest is seated at table {table}.",
+      "moved": "The offered table was taken; the guest is seated at table {table}.",
       "lapsed": "Nothing is free now; the offer lapses and the guest stays on the list.",
       "declined": "Offer withdrawn; the guest stays on the list.",
       "expired": "Offer expired; the guest stays on the list.",
-      "booked": "Reservation created at {{time}}."
+      "booked": "Reservation created at {time}."
     }
   },
   "assignment": {
@@ -731,7 +723,7 @@
       "tomorrow": "Tomorrow",
       "week": "Next 7 days"
     },
-    "thisService": "This service: {{service}} {{date}}",
+    "thisService": "This service: {service} {date}",
     "zoneLabel": "Zone",
     "allZones": "All zones",
     "sortLabel": "Sort by",
@@ -741,7 +733,7 @@
       "zone": "Zone",
       "party": "Party size"
     },
-    "capped": "Showing the first {{shown}} of {{total}} bookings. Narrow down by period, zone or sorting.",
+    "capped": "Showing the first {shown} of {total} bookings. Narrow down by period, zone or sorting.",
     "col": {
       "arrival": "Arrival",
       "guest": "Guest",
@@ -753,16 +745,16 @@
     "emptyBody": "Nothing to assign in this period.",
     "emptyBodyZone": "Nothing to assign in this period and zone.",
     "quick": "Best table",
-    "quickLabel": "Give {{name}} the best free table",
-    "done": "{{name}} is on {{table}}.",
+    "quickLabel": "Give {name} the best free table",
+    "done": "{name} is on {table}.",
     "undo": "Undo",
     "undone": "Assignment undone.",
     "nothingFree": "Nothing free at that time.",
-    "zoneMoved": "Without a table in {{zone}}.",
+    "zoneMoved": "Without a table in {zone}.",
     "today": "Today",
     "tomorrow": "Tomorrow",
     "panel": {
-      "without": "Without a table · {{zone}}",
+      "without": "Without a table · {zone}",
       "seatTitle": "1. Choose a table or combination",
       "seatSub": "Only what is free at that time and big enough, across all zones; the best comes first.",
       "nothing": "Nothing free at that time.",
@@ -777,49 +769,42 @@
   },
   "floor": {
     "title": "Floor overview",
-    "occupied": "{{count}} of {{total}} tables occupied",
+    "occupied": "{count} of {total} tables occupied",
     "zoneLabel": "Zone",
-    "totals_one": "{{count}} booking · {{guests}} guests",
-    "totals_other": "{{count}} bookings · {{guests}} guests",
+    "totals": "{count, plural, one {# booking · {guests} guests} other {# bookings · {guests} guests}}",
     "free": "Free",
     "atTable": "Guests at the table",
     "hint": "Click a free table for a booking, an occupied one to open it.",
     "emptyTitle": "No tables in this zone",
     "emptyBody": "Add tables in the settings.",
-    "tablesLabel": "Tables of {{zone}}",
-    "next_one": "Next {{time}} · {{name}} · {{count}} guest",
-    "next_other": "Next {{time}} · {{name}} · {{count}} guests",
-    "tileSeated_one": "{{table}}, occupied: {{name}}, {{count}} guest",
-    "tileSeated_other": "{{table}}, occupied: {{name}}, {{count}} guests",
-    "tileFree": "{{table}}, free",
-    "since": "Since {{time}}",
-    "nextAt": "Next {{time}}",
+    "tablesLabel": "Tables of {zone}",
+    "next": "{count, plural, one {Next {time} · {name} · # guest} other {Next {time} · {name} · # guests}}",
+    "tileSeated": "{count, plural, one {{table}, occupied: {name}, # guest} other {{table}, occupied: {name}, # guests}}",
+    "tileFree": "{table}, free",
+    "since": "Since {time}",
+    "nextAt": "Next {time}",
     "restFree": "Free for the rest of the day",
-    "inMinutes_one": "in {{count}} min",
-    "inMinutes_other": "in {{count}} min"
+    "inMinutes": "{count, plural, one {in # min} other {in # min}}"
   },
   "walkin": {
     "button": "Walk-in",
     "name": "Walk-in",
-    "at": "Walk-in · {{time}}",
+    "at": "Walk-in · {time}",
     "title": "Seat a walk-in",
     "meta": "You can add a name and phone number later.",
     "partyTitle": "1. How many guests",
     "partySub": "Choose the party; Guestit finds the best free table.",
     "seatsTitle": "2. Free tables now",
     "off": "Walk-ins are turned off for this location.",
-    "stay_one": "Stay {{count}} minute, until {{until}}.",
-    "stay_other": "Stay {{count}} minutes, until {{until}}.",
+    "stay": "{count, plural, one {Stay # minute, until {until}.} other {Stay # minutes, until {until}.}}",
     "best": "Best match",
-    "spare_one": "{{count}} spare",
-    "spare_other": "{{count}} spare",
+    "spare": "{count, plural, one {# spare} other {# spare}}",
     "place": "Seat",
-    "placeLabel": "Seat the walk-in at {{table}}",
+    "placeLabel": "Seat the walk-in at {table}",
     "nothing": "No table is free now for this party. Put the guest on the waitlist.",
     "toWaitlist": "Go to the waitlist",
     "foot": "Counts in the occupancy straight away",
-    "done_one": "Walk-in of {{count}} at {{table}}.",
-    "done_other": "Walk-in of {{count}} at {{table}}."
+    "done": "{count, plural, one {Walk-in of # at {table}.} other {Walk-in of # at {table}.}}"
   },
   "settings": {
     "title": "Settings",
@@ -847,8 +832,7 @@
     "yes": "Yes",
     "no": "No",
     "nameTaken": "This name already exists.",
-    "usage_one": "{{count}} reservation",
-    "usage_other": "{{count}} reservations",
+    "usage": "{count, plural, one {# reservation} other {# reservations}}",
     "noSilentChanges": "A change applies to new bookings. Existing reservations stay as they are.",
     "groups": {
       "restaurant": "Restaurant",
@@ -899,7 +883,7 @@
     "inherit": {
       "own": "Own value",
       "fromHq": "From head office",
-      "hqIs": "Head office: {{value}}",
+      "hqIs": "Head office: {value}",
       "revert": "Follow head office",
       "override": "Choose own value"
     },
@@ -908,14 +892,10 @@
       "daysShort": "days",
       "guestsShort": "guests",
       "hoursShort": "hours",
-      "minutes_one": "{{count}} minute",
-      "minutes_other": "{{count}} minutes",
-      "days_one": "{{count}} day",
-      "days_other": "{{count}} days",
-      "guests_one": "{{count}} guest",
-      "guests_other": "{{count}} guests",
-      "hours_one": "{{count}} hour",
-      "hours_other": "{{count}} hours"
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "guests": "{count, plural, one {# guest} other {# guests}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}"
     },
     "days": {
       "long": {
@@ -975,6 +955,8 @@
       "postalCode": "Postcode",
       "town": "Town",
       "timezone": "Time zone",
+      "defaultLanguage": "Default language",
+      "defaultLanguageHint": "The first language of new staff and of your booking pages, when the link or the browser names no other language. Guests and staff choose for themselves.",
       "publicSlug": "Booking page address",
       "publicSlugHint": "Lower-case letters, digits and hyphens.",
       "service": "Service",
@@ -1063,8 +1045,7 @@
     },
     "offers": {
       "title": "Offers",
-      "count_one": "{{count}} offer",
-      "count_other": "{{count}} offers",
+      "count": "{count, plural, one {# offer} other {# offers}}",
       "add": "Offer",
       "empty": "No offers yet.",
       "name": "Name",
@@ -1076,11 +1057,11 @@
       "hq": "Head office",
       "archived": "Archived",
       "staffOnly": "Counter only",
-      "enabledHere": "{{name}} on for this location",
+      "enabledHere": "{name} on for this location",
       "everyDay": "Every day",
       "allDay": "All day",
-      "partyRange": "{{min}}–{{max}} guests",
-      "partyFrom": "from {{min}} guests",
+      "partyRange": "{min}–{max} guests",
+      "partyFrom": "from {min} guests",
       "introTitle": "Offers",
       "intro": "An offer is a special deal, such as an early-bird menu, that guests choose when booking.",
       "introServer": "The server checks on every booking that the offer applies on that day, at that time and for that party.",
@@ -1090,7 +1071,7 @@
       "edit": "Change offer",
       "new": "New offer",
       "unnamed": "New offer",
-      "usage": "{{upcoming}} upcoming · {{total}} booked in total",
+      "usage": "{upcoming} upcoming · {total} booked in total",
       "what": "What",
       "whenTitle": "When",
       "whenSub": "Without days the offer applies every day.",
@@ -1115,15 +1096,15 @@
     },
     "phases": {
       "title": "Reservation phases",
-      "count": "{{active}} of {{total}} active",
+      "count": "{active} of {total} active",
       "add": "Phase",
       "phase": "Phase",
       "meaning": "Meaning",
       "on": "On",
       "order": "Order",
-      "up": "Move {{name}} up",
-      "down": "Move {{name}} down",
-      "activeLabel": "{{name}} active",
+      "up": "Move {name} up",
+      "down": "Move {name} down",
+      "activeLabel": "{name} active",
       "introTitle": "Reservation phases",
       "intro1": "A phase says where a reservation stands during the evening, such as ‘Confirmation called’ or ‘Dessert’.",
       "intro2": "Phases are labels: they do not change the booking or visit status.",
@@ -1159,15 +1140,13 @@
       }
     },
     "tags": {
-      "total_one": "{{count}} attribute",
-      "total_other": "{{count}} attributes",
+      "total": "{count, plural, one {# attribute} other {# attributes}}",
       "used": "Used",
       "edit": "Change attribute",
       "new": "New attribute",
       "unnamed": "New attribute",
       "name": "Name",
-      "renameWarn_one": "The new name is applied in {{count}} place.",
-      "renameWarn_other": "The new name is applied in {{count}} places.",
+      "renameWarn": "{count, plural, one {The new name is applied in # place.} other {The new name is applied in # places.}}",
       "renameNote": "Renaming an attribute changes it everywhere at this location.",
       "on": "On",
       "colour": "Colour",
@@ -1189,11 +1168,10 @@
     },
     "hours": {
       "title": "Opening hours",
-      "sub_one": "{{count}} service a week",
-      "sub_other": "{{count}} services a week",
+      "sub": "{count, plural, one {# service a week} other {# services a week}}",
       "addException": "Exception",
       "closed": "Closed",
-      "addServiceOn": "Add a service on {{day}}",
+      "addServiceOn": "Add a service on {day}",
       "exceptions": "Exceptions",
       "noExceptions": "No exceptions.",
       "kinds": {
@@ -1228,7 +1206,7 @@
       "reason": "Reason (internal)",
       "shifts": "Services",
       "shiftsSub": "Per service: as usual, closed or changed hours.",
-      "shiftMode": "What applies to {{name}}",
+      "shiftMode": "What applies to {name}",
       "modes": {
         "inherit": "As usual",
         "closed": "Closed",
@@ -1248,8 +1226,7 @@
       "perPartySub": "A stay of its own for a party of this size.",
       "partySize": "Party",
       "minutes": "Stay",
-      "removeRule_one": "Remove the rule for {{count}} guest",
-      "removeRule_other": "Remove the rule for {{count}} guests",
+      "removeRule": "{count, plural, one {Remove the rule for # guest} other {Remove the rule for # guests}}",
       "addRule": "Add rule",
       "autoCheckout": "Automatic checkout",
       "autoCheckoutHint": "How long after the planned end a table is freed automatically.",
@@ -1282,17 +1259,17 @@
     },
     "zones": {
       "title": "Tables & zones",
-      "sub": "{{zones}} zones · {{tables}} tables · {{seats}} seats",
+      "sub": "{zones} zones · {tables} tables · {seats} seats",
       "addZone": "Zone",
       "table": "Table",
-      "addTableIn": "Add a table in {{zone}}",
+      "addTableIn": "Add a table in {zone}",
       "notOnline": "Not online",
       "introTitle": "Tables & zones",
       "intro": "Zones group tables, such as ‘Terrace’ or ‘Conservatory’. For each table you record seats and attributes.",
       "archiveNote": "A zone with tables is archived, not deleted. Reservations stay.",
       "editZone": "Change zone",
-      "editZoneNamed": "Change zone {{zone}}",
-      "viewZoneNamed": "View zone {{zone}}",
+      "editZoneNamed": "Change zone {zone}",
+      "viewZoneNamed": "View zone {zone}",
       "newZone": "New zone",
       "unnamed": "New",
       "name": "Name",
@@ -1330,8 +1307,7 @@
         "title": "Booked at least this far ahead",
         "hint": "Only guests who book further ahead get a reminder. Booking today for tonight does not."
       },
-      "days_one": "{{count}} day",
-      "days_other": "{{count}} days",
+      "days": "{count, plural, one {# day} other {# days}}",
       "other": "3. Cancellation and waitlist",
       "otherSub": "The guest is told, also when you cancel.",
       "cancellationEmailEnabled": {
@@ -1394,7 +1370,7 @@
         "link": "Link to change or cancel",
         "minutes": "Answer time"
       },
-      "unknown": "This field does not exist in this message: {{fields}}",
+      "unknown": "This field does not exist in this message: {fields}",
       "preview": "Preview",
       "sample": {
         "name": "Jane Doe",
@@ -1407,14 +1383,14 @@
     },
     "rtypes": {
       "title": "Reservation types",
-      "count": "{{total}} types · {{active}} active",
+      "count": "{total} types · {active} active",
       "add": "Type",
       "type": "Type",
       "inWidget": "In the widget",
       "visible": "Visible",
       "hidden": "Not visible",
       "questionOff": "Question is off",
-      "activeLabel": "Reservation type {{name}} active",
+      "activeLabel": "Reservation type {name} active",
       "emptyTitle": "No types yet",
       "empty": "Add one, for example Lunch or Drinks.",
       "introBar": "How it works",
@@ -1453,8 +1429,8 @@
         "paused": "Paused"
       },
       "everyDay": "Every day",
-      "usage": "{{used}} / {{cap}}",
-      "publishLabel": "Publish {{name}}",
+      "usage": "{used} / {cap}",
+      "publishLabel": "Publish {name}",
       "introTitle": "How Booking Experiences work",
       "intro": {
         "howTitle": "What the guest sees",
@@ -1469,13 +1445,13 @@
       "edit": "Edit experience",
       "new": "New experience",
       "unnamed": "Unnamed experience",
-      "usageLong": "today {{today}}, total {{total}}",
+      "usageLong": "today {today}, total {total}",
       "startsPaused": "A new experience starts paused.",
       "names": "Names and texts",
       "internal": "Internal description",
       "guestTitle": "Title for the guest",
       "guestText": "Text for the guest",
-      "placeholders": "Use {alternative}, {chosen} and {reward}; they are filled in.",
+      "placeholders": "Use '{alternative}', '{chosen}' and '{reward}'; they are filled in.",
       "whenTitle": "When",
       "whenSub": "No days chosen means every day.",
       "days": "Days",
@@ -1501,8 +1477,7 @@
       "fixedTimes": "Fixed times",
       "shiftEarlier": "Earlier than chosen",
       "shiftLater": "Later than chosen",
-      "minutes_one": "{{count}} minute",
-      "minutes_other": "{{count}} minutes",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
       "needsTime": "Choose at least one time or shift to publish.",
       "rulesTitle": "Rules",
       "mode": "Mode",
@@ -1556,7 +1531,7 @@
       "publish": "Publish",
       "defaults": {
         "title": "Come a little earlier",
-        "text": "Choose {alternative} instead of {chosen} and get {reward}.",
+        "text": "Choose '{alternative}' instead of '{chosen}' and get '{reward}'.",
         "reward": "a free welcome drink"
       }
     },
@@ -1578,7 +1553,7 @@
         "not_set_up": "Guests cannot book online through this link yet. First fix the following:",
         "sync_problem": "Your reservation link does not work right now:",
         "connected": "Guests have booked through your Google link. That proves the link is on Google and works.",
-        "connectedSince": "Guests have booked through your Google link — the first on {{date}}. That proves the link is on Google and works.",
+        "connectedSince": "Guests have booked through your Google link — the first on {date}. That proves the link is on Google and works.",
         "awaiting_google": "You said you added the link on Google. Google sometimes reviews changes first; as soon as the first guest books through Google, you will see \"Connected\" here.",
         "link_available": "Your link is ready. Add it to your Google Business Profile yourself. Automatic placement is only possible once Google gives Guestit access."
       },
@@ -1587,8 +1562,7 @@
         "no_service": "There is no active service (opening hours).",
         "booking_closed": "Your trial has ended; online booking is closed."
       },
-      "thisMonth_one": "This month {{count}} booking through the Google link.",
-      "thisMonth_other": "This month {{count}} bookings through the Google link.",
+      "thisMonth": "{count, plural, one {This month # booking through the Google link.} other {This month # bookings through the Google link.}}",
       "link": {
         "title": "Reservation link",
         "meta": "Every location has its own address. It is the same booking page as on your website, with the same availability.",
@@ -1603,7 +1577,7 @@
         "notOk": "Does not work — guests cannot book online right now.",
         "check": "Check",
         "checked": "Link checked.",
-        "checkedAt": "Last checked: {{when}}.",
+        "checkedAt": "Last checked: {when}.",
         "neverChecked": "Not checked by hand yet."
       },
       "steps": {
@@ -1616,7 +1590,7 @@
       },
       "added": {
         "button": "I added the link on Google",
-        "since": "On {{date}} you said the link is on Google.",
+        "since": "On {date} you said the link is on Google.",
         "undo": "Undo"
       },
       "levels": {
@@ -1678,20 +1652,20 @@
         "active": "Active",
         "removed": "Removed"
       },
-      "secretSince": "Secret issued {{when}}",
+      "secretSince": "Secret issued {when}",
       "noSecret": "No secret issued",
-      "lastEvent": "last event {{when}}",
+      "lastEvent": "last event {when}",
       "noEvents": "no events yet",
       "issue": "Issue secret",
       "rotate": "New secret",
       "remove": "Remove",
-      "removeLabel": "Remove the connection with {{provider}}",
-      "removedDone": "Connection with {{provider}} removed.",
+      "removeLabel": "Remove the connection with {provider}",
+      "removedDone": "Connection with {provider} removed.",
       "add": "Add a connection",
       "provider": "POS provider",
       "addButton": "Add",
-      "addedDone": "Connection with {{provider}} added. Issue its secret to start.",
-      "secretTitle": "Secret for {{provider}}",
+      "addedDone": "Connection with {provider} added. Issue its secret to start.",
+      "secretTitle": "Secret for {provider}",
       "secretMeta": "Shown this once. Enter both in your POS now; an earlier secret no longer works.",
       "endpoint": "Address for your POS",
       "secret": "Secret",
@@ -1739,7 +1713,7 @@
       "sub": "Bring guests and bookings over from your previous system.",
       "note": "Upload an export, map its columns onto Guestit’s fields and run a dry run to see exactly what will be imported. Nothing is imported until you have reviewed the dry run and chosen Start import; an import can be rolled back.",
       "upload": "Upload a file",
-      "formats": "CSV, Excel (.xlsx), JSON or XML, up to {{mb}} MB.",
+      "formats": "CSV, Excel (.xlsx), JSON or XML, up to {mb} MB.",
       "choose": "Choose an export file or drop it here",
       "uploading": "Uploading and analysing…",
       "xlsHint": "An old Excel file (.xls)? Save it as .xlsx or CSV first.",
@@ -1772,7 +1746,7 @@
         "rolled_back": "Rolled back",
         "rollback_incomplete": "Rollback incomplete"
       },
-      "found": "{{count}} rows and {{columns}} columns found ({{type}})",
+      "found": "{count} rows and {columns} columns found ({type})",
       "analyzing": "The file is being analysed. This usually takes a few seconds.",
       "sameFile": "This file was uploaded before. Make sure you do not import it twice.",
       "failure": {
@@ -1792,7 +1766,7 @@
         "unavailable": "The automatic proposal was not available. Map the columns yourself."
       },
       "mapping": "Column mapping",
-      "fieldFor": "Field for column {{column}}",
+      "fieldFor": "Field for column {column}",
       "skip": "Do not import",
       "guestFields": "Guest",
       "reservationFields": "Booking",
@@ -1821,7 +1795,7 @@
         "phone": "phone",
         "text": "text"
       },
-      "missing": "Still needed for an import: {{fields}}.",
+      "missing": "Still needed for an import: {fields}.",
       "save": "Save mapping",
       "saved": "Mapping saved.",
       "nextStep": "Then run the dry run below.",
@@ -1889,10 +1863,9 @@
         "again": "Run dry run again",
         "nothingWritten": "Nothing is imported yet.",
         "running": "The dry run is running. This can take up to two minutes for large files.",
-        "preview": "Preview (dry run {{run}})",
+        "preview": "Preview (dry run {run})",
         "ready": "No row waits for a decision. You can import now.",
-        "notReady_one": "{{count}} row waits for your decision.",
-        "notReady_other": "{{count}} rows wait for your decision.",
+        "notReady": "{count, plural, one {# row waits for your decision.} other {# rows wait for your decision.}}",
         "group": {
           "rows": "Rows",
           "guests": "Guests",
@@ -1920,11 +1893,10 @@
             "skipped": "Skipped"
           }
         },
-        "dietaryIncluded": "Allergy and dietary data are imported (basis: {{basis}}).",
+        "dietaryIncluded": "Allergy and dietary data are imported (basis: {basis}).",
         "dietaryExcluded": "Allergy and dietary data are not imported.",
         "conversions": "Status conversions",
-        "conversion_one": "“{{from}}” becomes {{to}} ({{count}} row)",
-        "conversion_other": "“{{from}}” becomes {{to}} ({{count}} rows)",
+        "conversion": "{count, plural, one {“{from}” becomes {to} (# row)} other {“{from}” becomes {to} (# rows)}}",
         "causes": "Exceptions by cause",
         "allCauses": "All exceptions",
         "exceptions": "All exceptions",
@@ -1952,36 +1924,34 @@
         },
         "unmapped": "Unknown values",
         "unmappedHint": "The file uses values Guestit does not know. Choose what each means, save, and run the dry run again.",
-        "rows_one": "{{count}} row",
-        "rows_other": "{{count}} rows",
-        "valueFor": "Meaning of “{{value}}”",
+        "rows": "{count, plural, one {# row} other {# rows}}",
+        "valueFor": "Meaning of “{value}”",
         "choose": "Choose…",
         "saveValues": "Save values",
         "valuesSaved": "Values saved. Run the dry run again.",
-        "row": "Row {{row}}",
-        "party_one": "{{count}} person",
-        "party_other": "{{count}} persons",
+        "row": "Row {row}",
+        "party": "{count, plural, one {# person} other {# persons}}",
         "issue": {
           "required_field": "missing",
           "invalid_value": "not valid",
           "unmapped_value": "unknown value",
           "nonexistent_time": "this time does not exist (the clocks go forward)"
         },
-        "sameGuest": "Same guest as row {{row}}: decided there.",
+        "sameGuest": "Same guest as row {row}: decided there.",
         "whichGuest": "Which guest is this?",
-        "link": "Existing guest {{name}} ({{contact}}) — matches on {{signals}}",
+        "link": "Existing guest {name} ({contact}) — matches on {signals}",
         "signal": {
           "email": "email",
           "phone": "phone"
         },
         "newGuest": "A new guest",
         "skipGuest": "Do not import this guest or their reservations",
-        "merge": "Merge {{drop}} into {{keep}} and link to {{keep}}",
+        "merge": "Merge {drop} into {keep} and link to {keep}",
         "mergeLocked": "Merging guests needs the permission to merge guests.",
         "whichTime": "Which time is meant?",
         "occurrence": {
-          "first": "The first {{time}}",
-          "second": "The second {{time}}"
+          "first": "The first {time}",
+          "second": "The second {time}"
         },
         "resolution": {
           "link": "Linked",
@@ -1991,8 +1961,7 @@
         },
         "timeChosen": "Time chosen",
         "more": "Show more rows",
-        "saveDecisions_one": "Save {{count}} decision",
-        "saveDecisions_other": "Save {{count}} decisions",
+        "saveDecisions": "{count, plural, one {Save # decision} other {Save # decisions}}",
         "decided": "Decisions saved. The preview is updated.",
         "errors": {
           "STALE_VERSION": "The import was changed meanwhile. Reload and try again.",
@@ -2008,9 +1977,8 @@
           "IMPORT_VALUE_MAPPING": "A value does not fit the chosen field.",
           "IMPORT_FILE_MISSING": "The uploaded file is no longer available. Upload it again."
         },
-        "invalidRows_one": "{{count}} row cannot be imported. Correct it in the source file, or it is left out.",
-        "invalidRows_other": "{{count}} rows cannot be imported. Correct them in the source file, or they are left out.",
-        "automatic": "{{percent}}% of the columns were mapped as Guestit proposed."
+        "invalidRows": "{count, plural, one {# row cannot be imported. Correct it in the source file, or it is left out.} other {# rows cannot be imported. Correct them in the source file, or they are left out.}}",
+        "automatic": "{percent}% of the columns were mapped as Guestit proposed."
       },
       "commit": {
         "title": "Import",
@@ -2020,10 +1988,10 @@
         "duplicate": "This file was imported before. Import it anyway? Reservation numbers that already exist are skipped.",
         "confirmDuplicate": "Import anyway",
         "progress": "Import progress",
-        "running": "Importing: {{done}} of {{total}} rows.",
-        "interrupted": "The import was interrupted after {{done}} of {{total}} rows. Resume it: rows already imported are not written again.",
+        "running": "Importing: {done} of {total} rows.",
+        "interrupted": "The import was interrupted after {done} of {total} rows. Resume it: rows already imported are not written again.",
         "resume": "Resume",
-        "done": "Import finished ({{when}}).",
+        "done": "Import finished ({when}).",
         "fig": {
           "guestsCreated": "New guests",
           "guestsUpdated": "Guests completed",
@@ -2034,8 +2002,7 @@
         },
         "reconciliation": "Check against the source file",
         "reconOk": "Everything matches the source file.",
-        "reconDiff_one": "{{count}} difference with the source file. See the report.",
-        "reconDiff_other": "{{count}} differences with the source file. See the report.",
+        "reconDiff": "{count, plural, one {# difference with the source file. See the report.} other {# differences with the source file. See the report.}}",
         "reconItem": "Item",
         "expected": "In the file",
         "actual": "Imported",
@@ -2055,17 +2022,16 @@
         "cancel": "Cancel",
         "rollbackTitle": "Rollback",
         "rollingBack": "Rolling back…",
-        "rolledBack": "Rolled back ({{when}}).",
+        "rolledBack": "Rolled back ({when}).",
         "rollbackIncomplete": "The rollback did not fully succeed. Try again; what was already rolled back stays so.",
-        "reasonWas": "Reason: {{reason}}",
+        "reasonWas": "Reason: {reason}",
         "rollbackFig": {
           "reverted": "Rolled back",
           "skipped": "Skipped (changed after the import)",
           "unchanged": "Nothing to roll back",
           "failed": "Failed"
         },
-        "skippedRows_one": "{{count}} item was not rolled back because someone changed it after the import. It is in the report.",
-        "skippedRows_other": "{{count}} items were not rolled back because someone changed them after the import. They are in the report.",
+        "skippedRows": "{count, plural, one {# item was not rolled back because someone changed it after the import. It is in the report.} other {# items were not rolled back because someone changed them after the import. They are in the report.}}",
         "errors": {
           "STALE_VERSION": "The import was changed meanwhile. Reload and try again.",
           "IMPORT_NOT_READY": "Take every decision in the dry run first.",
@@ -2122,10 +2088,9 @@
       "provider_not_configured": "Sending not configured",
       "undelivered": "Not delivered"
     },
-    "attempts_one": "{{count}} attempt",
-    "attempts_other": "{{count}} attempts",
+    "attempts": "{count, plural, one {# attempt} other {# attempts}}",
     "retrying": "retrying",
-    "due": "Planned for {{at}}",
+    "due": "Planned for {at}",
     "empty": "No messages yet.",
     "more": "Load more",
     "failed": "The messages could not be loaded.",
@@ -2134,7 +2099,7 @@
       "provider_unavailable": "SMS provider unreachable",
       "provider_not_configured": "SMS not configured"
     },
-    "reported": "reported {{at}}"
+    "reported": "reported {at}"
   },
   "hq": {
     "overview": {
@@ -2142,20 +2107,15 @@
       "sub": "Every location’s bookings on one day. Open a booking to handle it in its location.",
       "week": "Guests per location this week",
       "location": "Location",
-      "coversShort_one": "{{count}} guest",
-      "coversShort_other": "{{count}} guests",
-      "requests_one": "{{count}} request",
-      "requests_other": "{{count}} requests",
-      "unassigned_one": "{{count}} without a table",
-      "unassigned_other": "{{count}} without a table",
+      "coversShort": "{count, plural, one {# guest} other {# guests}}",
+      "requests": "{count, plural, one {# request} other {# requests}}",
+      "unassigned": "{count, plural, one {# without a table} other {# without a table}}",
       "open": "Open location",
       "empty": "No bookings on this day.",
       "noName": "No name",
       "noTable": "No table",
-      "reservations_one": "{{count}} booking",
-      "reservations_other": "{{count}} bookings",
-      "locations_one": "{{count}} location",
-      "locations_other": "{{count}} locations"
+      "reservations": "{count, plural, one {# booking} other {# bookings}}",
+      "locations": "{count, plural, one {# location} other {# locations}}"
     },
     "locations": {
       "title": "Locations",
@@ -2163,7 +2123,7 @@
       "new": "New location",
       "newMeta": "The time zone and public address are fixed once the location exists.",
       "editMeta": "The time zone and public address are fixed; bookings and public links depend on them.",
-      "created": "Location {{name}} created.",
+      "created": "Location {name} created.",
       "slug": "Internal name (slug)",
       "country": "Country (ISO code)",
       "errors": {
@@ -2178,13 +2138,13 @@
       "enabled": "Suggest other locations",
       "enabledHint": "On by default. Off: no booking page shows other locations.",
       "locations": "Which locations are suggested",
-      "shown": "Suggest {{name}}",
+      "shown": "Suggest {name}",
       "single": "Your organisation has only one location.",
       "publicNote": "The public booking page shows the suggestions from the new booking page (block B37)."
     }
   },
   "pub": {
-    "documentTitle": "Book a table · {{name}}",
+    "documentTitle": "Book a table · {name}",
     "loading": "Loading the booking page…",
     "loadFailed": "The booking page could not be loaded.",
     "retry": "Try again",
@@ -2194,21 +2154,20 @@
     },
     "closed": {
       "title": "Online booking is closed",
-      "body": "{{name}} does not take online bookings at the moment.",
-      "phone": "You can call the restaurant: {{phone}}."
+      "body": "{name} does not take online bookings at the moment.",
+      "phone": "You can call the restaurant: {phone}."
     },
-    "stepOf": "Step {{step}} of {{total}}",
+    "stepOf": "Step {step} of {total}",
     "party": {
       "title": "Book a table",
       "intro": "We look forward to welcoming you.",
       "label": "Number of guests",
       "less": "One guest fewer",
       "more": "One guest more",
-      "guests_one": "{{count}} guest",
-      "guests_other": "{{count}} guests",
-      "request": "Groups of more than {{max}} guests send a request; the restaurant confirms it once it has planned the room.",
-      "tooLarge": "For groups of more than {{max}} guests, please contact the restaurant.",
-      "tooLargePhone": "For groups of more than {{max}} guests, please call the restaurant: {{phone}}."
+      "guests": "{count, plural, one {# guest} other {# guests}}",
+      "request": "Groups of more than {max} guests send a request; the restaurant confirms it once it has planned the room.",
+      "tooLarge": "For groups of more than {max} guests, please contact the restaurant.",
+      "tooLargePhone": "For groups of more than {max} guests, please call the restaurant: {phone}."
     },
     "calendar": {
       "label": "Date",
@@ -2224,9 +2183,9 @@
       }
     },
     "date": {
-      "full": "Nothing is free online on {{date}} for {{guests}}.",
+      "full": "Nothing is free online on {date} for {guests}.",
       "next": "First available date:",
-      "noneThisMonth": "Nothing is free online this month for {{guests}}.",
+      "noneThisMonth": "Nothing is free online this month for {guests}.",
       "nextMonth": "Look at next month",
       "choose": "Choose a time"
     },
@@ -2236,9 +2195,9 @@
     },
     "time": {
       "label": "Available times",
-      "none": "Nothing is free any more on this date for {{guests}}.",
-      "stay": "Table reserved for {{minutes}} minutes",
-      "shortened": "At {{time}} the table can be yours for {{minutes}} minutes, until {{until}}.",
+      "none": "Nothing is free any more on this date for {guests}.",
+      "stay": "Table reserved for {minutes} minutes",
+      "shortened": "At {time} the table can be yours for {minutes} minutes, until {until}.",
       "request": "request",
       "back": "Other date",
       "holding": "Holding the table…"
@@ -2254,8 +2213,8 @@
     },
     "details": {
       "title": "Almost done",
-      "summary": "{{date}} at {{time}} · {{guests}}",
-      "heldUntil": "We hold this time for you until {{time}}.",
+      "summary": "{date} at {time} · {guests}",
+      "heldUntil": "We hold this time for you until {time}.",
       "request": "Your booking is sent as a request; the restaurant confirms it later.",
       "name": "Name",
       "email": "Email address",
@@ -2263,8 +2222,8 @@
       "occasion": "Occasion (optional)",
       "note": "Allergy or preference (optional)",
       "marketing": "Keep me informed about news and offers",
-      "cancelPolicy": "Free cancellation up to {{hours}} hours before arrival.",
-      "deposit": "For groups of {{from}} or more guests the restaurant asks a deposit of {{amount}} per guest. Nothing is paid online.",
+      "cancelPolicy": "Free cancellation up to {hours} hours before arrival.",
+      "deposit": "For groups of {from} or more guests the restaurant asks a deposit of {amount} per guest. Nothing is paid online.",
       "confirm": "Confirm reservation",
       "sendRequest": "Send request",
       "busy": "Busy…",
@@ -2287,7 +2246,7 @@
       "body": "We received many bookings from your connection. Confirm to continue.",
       "test": "I am not a robot",
       "unconfigured": "We cannot confirm this online at the moment. Please contact the restaurant.",
-      "unconfiguredPhone": "We cannot confirm this online at the moment. Please call the restaurant: {{phone}}.",
+      "unconfiguredPhone": "We cannot confirm this online at the moment. Please call the restaurant: {phone}.",
       "back": "Back"
     },
     "done": {
@@ -2298,7 +2257,7 @@
       "when": "When",
       "guests": "Party",
       "stay": "Table reserved",
-      "stayValue": "{{minutes}} minutes, until {{until}}",
+      "stayValue": "{minutes} minutes, until {until}",
       "manage": "Manage your reservation",
       "manageHint": "Keep this link: with it you can view or cancel your reservation.",
       "again": "Book another table"
@@ -2325,17 +2284,17 @@
         "cancelled": "Cancelled",
         "no_show": "Not shown"
       },
-      "cancelUntil": "Free cancellation until {{when}}.",
+      "cancelUntil": "Free cancellation until {when}.",
       "cancel": "Cancel reservation",
       "confirmCancel": "Do you want to cancel this reservation?",
       "yesCancel": "Yes, cancel",
       "keep": "No, keep it",
       "cancelled": "Your reservation has been cancelled. The table is free again for other guests.",
       "alreadyCancelled": "This reservation has been cancelled.",
-      "windowClosed": "Free cancellation online was possible until {{when}}.",
+      "windowClosed": "Free cancellation online was possible until {when}.",
       "notCancellable": "This reservation can no longer be cancelled online.",
       "contact": "Please contact the restaurant.",
-      "contactPhone": "Please contact the restaurant: {{phone}}.",
+      "contactPhone": "Please contact the restaurant: {phone}.",
       "failed": "Cancelling did not work. Please try again."
     },
     "type": {
@@ -2346,21 +2305,21 @@
     },
     "experience": {
       "label": "Booking Experience",
-      "including": "Including {{reward}}",
+      "including": "Including {reward}",
       "regular": "Regular reservation",
       "perPerson": "per person",
       "continue": "Continue",
       "checking": "One moment…",
-      "summary": "Including {{reward}}.",
-      "gone": "The offer at {{alternative}} has just become unavailable. Your own time {{own}} is selected again; your details are kept.",
-      "goneTaken": "The offer at {{alternative}} has just become unavailable.",
+      "summary": "Including {reward}.",
+      "gone": "The offer at {alternative} has just become unavailable. Your own time {own} is selected again; your details are kept.",
+      "goneTaken": "The offer at {alternative} has just become unavailable.",
       "agreed": "Booking Experience",
-      "conditions": "Conditions: {{conditions}}",
+      "conditions": "Conditions: {conditions}",
       "dropped": "The restaurant moved this reservation; the reward no longer applies."
     },
     "googlePaused": {
       "title": "Booking through Google is not possible right now",
-      "body": "{{name}} is not taking bookings through Google at the moment."
+      "body": "{name} is not taking bookings through Google at the moment."
     }
   },
   "admin": {
@@ -2376,8 +2335,7 @@
     },
     "orgs": {
       "title": "Organisations",
-      "sub_one": "{{count}} organisation",
-      "sub_other": "{{count}} organisations",
+      "sub": "{count, plural, one {# organisation} other {# organisations}}",
       "new": "New organisation",
       "newMeta": "Creates the organisation, its first location and an invitation for the owner.",
       "empty": "No organisations yet.",
@@ -2420,7 +2378,7 @@
         "ORGANISATION_SLUG_TAKEN": "This organisation slug is already in use.",
         "PUBLIC_SLUG_TAKEN": "This public booking address is already in use."
       },
-      "createdDone": "{{name}} is created; {{email}} is invited."
+      "createdDone": "{name} is created; {email} is invited."
     },
     "support": {
       "title": "Support access",
@@ -2431,14 +2389,12 @@
       "organisation": "Organisation",
       "choose": "Choose an organisation",
       "duration": "Duration",
-      "minutes_one": "{{count}} minute",
-      "minutes_other": "{{count}} minutes",
-      "hours_one": "{{count}} hour",
-      "hours_other": "{{count}} hours",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "hours": "{count, plural, one {# hour} other {# hours}}",
       "reason": "Reason",
       "reasonHint": "At least 5 characters, for example the ticket or the question of the restaurant.",
       "open": "Open access",
-      "opened": "Support access to {{name}} is open.",
+      "opened": "Support access to {name} is open.",
       "mineTitle": "My support access",
       "mineEmpty": "You have no support access.",
       "allTitle": "All support access",
@@ -2450,13 +2406,12 @@
         "expired": "Expired",
         "revoked": "Ended"
       },
-      "left_one": "{{count}} minute left",
-      "left_other": "{{count}} minutes left",
+      "left": "{count, plural, one {# minute left} other {# minutes left}}",
       "toWorkspace": "To the workspace",
       "end": "End now",
       "revoke": "Revoke",
-      "ended": "Support access to {{name}} has ended.",
-      "revoked": "Support access to {{name}} is revoked.",
+      "ended": "Support access to {name} has ended.",
+      "revoked": "Support access to {name} is revoked.",
       "errors": {
         "live": "You already have live access to this organisation.",
         "ended": "This support access had already ended."
@@ -2515,7 +2470,7 @@
       "sync": {
         "title": "Synchronisation",
         "lastSuccess": "Last fully successful",
-        "counts": "{{products}} products · {{revenue}} revenue lines",
+        "counts": "{products} products · {revenue} revenue lines",
         "kind": "Data",
         "lastRun": "Last run",
         "result": "Result",
@@ -2542,8 +2497,7 @@
           "record_not_found": "record no longer exists",
           "other": "unknown error"
         },
-        "rejected_one": "{{count}} record rejected",
-        "rejected_other": "{{count}} records rejected"
+        "rejected": "{count, plural, one {# record rejected} other {# records rejected}}"
       }
     },
     "pos": {
@@ -2569,10 +2523,10 @@
         "active": "Active"
       },
       "create": "Record connection",
-      "createdDone": "Connection with {{provider}} recorded.",
+      "createdDone": "Connection with {provider} recorded.",
       "remove": "Remove",
-      "removeLabel": "Remove {{provider}} at {{location}}",
-      "removedDone": "Connection with {{provider}} removed.",
+      "removeLabel": "Remove {provider} at {location}",
+      "removedDone": "Connection with {provider} removed.",
       "errors": {
         "POS_CONNECTION_EXISTS": "This location already has a connection with this provider.",
         "POS_CONNECTION_REMOVED": "This connection has already been removed."
@@ -2583,11 +2537,10 @@
       "column": "Trial",
       "none": "No organisation is in a trial.",
       "convert": "Convert to customer",
-      "sub_one": "{{count}} organisation in a trial",
-      "sub_other": "{{count}} organisations in a trial",
+      "sub": "{count, plural, one {# organisation in a trial} other {# organisations in a trial}}",
       "endsAt": "Ends",
       "duplicate": "Reason at sign-up",
-      "converted": "{{name}} is now a customer.",
+      "converted": "{name} is now a customer.",
       "changed": "This trial was changed in the meantime; the list is refreshed.",
       "flagged": "Look-alike",
       "state": {
@@ -2617,7 +2570,7 @@
       "guestitTitle": "What Guestit manages",
       "locationEmail": "Location email address",
       "create": "Create organisation",
-      "createdDone": "{{name}} has been created and linked. The invitation was sent to {{email}}.",
+      "createdDone": "{name} has been created and linked. The invitation was sent to {email}.",
       "errors": {
         "ORGANISATION_SLUG_TAKEN": "This organisation code is already in use.",
         "PUBLIC_SLUG_TAKEN": "This web address is already in use.",
@@ -2641,7 +2594,7 @@
       "empty": "No SMS usage in this month.",
       "noAccess": "You have no access to the SMS usage.",
       "openNote": "This month is still open: late provider reports still count in it.",
-      "closedNote": "This month was closed on {{at}}. Late reports count in the current month."
+      "closedNote": "This month was closed on {at}. Late reports count in the current month."
     }
   },
   "signup": {
@@ -2661,7 +2614,7 @@
     "haveAccount": "Already have an account? Sign in",
     "invalid": "Fill this in.",
     "invalidEmail": "Enter a valid email address.",
-    "sent": "Check your inbox: we sent an email to {{email}}.",
+    "sent": "Check your inbox: we sent an email to {email}.",
     "sentHint": "The link works for 24 hours. Nothing arrived? Check your spam folder or register again.",
     "countries": {
       "NL": "Netherlands",
@@ -2687,12 +2640,12 @@
       "closed": "This registration has already been completed. Sign in with your email address.",
       "signIn": "Go to sign in",
       "limited": "Too many restaurants were registered from your connection today. Please try again tomorrow.",
-      "duplicateIntro": "We already know a restaurant like {{restaurant}} in {{town}}.",
+      "duplicateIntro": "We already know a restaurant like {restaurant} in {town}.",
       "isItYours": "Is it one of these?",
       "matches": "Similar restaurants",
       "askAccess": "Ask for access",
       "askAccessHint": "We email the restaurant’s administrators; they can invite you. Nothing is created.",
-      "requested": "We asked the administrators of {{organisation}} to invite you. You will receive an email when they do.",
+      "requested": "We asked the administrators of {organisation} to invite you. You will receive an email when they do.",
       "different": "No, mine is a different restaurant",
       "reason": "How is your restaurant different?",
       "reasonHint": "At least 5 characters, for example the street. Guestit sees this note.",
@@ -2702,16 +2655,14 @@
   "trial": {
     "banner": {
       "label": "Trial",
-      "trial_one": "{{count}} day left in your trial.",
-      "trial_other": "{{count}} days left in your trial.",
-      "grace_one": "Your trial has ended. {{count}} day left to become a customer.",
-      "grace_other": "Your trial has ended. {{count}} days left to become a customer.",
+      "trial": "{count, plural, one {# day left in your trial.} other {# days left in your trial.}}",
+      "grace": "{count, plural, one {Your trial has ended. # day left to become a customer.} other {Your trial has ended. # days left to become a customer.}}",
       "readOnly": "Your trial has ended. Your restaurant is read-only."
     }
   },
   "checklist": {
     "title": "Getting started",
-    "progress": "{{done}} of {{total}} done",
+    "progress": "{done} of {total} done",
     "done": "Done",
     "hide": "Hide this list",
     "tables": {
@@ -2740,20 +2691,19 @@
     "sub": "Better table choices for the current situation. Nothing changes until you apply one.",
     "noService": "No services on this day.",
     "none": "No better table choice right now.",
-    "hidden_one": "{{count}} ignored suggestion is hidden until the situation changes.",
-    "hidden_other": "{{count}} ignored suggestions are hidden until the situation changes.",
+    "hidden": "{count, plural, one {# ignored suggestion is hidden until the situation changes.} other {# ignored suggestions are hidden until the situation changes.}}",
     "unavailable": "Suggestions are not available right now. Assign tables by hand.",
     "cutoffPassed": "This service has started: tables of guests who are here stay where they are.",
-    "move": "({{party}}p) from {{from}} to {{to}}",
-    "seat": "({{party}}p) gets {{to}}",
-    "effect": "gain {{value}}",
+    "move": "({party}p) from {from} to {to}",
+    "seat": "({party}p) gets {to}",
+    "effect": "gain {value}",
     "apply": "Apply",
     "ignore": "Ignore",
     "applied": "Suggestion applied.",
     "ignored": "Suggestion ignored.",
     "stale": "The situation changed; the suggestions have been refreshed.",
-    "lockCost": "Locked tables cost this service {{value}} points of a better plan.",
-    "triggerAt": "{{label}} at {{time}}",
+    "lockCost": "Locked tables cost this service {value} points of a better plan.",
+    "triggerAt": "{label} at {time}",
     "reason": {
       "seat-unassigned": "Gives a booking without a table a table.",
       "less-waste": "Fewer empty seats.",
@@ -2775,13 +2725,13 @@
   },
   "explain": {
     "title": "Why this table",
-    "score": "option {{rank}} · score {{score}}",
+    "score": "option {rank} · score {score}",
     "origin": {
-      "staff": "{{table}} was chosen by staff.",
-      "engine": "Guestit chose {{table}} for the online booking.",
-      "optimizer": "{{table}} came from an applied suggestion.",
-      "import": "{{table}} came from an import.",
-      "pos": "{{table}} came from the till."
+      "staff": "{table} was chosen by staff.",
+      "engine": "Guestit chose {table} for the online booking.",
+      "optimizer": "{table} came from an applied suggestion.",
+      "import": "{table} came from an import.",
+      "pos": "{table} came from the till."
     },
     "override": "This was not the engine’s first choice.",
     "now": "No recorded decision: explained as the floor is now.",
@@ -2794,42 +2744,35 @@
   "reports": {
     "title": "Reports",
     "hqTitle": "Reports across locations",
-    "sub_one": "Last {{count}} day up to {{to}} · computed from your own reservations",
-    "sub_other": "Last {{count}} days, {{from}} to {{to}} · computed from your own reservations",
-    "hqSub_one": "Every location, last {{count}} day up to {{to}}",
-    "hqSub_other": "Every location, {{from}} to {{to}}",
+    "sub": "{count, plural, one {Last # day up to {to} · computed from your own reservations} other {Last # days, {from} to {to} · computed from your own reservations}}",
+    "hqSub": "{count, plural, one {Every location, last # day up to {to}} other {Every location, {from} to {to}}}",
     "periodLabel": "Period",
-    "period_one": "{{count}} day",
-    "period_other": "{{count}} days",
+    "period": "{count, plural, one {# day} other {# days}}",
     "figures": "Key figures",
-    "minutes_one": "{{count}} min",
-    "minutes_other": "{{count}} min",
+    "minutes": "{count, plural, one {# min} other {# min}}",
     "tile": {
       "guests": "Guests who came",
-      "guestsDetail": "{{arrived}} of {{booked}} bookings arrived",
+      "guestsDetail": "{arrived} of {booked} bookings arrived",
       "occupancy": "Planned occupancy",
       "occupancyDetail": "planned seat-hours against capacity",
       "noShows": "No-show rate",
-      "noShowsDetail": "{{count}} of {{of}} past bookings",
+      "noShowsDetail": "{count} of {of} past bookings",
       "cancelled": "Cancelled",
-      "cancelledDetail": "{{count}} of {{of}} bookings made",
+      "cancelledDetail": "{count} of {of} bookings made",
       "party": "Average party size",
       "partyDetail": "guests per reservation that came",
       "stay": "Average stay",
-      "stayMeasured_one": "measured over {{count}} visit",
-      "stayMeasured_other": "measured over {{count}} visits",
+      "stayMeasured": "{count, plural, one {measured over # visit} other {measured over # visits}}",
       "stayPlanned": "estimate from the planned length",
       "turns": "Table turns",
-      "turnsDetail_one": "per table used, over {{count}} service",
-      "turnsDetail_other": "per table used, over {{count}} services",
+      "turnsDetail": "{count, plural, one {per table used, over # service} other {per table used, over # services}}",
       "turnsNone": "no service with tables yet",
       "repeat": "Repeat visits",
-      "repeatDetail_one": "of {{count}} guest with a profile",
-      "repeatDetail_other": "of {{count}} guests with a profile",
+      "repeatDetail": "{count, plural, one {of # guest with a profile} other {of # guests with a profile}}",
       "repeatNone": "no linked guests yet"
     },
     "weekdayTitle": "Guests per day of the week",
-    "busiest": "{{day}} is your busiest day: {{share}}% of guests.",
+    "busiest": "{day} is your busiest day: {share}% of guests.",
     "noGuests": "No guests in this period yet.",
     "weekday": {
       "mon": "Mon",
@@ -2841,15 +2784,13 @@
       "sun": "Sun"
     },
     "arrivalsTitle": "Arrivals through the day",
-    "peak": "The peak is around {{time}}: {{share}}% of arrivals.",
+    "peak": "The peak is around {time}: {share}% of arrivals.",
     "noArrivals": "No arrivals in this period yet.",
     "sourcesTitle": "Where your bookings come from",
     "sourcesSub": "Bookings through your own widget or Google cost you no commission.",
     "typesTitle": "Reservation types",
-    "typesSub_one": "{{count}} booking, cancelled ones left out.",
-    "typesSub_other": "{{count}} bookings, cancelled ones left out.",
-    "typesLimit_one": "Available for periods up to {{count}} day.",
-    "typesLimit_other": "Available for periods up to {{count}} days.",
+    "typesSub": "{count, plural, one {# booking, cancelled ones left out.} other {# bookings, cancelled ones left out.}}",
+    "typesLimit": "{count, plural, one {Available for periods up to # day.} other {Available for periods up to # days.}}",
     "noType": "No type",
     "daysTitle": "Per day and service",
     "daysSub": "Guests: came / expected. Occupancy is planned occupancy; table turns per service.",
@@ -2872,31 +2813,26 @@
       "title": "Table planner",
       "sub": "How well the tables were used and how the planner's suggestions were received. Estimates are named as such; no amounts in money.",
       "seatUtilization": "Seat use",
-      "seatUtilizationDetail": "{{guests}} guests on {{seats}} seats",
+      "seatUtilizationDetail": "{guests} guests on {seats} seats",
       "capacity": "Capacity used",
       "capacityDetail": "planned seat hours ÷ available seat hours",
       "fragmentation": "Idle gaps",
-      "hours": "{{value}} h",
-      "fragmentationDetail_one": "per service, over {{count}} service",
-      "fragmentationDetail_other": "per service, over {{count}} services",
+      "hours": "{value} h",
+      "fragmentationDetail": "{count, plural, one {per service, over # service} other {per service, over # services}}",
       "turnEfficiency": "Turn efficiency",
-      "turnEfficiencyDetail_one": "measured ÷ planned, {{count}} stay",
-      "turnEfficiencyDetail_other": "measured ÷ planned, {{count}} stays",
+      "turnEfficiencyDetail": "{count, plural, one {measured ÷ planned, # stay} other {measured ÷ planned, # stays}}",
       "rejected": "Demand turned away",
-      "rejectedDetail": "{{count}} of {{of}} online searches found a full day",
+      "rejectedDetail": "{count} of {of} online searches found a full day",
       "acceptance": "Suggestions applied",
-      "acceptanceDetail": "{{count}} of {{of}} suggested moves",
+      "acceptanceDetail": "{count} of {of} suggested moves",
       "overrides": "Staff overrides",
-      "overridesDetail": "{{count}} of {{of}} staff assignments",
+      "overridesDetail": "{count} of {of} staff assignments",
       "unlocked": "Seats freed",
-      "unlockedDetail_one": "by {{count}} applied move",
-      "unlockedDetail_other": "by {{count}} applied moves",
+      "unlockedDetail": "{count, plural, one {by # applied move} other {by # applied moves}}",
       "durationError": "Stay prediction error",
-      "durationErrorDetail_one": "mean, over {{count}} stay",
-      "durationErrorDetail_other": "mean, over {{count}} stays",
+      "durationErrorDetail": "{count, plural, one {mean, over # stay} other {mean, over # stays}}",
       "calibrationTitle": "No-show predictions against what happened",
-      "calibrationSub_one": "{{count}} prediction made before the arrival",
-      "calibrationSub_other": "{{count}} predictions made before the arrival",
+      "calibrationSub": "{count, plural, one {# prediction made before the arrival} other {# predictions made before the arrival}}",
       "calibrationNone": "No predictions to compare yet.",
       "col": {
         "bucket": "Predicted chance",
@@ -2904,17 +2840,17 @@
         "predicted": "Mean predicted",
         "actual": "Became a no-show"
       },
-      "models": "Models: {{versions}}"
+      "models": "Models: {versions}"
     },
     "demand": {
       "title": "Expected guests today",
       "sub": "An estimate per half hour from the same weekday over the last eight weeks. Shown only; it changes no availability.",
       "none": "Not enough history for an estimate yet.",
-      "slot": "{{time}}: about {{value}} guests"
+      "slot": "{time}: about {value} guests"
     },
     "google": {
       "title": "Google as a channel",
-      "sub": "Bookings with origin Google: {{share}} of all reservations in this period.",
+      "sub": "Bookings with origin Google: {share} of all reservations in this period.",
       "col": {
         "origin": "Origin",
         "reservations": "Reservations",
@@ -2937,39 +2873,38 @@
         "sat": "Sat",
         "sun": "Sun"
       },
-      "peakHour": "Most guests from Google arrive around {{hour}}.",
+      "peakHour": "Most guests from Google arrive around {hour}.",
       "note": "Guests count confirmed and requested reservations. Revenue follows once the till reports it; no commission or conversion is estimated."
     }
   },
   "predict": {
-    "expected": "Expected: {{parts}}",
-    "noShows": "~{{value}} no-shows",
-    "cancellations": "~{{value}} cancellations",
+    "expected": "Expected: {parts}",
+    "noShows": "~{value} no-shows",
+    "cancellations": "~{value} cancellations",
     "dayHint": "An estimate from the last 90 days at this location. It changes nothing: availability and tables stay as they are.",
-    "stay_one": "Predicted stay {{minutes}} min (from {{count}} measured stay; the booking keeps {{planned}} min)",
-    "stay_other": "Predicted stay {{minutes}} min (from {{count}} measured stays; the booking keeps {{planned}} min)",
-    "stayDefault": "Predicted stay {{minutes}} min: too few measured stays yet, so the planned length"
+    "stay": "{count, plural, one {Predicted stay {minutes} min (from # measured stay; the booking keeps {planned} min)} other {Predicted stay {minutes} min (from # measured stays; the booking keeps {planned} min)}}",
+    "stayDefault": "Predicted stay {minutes} min: too few measured stays yet, so the planned length"
   },
   "attach": {
     "title": "Attachments",
-    "count": "{{count}} of {{max}}",
+    "count": "{count} of {max}",
     "subChange": "Paste a screenshot with Ctrl/Cmd+V, or choose or drop a file. A file opens once the virus check is done.",
     "subRead": "Screenshots and documents for this reservation. A file opens once the virus check is done.",
     "paste": "Paste from clipboard",
     "pasteHint": "No access to the clipboard. Use Ctrl/Cmd+V while this reservation is open.",
     "noImage": "There is no image on the clipboard.",
     "drop": "Drop a file here or click to choose",
-    "limits": "JPEG, PNG, WebP or PDF · max. {{mb}} MB",
+    "limits": "JPEG, PNG, WebP or PDF · max. {mb} MB",
     "uploading": "Uploading…",
-    "added": "{{name}} was added and is being checked for viruses.",
+    "added": "{name} was added and is being checked for viruses.",
     "duplicate": "This file is already attached to this reservation.",
-    "deleted": "{{name}} was deleted.",
+    "deleted": "{name} was deleted.",
     "empty": "No attachments yet.",
     "unknownUploader": "Unknown",
     "view": "View",
     "hide": "Hide",
     "newTab": "Open in a new tab",
-    "delete": "Delete {{name}}",
+    "delete": "Delete {name}",
     "confirmLabel": "Confirm deletion",
     "confirmDelete": "Yes, delete",
     "status": {
@@ -2990,10 +2925,9 @@
     }
   },
   "clip": {
-    "label": "Additional information: {{what}}",
+    "label": "Additional information: {what}",
     "remark": "remark",
-    "files_one": "{{count}} file",
-    "files_other": "{{count}} files",
+    "files": "{count, plural, one {# file} other {# files}}",
     "invoice": "invoice details"
   },
   "invoice": {
@@ -3016,7 +2950,7 @@
       "kvk": "A KvK number has 8 digits. You can still save it."
     },
     "takeOver": "Take over the guest’s name and e-mail",
-    "useSaved": "Use the saved details of {{name}}",
+    "useSaved": "Use the saved details of {name}",
     "saveToGuest": "Save to the guest profile",
     "savedToGuest": "Invoice details saved on the guest",
     "clear": "Clear",
@@ -3026,12 +2960,12 @@
     "title": "Booking Experience",
     "reward": "Reward",
     "agreedFor": "Agreement",
-    "agreedMoment": "{{date}} at {{time}} (guest first chose {{original}})",
+    "agreedMoment": "{date} at {time} (guest first chose {original})",
     "conditions": "Conditions",
     "status": "Status",
     "state": {
       "open": "Not given yet",
-      "partly": "{{used}} of {{total}} given",
+      "partly": "{used} of {total} given",
       "issued": "Given",
       "dropped": "Dropped after a change"
     },
@@ -3043,15 +2977,13 @@
     "reason": "Reason for the correction",
     "correctConfirm": "Save correction",
     "line": {
-      "applied_one": "{{count}} given on {{when}}",
-      "applied_other": "{{count}} given on {{when}}",
-      "reversed_one": "{{count}} corrected (given on {{when}})",
-      "reversed_other": "{{count}} corrected (given on {{when}})"
+      "applied": "{count, plural, one {# given on {when}} other {# given on {when}}}",
+      "reversed": "{count, plural, one {# corrected (given on {when})} other {# corrected (given on {when})}}"
     },
     "droppedHint": "The team decided at a change that this reward is dropped.",
     "move": {
       "title": "Note:",
-      "text": "the reward was agreed for {{time}}. Choose whether the reward stays with the new time.",
+      "text": "the reward was agreed for {time}. Choose whether the reward stays with the new time.",
       "keep": "Keep the reward",
       "drop": "Drop the reward",
       "usedHint": "Part of it was already given; correct that first to drop the reward.",

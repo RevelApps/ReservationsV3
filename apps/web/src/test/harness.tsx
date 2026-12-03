@@ -1,4 +1,5 @@
 import { ATTACHMENT_LIMITS } from '@guestit/contracts';
+import type { Locale } from '@guestit/contracts';
 import { render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
@@ -115,6 +116,7 @@ export function location(id: string, name: string) {
     address: { line: null, postalCode: null, town: 'Utrecht', country: 'NL' },
     phone: null,
     email: null,
+    defaultLanguage: 'nl' as const,
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,
@@ -140,7 +142,7 @@ export function session(overrides: Record<string, unknown> = {}) {
 }
 
 /** GET /me for a user with one membership (organisation-wide or at one location). */
-export function me(options: { locationId?: string; permissions?: string[]; locale?: 'nl' | 'en' } = {}) {
+export function me(options: { locationId?: string; permissions?: string[]; locale?: Locale } = {}) {
   return {
     user: {
       id: '0192f0a0-0000-7000-8000-0000000000d1',

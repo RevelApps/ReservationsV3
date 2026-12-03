@@ -9,6 +9,8 @@
     "label": "Taal",
     "nl": "Nederlands",
     "en": "English",
+    "de": "Deutsch",
+    "fr": "Français",
     "saveFailed": "Je taalkeuze is niet opgeslagen. Hij geldt alleen in deze browser tot je het opnieuw probeert."
   },
   "common": {
@@ -64,7 +66,7 @@
       "usePassword": "Inloggen met wachtwoord",
       "useCode": "Inloggen met een code",
       "codeTitle": "Controleer je e-mail",
-      "codeIntro": "Als {{email}} een actief account heeft, ontvang je een code.",
+      "codeIntro": "Als {email} een actief account heeft, ontvang je een code.",
       "signIn": "Inloggen",
       "signInHint": "Je hebt al een account. Ontvang een code per e-mail.",
       "signUpHint": "Nieuw hier? Probeer Guestit Book 30 dagen gratis.",
@@ -80,7 +82,7 @@
       "changeEmail": "E-mailadres wijzigen",
       "back": "Terug",
       "resend": "Nieuwe code",
-      "resendIn": "Nieuwe code over {{seconds}} s",
+      "resendIn": "Nieuwe code over {seconds} s",
       "safety": "Deel je code met niemand. Guestit vraagt je nooit om je code door te geven.",
       "stepUpIntro": "Bevestig deze handeling met een code die we naar je eigen e-mailadres sturen."
     },
@@ -128,7 +130,7 @@
       "title": "Wie werkt er?",
       "intro": "Kies je naam en voer je pincode in.",
       "nobody": "Er is op deze locatie nog niemand die met een pincode kan wisselen.",
-      "pinLabel": "Pincode van {{name}}",
+      "pinLabel": "Pincode van {name}",
       "submit": "Wisselen",
       "otherPerson": "Iemand anders",
       "notTrusted": "Dit apparaat is niet vertrouwd voor wisselen met een pincode. Log in met een e-mailcode.",
@@ -148,10 +150,10 @@
     "demoInbox": {
       "badge": "Demo",
       "title": "Demo-inbox",
-      "codeFor": "Code die naar {{email}} is gemaild:",
+      "codeFor": "Code die naar {email} is gemaild:",
       "waiting": "Wachten op de e-mail…",
       "use": "Code invullen",
-      "linkFor": "Registratielink die naar {{email}} is gemaild:",
+      "linkFor": "Registratielink die naar {email} is gemaild:",
       "openLink": "Registratie bevestigen",
       "linkNotSent": "Er is geen registratielink verstuurd. Dat gebeurt als dit e-mailadres al een account heeft (log dan in), of na drie aanmeldingen met dit adres binnen een uur.",
       "close": "Sluiten",
@@ -163,8 +165,7 @@
     "search": {
       "label": "Zoek een pagina",
       "placeholder": "Zoek in het menu…",
-      "results_one": "{{count}} pagina gevonden",
-      "results_other": "{{count}} pagina’s gevonden"
+      "results": "{count, plural, one {# pagina gevonden} other {# pagina’s gevonden}}"
     },
     "nav": {
       "pages": "Paginamenu",
@@ -178,8 +179,7 @@
       "expand": "Menu uitklappen",
       "waitlist": "Wachtlijst",
       "assign": "Nog toe te wijzen",
-      "assignCount_one": "{{count}} reservering zonder tafel vandaag",
-      "assignCount_other": "{{count}} reserveringen zonder tafel vandaag",
+      "assignCount": "{count, plural, one {# reservering zonder tafel vandaag} other {# reserveringen zonder tafel vandaag}}",
       "floor": "Tafeloverzicht",
       "hq": "Hoofdkantoor",
       "hqOverview": "Overzicht",
@@ -191,7 +191,7 @@
     "location": {
       "label": "Locatie",
       "switch": "Wissel van locatie",
-      "current": "Huidige locatie: {{name}}"
+      "current": "Huidige locatie: {name}"
     },
     "user": {
       "menu": "Gebruikersmenu",
@@ -210,8 +210,7 @@
     "intro": "Je hebt toegang tot meerdere locaties. Kies er een; je kunt later wisselen.",
     "lastUsed": "Laatst gebruikt",
     "none": "Je hebt nog geen toegang tot een locatie. Vraag je beheerder om een uitnodiging.",
-    "count_one": "{{count}} locatie",
-    "count_other": "{{count}} locaties",
+    "count": "{count, plural, one {# locatie} other {# locaties}}",
     "toAdmin": "Naar Guestit Beheer"
   },
   "day": {
@@ -221,8 +220,7 @@
     "today": "Vandaag",
     "dateLabel": "Datum",
     "emptyTitle": "Geen reserveringen",
-    "reservations_one": "{{count}} reservering",
-    "reservations_other": "{{count}} reserveringen"
+    "reservations": "{count, plural, one {# reservering} other {# reserveringen}}"
   },
   "account": {
     "title": "Mijn account",
@@ -298,11 +296,11 @@
       "title": "Actieve sessies",
       "intro": "Hier ben je ingelogd. Beëindig een sessie die je niet herkent.",
       "details": "Technische sessiegegevens",
-      "revokeNamed": "Beëindig sessie op {{name}}",
+      "revokeNamed": "Beëindig sessie op {name}",
       "current": "Deze sessie",
       "password": "Wachtwoord",
       "pin": "Pincode",
-      "lastSeen": "Laatst actief {{when}}",
+      "lastSeen": "Laatst actief {when}",
       "revoke": "Sessie beëindigen",
       "revokeOthers": "Alle andere sessies beëindigen",
       "none": "Geen andere sessies."
@@ -312,7 +310,7 @@
       "intro": "Vertrouw een gedeeld apparaat (bijvoorbeeld de iPad bij de ingang), zodat collega's er met hun pincode kunnen wisselen.",
       "label": "Naam van het apparaat",
       "submit": "Dit apparaat vertrouwen",
-      "trusted": "Dit apparaat is vertrouwd voor {{location}}.",
+      "trusted": "Dit apparaat is vertrouwd voor {location}.",
       "isTrusted": "Dit apparaat is vertrouwd voor wisselen met een pincode."
     }
   },
@@ -331,11 +329,9 @@
     "noTable": "geen tafel",
     "toPlace": "nog plaatsen",
     "nextDayTitle": "volgende kalenderdag",
-    "until": "tot {{time}}",
-    "guests_one": "{{count}} gast",
-    "guests_other": "{{count}} gasten",
-    "withoutTable_one": "{{count}} zonder tafel",
-    "withoutTable_other": "{{count}} zonder tafel",
+    "until": "tot {time}",
+    "guests": "{count, plural, one {# gast} other {# gasten}}",
+    "withoutTable": "{count, plural, one {# zonder tafel} other {# zonder tafel}}",
     "booking": {
       "confirmed": "Bevestigd",
       "request": "Aangevraagd",
@@ -405,16 +401,14 @@
     "service": {
       "label": "Dienst kiezen",
       "none": "Geen dienst op deze dag.",
-      "outside_one": "Buiten de diensten · {{count}}",
-      "outside_other": "Buiten de diensten · {{count}}",
+      "outside": "{count, plural, one {Buiten de diensten · #} other {Buiten de diensten · #}}",
       "outsideTitle": "Deze reserveringen vallen buiten elke dienst, bijvoorbeeld na gewijzigde openingstijden",
-      "crosses": "Loopt door tot {{time}} op de volgende dag; tijden daarna zijn gemarkeerd met +1.",
-      "toAssign_one": "Toewijzen · {{count}}",
-      "toAssign_other": "Toewijzen · {{count}}"
+      "crosses": "Loopt door tot {time} op de volgende dag; tijden daarna zijn gemarkeerd met +1.",
+      "toAssign": "{count, plural, one {Toewijzen · #} other {Toewijzen · #}}"
     },
     "empty": {
-      "none": "Er zijn voor {{date}} nog geen reserveringen.",
-      "closed": "Er zijn op {{date}} geen diensten.",
+      "none": "Er zijn voor {date} nog geen reserveringen.",
+      "closed": "Er zijn op {date} geen diensten.",
       "filteredTitle": "Geen reserveringen gevonden",
       "filteredBody": "Pas je filter of zoekopdracht aan."
     },
@@ -436,8 +430,8 @@
       "label": "Tijdmatrix",
       "table": "Tafel",
       "seats": "p",
-      "zoneInfo": "{{tables}} tafels · {{seats}} plaatsen",
-      "lane": "Tafel {{table}}, {{seats}} plaatsen",
+      "zoneInfo": "{tables} tafels · {seats} plaatsen",
+      "lane": "Tafel {table}, {seats} plaatsen",
       "unassigned": "Zonder tafel",
       "hint": "Sleep een blok om te verzetten · sleep de rand om de duur te wijzigen."
     },
@@ -463,9 +457,9 @@
       "created": "Reservering opgeslagen.",
       "saved": "Wijzigingen opgeslagen.",
       "nameRequired": "Vul de naam van de gast in.",
-      "updated": "Laatst gewijzigd {{at}}",
+      "updated": "Laatst gewijzigd {at}",
       "draftHint": "Concept — telt pas mee na opslaan",
-      "noShowFee": "No-showkosten {{amount}} (niet afgeschreven)",
+      "noShowFee": "No-showkosten {amount} (niet afgeschreven)",
       "readOnlyHint": "Je kunt deze reservering bekijken; wijzigen hoort niet bij je rol.",
       "section": {
         "booking": "1. Reservering",
@@ -485,15 +479,13 @@
       "partyMore": "Eén persoon meer",
       "seat": "Tafel",
       "noTableYet": "Nog niet toewijzen",
-      "zoneOnly": "Zone {{zone}} — nog geen tafel",
+      "zoneOnly": "Zone {zone} — nog geen tafel",
       "tables": "Tafels",
-      "seatSize_one": "{{count}} plaats",
-      "seatSize_other": "{{count}} plaatsen",
+      "seatSize": "{count, plural, one {# plaats} other {# plaatsen}}",
       "seatHint": "De server controleert of de tafel op dat moment vrij is.",
       "duration": "Verblijfsduur",
       "durationDefault": "Standaard voor dit gezelschap",
-      "minutes_one": "{{count}} minuut",
-      "minutes_other": "{{count}} minuten",
+      "minutes": "{count, plural, one {# minuut} other {# minuten}}",
       "bookingStatus": "Boekingsstatus",
       "source": "Bron",
       "name": "Naam",
@@ -508,8 +500,8 @@
     },
     "occurrence": {
       "legend": "Welke keer bedoel je?",
-      "first": "{{time}} de eerste keer (zomertijd, {{offset}})",
-      "second": "{{time}} de tweede keer (wintertijd, {{offset}})",
+      "first": "{time} de eerste keer (zomertijd, {offset})",
+      "second": "{time} de tweede keer (wintertijd, {offset})",
       "chosen": {
         "first": "De eerste keer (zomertijd)",
         "second": "De tweede keer (wintertijd)"
@@ -633,7 +625,7 @@
       "off": "(uit)",
       "hint": "Waarvoor de gast komt. Alleen je team ziet de kleur.",
       "noneYet": "Nog geen reserveringstypes. Voeg ze toe bij Instellingen → Reserveringstypes.",
-      "only": "Alleen {{name}} tonen",
+      "only": "Alleen {name} tonen",
       "onlyNone": "Alleen reserveringen zonder type tonen",
       "perType": "Reserveringen per type",
       "all": "Alle types",
@@ -667,7 +659,7 @@
     "offered": "Aangeboden",
     "waiting": "Wachtend",
     "offerExpired": "Aanbod verlopen",
-    "meta": "Plaats {{position}} · {{party}} · wacht sinds {{since}}",
+    "meta": "Plaats {position} · {party} · wacht sinds {since}",
     "section": {
       "guest": "1. De gast",
       "guestSub": "Zonder telefoonnummer kunnen we geen plek aanbieden.",
@@ -688,7 +680,7 @@
     },
     "offer": {
       "title": "Aanbod",
-      "summary": "Tafel {{table}} aangeboden; de gast kan antwoorden tot {{until}}.",
+      "summary": "Tafel {table} aangeboden; de gast kan antwoorden tot {until}.",
       "call": "Bel de gast:"
     },
     "answer": {
@@ -701,15 +693,15 @@
       "added": "Gast op de wachtlijst gezet.",
       "saved": "Wijzigingen opgeslagen.",
       "removed": "Gast van de wachtlijst gehaald.",
-      "offered": "Tafel {{table}} aangeboden. Bel de gast."
+      "offered": "Tafel {table} aangeboden. Bel de gast."
     },
     "outcome": {
-      "seated": "De gast zit aan tafel {{table}}.",
-      "moved": "De aangeboden tafel was bezet; de gast zit aan tafel {{table}}.",
+      "seated": "De gast zit aan tafel {table}.",
+      "moved": "De aangeboden tafel was bezet; de gast zit aan tafel {table}.",
       "lapsed": "Er is nu niets vrij; het aanbod vervalt en de gast blijft op de lijst.",
       "declined": "Aanbod ingetrokken; de gast blijft op de lijst.",
       "expired": "Aanbod verlopen; de gast blijft op de lijst.",
-      "booked": "Reservering om {{time}} aangemaakt."
+      "booked": "Reservering om {time} aangemaakt."
     }
   },
   "assignment": {
@@ -731,7 +723,7 @@
       "tomorrow": "Morgen",
       "week": "Komende 7 dagen"
     },
-    "thisService": "Deze dienst: {{service}} {{date}}",
+    "thisService": "Deze dienst: {service} {date}",
     "zoneLabel": "Zone",
     "allZones": "Alle zones",
     "sortLabel": "Sorteren op",
@@ -741,7 +733,7 @@
       "zone": "Zone",
       "party": "Groepsgrootte"
     },
-    "capped": "De eerste {{shown}} van {{total}} reserveringen worden getoond. Verfijn met periode, zone of sortering.",
+    "capped": "De eerste {shown} van {total} reserveringen worden getoond. Verfijn met periode, zone of sortering.",
     "col": {
       "arrival": "Aankomst",
       "guest": "Gast",
@@ -753,16 +745,16 @@
     "emptyBody": "Niets toe te wijzen in deze periode.",
     "emptyBodyZone": "Niets toe te wijzen in deze periode en zone.",
     "quick": "Beste tafel",
-    "quickLabel": "{{name}} op de best passende vrije tafel zetten",
-    "done": "{{name}} zit op {{table}}.",
+    "quickLabel": "{name} op de best passende vrije tafel zetten",
+    "done": "{name} zit op {table}.",
     "undo": "Ongedaan maken",
     "undone": "Toewijzing teruggedraaid.",
     "nothingFree": "Niets vrij op dit tijdstip.",
-    "zoneMoved": "Zonder tafel in {{zone}}.",
+    "zoneMoved": "Zonder tafel in {zone}.",
     "today": "Vandaag",
     "tomorrow": "Morgen",
     "panel": {
-      "without": "Zonder tafel · {{zone}}",
+      "without": "Zonder tafel · {zone}",
       "seatTitle": "1. Tafel of combinatie kiezen",
       "seatSub": "Alleen wat op dit moment vrij is en groot genoeg, over alle zones; de beste staat voorop.",
       "nothing": "Niets vrij op dit tijdstip.",
@@ -777,49 +769,42 @@
   },
   "floor": {
     "title": "Tafeloverzicht",
-    "occupied": "{{count}} van {{total}} tafels bezet",
+    "occupied": "{count} van {total} tafels bezet",
     "zoneLabel": "Zone",
-    "totals_one": "{{count}} reservering · {{guests}} gasten",
-    "totals_other": "{{count}} reserveringen · {{guests}} gasten",
+    "totals": "{count, plural, one {# reservering · {guests} gasten} other {# reserveringen · {guests} gasten}}",
     "free": "Vrij",
     "atTable": "Gasten aan tafel",
     "hint": "Klik op een lege tafel voor een reservering, op een bezette om hem te openen.",
     "emptyTitle": "Geen tafels in deze zone",
     "emptyBody": "Voeg tafels toe in de instellingen.",
-    "tablesLabel": "Tafels van {{zone}}",
-    "next_one": "Volgende {{time}} · {{name}} · {{count}} gast",
-    "next_other": "Volgende {{time}} · {{name}} · {{count}} gasten",
-    "tileSeated_one": "{{table}}, bezet: {{name}}, {{count}} gast",
-    "tileSeated_other": "{{table}}, bezet: {{name}}, {{count}} gasten",
-    "tileFree": "{{table}}, vrij",
-    "since": "Sinds {{time}}",
-    "nextAt": "Volgende {{time}}",
+    "tablesLabel": "Tafels van {zone}",
+    "next": "{count, plural, one {Volgende {time} · {name} · # gast} other {Volgende {time} · {name} · # gasten}}",
+    "tileSeated": "{count, plural, one {{table}, bezet: {name}, # gast} other {{table}, bezet: {name}, # gasten}}",
+    "tileFree": "{table}, vrij",
+    "since": "Sinds {time}",
+    "nextAt": "Volgende {time}",
     "restFree": "Rest van de dag vrij",
-    "inMinutes_one": "over {{count}} min",
-    "inMinutes_other": "over {{count}} min"
+    "inMinutes": "{count, plural, one {over # min} other {over # min}}"
   },
   "walkin": {
     "button": "Walk-in",
     "name": "Walk-in",
-    "at": "Walk-in · {{time}}",
+    "at": "Walk-in · {time}",
     "title": "Walk-in plaatsen",
     "meta": "Naam en telefoon kun je later aanvullen.",
     "partyTitle": "1. Hoeveel gasten",
     "partySub": "Kies het gezelschap; Guestit zoekt de best passende vrije tafel.",
     "seatsTitle": "2. Vrije tafels nu",
     "off": "Walk-ins staan uit voor deze locatie.",
-    "stay_one": "Zittijd {{count}} minuut, tot {{until}}.",
-    "stay_other": "Zittijd {{count}} minuten, tot {{until}}.",
+    "stay": "{count, plural, one {Zittijd # minuut, tot {until}.} other {Zittijd # minuten, tot {until}.}}",
     "best": "Beste match",
-    "spare_one": "{{count}} over",
-    "spare_other": "{{count}} over",
+    "spare": "{count, plural, one {# over} other {# over}}",
     "place": "Plaatsen",
-    "placeLabel": "Walk-in plaatsen aan {{table}}",
+    "placeLabel": "Walk-in plaatsen aan {table}",
     "nothing": "Geen enkele tafel is nu vrij voor dit gezelschap. Zet de gast op de wachtlijst.",
     "toWaitlist": "Naar wachtlijst",
     "foot": "Telt direct mee in de bezetting",
-    "done_one": "Walk-in van {{count}} op {{table}}.",
-    "done_other": "Walk-in van {{count}} op {{table}}."
+    "done": "{count, plural, one {Walk-in van # op {table}.} other {Walk-in van # op {table}.}}"
   },
   "settings": {
     "title": "Instellingen",
@@ -847,8 +832,7 @@
     "yes": "Ja",
     "no": "Nee",
     "nameTaken": "Deze naam bestaat al.",
-    "usage_one": "{{count}} reservering",
-    "usage_other": "{{count}} reserveringen",
+    "usage": "{count, plural, one {# reservering} other {# reserveringen}}",
     "noSilentChanges": "Een wijziging geldt voor nieuwe boekingen. Bestaande reserveringen blijven zoals ze zijn.",
     "groups": {
       "restaurant": "Restaurant",
@@ -899,7 +883,7 @@
     "inherit": {
       "own": "Eigen waarde",
       "fromHq": "Van het hoofdkantoor",
-      "hqIs": "Hoofdkantoor: {{value}}",
+      "hqIs": "Hoofdkantoor: {value}",
       "revert": "Hoofdkantoor volgen",
       "override": "Eigen waarde kiezen"
     },
@@ -908,14 +892,10 @@
       "daysShort": "dagen",
       "guestsShort": "gasten",
       "hoursShort": "uur",
-      "minutes_one": "{{count}} minuut",
-      "minutes_other": "{{count}} minuten",
-      "days_one": "{{count}} dag",
-      "days_other": "{{count}} dagen",
-      "guests_one": "{{count}} gast",
-      "guests_other": "{{count}} gasten",
-      "hours_one": "{{count}} uur",
-      "hours_other": "{{count}} uur"
+      "minutes": "{count, plural, one {# minuut} other {# minuten}}",
+      "days": "{count, plural, one {# dag} other {# dagen}}",
+      "guests": "{count, plural, one {# gast} other {# gasten}}",
+      "hours": "{count, plural, one {# uur} other {# uur}}"
     },
     "days": {
       "long": {
@@ -975,6 +955,8 @@
       "postalCode": "Postcode",
       "town": "Plaats",
       "timezone": "Tijdzone",
+      "defaultLanguage": "Standaardtaal",
+      "defaultLanguageHint": "De eerste taal van nieuwe medewerkers en van je reserveringspagina's, als de link of de browser geen andere taal noemt. Gasten en medewerkers kiezen zelf.",
       "publicSlug": "Adres van de boekingspagina",
       "publicSlugHint": "Kleine letters, cijfers en streepjes.",
       "service": "Service",
@@ -1063,8 +1045,7 @@
     },
     "offers": {
       "title": "Aanbiedingen",
-      "count_one": "{{count}} aanbieding",
-      "count_other": "{{count}} aanbiedingen",
+      "count": "{count, plural, one {# aanbieding} other {# aanbiedingen}}",
       "add": "Aanbieding",
       "empty": "Nog geen aanbiedingen.",
       "name": "Naam",
@@ -1076,11 +1057,11 @@
       "hq": "Hoofdkantoor",
       "archived": "Gearchiveerd",
       "staffOnly": "Alleen balie",
-      "enabledHere": "{{name}} aan voor deze vestiging",
+      "enabledHere": "{name} aan voor deze vestiging",
       "everyDay": "Elke dag",
       "allDay": "Hele dag",
-      "partyRange": "{{min}}–{{max}} personen",
-      "partyFrom": "vanaf {{min}} personen",
+      "partyRange": "{min}–{max} personen",
+      "partyFrom": "vanaf {min} personen",
       "introTitle": "Aanbiedingen",
       "intro": "Een aanbieding is een speciaal aanbod, zoals een vroegboekmenu, dat gasten bij het boeken kiezen.",
       "introServer": "De server controleert bij elke boeking of de aanbieding op die dag, die tijd en voor dat gezelschap geldt.",
@@ -1090,7 +1071,7 @@
       "edit": "Aanbieding wijzigen",
       "new": "Nieuwe aanbieding",
       "unnamed": "Nieuwe aanbieding",
-      "usage": "{{upcoming}} komend · {{total}} totaal geboekt",
+      "usage": "{upcoming} komend · {total} totaal geboekt",
       "what": "Wat",
       "whenTitle": "Wanneer",
       "whenSub": "Zonder dagen geldt de aanbieding elke dag.",
@@ -1115,15 +1096,15 @@
     },
     "phases": {
       "title": "Reserveringsfases",
-      "count": "{{active}} van {{total}} actief",
+      "count": "{active} van {total} actief",
       "add": "Fase",
       "phase": "Fase",
       "meaning": "Betekenis",
       "on": "Aan",
       "order": "Volgorde",
-      "up": "{{name}} omhoog",
-      "down": "{{name}} omlaag",
-      "activeLabel": "{{name}} actief",
+      "up": "{name} omhoog",
+      "down": "{name} omlaag",
+      "activeLabel": "{name} actief",
       "introTitle": "Reserveringsfases",
       "intro1": "Een fase zegt waar een reservering in de avond staat, zoals ‘Bevestiging gebeld’ of ‘Dessert’.",
       "intro2": "Fases zijn labels: ze veranderen de boekings- of bezoekstatus niet.",
@@ -1159,15 +1140,13 @@
       }
     },
     "tags": {
-      "total_one": "{{count}} kenmerk",
-      "total_other": "{{count}} kenmerken",
+      "total": "{count, plural, one {# kenmerk} other {# kenmerken}}",
       "used": "Gebruikt",
       "edit": "Kenmerk wijzigen",
       "new": "Nieuw kenmerk",
       "unnamed": "Nieuw kenmerk",
       "name": "Naam",
-      "renameWarn_one": "De nieuwe naam wordt doorgevoerd op {{count}} plek.",
-      "renameWarn_other": "De nieuwe naam wordt doorgevoerd op {{count}} plekken.",
+      "renameWarn": "{count, plural, one {De nieuwe naam wordt doorgevoerd op # plek.} other {De nieuwe naam wordt doorgevoerd op # plekken.}}",
       "renameNote": "Een kenmerk hernoemen past het overal in deze vestiging aan.",
       "on": "Aan",
       "colour": "Kleur",
@@ -1189,11 +1168,10 @@
     },
     "hours": {
       "title": "Openingstijden",
-      "sub_one": "{{count}} dienst per week",
-      "sub_other": "{{count}} diensten per week",
+      "sub": "{count, plural, one {# dienst per week} other {# diensten per week}}",
       "addException": "Uitzondering",
       "closed": "Gesloten",
-      "addServiceOn": "Dienst toevoegen op {{day}}",
+      "addServiceOn": "Dienst toevoegen op {day}",
       "exceptions": "Uitzonderingen",
       "noExceptions": "Geen uitzonderingen.",
       "kinds": {
@@ -1228,7 +1206,7 @@
       "reason": "Reden (intern)",
       "shifts": "Diensten",
       "shiftsSub": "Per dienst: zoals altijd, gesloten of andere tijden.",
-      "shiftMode": "Wat geldt voor {{name}}",
+      "shiftMode": "Wat geldt voor {name}",
       "modes": {
         "inherit": "Zoals altijd",
         "closed": "Gesloten",
@@ -1248,8 +1226,7 @@
       "perPartySub": "Een eigen verblijfsduur voor een gezelschap van deze grootte.",
       "partySize": "Gezelschap",
       "minutes": "Verblijf",
-      "removeRule_one": "Regel voor {{count}} gast verwijderen",
-      "removeRule_other": "Regel voor {{count}} gasten verwijderen",
+      "removeRule": "{count, plural, one {Regel voor # gast verwijderen} other {Regel voor # gasten verwijderen}}",
       "addRule": "Regel toevoegen",
       "autoCheckout": "Automatisch uitchecken",
       "autoCheckoutHint": "Hoe lang na de eindtijd een tafel automatisch vrijkomt.",
@@ -1282,17 +1259,17 @@
     },
     "zones": {
       "title": "Tafels & zones",
-      "sub": "{{zones}} zones · {{tables}} tafels · {{seats}} plaatsen",
+      "sub": "{zones} zones · {tables} tafels · {seats} plaatsen",
       "addZone": "Zone",
       "table": "Tafel",
-      "addTableIn": "Tafel toevoegen in {{zone}}",
+      "addTableIn": "Tafel toevoegen in {zone}",
       "notOnline": "Niet online",
       "introTitle": "Tafels & zones",
       "intro": "Zones groeperen tafels, zoals ‘Terras’ of ‘Serre’. Per tafel leg je plaatsen en kenmerken vast.",
       "archiveNote": "Een zone met tafels wordt gearchiveerd, niet verwijderd. Reserveringen blijven staan.",
       "editZone": "Zone wijzigen",
-      "editZoneNamed": "Zone {{zone}} wijzigen",
-      "viewZoneNamed": "Zone {{zone}} bekijken",
+      "editZoneNamed": "Zone {zone} wijzigen",
+      "viewZoneNamed": "Zone {zone} bekijken",
       "newZone": "Nieuwe zone",
       "unnamed": "Nieuw",
       "name": "Naam",
@@ -1330,8 +1307,7 @@
         "title": "Vanaf hoeveel dagen vooruit geboekt",
         "hint": "Alleen wie verder vooruit boekt krijgt een herinnering. Wie vandaag voor vanavond boekt niet."
       },
-      "days_one": "{{count}} dag",
-      "days_other": "{{count}} dagen",
+      "days": "{count, plural, one {# dag} other {# dagen}}",
       "other": "3. Annulering en wachtlijst",
       "otherSub": "Ook als jij annuleert, krijgt de gast bericht.",
       "cancellationEmailEnabled": {
@@ -1394,7 +1370,7 @@
         "link": "Link om te wijzigen of annuleren",
         "minutes": "Reactietijd"
       },
-      "unknown": "Dit veld bestaat niet in dit bericht: {{fields}}",
+      "unknown": "Dit veld bestaat niet in dit bericht: {fields}",
       "preview": "Voorbeeld",
       "sample": {
         "name": "Jan Jansen",
@@ -1407,14 +1383,14 @@
     },
     "rtypes": {
       "title": "Reserveringstypes",
-      "count": "{{total}} types · {{active}} actief",
+      "count": "{total} types · {active} actief",
       "add": "Type",
       "type": "Type",
       "inWidget": "In de widget",
       "visible": "Zichtbaar",
       "hidden": "Niet zichtbaar",
       "questionOff": "Vraag staat uit",
-      "activeLabel": "Reserveringstype {{name}} actief",
+      "activeLabel": "Reserveringstype {name} actief",
       "emptyTitle": "Nog geen types",
       "empty": "Voeg er een toe, bijvoorbeeld Lunch of Borrel.",
       "introBar": "Uitleg",
@@ -1453,8 +1429,8 @@
         "paused": "Gepauzeerd"
       },
       "everyDay": "Elke dag",
-      "usage": "{{used}} / {{cap}}",
-      "publishLabel": "{{name}} publiceren",
+      "usage": "{used} / {cap}",
+      "publishLabel": "{name} publiceren",
       "introTitle": "Zo werken Booking Experiences",
       "intro": {
         "howTitle": "Wat de gast ziet",
@@ -1469,13 +1445,13 @@
       "edit": "Experience bewerken",
       "new": "Nieuwe experience",
       "unnamed": "Naamloze experience",
-      "usageLong": "vandaag {{today}}, totaal {{total}}",
+      "usageLong": "vandaag {today}, totaal {total}",
       "startsPaused": "Een nieuwe experience start gepauzeerd.",
       "names": "Namen en teksten",
       "internal": "Interne omschrijving",
       "guestTitle": "Titel voor de gast",
       "guestText": "Tekst voor de gast",
-      "placeholders": "Gebruik {alternative}, {chosen} en {reward}; die worden ingevuld.",
+      "placeholders": "Gebruik '{alternative}', '{chosen}' en '{reward}'; die worden ingevuld.",
       "whenTitle": "Wanneer",
       "whenSub": "Geen dagen gekozen betekent elke dag.",
       "days": "Dagen",
@@ -1501,8 +1477,7 @@
       "fixedTimes": "Vaste tijden",
       "shiftEarlier": "Eerder dan gekozen",
       "shiftLater": "Later dan gekozen",
-      "minutes_one": "{{count}} minuut",
-      "minutes_other": "{{count}} minuten",
+      "minutes": "{count, plural, one {# minuut} other {# minuten}}",
       "needsTime": "Kies minstens één tijd of verschuiving om te kunnen publiceren.",
       "rulesTitle": "Regels",
       "mode": "Werkwijze",
@@ -1556,7 +1531,7 @@
       "publish": "Publiceren",
       "defaults": {
         "title": "Kom iets eerder",
-        "text": "Kies {alternative} in plaats van {chosen} en krijg {reward}.",
+        "text": "Kies '{alternative}' in plaats van '{chosen}' en krijg '{reward}'.",
         "reward": "een gratis welkomstdrankje"
       }
     },
@@ -1578,7 +1553,7 @@
         "not_set_up": "Er kan nog niet online geboekt worden via deze link. Los eerst het volgende op:",
         "sync_problem": "Je reserveringslink werkt op dit moment niet:",
         "connected": "Er zijn gasten via je Google-link geboekt. Dat is het bewijs dat de link bij Google staat en werkt.",
-        "connectedSince": "Er zijn gasten via je Google-link geboekt — de eerste op {{date}}. Dat is het bewijs dat de link bij Google staat en werkt.",
+        "connectedSince": "Er zijn gasten via je Google-link geboekt — de eerste op {date}. Dat is het bewijs dat de link bij Google staat en werkt.",
         "awaiting_google": "Je hebt aangegeven dat je de link bij Google hebt gezet. Google controleert wijzigingen soms eerst; zodra de eerste gast via Google boekt, zie je hier \"Verbonden\".",
         "link_available": "Je link is klaar. Zet hem in je Google-bedrijfsprofiel; dat doe je zelf. Automatisch plaatsen kan pas als Guestit daar toegang voor heeft gekregen van Google."
       },
@@ -1587,8 +1562,7 @@
         "no_service": "Er is geen actieve service (openingstijden).",
         "booking_closed": "Je proefperiode is afgelopen; online reserveren is gesloten."
       },
-      "thisMonth_one": "Deze maand {{count}} reservering via de Google-link.",
-      "thisMonth_other": "Deze maand {{count}} reserveringen via de Google-link.",
+      "thisMonth": "{count, plural, one {Deze maand # reservering via de Google-link.} other {Deze maand # reserveringen via de Google-link.}}",
       "link": {
         "title": "Reserveringslink",
         "meta": "Elke vestiging heeft haar eigen adres. Het is dezelfde boekingspagina als op je website, met dezelfde beschikbaarheid.",
@@ -1603,7 +1577,7 @@
         "notOk": "Werkt niet — er kan nu niet online geboekt worden.",
         "check": "Controleren",
         "checked": "Link gecontroleerd.",
-        "checkedAt": "Laatst gecontroleerd: {{when}}.",
+        "checkedAt": "Laatst gecontroleerd: {when}.",
         "neverChecked": "Nog niet handmatig gecontroleerd."
       },
       "steps": {
@@ -1616,7 +1590,7 @@
       },
       "added": {
         "button": "Ik heb de link bij Google gezet",
-        "since": "Je gaf op {{date}} aan dat de link bij Google staat.",
+        "since": "Je gaf op {date} aan dat de link bij Google staat.",
         "undo": "Ongedaan maken"
       },
       "levels": {
@@ -1678,20 +1652,20 @@
         "active": "Actief",
         "removed": "Verwijderd"
       },
-      "secretSince": "Geheim uitgegeven {{when}}",
+      "secretSince": "Geheim uitgegeven {when}",
       "noSecret": "Geen geheim uitgegeven",
-      "lastEvent": "laatste melding {{when}}",
+      "lastEvent": "laatste melding {when}",
       "noEvents": "nog geen meldingen",
       "issue": "Geheim uitgeven",
       "rotate": "Nieuw geheim",
       "remove": "Verwijderen",
-      "removeLabel": "Koppeling met {{provider}} verwijderen",
-      "removedDone": "Koppeling met {{provider}} verwijderd.",
+      "removeLabel": "Koppeling met {provider} verwijderen",
+      "removedDone": "Koppeling met {provider} verwijderd.",
       "add": "Koppeling toevoegen",
       "provider": "Kassaleverancier",
       "addButton": "Toevoegen",
-      "addedDone": "Koppeling met {{provider}} toegevoegd. Geef het geheim uit om te beginnen.",
-      "secretTitle": "Geheim voor {{provider}}",
+      "addedDone": "Koppeling met {provider} toegevoegd. Geef het geheim uit om te beginnen.",
+      "secretTitle": "Geheim voor {provider}",
       "secretMeta": "Alleen nu te zien. Vul beide nu in je kassa in; een eerder geheim werkt niet meer.",
       "endpoint": "Adres voor je kassa",
       "secret": "Geheim",
@@ -1739,7 +1713,7 @@
       "sub": "Haal gasten en reserveringen uit je vorige systeem.",
       "note": "Upload een export, koppel de kolommen aan de velden van Guestit en start een proefimport om precies te zien wat er geïmporteerd wordt. Er wordt niets geïmporteerd voordat je de proefimport hebt bekeken en op Import starten klikt; een import kun je terugdraaien.",
       "upload": "Bestand uploaden",
-      "formats": "CSV, Excel (.xlsx), JSON of XML, tot {{mb}} MB.",
+      "formats": "CSV, Excel (.xlsx), JSON of XML, tot {mb} MB.",
       "choose": "Kies een exportbestand of sleep het hierheen",
       "uploading": "Uploaden en analyseren…",
       "xlsHint": "Een oud Excel-bestand (.xls)? Sla het eerst op als .xlsx of CSV.",
@@ -1772,7 +1746,7 @@
         "rolled_back": "Teruggedraaid",
         "rollback_incomplete": "Terugdraaien onvolledig"
       },
-      "found": "{{count}} rijen en {{columns}} kolommen gevonden ({{type}})",
+      "found": "{count} rijen en {columns} kolommen gevonden ({type})",
       "analyzing": "Het bestand wordt geanalyseerd. Dit duurt meestal enkele seconden.",
       "sameFile": "Dit bestand is eerder geüpload. Controleer of je het niet dubbel importeert.",
       "failure": {
@@ -1792,7 +1766,7 @@
         "unavailable": "Het automatische voorstel was niet beschikbaar. Koppel de kolommen zelf."
       },
       "mapping": "Koppeling van de kolommen",
-      "fieldFor": "Veld voor kolom {{column}}",
+      "fieldFor": "Veld voor kolom {column}",
       "skip": "Niet importeren",
       "guestFields": "Gast",
       "reservationFields": "Reservering",
@@ -1821,7 +1795,7 @@
         "phone": "telefoon",
         "text": "tekst"
       },
-      "missing": "Nog nodig voor een import: {{fields}}.",
+      "missing": "Nog nodig voor een import: {fields}.",
       "save": "Koppeling opslaan",
       "saved": "Koppeling opgeslagen.",
       "nextStep": "Start daarna hieronder de proefimport.",
@@ -1889,10 +1863,9 @@
         "again": "Proefimport opnieuw starten",
         "nothingWritten": "Er wordt nog niets geïmporteerd.",
         "running": "De proefimport loopt. Bij grote bestanden kan dit tot twee minuten duren.",
-        "preview": "Voorbeeld (proefimport {{run}})",
+        "preview": "Voorbeeld (proefimport {run})",
         "ready": "Geen rij wacht nog op een beslissing. Je kunt nu importeren.",
-        "notReady_one": "{{count}} rij wacht op je beslissing.",
-        "notReady_other": "{{count}} rijen wachten op je beslissing.",
+        "notReady": "{count, plural, one {# rij wacht op je beslissing.} other {# rijen wachten op je beslissing.}}",
         "group": {
           "rows": "Rijen",
           "guests": "Gasten",
@@ -1920,11 +1893,10 @@
             "skipped": "Overgeslagen"
           }
         },
-        "dietaryIncluded": "Allergie- en dieetgegevens worden geïmporteerd (grondslag: {{basis}}).",
+        "dietaryIncluded": "Allergie- en dieetgegevens worden geïmporteerd (grondslag: {basis}).",
         "dietaryExcluded": "Allergie- en dieetgegevens worden niet geïmporteerd.",
         "conversions": "Statusomzettingen",
-        "conversion_one": "“{{from}}” wordt {{to}} ({{count}} rij)",
-        "conversion_other": "“{{from}}” wordt {{to}} ({{count}} rijen)",
+        "conversion": "{count, plural, one {“{from}” wordt {to} (# rij)} other {“{from}” wordt {to} (# rijen)}}",
         "causes": "Uitzonderingen per oorzaak",
         "allCauses": "Alle uitzonderingen",
         "exceptions": "Alle uitzonderingen",
@@ -1952,36 +1924,34 @@
         },
         "unmapped": "Onbekende waarden",
         "unmappedHint": "Het bestand gebruikt waarden die Guestit niet kent. Kies wat elke waarde betekent, sla op en start de proefimport opnieuw.",
-        "rows_one": "{{count}} rij",
-        "rows_other": "{{count}} rijen",
-        "valueFor": "Betekenis van “{{value}}”",
+        "rows": "{count, plural, one {# rij} other {# rijen}}",
+        "valueFor": "Betekenis van “{value}”",
         "choose": "Kies…",
         "saveValues": "Waarden opslaan",
         "valuesSaved": "Waarden opgeslagen. Start de proefimport opnieuw.",
-        "row": "Rij {{row}}",
-        "party_one": "{{count}} persoon",
-        "party_other": "{{count}} personen",
+        "row": "Rij {row}",
+        "party": "{count, plural, one {# persoon} other {# personen}}",
         "issue": {
           "required_field": "ontbreekt",
           "invalid_value": "niet geldig",
           "unmapped_value": "onbekende waarde",
           "nonexistent_time": "deze tijd bestaat niet (de klok gaat vooruit)"
         },
-        "sameGuest": "Zelfde gast als rij {{row}}: daar beslist.",
+        "sameGuest": "Zelfde gast als rij {row}: daar beslist.",
         "whichGuest": "Welke gast is dit?",
-        "link": "Bestaande gast {{name}} ({{contact}}) — komt overeen op {{signals}}",
+        "link": "Bestaande gast {name} ({contact}) — komt overeen op {signals}",
         "signal": {
           "email": "e-mail",
           "phone": "telefoon"
         },
         "newGuest": "Een nieuwe gast",
         "skipGuest": "Deze gast en de bijbehorende reserveringen niet importeren",
-        "merge": "{{drop}} samenvoegen met {{keep}} en koppelen aan {{keep}}",
+        "merge": "{drop} samenvoegen met {keep} en koppelen aan {keep}",
         "mergeLocked": "Voor het samenvoegen van gasten heb je het recht nodig om gasten samen te voegen.",
         "whichTime": "Welke tijd is bedoeld?",
         "occurrence": {
-          "first": "De eerste {{time}}",
-          "second": "De tweede {{time}}"
+          "first": "De eerste {time}",
+          "second": "De tweede {time}"
         },
         "resolution": {
           "link": "Gekoppeld",
@@ -1991,8 +1961,7 @@
         },
         "timeChosen": "Tijd gekozen",
         "more": "Meer rijen tonen",
-        "saveDecisions_one": "{{count}} beslissing opslaan",
-        "saveDecisions_other": "{{count}} beslissingen opslaan",
+        "saveDecisions": "{count, plural, one {# beslissing opslaan} other {# beslissingen opslaan}}",
         "decided": "Beslissingen opgeslagen. Het voorbeeld is bijgewerkt.",
         "errors": {
           "STALE_VERSION": "De import is intussen gewijzigd. Laad opnieuw en probeer het nog eens.",
@@ -2008,9 +1977,8 @@
           "IMPORT_VALUE_MAPPING": "Een waarde past niet bij het gekozen veld.",
           "IMPORT_FILE_MISSING": "Het geüploade bestand is niet meer beschikbaar. Upload het opnieuw."
         },
-        "invalidRows_one": "{{count}} rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.",
-        "invalidRows_other": "{{count}} rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.",
-        "automatic": "{{percent}}% van de kolommen is gekoppeld zoals Guestit voorstelde."
+        "invalidRows": "{count, plural, one {# rij kan niet worden geïmporteerd. Verbeter hem in het bronbestand, anders wordt hij weggelaten.} other {# rijen kunnen niet worden geïmporteerd. Verbeter ze in het bronbestand, anders worden ze weggelaten.}}",
+        "automatic": "{percent}% van de kolommen is gekoppeld zoals Guestit voorstelde."
       },
       "commit": {
         "title": "Importeren",
@@ -2020,10 +1988,10 @@
         "duplicate": "Dit bestand is al eerder geïmporteerd. Toch importeren? Reserveringsnummers die al bestaan worden overgeslagen.",
         "confirmDuplicate": "Toch importeren",
         "progress": "Voortgang van de import",
-        "running": "Bezig met importeren: {{done}} van {{total}} rijen.",
-        "interrupted": "De import is onderbroken na {{done}} van {{total}} rijen. Hervat hem: rijen die al geïmporteerd zijn worden niet opnieuw geschreven.",
+        "running": "Bezig met importeren: {done} van {total} rijen.",
+        "interrupted": "De import is onderbroken na {done} van {total} rijen. Hervat hem: rijen die al geïmporteerd zijn worden niet opnieuw geschreven.",
         "resume": "Hervatten",
-        "done": "Import klaar ({{when}}).",
+        "done": "Import klaar ({when}).",
         "fig": {
           "guestsCreated": "Nieuwe gasten",
           "guestsUpdated": "Aangevulde gasten",
@@ -2034,8 +2002,7 @@
         },
         "reconciliation": "Controle met het bronbestand",
         "reconOk": "Alles klopt met het bronbestand.",
-        "reconDiff_one": "{{count}} verschil met het bronbestand. Bekijk het rapport.",
-        "reconDiff_other": "{{count}} verschillen met het bronbestand. Bekijk het rapport.",
+        "reconDiff": "{count, plural, one {# verschil met het bronbestand. Bekijk het rapport.} other {# verschillen met het bronbestand. Bekijk het rapport.}}",
         "reconItem": "Onderdeel",
         "expected": "Volgens het bestand",
         "actual": "Geïmporteerd",
@@ -2055,17 +2022,16 @@
         "cancel": "Annuleren",
         "rollbackTitle": "Terugdraaien",
         "rollingBack": "Bezig met terugdraaien…",
-        "rolledBack": "Teruggedraaid ({{when}}).",
+        "rolledBack": "Teruggedraaid ({when}).",
         "rollbackIncomplete": "Het terugdraaien is niet helemaal gelukt. Probeer het opnieuw; wat al teruggedraaid is blijft zo.",
-        "reasonWas": "Reden: {{reason}}",
+        "reasonWas": "Reden: {reason}",
         "rollbackFig": {
           "reverted": "Teruggedraaid",
           "skipped": "Overgeslagen (gewijzigd na de import)",
           "unchanged": "Niets terug te draaien",
           "failed": "Mislukt"
         },
-        "skippedRows_one": "{{count}} onderdeel is niet teruggedraaid omdat iemand het na de import heeft gewijzigd. Het staat in het rapport.",
-        "skippedRows_other": "{{count}} onderdelen zijn niet teruggedraaid omdat iemand ze na de import heeft gewijzigd. Ze staan in het rapport.",
+        "skippedRows": "{count, plural, one {# onderdeel is niet teruggedraaid omdat iemand het na de import heeft gewijzigd. Het staat in het rapport.} other {# onderdelen zijn niet teruggedraaid omdat iemand ze na de import heeft gewijzigd. Ze staan in het rapport.}}",
         "errors": {
           "STALE_VERSION": "De import is intussen gewijzigd. Laad opnieuw en probeer het nog eens.",
           "IMPORT_NOT_READY": "Neem eerst alle beslissingen in de proefimport.",
@@ -2122,10 +2088,9 @@
       "provider_not_configured": "Verzending niet ingesteld",
       "undelivered": "Niet afgeleverd"
     },
-    "attempts_one": "{{count}} poging",
-    "attempts_other": "{{count}} pogingen",
+    "attempts": "{count, plural, one {# poging} other {# pogingen}}",
     "retrying": "probeert opnieuw",
-    "due": "Gepland voor {{at}}",
+    "due": "Gepland voor {at}",
     "empty": "Nog geen berichten.",
     "more": "Meer laden",
     "failed": "De berichten konden niet worden geladen.",
@@ -2134,7 +2099,7 @@
       "provider_unavailable": "Sms-provider niet bereikbaar",
       "provider_not_configured": "Sms niet ingesteld"
     },
-    "reported": "gemeld {{at}}"
+    "reported": "gemeld {at}"
   },
   "hq": {
     "overview": {
@@ -2142,20 +2107,15 @@
       "sub": "De reserveringen van elke locatie op één dag. Open een reservering om haar in die locatie te behandelen.",
       "week": "Gasten per locatie deze week",
       "location": "Locatie",
-      "coversShort_one": "{{count}} gast",
-      "coversShort_other": "{{count}} gasten",
-      "requests_one": "{{count}} aanvraag",
-      "requests_other": "{{count}} aanvragen",
-      "unassigned_one": "{{count}} zonder tafel",
-      "unassigned_other": "{{count}} zonder tafel",
+      "coversShort": "{count, plural, one {# gast} other {# gasten}}",
+      "requests": "{count, plural, one {# aanvraag} other {# aanvragen}}",
+      "unassigned": "{count, plural, one {# zonder tafel} other {# zonder tafel}}",
       "open": "Open locatie",
       "empty": "Geen reserveringen op deze dag.",
       "noName": "Zonder naam",
       "noTable": "Geen tafel",
-      "reservations_one": "{{count}} reservering",
-      "reservations_other": "{{count}} reserveringen",
-      "locations_one": "{{count}} locatie",
-      "locations_other": "{{count}} locaties"
+      "reservations": "{count, plural, one {# reservering} other {# reserveringen}}",
+      "locations": "{count, plural, one {# locatie} other {# locaties}}"
     },
     "locations": {
       "title": "Locaties",
@@ -2163,7 +2123,7 @@
       "new": "Nieuwe locatie",
       "newMeta": "Tijdzone en publiek adres liggen vast zodra de locatie bestaat.",
       "editMeta": "Tijdzone en publiek adres liggen vast; reserveringen en publieke links hangen ervan af.",
-      "created": "Locatie {{name}} aangemaakt.",
+      "created": "Locatie {name} aangemaakt.",
       "slug": "Interne naam (slug)",
       "country": "Land (ISO-code)",
       "errors": {
@@ -2178,13 +2138,13 @@
       "enabled": "Andere locaties voorstellen",
       "enabledHint": "Staat standaard aan. Uit: geen enkele boekingspagina toont andere locaties.",
       "locations": "Welke locaties voorgesteld worden",
-      "shown": "{{name}} voorstellen",
+      "shown": "{name} voorstellen",
       "single": "Je organisatie heeft maar één locatie.",
       "publicNote": "De publieke boekingspagina toont de voorstellen vanaf de nieuwe boekingspagina (blok B37)."
     }
   },
   "pub": {
-    "documentTitle": "Reserveer een tafel · {{name}}",
+    "documentTitle": "Reserveer een tafel · {name}",
     "loading": "De reserveringspagina wordt geladen…",
     "loadFailed": "De reserveringspagina kon niet worden geladen.",
     "retry": "Opnieuw proberen",
@@ -2194,21 +2154,20 @@
     },
     "closed": {
       "title": "Online reserveren is gesloten",
-      "body": "{{name}} neemt op dit moment geen online reserveringen aan.",
-      "phone": "Je kunt het restaurant bellen: {{phone}}."
+      "body": "{name} neemt op dit moment geen online reserveringen aan.",
+      "phone": "Je kunt het restaurant bellen: {phone}."
     },
-    "stepOf": "Stap {{step}} van {{total}}",
+    "stepOf": "Stap {step} van {total}",
     "party": {
       "title": "Reserveer een tafel",
       "intro": "We kijken ernaar uit je te ontvangen.",
       "label": "Aantal gasten",
       "less": "Eén gast minder",
       "more": "Eén gast meer",
-      "guests_one": "{{count}} gast",
-      "guests_other": "{{count}} gasten",
-      "request": "Groepen van meer dan {{max}} gasten doen een aanvraag; het restaurant bevestigt die zodra de ruimte is ingedeeld.",
-      "tooLarge": "Voor groepen van meer dan {{max}} gasten neem je contact op met het restaurant.",
-      "tooLargePhone": "Voor groepen van meer dan {{max}} gasten bel je het restaurant: {{phone}}."
+      "guests": "{count, plural, one {# gast} other {# gasten}}",
+      "request": "Groepen van meer dan {max} gasten doen een aanvraag; het restaurant bevestigt die zodra de ruimte is ingedeeld.",
+      "tooLarge": "Voor groepen van meer dan {max} gasten neem je contact op met het restaurant.",
+      "tooLargePhone": "Voor groepen van meer dan {max} gasten bel je het restaurant: {phone}."
     },
     "calendar": {
       "label": "Datum",
@@ -2224,9 +2183,9 @@
       }
     },
     "date": {
-      "full": "Op {{date}} is er online niets vrij voor {{guests}}.",
+      "full": "Op {date} is er online niets vrij voor {guests}.",
       "next": "Eerstvolgende mogelijkheid:",
-      "noneThisMonth": "Deze maand is er online niets vrij voor {{guests}}.",
+      "noneThisMonth": "Deze maand is er online niets vrij voor {guests}.",
       "nextMonth": "Bekijk volgende maand",
       "choose": "Kies een tijd"
     },
@@ -2236,9 +2195,9 @@
     },
     "time": {
       "label": "Beschikbare tijden",
-      "none": "Op deze datum is niets meer vrij voor {{guests}}.",
-      "stay": "Tafel {{minutes}} minuten voor je gereserveerd",
-      "shortened": "Om {{time}} kan de tafel {{minutes}} minuten voor je vrij blijven, tot {{until}}.",
+      "none": "Op deze datum is niets meer vrij voor {guests}.",
+      "stay": "Tafel {minutes} minuten voor je gereserveerd",
+      "shortened": "Om {time} kan de tafel {minutes} minuten voor je vrij blijven, tot {until}.",
       "request": "aanvraag",
       "back": "Andere datum",
       "holding": "De tafel wordt vastgehouden…"
@@ -2254,8 +2213,8 @@
     },
     "details": {
       "title": "Bijna klaar",
-      "summary": "{{date}} om {{time}} · {{guests}}",
-      "heldUntil": "We houden deze tijd tot {{time}} voor je vast.",
+      "summary": "{date} om {time} · {guests}",
+      "heldUntil": "We houden deze tijd tot {time} voor je vast.",
       "request": "Je boeking gaat als aanvraag naar het restaurant; het restaurant bevestigt die later.",
       "name": "Naam",
       "email": "E-mailadres",
@@ -2263,8 +2222,8 @@
       "occasion": "Gelegenheid (optioneel)",
       "note": "Allergie of voorkeur (optioneel)",
       "marketing": "Houd me op de hoogte van nieuws en aanbiedingen",
-      "cancelPolicy": "Gratis annuleren tot {{hours}} uur van tevoren.",
-      "deposit": "Voor groepen vanaf {{from}} gasten vraagt het restaurant een aanbetaling van {{amount}} per gast. Online betaal je niets.",
+      "cancelPolicy": "Gratis annuleren tot {hours} uur van tevoren.",
+      "deposit": "Voor groepen vanaf {from} gasten vraagt het restaurant een aanbetaling van {amount} per gast. Online betaal je niets.",
       "confirm": "Reservering bevestigen",
       "sendRequest": "Aanvraag versturen",
       "busy": "Bezig…",
@@ -2287,7 +2246,7 @@
       "body": "We kregen veel boekingen vanaf je verbinding. Bevestig om verder te gaan.",
       "test": "Ik ben geen robot",
       "unconfigured": "We kunnen dit nu niet online bevestigen. Neem contact op met het restaurant.",
-      "unconfiguredPhone": "We kunnen dit nu niet online bevestigen. Bel het restaurant: {{phone}}.",
+      "unconfiguredPhone": "We kunnen dit nu niet online bevestigen. Bel het restaurant: {phone}.",
       "back": "Terug"
     },
     "done": {
@@ -2298,7 +2257,7 @@
       "when": "Wanneer",
       "guests": "Gezelschap",
       "stay": "Tafel gereserveerd",
-      "stayValue": "{{minutes}} minuten, tot {{until}}",
+      "stayValue": "{minutes} minuten, tot {until}",
       "manage": "Reservering beheren",
       "manageHint": "Bewaar deze link: hiermee bekijk of annuleer je je reservering.",
       "again": "Nog een tafel reserveren"
@@ -2325,17 +2284,17 @@
         "cancelled": "Geannuleerd",
         "no_show": "Niet verschenen"
       },
-      "cancelUntil": "Gratis annuleren kan tot {{when}}.",
+      "cancelUntil": "Gratis annuleren kan tot {when}.",
       "cancel": "Reservering annuleren",
       "confirmCancel": "Wil je deze reservering annuleren?",
       "yesCancel": "Ja, annuleren",
       "keep": "Nee, behouden",
       "cancelled": "Je reservering is geannuleerd. De tafel is weer vrij voor andere gasten.",
       "alreadyCancelled": "Deze reservering is geannuleerd.",
-      "windowClosed": "Gratis online annuleren kon tot {{when}}.",
+      "windowClosed": "Gratis online annuleren kon tot {when}.",
       "notCancellable": "Deze reservering kan niet meer online worden geannuleerd.",
       "contact": "Neem contact op met het restaurant.",
-      "contactPhone": "Neem contact op met het restaurant: {{phone}}.",
+      "contactPhone": "Neem contact op met het restaurant: {phone}.",
       "failed": "Annuleren is niet gelukt. Probeer het opnieuw."
     },
     "type": {
@@ -2346,21 +2305,21 @@
     },
     "experience": {
       "label": "Booking Experience",
-      "including": "Inclusief {{reward}}",
+      "including": "Inclusief {reward}",
       "regular": "Gewone reservering",
       "perPerson": "per persoon",
       "continue": "Verder",
       "checking": "Even kijken…",
-      "summary": "Inclusief {{reward}}.",
-      "gone": "Het aanbod om {{alternative}} is net niet meer beschikbaar. Je eigen tijd {{own}} is weer gekozen; je gegevens staan er nog.",
-      "goneTaken": "Het aanbod om {{alternative}} is net niet meer beschikbaar.",
+      "summary": "Inclusief {reward}.",
+      "gone": "Het aanbod om {alternative} is net niet meer beschikbaar. Je eigen tijd {own} is weer gekozen; je gegevens staan er nog.",
+      "goneTaken": "Het aanbod om {alternative} is net niet meer beschikbaar.",
       "agreed": "Booking Experience",
-      "conditions": "Voorwaarden: {{conditions}}",
+      "conditions": "Voorwaarden: {conditions}",
       "dropped": "Het restaurant heeft deze reservering verplaatst; de beloning geldt niet meer."
     },
     "googlePaused": {
       "title": "Reserveren via Google kan nu niet",
-      "body": "{{name}} neemt op dit moment geen reserveringen via Google aan."
+      "body": "{name} neemt op dit moment geen reserveringen via Google aan."
     }
   },
   "admin": {
@@ -2376,8 +2335,7 @@
     },
     "orgs": {
       "title": "Organisaties",
-      "sub_one": "{{count}} organisatie",
-      "sub_other": "{{count}} organisaties",
+      "sub": "{count, plural, one {# organisatie} other {# organisaties}}",
       "new": "Nieuwe organisatie",
       "newMeta": "Maakt de organisatie, de eerste locatie en een uitnodiging voor de eigenaar.",
       "empty": "Nog geen organisaties.",
@@ -2420,7 +2378,7 @@
         "ORGANISATION_SLUG_TAKEN": "Deze organisatiecode is al in gebruik.",
         "PUBLIC_SLUG_TAKEN": "Dit openbare reserveringsadres is al in gebruik."
       },
-      "createdDone": "{{name}} is aangemaakt; {{email}} is uitgenodigd."
+      "createdDone": "{name} is aangemaakt; {email} is uitgenodigd."
     },
     "support": {
       "title": "Supporttoegang",
@@ -2431,14 +2389,12 @@
       "organisation": "Organisatie",
       "choose": "Kies een organisatie",
       "duration": "Duur",
-      "minutes_one": "{{count}} minuut",
-      "minutes_other": "{{count}} minuten",
-      "hours_one": "{{count}} uur",
-      "hours_other": "{{count}} uur",
+      "minutes": "{count, plural, one {# minuut} other {# minuten}}",
+      "hours": "{count, plural, one {# uur} other {# uur}}",
       "reason": "Reden",
       "reasonHint": "Minstens 5 tekens, bijvoorbeeld het ticket of de vraag van het restaurant.",
       "open": "Toegang openen",
-      "opened": "Supporttoegang tot {{name}} is open.",
+      "opened": "Supporttoegang tot {name} is open.",
       "mineTitle": "Mijn supporttoegang",
       "mineEmpty": "Je hebt geen supporttoegang.",
       "allTitle": "Alle supporttoegang",
@@ -2450,13 +2406,12 @@
         "expired": "Verlopen",
         "revoked": "Beëindigd"
       },
-      "left_one": "nog {{count}} minuut",
-      "left_other": "nog {{count}} minuten",
+      "left": "{count, plural, one {nog # minuut} other {nog # minuten}}",
       "toWorkspace": "Naar de werkplek",
       "end": "Nu beëindigen",
       "revoke": "Intrekken",
-      "ended": "Supporttoegang tot {{name}} is beëindigd.",
-      "revoked": "Supporttoegang tot {{name}} is ingetrokken.",
+      "ended": "Supporttoegang tot {name} is beëindigd.",
+      "revoked": "Supporttoegang tot {name} is ingetrokken.",
       "errors": {
         "live": "Je hebt al actieve toegang tot deze organisatie.",
         "ended": "Deze supporttoegang was al beëindigd."
@@ -2515,7 +2470,7 @@
       "sync": {
         "title": "Synchronisatie",
         "lastSuccess": "Laatst volledig gelukt",
-        "counts": "{{products}} producten · {{revenue}} omzetregels",
+        "counts": "{products} producten · {revenue} omzetregels",
         "kind": "Gegevens",
         "lastRun": "Laatste run",
         "result": "Resultaat",
@@ -2542,8 +2497,7 @@
           "record_not_found": "record bestaat niet meer",
           "other": "onbekende fout"
         },
-        "rejected_one": "{{count}} record afgewezen",
-        "rejected_other": "{{count}} records afgewezen"
+        "rejected": "{count, plural, one {# record afgewezen} other {# records afgewezen}}"
       }
     },
     "pos": {
@@ -2569,10 +2523,10 @@
         "active": "Actief"
       },
       "create": "Koppeling vastleggen",
-      "createdDone": "Koppeling met {{provider}} vastgelegd.",
+      "createdDone": "Koppeling met {provider} vastgelegd.",
       "remove": "Verwijderen",
-      "removeLabel": "{{provider}} bij {{location}} verwijderen",
-      "removedDone": "Koppeling met {{provider}} verwijderd.",
+      "removeLabel": "{provider} bij {location} verwijderen",
+      "removedDone": "Koppeling met {provider} verwijderd.",
       "errors": {
         "POS_CONNECTION_EXISTS": "Deze vestiging heeft al een koppeling met deze leverancier.",
         "POS_CONNECTION_REMOVED": "Deze koppeling is al verwijderd."
@@ -2583,11 +2537,10 @@
       "column": "Proefperiode",
       "none": "Geen organisatie zit in een proefperiode.",
       "convert": "Omzetten naar klant",
-      "sub_one": "{{count}} organisatie in een proefperiode",
-      "sub_other": "{{count}} organisaties in een proefperiode",
+      "sub": "{count, plural, one {# organisatie in een proefperiode} other {# organisaties in een proefperiode}}",
       "endsAt": "Eindigt",
       "duplicate": "Toelichting bij registratie",
-      "converted": "{{name}} is nu klant.",
+      "converted": "{name} is nu klant.",
       "changed": "Deze proefperiode is intussen gewijzigd; de lijst is ververst.",
       "flagged": "Lijkt op bestaande",
       "state": {
@@ -2617,7 +2570,7 @@
       "guestitTitle": "Wat Guestit beheert",
       "locationEmail": "E-mailadres van de vestiging",
       "create": "Organisatie aanmaken",
-      "createdDone": "{{name}} is aangemaakt en gekoppeld. De uitnodiging is verstuurd naar {{email}}.",
+      "createdDone": "{name} is aangemaakt en gekoppeld. De uitnodiging is verstuurd naar {email}.",
       "errors": {
         "ORGANISATION_SLUG_TAKEN": "Deze organisatiecode is al in gebruik.",
         "PUBLIC_SLUG_TAKEN": "Dit webadres is al in gebruik.",
@@ -2641,7 +2594,7 @@
       "empty": "Geen sms-verbruik in deze maand.",
       "noAccess": "Je hebt geen toegang tot het sms-verbruik.",
       "openNote": "Deze maand is nog open: late meldingen van de provider tellen nog mee.",
-      "closedNote": "Deze maand is afgesloten op {{at}}. Late meldingen tellen mee in de lopende maand."
+      "closedNote": "Deze maand is afgesloten op {at}. Late meldingen tellen mee in de lopende maand."
     }
   },
   "signup": {
@@ -2661,7 +2614,7 @@
     "haveAccount": "Heb je al een account? Inloggen",
     "invalid": "Vul dit in.",
     "invalidEmail": "Vul een geldig e-mailadres in.",
-    "sent": "Kijk in je inbox: we hebben een e-mail gestuurd naar {{email}}.",
+    "sent": "Kijk in je inbox: we hebben een e-mail gestuurd naar {email}.",
     "sentHint": "De link werkt 24 uur. Niets ontvangen? Kijk in je spammap of registreer opnieuw.",
     "countries": {
       "NL": "Nederland",
@@ -2687,12 +2640,12 @@
       "closed": "Deze registratie is al afgerond. Log in met je e-mailadres.",
       "signIn": "Naar inloggen",
       "limited": "Er zijn vandaag te veel restaurants geregistreerd vanaf je verbinding. Probeer het morgen opnieuw.",
-      "duplicateIntro": "We kennen al een restaurant zoals {{restaurant}} in {{town}}.",
+      "duplicateIntro": "We kennen al een restaurant zoals {restaurant} in {town}.",
       "isItYours": "Is het een van deze?",
       "matches": "Vergelijkbare restaurants",
       "askAccess": "Vraag toegang",
       "askAccessHint": "We mailen de beheerders van dat restaurant; zij kunnen je uitnodigen. Er wordt niets aangemaakt.",
-      "requested": "We hebben de beheerders van {{organisation}} gevraagd je uit te nodigen. Je krijgt een e-mail zodra ze dat doen.",
+      "requested": "We hebben de beheerders van {organisation} gevraagd je uit te nodigen. Je krijgt een e-mail zodra ze dat doen.",
       "different": "Nee, mijn restaurant is een ander",
       "reason": "Waarin verschilt je restaurant?",
       "reasonHint": "Minstens 5 tekens, bijvoorbeeld de straat. Guestit ziet deze toelichting.",
@@ -2702,16 +2655,14 @@
   "trial": {
     "banner": {
       "label": "Proefperiode",
-      "trial_one": "Nog {{count}} dag in je proefperiode.",
-      "trial_other": "Nog {{count}} dagen in je proefperiode.",
-      "grace_one": "Je proefperiode is voorbij. Nog {{count}} dag om klant te worden.",
-      "grace_other": "Je proefperiode is voorbij. Nog {{count}} dagen om klant te worden.",
+      "trial": "{count, plural, one {Nog # dag in je proefperiode.} other {Nog # dagen in je proefperiode.}}",
+      "grace": "{count, plural, one {Je proefperiode is voorbij. Nog # dag om klant te worden.} other {Je proefperiode is voorbij. Nog # dagen om klant te worden.}}",
       "readOnly": "Je proefperiode is voorbij. Je restaurant is alleen nog leesbaar."
     }
   },
   "checklist": {
     "title": "Aan de slag",
-    "progress": "{{done}} van {{total}} gedaan",
+    "progress": "{done} van {total} gedaan",
     "done": "Gedaan",
     "hide": "Verberg deze lijst",
     "tables": {
@@ -2740,20 +2691,19 @@
     "sub": "Betere tafelkeuzes voor de huidige situatie. Er verandert niets tot je er een toepast.",
     "noService": "Geen services op deze dag.",
     "none": "Nu geen betere tafelkeuze.",
-    "hidden_one": "{{count}} genegeerd voorstel is verborgen tot de situatie verandert.",
-    "hidden_other": "{{count}} genegeerde voorstellen zijn verborgen tot de situatie verandert.",
+    "hidden": "{count, plural, one {# genegeerd voorstel is verborgen tot de situatie verandert.} other {# genegeerde voorstellen zijn verborgen tot de situatie verandert.}}",
     "unavailable": "Voorstellen zijn nu niet beschikbaar. Wijs tafels zelf toe.",
     "cutoffPassed": "Deze service is begonnen: tafels van gasten die er zijn blijven staan.",
-    "move": "({{party}}p) van {{from}} naar {{to}}",
-    "seat": "({{party}}p) krijgt {{to}}",
-    "effect": "winst {{value}}",
+    "move": "({party}p) van {from} naar {to}",
+    "seat": "({party}p) krijgt {to}",
+    "effect": "winst {value}",
     "apply": "Toepassen",
     "ignore": "Negeren",
     "applied": "Voorstel toegepast.",
     "ignored": "Voorstel genegeerd.",
     "stale": "De situatie is veranderd; de voorstellen zijn ververst.",
-    "lockCost": "Vastgezette tafels kosten deze service {{value}} punten van een beter plan.",
-    "triggerAt": "{{label}} om {{time}}",
+    "lockCost": "Vastgezette tafels kosten deze service {value} punten van een beter plan.",
+    "triggerAt": "{label} om {time}",
     "reason": {
       "seat-unassigned": "Geeft een boeking zonder tafel een tafel.",
       "less-waste": "Minder lege stoelen.",
@@ -2775,13 +2725,13 @@
   },
   "explain": {
     "title": "Waarom deze tafel",
-    "score": "optie {{rank}} · score {{score}}",
+    "score": "optie {rank} · score {score}",
     "origin": {
-      "staff": "{{table}} is gekozen door het team.",
-      "engine": "Guestit koos {{table}} voor de online boeking.",
-      "optimizer": "{{table}} komt uit een toegepast voorstel.",
-      "import": "{{table}} komt uit een import.",
-      "pos": "{{table}} komt uit de kassa."
+      "staff": "{table} is gekozen door het team.",
+      "engine": "Guestit koos {table} voor de online boeking.",
+      "optimizer": "{table} komt uit een toegepast voorstel.",
+      "import": "{table} komt uit een import.",
+      "pos": "{table} komt uit de kassa."
     },
     "override": "Dit was niet de eerste keuze van de engine.",
     "now": "Geen vastgelegde beslissing: uitgelegd zoals de zaal nu is.",
@@ -2794,42 +2744,35 @@
   "reports": {
     "title": "Rapportage",
     "hqTitle": "Rapportage over vestigingen",
-    "sub_one": "Laatste {{count}} dag tot en met {{to}} · berekend uit je eigen reserveringen",
-    "sub_other": "Laatste {{count}} dagen, {{from}} tot en met {{to}} · berekend uit je eigen reserveringen",
-    "hqSub_one": "Alle vestigingen, laatste {{count}} dag tot en met {{to}}",
-    "hqSub_other": "Alle vestigingen, {{from}} tot en met {{to}}",
+    "sub": "{count, plural, one {Laatste # dag tot en met {to} · berekend uit je eigen reserveringen} other {Laatste # dagen, {from} tot en met {to} · berekend uit je eigen reserveringen}}",
+    "hqSub": "{count, plural, one {Alle vestigingen, laatste # dag tot en met {to}} other {Alle vestigingen, {from} tot en met {to}}}",
     "periodLabel": "Periode",
-    "period_one": "{{count}} dag",
-    "period_other": "{{count}} dagen",
+    "period": "{count, plural, one {# dag} other {# dagen}}",
     "figures": "Kerncijfers",
-    "minutes_one": "{{count}} min",
-    "minutes_other": "{{count}} min",
+    "minutes": "{count, plural, one {# min} other {# min}}",
     "tile": {
       "guests": "Gekomen gasten",
-      "guestsDetail": "{{arrived}} van {{booked}} boekingen aangekomen",
+      "guestsDetail": "{arrived} van {booked} boekingen aangekomen",
       "occupancy": "Geplande bezetting",
       "occupancyDetail": "geplande stoeluren tegen capaciteit",
       "noShows": "No-showpercentage",
-      "noShowsDetail": "{{count}} van {{of}} afgeronde boekingen",
+      "noShowsDetail": "{count} van {of} afgeronde boekingen",
       "cancelled": "Geannuleerd",
-      "cancelledDetail": "{{count}} van {{of}} gemaakte boekingen",
+      "cancelledDetail": "{count} van {of} gemaakte boekingen",
       "party": "Gemiddelde groepsgrootte",
       "partyDetail": "gasten per gekomen reservering",
       "stay": "Gemiddelde zittijd",
-      "stayMeasured_one": "gemeten over {{count}} bezoek",
-      "stayMeasured_other": "gemeten over {{count}} bezoeken",
+      "stayMeasured": "{count, plural, one {gemeten over # bezoek} other {gemeten over # bezoeken}}",
       "stayPlanned": "schatting op geplande duur",
       "turns": "Table turns",
-      "turnsDetail_one": "per gebruikte tafel over {{count}} dienst",
-      "turnsDetail_other": "per gebruikte tafel over {{count}} diensten",
+      "turnsDetail": "{count, plural, one {per gebruikte tafel over # dienst} other {per gebruikte tafel over # diensten}}",
       "turnsNone": "nog geen dienst met tafels",
       "repeat": "Herhaalbezoek",
-      "repeatDetail_one": "van {{count}} gast met een profiel",
-      "repeatDetail_other": "van {{count}} gasten met een profiel",
+      "repeatDetail": "{count, plural, one {van # gast met een profiel} other {van # gasten met een profiel}}",
       "repeatNone": "nog geen gekoppelde gasten"
     },
     "weekdayTitle": "Gasten per dag van de week",
-    "busiest": "{{day}} is je drukste dag: {{share}}% van de gasten.",
+    "busiest": "{day} is je drukste dag: {share}% van de gasten.",
     "noGuests": "Nog geen gasten in deze periode.",
     "weekday": {
       "mon": "ma",
@@ -2841,15 +2784,13 @@
       "sun": "zo"
     },
     "arrivalsTitle": "Spreiding over de dag",
-    "peak": "De piek ligt rond {{time}}: {{share}}% van de aankomsten.",
+    "peak": "De piek ligt rond {time}: {share}% van de aankomsten.",
     "noArrivals": "Nog geen aankomsten in deze periode.",
     "sourcesTitle": "Waar je boekingen vandaan komen",
     "sourcesSub": "Wat via je eigen widget of Google binnenkomt, kost je geen commissie.",
     "typesTitle": "Reserveringstypes",
-    "typesSub_one": "{{count}} boeking, geannuleerde niet meegeteld.",
-    "typesSub_other": "{{count}} boekingen, geannuleerde niet meegeteld.",
-    "typesLimit_one": "Beschikbaar voor perioden tot {{count}} dag.",
-    "typesLimit_other": "Beschikbaar voor perioden tot {{count}} dagen.",
+    "typesSub": "{count, plural, one {# boeking, geannuleerde niet meegeteld.} other {# boekingen, geannuleerde niet meegeteld.}}",
+    "typesLimit": "{count, plural, one {Beschikbaar voor perioden tot # dag.} other {Beschikbaar voor perioden tot # dagen.}}",
     "noType": "Geen type",
     "daysTitle": "Per dag en dienst",
     "daysSub": "Gasten: gekomen / verwacht. Bezetting is geplande bezetting; table turns per dienst.",
@@ -2872,31 +2813,26 @@
       "title": "Tafelplanner",
       "sub": "Hoe goed de tafels zijn benut en hoe de voorstellen van de planner zijn ontvangen. Schattingen heten ook zo; geen bedragen in geld.",
       "seatUtilization": "Stoelbenutting",
-      "seatUtilizationDetail": "{{guests}} gasten op {{seats}} stoelen",
+      "seatUtilizationDetail": "{guests} gasten op {seats} stoelen",
       "capacity": "Capaciteit benut",
       "capacityDetail": "geplande stoeluren ÷ beschikbare stoeluren",
       "fragmentation": "Losse gaten",
-      "hours": "{{value}} u",
-      "fragmentationDetail_one": "per dienst, over {{count}} dienst",
-      "fragmentationDetail_other": "per dienst, over {{count}} diensten",
+      "hours": "{value} u",
+      "fragmentationDetail": "{count, plural, one {per dienst, over # dienst} other {per dienst, over # diensten}}",
       "turnEfficiency": "Doorloopefficiëntie",
-      "turnEfficiencyDetail_one": "gemeten ÷ gepland, {{count}} verblijf",
-      "turnEfficiencyDetail_other": "gemeten ÷ gepland, {{count}} verblijven",
+      "turnEfficiencyDetail": "{count, plural, one {gemeten ÷ gepland, # verblijf} other {gemeten ÷ gepland, # verblijven}}",
       "rejected": "Gemiste vraag",
-      "rejectedDetail": "{{count}} van {{of}} online zoekacties vonden een volle dag",
+      "rejectedDetail": "{count} van {of} online zoekacties vonden een volle dag",
       "acceptance": "Voorstellen toegepast",
-      "acceptanceDetail": "{{count}} van {{of}} voorgestelde verplaatsingen",
+      "acceptanceDetail": "{count} van {of} voorgestelde verplaatsingen",
       "overrides": "Afwijkingen door personeel",
-      "overridesDetail": "{{count}} van {{of}} toewijzingen door personeel",
+      "overridesDetail": "{count} van {of} toewijzingen door personeel",
       "unlocked": "Stoelen vrijgespeeld",
-      "unlockedDetail_one": "door {{count}} toegepaste verplaatsing",
-      "unlockedDetail_other": "door {{count}} toegepaste verplaatsingen",
+      "unlockedDetail": "{count, plural, one {door # toegepaste verplaatsing} other {door # toegepaste verplaatsingen}}",
       "durationError": "Afwijking verblijfsvoorspelling",
-      "durationErrorDetail_one": "gemiddeld, over {{count}} verblijf",
-      "durationErrorDetail_other": "gemiddeld, over {{count}} verblijven",
+      "durationErrorDetail": "{count, plural, one {gemiddeld, over # verblijf} other {gemiddeld, over # verblijven}}",
       "calibrationTitle": "No-showvoorspellingen tegenover de werkelijkheid",
-      "calibrationSub_one": "{{count}} voorspelling gedaan vóór de aankomst",
-      "calibrationSub_other": "{{count}} voorspellingen gedaan vóór de aankomst",
+      "calibrationSub": "{count, plural, one {# voorspelling gedaan vóór de aankomst} other {# voorspellingen gedaan vóór de aankomst}}",
       "calibrationNone": "Nog geen voorspellingen om te vergelijken.",
       "col": {
         "bucket": "Voorspelde kans",
@@ -2904,17 +2840,17 @@
         "predicted": "Gemiddeld voorspeld",
         "actual": "Werd no-show"
       },
-      "models": "Modellen: {{versions}}"
+      "models": "Modellen: {versions}"
     },
     "demand": {
       "title": "Verwachte gasten vandaag",
       "sub": "Een schatting per half uur uit dezelfde weekdag van de laatste acht weken. Alleen ter informatie; de beschikbaarheid verandert niet.",
       "none": "Nog te weinig historie voor een schatting.",
-      "slot": "{{time}}: ongeveer {{value}} gasten"
+      "slot": "{time}: ongeveer {value} gasten"
     },
     "google": {
       "title": "Google als kanaal",
-      "sub": "Reserveringen met herkomst Google: {{share}} van alle reserveringen in deze periode.",
+      "sub": "Reserveringen met herkomst Google: {share} van alle reserveringen in deze periode.",
       "col": {
         "origin": "Herkomst",
         "reservations": "Reserveringen",
@@ -2937,39 +2873,38 @@
         "sat": "za",
         "sun": "zo"
       },
-      "peakHour": "De meeste gasten via Google komen rond {{hour}}.",
+      "peakHour": "De meeste gasten via Google komen rond {hour}.",
       "note": "Gasten tellen bevestigde en aangevraagde reserveringen. Omzet volgt zodra de kassa die doorgeeft; er worden geen commissies of conversies geschat."
     }
   },
   "predict": {
-    "expected": "Verwacht: {{parts}}",
-    "noShows": "~{{value}} no-shows",
-    "cancellations": "~{{value}} annuleringen",
+    "expected": "Verwacht: {parts}",
+    "noShows": "~{value} no-shows",
+    "cancellations": "~{value} annuleringen",
     "dayHint": "Een schatting uit de laatste 90 dagen van deze locatie. Er verandert niets: beschikbaarheid en tafels blijven zoals ze zijn.",
-    "stay_one": "Verwachte verblijfsduur {{minutes}} min (uit {{count}} gemeten verblijf; de reservering houdt {{planned}} min)",
-    "stay_other": "Verwachte verblijfsduur {{minutes}} min (uit {{count}} gemeten verblijven; de reservering houdt {{planned}} min)",
-    "stayDefault": "Verwachte verblijfsduur {{minutes}} min: nog te weinig gemeten verblijven, dus de geplande duur"
+    "stay": "{count, plural, one {Verwachte verblijfsduur {minutes} min (uit # gemeten verblijf; de reservering houdt {planned} min)} other {Verwachte verblijfsduur {minutes} min (uit # gemeten verblijven; de reservering houdt {planned} min)}}",
+    "stayDefault": "Verwachte verblijfsduur {minutes} min: nog te weinig gemeten verblijven, dus de geplande duur"
   },
   "attach": {
     "title": "Bijlagen",
-    "count": "{{count}} van {{max}}",
+    "count": "{count} van {max}",
     "subChange": "Plak een screenshot met Ctrl/Cmd+V, of kies of sleep een bestand. Een bestand is te openen zodra de viruscontrole klaar is.",
     "subRead": "Screenshots en documenten bij deze reservering. Een bestand is te openen zodra de viruscontrole klaar is.",
     "paste": "Plakken uit klembord",
     "pasteHint": "Geen toegang tot het klembord. Gebruik Ctrl/Cmd+V terwijl deze reservering open is.",
     "noImage": "Er staat geen afbeelding op het klembord.",
     "drop": "Sleep een bestand hierheen of klik om te kiezen",
-    "limits": "JPEG, PNG, WebP of PDF · max. {{mb}} MB",
+    "limits": "JPEG, PNG, WebP of PDF · max. {mb} MB",
     "uploading": "Bezig met uploaden…",
-    "added": "{{name}} is toegevoegd en wordt op virussen gecontroleerd.",
+    "added": "{name} is toegevoegd en wordt op virussen gecontroleerd.",
     "duplicate": "Dit bestand hangt al aan deze reservering.",
-    "deleted": "{{name}} is verwijderd.",
+    "deleted": "{name} is verwijderd.",
     "empty": "Nog geen bijlagen.",
     "unknownUploader": "Onbekend",
     "view": "Bekijken",
     "hide": "Verbergen",
     "newTab": "Openen in nieuw tabblad",
-    "delete": "{{name}} verwijderen",
+    "delete": "{name} verwijderen",
     "confirmLabel": "Verwijderen bevestigen",
     "confirmDelete": "Ja, verwijderen",
     "status": {
@@ -2990,10 +2925,9 @@
     }
   },
   "clip": {
-    "label": "Extra informatie: {{what}}",
+    "label": "Extra informatie: {what}",
     "remark": "opmerking",
-    "files_one": "{{count}} bijlage",
-    "files_other": "{{count}} bijlagen",
+    "files": "{count, plural, one {# bijlage} other {# bijlagen}}",
     "invoice": "factuurgegevens"
   },
   "invoice": {
@@ -3016,7 +2950,7 @@
       "kvk": "Een KvK-nummer heeft 8 cijfers. Opslaan kan wel."
     },
     "takeOver": "Naam en e-mail van de gast overnemen",
-    "useSaved": "Opgeslagen gegevens van {{name}} gebruiken",
+    "useSaved": "Opgeslagen gegevens van {name} gebruiken",
     "saveToGuest": "Opslaan bij het gastprofiel",
     "savedToGuest": "Factuurgegevens opgeslagen bij de gast",
     "clear": "Wissen",
@@ -3026,12 +2960,12 @@
     "title": "Booking Experience",
     "reward": "Beloning",
     "agreedFor": "Afspraak",
-    "agreedMoment": "{{date}} om {{time}} (gast koos eerst {{original}})",
+    "agreedMoment": "{date} om {time} (gast koos eerst {original})",
     "conditions": "Voorwaarden",
     "status": "Status",
     "state": {
       "open": "Nog niet verstrekt",
-      "partly": "{{used}} van {{total}} verstrekt",
+      "partly": "{used} van {total} verstrekt",
       "issued": "Verstrekt",
       "dropped": "Vervallen na wijziging"
     },
@@ -3043,15 +2977,13 @@
     "reason": "Reden van de correctie",
     "correctConfirm": "Correctie opslaan",
     "line": {
-      "applied_one": "{{count}} verstrekt op {{when}}",
-      "applied_other": "{{count}} verstrekt op {{when}}",
-      "reversed_one": "{{count}} gecorrigeerd (was verstrekt op {{when}})",
-      "reversed_other": "{{count}} gecorrigeerd (was verstrekt op {{when}})"
+      "applied": "{count, plural, one {# verstrekt op {when}} other {# verstrekt op {when}}}",
+      "reversed": "{count, plural, one {# gecorrigeerd (was verstrekt op {when})} other {# gecorrigeerd (was verstrekt op {when})}}"
     },
     "droppedHint": "Het team besloot bij een wijziging dat deze beloning vervalt.",
     "move": {
       "title": "Let op:",
-      "text": "de beloning is afgesproken voor {{time}}. Kies of de beloning blijft bij de nieuwe tijd.",
+      "text": "de beloning is afgesproken voor {time}. Kies of de beloning blijft bij de nieuwe tijd.",
       "keep": "Beloning behouden",
       "drop": "Beloning laten vervallen",
       "usedHint": "Er is al iets verstrekt; corrigeer dat eerst om de beloning te laten vervallen.",

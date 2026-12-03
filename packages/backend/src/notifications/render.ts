@@ -1,9 +1,11 @@
 import type { NotificationLocale, NotificationTemplateKey } from '@guestit/contracts';
+import de from './locales/de.json';
 import en from './locales/en.json';
+import fr from './locales/fr.json';
 import nl from './locales/nl.json';
 
 /**
- * Guest messages (block B22b; DR-74 c): the built-in Dutch and English texts
+ * Guest messages (block B22b; DR-74 c): the built-in texts in the four languages (FEAT-019)
  * and the renderer. A text is plain text with `{placeholder}`s; the renderer
  * makes a text part and an HTML part in a fixed layout. Every literal piece
  * and every value is HTML-escaped, so neither a staff text nor a guest's name
@@ -11,7 +13,7 @@ import nl from './locales/nl.json';
  * is an http(s) URL.
  */
 
-const LOCALES = { nl, en } as const;
+const LOCALES = { nl, en, de, fr } as const;
 
 export interface MessageText {
   subject: string;
@@ -23,7 +25,7 @@ export function defaultTemplate(locale: NotificationLocale, key: NotificationTem
   return LOCALES[locale].templates[key];
 }
 
-/** Every built-in text and the layout strings, both languages (checked by a test). */
+/** Every built-in text and the layout strings, every language (checked by a test). */
 export const NOTIFICATION_LOCALES = LOCALES;
 
 export type MessageValues = Partial<Record<string, string>>;

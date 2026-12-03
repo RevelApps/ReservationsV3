@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { SUPPORTED_LOCALES } from '../common/locale.ts';
 import {
   MESSAGING_SIGNATURE_HEADER,
   MESSAGING_TIMESTAMP_HEADER,
@@ -2837,7 +2838,7 @@ function registerNotifications(registry: OpenAPIRegistry): void {
     name: 'locale',
     in: 'path',
     required: true,
-    schema: { type: 'string', enum: ['nl', 'en'] },
+    schema: { type: 'string', enum: [...SUPPORTED_LOCALES] },
   });
   const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
   const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;

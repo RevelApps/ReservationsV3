@@ -76,6 +76,8 @@ export const PublicLocation = z.object({
   /** Guests cancel free of charge up to and including exactly this many hours before arrival. */
   cancelHours: z.int(),
   languages: z.array(ReservationLanguage),
+  /** FEAT-019: the language the guest pages start in when neither the link nor the browser names one. */
+  defaultLanguage: ReservationLanguage,
   /** Block B22a (SET-003): the widget's styling and requested fields; a required phone is enforced on booking. */
   widget: z.object({
     style: WidgetStyle,

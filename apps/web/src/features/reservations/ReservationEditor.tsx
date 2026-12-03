@@ -7,6 +7,7 @@ import {
   type SeatChoice,
   type UpdateReservationRequest,
   type VisitStatus,
+  SUPPORTED_LOCALES,
 } from '@guestit/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -92,7 +93,7 @@ interface Form {
   name: string;
   phone: string;
   email: string;
-  language: 'nl' | 'en';
+  language: Locale;
   occasion: string;
   note: string;
   tags: string;
@@ -1026,7 +1027,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                     {t('res.field.language')}
                   </span>
                   <div className="statusrow" role="group" aria-labelledby={`${id}-language`}>
-                    {(['nl', 'en'] as const).map((l) => (
+                    {SUPPORTED_LOCALES.map((l) => (
                       <button
                         key={l}
                         type="button"

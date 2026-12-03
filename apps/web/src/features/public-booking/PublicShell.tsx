@@ -36,7 +36,7 @@ export function PublicShell({ location, children }: Props) {
         ) : (
           <Wordmark />
         )}
-        <LanguageSwitch />
+        <LanguageSwitch codes />
       </header>
       <main className="pub-card" id="main">
         {children}

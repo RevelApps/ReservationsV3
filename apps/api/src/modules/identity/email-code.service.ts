@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { EmailCodeChallenge, EmailCodeRequest, EmailCodeVerify } from '@guestit/contracts';
+import type { EmailCodeChallenge, EmailCodeRequest, EmailCodeVerify, Locale } from '@guestit/contracts';
 import { sql } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -134,7 +134,7 @@ export class EmailCodeService {
       if (send)
         await this.outbox.enqueue(
           trx,
-          { userId: user.id, template: 'login_code', locale: user.locale as 'nl' | 'en', challengeId: created.id },
+          { userId: user.id, template: 'login_code', locale: user.locale as Locale, challengeId: created.id },
           now,
         );
       return created;

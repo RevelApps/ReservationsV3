@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Locale } from '../common/locale.ts';
 
 /**
  * Locations (block B04; docs/database/DATA-MODEL.md § Location,
@@ -59,6 +60,8 @@ const LocationFields = {
   address: Address,
   phone: trimmed(40).nullable().optional(),
   email: z.email().max(254).nullable().optional(),
+  /** FEAT-019: the first language of new staff and of the guest pages; Dutch when left out on create, unchanged on update. */
+  defaultLanguage: Locale.optional(),
 };
 
 /** POST body. Strict: an organisationId, id or version in the body is refused. */
@@ -87,6 +90,7 @@ export const Location = z.object({
   }),
   phone: z.string().nullable(),
   email: z.string().nullable(),
+  defaultLanguage: Locale,
   /** Filled only by the import from the third-party system (block B34; DR-98 b); read-only. */
   vatNumber: z.string().nullable(),
   cocNumber: z.string().nullable(),

@@ -1,4 +1,4 @@
-import { type ExperienceReport, type Locale, MAX_EXPERIENCE_REPORT_DAYS } from '@guestit/contracts';
+import { type ExperienceReport, type Locale, MAX_EXPERIENCE_REPORT_DAYS, localeTag } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
@@ -39,9 +39,7 @@ export function ExperienceReportCard({
 function ExperienceReportView({ report, locale }: { report: ExperienceReport; locale: Locale }) {
   const { t } = useTranslation();
   const money = (amount: string) =>
-    new Intl.NumberFormat(locale === 'en' ? 'en-GB' : 'nl-NL', { style: 'currency', currency: 'EUR' }).format(
-      Number(amount),
-    );
+    new Intl.NumberFormat(localeTag(locale), { style: 'currency', currency: 'EUR' }).format(Number(amount));
   return (
     <section className="card reportcard" aria-labelledby="rep-bx">
       <h2 id="rep-bx">{t('bx.report.title')}</h2>

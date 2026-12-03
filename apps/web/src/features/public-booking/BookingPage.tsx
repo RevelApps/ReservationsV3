@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/api/client';
+import { guestLanguage } from '../../public/language';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { BookingFlow, type FlowStart } from './BookingFlow';
@@ -30,7 +31,7 @@ export function startFrom(search: URLSearchParams): FlowStart {
  * online booking shows a closed message and offers nothing to book.
  */
 export function BookingPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { slug = '' } = useParams();
   const [search] = useSearchParams();
   const location = useQuery({
@@ -39,6 +40,14 @@ export function BookingPage() {
     retry: false,
   });
   const name = location.data?.name;
+  const defaultLanguage = location.data?.defaultLanguage;
+  // FEAT-019 item 2: with no language from the link, this browser or the browser settings, use the location's.
+  // Applied once: after that the guest's own choice in the language switch stands.
+  useEffect(() => {
+    if (!defaultLanguage || guestLanguage.source() !== 'location') return;
+    guestLanguage.set('memory');
+    if (i18n.resolvedLanguage !== defaultLanguage) void i18n.changeLanguage(defaultLanguage);
+  }, [defaultLanguage, i18n]);
 
   useEffect(() => {
     document.title = name ? t('pub.documentTitle', { name }) : t('app.documentTitle');

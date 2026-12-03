@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Locale } from '../common/locale.ts';
 import { InvoiceDetails, InvoiceDetailsInput } from './invoice-details.ts';
 import { ReservationTypeFilter } from './reservation-types.ts';
 import { ExperienceDecision, ReservationExperience } from '../experiences/experiences.ts';
@@ -33,7 +34,7 @@ export const ReservationSource = z.enum(['widget', 'google', 'thefork', 'phone',
 export type ReservationSource = z.infer<typeof ReservationSource>;
 /** The sources a client may name; `import` is set only by an import commit (block B25; DR-103). */
 export const BookableSource = ReservationSource.exclude(['import']);
-export const ReservationLanguage = z.enum(['nl', 'en']);
+export const ReservationLanguage = Locale;
 
 /** A table or combination (with a table), or a zone without a table (CAP-008). */
 export const SeatChoice = z.discriminatedUnion('type', [

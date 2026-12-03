@@ -3090,6 +3090,8 @@ export interface components {
             };
             phone: string | null;
             email: string | null;
+            /** @enum {string} */
+            defaultLanguage: "nl" | "en" | "de" | "fr";
             vatNumber: string | null;
             cocNumber: string | null;
             externallyOwned: boolean;
@@ -3118,6 +3120,8 @@ export interface components {
                 };
                 phone: string | null;
                 email: string | null;
+                /** @enum {string} */
+                defaultLanguage: "nl" | "en" | "de" | "fr";
                 vatNumber: string | null;
                 cocNumber: string | null;
                 externallyOwned: boolean;
@@ -3142,6 +3146,8 @@ export interface components {
             };
             phone?: string | null;
             email?: string | null;
+            /** @enum {string} */
+            defaultLanguage?: "nl" | "en" | "de" | "fr";
         };
         UpdateLocationRequest: {
             name: string;
@@ -3156,6 +3162,8 @@ export interface components {
             };
             phone?: string | null;
             email?: string | null;
+            /** @enum {string} */
+            defaultLanguage?: "nl" | "en" | "de" | "fr";
             version: number;
         };
         EmailCodeRequest: {
@@ -3198,7 +3206,7 @@ export interface components {
         };
         SetLocaleRequest: {
             /** @enum {string} */
-            locale: "nl" | "en";
+            locale: "nl" | "en" | "de" | "fr";
         };
         SetPinRequest: {
             pin: string;
@@ -3277,7 +3285,7 @@ export interface components {
                 email: string;
                 name: string;
                 /** @enum {string} */
-                locale: "nl" | "en";
+                locale: "nl" | "en" | "de" | "fr";
             };
             session: {
                 /** Format: uuid */
@@ -3325,7 +3333,7 @@ export interface components {
             /** Format: uuid */
             locationId?: string;
             /** @enum {string} */
-            locale?: "nl" | "en";
+            locale?: "nl" | "en" | "de" | "fr";
         };
         Membership: {
             /** Format: uuid */
@@ -3420,7 +3428,7 @@ export interface components {
             tags: string[];
             /** Format: uuid */
             organisationId: string;
-            language: ("nl" | "en") | null;
+            language: ("nl" | "en" | "de" | "fr") | null;
             notes: string | null;
             invoiceDetails: {
                 name: string | null;
@@ -3473,7 +3481,7 @@ export interface components {
             name: string;
             email?: string | null;
             phone?: string | null;
-            language?: ("nl" | "en") | null;
+            language?: ("nl" | "en" | "de" | "fr") | null;
             tags?: string[];
             notes?: string | null;
             blocked?: boolean;
@@ -3482,7 +3490,7 @@ export interface components {
             name: string;
             email?: string | null;
             phone?: string | null;
-            language?: ("nl" | "en") | null;
+            language?: ("nl" | "en" | "de" | "fr") | null;
             tags?: string[];
             notes?: string | null;
             blocked?: boolean;
@@ -3516,7 +3524,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3568,7 +3576,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3615,7 +3623,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3666,7 +3674,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3713,7 +3721,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -4813,7 +4821,7 @@ export interface components {
                 phone: string | null;
             } | null;
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             occasion: string | null;
             note: string | null;
             tags: string[];
@@ -4941,7 +4949,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -5070,7 +5078,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -5197,7 +5205,7 @@ export interface components {
                 marketingConsent?: boolean;
             };
             /** @enum {string} */
-            language?: "nl" | "en";
+            language?: "nl" | "en" | "de" | "fr";
             occasion?: string | null;
             note?: string | null;
             tags?: string[];
@@ -5263,7 +5271,7 @@ export interface components {
                     phone?: string;
                 } | null;
                 /** @enum {string} */
-                language?: "nl" | "en";
+                language?: "nl" | "en" | "de" | "fr";
                 occasion?: string | null;
                 note?: string | null;
                 tags?: string[];
@@ -5346,7 +5354,9 @@ export interface components {
             leadMinutes: number;
             horizonDays: number;
             cancelHours: number;
-            languages: ("nl" | "en")[];
+            languages: ("nl" | "en" | "de" | "fr")[];
+            /** @enum {string} */
+            defaultLanguage: "nl" | "en" | "de" | "fr";
             widget: {
                 /** @enum {string} */
                 style: "classic" | "warm" | "modern" | "fresh";
@@ -5429,7 +5439,7 @@ export interface components {
             occurrence?: ("first" | "second") | null;
             partySize: number;
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             guest: {
                 name: string;
                 /** Format: email */
@@ -5463,7 +5473,7 @@ export interface components {
                 /** @enum {string} */
                 bookingStatus: "confirmed" | "request" | "cancelled" | "no_show";
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 manageUrl: string;
                 experience: {
                     title: string;
@@ -5492,7 +5502,7 @@ export interface components {
                 /** @enum {string} */
                 visitStatus: "expected" | "arrived" | "seated" | "done";
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 guestName: string | null;
                 reservationType: string | null;
                 experience: {
@@ -5529,7 +5539,7 @@ export interface components {
             phone: string | null;
             email: string | null;
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             partySize: number;
             wantedTime: string | null;
             quotedMinutes: number | null;
@@ -5565,7 +5575,7 @@ export interface components {
                 phone: string | null;
                 email: string | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 partySize: number;
                 wantedTime: string | null;
                 quotedMinutes: number | null;
@@ -5602,7 +5612,7 @@ export interface components {
                 phone: string | null;
                 email: string | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 partySize: number;
                 wantedTime: string | null;
                 quotedMinutes: number | null;
@@ -5676,7 +5686,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -5764,7 +5774,7 @@ export interface components {
             /** Format: email */
             email?: string;
             /** @enum {string} */
-            language?: "nl" | "en";
+            language?: "nl" | "en" | "de" | "fr";
             partySize: number;
             wantedTime?: string;
             /** @enum {string} */
@@ -5778,7 +5788,7 @@ export interface components {
                 phone?: string | null;
                 email?: string | null;
                 /** @enum {string} */
-                language?: "nl" | "en";
+                language?: "nl" | "en" | "de" | "fr";
                 partySize?: number;
                 wantedTime?: string | null;
                 /** @enum {string} */
@@ -5922,7 +5932,7 @@ export interface components {
                 phone?: string;
             };
             /** @enum {string} */
-            language?: "nl" | "en";
+            language?: "nl" | "en" | "de" | "fr";
             note?: string;
             override?: {
                 codes: ("outside-service" | "arrival-cap" | "service-cap")[];
@@ -6218,7 +6228,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -7016,7 +7026,7 @@ export interface components {
             /** @enum {string} */
             key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
             /** @enum {string} */
-            locale: "nl" | "en";
+            locale: "nl" | "en" | "de" | "fr";
             subject: string;
             body: string;
             /** @enum {string} */
@@ -7033,7 +7043,7 @@ export interface components {
                 /** @enum {string} */
                 key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
                 /** @enum {string} */
-                locale: "nl" | "en";
+                locale: "nl" | "en" | "de" | "fr";
                 subject: string;
                 body: string;
                 /** @enum {string} */
@@ -7063,7 +7073,7 @@ export interface components {
             /** @enum {string} */
             template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             toMasked: string | null;
             /** @enum {string} */
             status: "queued" | "sent" | "delivered" | "undelivered" | "failed" | "skipped";
@@ -7089,7 +7099,7 @@ export interface components {
                 /** @enum {string} */
                 template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 toMasked: string | null;
                 /** @enum {string} */
                 status: "queued" | "sent" | "delivered" | "undelivered" | "failed" | "skipped";
@@ -8458,6 +8468,8 @@ export interface components {
                 };
                 phone?: string | null;
                 email?: string | null;
+                /** @enum {string} */
+                defaultLanguage?: "nl" | "en" | "de" | "fr";
             };
             /** Format: email */
             ownerEmail: string;
@@ -8996,7 +9008,7 @@ export interface components {
             email: string;
             password?: string;
             /** @enum {string} */
-            locale: "nl" | "en";
+            locale: "nl" | "en" | "de" | "fr";
         };
         RegistrationAccepted: {
             /** @constant */
@@ -9112,7 +9124,7 @@ export interface components {
         PhaseId: string;
         TagId: string;
         TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
-        TemplateLocale: "nl" | "en";
+        TemplateLocale: "nl" | "en" | "de" | "fr";
         ReservationTypeId: string;
         ExperienceId: string;
         RedemptionId: string;

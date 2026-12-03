@@ -9,6 +9,7 @@ import type {
   WaitlistOfferRequest,
   WaitlistPriority,
   WaitlistStatus,
+  Locale,
 } from '@guestit/contracts';
 import { NotificationPlanner, toLocal } from '@guestit/backend';
 import type { Selectable, Transaction } from 'kysely';
@@ -37,7 +38,7 @@ export interface WaitlistEntry {
   name: string;
   phone: string | null;
   email: string | null;
-  language: 'nl' | 'en';
+  language: Locale;
   partySize: number;
   wantedTime: string | null;
   quotedMinutes: number | null;
@@ -502,7 +503,7 @@ function toEntry(row: Row, now: Date): WaitlistEntry {
     name: row.name,
     phone: row.phone,
     email: row.email,
-    language: row.language as 'nl' | 'en',
+    language: row.language as Locale,
     partySize: row.party_size,
     wantedTime: row.wanted_time ? row.wanted_time.slice(0, 5) : null,
     quotedMinutes: row.quoted_minutes,

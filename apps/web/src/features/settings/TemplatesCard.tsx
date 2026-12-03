@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from '@guestit/contracts';
 import {
   type NotificationLocale,
   type NotificationTemplate,
@@ -21,7 +22,7 @@ const KEYS: NotificationTemplateKey[] = [
   'cancellation',
   'waitlist_offer',
 ];
-const LOCALES: NotificationLocale[] = ['nl', 'en'];
+const LOCALES: readonly NotificationLocale[] = SUPPORTED_LOCALES;
 
 interface Draft {
   subject: string;

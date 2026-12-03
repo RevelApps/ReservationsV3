@@ -1,0 +1,47 @@
+{
+  "login_code": {
+    "subject": "Ihr Anmeldecode für Guestit Book",
+    "body": "Hallo {name},\n\nIhr Code für Guestit Book lautet:\n\n{code}\n\nGeben Sie ihn in dem Browser ein, in dem Sie den Code angefordert haben. Der Code funktioniert einmal, bis zu 10 Minuten nach Ihrer Anforderung. Guestit wird Sie niemals bitten, diesen Code weiterzugeben. Haben Sie ihn nicht angefordert? Dann ignorieren Sie diese E-Mail.\n\nGuestit Book"
+  },
+  "password_reset": {
+    "subject": "Passwort zurücksetzen",
+    "body": "Hallo {name},\n\nSie haben angefordert, Ihr Passwort für Guestit Book zurückzusetzen. Wählen Sie über diesen Link ein neues Passwort:\n\n{link}\n\nDer Link funktioniert einmal und ist 30 Minuten gültig. Haben Sie dies nicht angefordert? Dann können Sie diese E-Mail ignorieren; Ihr Passwort bleibt unverändert.\n\nGuestit Book"
+  },
+  "account_locked": {
+    "subject": "Ihr Konto ist vorübergehend gesperrt",
+    "body": "Hallo {name},\n\nFür Ihr Konto bei Guestit Book wurde zu oft ein falsches Passwort eingegeben. Deshalb ist Ihr Konto vorübergehend gesperrt. Bitte versuchen Sie es später erneut.\n\nWaren Sie das nicht? Dann setzen Sie Ihr Passwort zurück:\n\n{link}\n\nGuestit Book"
+  },
+  "invitation": {
+    "subject": "Einladung zu {organisation}",
+    "body": "Hallo {name},\n\nSie wurden zu {organisation} in Guestit Book eingeladen, mit der Rolle {role}{location}. Nehmen Sie die Einladung über diesen Link an:\n\n{link}\n\nDer Link funktioniert einmal und ist 7 Tage gültig.\n\nGuestit Book",
+    "location": " bei {location}"
+  },
+  "registration_verify": {
+    "subject": "Bestätigen Sie Ihre E-Mail-Adresse für {restaurant}",
+    "body": "Hallo {name},\n\nVielen Dank, dass Sie {restaurant} bei Guestit Book angemeldet haben. Bestätigen Sie Ihre E-Mail-Adresse über diesen Link, um Ihre kostenlose 30-tägige Testphase zu starten:\n\n{link}\n\nDer Link ist 24 Stunden gültig. Es wird nichts angelegt, bevor Sie bestätigen. Haben Sie sich nicht angemeldet? Dann ignorieren Sie diese E-Mail.\n\nGuestit Book"
+  },
+  "registration_exists": {
+    "subject": "Sie haben bereits ein Konto bei Guestit Book",
+    "body": "Hallo {name},\n\nJemand, wahrscheinlich Sie, hat versucht, mit dieser E-Mail-Adresse ein Restaurant anzumelden. Für diese Adresse gibt es bereits ein Konto oder eine Einladung, daher wurde kein neues Konto angelegt.\n\nHier anmelden:\n\n{signin}\n\nPasswort vergessen? Wählen Sie hier ein neues Passwort:\n\n{forgot}\n\nWurden Sie von einem Kollegen eingeladen? Verwenden Sie den Link in Ihrer Einladung. Waren Sie das nicht? Dann ignorieren Sie diese E-Mail.\n\nGuestit Book"
+  },
+  "registration_access_request": {
+    "subject": "{requester} bittet um Zugang zu {organisation}",
+    "body": "Hallo {name},\n\n{requester} ({email}) hat „{restaurant}“ in {town} bei Guestit Book angemeldet und gibt an, dass es sich um {organisation} handelt. Es wurde kein neues Restaurant angelegt.\n\nKennen Sie diese Person? Dann laden Sie sie als Kollegin oder Kollegen zu {organisation} ein. Kennen Sie diese Person nicht? Dann können Sie diese E-Mail ignorieren.\n\n{link}\n\nGuestit Book"
+  },
+  "trial_ending": {
+    "subject": "Ihre Testphase von Guestit Book für {organisation} endet am {ends}",
+    "body": "Hallo {name},\n\nDie kostenlose Testphase von Guestit Book für {organisation} endet am {ends}. Danach behalten Sie noch 7 Tage lang vollen Zugang, bis zum {graceends}.\n\nMöchten Sie weiterarbeiten? Wenden Sie sich an Guestit, um Kunde zu werden; für Sie und Ihre Gäste ändert sich nichts.\n\nAnmelden:\n\n{link}\n\nGuestit Book"
+  },
+  "trial_grace": {
+    "subject": "Ihre Testphase für {organisation} ist beendet: noch 7 Tage",
+    "body": "Hallo {name},\n\nDie kostenlose Testphase von Guestit Book für {organisation} ist beendet. Bis zum {graceends} behalten Sie vollen Zugang.\n\nDanach ist Ihr Restaurant nur noch lesbar: Sie sehen alles und können Ihre Daten herunterladen, aber nichts mehr ändern, und Gäste können nicht mehr online reservieren. Bestehende Reservierungen bleiben erhalten.\n\nWenden Sie sich an Guestit, um Kunde zu werden.\n\n{link}\n\nGuestit Book"
+  },
+  "trial_read_only": {
+    "subject": "{organisation} ist in Guestit Book jetzt nur noch lesbar",
+    "body": "Hallo {name},\n\nDie zusätzliche Woche für {organisation} ist vorbei. Ihr Restaurant ist jetzt nur noch lesbar: Sie sehen alles und können Ihre Daten herunterladen (die Schaltfläche „Daten herunterladen“ oben auf dem Bildschirm), aber Sie können nichts ändern, und die Online-Reservierung ist geschlossen. Bestehende Reservierungen bleiben erhalten, und Gäste können sie weiterhin stornieren.\n\nWenden Sie sich an Guestit, um Kunde zu werden; Ihr voller Zugang ist dann sofort wieder da. Werden Sie kein Kunde, werden Ihre Daten später gelöscht; wir senden Ihnen vorher eine E-Mail.\n\n{link}\n\nGuestit Book"
+  },
+  "trial_deletion_notice": {
+    "subject": "Die Daten von {organisation} werden am {deletion} gelöscht",
+    "body": "Hallo {name},\n\nDie Testphase von {organisation} ist abgelaufen, ohne dass Sie Kunde geworden sind. In {days} Tagen, am {deletion}, werden alle Daten von {organisation} aus Guestit Book gelöscht: Gäste, Reservierungen, Tische und Einstellungen.\n\nLaden Sie Ihre Daten vor diesem Datum herunter (die Schaltfläche „Daten herunterladen“ oben auf dem Bildschirm) oder wenden Sie sich an Guestit, um Kunde zu werden.\n\n{link}\n\nGuestit Book"
+  }
+}

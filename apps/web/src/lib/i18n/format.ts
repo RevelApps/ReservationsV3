@@ -1,13 +1,11 @@
-import type { Locale } from '@guestit/contracts';
+import { LOCALE_TAGS, type Locale } from '@guestit/contracts';
 
 /**
  * Dates, times and amounts through Intl (block B16; decision B7). Every
  * restaurant date is a local business date in the location's IANA zone,
  * never the browser's or the server's zone (ADR 0016).
  */
-const TAG: Record<Locale, string> = { nl: 'nl-NL', en: 'en-GB' };
-
-export const localeTag = (locale: Locale) => TAG[locale];
+export const localeTag = (locale: Locale) => LOCALE_TAGS[locale];
 
 /** A calendar date (YYYY-MM-DD) in the given zone at the given instant. */
 export function businessDate(instant: Date, timeZone: string): string {
@@ -38,7 +36,7 @@ export function isBusinessDate(value: string | null | undefined): value is strin
 /** "zaterdag 19 september 2026" / "Saturday 19 September 2026". */
 export function formatBusinessDate(date: string, locale: Locale): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(TAG[locale], {
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -50,7 +48,7 @@ export function formatBusinessDate(date: string, locale: Locale): string {
 /** The date where a phone has little room: "wo 25 nov" / "Wed 25 Nov", with the year only in another year. */
 export function formatBusinessDateShort(date: string, locale: Locale, today: string): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(TAG[locale], {
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -62,26 +60,26 @@ export function formatBusinessDateShort(date: string, locale: Locale, today: str
 /** A business date in a compact header: "ma 28" / "Mon 28" (block B22c week strip). */
 export function formatDayShort(date: string, locale: Locale): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(TAG[locale], { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
     new Date(Date.UTC(y, m - 1, d)),
   );
 }
 
 /** A time of day of an instant in the location's zone ("20:30"). */
 export function formatTime(instant: Date | string, locale: Locale, timeZone: string): string {
-  return new Intl.DateTimeFormat(TAG[locale], { hour: '2-digit', minute: '2-digit', timeZone }).format(
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], { hour: '2-digit', minute: '2-digit', timeZone }).format(
     typeof instant === 'string' ? new Date(instant) : instant,
   );
 }
 
 /** Date and time of an instant, for lists like active sessions. */
 export function formatDateTime(instant: Date | string, locale: Locale, timeZone?: string): string {
-  return new Intl.DateTimeFormat(TAG[locale], { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(
+  return new Intl.DateTimeFormat(LOCALE_TAGS[locale], { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(
     typeof instant === 'string' ? new Date(instant) : instant,
   );
 }
 
 /** An amount in minor units ("€ 12,50" / "€12.50"). */
 export function formatMoney(minorUnits: number, currency: string, locale: Locale): string {
-  return new Intl.NumberFormat(TAG[locale], { style: 'currency', currency }).format(minorUnits / 100);
+  return new Intl.NumberFormat(LOCALE_TAGS[locale], { style: 'currency', currency }).format(minorUnits / 100);
 }

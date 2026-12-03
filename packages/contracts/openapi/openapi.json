@@ -362,6 +362,15 @@
               "null"
             ]
           },
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
+          },
           "vatNumber": {
             "type": [
               "string",
@@ -415,6 +424,7 @@
           "address",
           "phone",
           "email",
+          "defaultLanguage",
           "vatNumber",
           "cocNumber",
           "externallyOwned",
@@ -504,6 +514,15 @@
                     "null"
                   ]
                 },
+                "defaultLanguage": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
                 "vatNumber": {
                   "type": [
                     "string",
@@ -557,6 +576,7 @@
                 "address",
                 "phone",
                 "email",
+                "defaultLanguage",
                 "vatNumber",
                 "cocNumber",
                 "externallyOwned",
@@ -665,6 +685,15 @@
                 "type": "null"
               }
             ]
+          },
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
           }
         },
         "required": [
@@ -766,6 +795,15 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
             ]
           },
           "version": {
@@ -953,7 +991,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           }
         },
@@ -1297,7 +1337,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               }
             },
@@ -1583,7 +1625,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           }
         },
@@ -2168,7 +2212,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               {
@@ -2498,7 +2544,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               {
@@ -2574,7 +2622,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               {
@@ -2735,7 +2785,9 @@
                     "type": "string",
                     "enum": [
                       "nl",
-                      "en"
+                      "en",
+                      "de",
+                      "fr"
                     ]
                   },
                   {
@@ -3030,7 +3082,9 @@
                     "type": "string",
                     "enum": [
                       "nl",
-                      "en"
+                      "en",
+                      "de",
+                      "fr"
                     ]
                   },
                   {
@@ -3301,7 +3355,9 @@
                     "type": "string",
                     "enum": [
                       "nl",
-                      "en"
+                      "en",
+                      "de",
+                      "fr"
                     ]
                   },
                   {
@@ -3587,7 +3643,9 @@
                     "type": "string",
                     "enum": [
                       "nl",
-                      "en"
+                      "en",
+                      "de",
+                      "fr"
                     ]
                   },
                   {
@@ -3860,7 +3918,9 @@
                       "type": "string",
                       "enum": [
                         "nl",
-                        "en"
+                        "en",
+                        "de",
+                        "fr"
                       ]
                     },
                     {
@@ -9206,7 +9266,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "occasion": {
@@ -9967,7 +10029,9 @@
                   "type": "string",
                   "enum": [
                     "nl",
-                    "en"
+                    "en",
+                    "de",
+                    "fr"
                   ]
                 },
                 "occasion": {
@@ -10733,7 +10797,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               "occasion": {
@@ -11464,7 +11530,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "occasion": {
@@ -11879,7 +11947,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               "occasion": {
@@ -12349,9 +12419,20 @@
               "type": "string",
               "enum": [
                 "nl",
-                "en"
+                "en",
+                "de",
+                "fr"
               ]
             }
+          },
+          "defaultLanguage": {
+            "type": "string",
+            "enum": [
+              "nl",
+              "en",
+              "de",
+              "fr"
+            ]
           },
           "widget": {
             "type": "object",
@@ -12647,6 +12728,7 @@
           "horizonDays",
           "cancelHours",
           "languages",
+          "defaultLanguage",
           "widget",
           "deposit",
           "offers",
@@ -12798,7 +12880,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "guest": {
@@ -12938,7 +13022,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               "manageUrl": {
@@ -13075,7 +13161,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               "guestName": {
@@ -13250,7 +13338,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "partySize": {
@@ -13440,7 +13530,9 @@
                   "type": "string",
                   "enum": [
                     "nl",
-                    "en"
+                    "en",
+                    "de",
+                    "fr"
                   ]
                 },
                 "partySize": {
@@ -13635,7 +13727,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               "partySize": {
@@ -14052,7 +14146,9 @@
                     "type": "string",
                     "enum": [
                       "nl",
-                      "en"
+                      "en",
+                      "de",
+                      "fr"
                     ]
                   },
                   "occasion": {
@@ -14593,7 +14689,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "partySize": {
@@ -14669,7 +14767,9 @@
                 "type": "string",
                 "enum": [
                   "nl",
-                  "en"
+                  "en",
+                  "de",
+                  "fr"
                 ]
               },
               "partySize": {
@@ -15288,7 +15388,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "note": {
@@ -16862,7 +16964,9 @@
                   "type": "string",
                   "enum": [
                     "nl",
-                    "en"
+                    "en",
+                    "de",
+                    "fr"
                   ]
                 },
                 "occasion": {
@@ -21723,7 +21827,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "subject": {
@@ -21814,7 +21920,9 @@
                   "type": "string",
                   "enum": [
                     "nl",
-                    "en"
+                    "en",
+                    "de",
+                    "fr"
                   ]
                 },
                 "subject": {
@@ -21955,7 +22063,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           },
           "toMasked": {
@@ -22125,7 +22235,9 @@
                   "type": "string",
                   "enum": [
                     "nl",
-                    "en"
+                    "en",
+                    "de",
+                    "fr"
                   ]
                 },
                 "toMasked": {
@@ -30382,6 +30494,15 @@
                     "type": "null"
                   }
                 ]
+              },
+              "defaultLanguage": {
+                "type": "string",
+                "enum": [
+                  "nl",
+                  "en",
+                  "de",
+                  "fr"
+                ]
               }
             },
             "required": [
@@ -33255,7 +33376,9 @@
             "type": "string",
             "enum": [
               "nl",
-              "en"
+              "en",
+              "de",
+              "fr"
             ]
           }
         },
@@ -33898,7 +34021,9 @@
           "type": "string",
           "enum": [
             "nl",
-            "en"
+            "en",
+            "de",
+            "fr"
           ]
         }
       },

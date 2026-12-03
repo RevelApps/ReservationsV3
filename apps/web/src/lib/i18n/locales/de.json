@@ -1,0 +1,3018 @@
+{
+  "app": {
+    "brand": "Guestit",
+    "documentTitle": "Guestit Book",
+    "productName": "Guestit Book",
+    "skipToContent": "Zum Inhalt springen"
+  },
+  "language": {
+    "label": "Sprache",
+    "nl": "Nederlands",
+    "en": "English",
+    "de": "Deutsch",
+    "fr": "Français",
+    "saveFailed": "Ihre Sprachwahl wurde nicht gespeichert. Sie gilt nur in diesem Browser, bis Sie es erneut versuchen."
+  },
+  "common": {
+    "loading": "Wird geladen…",
+    "retry": "Erneut versuchen",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "save": "Speichern",
+    "back": "Zurück",
+    "continue": "Weiter",
+    "show": "Anzeigen",
+    "hide": "Ausblenden",
+    "required": "Bitte füllen Sie dieses Feld aus.",
+    "saved": "Gespeichert"
+  },
+  "errors": {
+    "title": "Etwas ist schiefgelaufen",
+    "INVALID_CREDENTIALS": "E-Mail-Adresse und Passwort stimmen nicht überein. Zu oft versucht? Dann ist Ihr Konto vorübergehend gesperrt; wir haben Ihnen dazu eine E-Mail gesendet.",
+    "RATE_LIMITED": "Zu viele Versuche. Warten Sie einen Moment und versuchen Sie es erneut.",
+    "PASSWORD_POLICY": "Dieses Passwort erfüllt die Anforderungen nicht.",
+    "TOKEN_INVALID": "Dieser Link funktioniert nicht mehr. Er wurde bereits verwendet, ist abgelaufen oder wurde zurückgezogen.",
+    "PIN_INVALID": "Diese PIN ist nicht korrekt.",
+    "PIN_SWITCH_DISABLED": "Der Wechsel per PIN ist auf diesem Gerät nach zu vielen Fehlversuchen deaktiviert. Melden Sie sich einmal mit einem E-Mail-Code an.",
+    "DEVICE_NOT_TRUSTED": "Dieses Gerät ist (nicht mehr) für den Wechsel per PIN vertrauenswürdig.",
+    "PASSWORD_SESSION_REQUIRED": "Melden Sie sich hierfür mit einem E-Mail-Code statt mit Ihrer PIN an.",
+    "STEP_UP_REQUIRED": "Bestätigen Sie zuerst Ihre Identität.",
+    "CSRF_INVALID": "Ihre Sitzung ist nicht mehr gültig. Laden Sie die Seite neu.",
+    "FORBIDDEN": "Sie haben keine Berechtigung für diese Aktion.",
+    "NOT_FOUND": "Nicht gefunden.",
+    "VALIDATION_FAILED": "Prüfen Sie die markierten Felder.",
+    "CONFLICT": "Jemand anderes hat dies inzwischen geändert. Wir haben die Daten aktualisiert; prüfen Sie sie und versuchen Sie es erneut.",
+    "SERVER_ERROR": "Der Server konnte dies gerade nicht verarbeiten. Versuchen Sie es in Kürze erneut.",
+    "UNKNOWN": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
+    "NETWORK": "Keine Verbindung zum Server. Prüfen Sie Ihre Internetverbindung.",
+    "TRIAL_READ_ONLY": "Ihr Testzeitraum ist abgelaufen: Sie können alles ansehen und Ihre Daten herunterladen, aber keine Änderungen vornehmen. Kontaktieren Sie Guestit, um Kunde zu werden."
+  },
+  "passwordPolicy": {
+    "too_short": "Mindestens 12 Zeichen.",
+    "too_long": "Höchstens 128 Zeichen.",
+    "common": "Dieses Passwort wird zu häufig verwendet; wählen Sie ein anderes.",
+    "contains_email": "Verwenden Sie Ihre E-Mail-Adresse nicht in Ihrem Passwort.",
+    "hint": "Mindestens 12 Zeichen. Ein Satz aus einigen Wörtern eignet sich gut."
+  },
+  "auth": {
+    "code": {
+      "stepUpTitle": "Mit einem E-Mail-Code bestätigen",
+      "welcomeTitle": "Willkommen bei Guestit Book",
+      "welcomeIntro": "Melden Sie sich bei Ihren Reservierungen an oder registrieren Sie Ihr Restaurant.",
+      "emailTitle": "Anmelden",
+      "emailIntro": "Wir senden Ihnen einen Einmalcode per E-Mail. Sie benötigen kein Passwort.",
+      "passwordTitle": "Mit Passwort anmelden",
+      "passwordIntro": "Melden Sie sich mit Ihrer E-Mail-Adresse und Ihrem Passwort an.",
+      "usePassword": "Mit Passwort anmelden",
+      "useCode": "Mit Code anmelden",
+      "codeTitle": "Prüfen Sie Ihre E-Mails",
+      "codeIntro": "Wenn {email} ein aktives Konto hat, erhalten Sie einen Code.",
+      "signIn": "Anmelden",
+      "signInHint": "Sie haben bereits ein Konto? Erhalten Sie einen Code per E-Mail.",
+      "signUpHint": "Neu hier? Testen Sie Guestit Book 30 Tage kostenlos.",
+      "label": "6-stelliger Code",
+      "remember": "7 Tage angemeldet bleiben",
+      "rememberHint": "Nur auf Ihrem eigenen Computer. Ohne diese Option dauert Ihre Sitzung höchstens 12 Stunden.",
+      "send": "Weiter mit E-Mail",
+      "verify": "Mit Code anmelden",
+      "working": "Bitte warten…",
+      "deliveryHint": "Der Code ist 10 Minuten gültig. Keine E-Mail? Prüfen Sie auch Ihren Spam-Ordner.",
+      "invalid": "Dieser Code ist falsch, abgelaufen oder wurde bereits verwendet. Versuchen Sie es erneut oder fordern Sie einen neuen Code an.",
+      "expired": "Der Code ist abgelaufen. Fordern Sie einen neuen Code an.",
+      "changeEmail": "E-Mail ändern",
+      "back": "Zurück",
+      "resend": "Neuer Code",
+      "resendIn": "Neuer Code in {seconds} s",
+      "safety": "Geben Sie Ihren Code niemals weiter. Guestit wird Sie nie bitten, ihn preiszugeben.",
+      "stepUpIntro": "Bestätigen Sie diese Aktion mit einem Code, der an Ihre eigene E-Mail-Adresse gesendet wird."
+    },
+    "sessionEnded": "Ihre Sitzung ist abgelaufen oder wurde beendet. Melden Sie sich erneut an.",
+    "signedOut": "Sie sind abgemeldet.",
+    "signIn": {
+      "title": "Anmelden",
+      "subtitle": "Melden Sie sich an, um mit den Reservierungen zu arbeiten.",
+      "email": "E-Mail-Adresse",
+      "password": "Passwort",
+      "submit": "Anmelden",
+      "submitting": "Anmeldung läuft…",
+      "forgot": "Passwort vergessen?",
+      "pinSwitch": "Mit PIN wechseln",
+      "signUp": "Neu hier? Registrieren Sie Ihr Restaurant"
+    },
+    "forgot": {
+      "title": "Passwort vergessen",
+      "intro": "Geben Sie Ihre E-Mail-Adresse ein. Wenn sie zu einem Konto gehört, senden wir Ihnen einen Link, um ein neues Passwort festzulegen.",
+      "email": "E-Mail-Adresse",
+      "submit": "Link senden",
+      "sent": "Wenn diese Adresse zu einem Konto gehört, ist eine E-Mail unterwegs. Der Link ist 30 Minuten gültig.",
+      "backToSignIn": "Zurück zur Anmeldung"
+    },
+    "reset": {
+      "title": "Neues Passwort",
+      "intro": "Wählen Sie ein neues Passwort. Danach werden Sie überall abgemeldet und melden sich erneut an.",
+      "newPassword": "Neues Passwort",
+      "submit": "Passwort speichern",
+      "done": "Ihr Passwort wurde geändert. Melden Sie sich erneut an.",
+      "missingToken": "Dieser Link ist unvollständig. Öffnen Sie den Link in der E-Mail erneut oder fordern Sie einen neuen an.",
+      "requestNew": "Neuen Link anfordern"
+    },
+    "invitation": {
+      "title": "Einladung annehmen",
+      "intro": "Sie wurden zu Guestit Book eingeladen.",
+      "newAccount": "Neu bei Guestit? Wählen Sie ein Passwort.",
+      "existingAccount": "Sie haben bereits ein Konto? Geben Sie Ihr aktuelles Passwort ein.",
+      "name": "Ihr Name (optional)",
+      "password": "Passwort",
+      "submit": "Annehmen und anmelden",
+      "missingToken": "Dieser Einladungslink ist unvollständig. Öffnen Sie den Link in der E-Mail erneut."
+    },
+    "pin": {
+      "title": "Wer arbeitet gerade?",
+      "intro": "Wählen Sie Ihren Namen und geben Sie Ihre PIN ein.",
+      "nobody": "An diesem Standort kann noch niemand per PIN wechseln.",
+      "pinLabel": "PIN von {name}",
+      "submit": "Wechseln",
+      "otherPerson": "Jemand anderes",
+      "notTrusted": "Dieses Gerät ist für den Wechsel per PIN nicht vertrauenswürdig. Melden Sie sich mit einem E-Mail-Code an.",
+      "usePassword": "Mit E-Mail anmelden"
+    },
+    "stepUp": {
+      "title": "Mit Ihrem Passwort bestätigen",
+      "intro": "Für diese Aktion ist Ihr Passwort noch einmal erforderlich. Danach können Sie 10 Minuten lang ohne erneute Bestätigung weiterarbeiten.",
+      "password": "Passwort",
+      "submit": "Bestätigen"
+    },
+    "panel": {
+      "title": "Ein guter Tisch für jeden Gast",
+      "body": "Reservierungen, Tische und Gäste all Ihrer Restaurants an einem Ort.",
+      "foot": "Guestit · gehostet in der EU"
+    },
+    "demoInbox": {
+      "badge": "Demo",
+      "title": "Demo-Posteingang",
+      "codeFor": "Code, der an {email} gesendet wurde:",
+      "waiting": "Warten auf die E-Mail…",
+      "use": "Code einfügen",
+      "linkFor": "Registrierungslink, der an {email} gesendet wurde:",
+      "openLink": "Registrierung bestätigen",
+      "linkNotSent": "Es wurde kein Registrierungslink gesendet. Das passiert, wenn diese Adresse bereits ein Konto hat (melden Sie sich stattdessen an) oder nach drei Registrierungen mit dieser Adresse innerhalb einer Stunde.",
+      "close": "Schließen",
+      "note": "Wird nur in der Demo-Umgebung angezeigt, nie in der Produktion.",
+      "notSent": "Es wurde kein Code gesendet. Das passiert, wenn Sie innerhalb einer Minute erneut anfragen oder wenn diese Adresse kein aktives Konto hat. Warten Sie einen Moment und fordern Sie einen neuen Code an."
+    }
+  },
+  "shell": {
+    "search": {
+      "label": "Seite finden",
+      "placeholder": "Menü durchsuchen…",
+      "results": "{count, plural, one {# Seite gefunden} other {# Seiten gefunden}}"
+    },
+    "nav": {
+      "pages": "Seitenmenü",
+      "management": "Einstellungen",
+      "reportsModule": "Berichte",
+      "label": "Hauptmenü",
+      "reservations": "Buchungen",
+      "dayPlanner": "Tagesplaner",
+      "account": "Mein Konto",
+      "collapse": "Menü einklappen",
+      "expand": "Menü ausklappen",
+      "waitlist": "Warteliste",
+      "assign": "Noch zuzuweisen",
+      "assignCount": "{count, plural, one {# Reservierung ohne Tisch heute} other {# Reservierungen ohne Tisch heute}}",
+      "floor": "Tischübersicht",
+      "hq": "Zentrale",
+      "hqOverview": "Übersicht",
+      "hqLocations": "Standorte",
+      "hqSiblings": "Andere Standorte anzeigen",
+      "reports": "Berichte",
+      "hqReports": "Berichte"
+    },
+    "location": {
+      "label": "Standort",
+      "switch": "Standort wechseln",
+      "current": "Aktueller Standort: {name}"
+    },
+    "user": {
+      "menu": "Benutzermenü",
+      "account": "Mein Konto",
+      "switchUser": "Mit PIN wechseln",
+      "signOut": "Abmelden",
+      "pinSession": "Mit PIN angemeldet"
+    },
+    "emptyPanel": {
+      "title": "Nichts ausgewählt",
+      "body": "Wählen Sie eine Reservierung, um die Details zu sehen."
+    }
+  },
+  "locations": {
+    "title": "Wo arbeiten Sie heute?",
+    "intro": "Sie haben Zugriff auf mehrere Standorte. Wählen Sie einen aus; Sie können später wechseln.",
+    "lastUsed": "Zuletzt verwendet",
+    "none": "Sie haben noch keinen Zugriff auf einen Standort. Bitten Sie Ihren Administrator um eine Einladung.",
+    "count": "{count, plural, one {# Standort} other {# Standorte}}",
+    "toAdmin": "Zu Guestit Admin"
+  },
+  "day": {
+    "title": "Reservierungen",
+    "previous": "Vorheriger Tag",
+    "next": "Nächster Tag",
+    "today": "Heute",
+    "dateLabel": "Datum",
+    "emptyTitle": "Keine Reservierungen",
+    "reservations": "{count, plural, one {# Reservierung} other {# Reservierungen}}"
+  },
+  "account": {
+    "title": "Mein Konto",
+    "intro": "Verwalten Sie Ihre Kontodaten, Ihre Sicherheit und Ihre aktiven Sitzungen.",
+    "overview": "Kontoübersicht",
+    "identity": "Ihr Profil",
+    "saving": "Wird gespeichert…",
+    "security": {
+      "title": "Sicherheit",
+      "intro": "Ihr aktueller Zugang auf einen Blick.",
+      "method": "Angemeldet mit",
+      "location": "Aktueller Standort",
+      "verification": "Sensible Änderungen",
+      "verificationValue": "Mit Ihrem Passwort bestätigen",
+      "tip": "Sie erkennen eine Sitzung nicht? Beenden Sie sie und wenden Sie sich an Ihren Administrator."
+    },
+    "help": {
+      "title": "Hilfe zum Konto",
+      "email": {
+        "title": "Sicher per E-Mail anmelden",
+        "body": "Verwenden Sie den Einmalcode in dem Browser, in dem Sie ihn angefordert haben. Geben Sie ihn niemals weiter. Wählen Sie „7 Tage angemeldet bleiben“ nur auf Ihrem eigenen Computer."
+      },
+      "password": {
+        "title": "Ein sicheres Passwort wählen",
+        "body": "Verwenden Sie eine eindeutige Wortfolge mit mindestens 12 Zeichen. Wenn Sie Ihr Passwort ändern, werden Ihre anderen Sitzungen beendet. Möglicherweise werden Sie zur Bestätigung nach Ihrem aktuellen Passwort gefragt."
+      },
+      "pin": {
+        "title": "Wie funktioniert meine PIN?",
+        "body": "Ihr persönlicher Code hat 6 Ziffern. Legen Sie ihn fest, nachdem Sie sich per E-Mail angemeldet haben. Der Wechsel per PIN funktioniert nur auf einem Gerät, das für den Standort vertrauenswürdig ist."
+      },
+      "sessions": {
+        "title": "Eine unbekannte Sitzung",
+        "body": "Eine Sitzung ist ein Ort, an dem Sie angemeldet sind. Geräte- und Browsernamen werden aus Informationen abgeleitet, die der Browser meldet; das genaue Modell ist unbekannt. Beenden Sie unbekannte Sitzungen. Wenden Sie sich bei Unsicherheit an Ihren Administrator."
+      }
+    },
+    "sessionDevice": {
+      "ipad": "iPad",
+      "iphone": "iPhone / iPod",
+      "android": "Android-Gerät",
+      "windows": "Windows-Computer",
+      "mac": "Mac",
+      "linux": "Linux-Computer",
+      "unknown": "Unbekanntes Gerät"
+    },
+    "sessionBrowser": {
+      "edge": "Microsoft Edge",
+      "opera": "Opera",
+      "firefox": "Firefox",
+      "chrome": "Chrome",
+      "safari": "Safari",
+      "unknown": "Unbekannter Browser"
+    },
+    "profile": "Angaben",
+    "languageIntro": "Die Sprache der App und der E-Mails an Sie.",
+    "pin": {
+      "title": "PIN",
+      "intro": "Mit Ihrer persönlichen 6-stelligen PIN wechseln Sie auf einem vertrauenswürdigen Gerät schnell den Benutzer.",
+      "label": "Neue PIN",
+      "submit": "PIN speichern",
+      "saved": "Ihre PIN wurde gespeichert.",
+      "invalid": "Eine PIN besteht aus genau 6 Ziffern."
+    },
+    "password": {
+      "title": "Passwort ändern",
+      "label": "Neues Passwort",
+      "confirm": "Neues Passwort wiederholen",
+      "mismatch": "Die Passwörter stimmen nicht überein.",
+      "submit": "Passwort ändern",
+      "saved": "Ihr Passwort wurde geändert. Ihre anderen Sitzungen wurden beendet."
+    },
+    "sessions": {
+      "email": "E-Mail-Code",
+      "title": "Aktive Sitzungen",
+      "intro": "Hier sind Sie angemeldet. Beenden Sie eine Sitzung, die Sie nicht erkennen.",
+      "details": "Technische Sitzungsdetails",
+      "revokeNamed": "Sitzung auf {name} beenden",
+      "current": "Diese Sitzung",
+      "password": "Passwort",
+      "pin": "PIN",
+      "lastSeen": "Zuletzt aktiv {when}",
+      "revoke": "Sitzung beenden",
+      "revokeOthers": "Alle anderen Sitzungen beenden",
+      "none": "Keine anderen Sitzungen."
+    },
+    "device": {
+      "title": "Dieses Gerät",
+      "intro": "Vertrauen Sie einem gemeinsam genutzten Gerät (zum Beispiel dem iPad am Eingang), damit Kollegen darauf mit ihrer PIN wechseln können.",
+      "label": "Gerätename",
+      "submit": "Diesem Gerät vertrauen",
+      "trusted": "Dieses Gerät ist für {location} vertrauenswürdig.",
+      "isTrusted": "Dieses Gerät ist für den Wechsel per PIN vertrauenswürdig."
+    }
+  },
+  "placeholder": {
+    "orgTitle": "Zentrale",
+    "orgBody": "Die Übersicht über Ihre Standorte folgt in einer späteren Version."
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "body": "Diese Seite existiert nicht oder Sie haben keinen Zugriff darauf.",
+    "home": "Zur Startseite"
+  },
+  "res": {
+    "new": "Reservierung",
+    "noName": "Kein Name",
+    "noTable": "kein Tisch",
+    "toPlace": "noch zu platzieren",
+    "nextDayTitle": "nächster Kalendertag",
+    "until": "bis {time}",
+    "guests": "{count, plural, one {# Gast} other {# Gäste}}",
+    "withoutTable": "{count, plural, one {# ohne Tisch} other {# ohne Tisch}}",
+    "booking": {
+      "confirmed": "Bestätigt",
+      "request": "Angefragt",
+      "cancelled": "Storniert",
+      "no_show": "No-Show"
+    },
+    "visit": {
+      "expected": "Erwartet",
+      "arrived": "Angekommen",
+      "seated": "Am Tisch",
+      "done": "Gegangen"
+    },
+    "visitAction": {
+      "arrived": "Angekommen",
+      "seated": "Am Tisch",
+      "done": "Tisch frei",
+      "back": "Schritt zurück"
+    },
+    "source": {
+      "widget": "Website",
+      "google": "Google",
+      "thefork": "TheFork",
+      "phone": "Telefon",
+      "walkin": "Walk-in",
+      "manual": "Manuell",
+      "import": "Import"
+    },
+    "action": {
+      "cancel": "Stornieren",
+      "noShow": "No-Show",
+      "restore": "Wieder auf bestätigt setzen",
+      "confirm": "Anfrage bestätigen"
+    },
+    "done": {
+      "cancelled": "Reservierung storniert.",
+      "noShow": "Als No-Show markiert.",
+      "restored": "Reservierung wiederhergestellt.",
+      "confirmed": "Anfrage bestätigt."
+    },
+    "mode": {
+      "label": "Ansicht",
+      "day": "Tag",
+      "service": "Service"
+    },
+    "view": {
+      "label": "Liste oder Zeitraster",
+      "list": "Liste",
+      "matrix": "Zeitraster",
+      "matrixDayOnly": "Das Zeitraster zeigt einen Tag; wählen Sie Tag"
+    },
+    "zone": {
+      "label": "Bereich",
+      "all": "Alle"
+    },
+    "search": {
+      "label": "Gast oder Tisch suchen",
+      "placeholder": "Gast oder Tisch suchen"
+    },
+    "filter": {
+      "label": "Filter",
+      "status": "Status",
+      "visit": "Besuch",
+      "unassigned": "Ohne Tisch",
+      "clear": "Filter zurücksetzen",
+      "invoice": "Mit Rechnungsdaten"
+    },
+    "service": {
+      "label": "Service wählen",
+      "none": "An diesem Tag gibt es keinen Service.",
+      "outside": "{count, plural, one {Außerhalb der Services · #} other {Außerhalb der Services · #}}",
+      "outsideTitle": "Diese Reservierungen liegen außerhalb aller Services, zum Beispiel nachdem die Öffnungszeiten geändert wurden",
+      "crosses": "Läuft bis {time} am nächsten Tag; Zeiten nach Mitternacht sind mit +1 markiert.",
+      "toAssign": "{count, plural, one {Zuzuweisen · #} other {Zuzuweisen · #}}"
+    },
+    "empty": {
+      "none": "Für {date} gibt es noch keine Reservierungen.",
+      "closed": "Am {date} gibt es keine Services.",
+      "filteredTitle": "Keine Reservierungen gefunden",
+      "filteredBody": "Ändern Sie Ihren Filter oder Ihre Suche."
+    },
+    "panel": {
+      "goneTitle": "Reservierung nicht gefunden",
+      "goneBody": "Diese Reservierung ist (nicht mehr) an diesem Tag."
+    },
+    "list": {
+      "label": "Reservierungen",
+      "time": "Uhrzeit",
+      "guest": "Gast",
+      "party": "Personen",
+      "table": "Tisch",
+      "source": "Quelle",
+      "status": "Status",
+      "quick": "Schnell"
+    },
+    "matrix": {
+      "label": "Zeitraster",
+      "table": "Tisch",
+      "seats": "P.",
+      "zoneInfo": "{tables} Tische · {seats} Plätze",
+      "lane": "Tisch {table}, {seats} Plätze",
+      "unassigned": "Ohne Tisch",
+      "hint": "Ziehen Sie einen Block, um ihn zu verschieben · ziehen Sie den Rand, um die Dauer zu ändern."
+    },
+    "editor": {
+      "new": "Neue Reservierung",
+      "close": "Schließen",
+      "more": "Weitere Aktionen",
+      "tabs": "Abschnitte",
+      "tab": {
+        "general": "Allgemein",
+        "history": "Verlauf",
+        "messages": "Nachrichten",
+        "why": "Warum dieser Tisch"
+      },
+      "saving": "Wird gespeichert…",
+      "readOnly": "Nur ansehen",
+      "unsaved": "Noch nicht gespeichert",
+      "allSaved": "Alle Änderungen gespeichert",
+      "required": "Pflichtfeld",
+      "create": "Als Reservierung speichern",
+      "save": "Änderungen speichern",
+      "discard": "Änderungen verwerfen",
+      "created": "Reservierung gespeichert.",
+      "saved": "Änderungen gespeichert.",
+      "nameRequired": "Geben Sie den Namen des Gastes ein.",
+      "updated": "Zuletzt geändert {at}",
+      "draftHint": "Entwurf – zählt erst nach dem Speichern",
+      "noShowFee": "No-Show-Gebühr {amount} (nicht belastet)",
+      "readOnlyHint": "Sie können diese Reservierung ansehen; Änderungen gehören nicht zu Ihrer Rolle.",
+      "section": {
+        "booking": "1. Reservierung",
+        "bookingSub": "Wann, mit wie vielen und wo der Gast sitzt.",
+        "guest": "2. Gast",
+        "guestSub": "Guestit sendet die Bestätigung und die Erinnerung hierhin.",
+        "details": "3. Details",
+        "detailsSub": "Anlass, Merkmale und eine Notiz für das Team."
+      }
+    },
+    "field": {
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "noTimes": "Keine Uhrzeiten: Es gibt keinen Service",
+      "party": "Personen",
+      "partyLess": "Eine Person weniger",
+      "partyMore": "Eine Person mehr",
+      "seat": "Tisch",
+      "noTableYet": "Noch nicht zugewiesen",
+      "zoneOnly": "Bereich {zone} – noch kein Tisch",
+      "tables": "Tische",
+      "seatSize": "{count, plural, one {# Platz} other {# Plätze}}",
+      "seatHint": "Der Server prüft, ob der Tisch zu dieser Zeit frei ist.",
+      "duration": "Aufenthaltsdauer",
+      "durationDefault": "Standard für diese Personenzahl",
+      "minutes": "{count, plural, one {# Minute} other {# Minuten}}",
+      "bookingStatus": "Buchungsstatus",
+      "source": "Quelle",
+      "name": "Name",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "language": "Sprache des Gastes",
+      "occasion": "Anlass",
+      "tags": "Merkmale",
+      "tagsHint": "Durch Kommas getrennt, zum Beispiel: Allergie, Fenstertisch",
+      "note": "Notiz für das Team",
+      "offer": "Angebot"
+    },
+    "occurrence": {
+      "legend": "Welche Uhrzeit meinen Sie?",
+      "first": "{time} beim ersten Mal (Sommerzeit, {offset})",
+      "second": "{time} beim zweiten Mal (Winterzeit, {offset})",
+      "chosen": {
+        "first": "Das erste Mal (Sommerzeit)",
+        "second": "Das zweite Mal (Winterzeit)"
+      }
+    },
+    "override": {
+      "reason": "Grund für die Buchung trotzdem",
+      "submit": "Trotzdem buchen"
+    },
+    "problem": {
+      "ambiguous": "Diese Uhrzeit kommt in dieser Nacht zweimal vor: Die Uhren werden eine Stunde zurückgestellt. Wählen Sie, welche Sie meinen.",
+      "codes": {
+        "outside-service": "Diese Uhrzeit liegt außerhalb der Services dieses Tages.",
+        "arrival-cap": "Zu dieser Uhrzeit kommen bereits zu viele Gäste an.",
+        "service-cap": "Dieser Service ist ausgebucht.",
+        "zone-cap": "Dieser Bereich ist zu dieser Uhrzeit voll.",
+        "overlap": "Dieser Tisch ist zu dieser Uhrzeit bereits belegt.",
+        "occupied": "Dieser Tisch ist zu dieser Uhrzeit bereits belegt.",
+        "too-small": "Dieser Tisch ist für diese Personenzahl zu klein.",
+        "no-fitting-seat": "Kein Tisch passt für diese Personenzahl.",
+        "no-table": "Zu dieser Uhrzeit ist kein passender Tisch frei.",
+        "no-zone": "Zu dieser Uhrzeit hat kein Bereich Platz.",
+        "blocked": "Dieser Tisch ist zu dieser Zeit gesperrt.",
+        "attribute-missing": "Dieser Tisch hat nicht die gewünschten Merkmale.",
+        "table-offline": "Dieser Tisch ist online nicht buchbar.",
+        "zone-offline": "Dieser Bereich ist online nicht buchbar.",
+        "maxpax": "Diese Gruppe ist größer als das Maximum.",
+        "group-request-without-table": "Eine Gruppe ohne Tisch ist nur als Anfrage möglich.",
+        "nonexistent-local-time": "Diese Uhrzeit gibt es an diesem Datum nicht: Die Uhr wird dann eine Stunde vorgestellt. Wählen Sie eine andere Uhrzeit.",
+        "invalid_phone": "Diese Telefonnummer ist ungültig.",
+        "required": "Füllen Sie die Pflichtfelder aus.",
+        "length": "Eines der Felder ist zu lang oder leer.",
+        "format": "Eines der Felder hat ein ungültiges Format.",
+        "needs-confirmed-table": "Dafür ist eine bestätigte Reservierung an einem Tisch nötig.",
+        "visit-in-progress": "Das ist nicht mehr möglich: Der Gast ist bereits angekommen.",
+        "lead": "Diese Uhrzeit ist zu kurzfristig.",
+        "off": "Die Warteliste ist für diesen Standort ausgeschaltet.",
+        "no-offer": "Für diesen Gast gibt es kein offenes Angebot.",
+        "seat_or_zone": "Wählen Sie einen Tisch oder einen Bereich.",
+        "unknown_guest": "Dieses Gastprofil existiert nicht (mehr).",
+        "walkins/off": "Walk-ins sind für diesen Standort ausgeschaltet.",
+        "experienceDecision/required": "Wählen Sie bei der Booking Experience, ob die Belohnung bleibt oder entfällt."
+      },
+      "errors": {
+        "STALE_VERSION": "Jemand anderes hat diese Reservierung inzwischen geändert. Die Daten wurden aktualisiert; prüfen Sie sie und versuchen Sie es erneut.",
+        "INVALID_TRANSITION": "Diese Statusänderung ist vom aktuellen Status aus nicht möglich.",
+        "CAPACITY_CHANGED": "Der Platz ist inzwischen nicht mehr frei. Wählen Sie eine andere Uhrzeit oder einen anderen Tisch.",
+        "VALIDATION_FAILED": "Prüfen Sie die Angaben.",
+        "FORBIDDEN": "Sie haben keine Berechtigung für diese Aktion.",
+        "NOT_FOUND": "Diese Reservierung existiert nicht (mehr).",
+        "ASSIGNMENT_LOCKED": "Dieser Tisch ist fixiert. Heben Sie die Fixierung zuerst auf, um Tisch, Uhrzeit, Dauer oder Personenzahl zu ändern.",
+        "EXPERIENCE_ALREADY_ISSUED": "Die gesamte Belohnung wurde bereits ausgegeben.",
+        "EXPERIENCE_DROPPED": "Die Belohnung dieser Reservierung ist entfallen.",
+        "EXPERIENCE_REDEEMED": "Ein Teil der Belohnung wurde bereits ausgegeben; korrigieren Sie das zuerst.",
+        "REDEMPTION_IN_POS": "Diese Ausgabe wurde in der Kasse erfasst; korrigieren Sie sie dort.",
+        "RESERVATION_NOT_LIVE": "Das ist bei einer stornierten Reservierung oder einem No-Show nicht möglich."
+      }
+    },
+    "history": {
+      "title": "Was mit dieser Reservierung geschehen ist",
+      "sub": "Jede Änderung wird festgehalten, mit wem und wann.",
+      "empty": "Noch keine Änderungen festgehalten.",
+      "failed": "Der Verlauf konnte nicht geladen werden.",
+      "you": "Sie",
+      "actor": {
+        "staff": "ein Mitarbeiter",
+        "guest": "der Gast",
+        "system": "das System",
+        "import": "ein Import"
+      },
+      "action": {
+        "reservation_create": "Erstellt",
+        "reservation_update": "Geändert",
+        "reservation_cancel": "Storniert",
+        "reservation_no_show": "No-Show",
+        "reservation_restore": "Wiederhergestellt",
+        "reservation_confirm": "Anfrage bestätigt",
+        "reservation_visit": "Besuch aktualisiert",
+        "capacity_override": "Trotz Limit gebucht",
+        "reservation_lock": "Tisch fixiert",
+        "reservation_unlock": "Tischfixierung aufgehoben",
+        "reservation_type_changed": "Typ geändert"
+      },
+      "field": {
+        "startAt": "Uhrzeit",
+        "businessDate": "Datum",
+        "durationMinutes": "Aufenthaltsdauer",
+        "partySize": "Personen",
+        "zoneId": "Bereich",
+        "seatId": "Tisch",
+        "bookingStatus": "Buchungsstatus",
+        "visitStatus": "Besuch",
+        "source": "Quelle",
+        "sourceDetail": "Herkunft",
+        "guestId": "Gastprofil",
+        "hasContact": "Kontaktdaten",
+        "language": "Sprache",
+        "hasOccasion": "Anlass",
+        "hasNote": "Notiz",
+        "tags": "Merkmale",
+        "deposit": "Anzahlung",
+        "noShowFee": "No-Show-Gebühr",
+        "leftAt": "gegangen",
+        "channel": "Kanal"
+      },
+      "viaHq": "über die Zentrale"
+    },
+    "offer": {
+      "none": "Kein Angebot",
+      "booked": "Angebot",
+      "hint": "Der Server prüft Tag, Uhrzeit und Personenzahl des Angebots."
+    },
+    "phase": {
+      "label": "Reservierungsphase",
+      "none": "Keine Phase",
+      "done": "Phase aktualisiert"
+    },
+    "type": {
+      "label": "Typ",
+      "none": "Kein Typ",
+      "off": "(aus)",
+      "hint": "Wofür der Gast kommt. Nur Ihr Team sieht die Farbe.",
+      "noneYet": "Noch keine Reservierungstypen. Fügen Sie sie unter Einstellungen → Reservierungstypen hinzu.",
+      "only": "Nur {name} anzeigen",
+      "onlyNone": "Nur Reservierungen ohne Typ anzeigen",
+      "perType": "Reservierungen nach Typ",
+      "all": "Alle Typen",
+      "removed": "Gelöschter Typ"
+    },
+    "origin": {
+      "googleLink": "Google · Reservierungslink",
+      "googleUnknown": "Google · Kanal unbekannt",
+      "walkinPos": "Walk-in · Kasse"
+    }
+  },
+  "wait": {
+    "title": "Warteliste",
+    "sub": "Gäste, die auf einen Tisch warten.",
+    "add": "Gast hinzufügen",
+    "new": "Neuer Gast auf der Warteliste",
+    "guide": "Bieten Sie einen Tisch an, sobald einer frei wird: Der Server wählt den am besten passenden freien Tisch. Hat der Gast eine E-Mail-Adresse, erhält er eine E-Mail mit der Reaktionszeit; rufen Sie ihn sonst selbst an. Sagt der Gast zu, sitzt er sofort am Tisch.",
+    "emptyTitle": "Die Warteliste ist leer",
+    "emptyBody": "Gute Nachricht – alle haben einen Tisch.",
+    "col": {
+      "guest": "Gast",
+      "party": "Gäste",
+      "wanted": "Wunschzeit",
+      "since": "Wartet seit",
+      "phone": "Telefon"
+    },
+    "priority": {
+      "normal": "Normal",
+      "high": "Vorrang"
+    },
+    "offered": "Angeboten",
+    "waiting": "Wartend",
+    "offerExpired": "Angebot abgelaufen",
+    "meta": "Platz {position} · {party} · wartet seit {since}",
+    "section": {
+      "guest": "1. Der Gast",
+      "guestSub": "Ohne Telefonnummer können wir keinen Platz anbieten.",
+      "priority": "2. Priorität",
+      "prioritySub": "Vorrang setzt diesen Gast an die Spitze der Liste.",
+      "place": "3. Platz anbieten",
+      "placeSub": "Bieten Sie den am besten passenden freien Tisch an und rufen Sie den Gast an, oder buchen Sie direkt eine Reservierung zur Wunschzeit."
+    },
+    "field": {
+      "wanted": "Wunschzeit",
+      "wantedHint": "Leer: jetzt plus die angegebene Wartezeit.",
+      "emailHint": "Für die E-Mail, wenn ein Tisch frei wird."
+    },
+    "action": {
+      "offer": "Tisch anbieten",
+      "convert": "Direkt buchen",
+      "remove": "Aus der Liste entfernen"
+    },
+    "offer": {
+      "title": "Angebot",
+      "summary": "Tisch {table} angeboten; der Gast kann bis {until} antworten.",
+      "call": "Rufen Sie den Gast an:"
+    },
+    "answer": {
+      "accepted": "Gast kommt",
+      "declined": "Gast lehnt ab",
+      "expired": "Keine Antwort"
+    },
+    "saveFirst": "Speichern Sie zuerst Ihre Änderungen.",
+    "done": {
+      "added": "Gast auf die Warteliste gesetzt.",
+      "saved": "Änderungen gespeichert.",
+      "removed": "Gast von der Warteliste entfernt.",
+      "offered": "Tisch {table} angeboten. Rufen Sie den Gast an."
+    },
+    "outcome": {
+      "seated": "Der Gast sitzt an Tisch {table}.",
+      "moved": "Der angebotene Tisch war besetzt; der Gast sitzt an Tisch {table}.",
+      "lapsed": "Derzeit ist nichts frei; das Angebot verfällt und der Gast bleibt auf der Liste.",
+      "declined": "Angebot zurückgezogen; der Gast bleibt auf der Liste.",
+      "expired": "Angebot abgelaufen; der Gast bleibt auf der Liste.",
+      "booked": "Reservierung um {time} erstellt."
+    }
+  },
+  "assignment": {
+    "provisional": "Vorläufig",
+    "provisionalHint": "Diesen Tisch hat Guestit bei der Online-Buchung gewählt. Er wird endgültig, sobald Sie ihn wählen, fixieren oder der Gast da ist.",
+    "locked": "Fixiert",
+    "lockedHint": "Dieser Tisch ist fixiert. Heben Sie die Fixierung auf, um Tisch, Uhrzeit, Dauer oder Personenzahl zu ändern.",
+    "lock": "Tisch fixieren",
+    "unlock": "Fixierung aufheben",
+    "lockedDone": "Tisch fixiert.",
+    "unlocked": "Tischfixierung aufgehoben."
+  },
+  "assign": {
+    "title": "Noch zuzuweisen",
+    "sub": "Reservierungen ohne Tisch. Sie halten einen Platz in ihrem Bereich, bis Sie ihnen einen Tisch geben.",
+    "periodLabel": "Zeitraum",
+    "period": {
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "week": "Nächste 7 Tage"
+    },
+    "thisService": "Dieser Service: {service} {date}",
+    "zoneLabel": "Bereich",
+    "allZones": "Alle Bereiche",
+    "sortLabel": "Sortieren nach",
+    "sortBy": "Sortierung:",
+    "sort": {
+      "arrival": "Ankunft",
+      "zone": "Bereich",
+      "party": "Personenzahl"
+    },
+    "capped": "Die ersten {shown} von {total} Reservierungen werden angezeigt. Grenzen Sie nach Zeitraum, Bereich oder Sortierung ein.",
+    "col": {
+      "arrival": "Ankunft",
+      "guest": "Gast",
+      "party": "Pers.",
+      "zone": "Bereich",
+      "suggestion": "Vorschlag"
+    },
+    "emptyTitle": "Alle haben einen Tisch",
+    "emptyBody": "In diesem Zeitraum nichts zuzuweisen.",
+    "emptyBodyZone": "In diesem Zeitraum und Bereich nichts zuzuweisen.",
+    "quick": "Bester Tisch",
+    "quickLabel": "{name} an den am besten passenden freien Tisch setzen",
+    "done": "{name} sitzt an {table}.",
+    "undo": "Rückgängig",
+    "undone": "Zuweisung rückgängig gemacht.",
+    "nothingFree": "Zu dieser Zeit ist nichts frei.",
+    "zoneMoved": "Ohne Tisch in {zone}.",
+    "today": "Heute",
+    "tomorrow": "Morgen",
+    "panel": {
+      "without": "Ohne Tisch · {zone}",
+      "seatTitle": "1. Tisch oder Kombination wählen",
+      "seatSub": "Nur was zu dieser Zeit frei und groß genug ist, über alle Bereiche; das Beste steht oben.",
+      "nothing": "Zu dieser Zeit ist nichts frei.",
+      "best": "Beste Übereinstimmung",
+      "excluded": "nicht automatisch",
+      "combination": "Kombination",
+      "zoneTitle": "2. Bereich",
+      "zoneSub": "Ohne Tisch zählt die Reservierung zur Kapazität dieses Bereichs.",
+      "open": "Reservierung öffnen",
+      "foot": "Änderungen durchlaufen dieselbe Prüfung wie die Zeitmatrix"
+    }
+  },
+  "floor": {
+    "title": "Tischübersicht",
+    "occupied": "{count} von {total} Tischen besetzt",
+    "zoneLabel": "Bereich",
+    "totals": "{count, plural, one {# Reservierung · {guests} Gäste} other {# Reservierungen · {guests} Gäste}}",
+    "free": "Frei",
+    "atTable": "Gäste am Tisch",
+    "hint": "Klicken Sie auf einen freien Tisch für eine Reservierung, auf einen besetzten, um ihn zu öffnen.",
+    "emptyTitle": "Keine Tische in diesem Bereich",
+    "emptyBody": "Fügen Sie Tische in den Einstellungen hinzu.",
+    "tablesLabel": "Tische von {zone}",
+    "next": "{count, plural, one {Nächste {time} · {name} · # Gast} other {Nächste {time} · {name} · # Gäste}}",
+    "tileSeated": "{count, plural, one {{table}, besetzt: {name}, # Gast} other {{table}, besetzt: {name}, # Gäste}}",
+    "tileFree": "{table}, frei",
+    "since": "Seit {time}",
+    "nextAt": "Nächste {time}",
+    "restFree": "Für den Rest des Tages frei",
+    "inMinutes": "{count, plural, one {in # Min.} other {in # Min.}}"
+  },
+  "walkin": {
+    "button": "Walk-in",
+    "name": "Walk-in",
+    "at": "Walk-in · {time}",
+    "title": "Walk-in platzieren",
+    "meta": "Name und Telefon können Sie später ergänzen.",
+    "partyTitle": "1. Wie viele Gäste",
+    "partySub": "Wählen Sie die Personenzahl; Guestit sucht den am besten passenden freien Tisch.",
+    "seatsTitle": "2. Jetzt freie Tische",
+    "off": "Walk-ins sind für diesen Standort ausgeschaltet.",
+    "stay": "{count, plural, one {Aufenthalt # Minute, bis {until}.} other {Aufenthalt # Minuten, bis {until}.}}",
+    "best": "Beste Übereinstimmung",
+    "spare": "{count, plural, one {# frei} other {# frei}}",
+    "place": "Platzieren",
+    "placeLabel": "Walk-in an {table} platzieren",
+    "nothing": "Für diese Gruppe ist jetzt kein Tisch frei. Setzen Sie den Gast auf die Warteliste.",
+    "toWaitlist": "Zur Warteliste",
+    "foot": "Zählt sofort zur Auslastung",
+    "done": "{count, plural, one {Walk-in mit # Person an {table}.} other {Walk-in mit # Personen an {table}.}}"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "back": "Zurück zu den Reservierungen",
+    "saved": "Einstellung gespeichert",
+    "stale": "Jemand anderes hat dies gerade geändert. Die neueste Version ist geladen; versuchen Sie es erneut.",
+    "inUse": {
+      "OFFER_IN_USE": "Dieses Angebot wurde bereits gebucht. Archivieren Sie es, statt es zu löschen.",
+      "PHASE_IN_USE": "Diese Phase ist einer Reservierung zugeordnet. Schalten Sie sie aus, statt sie zu löschen.",
+      "TAG_IN_USE": "Dieses Merkmal wird verwendet und kann nicht gelöscht werden. Sie können es aber umbenennen.",
+      "ZONE_IN_USE": "Dieser Bereich hat noch Tische oder Reservierungen. Archivieren Sie ihn, statt ihn zu löschen.",
+      "TABLE_IN_USE": "Dieser Tisch wird verwendet. Archivieren Sie ihn, statt ihn zu löschen.",
+      "COMBINATION_IN_USE": "Diese Kombination wird verwendet.",
+      "RESERVATION_TYPE_IN_USE": "Eine Reservierung hat diesen Typ. Schalten Sie ihn aus, statt ihn zu löschen.",
+      "EXPERIENCE_IN_USE": "Diese Experience ist Reservierungen zugeordnet. Pausieren Sie sie, statt sie zu löschen."
+    },
+    "readOnly": "Nur lesen",
+    "unsaved": "Nicht gespeicherte Änderungen",
+    "allSaved": "Alles gespeichert",
+    "discard": "Änderungen verwerfen",
+    "save": "Speichern",
+    "saving": "Speichern…",
+    "delete": "Entfernen",
+    "archive": "Archivieren",
+    "yes": "Ja",
+    "no": "Nein",
+    "nameTaken": "Dieser Name existiert bereits.",
+    "usage": "{count, plural, one {# Reservierung} other {# Reservierungen}}",
+    "noSilentChanges": "Eine Änderung gilt für neue Buchungen. Bestehende Reservierungen bleiben unverändert.",
+    "groups": {
+      "restaurant": "Restaurant",
+      "capacity": "Tische & Kapazität",
+      "guest": "Gast & Reservierung",
+      "communication": "Kommunikation",
+      "organisation": "Organisation",
+      "integrations": "Integrationen",
+      "data": "Daten"
+    },
+    "nav": {
+      "general": "Restaurantdaten",
+      "hours": "Öffnungszeiten",
+      "avail": "Buchbarkeit",
+      "zones": "Tische & Bereiche",
+      "stay": "Aufenthaltsdauer",
+      "arrival": "Ankunftssteuerung",
+      "rules": "Reservierungsregeln",
+      "gtags": "Gästemerkmale",
+      "rtags": "Reservierungsmerkmale",
+      "phases": "Reservierungsphasen",
+      "offers": "Angebote",
+      "widget": "Buchungs-Widget",
+      "hq": "Zentrale",
+      "emails": "E-Mails",
+      "messages": "Nachrichtenprotokoll",
+      "rtypes": "Reservierungstypen",
+      "bx": "Booking Experiences",
+      "google": "Google Reservations",
+      "pos": "Kasse",
+      "import": "Importieren"
+    },
+    "sub": {
+      "general": "Daten, Warteliste, Walk-ins und Geld.",
+      "avail": "Wann Gäste online buchen und stornieren können.",
+      "stay": "Wie lange ein Tisch belegt ist.",
+      "arrival": "Wie viele Gäste gleichzeitig ankommen dürfen.",
+      "rules": "Grenzen pro Service, Überbuchung und Reservierungssperren.",
+      "widget": "Was Gäste auf der Buchungsseite sehen und ausfüllen.",
+      "hq": "Werte, denen jeder Standort folgt, bis er einen eigenen Wert wählt.",
+      "emails": "Was Guestit selbst an Gäste sendet, und die Texte.",
+      "messages": "Welche Nachrichten an Gäste gegangen sind und was schiefging.",
+      "rtypes": "Wofür Gäste kommen, mit einer Farbe für das Team.",
+      "bx": "Eine Belohnung für eine ruhigere Zeit.",
+      "google": "Reservierungen über Google Suche und Maps.",
+      "pos": "Walk-ins aus Ihrer Kasse."
+    },
+    "inherit": {
+      "own": "Eigener Wert",
+      "fromHq": "Von der Zentrale",
+      "hqIs": "Zentrale: {value}",
+      "revert": "Zentrale folgen",
+      "override": "Eigenen Wert wählen"
+    },
+    "units": {
+      "min": "Min.",
+      "daysShort": "Tage",
+      "guestsShort": "Gäste",
+      "hoursShort": "Std.",
+      "minutes": "{count, plural, one {# Minute} other {# Minuten}}",
+      "days": "{count, plural, one {# Tag} other {# Tage}}",
+      "guests": "{count, plural, one {# Gast} other {# Gäste}}",
+      "hours": "{count, plural, one {# Stunde} other {# Stunden}}"
+    },
+    "days": {
+      "long": {
+        "1": "Montag",
+        "2": "Dienstag",
+        "3": "Mittwoch",
+        "4": "Donnerstag",
+        "5": "Freitag",
+        "6": "Samstag",
+        "7": "Sonntag"
+      },
+      "short": {
+        "1": "Mo",
+        "2": "Di",
+        "3": "Mi",
+        "4": "Do",
+        "5": "Fr",
+        "6": "Sa",
+        "7": "So"
+      }
+    },
+    "avail": {
+      "title": "Buchbarkeit",
+      "meta": "Ein Wert der Zentrale gilt, bis Sie einen eigenen Wert wählen.",
+      "online": "Online buchen",
+      "onlineSub": "Was Gäste auf der Buchungsseite dürfen.",
+      "cancel": "Stornieren",
+      "cancelSub": "Bis wann ein Gast selbst storniert.",
+      "leadMinutes": {
+        "title": "Mindestvorlauf",
+        "hint": "So lange im Voraus muss eine Online-Buchung eingehen."
+      },
+      "horizonDays": {
+        "title": "Buchungshorizont",
+        "hint": "So weit im Voraus können Gäste online buchen."
+      },
+      "onlineMaxParty": {
+        "title": "Größte Gruppe online",
+        "hint": "Größere Gruppen rufen an oder senden eine Anfrage."
+      },
+      "cancelHours": {
+        "title": "Stornieren bis",
+        "hint": "Stunden vor Ankunft, bis zu denen ein Gast selbst stornieren kann."
+      },
+      "groupRequests": {
+        "title": "Gruppenanfragen",
+        "hint": "Eine größere Gruppe kann online eine Anfrage senden, die Sie bestätigen."
+      }
+    },
+    "general": {
+      "details": "Restaurantdaten",
+      "detailsMeta": "So erscheint das Restaurant auf der Buchungsseite.",
+      "name": "Name",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "line": "Adresse",
+      "postalCode": "Postleitzahl",
+      "town": "Ort",
+      "timezone": "Zeitzone",
+      "defaultLanguage": "Standardsprache",
+      "defaultLanguageHint": "Die erste Sprache neuer Mitarbeitender und Ihrer Reservierungsseiten, wenn der Link oder der Browser keine andere Sprache nennt. Gäste und Mitarbeitende wählen selbst.",
+      "publicSlug": "Adresse der Buchungsseite",
+      "publicSlugHint": "Kleinbuchstaben, Ziffern und Bindestriche.",
+      "service": "Service",
+      "serviceMeta": "Warteliste, Walk-ins und Geld.",
+      "wait": "Warteliste",
+      "waitlistEnabled": "Warteliste",
+      "waitlistEnabledHint": "Gäste können auf die Warteliste, wenn Sie ausgebucht sind.",
+      "quoted": "Geschätzte Wartezeit",
+      "quotedHint": "Die Wartezeit, die Sie standardmäßig nennen.",
+      "answer": "Reaktionszeit",
+      "answerHint": "So lange hat ein Gast Zeit, einen frei gewordenen Platz anzunehmen.",
+      "walkins": "Walk-ins",
+      "walkinsHint": "Gäste ohne Reservierung können platziert werden.",
+      "money": "Geld",
+      "moneySub": "Beträge werden erfasst, nie automatisch abgebucht.",
+      "noShowFee": "No-Show-Gebühr",
+      "noShowFeeHint": "Pro Gast, erfasst bei einem No-Show.",
+      "perGuest": "Betrag pro Gast",
+      "eurPerGuest": "€ pro Gast",
+      "deposit": "Anzahlung",
+      "depositHint": "Für Gruppen ab einer bestimmten Größe.",
+      "depositFrom": "Ab Personenzahl",
+      "depositPerGuest": "Anzahlung pro Gast",
+      "neverCharged": "Guestit bucht nie selbst Geld ab.",
+      "externallyOwned": "Name, Adresse und Telefon stammen aus dem Restaurantsystem und können hier nicht geändert werden.",
+      "vat": "USt-IdNr.",
+      "coc": "Handelsregisternummer"
+    },
+    "widget": {
+      "title": "Buchungs-Widget",
+      "meta": "Der Stil der Zentrale gilt, bis Sie einen eigenen Stil wählen.",
+      "look": "Aussehen",
+      "lookSub": "Farbe, Überschriften und Ecken.",
+      "style": "Stil",
+      "accent": "Akzentfarbe",
+      "headings": "Überschriften",
+      "corners": "Ecken",
+      "styles": {
+        "classic": "Klassisch",
+        "warm": "Warm",
+        "modern": "Modern",
+        "fresh": "Frisch"
+      },
+      "headingsOptions": {
+        "serif": "Serifen",
+        "sans": "Serifenlos"
+      },
+      "fields": "Felder",
+      "fieldsSub": "Was der Gast ausfüllt.",
+      "widgetAskPhone": {
+        "title": "Telefonnummer abfragen",
+        "hint": "Pflicht für Online-Buchungen."
+      },
+      "widgetAskOccasion": {
+        "title": "Anlass abfragen",
+        "hint": "Zum Beispiel ein Geburtstag."
+      },
+      "widgetAskNote": {
+        "title": "Anmerkung erlauben",
+        "hint": "Ein freies Textfeld für den Gast."
+      },
+      "widgetAskMarketing": {
+        "title": "Newsletter anbieten",
+        "hint": "Der Gast entscheidet selbst; standardmäßig aus."
+      },
+      "widgetShowOffers": {
+        "title": "Angebote anzeigen",
+        "hint": "Gäste wählen beim Buchen ein Angebot."
+      },
+      "preview": "Vorschau",
+      "previewTitle": "Tisch reservieren",
+      "previewBook": "Reservieren",
+      "foot": "Die Buchungsseite verwendet diese Einstellungen sofort.",
+      "widgetAskReservationType": {
+        "title": "Nach dem Reservierungstyp fragen",
+        "hint": "Der Gast wählt den Anlass, bevor er eine Uhrzeit wählt. Aus: Das Widget bleibt wie bisher.",
+        "needed": "Aktivieren Sie zuerst mindestens einen Reservierungstyp."
+      }
+    },
+    "hq": {
+      "title": "Standardwerte der Zentrale",
+      "meta": "Jeder Standort übernimmt diese Werte, bis er einen eigenen Wert wählt.",
+      "foot": "Ein Standort mit eigenem Wert behält diesen.",
+      "offers": "Angebote der Zentrale",
+      "offersSub": "Gelten für jeden Standort; ein Standort kann ein Angebot für sich deaktivieren."
+    },
+    "offers": {
+      "title": "Angebote",
+      "count": "{count, plural, one {# Angebot} other {# Angebote}}",
+      "add": "Angebot",
+      "empty": "Noch keine Angebote.",
+      "name": "Name",
+      "description": "Beschreibung",
+      "when": "Wann",
+      "booked": "Gebucht",
+      "here": "Hier aktiv",
+      "state": "Aktiv",
+      "hq": "Zentrale",
+      "archived": "Archiviert",
+      "staffOnly": "Nur Empfang",
+      "enabledHere": "{name} für diesen Standort aktiv",
+      "everyDay": "Jeden Tag",
+      "allDay": "Ganztägig",
+      "partyRange": "{min}–{max} Personen",
+      "partyFrom": "ab {min} Personen",
+      "introTitle": "Angebote",
+      "intro": "Ein Angebot ist ein besonderes Angebot, etwa ein Frühbucher-Menü, das Gäste bei der Buchung wählen.",
+      "introServer": "Der Server prüft bei jeder Buchung, ob das Angebot an diesem Tag, zu dieser Uhrzeit und für diese Personenzahl gilt.",
+      "hqOffer": "Angebot der Zentrale",
+      "hqOn": "Für diesen Standort aktiv. Die Zentrale ändert den Inhalt.",
+      "hqOff": "Für diesen Standort deaktiviert.",
+      "edit": "Angebot ändern",
+      "new": "Neues Angebot",
+      "unnamed": "Neues Angebot",
+      "usage": "{upcoming} anstehend · {total} insgesamt gebucht",
+      "what": "Was",
+      "whenTitle": "Wann",
+      "whenSub": "Ohne Tage gilt das Angebot jeden Tag.",
+      "days": "Tage",
+      "window": "Zeitfenster",
+      "windowHint": "Nur für Ankünfte innerhalb dieses Zeitfensters.",
+      "from": "Von",
+      "to": "Bis",
+      "party": "Personenzahl",
+      "minParty": "Mindestens",
+      "maxParty": "Höchstens",
+      "period": "Zeitraum",
+      "periodHint": "Leer bedeutet immer.",
+      "validFrom": "Gültig ab",
+      "validTo": "Gültig bis",
+      "active": "Aktiv",
+      "online": "Online buchbar",
+      "onlineHint": "Aus: nur über den Empfang.",
+      "archive": "Archivieren",
+      "archiveHint": "Nicht mehr buchbar; bestehende Reservierungen behalten es.",
+      "bookedKeep": "Bereits gebucht: archivieren statt löschen."
+    },
+    "phases": {
+      "title": "Reservierungsphasen",
+      "count": "{active} von {total} aktiv",
+      "add": "Phase",
+      "phase": "Phase",
+      "meaning": "Bedeutung",
+      "on": "An",
+      "order": "Reihenfolge",
+      "up": "{name} nach oben",
+      "down": "{name} nach unten",
+      "activeLabel": "{name} aktiv",
+      "introTitle": "Reservierungsphasen",
+      "intro1": "Eine Phase zeigt, wo eine Reservierung im Lauf des Abends steht, etwa ‘Bestätigung angerufen’ oder ‘Dessert’.",
+      "intro2": "Phasen sind Labels: Sie ändern den Buchungs- oder Besuchsstatus nicht.",
+      "edit": "Phase ändern",
+      "new": "Neue Phase",
+      "unnamed": "Neue Phase",
+      "name": "Name",
+      "description": "Bedeutung",
+      "icon": "Symbol",
+      "stage": "Zeitpunkt",
+      "stageHint": "Vor der Ankunft oder am Tisch.",
+      "inUse": "Aktiv",
+      "inUseHint": "Aus: nicht mehr auswählbar; bestehende Reservierungen behalten sie.",
+      "stages": {
+        "before": "Vor der Ankunft",
+        "seated": "Am Tisch"
+      },
+      "icons": {
+        "check": "Häkchen",
+        "help": "Frage",
+        "phoneoff": "Nicht erreichbar",
+        "keypad": "Angerufen",
+        "halfclock": "Fast so weit",
+        "star": "Stern",
+        "hourglass": "Sanduhr",
+        "seatedic": "Platziert",
+        "bowl": "Vorspeise",
+        "cloche": "Hauptgang",
+        "icecream": "Dessert",
+        "receipt": "Rechnung",
+        "money": "Bezahlt",
+        "droplet": "Getränke"
+      }
+    },
+    "tags": {
+      "total": "{count, plural, one {# Merkmal} other {# Merkmale}}",
+      "used": "Verwendet",
+      "edit": "Merkmal ändern",
+      "new": "Neues Merkmal",
+      "unnamed": "Neues Merkmal",
+      "name": "Name",
+      "renameWarn": "{count, plural, one {Der neue Name wird an # Stelle übernommen.} other {Der neue Name wird an # Stellen übernommen.}}",
+      "renameNote": "Das Umbenennen eines Merkmals ändert es überall an diesem Standort.",
+      "on": "An",
+      "colour": "Farbe",
+      "inUse": "Aktiv"
+    },
+    "gtags": {
+      "title": "Gästemerkmale",
+      "add": "Merkmal",
+      "empty": "Noch keine Gästemerkmale.",
+      "introTitle": "Gästemerkmale",
+      "intro": "Merkmale eines Gastes, etwa ‘Stammgast’ oder ‘Allergie’. Sie gelten für diesen Standort."
+    },
+    "rtags": {
+      "title": "Reservierungsmerkmale",
+      "add": "Merkmal",
+      "empty": "Noch keine Reservierungsmerkmale.",
+      "introTitle": "Reservierungsmerkmale",
+      "intro": "Merkmale einer einzelnen Reservierung, etwa ‘Fenstertisch’ oder ‘Kinderstuhl’."
+    },
+    "hours": {
+      "title": "Öffnungszeiten",
+      "sub": "{count, plural, one {# Service pro Woche} other {# Services pro Woche}}",
+      "addException": "Ausnahme",
+      "closed": "Geschlossen",
+      "addServiceOn": "Service am {day} hinzufügen",
+      "exceptions": "Ausnahmen",
+      "noExceptions": "Keine Ausnahmen.",
+      "kinds": {
+        "close": "Geschlossen",
+        "amend": "Andere Zeiten"
+      },
+      "kind": "Art",
+      "introTitle": "Öffnungszeiten",
+      "intro": "Pro Wochentag die Services, in denen Gäste ankommen. Die Endzeit ist die letzte Ankunft.",
+      "archiveNote": "Services und Ausnahmen werden archiviert, nie gelöscht. Bestehende Reservierungen bleiben bestehen.",
+      "editService": "Service ändern",
+      "newService": "Neuer Service",
+      "defaultName": "Abendessen",
+      "name": "Name",
+      "weekday": "Wochentag",
+      "times": "Zeiten",
+      "timesHint": "Erste und letzte Ankunft.",
+      "crossesMidnight": "Geht über Mitternacht hinaus.",
+      "start": "Von",
+      "end": "Bis",
+      "active": "Aktiv",
+      "activeHint": "Aus: keine neuen Buchungen in diesem Service.",
+      "archive": "Archivieren",
+      "archiveHint": "Verschwindet aus der Woche; Reservierungen bleiben.",
+      "editException": "Ausnahme ändern",
+      "newException": "Neue Ausnahme",
+      "dates": "Daten",
+      "dateFrom": "Ab",
+      "dateTo": "Bis einschließlich",
+      "channelOnline": "Gilt für Online-Buchungen",
+      "channelCounter": "Gilt für den Empfang",
+      "reason": "Grund (intern)",
+      "shifts": "Services",
+      "shiftsSub": "Pro Service: wie immer, geschlossen oder andere Zeiten.",
+      "shiftMode": "Was gilt für {name}",
+      "modes": {
+        "inherit": "Wie immer",
+        "closed": "Geschlossen",
+        "override": "Andere Zeiten"
+      },
+      "archiveException": "Archivieren",
+      "archiveExceptionHint": "Die Ausnahme gilt nicht mehr."
+    },
+    "stay": {
+      "title": "Aufenthaltsdauer",
+      "meta": "Wie lange ein Tisch für eine Reservierung belegt ist.",
+      "default": "Standard-Aufenthalt",
+      "defaultHint": "Wenn es keine Regel für die Personenzahl gibt.",
+      "turn": "Wechselzeit",
+      "turnHint": "Zeit, um den Tisch neu einzudecken.",
+      "perParty": "Pro Personenzahl",
+      "perPartySub": "Eine eigene Aufenthaltsdauer für eine Gruppe dieser Größe.",
+      "partySize": "Personenzahl",
+      "minutes": "Aufenthalt",
+      "removeRule": "{count, plural, one {Regel für # Gast entfernen} other {Regel für # Gäste entfernen}}",
+      "addRule": "Regel hinzufügen",
+      "autoCheckout": "Automatisches Auschecken",
+      "autoCheckoutHint": "Wie lange nach der geplanten Endzeit ein Tisch automatisch frei wird.",
+      "autoCheckoutOff": "Aus"
+    },
+    "arrival": {
+      "title": "Ankunftssteuerung",
+      "meta": "Verteilen Sie die Ankünfte, damit Küche und Service sie bewältigen können.",
+      "slot": "Zeitfenster",
+      "slotHint": "Der Abstand zwischen den Ankunftszeiten.",
+      "pacing": "Maximum pro Zeitfenster",
+      "pacingHint": "So viele Gäste dürfen pro Zeitfenster ankommen.",
+      "maxPerSlot": "Gäste pro Zeitfenster",
+      "windows": "Zeiträume",
+      "windowsSub": "Ein eigenes Maximum für einen Zeitraum an einem Wochentag.",
+      "windowMax": "Maximale Gästezahl",
+      "removeWindow": "Zeitraum entfernen",
+      "addWindow": "Zeitraum hinzufügen"
+    },
+    "rules": {
+      "title": "Reservierungsregeln",
+      "meta": "Der Server wendet diese Regeln bei jeder Buchung an.",
+      "serviceCap": "Maximum pro Service",
+      "serviceCapHint": "So viele Gäste pro Service insgesamt.",
+      "serviceCapValue": "Gäste pro Service",
+      "overbooking": "Überbuchung erlauben",
+      "overbookingHint": "Mitarbeitende mit dieser Berechtigung können ein Limit mit Begründung überschreiten.",
+      "hold": "Haltezeit",
+      "holdHint": "So lange hält ein Gast, der gerade bucht, einen Tisch fest."
+    },
+    "zones": {
+      "title": "Tische & Bereiche",
+      "sub": "{zones} Bereiche · {tables} Tische · {seats} Plätze",
+      "addZone": "Bereich",
+      "table": "Tisch",
+      "addTableIn": "Tisch in {zone} hinzufügen",
+      "notOnline": "Nicht online",
+      "introTitle": "Tische & Bereiche",
+      "intro": "Bereiche gruppieren Tische, etwa ‘Terrasse’ oder ‘Wintergarten’. Pro Tisch legen Sie Plätze und Merkmale fest.",
+      "archiveNote": "Ein Bereich mit Tischen wird archiviert, nicht gelöscht. Reservierungen bleiben bestehen.",
+      "editZone": "Bereich ändern",
+      "editZoneNamed": "Bereich {zone} ändern",
+      "viewZoneNamed": "Bereich {zone} ansehen",
+      "newZone": "Neuer Bereich",
+      "unnamed": "Neu",
+      "name": "Name",
+      "online": "Online buchbar",
+      "onlineHint": "Aus: Nur der Empfang platziert hier.",
+      "editTable": "Tisch ändern",
+      "newTable": "Neuer Tisch",
+      "label": "Tischnummer",
+      "zone": "Bereich",
+      "seats": "Plätze",
+      "seatsHint": "Kleinste und größte Personenzahl.",
+      "minParty": "Mindestens",
+      "tableOnline": "Tisch online buchbar",
+      "excluded": "Nicht automatisch zuweisen",
+      "excludedHint": "Nur Mitarbeitende wählen diesen Tisch.",
+      "attributesTitle": "Merkmale",
+      "attributes": {
+        "window": "Fenster",
+        "wheelchair": "Rollstuhl",
+        "quiet": "Ruhig"
+      }
+    },
+    "emails": {
+      "title": "Nachrichten an Gäste",
+      "meta": "Was Guestit selbst im Namen Ihres Restaurants versendet.",
+      "confirm": "1. Bestätigung",
+      "confirmSub": "Eine E-Mail wird immer versendet: bei jeder Reservierung und bei einer Anfrage eine beim Eingang und eine bei der Bestätigung.",
+      "reminder": "2. Erinnerung",
+      "reminderSub": "24 Stunden vor der Ankunft, nur für Gäste, die weit genug im Voraus buchen.",
+      "reminderEnabled": {
+        "title": "Erinnerungs-E-Mail",
+        "hint": "Ändert sich die Ankunft, verschiebt sich die Erinnerung mit; bei einer Stornierung entfällt sie."
+      },
+      "reminderDays": {
+        "title": "Ab wie vielen Tagen im Voraus gebucht",
+        "hint": "Nur wer weiter im Voraus bucht, erhält eine Erinnerung. Wer heute für heute Abend bucht, nicht."
+      },
+      "days": "{count, plural, one {# Tag} other {# Tage}}",
+      "other": "3. Stornierung und Warteliste",
+      "otherSub": "Auch wenn Sie stornieren, wird der Gast benachrichtigt.",
+      "cancellationEmailEnabled": {
+        "title": "Stornierungs-E-Mail",
+        "hint": "Nach einer Stornierung durch den Gast oder durch Sie."
+      },
+      "waitlistOfferEmailEnabled": {
+        "title": "E-Mail bei einem freien Tisch",
+        "hint": "An einen Gast auf der Warteliste mit E-Mail-Adresse, mit der Antwortfrist."
+      },
+      "sms": "4. SMS",
+      "smsSub": "Der SMS-Versand kommt in einer späteren Version. Bis dahin wird nie eine SMS versendet, auch wenn dies aktiviert ist.",
+      "smsEnabled": {
+        "title": "SMS an Gäste",
+        "hint": "Für jeden neuen Standort deaktiviert."
+      },
+      "foot": "E-Mails werden als \"<restaurant> via Guestit\" versendet. Antworten gehen an die E-Mail-Adresse des Standorts."
+    },
+    "templates": {
+      "title": "E-Mail-Texte",
+      "meta": "Ihr eigener Text hat Vorrang; ohne eigenen Text gilt der Text der Zentrale, sonst der Standardtext.",
+      "metaHq": "Gilt für jeden Standort ohne eigenen Text.",
+      "message": "Nachrichten",
+      "key": {
+        "confirmation": "Bestätigung",
+        "request_received": "Anfrage erhalten",
+        "request_confirmed": "Anfrage bestätigt",
+        "reminder": "Erinnerung",
+        "cancellation": "Stornierung",
+        "waitlist_offer": "Warteliste — Tisch frei"
+      },
+      "when": {
+        "confirmation": "Direkt nach der Buchung",
+        "request_received": "Direkt nach einer Anfrage",
+        "request_confirmed": "Wenn Sie eine Anfrage bestätigen",
+        "reminder": "24 Stunden vorher",
+        "cancellation": "Nach einer Stornierung",
+        "waitlist_offer": "Wenn Sie einen Tisch anbieten"
+      },
+      "source": {
+        "default": "Standardtext",
+        "organisation": "Von der Zentrale",
+        "location": "Eigener Text"
+      },
+      "language": "Sprache",
+      "lang": {
+        "nl": "Niederländisch",
+        "en": "Englisch"
+      },
+      "subject": "Betreff",
+      "body": "Text",
+      "bodyHint": "Einfacher Text. Eine Leerzeile beginnt einen neuen Absatz; das Layout übernimmt Guestit.",
+      "insert": "Feld einfügen",
+      "ph": {
+        "name": "Name",
+        "party": "Anzahl Personen",
+        "date": "Datum",
+        "time": "Uhrzeit",
+        "restaurant": "Restaurant",
+        "link": "Link zum Ändern oder Stornieren",
+        "minutes": "Reaktionszeit"
+      },
+      "unknown": "Dieses Feld gibt es in dieser Nachricht nicht: {fields}",
+      "preview": "Vorschau",
+      "sample": {
+        "name": "Max Mustermann",
+        "date": "Freitag, 20. November"
+      },
+      "revertOwn": "Eigenen Text entfernen",
+      "revertDefault": "Zurück zum Standardtext",
+      "saved": "Text gespeichert",
+      "reverted": "Text zurückgesetzt"
+    },
+    "rtypes": {
+      "title": "Reservierungstypen",
+      "count": "{total} Typen · {active} aktiv",
+      "add": "Typ",
+      "type": "Typ",
+      "inWidget": "Im Widget",
+      "visible": "Sichtbar",
+      "hidden": "Nicht sichtbar",
+      "questionOff": "Frage ist aus",
+      "activeLabel": "Reservierungstyp {name} aktiv",
+      "emptyTitle": "Noch keine Typen",
+      "empty": "Fügen Sie einen hinzu, zum Beispiel Lunch oder Apéro.",
+      "introBar": "Erklärung",
+      "toWidget": "Zum Buchungs-Widget",
+      "introTitle": "So funktionieren Reservierungstypen",
+      "whatTitle": "1. Wofür sie da sind",
+      "what": "Ein Typ pro Reservierung: der Anlass des Besuchs, etwa Lunch, Apéro, Shared Dining oder eine Babyparty. Ihr Team sieht die Farbe in der Liste, der Zeitmatrix und im Editor und zählt pro Typ und Tag. Der Gast sieht nur den Namen, nie die Farbe.",
+      "widgetTitle": "2. Im Buchungs-Widget",
+      "widgetOn": "Die Frage ist aktiviert: Der Gast muss einen der aktiven Typen wählen, bevor er eine Uhrzeit wählt.",
+      "widgetOff": "Die Frage ist deaktiviert: Das Widget sieht aus wie immer, und Ihr Team wählt einen Typ im Editor.",
+      "notTagsTitle": "3. Nicht dasselbe wie Merkmale oder Angebote",
+      "notTags": "Merkmale gibt es mehrere pro Reservierung, für das Team (Kinderstuhl, Anzahlung geleistet). Ein Angebot ist ein kommerzielles Paket mit eigenen Tagen, Zeiten und Gruppengrößen.",
+      "edit": "Typ ändern",
+      "new": "Neuer Typ",
+      "unnamed": "Neuer Typ",
+      "nameColour": "Name und Farbe",
+      "nameColourSub": "Der Gast sieht den Namen. Die Farbe ist nur für Ihr Team.",
+      "activeHint": "Aus: nicht mehr auswählbar und nicht im Widget; bestehende Reservierungen behalten ihren Typ.",
+      "usedNote": "Es gibt Reservierungen mit diesem Typ, daher kann er nicht gelöscht werden. Deaktivieren Sie ihn stattdessen."
+    },
+    "bx": {
+      "title": "Booking Experiences",
+      "sub": "Eine Belohnung für Gäste, die eine ruhigere Zeit wählen.",
+      "add": "Neue Experience",
+      "master": "Booking Experiences auf der Buchungsseite",
+      "masterOn": "An: Veröffentlichte Experiences werden Gästen angeboten.",
+      "masterOff": "Aus: Die Buchungsseite zeigt kein Angebot. Vereinbarungen bei bestehenden Reservierungen gelten weiter.",
+      "emptyTitle": "Noch keine Experiences",
+      "empty": "Erstellen Sie eine Experience, um Gäste für eine andere Uhrzeit zu belohnen.",
+      "name": "Name",
+      "when": "Wann",
+      "today": "Heute",
+      "published": "Veröffentlicht",
+      "status": {
+        "active": "Veröffentlicht",
+        "paused": "Pausiert"
+      },
+      "everyDay": "Jeden Tag",
+      "usage": "{used} / {cap}",
+      "publishLabel": "{name} veröffentlichen",
+      "introTitle": "So funktionieren Booking Experiences",
+      "intro": {
+        "howTitle": "Was der Gast sieht",
+        "how": "Wählt ein Gast eine stark gefragte Uhrzeit, zeigt die Buchungsseite höchstens zwei ruhigere Zeiten mit einer Belohnung. Die eigene Uhrzeit des Gastes bleibt vorausgewählt.",
+        "capsTitle": "Grenzen",
+        "caps": "Ein Tagesmaximum und optional ein Gesamtmaximum. Der Server zählt jede Buchung mit; voll ist voll.",
+        "smartTitle": "Intelligente Optimierung",
+        "smart": "Bietet nur eine Uhrzeit an, die eine zusätzliche Tischrunde ermöglicht oder Ankünfte verteilt. Ohne Tische verhält sich die Experience wie manuell.",
+        "agreementTitle": "Die Vereinbarung",
+        "agreement": "Die Belohnung wird bei der Reservierung gespeichert. Das Team erfasst die Ausgabe; eine Korrektur erfordert eine Begründung."
+      },
+      "edit": "Experience bearbeiten",
+      "new": "Neue Experience",
+      "unnamed": "Unbenannte Experience",
+      "usageLong": "heute {today}, insgesamt {total}",
+      "startsPaused": "Eine neue Experience startet pausiert.",
+      "names": "Namen und Texte",
+      "internal": "Interne Beschreibung",
+      "guestTitle": "Titel für den Gast",
+      "guestText": "Text für den Gast",
+      "placeholders": "Verwenden Sie '{alternative}', '{chosen}' und '{reward}'; diese werden ausgefüllt.",
+      "whenTitle": "Wann",
+      "whenSub": "Keine Tage gewählt bedeutet jeden Tag.",
+      "days": "Tage",
+      "window": "Zeitfenster",
+      "windowHint": "Eine angebotene Uhrzeit liegt innerhalb dieses Zeitfensters.",
+      "windowStart": "Zeitfenster von",
+      "windowEnd": "Zeitfenster bis",
+      "period": "Zeitraum",
+      "periodHint": "Leer bedeutet ohne Beginn oder Ende.",
+      "validFrom": "Gültig ab",
+      "validUntil": "Gültig bis einschließlich",
+      "excluded": "Ausgeschlossene Daten",
+      "none": "Keine",
+      "excludedAdd": "Datum ausschließen",
+      "excludedClear": "Alle löschen",
+      "service": "Nur im Service",
+      "allServices": "Alle Services",
+      "party": "Gruppengröße",
+      "minParty": "Mindestanzahl Gäste",
+      "maxParty": "Maximale Anzahl Gäste",
+      "timesTitle": "Angebotene Zeiten",
+      "timesSub": "Feste Zeiten innerhalb des Zeitfensters oder eine Verschiebung gegenüber der gewählten Uhrzeit.",
+      "fixedTimes": "Feste Zeiten",
+      "shiftEarlier": "Früher als gewählt",
+      "shiftLater": "Später als gewählt",
+      "minutes": "{count, plural, one {# Minute} other {# Minuten}}",
+      "needsTime": "Wählen Sie mindestens eine Uhrzeit oder Verschiebung, um veröffentlichen zu können.",
+      "rulesTitle": "Regeln",
+      "mode": "Arbeitsweise",
+      "modes": {
+        "manual": "Manuell",
+        "smart": "Intelligent"
+      },
+      "manualHint": "Bietet jede passende und verfügbare Uhrzeit an.",
+      "smartHint": "Bietet nur Zeiten an, die den Abend besser füllen.",
+      "noTables": "Dieser Standort hat keine Tische; die intelligente Optimierung funktioniert dann wie manuell.",
+      "caps": "Maximum",
+      "capsHint": "Reservierungen mit dieser Experience.",
+      "dailyCap": "Maximum pro Tag",
+      "perDay": "pro Tag",
+      "totalCap": "Maximum insgesamt",
+      "inTotal": "insgesamt",
+      "duration": "Aufenthaltsdauer",
+      "durationHint": "Eine feste Dauer für die angebotene Uhrzeit.",
+      "standardStay": "Standard-Aufenthaltsdauer",
+      "lead": "Mindestvorlauf",
+      "noLead": "Keiner",
+      "leadDay": "1 Tag",
+      "rewardTitle": "Belohnung",
+      "rewardKind": "Art der Belohnung",
+      "kinds": {
+        "first_soft_drink": "Erstes Erfrischungsgetränk",
+        "first_soft_drinkLabel": "ein kostenloses Erfrischungsgetränk",
+        "welcome_drink": "Begrüßungsgetränk",
+        "welcome_drinkLabel": "ein kostenloses Begrüßungsgetränk",
+        "dessert": "Dessert",
+        "dessertLabel": "ein kostenloses Dessert",
+        "coffee": "Kaffee",
+        "coffeeLabel": "ein kostenloser Kaffee",
+        "aperitif": "Aperitif",
+        "aperitifLabel": "ein kostenloser Aperitif",
+        "side_dish": "Beilage",
+        "side_dishLabel": "eine kostenlose Beilage",
+        "custom": "Eigene Belohnung"
+      },
+      "rewardLabel": "Belohnung, wie der Gast sie liest",
+      "basis": "Pro",
+      "quantity": "Anzahl",
+      "perPerson": "pro Person",
+      "perReservation": "pro Reservierung",
+      "unitCost": "Geschätzte Kosten pro Stück (€)",
+      "unitCostHint": "Nur für den Bericht; wird nie berechnet.",
+      "conditions": "Bedingungen für den Gast",
+      "preview": "Vorschau auf der Buchungsseite",
+      "usedNote": "Diese Experience wird in Reservierungen verwendet. Pausieren Sie sie, statt sie zu löschen.",
+      "pause": "Pausieren",
+      "publish": "Veröffentlichen",
+      "defaults": {
+        "title": "Kommen Sie etwas früher",
+        "text": "Wählen Sie '{alternative}' statt '{chosen}' und erhalten Sie '{reward}'.",
+        "reward": "ein kostenloses Begrüßungsgetränk"
+      }
+    },
+    "google": {
+      "title": "Google-Reservierungen",
+      "sub": "Gäste buchen über die Google-Suche und Google Maps auf Ihrer eigenen Buchungsseite, mit derselben Verfügbarkeit.",
+      "status": {
+        "title": "Status",
+        "deactivated": "Deaktiviert",
+        "not_set_up": "Nicht eingerichtet",
+        "sync_problem": "Synchronisierungsproblem",
+        "connected": "Verbunden",
+        "awaiting_google": "Wartet auf manuelle Einrichtung bei Google",
+        "link_available": "Reservierungslink verfügbar"
+      },
+      "explain": {
+        "deactivated_paused": "Die Buchung über Google ist pausiert. Gäste, die über Google kommen, sehen Ihre Telefonnummer. Ihr normaler Buchungslink funktioniert weiterhin.",
+        "deactivated_off": "Die Buchung über Google ist ausgeschaltet. Gäste, die über Google kommen, sehen Ihre Telefonnummer. Ihr normaler Buchungslink funktioniert weiterhin.",
+        "not_set_up": "Gäste können über diesen Link noch nicht online buchen. Beheben Sie zuerst Folgendes:",
+        "sync_problem": "Ihr Reservierungslink funktioniert gerade nicht:",
+        "connected": "Gäste haben über Ihren Google-Link gebucht. Das beweist, dass der Link bei Google steht und funktioniert.",
+        "connectedSince": "Gäste haben über Ihren Google-Link gebucht – der erste am {date}. Das beweist, dass der Link bei Google steht und funktioniert.",
+        "awaiting_google": "Sie haben angegeben, dass Sie den Link bei Google hinzugefügt haben. Google prüft Änderungen manchmal zuerst; sobald der erste Gast über Google bucht, sehen Sie hier „Verbunden“.",
+        "link_available": "Ihr Link ist bereit. Fügen Sie ihn selbst zu Ihrem Google-Unternehmensprofil hinzu. Eine automatische Platzierung ist erst möglich, wenn Google Guestit Zugang gewährt."
+      },
+      "problem": {
+        "no_online_table": "Kein Bereich hat einen Tisch, der für Online-Buchungen freigegeben ist.",
+        "no_service": "Es gibt keinen aktiven Service (Öffnungszeiten).",
+        "booking_closed": "Ihre Testphase ist beendet; Online-Buchungen sind geschlossen."
+      },
+      "thisMonth": "{count, plural, one {Diesen Monat # Reservierung über den Google-Link.} other {Diesen Monat # Reservierungen über den Google-Link.}}",
+      "link": {
+        "title": "Reservierungslink",
+        "meta": "Jeder Standort hat seine eigene Adresse. Es ist dieselbe Buchungsseite wie auf Ihrer Website, mit derselben Verfügbarkeit.",
+        "page": "Ihre Buchungsseite",
+        "forGoogle": "Link für Ihr Google-Unternehmensprofil",
+        "refNote": "Mit ?ref=google erkennt Guestit die Buchungen, die über Google eingehen.",
+        "copy": "Kopieren",
+        "open": "Öffnen",
+        "copied": "Link kopiert.",
+        "copyFailed": "Kopieren fehlgeschlagen; markieren Sie den Link und kopieren Sie ihn selbst.",
+        "ok": "Funktioniert – die Seite gehört zu diesem Standort und Gäste können online buchen.",
+        "notOk": "Funktioniert nicht – Gäste können gerade nicht online buchen.",
+        "check": "Prüfen",
+        "checked": "Link geprüft.",
+        "checkedAt": "Zuletzt geprüft: {when}.",
+        "neverChecked": "Noch nicht manuell geprüft."
+      },
+      "steps": {
+        "title": "So fügen Sie den Link bei Google hinzu",
+        "s1": "Öffnen Sie Ihr Unternehmensprofil in Google Maps oder der Google-Suche, angemeldet mit dem Konto, das es verwaltet.",
+        "s2": "Wählen Sie „Profil bearbeiten“ und dann den Buchungsbereich (Booking).",
+        "s3": "Wählen Sie „Link hinzufügen“, fügen Sie den Link für Ihr Google-Unternehmensprofil von oben ein und speichern Sie.",
+        "s4": "Gibt es mehrere Buchungslinks? Machen Sie Ihren zum bevorzugten Link (Set preferred link).",
+        "s5": "Prüfen Sie anschließend in Google Maps, ob die Buchungsschaltfläche Ihre Seite öffnet."
+      },
+      "added": {
+        "button": "Ich habe den Link bei Google hinzugefügt",
+        "since": "Sie haben am {date} angegeben, dass der Link bei Google steht.",
+        "undo": "Rückgängig"
+      },
+      "levels": {
+        "title": "Verbindungsarten",
+        "meta": "Was jetzt funktioniert und was kommt, sobald Guestit offizieller Google-Partner ist.",
+        "available": "Verfügbar",
+        "inUse": "In Gebrauch",
+        "notYet": "Noch nicht verfügbar",
+        "link": {
+          "title": "Reservierungslink",
+          "text": "Ihre eigene Buchungsseite. Sie fügen den Link selbst zu Ihrem Google-Unternehmensprofil hinzu; Buchungen kommen hier mit der Herkunft Google an."
+        },
+        "businessLink": {
+          "title": "Business Link",
+          "text": "Guestit platziert Ihre Buchungsschaltfläche als offizieller Partner für Sie bei Google. Kommt, sobald Guestit diesen Partnerzugang von Google hat."
+        },
+        "e2e": {
+          "title": "End-to-End",
+          "text": "Gäste buchen, ohne Google zu verlassen. Erfordert denselben Partnerzugang und die Genehmigung von Google."
+        }
+      },
+      "location": {
+        "title": "Ihr Standort bei Google",
+        "meta": "Zur eigenen Kontrolle: wie Ihr Standort bei Google erscheinen sollte. Es wird nichts an Google gesendet.",
+        "matchName": "Name",
+        "matchStreet": "Adresse",
+        "matchPostcode": "Postleitzahl",
+        "matchLocality": "Ort",
+        "matchPhone": "Telefon",
+        "mapsUrl": "Google-Maps-Link",
+        "placeId": "Place ID",
+        "locationId": "Guestit-Standort-ID:",
+        "invalid": "Prüfen Sie die markierten Felder: Ein Google-Maps-Link beginnt mit https:// und eine Place ID enthält nur Buchstaben, Ziffern, - und _.",
+        "save": "Speichern"
+      },
+      "manage": {
+        "title": "Verwaltung",
+        "state": {
+          "active": "An",
+          "paused": "Pausiert",
+          "off": "Aus"
+        },
+        "explain": "Pausieren oder Ausschalten betrifft nur Google: Gäste, die über Google kommen, sehen Ihre Telefonnummer und der Server lehnt ihre Buchungen ab. Ihr normaler Buchungslink und bestehende Reservierungen bleiben unverändert.",
+        "pause": "Pausieren",
+        "off": "Ausschalten",
+        "on": "Wieder einschalten",
+        "partnerNote": "Partnerfunktionen (Business Link, End-to-End) kommen erst, wenn Google Guestit als Partner akzeptiert."
+      }
+    },
+    "pos": {
+      "title": "POS-Walk-ins",
+      "sub": "Walk-ins, die Ihr POS meldet, erscheinen automatisch im Reservierungsbuch.",
+      "note": "Ihr POS sendet nur an Guestit; Guestit ändert nie etwas in Ihrem POS. Ein Walk-in wird an den Tisch gesetzt, den der POS nennt, wenn dieser frei ist; sonst wartet er ohne Tisch. Wenn das Restaurant voll ist, wird nichts angelegt und die Meldung erscheint unten als abgelehnt.",
+      "connections": "Verbindungen",
+      "connectionsMeta": "Jede Verbindung erhält ein eigenes Geheimnis, mit dem Ihr POS signiert, was er sendet.",
+      "empty": "Noch keine POS-Verbindung.",
+      "status": {
+        "pending": "Noch kein Geheimnis",
+        "active": "Aktiv",
+        "removed": "Entfernt"
+      },
+      "secretSince": "Geheimnis ausgestellt {when}",
+      "noSecret": "Kein Geheimnis ausgestellt",
+      "lastEvent": "letzte Meldung {when}",
+      "noEvents": "noch keine Meldungen",
+      "issue": "Geheimnis ausstellen",
+      "rotate": "Neues Geheimnis",
+      "remove": "Entfernen",
+      "removeLabel": "Verbindung mit {provider} entfernen",
+      "removedDone": "Verbindung mit {provider} entfernt.",
+      "add": "Verbindung hinzufügen",
+      "provider": "POS-Anbieter",
+      "addButton": "Hinzufügen",
+      "addedDone": "Verbindung mit {provider} hinzugefügt. Stellen Sie das Geheimnis aus, um zu beginnen.",
+      "secretTitle": "Geheimnis für {provider}",
+      "secretMeta": "Wird nur dieses eine Mal angezeigt. Geben Sie jetzt beides in Ihrem POS ein; ein früheres Geheimnis funktioniert nicht mehr.",
+      "endpoint": "Adresse für Ihren POS",
+      "secret": "Geheimnis",
+      "signing": "Der POS signiert jede Meldung mit HMAC-SHA256 über den Zeitstempel und den Inhalt (Header x-guestit-timestamp und x-guestit-signature).",
+      "saved": "Ich habe es gespeichert",
+      "copy": "Kopieren",
+      "copied": "Kopiert.",
+      "copyFailed": "Kopieren hat nicht funktioniert; markieren Sie den Text und kopieren Sie ihn selbst.",
+      "events": "Meldungsprotokoll",
+      "eventsMeta": "Die letzten 100 Meldungen und was daraus wurde.",
+      "noEventsYet": "Noch keine Meldungen empfangen.",
+      "col": {
+        "when": "Empfangen",
+        "party": "Gäste",
+        "table": "Tisch",
+        "result": "Ergebnis",
+        "provider": "POS"
+      },
+      "result": {
+        "seated": "Platziert",
+        "unassigned": "Ohne Tisch",
+        "refused": "Abgelehnt",
+        "rejected": "Zurückgewiesen",
+        "processing": "In Bearbeitung"
+      },
+      "reason": {
+        "table_taken": "Der Tisch war belegt.",
+        "table_unknown": "Der POS hat einen Tisch genannt, den Guestit nicht kennt.",
+        "no_table": "Der POS hat keinen Tisch genannt.",
+        "capacity": "Das Restaurant ist zu dieser Zeit voll.",
+        "invalid": "Die Meldung war unvollständig oder fehlerhaft.",
+        "too_old": "Die Meldung war älter als 2 Stunden.",
+        "in_future": "Die Meldung lag in der Zukunft.",
+        "walkins_off": "Walk-ins sind für diesen Standort ausgeschaltet."
+      },
+      "errors": {
+        "POS_CONNECTION_EXISTS": "Dieser Standort hat bereits eine Verbindung mit diesem Anbieter.",
+        "POS_CONNECTION_REMOVED": "Diese Verbindung wurde bereits entfernt.",
+        "POS_WALKINS_UNAVAILABLE": "Der POS-Import ist noch nicht eingeschaltet.",
+        "STALE_VERSION": "Jemand anderes hat diese Verbindung geändert; die Liste wurde aktualisiert."
+      }
+    },
+    "import": {
+      "title": "Daten importieren",
+      "sub": "Übernehmen Sie Gäste und Buchungen aus Ihrem bisherigen System.",
+      "note": "Laden Sie einen Export hoch, ordnen Sie seine Spalten den Guestit-Feldern zu und führen Sie einen Probeimport durch, um genau zu sehen, was importiert wird. Es wird nichts importiert, bevor Sie den Probeimport geprüft und „Import starten“ gewählt haben; ein Import kann rückgängig gemacht werden.",
+      "upload": "Datei hochladen",
+      "formats": "CSV, Excel (.xlsx), JSON oder XML, bis {mb} MB.",
+      "choose": "Wählen Sie eine Exportdatei oder legen Sie sie hier ab",
+      "uploading": "Wird hochgeladen und analysiert…",
+      "xlsHint": "Eine alte Excel-Datei (.xls)? Speichern Sie sie zuerst als .xlsx oder CSV.",
+      "history": "Frühere Importe",
+      "empty": "Noch keine Importe.",
+      "noName": "Unbenannte Datei",
+      "open": "Öffnen",
+      "close": "Schließen",
+      "col": {
+        "file": "Datei",
+        "when": "Hochgeladen",
+        "status": "Status",
+        "column": "Spalte in der Datei",
+        "field": "Feld in Guestit",
+        "confidence": "Sicherheit",
+        "check": "Prüfung"
+      },
+      "status": {
+        "uploaded": "Hochgeladen",
+        "analyzing": "Wird analysiert",
+        "analyzed": "Zuordnung prüfen",
+        "mapped": "Zugeordnet",
+        "validating": "Wird geprüft",
+        "validated": "Probeimport bereit",
+        "failed": "Nicht lesbar",
+        "committing": "Wird importiert",
+        "committed": "Importiert",
+        "interrupted": "Unterbrochen",
+        "rolling_back": "Wird rückgängig gemacht",
+        "rolled_back": "Rückgängig gemacht",
+        "rollback_incomplete": "Rückgängigmachen unvollständig"
+      },
+      "found": "{count} Zeilen und {columns} Spalten gefunden ({type})",
+      "analyzing": "Die Datei wird analysiert. Das dauert meist nur wenige Sekunden.",
+      "sameFile": "Diese Datei wurde bereits hochgeladen. Achten Sie darauf, sie nicht zweimal zu importieren.",
+      "failure": {
+        "unreadable": "Diese Datei konnte nicht gelesen werden. Prüfen Sie, ob es ein gültiger CSV-, Excel-, JSON- oder XML-Export ist.",
+        "empty": "Die Datei ist leer.",
+        "too_many_rows": "Die Datei hat mehr als 100.000 Zeilen. Teilen Sie sie in kleinere Dateien auf.",
+        "too_many_columns": "Die Datei hat mehr als 200 Spalten.",
+        "no_records": "Die Datei enthält keine Datenzeilen.",
+        "xml_unsafe": "Diese XML-Datei enthält Teile, die aus Sicherheitsgründen nicht gelesen werden (eine DTD oder Entitäten).",
+        "zip_unsafe": "Diese Excel-Datei ist entpackt ungewöhnlich groß und wird aus Sicherheitsgründen nicht gelesen.",
+        "file_missing": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch."
+      },
+      "ai": {
+        "off": "Es gibt keinen KI-Vorschlag: Ordnen Sie die Spalten selbst zu. Sie können eine Spalte auch überspringen.",
+        "proposed": "Guestit schlägt eine Zuordnung vor. Prüfen Sie besonders die orangen und roten Zeilen.",
+        "rejected": "Der automatische Vorschlag hat die Prüfungen nicht bestanden und wurde ignoriert. Ordnen Sie die Spalten selbst zu.",
+        "unavailable": "Der automatische Vorschlag war nicht verfügbar. Ordnen Sie die Spalten selbst zu."
+      },
+      "mapping": "Spaltenzuordnung",
+      "fieldFor": "Feld für Spalte {column}",
+      "skip": "Nicht importieren",
+      "guestFields": "Gast",
+      "reservationFields": "Reservierung",
+      "changed": "Geändert",
+      "review": "Prüfen",
+      "level": {
+        "high": "Hoch",
+        "medium": "Mittel",
+        "low": "Niedrig"
+      },
+      "issue": {
+        "type_mismatch": "Art des Werts passt nicht",
+        "sample_invalid": "Beispielzeilen passen nicht",
+        "unmapped_value": "Werte noch nicht zugeordnet",
+        "low_confidence": "unsicherer Vorschlag"
+      },
+      "type": {
+        "empty": "leer",
+        "integer": "Zahl",
+        "decimal": "Dezimalzahl",
+        "boolean": "ja/nein",
+        "date": "Datum",
+        "time": "Uhrzeit",
+        "datetime": "Datum und Uhrzeit",
+        "email": "E-Mail",
+        "phone": "Telefon",
+        "text": "Text"
+      },
+      "missing": "Für einen Import noch erforderlich: {fields}.",
+      "save": "Zuordnung speichern",
+      "saved": "Zuordnung gespeichert.",
+      "nextStep": "Führen Sie dann unten den Probeimport durch.",
+      "errors": {
+        "IMPORT_XLS": "Alte Excel-Dateien (.xls) können nicht gelesen werden. Speichern Sie die Datei als .xlsx oder CSV und laden Sie sie erneut hoch.",
+        "IMPORT_TYPE": "Es können nur CSV-, Excel- (.xlsx), JSON- und XML-Dateien importiert werden.",
+        "IMPORT_TOO_LARGE": "Die Datei ist größer als 10 MB.",
+        "IMPORT_EMPTY": "Die Datei ist leer.",
+        "IMPORT_UNAVAILABLE": "Der Import ist gerade nicht verfügbar.",
+        "STALE_VERSION": "Der Import wurde inzwischen geändert. Laden Sie neu und versuchen Sie es erneut.",
+        "IMPORT_DUPLICATE_TARGET": "Ein Feld kann nur aus einer Spalte zugeordnet werden.",
+        "IMPORT_UNKNOWN_COLUMN": "Eine Spalte existiert in dieser Datei nicht.",
+        "IMPORT_VALUE_MAPPING": "Eine Wertzuordnung passt nicht zu den gewählten Feldern.",
+        "IMPORT_NOT_ANALYZED": "Die Datei wurde noch nicht analysiert.",
+        "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch.",
+        "IMPORT_BUSY": "Die Datei wird noch analysiert.",
+        "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden. Laden Sie eine korrigierte Datei hoch."
+      },
+      "fields": {
+        "guest_externalId": "Gast-ID aus dem alten System",
+        "guest_name": "Name des Gastes",
+        "guest_firstName": "Vorname",
+        "guest_lastName": "Nachname",
+        "guest_email": "E-Mail-Adresse",
+        "guest_phone": "Telefonnummer",
+        "guest_language": "Sprache",
+        "guest_tags": "Gast-Tags",
+        "guest_notes": "Notizen zum Gast",
+        "guest_marketingConsent": "Newsletter-Einwilligung",
+        "guest_dietary": "Ernährungswünsche und Allergien",
+        "guest_blocked": "Gesperrt",
+        "reservation_externalId": "Reservierungsnummer aus dem alten System",
+        "reservation_guestRef": "Verweis auf den Gast",
+        "reservation_date": "Datum",
+        "reservation_time": "Uhrzeit",
+        "reservation_partySize": "Personenzahl",
+        "reservation_status": "Status",
+        "reservation_source": "Quelle",
+        "reservation_areaOrTable": "Bereich oder Tisch",
+        "reservation_durationMin": "Dauer (Minuten)",
+        "reservation_note": "Reservierungsnotiz",
+        "reservation_tags": "Reservierungs-Tags",
+        "reservation_cancelledAt": "Storniert am",
+        "reservation_noShow": "No-Show",
+        "reservation_createdAt": "Gebucht am"
+      },
+      "dry": {
+        "title": "Probeimport",
+        "intro": "Der Probeimport prüft jede Zeile: zu welchem Gast sie gehört, ob Uhrzeit und Tisch passen und was der Import tun würde. Es wird nichts in Ihre Gäste oder Reservierungen geschrieben.",
+        "occupancy": "Wenn der Tisch belegt ist",
+        "occupancyChoice": {
+          "without_table": "Reservierung ohne Tisch importieren",
+          "skip": "Reservierung überspringen"
+        },
+        "dietary": "Allergie- und Ernährungsdaten",
+        "dietaryInclude": "Allergie- und Ernährungsdaten in die Gastnotizen importieren",
+        "dietaryHint": "Dies sind besondere Kategorien personenbezogener Daten. Importieren Sie sie nur mit einer Rechtsgrundlage; Ihre Erlaubnis wird mit Ihrem Namen und der Uhrzeit protokolliert.",
+        "basis": {
+          "consent": "Die Gäste haben ausdrücklich eingewilligt",
+          "other": "Eine andere Rechtsgrundlage"
+        },
+        "basisNote": "Rechtsgrundlage (Erläuterung)",
+        "dietaryLocked": "Diese Datei enthält Allergie- oder Ernährungsdaten. Sie werden übersprungen: Nur der Inhaber (Organisation Admin) kann ihren Import erlauben.",
+        "run": "Probeimport starten",
+        "again": "Probeimport erneut starten",
+        "nothingWritten": "Es wurde noch nichts importiert.",
+        "running": "Der Probeimport läuft. Bei großen Dateien kann das bis zu zwei Minuten dauern.",
+        "preview": "Vorschau (Probeimport {run})",
+        "ready": "Keine Zeile wartet auf eine Entscheidung. Sie können jetzt importieren.",
+        "notReady": "{count, plural, one {# Zeile wartet auf Ihre Entscheidung.} other {# Zeilen warten auf Ihre Entscheidung.}}",
+        "group": {
+          "rows": "Zeilen",
+          "guests": "Gäste",
+          "reservations": "Reservierungen"
+        },
+        "fig": {
+          "rows": {
+            "records": "In der Datei",
+            "invalid": "Ungültig",
+            "pending": "Warten auf Entscheidung"
+          },
+          "guests": {
+            "new": "Neue Gäste",
+            "existing": "Bestehende Gäste",
+            "updated": "Bestehend, leere Felder ergänzt",
+            "merged": "Zusammengeführt",
+            "contactOnly": "Kontakt nur bei der Reservierung",
+            "possibleDuplicates": "Mögliche Duplikate"
+          },
+          "reservations": {
+            "importable": "Zu importieren",
+            "withoutTable": "Davon ohne Tisch",
+            "history": "Davon Verlauf",
+            "duplicate": "Duplikate",
+            "skipped": "Übersprungen"
+          }
+        },
+        "dietaryIncluded": "Allergie- und Ernährungsdaten werden importiert (Grundlage: {basis}).",
+        "dietaryExcluded": "Allergie- und Ernährungsdaten werden nicht importiert.",
+        "conversions": "Statusumwandlungen",
+        "conversion": "{count, plural, one {„{from}“ wird zu {to} (# Zeile)} other {„{from}“ wird zu {to} (# Zeilen)}}",
+        "causes": "Ausnahmen nach Ursache",
+        "allCauses": "Alle Ausnahmen",
+        "exceptions": "Alle Ausnahmen",
+        "cause": {
+          "identity_conflict": "Widersprüchliche Gastdaten",
+          "identity_ambiguous": "Mehrere mögliche Gäste",
+          "ambiguous_time": "Uhrzeit kommt zweimal vor",
+          "invalid": "Ungültige Zeile",
+          "duplicate": "Doppelte Reservierung",
+          "occupancy_clash": "Tisch belegt",
+          "table_not_found": "Tisch nicht gefunden",
+          "service_time_conflict": "Außerhalb der Öffnungszeiten",
+          "dietary_skipped": "Ernährungsdaten übersprungen"
+        },
+        "causeHelp": {
+          "identity_conflict": "E-Mail und Telefon dieser Zeilen verweisen auf verschiedene bestehende Gäste oder auf einen Gast mit anderen Daten. Wählen Sie, welcher Gast es ist – Guestit wählt nie für Sie.",
+          "identity_ambiguous": "Die Telefonnummer gehört zu mehreren bestehenden Gästen. Wählen Sie, welcher Gast es ist, oder legen Sie einen neuen an.",
+          "ambiguous_time": "Diese Uhrzeit kommt in der Nacht der Zeitumstellung (Uhren werden zurückgestellt) zweimal vor. Wählen Sie, welche gemeint ist.",
+          "invalid": "Diese Zeilen können nicht importiert werden. Korrigieren Sie sie in der Quelldatei und laden Sie sie erneut hoch, oder lassen Sie sie weg.",
+          "duplicate": "Diese Zeilen wiederholen die Nummer einer früheren Reservierung in der Datei und werden einmal importiert.",
+          "occupancy_clash": "Der Tisch ist zu dieser Zeit belegt, gesperrt oder zu klein. Die Reservierung wird wie oben gewählt ohne Tisch importiert oder übersprungen.",
+          "table_not_found": "Der Tisch oder Bereich existiert an diesem Standort nicht. Die Reservierung wird ohne Tisch importiert.",
+          "service_time_conflict": "Die Uhrzeit liegt außerhalb jedes Services. Prüfen Sie sie vor dem Import.",
+          "dietary_skipped": "Diese Zeilen enthalten Allergie- oder Ernährungsdaten. Ohne Erlaubnis werden sie nicht importiert."
+        },
+        "unmapped": "Unbekannte Werte",
+        "unmappedHint": "Die Datei verwendet Werte, die Guestit nicht kennt. Wählen Sie, was jeder bedeutet, speichern Sie und starten Sie den Probeimport erneut.",
+        "rows": "{count, plural, one {# Zeile} other {# Zeilen}}",
+        "valueFor": "Bedeutung von „{value}“",
+        "choose": "Wählen…",
+        "saveValues": "Werte speichern",
+        "valuesSaved": "Werte gespeichert. Starten Sie den Probeimport erneut.",
+        "row": "Zeile {row}",
+        "party": "{count, plural, one {# Person} other {# Personen}}",
+        "issue": {
+          "required_field": "fehlt",
+          "invalid_value": "ungültig",
+          "unmapped_value": "unbekannter Wert",
+          "nonexistent_time": "diese Uhrzeit existiert nicht (die Uhren werden vorgestellt)"
+        },
+        "sameGuest": "Derselbe Gast wie in Zeile {row}: dort entschieden.",
+        "whichGuest": "Welcher Gast ist das?",
+        "link": "Bestehender Gast {name} ({contact}) – stimmt überein bei {signals}",
+        "signal": {
+          "email": "E-Mail",
+          "phone": "Telefon"
+        },
+        "newGuest": "Ein neuer Gast",
+        "skipGuest": "Diesen Gast und seine Reservierungen nicht importieren",
+        "merge": "{drop} mit {keep} zusammenführen und mit {keep} verknüpfen",
+        "mergeLocked": "Zum Zusammenführen von Gästen ist die Berechtigung zum Zusammenführen erforderlich.",
+        "whichTime": "Welche Uhrzeit ist gemeint?",
+        "occurrence": {
+          "first": "Das erste Mal {time}",
+          "second": "Das zweite Mal {time}"
+        },
+        "resolution": {
+          "link": "Verknüpft",
+          "new": "Neuer Gast",
+          "skip": "Übersprungen",
+          "merge": "Zusammenführung geplant"
+        },
+        "timeChosen": "Uhrzeit gewählt",
+        "more": "Weitere Zeilen anzeigen",
+        "saveDecisions": "{count, plural, one {# Entscheidung speichern} other {# Entscheidungen speichern}}",
+        "decided": "Entscheidungen gespeichert. Die Vorschau ist aktualisiert.",
+        "errors": {
+          "STALE_VERSION": "Der Import wurde inzwischen geändert. Laden Sie neu und versuchen Sie es erneut.",
+          "IMPORT_BUSY": "Der Probeimport läuft noch.",
+          "IMPORT_FAILED": "Diese Datei konnte nicht gelesen werden.",
+          "IMPORT_NOT_MAPPED": "Speichern Sie zuerst die Zuordnung.",
+          "IMPORT_MAPPING_INCOMPLETE": "Ordnen Sie zuerst die Pflichtfelder zu.",
+          "FORBIDDEN": "Sie haben keine Berechtigung dafür.",
+          "IMPORT_NO_DRY_RUN": "Führen Sie zuerst den Probeimport durch.",
+          "IMPORT_INVALID_DECISION": "Eine Entscheidung passt nicht zu dieser Zeile.",
+          "IMPORT_UNKNOWN_GROUP": "Ein Gast in Ihren Entscheidungen ist nicht mehr im Probeimport enthalten.",
+          "IMPORT_UNKNOWN_ROW": "Eine Zeile in Ihren Entscheidungen ist nicht mehr im Probeimport enthalten.",
+          "IMPORT_VALUE_MAPPING": "Ein Wert passt nicht zum gewählten Feld.",
+          "IMPORT_FILE_MISSING": "Die hochgeladene Datei ist nicht mehr verfügbar. Laden Sie sie erneut hoch."
+        },
+        "invalidRows": "{count, plural, one {# Zeile kann nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst wird sie weggelassen.} other {# Zeilen können nicht importiert werden. Korrigieren Sie sie in der Quelldatei, sonst werden sie weggelassen.}}",
+        "automatic": "{percent} % der Spalten wurden so zugeordnet, wie Guestit vorgeschlagen hat."
+      },
+      "commit": {
+        "title": "Import",
+        "intro": "Der Import schreibt genau das, was der Probeimport zeigt: Gäste und Reservierungen, in Stapeln. Gäste erhalten keine Nachricht. Sie können den Import danach rückgängig machen.",
+        "notReady": "Treffen Sie zuerst alle Entscheidungen im Probeimport.",
+        "start": "Import starten",
+        "duplicate": "Diese Datei wurde bereits importiert. Trotzdem importieren? Bereits vorhandene Reservierungsnummern werden übersprungen.",
+        "confirmDuplicate": "Trotzdem importieren",
+        "progress": "Importfortschritt",
+        "running": "Import läuft: {done} von {total} Zeilen.",
+        "interrupted": "Der Import wurde nach {done} von {total} Zeilen unterbrochen. Setzen Sie ihn fort: Bereits importierte Zeilen werden nicht erneut geschrieben.",
+        "resume": "Fortsetzen",
+        "done": "Import abgeschlossen ({when}).",
+        "fig": {
+          "guestsCreated": "Neue Gäste",
+          "guestsUpdated": "Ergänzte Gäste",
+          "guestsMerged": "Zusammengeführte Gäste",
+          "reservations": "Reservierungen",
+          "skipped": "Übersprungene Zeilen",
+          "failed": "Zeilen mit Fehler"
+        },
+        "reconciliation": "Abgleich mit der Quelldatei",
+        "reconOk": "Alles stimmt mit der Quelldatei überein.",
+        "reconDiff": "{count, plural, one {# Abweichung von der Quelldatei. Siehe Bericht.} other {# Abweichungen von der Quelldatei. Siehe Bericht.}}",
+        "reconItem": "Posten",
+        "expected": "In der Datei",
+        "actual": "Importiert",
+        "recon": {
+          "rows": "Verarbeitete Zeilen",
+          "guests_created": "Neue Gäste",
+          "guests_updated": "Ergänzte Gäste",
+          "guests_merged": "Zusammengeführte Gäste",
+          "reservations_created": "Reservierungen"
+        },
+        "report": "Bericht herunterladen (CSV)",
+        "rollback": "Rückgängig machen",
+        "retryRollback": "Erneut rückgängig machen",
+        "rollbackIntro": "Beim Rückgängigmachen werden die importierten Reservierungen storniert, die neuen Gäste archiviert und ergänzte Daten sowie Zusammenführungen zurückgesetzt – nur, was sich seit dem Import nicht geändert hat. Gäste erhalten keine Nachricht.",
+        "reason": "Grund",
+        "confirmRollback": "Import rückgängig machen",
+        "cancel": "Abbrechen",
+        "rollbackTitle": "Rückgängig machen",
+        "rollingBack": "Wird rückgängig gemacht…",
+        "rolledBack": "Rückgängig gemacht ({when}).",
+        "rollbackIncomplete": "Das Rückgängigmachen ist nicht vollständig gelungen. Versuchen Sie es erneut; was bereits rückgängig gemacht wurde, bleibt so.",
+        "reasonWas": "Grund: {reason}",
+        "rollbackFig": {
+          "reverted": "Rückgängig gemacht",
+          "skipped": "Übersprungen (nach dem Import geändert)",
+          "unchanged": "Nichts rückgängig zu machen",
+          "failed": "Fehlgeschlagen"
+        },
+        "skippedRows": "{count, plural, one {# Element wurde nicht rückgängig gemacht, weil es nach dem Import geändert wurde. Es steht im Bericht.} other {# Elemente wurden nicht rückgängig gemacht, weil sie nach dem Import geändert wurden. Sie stehen im Bericht.}}",
+        "errors": {
+          "STALE_VERSION": "Der Import wurde inzwischen geändert. Laden Sie neu und versuchen Sie es erneut.",
+          "IMPORT_NOT_READY": "Treffen Sie zuerst alle Entscheidungen im Probelauf.",
+          "IMPORT_COMMITTED": "Dieser Import wurde bereits gestartet.",
+          "IMPORT_BUSY": "Der Import läuft noch.",
+          "IMPORT_NOT_INTERRUPTED": "Nur ein unterbrochener Import kann fortgesetzt werden.",
+          "IMPORT_NOT_COMMITTED": "Nur eine importierte Datei kann rückgängig gemacht werden.",
+          "IMPORT_ROLLED_BACK": "Dieser Import wurde bereits rückgängig gemacht.",
+          "FORBIDDEN": "Dafür haben Sie keine Berechtigung."
+        }
+      }
+    }
+  },
+  "notify": {
+    "log": {
+      "title": "Nachrichtenprotokoll",
+      "meta": "Neueste zuerst. Adressen sind maskiert."
+    },
+    "reservation": {
+      "title": "Nachrichten an den Gast",
+      "sub": "Was Guestit gesendet hat oder senden wird."
+    },
+    "col": {
+      "time": "Uhrzeit",
+      "guest": "Gast",
+      "message": "Nachricht",
+      "to": "An",
+      "status": "Status"
+    },
+    "channel": {
+      "email": "E-Mail",
+      "sms": "SMS"
+    },
+    "status": {
+      "queued": "In Warteschlange",
+      "sent": "Gesendet",
+      "delivered": "Zugestellt",
+      "failed": "Fehlgeschlagen",
+      "skipped": "Nicht gesendet",
+      "undelivered": "Nicht zugestellt"
+    },
+    "skip": {
+      "no_address": "Keine Adresse bekannt",
+      "turned_off": "Ausgeschaltet",
+      "sms_unavailable": "Kein SMS-Anbieter eingerichtet",
+      "replaced": "Durch eine neuere ersetzt",
+      "cancelled": "Reservierung storniert",
+      "stale": "Nicht mehr zutreffend",
+      "opted_out": "Gast hat SMS abbestellt"
+    },
+    "error": {
+      "provider_rejected": "Vom Mailserver abgelehnt",
+      "provider_unavailable": "Mailserver nicht erreichbar",
+      "provider_not_configured": "Versand nicht eingerichtet",
+      "undelivered": "Nicht zugestellt"
+    },
+    "attempts": "{count, plural, one {# Versuch} other {# Versuche}}",
+    "retrying": "wird erneut versucht",
+    "due": "Geplant für {at}",
+    "empty": "Noch keine Nachrichten.",
+    "more": "Mehr laden",
+    "failed": "Die Nachrichten konnten nicht geladen werden.",
+    "errorSms": {
+      "provider_rejected": "Vom SMS-Anbieter abgelehnt",
+      "provider_unavailable": "SMS-Anbieter nicht erreichbar",
+      "provider_not_configured": "SMS nicht eingerichtet"
+    },
+    "reported": "gemeldet {at}"
+  },
+  "hq": {
+    "overview": {
+      "title": "Alle Standorte",
+      "sub": "Die Reservierungen aller Standorte an einem Tag. Öffnen Sie eine Reservierung, um sie in ihrem Standort zu bearbeiten.",
+      "week": "Gäste pro Standort diese Woche",
+      "location": "Standort",
+      "coversShort": "{count, plural, one {# Gast} other {# Gäste}}",
+      "requests": "{count, plural, one {# Anfrage} other {# Anfragen}}",
+      "unassigned": "{count, plural, one {# ohne Tisch} other {# ohne Tisch}}",
+      "open": "Standort öffnen",
+      "empty": "Keine Reservierungen an diesem Tag.",
+      "noName": "Kein Name",
+      "noTable": "Kein Tisch",
+      "reservations": "{count, plural, one {# Reservierung} other {# Reservierungen}}",
+      "locations": "{count, plural, one {# Standort} other {# Standorte}}"
+    },
+    "locations": {
+      "title": "Standorte",
+      "sub": "Die Restaurants Ihrer Organisation. Ein neuer Standort startet ohne Services und Tische; richten Sie diese in den Einstellungen ein.",
+      "new": "Neuer Standort",
+      "newMeta": "Zeitzone und öffentliche Adresse sind fest, sobald der Standort existiert.",
+      "editMeta": "Zeitzone und öffentliche Adresse sind fest; Reservierungen und öffentliche Links hängen davon ab.",
+      "created": "Standort {name} angelegt.",
+      "slug": "Interner Name (Slug)",
+      "country": "Land (ISO-Code)",
+      "errors": {
+        "LOCATION_SLUG_TAKEN": "Dieser interne Name wird bereits verwendet.",
+        "PUBLIC_SLUG_TAKEN": "Diese öffentliche Adresse wird bereits verwendet.",
+        "STALE_VERSION": "Jemand anderes hat diesen Standort inzwischen geändert. Die neuesten Daten wurden geladen."
+      }
+    },
+    "siblings": {
+      "title": "Andere Standorte anzeigen",
+      "sub": "Lassen Sie Gäste auf der Buchungsseite eines Standorts auch Ihre anderen Standorte sehen.",
+      "enabled": "Andere Standorte vorschlagen",
+      "enabledHint": "Standardmäßig an. Aus: Keine Buchungsseite zeigt andere Standorte.",
+      "locations": "Welche Standorte vorgeschlagen werden",
+      "shown": "{name} vorschlagen",
+      "single": "Ihre Organisation hat nur einen Standort.",
+      "publicNote": "Die öffentliche Buchungsseite zeigt die Vorschläge ab der neuen Buchungsseite (Block B37)."
+    }
+  },
+  "pub": {
+    "documentTitle": "Tisch reservieren · {name}",
+    "loading": "Buchungsseite wird geladen…",
+    "loadFailed": "Die Buchungsseite konnte nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "notFound": {
+      "title": "Diese Buchungsseite existiert nicht",
+      "body": "Prüfen Sie den verwendeten Link oder wenden Sie sich an das Restaurant."
+    },
+    "closed": {
+      "title": "Online-Reservierung ist geschlossen",
+      "body": "{name} nimmt derzeit keine Online-Reservierungen an.",
+      "phone": "Sie können das Restaurant anrufen: {phone}."
+    },
+    "stepOf": "Schritt {step} von {total}",
+    "party": {
+      "title": "Tisch reservieren",
+      "intro": "Wir freuen uns auf Ihren Besuch.",
+      "label": "Anzahl Gäste",
+      "less": "Ein Gast weniger",
+      "more": "Ein Gast mehr",
+      "guests": "{count, plural, one {# Gast} other {# Gäste}}",
+      "request": "Gruppen mit mehr als {max} Gästen senden eine Anfrage; das Restaurant bestätigt sie, sobald es den Raum geplant hat.",
+      "tooLarge": "Für Gruppen mit mehr als {max} Gästen wenden Sie sich bitte an das Restaurant.",
+      "tooLargePhone": "Für Gruppen mit mehr als {max} Gästen rufen Sie bitte das Restaurant an: {phone}."
+    },
+    "calendar": {
+      "label": "Datum",
+      "previous": "Vorheriger Monat",
+      "next": "Nächster Monat",
+      "legendFull": "nichts frei für diese Gruppe",
+      "legendOff": "geschlossen oder außerhalb des Buchungszeitraums",
+      "day": {
+        "bookable": "verfügbar",
+        "full": "nichts frei für diese Gruppe",
+        "closed": "geschlossen",
+        "outside": "außerhalb des Buchungszeitraums"
+      }
+    },
+    "date": {
+      "full": "Am {date} ist online nichts frei für {guests}.",
+      "next": "Erstes verfügbares Datum:",
+      "noneThisMonth": "Diesen Monat ist online nichts frei für {guests}.",
+      "nextMonth": "Nächsten Monat ansehen",
+      "choose": "Uhrzeit wählen"
+    },
+    "siblings": {
+      "title": "Unsere anderen Standorte",
+      "intro": "Diese Restaurants der Gruppe haben vielleicht noch Platz:"
+    },
+    "time": {
+      "label": "Verfügbare Zeiten",
+      "none": "An diesem Datum ist nichts mehr frei für {guests}.",
+      "stay": "Tisch für {minutes} Minuten reserviert",
+      "shortened": "Um {time} gehört der Tisch {minutes} Minuten lang Ihnen, bis {until}.",
+      "request": "Anfrage",
+      "back": "Anderes Datum",
+      "holding": "Tisch wird gehalten…"
+    },
+    "offers": {
+      "label": "Geltende Angebote",
+      "none": "Kein Angebot"
+    },
+    "notice": {
+      "expired": "Die gewählte Zeit wird nicht mehr für Sie gehalten, und es wurde nichts gebucht. Bitte wählen Sie erneut eine Zeit.",
+      "taken": "Diese Zeit wurde gerade vergeben. Bitte wählen Sie eine andere Zeit.",
+      "failed": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut."
+    },
+    "details": {
+      "title": "Fast geschafft",
+      "summary": "{date} um {time} · {guests}",
+      "heldUntil": "Wir halten diese Zeit bis {time} für Sie frei.",
+      "request": "Ihre Reservierung wird als Anfrage gesendet; das Restaurant bestätigt sie später.",
+      "name": "Name",
+      "email": "E-Mail-Adresse",
+      "phone": "Mobilnummer",
+      "occasion": "Anlass (optional)",
+      "note": "Allergie oder Wunsch (optional)",
+      "marketing": "Halten Sie mich über Neuigkeiten und Angebote auf dem Laufenden",
+      "cancelPolicy": "Kostenlose Stornierung bis {hours} Stunden vor Ankunft.",
+      "deposit": "Für Gruppen ab {from} Gästen verlangt das Restaurant eine Anzahlung von {amount} pro Gast. Online wird nichts bezahlt.",
+      "confirm": "Reservierung bestätigen",
+      "sendRequest": "Anfrage senden",
+      "busy": "Wird bearbeitet…",
+      "back": "Andere Zeit",
+      "required": "Bitte füllen Sie dieses Feld aus.",
+      "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+      "invalidPhone": "Geben Sie eine gültige Telefonnummer ein.",
+      "fixFields": "Bitte prüfen Sie die markierten Felder.",
+      "errors": {
+        "DUPLICATE_RESERVATION": "Sie haben zu dieser Zeit bereits eine Reservierung.",
+        "RATE_LIMITED": "Zu viele Versuche. Bitte versuchen Sie es später erneut.",
+        "NETWORK": "Keine Verbindung. Prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
+        "failed": "Die Reservierung konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+        "PUBLIC_BOOKING_CLOSED": "Dieses Restaurant nimmt derzeit keine Online-Reservierungen an.",
+        "GOOGLE_PAUSED": "Reservieren über Google ist derzeit nicht möglich. Bitte rufen Sie das Restaurant an."
+      }
+    },
+    "captcha": {
+      "title": "Bitte bestätigen Sie, dass Sie kein Roboter sind",
+      "body": "Wir haben viele Reservierungen von Ihrer Verbindung erhalten. Bestätigen Sie, um fortzufahren.",
+      "test": "Ich bin kein Roboter",
+      "unconfigured": "Wir können dies derzeit nicht online bestätigen. Bitte wenden Sie sich an das Restaurant.",
+      "unconfiguredPhone": "Wir können dies derzeit nicht online bestätigen. Bitte rufen Sie das Restaurant an: {phone}.",
+      "back": "Zurück"
+    },
+    "done": {
+      "booked": "Ihr Tisch ist reserviert",
+      "request": "Ihre Anfrage ist eingegangen",
+      "bookedBody": "Sie erhalten eine Bestätigung per E-Mail.",
+      "requestBody": "Das Restaurant meldet sich bei Ihnen, sobald es bestätigen kann.",
+      "when": "Wann",
+      "guests": "Personen",
+      "stay": "Tisch reserviert",
+      "stayValue": "{minutes} Minuten, bis {until}",
+      "manage": "Reservierung verwalten",
+      "manageHint": "Bewahren Sie diesen Link auf: Damit können Sie Ihre Reservierung ansehen oder stornieren.",
+      "again": "Weiteren Tisch reservieren"
+    },
+    "manage": {
+      "title": "Ihre Reservierung",
+      "loading": "Ihre Reservierung wird geladen…",
+      "invalid": {
+        "title": "Dieser Link funktioniert nicht",
+        "body": "Prüfen Sie den Link in Ihrer Bestätigungs-E-Mail."
+      },
+      "expired": {
+        "title": "Dieser Link ist abgelaufen",
+        "body": "Die Reservierung liegt in der Vergangenheit, daher funktioniert der Link nicht mehr."
+      },
+      "name": "Name",
+      "when": "Wann",
+      "guests": "Personen",
+      "where": "Restaurant",
+      "statusLabel": "Status",
+      "status": {
+        "confirmed": "Bestätigt",
+        "request": "Anfrage, noch zu bestätigen",
+        "cancelled": "Storniert",
+        "no_show": "Nicht erschienen"
+      },
+      "cancelUntil": "Kostenlose Stornierung bis {when}.",
+      "cancel": "Reservierung stornieren",
+      "confirmCancel": "Möchten Sie diese Reservierung stornieren?",
+      "yesCancel": "Ja, stornieren",
+      "keep": "Nein, behalten",
+      "cancelled": "Ihre Reservierung wurde storniert. Der Tisch ist wieder frei für andere Gäste.",
+      "alreadyCancelled": "Diese Reservierung wurde storniert.",
+      "windowClosed": "Eine kostenlose Online-Stornierung war bis {when} möglich.",
+      "notCancellable": "Diese Reservierung kann nicht mehr online storniert werden.",
+      "contact": "Bitte wenden Sie sich an das Restaurant.",
+      "contactPhone": "Bitte wenden Sie sich an das Restaurant: {phone}.",
+      "failed": "Die Stornierung hat nicht funktioniert. Bitte versuchen Sie es erneut."
+    },
+    "type": {
+      "label": "Weswegen kommen Sie?",
+      "required": "(erforderlich)",
+      "choose": "Wählen Sie, weswegen Sie kommen, um fortzufahren.",
+      "summary": "Gebucht für"
+    },
+    "experience": {
+      "label": "Booking Experience",
+      "including": "Inklusive {reward}",
+      "regular": "Normale Reservierung",
+      "perPerson": "pro Person",
+      "continue": "Weiter",
+      "checking": "Einen Moment…",
+      "summary": "Inklusive {reward}.",
+      "gone": "Das Angebot um {alternative} ist gerade nicht mehr verfügbar. Ihre eigene Zeit {own} ist wieder ausgewählt; Ihre Angaben bleiben erhalten.",
+      "goneTaken": "Das Angebot um {alternative} ist gerade nicht mehr verfügbar.",
+      "agreed": "Booking Experience",
+      "conditions": "Bedingungen: {conditions}",
+      "dropped": "Das Restaurant hat diese Reservierung verschoben; die Belohnung gilt nicht mehr."
+    },
+    "googlePaused": {
+      "title": "Reservieren über Google ist derzeit nicht möglich",
+      "body": "{name} nimmt derzeit keine Reservierungen über Google an."
+    }
+  },
+  "admin": {
+    "title": "Guestit Admin",
+    "nav": {
+      "label": "Guestit Admin",
+      "organisations": "Organisationen",
+      "links": "Restaurant-Verknüpfungen",
+      "pos": "POS-Verbindungen",
+      "support": "Support-Zugang",
+      "workspace": "Zum Arbeitsbereich",
+      "sms": "SMS-Nutzung"
+    },
+    "orgs": {
+      "title": "Organisationen",
+      "sub": "{count, plural, one {# Organisation} other {# Organisationen}}",
+      "new": "Neue Organisation",
+      "newMeta": "Legt die Organisation, ihren ersten Standort und eine Einladung für den Inhaber an.",
+      "empty": "Noch keine Organisationen.",
+      "noAccess": "Sie können keine Organisationen sehen.",
+      "name": "Name",
+      "slug": "Organisations-Slug",
+      "country": "Land (ISO-Code)",
+      "town": "Ort",
+      "locations": "Standorte",
+      "owner": "Inhaber",
+      "created": "Angelegt",
+      "actions": "Aktionen",
+      "archived": "Archiviert",
+      "supportAccess": "Support-Zugang",
+      "organisation": "Organisation",
+      "firstLocation": "Erster Standort",
+      "firstLocationSub": "Jede Organisation startet mit einem Standort; weitere kann die Organisation später hinzufügen.",
+      "locationName": "Name des Standorts",
+      "publicSlug": "Öffentliche Buchungsadresse",
+      "timezone": "Zeitzone",
+      "ownerTitle": "Inhaber",
+      "ownerSub": "Erhält eine Einladung per E-Mail und legt ein Passwort fest; wird Organisationsadministrator.",
+      "ownerEmail": "E-Mail-Adresse des Inhabers",
+      "ownerStatus": {
+        "invited": "Eingeladen",
+        "active": "Aktiv"
+      },
+      "create": "Organisation anlegen",
+      "createAnyway": "Trotzdem anlegen",
+      "duplicateTitle": "Dies scheint eine bestehende Organisation zu sein",
+      "duplicateBody": "Prüfen Sie die Treffer unten. Laden Sie den Inhaber stattdessen zur bestehenden Organisation ein, oder legen Sie sie mit einer Begründung trotzdem an.",
+      "duplicateReason": "Grund für das Anlegen trotzdem",
+      "duplicateHint": "Mindestens 5 Zeichen. Der Grund wird im Audit-Log gespeichert.",
+      "signal": {
+        "name_and_town": "gleicher Name im gleichen Ort",
+        "owner_email": "die E-Mail-Adresse des Inhabers wird dort bereits verwendet",
+        "external_record": "mit demselben Restaurant-Datensatz verknüpft"
+      },
+      "errors": {
+        "ORGANISATION_SLUG_TAKEN": "Dieser Organisations-Slug wird bereits verwendet.",
+        "PUBLIC_SLUG_TAKEN": "Diese öffentliche Buchungsadresse wird bereits verwendet."
+      },
+      "createdDone": "{name} ist angelegt; {email} ist eingeladen."
+    },
+    "support": {
+      "title": "Support-Zugang",
+      "sub": "Zeitlich begrenzter Zugang zu einer Organisation, immer mit Begründung. Endet von selbst.",
+      "noAccess": "Sie können den Support-Zugang nicht verwenden.",
+      "openTitle": "Support-Zugang öffnen",
+      "openMeta": "Höchstens 8 Stunden. Öffnen, Beenden und jede Aktion werden im Audit-Log gespeichert.",
+      "organisation": "Organisation",
+      "choose": "Organisation wählen",
+      "duration": "Dauer",
+      "minutes": "{count, plural, one {# Minute} other {# Minuten}}",
+      "hours": "{count, plural, one {# Stunde} other {# Stunden}}",
+      "reason": "Grund",
+      "reasonHint": "Mindestens 5 Zeichen, zum Beispiel das Ticket oder die Frage des Restaurants.",
+      "open": "Zugang öffnen",
+      "opened": "Der Support-Zugang zu {name} ist geöffnet.",
+      "mineTitle": "Mein Support-Zugang",
+      "mineEmpty": "Sie haben keinen Support-Zugang.",
+      "allTitle": "Alle Support-Zugänge",
+      "allEmpty": "Noch niemand hat den Support-Zugang verwendet.",
+      "user": "Support-Benutzer",
+      "status": "Status",
+      "statuses": {
+        "live": "Aktiv",
+        "expired": "Abgelaufen",
+        "revoked": "Beendet"
+      },
+      "left": "{count, plural, one {noch # Minute} other {noch # Minuten}}",
+      "toWorkspace": "Zum Arbeitsbereich",
+      "end": "Jetzt beenden",
+      "revoke": "Widerrufen",
+      "ended": "Der Support-Zugang zu {name} wurde beendet.",
+      "revoked": "Der Support-Zugang zu {name} wurde widerrufen.",
+      "errors": {
+        "live": "Sie haben bereits einen aktiven Zugang zu dieser Organisation.",
+        "ended": "Dieser Support-Zugang war bereits beendet."
+      }
+    },
+    "links": {
+      "title": "Restaurant-Verknüpfungen",
+      "sub": "Verknüpfen Sie einen Standort mit seinem Datensatz im Restaurantdatensystem, vergleichen Sie beide und verifizieren Sie.",
+      "noAccess": "Nur ein Guestit Admin verifiziert Restaurant-Verknüpfungen.",
+      "empty": "Noch keine Verknüpfungen.",
+      "new": "Verknüpfung vorschlagen",
+      "newMeta": "Wählen Sie den Standort und geben Sie den externen Datensatz so ein, wie Sie ihn gefunden haben.",
+      "location": "Standort",
+      "chooseLocation": "Standort wählen",
+      "allLinked": "Jeder Standort hat bereits eine offene Verknüpfung.",
+      "externalId": "ID des externen Datensatzes",
+      "externalName": "Name im externen System",
+      "externalTown": "Ort im externen System",
+      "externalAddress": "Adresse im externen System",
+      "propose": "Verknüpfung vorschlagen",
+      "proposedDone": "Verknüpfung vorgeschlagen. Vergleichen und verifizieren Sie sie unten.",
+      "guestitSide": "Guestit",
+      "externalSide": "Externer Datensatz",
+      "name": "Name",
+      "town": "Ort",
+      "address": "Adresse",
+      "closedReason": "Grund",
+      "reasonHint": "Mindestens 5 Zeichen; wird im Audit-Log festgehalten.",
+      "status": {
+        "proposed": "Zu verifizieren",
+        "verified": "Verifiziert",
+        "rejected": "Abgelehnt",
+        "unlinked": "Getrennt"
+      },
+      "action": {
+        "verify": "Verifizieren",
+        "reject": "Ablehnen",
+        "unlink": "Trennen"
+      },
+      "reason": {
+        "reject": "Warum ist dies der falsche Datensatz?",
+        "unlink": "Warum wird die Verknüpfung beendet?"
+      },
+      "done": {
+        "verify": "Verknüpfung verifiziert.",
+        "reject": "Verknüpfung abgelehnt.",
+        "unlink": "Verknüpfung beendet."
+      },
+      "errors": {
+        "EXTERNAL_LINK_OPEN": "Dieser Standort hat bereits eine vorgeschlagene oder verifizierte Verknüpfung.",
+        "EXTERNAL_RECORD_LINKED": "Dieser externe Datensatz ist bereits für einen anderen Standort verifiziert.",
+        "EXTERNAL_LINK_STATE": "Diese Verknüpfung wurde inzwischen geändert. Laden Sie die Seite neu."
+      },
+      "syncOn": "Verifizierte Verknüpfungen werden stündlich mit dem Restaurantdatensystem synchronisiert (eine neue Verknüpfung sofort). Name, Adresse, Telefon, USt- und Handelsregisternummer stammen dann aus diesem System und sind in Guestit schreibgeschützt.",
+      "syncOff": "Die Synchronisierung mit dem Restaurantdatensystem ist ausgeschaltet. Sie können weiterhin Verknüpfungen vorschlagen und verifizieren; es wird nichts abgerufen, bis die Verbindung freigegeben ist.",
+      "sync": {
+        "title": "Synchronisierung",
+        "lastSuccess": "Zuletzt vollständig erfolgreich",
+        "counts": "{products} Produkte · {revenue} Umsatzzeilen",
+        "kind": "Daten",
+        "lastRun": "Letzter Lauf",
+        "result": "Ergebnis",
+        "state": {
+          "ok": "Synchronisiert",
+          "failing": "Synchronisierung schlägt fehl",
+          "never": "Noch nicht synchronisiert",
+          "not_synced": "Nicht mehr synchronisiert"
+        },
+        "kinds": {
+          "reference": "Restaurantdaten",
+          "products": "Produkte",
+          "revenue": "Umsatz"
+        },
+        "run": {
+          "running": "Läuft",
+          "succeeded": "Erfolgreich",
+          "failed": "Fehlgeschlagen"
+        },
+        "failure": {
+          "provider_unavailable": "System nicht erreichbar",
+          "provider_error": "Fehler vom System",
+          "provider_not_configured": "Verbindung nicht eingerichtet",
+          "record_not_found": "Datensatz existiert nicht mehr",
+          "other": "unbekannter Fehler"
+        },
+        "rejected": "{count, plural, one {# Datensatz abgelehnt} other {# Datensätze abgelehnt}}"
+      }
+    },
+    "pos": {
+      "title": "POS-Verbindungen",
+      "sub": "Die POS-Verbindungen aller Restaurants und eine neue, wenn der Anbieter keinen Self-Service hat.",
+      "pending": "Eine Verbindung wird aktiv, sobald das Restaurant sein Signaturgeheimnis unter Einstellungen → Integrationen → POS ausstellt; das POS sendet dann Walk-ins an Guestit. Guestit schreibt nie in ein POS, und die Konsole zeigt nie ein Geheimnis.",
+      "noAccess": "Nur ein Guestit Admin verwaltet hier POS-Verbindungen.",
+      "empty": "Noch keine POS-Verbindungen.",
+      "new": "POS-Verbindung erfassen",
+      "newMeta": "Für ein Restaurant, dessen POS-Anbieter keinen Self-Service hat.",
+      "restaurant": "Restaurant",
+      "provider": "POS-Anbieter",
+      "mode": "Eingerichtet von",
+      "state": "Status",
+      "created": "Erfasst",
+      "modes": {
+        "self_service": "Das Restaurant",
+        "admin_managed": "Guestit"
+      },
+      "status": {
+        "pending": "Wartet auf Anbieter",
+        "removed": "Entfernt",
+        "active": "Aktiv"
+      },
+      "create": "Verbindung erfassen",
+      "createdDone": "Verbindung mit {provider} erfasst.",
+      "remove": "Entfernen",
+      "removeLabel": "{provider} bei {location} entfernen",
+      "removedDone": "Verbindung mit {provider} entfernt.",
+      "errors": {
+        "POS_CONNECTION_EXISTS": "Dieser Standort hat bereits eine Verbindung mit diesem Anbieter.",
+        "POS_CONNECTION_REMOVED": "Diese Verbindung wurde bereits entfernt."
+      }
+    },
+    "trial": {
+      "title": "Testphasen",
+      "column": "Testphase",
+      "none": "Keine Organisation befindet sich in einer Testphase.",
+      "convert": "In Kunden umwandeln",
+      "sub": "{count, plural, one {# Organisation in der Testphase} other {# Organisationen in der Testphase}}",
+      "endsAt": "Endet",
+      "duplicate": "Grund bei der Anmeldung",
+      "converted": "{name} ist jetzt Kunde.",
+      "changed": "Diese Testphase wurde inzwischen geändert; die Liste wird aktualisiert.",
+      "flagged": "Ähnlich",
+      "state": {
+        "trial": "Testphase",
+        "grace": "Kulanzzeit",
+        "read_only": "Nur Lesen",
+        "active": "Kunde",
+        "deletion_scheduled": "Löschung geplant",
+        "deleted": "Gelöscht"
+      }
+    },
+    "external": {
+      "open": "Aus dem Restaurantsystem",
+      "title": "Neue Organisation aus dem Restaurantsystem",
+      "meta": "Suchen Sie das Restaurant, prüfen Sie seine Daten und füllen Sie nur aus, was Guestit verwaltet. Die Verknüpfung wird sofort geprüft.",
+      "searchTitle": "Restaurant suchen",
+      "search": "Name, Ort oder Nummer",
+      "searchAction": "Suchen",
+      "results": "Gefundene Restaurants",
+      "none": "Kein Restaurant gefunden.",
+      "linked": "Bereits verknüpft",
+      "fromRecord": "Aus dem Restaurantsystem",
+      "fromRecordSub": "Diese Daten werden beim Anlegen erneut abgerufen und sind danach in Guestit schreibgeschützt.",
+      "phone": "Telefon",
+      "vat": "USt-IdNr.",
+      "coc": "Handelsregisternummer",
+      "guestitTitle": "Was Guestit verwaltet",
+      "locationEmail": "E-Mail-Adresse des Standorts",
+      "create": "Organisation anlegen",
+      "createdDone": "{name} wurde angelegt und verknüpft. Die Einladung wurde an {email} gesendet.",
+      "errors": {
+        "ORGANISATION_SLUG_TAKEN": "Dieser Organisationscode wird bereits verwendet.",
+        "PUBLIC_SLUG_TAKEN": "Diese Webadresse wird bereits verwendet.",
+        "EXTERNAL_RECORD_LINKED": "Dieser Datensatz ist bereits mit einem anderen Standort verknüpft.",
+        "EXTERNAL_DATA_UNAVAILABLE": "Das Restaurantsystem ist gerade nicht erreichbar."
+      }
+    },
+    "sms": {
+      "title": "SMS-Nutzung",
+      "sub": "Pro Restaurant die Nachrichten und die vom Anbieter gemeldeten Segmente eines Monats, für die manuelle Abrechnung. Ein Monat wird am 5. des Folgemonats abgeschlossen und danach nie mehr geändert.",
+      "month": "Monat",
+      "status": {
+        "open": "Offen",
+        "closed": "Abgeschlossen"
+      },
+      "restaurant": "Restaurant",
+      "messages": "Nachrichten",
+      "segments": "Segmente",
+      "closedAt": "Abgeschlossen am",
+      "total": "Gesamt",
+      "empty": "Keine SMS-Nutzung in diesem Monat.",
+      "noAccess": "Sie haben keinen Zugriff auf die SMS-Nutzung.",
+      "openNote": "Dieser Monat ist noch offen: verspätete Meldungen des Anbieters zählen noch dazu.",
+      "closedNote": "Dieser Monat wurde am {at} abgeschlossen. Verspätete Meldungen zählen zum aktuellen Monat."
+    }
+  },
+  "signup": {
+    "title": "Restaurant registrieren",
+    "intro": "Testen Sie Guestit Book 30 Tage kostenlos. Wir senden Ihnen einen Link zur Bestätigung Ihrer E-Mail-Adresse; Ihr Restaurant wird eingerichtet, sobald Sie ihn öffnen.",
+    "restaurant": "Ihr Restaurant",
+    "restaurantName": "Name des Restaurants",
+    "town": "Ort",
+    "country": "Land",
+    "you": "Sie",
+    "name": "Ihr Name",
+    "email": "E-Mail-Adresse",
+    "password": "Passwort wählen",
+    "trialNote": "Keine Zahlungsdaten nötig. Nach 30 Tagen bleibt Ihr Restaurant noch 7 Tage lesbar, sofern Sie nicht Kunde werden.",
+    "submit": "Registrieren",
+    "submitting": "Wird registriert…",
+    "haveAccount": "Bereits ein Konto? Anmelden",
+    "invalid": "Bitte ausfüllen.",
+    "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+    "sent": "Prüfen Sie Ihren Posteingang: Wir haben eine E-Mail an {email} gesendet.",
+    "sentHint": "Der Link ist 24 Stunden gültig. Nichts angekommen? Prüfen Sie Ihren Spam-Ordner oder registrieren Sie sich erneut.",
+    "countries": {
+      "NL": "Niederlande",
+      "BE": "Belgien",
+      "DE": "Deutschland",
+      "GB": "Vereinigtes Königreich",
+      "FR": "Frankreich"
+    },
+    "captcha": {
+      "title": "Bitte bestätigen Sie, dass Sie kein Roboter sind",
+      "body": "Wir haben viele Registrierungen von Ihrer Verbindung erhalten. Bestätigen Sie, um fortzufahren.",
+      "test": "Ich bin kein Roboter",
+      "unconfigured": "Wir können dies derzeit nicht online bestätigen. Bitte versuchen Sie es später erneut.",
+      "back": "Zurück"
+    },
+    "verify": {
+      "title": "Registrierung bestätigen",
+      "intro": "Ihre E-Mail-Adresse ist durch diesen Link bestätigt. Starten Sie Ihre Testphase, um Ihr Restaurant einzurichten und sich anzumelden.",
+      "start": "Testphase starten",
+      "starting": "Ihr Restaurant wird eingerichtet…",
+      "invalid": "Dieser Link funktioniert nicht. Möglicherweise ist er abgelaufen (Links sind 24 Stunden gültig) oder wurde unvollständig kopiert.",
+      "again": "Erneut registrieren",
+      "closed": "Diese Registrierung wurde bereits abgeschlossen. Melden Sie sich mit Ihrer E-Mail-Adresse an.",
+      "signIn": "Zur Anmeldung",
+      "limited": "Heute wurden zu viele Restaurants von Ihrer Verbindung registriert. Bitte versuchen Sie es morgen erneut.",
+      "duplicateIntro": "Wir kennen bereits ein Restaurant wie {restaurant} in {town}.",
+      "isItYours": "Ist es eines davon?",
+      "matches": "Ähnliche Restaurants",
+      "askAccess": "Zugang anfragen",
+      "askAccessHint": "Wir schreiben den Administratoren des Restaurants eine E-Mail; sie können Sie einladen. Es wird nichts angelegt.",
+      "requested": "Wir haben die Administratoren von {organisation} gebeten, Sie einzuladen. Sie erhalten eine E-Mail, sobald sie das tun.",
+      "different": "Nein, meines ist ein anderes Restaurant",
+      "reason": "Wodurch unterscheidet sich Ihr Restaurant?",
+      "reasonHint": "Mindestens 5 Zeichen, zum Beispiel die Straße. Guestit sieht diese Notiz.",
+      "provision": "Mein Restaurant einrichten"
+    }
+  },
+  "trial": {
+    "banner": {
+      "label": "Testphase",
+      "trial": "{count, plural, one {Noch # Tag in Ihrer Testphase.} other {Noch # Tage in Ihrer Testphase.}}",
+      "grace": "{count, plural, one {Ihre Testphase ist beendet. Noch # Tag, um Kunde zu werden.} other {Ihre Testphase ist beendet. Noch # Tage, um Kunde zu werden.}}",
+      "readOnly": "Ihre Testphase ist beendet. Ihr Restaurant ist schreibgeschützt."
+    }
+  },
+  "checklist": {
+    "title": "Loslegen",
+    "progress": "{done} von {total} erledigt",
+    "done": "Erledigt",
+    "hide": "Diese Liste ausblenden",
+    "tables": {
+      "title": "Tische und Bereiche hinzufügen",
+      "body": "Damit Reservierungen einen Tisch erhalten."
+    },
+    "hours": {
+      "title": "Öffnungszeiten festlegen",
+      "body": "Damit Gäste buchen können, wenn Sie geöffnet haben."
+    },
+    "widget": {
+      "title": "Buchungs-Widget gestalten",
+      "body": "Wählen Sie das Aussehen und die Fragen, die Gäste beantworten.",
+      "markDone": "Als erledigt markieren"
+    }
+  },
+  "export": {
+    "title": "Daten herunterladen",
+    "body": "Laden Sie alle Daten Ihrer Organisation als ZIP-Datei mit CSV-Dateien herunter: Standorte, Bereiche, Tische, Services, Gäste, Reservierungen und die Warteliste. Sie bestätigen zuerst mit Ihrem Passwort.",
+    "download": "Daten herunterladen",
+    "preparing": "Datei wird vorbereitet…",
+    "done": "Ihre Daten wurden heruntergeladen."
+  },
+  "optimizer": {
+    "title": "Vorschläge",
+    "sub": "Bessere Tischwahl für die aktuelle Situation. Nichts ändert sich, bis Sie einen Vorschlag anwenden.",
+    "noService": "Keine Services an diesem Tag.",
+    "none": "Derzeit keine bessere Tischwahl.",
+    "hidden": "{count, plural, one {# ignorierter Vorschlag ist ausgeblendet, bis sich die Situation ändert.} other {# ignorierte Vorschläge sind ausgeblendet, bis sich die Situation ändert.}}",
+    "unavailable": "Vorschläge sind derzeit nicht verfügbar. Weisen Sie Tische manuell zu.",
+    "cutoffPassed": "Dieser Service hat begonnen: Tische von anwesenden Gästen bleiben, wo sie sind.",
+    "move": "({party} P.) von {from} nach {to}",
+    "seat": "({party} P.) erhält {to}",
+    "effect": "Gewinn {value}",
+    "apply": "Anwenden",
+    "ignore": "Ignorieren",
+    "applied": "Vorschlag angewendet.",
+    "ignored": "Vorschlag ignoriert.",
+    "stale": "Die Situation hat sich geändert; die Vorschläge wurden aktualisiert.",
+    "lockCost": "Gesperrte Tische kosten diesen Service {value} Punkte eines besseren Plans.",
+    "triggerAt": "{label} um {time}",
+    "reason": {
+      "seat-unassigned": "Gibt einer Reservierung ohne Tisch einen Tisch.",
+      "less-waste": "Weniger leere Plätze.",
+      "fewer-combinations": "Weniger kombinierte Tische.",
+      "less-fragmentation": "Hält größere Tische zusammenhängend frei.",
+      "keeps-capacity": "Hält Platz für spätere Reservierungen frei.",
+      "preference": "Entspricht den Wünschen des Gastes besser."
+    },
+    "trigger": {
+      "booking": "nach einer neuen Reservierung",
+      "cancel": "nach einer Stornierung",
+      "late": "ein Gast verspätet sich",
+      "no_show": "nach einem No-Show",
+      "walk_in": "nach einem Walk-in",
+      "block": "nach einer Tischsperre",
+      "manual": "nach einer Änderung",
+      "replan": "nach einem neuen Plan"
+    }
+  },
+  "explain": {
+    "title": "Warum dieser Tisch",
+    "score": "Option {rank} · Punktzahl {score}",
+    "origin": {
+      "staff": "{table} wurde vom Personal gewählt.",
+      "engine": "Guestit hat {table} für die Online-Reservierung gewählt.",
+      "optimizer": "{table} stammt aus einem angewendeten Vorschlag.",
+      "import": "{table} stammt aus einem Import.",
+      "pos": "{table} stammt aus der Kasse."
+    },
+    "override": "Dies war nicht die erste Wahl des Systems.",
+    "now": "Keine erfasste Entscheidung: erklärt anhand des aktuellen Raumplans.",
+    "status": {
+      "chosen": "gewählt",
+      "feasible": "möglich",
+      "discarded": "nicht möglich"
+    }
+  },
+  "reports": {
+    "title": "Berichte",
+    "hqTitle": "Berichte über alle Standorte",
+    "sub": "{count, plural, one {Letzter # Tag bis {to} · berechnet aus Ihren eigenen Reservierungen} other {Letzte # Tage, {from} bis {to} · berechnet aus Ihren eigenen Reservierungen}}",
+    "hqSub": "{count, plural, one {Alle Standorte, letzter # Tag bis {to}} other {Alle Standorte, {from} bis {to}}}",
+    "periodLabel": "Zeitraum",
+    "period": "{count, plural, one {# Tag} other {# Tage}}",
+    "figures": "Kennzahlen",
+    "minutes": "{count, plural, one {# Min.} other {# Min.}}",
+    "tile": {
+      "guests": "Erschienene Gäste",
+      "guestsDetail": "{arrived} von {booked} Reservierungen erschienen",
+      "occupancy": "Geplante Auslastung",
+      "occupancyDetail": "geplante Sitzplatzstunden gegenüber der Kapazität",
+      "noShows": "No-Show-Quote",
+      "noShowsDetail": "{count} von {of} vergangenen Reservierungen",
+      "cancelled": "Storniert",
+      "cancelledDetail": "{count} von {of} getätigten Reservierungen",
+      "party": "Durchschnittliche Gruppengröße",
+      "partyDetail": "Gäste pro erschienener Reservierung",
+      "stay": "Durchschnittliche Sitzzeit",
+      "stayMeasured": "{count, plural, one {gemessen über # Besuch} other {gemessen über # Besuche}}",
+      "stayPlanned": "Schätzung auf Basis der geplanten Dauer",
+      "turns": "Tischumschläge",
+      "turnsDetail": "{count, plural, one {pro genutztem Tisch, über # Service} other {pro genutztem Tisch, über # Services}}",
+      "turnsNone": "noch kein Service mit Tischen",
+      "repeat": "Wiederholter Besuch",
+      "repeatDetail": "{count, plural, one {von # Gast mit Profil} other {von # Gästen mit Profil}}",
+      "repeatNone": "noch keine verknüpften Gäste"
+    },
+    "weekdayTitle": "Gäste pro Wochentag",
+    "busiest": "{day} ist Ihr stärkster Tag: {share} % der Gäste.",
+    "noGuests": "Noch keine Gäste in diesem Zeitraum.",
+    "weekday": {
+      "mon": "Mo",
+      "tue": "Di",
+      "wed": "Mi",
+      "thu": "Do",
+      "fri": "Fr",
+      "sat": "Sa",
+      "sun": "So"
+    },
+    "arrivalsTitle": "Ankünfte im Tagesverlauf",
+    "peak": "Die Spitze liegt um {time}: {share} % der Ankünfte.",
+    "noArrivals": "Noch keine Ankünfte in diesem Zeitraum.",
+    "sourcesTitle": "Woher Ihre Buchungen kommen",
+    "sourcesSub": "Was über Ihr eigenes Widget oder Google eingeht, kostet Sie keine Provision.",
+    "typesTitle": "Reservierungstypen",
+    "typesSub": "{count, plural, one {# Reservierung, stornierte nicht mitgezählt.} other {# Reservierungen, stornierte nicht mitgezählt.}}",
+    "typesLimit": "{count, plural, one {Verfügbar für Zeiträume bis # Tag.} other {Verfügbar für Zeiträume bis # Tage.}}",
+    "noType": "Kein Typ",
+    "daysTitle": "Pro Tag und Service",
+    "daysSub": "Gäste: erschienen / erwartet. Auslastung ist die geplante Auslastung; Tischumschläge pro Service.",
+    "col": {
+      "day": "Tag",
+      "booked": "Buchungen",
+      "guests": "Gäste",
+      "noShows": "No-Shows",
+      "cancelled": "Storniert",
+      "occupancy": "Auslastung",
+      "turns": "Umschläge",
+      "location": "Standort",
+      "repeat": "Wiederholt"
+    },
+    "locationsTitle": "Pro Standort",
+    "locationsSub": "Die Summe addiert die Standorte; ein Gast, der mehrere Standorte besucht, zählt einmal.",
+    "total": "Gesamt",
+    "revenue": "Umsatz pro Gast, RevPASH und Ausgaben pro Tisch erscheinen erst, wenn Kassendaten verknüpft sind. Ohne diese schätzt Guestit sie nicht.",
+    "opt": {
+      "title": "Tischplaner",
+      "sub": "Wie gut die Tische genutzt wurden und wie die Vorschläge des Planers angenommen wurden. Schätzungen sind als solche gekennzeichnet; keine Geldbeträge.",
+      "seatUtilization": "Platznutzung",
+      "seatUtilizationDetail": "{guests} Gäste auf {seats} Plätzen",
+      "capacity": "Genutzte Kapazität",
+      "capacityDetail": "geplante Sitzplatzstunden ÷ verfügbare Sitzplatzstunden",
+      "fragmentation": "Leerlauflücken",
+      "hours": "{value} Std.",
+      "fragmentationDetail": "{count, plural, one {pro Service, über # Service} other {pro Service, über # Services}}",
+      "turnEfficiency": "Umschlageffizienz",
+      "turnEfficiencyDetail": "{count, plural, one {gemessen ÷ geplant, # Aufenthalt} other {gemessen ÷ geplant, # Aufenthalte}}",
+      "rejected": "Abgewiesene Nachfrage",
+      "rejectedDetail": "{count} von {of} Online-Suchen fanden einen ausgebuchten Tag",
+      "acceptance": "Angewendete Vorschläge",
+      "acceptanceDetail": "{count} von {of} vorgeschlagenen Verschiebungen",
+      "overrides": "Abweichungen durch Personal",
+      "overridesDetail": "{count} von {of} Zuweisungen durch Personal",
+      "unlocked": "Freigewordene Plätze",
+      "unlockedDetail": "{count, plural, one {durch # angewendete Verschiebung} other {durch # angewendete Verschiebungen}}",
+      "durationError": "Fehler der Aufenthaltsprognose",
+      "durationErrorDetail": "{count, plural, one {Mittelwert, über # Aufenthalt} other {Mittelwert, über # Aufenthalte}}",
+      "calibrationTitle": "No-Show-Prognosen im Vergleich zum Ergebnis",
+      "calibrationSub": "{count, plural, one {# Prognose vor der Ankunft erstellt} other {# Prognosen vor der Ankunft erstellt}}",
+      "calibrationNone": "Noch keine Prognosen zum Vergleichen.",
+      "col": {
+        "bucket": "Prognostizierte Wahrscheinlichkeit",
+        "predictions": "Prognosen",
+        "predicted": "Mittlere Prognose",
+        "actual": "Wurde No-Show"
+      },
+      "models": "Modelle: {versions}"
+    },
+    "demand": {
+      "title": "Erwartete Gäste heute",
+      "sub": "Eine Schätzung pro halbe Stunde anhand desselben Wochentags der letzten acht Wochen. Nur zur Anzeige; die Verfügbarkeit ändert sich nicht.",
+      "none": "Noch nicht genug Verlauf für eine Schätzung.",
+      "slot": "{time}: etwa {value} Gäste"
+    },
+    "google": {
+      "title": "Google als Kanal",
+      "sub": "Reservierungen mit Herkunft Google: {share} aller Reservierungen in diesem Zeitraum.",
+      "col": {
+        "origin": "Herkunft",
+        "reservations": "Reservierungen",
+        "guests": "Gäste",
+        "cancellations": "Storniert",
+        "noShows": "No-Shows",
+        "revenue": "Umsatz"
+      },
+      "origin": {
+        "link": "Reservierungslink",
+        "unknown": "Kanal unbekannt"
+      },
+      "weekdays": "Gäste pro Wochentag",
+      "day": {
+        "mon": "Mo",
+        "tue": "Di",
+        "wed": "Mi",
+        "thu": "Do",
+        "fri": "Fr",
+        "sat": "Sa",
+        "sun": "So"
+      },
+      "peakHour": "Die meisten Gäste über Google kommen gegen {hour} an.",
+      "note": "Gäste umfassen bestätigte und angefragte Reservierungen. Der Umsatz folgt, sobald die Kasse ihn meldet; Provision oder Konversion werden nicht geschätzt."
+    }
+  },
+  "predict": {
+    "expected": "Erwartet: {parts}",
+    "noShows": "~{value} No-Shows",
+    "cancellations": "~{value} Stornierungen",
+    "dayHint": "Eine Schätzung aus den letzten 90 Tagen an diesem Standort. Sie ändert nichts: Verfügbarkeit und Tische bleiben unverändert.",
+    "stay": "{count, plural, one {Prognostizierte Aufenthaltsdauer {minutes} Min. (aus # gemessenem Aufenthalt; die Reservierung behält {planned} Min.)} other {Prognostizierte Aufenthaltsdauer {minutes} Min. (aus # gemessenen Aufenthalten; die Reservierung behält {planned} Min.)}}",
+    "stayDefault": "Prognostizierte Aufenthaltsdauer {minutes} Min.: noch zu wenige gemessene Aufenthalte, daher die geplante Dauer"
+  },
+  "attach": {
+    "title": "Anhänge",
+    "count": "{count} von {max}",
+    "subChange": "Fügen Sie einen Screenshot mit Strg/Cmd+V ein oder wählen Sie eine Datei aus bzw. legen Sie sie hier ab. Eine Datei lässt sich öffnen, sobald die Virenprüfung abgeschlossen ist.",
+    "subRead": "Screenshots und Dokumente zu dieser Reservierung. Eine Datei lässt sich öffnen, sobald die Virenprüfung abgeschlossen ist.",
+    "paste": "Aus der Zwischenablage einfügen",
+    "pasteHint": "Kein Zugriff auf die Zwischenablage. Verwenden Sie Strg/Cmd+V, während diese Reservierung geöffnet ist.",
+    "noImage": "In der Zwischenablage ist kein Bild.",
+    "drop": "Datei hier ablegen oder zum Auswählen klicken",
+    "limits": "JPEG, PNG, WebP oder PDF · max. {mb} MB",
+    "uploading": "Wird hochgeladen…",
+    "added": "{name} wurde hinzugefügt und wird auf Viren geprüft.",
+    "duplicate": "Diese Datei ist bereits an diese Reservierung angehängt.",
+    "deleted": "{name} wurde gelöscht.",
+    "empty": "Noch keine Anhänge.",
+    "unknownUploader": "Unbekannt",
+    "view": "Ansehen",
+    "hide": "Ausblenden",
+    "newTab": "In neuem Tab öffnen",
+    "delete": "{name} löschen",
+    "confirmLabel": "Löschen bestätigen",
+    "confirmDelete": "Ja, löschen",
+    "status": {
+      "quarantined": "Wird geprüft",
+      "infected": "Blockiert: Virus gefunden",
+      "failed": "Prüfung fehlgeschlagen"
+    },
+    "error": {
+      "ATTACHMENT_TOO_LARGE": "Eine Datei darf höchstens 10 MB groß sein.",
+      "ATTACHMENT_TYPE": "Nur JPEG-, PNG- und WebP-Bilder sowie PDF-Dokumente können angehängt werden.",
+      "ATTACHMENT_EMPTY": "Die Datei ist leer.",
+      "ATTACHMENT_MALFORMED": "Die Datei ist beschädigt oder unvollständig.",
+      "ATTACHMENT_LIMIT_RESERVATION": "Eine Reservierung kann höchstens 10 Anhänge haben.",
+      "ATTACHMENT_LIMIT_LOCATION": "Dieser Standort hat seine 2 GB für Anhänge aufgebraucht. Löschen Sie Dateien, um Platz zu schaffen.",
+      "ATTACHMENTS_UNAVAILABLE": "Anhänge sind derzeit nicht verfügbar.",
+      "ATTACHMENT_SCANNING": "Die Datei wird noch auf Viren geprüft.",
+      "ATTACHMENT_BLOCKED": "Die Datei hat die Virenprüfung nicht bestanden und kann nicht geöffnet werden."
+    }
+  },
+  "clip": {
+    "label": "Zusätzliche Informationen: {what}",
+    "remark": "Anmerkung",
+    "files": "{count, plural, one {# Datei} other {# Dateien}}",
+    "invoice": "Rechnungsdaten"
+  },
+  "invoice": {
+    "title": "Rechnungsdaten",
+    "sub": "Für eine Rechnung auf den Namen eines Unternehmens. Alle Felder sind optional.",
+    "subRead": "Die Daten, die der Gast auf der Rechnung haben möchte.",
+    "none": "Keine Rechnungsdaten",
+    "filled": "Rechnungsdaten ausgefüllt",
+    "field": {
+      "name": "Name (Unternehmen)",
+      "address": "Adresse",
+      "email": "E-Mail für die Rechnung",
+      "attn": "z. Hd.",
+      "vatNumber": "USt-IdNr.",
+      "kvkNumber": "Nummer der niederländischen Handelskammer (KvK)",
+      "description": "Beschreibung"
+    },
+    "hint": {
+      "vat": "Dies sieht nicht nach einer niederländischen USt-IdNr. aus (NL123456789B01). Sie können sie trotzdem speichern.",
+      "kvk": "Eine KvK-Nummer hat 8 Ziffern. Sie können sie trotzdem speichern."
+    },
+    "takeOver": "Name und E-Mail des Gastes übernehmen",
+    "useSaved": "Gespeicherte Daten von {name} verwenden",
+    "saveToGuest": "Im Gastprofil speichern",
+    "savedToGuest": "Rechnungsdaten beim Gast gespeichert",
+    "clear": "Leeren",
+    "saveHint": "Die Rechnungsdaten werden gespeichert, wenn Sie die Reservierung speichern."
+  },
+  "bx": {
+    "title": "Booking Experience",
+    "reward": "Belohnung",
+    "agreedFor": "Vereinbarung",
+    "agreedMoment": "{date} um {time} (Gast wählte zuerst {original})",
+    "conditions": "Bedingungen",
+    "status": "Status",
+    "state": {
+      "open": "Noch nicht ausgegeben",
+      "partly": "{used} von {total} ausgegeben",
+      "issued": "Ausgegeben",
+      "dropped": "Nach einer Änderung entfallen"
+    },
+    "issue": "Belohnung ausgegeben",
+    "issued": "Belohnung erfasst",
+    "corrected": "Belohnung korrigiert",
+    "history": "Ausgegebene Belohnungen",
+    "correct": "Korrigieren",
+    "reason": "Grund für die Korrektur",
+    "correctConfirm": "Korrektur speichern",
+    "line": {
+      "applied": "{count, plural, one {# ausgegeben am {when}} other {# ausgegeben am {when}}}",
+      "reversed": "{count, plural, one {# korrigiert (ausgegeben am {when})} other {# korrigiert (ausgegeben am {when})}}"
+    },
+    "droppedHint": "Das Team hat bei einer Änderung entschieden, dass diese Belohnung entfällt.",
+    "move": {
+      "title": "Hinweis:",
+      "text": "Die Belohnung wurde für {time} vereinbart. Wählen Sie, ob die Belohnung für die neue Uhrzeit bestehen bleibt.",
+      "keep": "Belohnung behalten",
+      "drop": "Belohnung streichen",
+      "usedHint": "Ein Teil wurde bereits ausgegeben; korrigieren Sie das zuerst, um die Belohnung zu streichen.",
+      "required": "Wählen Sie bei der Booking Experience, ob die Belohnung bestehen bleibt oder entfällt."
+    },
+    "mark": {
+      "open": "Booking Experience, Belohnung noch auszugeben",
+      "issued": "Booking Experience, Belohnung ausgegeben"
+    },
+    "report": {
+      "title": "Booking Experiences",
+      "sub": "Angezeigt und gewählt sind Richtwerte (einmal pro Besuch der Buchungsseite). Keine Umsatzaussagen.",
+      "col": {
+        "name": "Experience",
+        "shown": "Angezeigt",
+        "selected": "Gewählt",
+        "booked": "Gebucht",
+        "otherTime": "Andere Zeit",
+        "issued": "Ausgegeben",
+        "cost": "Geschätzte Kosten",
+        "window": "Fenster",
+        "firstRound": "Erste Runde",
+        "withExperience": "Mit Experience"
+      },
+      "eveningsTitle": "Pro Abend",
+      "note": "Die Kosten sind eine Schätzung: ausgegebene Artikel × Einkaufspreis laut Vereinbarung."
+    }
+  },
+  "phone": {
+    "country": "Ländervorwahl"
+  }
+}

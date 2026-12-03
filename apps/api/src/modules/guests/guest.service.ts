@@ -7,6 +7,7 @@ import type {
   GuestQuery,
   RecordConsentRequest,
   UpdateGuestRequest,
+  Locale,
 } from '@guestit/contracts';
 import {
   changedInvoiceFields,
@@ -57,7 +58,7 @@ export interface ImportedGuestFields {
   name: string | null;
   email: string | null;
   phone: string | null;
-  language: 'nl' | 'en' | null;
+  language: Locale | null;
   tags: string[];
   notes: string | null;
   blocked: boolean;

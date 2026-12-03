@@ -1,4 +1,5 @@
 import type { FeasibleSeat, Locale, Reservation } from '@guestit/contracts';
+import { localeTag } from '@guestit/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -125,7 +126,7 @@ export function AssignPage() {
       ? t('assign.today')
       : r.businessDate === addDays(today, 1)
         ? t('assign.tomorrow')
-        : new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'nl-NL', {
+        : new Intl.DateTimeFormat(localeTag(locale), {
             weekday: 'short',
             day: 'numeric',
             month: 'short',
