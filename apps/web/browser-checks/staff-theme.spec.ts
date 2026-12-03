@@ -380,9 +380,23 @@ for (const width of [320, 390]) {
   });
 }
 
-for (const width of [768, 1024]) {
-  test(`responsive ${width}: the page menu starts closed and opens over the screen`, async ({ page }) => {
+/** The adapted tablet view of FEAT-018, chosen on this device before the page loads. */
+async function touchLayout(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('guestit.layoutMode', 'touch'));
+}
+
+// FEAT-018 (register DR-143): from 761 px the page menu stays beside the screen,
+// as on a laptop; below that, and in the adapted tablet view, it opens over it.
+for (const [width, touch] of [
+  [744, false],
+  [768, true],
+  [1024, true],
+] as const) {
+  test(`responsive ${width}${touch ? ' adapted tablet view' : ''}: the page menu starts closed and opens over the screen`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 900 });
+    if (touch) await touchLayout(page);
     const api = await scenario(page);
     await page.goto(LIST);
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
@@ -403,6 +417,26 @@ for (const width of [768, 1024]) {
   });
 }
 
+for (const width of [768, 1024]) {
+  test(`responsive ${width}: a tablet shows the laptop's rail and page menu beside the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const api = await scenario(page);
+    await page.goto(LIST);
+    await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
+    const panel = page.locator('.cms-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS('position', 'static');
+    const rail = (await page.locator('.cms-rail').boundingBox())!;
+    expect(rail.width).toBe(120);
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBe(rail.x + rail.width);
+    expect((await page.locator('.workspace').boundingBox())!.x).toBe(box.x + box.width);
+    await nothingSticksOut(page);
+    await noOverflow(page);
+    api.check();
+  });
+}
+
 // FEAT-011 on iPads (register DR-122): Safari's visible area on an iPad mini, 10.2", 11" and 13".
 // These run on the built app: the order of the stylesheets there decided which tablet rule won.
 for (const [width, height] of [
@@ -413,75 +447,106 @@ for (const [width, height] of [
   [1133, 643],
   [1180, 713],
 ] as const) {
-  test(`iPad ${width}x${height}: list, view switch, date, shell and reservation panel`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height });
-    const api = await scenario(page);
-    await page.goto(LIST);
-    const table = page.getByRole('table', { name: 'Reserveringen' });
-    await expect(table.getByText('Familie Jansen')).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+  for (const touch of [false, true]) {
+    test(`iPad ${width}x${height}${touch ? ' adapted tablet view' : ''}: list, view switch, date, shell and reservation panel`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height });
+      if (touch) await touchLayout(page);
+      const api = await scenario(page);
+      await page.goto(LIST);
+      const table = page.getByRole('table', { name: 'Reserveringen' });
+      await expect(table.getByText('Familie Jansen')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
 
-    // Every column header stands above its own column, and the list fills its card.
-    const layout = await table.evaluate((el: HTMLTableElement) => {
-      const left = (cells: HTMLCollectionOf<HTMLTableCellElement>) =>
-        [...cells].filter((c) => c.getClientRects().length).map((c) => Math.round(c.getBoundingClientRect().left));
-      return {
-        head: left(el.tHead!.rows[0]!.cells),
-        row: left(el.tBodies[0]!.rows[0]!.cells),
-        gap: el.parentElement!.clientWidth - el.tHead!.rows[0]!.getBoundingClientRect().width,
-      };
+      // Every column header stands above its own column, and the list fills its card.
+      const layout = await table.evaluate((el: HTMLTableElement) => {
+        const left = (cells: HTMLCollectionOf<HTMLTableCellElement>) =>
+          [...cells].filter((c) => c.getClientRects().length).map((c) => Math.round(c.getBoundingClientRect().left));
+        return {
+          head: left(el.tHead!.rows[0]!.cells),
+          row: left(el.tBodies[0]!.rows[0]!.cells),
+          gap: el.parentElement!.clientWidth - el.tHead!.rows[0]!.getBoundingClientRect().width,
+        };
+      });
+      // A list narrower than 561 px (the page menu beside it on an upright tablet) shows cards (FEAT-018).
+      const cards = await table.evaluate((el) => ({
+        on: getComputedStyle(el.tHead!).position === 'absolute',
+        gap: el.parentElement!.clientWidth - el.getBoundingClientRect().width,
+      }));
+      expect(cards.on).toBe(!touch && width > 760 && width < 1000);
+      if (cards.on) expect(Math.abs(cards.gap)).toBeLessThanOrEqual(1);
+      else {
+        expect(layout.head).toEqual(layout.row);
+        expect(Math.abs(layout.gap)).toBeLessThanOrEqual(1);
+      }
+
+      // The date is whole and stands in the middle of its box.
+      const date = await page.locator('.datebox').evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const text = el.querySelector('time')!.getBoundingClientRect();
+        return {
+          cut: el.scrollWidth - el.clientWidth,
+          off: Math.abs((box.top + box.bottom - text.top - text.bottom) / 2),
+          lines: el.querySelector('time')!.getClientRects().length,
+        };
+      });
+      expect(date.cut).toBeLessThanOrEqual(0);
+      expect(date.off).toBeLessThanOrEqual(1.5);
+      expect(date.lines).toBe(1);
+
+      // FEAT-019 item 1: the language is chosen in the user menu, so the top bar keeps the whole location name.
+      const bar = page.locator('.cms-topbar');
+      await expect(bar.getByRole('group', { name: 'Taal' })).toHaveCount(0);
+      const cut = await bar.locator('.cms-location .nm').evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(cut).toBeLessThanOrEqual(0);
+
+      // The shell keeps the screen's height, and the Staff colours survive the build.
+      const rail = (await page.locator('.cms-rail').boundingBox())!;
+      expect(Math.round(rail.y + rail.height)).toBe(height);
+      // The laptop rail is 120 px wide; the overlay layout's 104 px (DR-124). Every label fits on one line.
+      expect(rail.width).toBe(touch || width <= 760 ? 104 : 120);
+      for (const label of await page.locator('.cms-module').all())
+        expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await expect(page.locator('.cms-page-context')).toHaveCSS('color', 'rgb(98, 93, 89)');
+
+      // List and time matrix are one tap apart.
+      const views = page.getByRole('group', { name: 'Lijst of tijdmatrix' });
+      await views.getByRole('button', { name: 'Tijdmatrix' }).click();
+      await expect(page.locator('.mx-blk').first()).toBeVisible();
+      await views.getByRole('button', { name: 'Lijst' }).click();
+      await expect(table).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`ipad-${width}.png`) });
+
+      // The reservation panel shows every field whole.
+      await page.getByRole('button', { name: 'Familie Jansen', exact: true }).click();
+      const panel = page.locator('.slideover');
+      await expect(panel.locator('.edcard h2')).toHaveText('Familie Jansen');
+      const laptop = Math.min(600, Math.max(400, width * 0.38));
+      expect(Math.round((await panel.boundingBox())!.width)).toBe(
+        width <= 820 ? width : touch ? 560 : Math.round(laptop),
+      );
+      const body = await panel.locator('.pbody').evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(body).toBeLessThanOrEqual(0);
+      if (touch) {
+        // The adapted view: every visible control in the panel and the shell is at least 44 px tall.
+        const small = await page.evaluate(() =>
+          [
+            ...document.querySelectorAll<HTMLElement>(
+              '.cms-shell button, .cms-shell input:not([type=checkbox]):not([type=radio]), .cms-shell select',
+            ),
+          ]
+            .filter((el) => el.getClientRects().length && !el.closest('.mx-blk') && !el.classList.contains('mx-blk'))
+            .map((el) => ({ el: el.className || el.tagName, h: el.getBoundingClientRect().height }))
+            .filter((c) => c.h < 43.5),
+        );
+        expect(small).toEqual([]);
+      }
+      await nothingSticksOut(page);
+      await noOverflow(page);
+      api.check();
     });
-    expect(layout.head).toEqual(layout.row);
-    expect(Math.abs(layout.gap)).toBeLessThanOrEqual(1);
-
-    // The date is whole and stands in the middle of its box.
-    const date = await page.locator('.datebox').evaluate((el) => {
-      const box = el.getBoundingClientRect();
-      const text = el.querySelector('time')!.getBoundingClientRect();
-      return {
-        cut: el.scrollWidth - el.clientWidth,
-        off: Math.abs((box.top + box.bottom - text.top - text.bottom) / 2),
-        lines: el.querySelector('time')!.getClientRects().length,
-      };
-    });
-    expect(date.cut).toBeLessThanOrEqual(0);
-    expect(date.off).toBeLessThanOrEqual(1.5);
-    expect(date.lines).toBe(1);
-
-    // FEAT-019 item 1: the language is chosen in the user menu, so the top bar keeps the whole location name.
-    const bar = page.locator('.cms-topbar');
-    await expect(bar.getByRole('group', { name: 'Taal' })).toHaveCount(0);
-    const cut = await bar.locator('.cms-location .nm').evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(cut).toBeLessThanOrEqual(0);
-
-    // The shell keeps the screen's height, and the Staff colours survive the build.
-    const rail = (await page.locator('.cms-rail').boundingBox())!;
-    expect(Math.round(rail.y + rail.height)).toBe(height);
-    // The tablet rail is 104 px wide and every label fits on one line.
-    expect(rail.width).toBe(104);
-    for (const label of await page.locator('.cms-module').all())
-      expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    await expect(page.locator('.cms-page-context')).toHaveCSS('color', 'rgb(98, 93, 89)');
-
-    // List and time matrix are one tap apart.
-    const views = page.getByRole('group', { name: 'Lijst of tijdmatrix' });
-    await views.getByRole('button', { name: 'Tijdmatrix' }).click();
-    await expect(page.locator('.mx-blk').first()).toBeVisible();
-    await views.getByRole('button', { name: 'Lijst' }).click();
-    await expect(table).toBeVisible();
-    await page.screenshot({ path: info.outputPath(`ipad-${width}.png`) });
-
-    // The reservation panel shows every field whole.
-    await page.getByRole('button', { name: 'Familie Jansen', exact: true }).click();
-    const panel = page.locator('.slideover');
-    await expect(panel.locator('.edcard h2')).toHaveText('Familie Jansen');
-    expect((await panel.boundingBox())!.width).toBe(width <= 820 ? width : 560);
-    const body = await panel.locator('.pbody').evaluate((el) => el.scrollWidth - el.clientWidth);
-    expect(body).toBeLessThanOrEqual(0);
-    await nothingSticksOut(page);
-    await noOverflow(page);
-    api.check();
-  });
+  }
 }
 
 for (const width of [320, 390]) {

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { chooseLanguage, inLanguage, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B18 end to end, against the real api and database: the table
@@ -24,10 +24,9 @@ async function signedIn(page: Page, person: Person) {
 }
 
 async function language(page: Page, name: 'English' | 'Nederlands') {
-  const button = page.getByRole('button', { name }).first();
-  if ((await button.getAttribute('aria-pressed')) === 'true') return;
+  if (await inLanguage(page, name)) return;
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale') && r.status() === 204);
-  await button.click();
+  await chooseLanguage(page, name);
   await saved;
 }
 

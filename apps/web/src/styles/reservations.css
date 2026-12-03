@@ -1825,11 +1825,14 @@ body:has(.toast) .planbody .mx-wrap {
     height: 100%;
   }
 }
-@media (max-width: 820px) {
+/* A narrow list leaves out the source and the quick actions (a card shows them again). */
+@container tablelist (max-width: 700px) {
   .tbl .col-src,
   .tbl .col-qa {
     display: none;
   }
+}
+@media (max-width: 820px) {
   .op-id h2 {
     font-size: 20px;
     overflow-wrap: anywhere;
@@ -1901,8 +1904,8 @@ body:has(.toast) .planbody .mx-wrap {
     white-space: nowrap;
   }
 }
-/* 11" tablet upright: without the source column the quick actions fit */
-@media (min-width: 821px) and (max-width: 900px) {
+/* A list of 11" tablet-upright width: without the source column the quick actions fit */
+@container tablelist (min-width: 701px) and (max-width: 780px) {
   .tbl .col-src {
     display: none;
   }

@@ -197,6 +197,7 @@
       "menu": "User menu",
       "account": "My account",
       "switchUser": "Switch with PIN",
+      "touchLayout": "Adapted tablet view",
       "signOut": "Sign out",
       "pinSession": "Signed in with PIN"
     },

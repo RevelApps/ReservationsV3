@@ -17,6 +17,7 @@ import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
+import { stackTable } from '../../ui/stackTable';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, Switch, TextInput, WEEKDAYS } from './controls';
 import { useLocationSettings, useSettingsKey, useSettingsMutation } from './queries';
@@ -143,7 +144,7 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
               {t('settings.bx.empty')}
             </div>
           ) : (
-            <table className="tbl">
+            <table className="tbl rowcards" ref={stackTable}>
               <thead>
                 <tr>
                   <th>{t('settings.bx.name')}</th>

@@ -9,6 +9,7 @@ import { GettingStarted } from '../features/signup/GettingStarted';
 import { TrialBanner } from '../features/signup/TrialBanner';
 import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
+import { layoutMode, overlayNavigation, useLayoutMode, useOverlayNavigation } from '../lib/layout/layout-mode';
 import { ME_KEY } from '../lib/session/session';
 import { Icon } from '../ui/Icon';
 import { LanguageMenuItems } from '../ui/LanguageSwitch';
@@ -31,9 +32,6 @@ export function useSaveLocale() {
   });
 }
 
-// Below 1280 px the page menu is an overlay (styles/responsive.css): it starts closed and closes after a choice.
-const compactNavigation = () => window.matchMedia?.('(max-width: 1279px)').matches ?? false;
-
 /** CMS navigation: a persistent module rail, its page menu, and a full-width top bar (B16). */
 export function StaffLayout() {
   const { t } = useTranslation();
@@ -41,7 +39,15 @@ export function StaffLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const saveLocale = useSaveLocale();
-  const [panelOpen, setPanelOpen] = useState(() => !compactNavigation());
+  // An overlay page menu (narrow window, or the adapted tablet view) starts closed (FEAT-018).
+  const overlay = useOverlayNavigation();
+  const layout = useLayoutMode();
+  const [panelOpen, setPanelOpen] = useState(() => !overlayNavigation());
+  const [wasOverlay, setWasOverlay] = useState(overlay);
+  if (wasOverlay !== overlay) {
+    setWasOverlay(overlay);
+    setPanelOpen(!overlay);
+  }
   const base = `/l/${location.id}`;
   const pathname = useLocation().pathname;
   const atHome = pathname === `${base}/reservations`;
@@ -77,7 +83,7 @@ export function StaffLayout() {
   }, [pathname, panelOpen]);
 
   const pageChosen = () => {
-    if (compactNavigation()) {
+    if (overlayNavigation()) {
       main.current?.focus();
       focusContent.current = true;
       setPanelOpen(false);
@@ -161,6 +167,15 @@ export function StaffLayout() {
             </button>
             <button type="button" role="menuitem" onClick={() => void navigate('/pin')}>
               {t('shell.user.switchUser')}
+            </button>
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              className="layout-choice"
+              aria-checked={layout === 'touch'}
+              onClick={() => layoutMode.set(layout === 'touch' ? 'desktop' : 'touch')}
+            >
+              {t('shell.user.touchLayout')}
             </button>
             <LanguageMenuItems onChange={(locale) => saveLocale.mutate(locale)} />
             <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>

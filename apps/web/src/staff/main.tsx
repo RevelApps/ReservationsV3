@@ -6,6 +6,7 @@ import { AppProviders, createQueryClient } from '../app/providers';
 import { routes } from '../app/routes';
 import { installGlobalErrorHandlers, MonitoringErrorReporter, startErrorMonitoring } from '../lib/observability';
 import { createI18n } from '../lib/i18n';
+import { installLayoutMode } from '../lib/layout/layout-mode';
 import { uiLocale } from '../lib/session/browser-memory';
 import '../styles/entry-staff.css';
 
@@ -14,6 +15,8 @@ import '../styles/entry-staff.css';
 const reporter = new MonitoringErrorReporter('staff');
 installGlobalErrorHandlers(reporter);
 void startErrorMonitoring(reporter);
+// The workspace layout chosen on this device (FEAT-018), set before the first paint.
+installLayoutMode();
 const router = createBrowserRouter(routes);
 const queryClient = createQueryClient();
 // The language last chosen in this browser; after sign-in the user's own setting applies.

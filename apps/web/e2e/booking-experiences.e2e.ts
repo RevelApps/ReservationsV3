@@ -99,7 +99,7 @@ test('the admin creates an experience and publishes it', async ({ page }) => {
   await page.getByRole('button', { name: /Nieuwe experience/ }).click();
   await page.getByLabel(/^Naam/).fill('Vroege vogels');
   await page.getByRole('group', { name: 'Vaste tijden' }).getByRole('button', { name: '17:30' }).click();
-  await page.getByLabel('Voorwaarden voor de gast').fill('Bij aankomst vóór 18:00.');
+  await page.getByLabel('Voorwaarden voor de gast', { exact: true }).fill('Bij aankomst vóór 18:00.');
   await expect(page.getByLabel('Voorbeeld op de boekingspagina')).toContainText('Kies 17:30 in plaats van');
   await shot(page, '01-settings-editor.desktop.nl');
   await page.getByRole('button', { name: 'Opslaan' }).click();

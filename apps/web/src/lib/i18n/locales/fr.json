@@ -197,6 +197,7 @@
       "menu": "Menu utilisateur",
       "account": "Mon compte",
       "switchUser": "Changer avec le code PIN",
+      "touchLayout": "Affichage tablette adapté",
       "signOut": "Se déconnecter",
       "pinSession": "Connecté avec le code PIN"
     },

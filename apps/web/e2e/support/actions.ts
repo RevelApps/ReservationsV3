@@ -73,6 +73,20 @@ const LANGUAGE_CODES: Record<string, string> = { Nederlands: 'nl', English: 'en'
 
 /** Whether the page is shown in this language (the document language follows the choice). */
 export async function inLanguage(page: Page, name: string): Promise<boolean> {
+  // index.html starts as `lang="nl"` and the app applies a signed-in user's language after its first
+  // render; a guest page shows its choice at once.
+  await page.locator('button.cms-avatar, button.av, button[lang]:has(.lang-short)').first().waitFor();
+  if (await page.locator('button.cms-avatar, button.av').count()) {
+    const me = await page.request.get('/api/me');
+    if (me.ok()) {
+      const locale = ((await me.json()) as { user: { locale: string } }).user.locale;
+      // Give the app the moment it needs to show the stored language; a screen switched without
+      // saving (a refused save) keeps its own, and then the screen decides.
+      await expect(page.locator('html'))
+        .toHaveAttribute('lang', locale, { timeout: 3000 })
+        .catch(() => {});
+    }
+  }
   return (await page.locator('html').getAttribute('lang')) === LANGUAGE_CODES[name];
 }
 
@@ -83,7 +97,9 @@ export async function inLanguage(page: Page, name: string): Promise<boolean> {
  */
 export async function chooseLanguage(page: Page, name: string): Promise<void> {
   if (await inLanguage(page, name)) return;
-  const button = page.getByRole('button', { name, exact: true }).first();
+  // The language switch of a guest or sign-in page (its buttons hold the language code), unlike
+  // other buttons with a language name, such as a location's default language in the settings.
+  const button = page.locator(`button[lang="${LANGUAGE_CODES[name]}"]:has(.lang-short)`).first();
   if (await button.isVisible().catch(() => false)) {
     await button.click();
   } else {

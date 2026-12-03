@@ -197,6 +197,7 @@
       "menu": "Benutzermenü",
       "account": "Mein Konto",
       "switchUser": "Mit PIN wechseln",
+      "touchLayout": "Angepasste Tablet-Ansicht",
       "signOut": "Abmelden",
       "pinSession": "Mit PIN angemeldet"
     },

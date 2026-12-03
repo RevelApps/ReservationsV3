@@ -173,9 +173,19 @@ test('desktop: persistent modules, page memory, keyboard search and Escape focus
   check();
 });
 
-for (const width of [320, 390, 768]) {
-  test(`compact ${width}: menu selection, focus and no horizontal overflow`, async ({ page }, info) => {
+// 744 px is an iPad mini upright, below the desktop layout's 761 px; 1024 px is a
+// tablet in the adapted tablet view (FEAT-018, DR-143).
+for (const [width, touch] of [
+  [320, false],
+  [390, false],
+  [744, false],
+  [1024, true],
+] as const) {
+  test(`compact ${width}${touch ? ' adapted tablet view' : ''}: menu selection, focus and no horizontal overflow`, async ({
+    page,
+  }, info) => {
     await page.setViewportSize({ width, height: 844 });
+    if (touch) await page.addInitScript(() => localStorage.setItem('guestit.layoutMode', 'touch'));
     const check = await syntheticApi(page);
     await page.goto(`${BASE}/floor`);
     const toggle = page.getByRole('button', { name: 'Paginamenu' });

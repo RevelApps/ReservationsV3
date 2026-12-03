@@ -71,7 +71,9 @@ if (HTTPS && !process.env.E2E_TLS_CERT) {
   process.env.E2E_TLS_KEY = key;
   process.env.E2E_TLS_CERT = cert;
 }
-const BASE_URL = `${HTTPS ? 'https' : 'http'}://localhost:4173`;
+// E2E_WEB_PORT moves the preview off 4173 when another app on the machine holds it.
+const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 4173);
+const BASE_URL = `${HTTPS ? 'https' : 'http'}://localhost:${WEB_PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -87,7 +89,7 @@ export default defineConfig({
   use: { baseURL: BASE_URL, trace: 'retain-on-failure', ignoreHTTPSErrors: HTTPS },
   projects: (chosen as BrowserName[]).map((name) => ({ name, use: BROWSERS[name] })),
   webServer: {
-    command: 'npm run build && npm run preview',
+    command: `npm run build && npm run preview -- --port ${WEB_PORT}`,
     url: BASE_URL,
     ignoreHTTPSErrors: HTTPS,
     reuseExistingServer: !process.env.CI,

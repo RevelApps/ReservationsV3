@@ -113,6 +113,15 @@ describe('i18n instance', () => {
     expect(i18n.t('auth.signIn.title')).toBe('Sign in');
   });
 
+  it('marks the document with the language it starts in and every later one', async () => {
+    const i18n = createI18n('de');
+    expect(document.documentElement.lang).toBe('de');
+    await i18n.changeLanguage('fr');
+    expect(document.documentElement.lang).toBe('fr');
+    createI18n();
+    expect(document.documentElement.lang).toBe('nl');
+  });
+
   it('picks the browser language for public pages, falling back to Dutch', () => {
     expect(localeFromBrowser(['en-GB', 'nl'])).toBe('en');
     expect(localeFromBrowser(['es-ES', 'it'])).toBe('nl');

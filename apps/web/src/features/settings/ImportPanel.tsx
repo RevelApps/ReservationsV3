@@ -22,6 +22,7 @@ import { formatDateTime } from '../../lib/i18n';
 import { Icon } from '../../ui/Icon';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
+import { stackTable } from '../../ui/stackTable';
 import { useScope } from '../reservations/queries';
 import { COMMIT_STATUSES, CommitSection } from '../import/Commit';
 import { DryRunSection } from '../import/DryRun';
@@ -188,7 +189,7 @@ function HistoryTable({
   const { location } = useCurrent();
   const locale = pickLocale([i18n.language]) ?? 'nl';
   return (
-    <table className="tbl" aria-label={t('settings.import.history')}>
+    <table className="tbl rowcards" ref={stackTable} aria-label={t('settings.import.history')}>
       <thead>
         <tr>
           <th>{t('settings.import.col.file')}</th>

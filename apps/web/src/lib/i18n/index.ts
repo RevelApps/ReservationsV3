@@ -35,9 +35,13 @@ export function createI18n(lng: Locale = DEFAULT_LOCALE): i18n {
       interpolation: { escapeValue: false },
       initAsync: false,
     });
-  instance.on('languageChanged', (language) => {
+  // The document language follows the UI language, also the one it starts in
+  // (the listener is attached after init, so set it once here as well).
+  const mark = (language: string) => {
     if (typeof document !== 'undefined') document.documentElement.lang = language;
-  });
+  };
+  instance.on('languageChanged', mark);
+  mark(instance.resolvedLanguage ?? lng);
   return instance;
 }
 

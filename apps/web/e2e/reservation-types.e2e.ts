@@ -105,7 +105,7 @@ test('the admin adds types and switches the widget question on', async ({ page }
     ['Lunch', '#A8761F'],
   ] as const) {
     await page.getByRole('button', { name: /^Type/ }).click();
-    await page.getByLabel(/^Naam/).fill(name);
+    await page.getByLabel(/^Naam\b(?! ·)/).fill(name);
     await page.getByRole('button', { name: colour }).click();
     await page.getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
