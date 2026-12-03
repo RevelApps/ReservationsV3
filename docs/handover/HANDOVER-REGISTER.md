@@ -21,12 +21,17 @@ handover-001 is listed in `../decisions/DECISION-REGISTER.md` § 3; the version
 | ID | Date | Baseline / previous | Contents | Status |
 |---|---|---|---|---|
 | handover-001 | `TO CONFIRM` | — (first) | The complete v1.0 production handover: 26 build blocks B01–B26, 113 feature IDs, 7 ADRs | **Handed Over** — confirmed by the Product Owner on 2026-11-05 |
+| handover-003 | 2026-12-03 (received) | handover-002 | Guestit Book update: ten feature specifications (repository IDs FEAT-020, FEAT-021, FEAT-022 for the handover's FEAT-010 to FEAT-012, which clash with existing IDs; FEAT-013 to FEAT-019 unchanged), changed decisions CHG-001 to CHG-006, open items DR-NEW-1 to DR-NEW-6 (registered as DR-132 to DR-136 and DR-140), prototype v48 as reference | **Received** — gap analysis `handover-003/PLAN.md` waits for the Product Owner's approval; specifications not yet copied into `../features/` |
 | handover-002 | 2026-11-11 (prepared) | handover-001 | Documentation package v2.0: master v1.1, decision register, standalone architecture, build plan B01–B37, FEAT-002 to FEAT-009 approved with v2.0 decision updates, FEAT-001 superseded, defect fixes DEF-001, DEF-005, DEF-006, DEF-007, DEF-008 | **Ready for Handover** — becomes Handed Over when the Product Owner confirms the transfer took place |
 
 **Open question — `TO CONFIRM`.** The Product Owner has confirmed that the
 initial handover took place, but the exact date has not been recorded here.
 It is left as `TO CONFIRM` rather than estimated. Fill it in and this register
 is complete.
+
+### handover-003 — Guestit Book update of 3 December 2026
+
+See `handover-003/HANDOVER-003.md` and the gap analysis `handover-003/PLAN.md`.
 
 ### handover-002 — documentation v2.0
 

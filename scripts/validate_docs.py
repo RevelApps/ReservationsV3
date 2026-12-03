@@ -42,7 +42,7 @@ def exists(path):
     return os.path.isfile(os.path.join(ROOT, path))
 
 
-EXCLUDED_DIRS = {".git", "node_modules", "build", "prototype", "archive"}
+EXCLUDED_DIRS = {".git", "node_modules", "build", "prototype", "archive", "reference-demo"}  # reference-demo: a handover's prototype (handover-003)
 
 
 def markdown_files(include_history=True):
