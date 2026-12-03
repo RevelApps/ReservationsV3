@@ -16,6 +16,10 @@ export const NotificationTemplateKey = z.enum([
   'reminder',
   'cancellation',
   'waitlist_offer',
+  /** FEAT-019 item 7: staff moved a confirmed reservation to another date or time. */
+  'change',
+  /** FEAT-019 item 7: three hours after the visit, by e-mail, with the location's review link. */
+  'review_request',
 ]);
 export type NotificationTemplateKey = z.infer<typeof NotificationTemplateKey>;
 
@@ -32,6 +36,8 @@ export const NOTIFICATION_PLACEHOLDERS = [
   'minutes',
   'type',
   'experience',
+  /** FEAT-019: the location's review link (the review request only; body only). */
+  'review',
 ] as const;
 export type NotificationPlaceholder = (typeof NOTIFICATION_PLACEHOLDERS)[number];
 
@@ -52,12 +58,17 @@ export const TEMPLATE_PLACEHOLDERS: Record<NotificationTemplateKey, readonly Not
   reminder: [...BASE, 'link', 'type', 'experience'],
   cancellation: BASE,
   waitlist_offer: ['name', 'party', 'time', 'restaurant', 'minutes'],
+  change: [...BASE, 'link', 'type', 'experience'],
+  review_request: ['name', 'restaurant', 'review'],
 };
 
 /** The placeholders in a text that the message does not offer (empty = valid). */
 export function unknownPlaceholders(key: NotificationTemplateKey, text: string, part: 'subject' | 'body'): string[] {
   const allowed = new Set<string>(TEMPLATE_PLACEHOLDERS[key]);
-  if (part === 'subject') allowed.delete('link');
+  if (part === 'subject') {
+    allowed.delete('link');
+    allowed.delete('review');
+  }
   const found = [...text.matchAll(/\{([^{}\s]*)\}/g)].map((match) => match[1]!);
   return [...new Set(found.filter((name) => !allowed.has(name)))];
 }

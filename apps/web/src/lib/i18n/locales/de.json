@@ -1324,7 +1324,19 @@
         "title": "SMS an Gäste",
         "hint": "Für jeden neuen Standort deaktiviert."
       },
-      "foot": "E-Mails werden als \"<restaurant> via Guestit\" versendet. Antworten gehen an die E-Mail-Adresse des Standorts."
+      "review": "5. Bewertungsanfrage",
+      "reviewSub": "Drei Stunden nach dem Besuch eine Dankes-E-Mail mit dem Link zu Ihrer Bewertungsseite. Aus, bis Sie einen Link eingeben und sie einschalten.",
+      "reviewLink": "Link zu Ihrer Bewertungsseite",
+      "reviewLinkNeeded": "Geben Sie zuerst einen Link ein, der mit https:// beginnt.",
+      "foot": "E-Mails werden als \"<restaurant> via Guestit\" versendet. Antworten gehen an die E-Mail-Adresse des Standorts.",
+      "changeEmailEnabled": {
+        "title": "Änderungs-E-Mail",
+        "hint": "Wenn Sie eine bestätigte Reservierung auf ein anderes Datum oder eine andere Uhrzeit verschieben."
+      },
+      "reviewRequestEnabled": {
+        "title": "Bewertungsanfragen senden",
+        "hint": "Nur per E-Mail, einmal pro Besuch."
+      }
     },
     "templates": {
       "title": "E-Mail-Texte",
@@ -1337,7 +1349,9 @@
         "request_confirmed": "Anfrage bestätigt",
         "reminder": "Erinnerung",
         "cancellation": "Stornierung",
-        "waitlist_offer": "Warteliste — Tisch frei"
+        "waitlist_offer": "Warteliste — Tisch frei",
+        "change": "Änderung",
+        "review_request": "Danke & Bewertung"
       },
       "when": {
         "confirmation": "Direkt nach der Buchung",
@@ -1345,7 +1359,9 @@
         "request_confirmed": "Wenn Sie eine Anfrage bestätigen",
         "reminder": "24 Stunden vorher",
         "cancellation": "Nach einer Stornierung",
-        "waitlist_offer": "Wenn Sie einen Tisch anbieten"
+        "waitlist_offer": "Wenn Sie einen Tisch anbieten",
+        "change": "Wenn Sie Datum oder Uhrzeit verschieben",
+        "review_request": "3 Stunden nach dem Besuch"
       },
       "source": {
         "default": "Standardtext",
@@ -2043,6 +2059,10 @@
           "FORBIDDEN": "Dafür haben Sie keine Berechtigung."
         }
       }
+    },
+    "translations": {
+      "title": "Weitere Sprachen",
+      "sub": "Was Gäste sehen, wenn sie in einer anderen Sprache reservieren. Leer gelassen, wird der Name oben angezeigt."
     }
   },
   "notify": {

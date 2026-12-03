@@ -1,0 +1,11 @@
+{
+  "importReport": {
+    "row": "Row",
+    "guest_action": "Guest",
+    "reservation_action": "Reservation",
+    "result": "Result",
+    "code": "Code",
+    "rollback": "Rollback",
+    "rollback_code": "Rollback code"
+  }
+}

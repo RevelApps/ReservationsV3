@@ -508,6 +508,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     position,
     usage: 1,
     version: 1,
+    translations: {},
   });
   const types = [
     type(LUNCH, 'Lunch', '#A8761F'),

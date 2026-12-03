@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import {
   MESSAGING_WEBHOOK_SECRET,
   type Person,
@@ -242,8 +242,7 @@ test.describe('messaging providers (block B36)', () => {
     // English (this Guestit admin exists for this file only).
     const english = await open(browser, platform, { width: 1280, height: 900 }, 'en-GB');
     await english.goto('/admin/sms-usage');
-    const button = english.getByRole('button', { name: 'English' }).first();
-    if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+    await chooseLanguage(english, 'English');
     await expect(english.getByRole('heading', { name: 'SMS usage', level: 1 })).toBeVisible();
     await expect(english.getByRole('table', { name: 'SMS usage' })).toContainText('Segments');
     await shot(english, 'b36-06-console-sms-usage-en');

@@ -9,6 +9,7 @@ import {
 import { localDateAt } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
+import { cleanTranslations } from '../../common/translations';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
@@ -229,6 +230,8 @@ function columns(body: Omit<CreateBookingExperienceRequest, never>) {
     reward_quantity: body.rewardQuantity,
     reward_unit_cost: body.rewardUnitCost,
     guest_conditions: body.guestConditions || null,
+    // FEAT-019: left out = unchanged (Kysely skips undefined).
+    translations: body.translations === undefined ? undefined : JSON.stringify(cleanTranslations(body.translations)),
   };
 }
 

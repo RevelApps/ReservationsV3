@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { ReservationTypeTranslations } from '../reservations/reservation-types.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
-import { WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
+import { OfferTranslations, WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
 import { PublicSibling } from '../hq/hq.ts';
 import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
 
@@ -99,6 +100,7 @@ export const PublicLocation = z.object({
       id: z.uuid(),
       name: z.string(),
       description: z.string(),
+      translations: OfferTranslations,
       weekdays: z.array(z.int()),
       fromTime: LocalTimeOfDay.nullable(),
       toTime: LocalTimeOfDay.nullable(),
@@ -120,7 +122,9 @@ export const PublicLocation = z.object({
    * (C6). Present only while the location asks for a type and has an active
    * one; otherwise the key is absent and the page is unchanged (C7; acceptance 5).
    */
-  reservationTypes: z.array(z.object({ id: z.uuid(), name: z.string() })).optional(),
+  reservationTypes: z
+    .array(z.object({ id: z.uuid(), name: z.string(), translations: ReservationTypeTranslations }))
+    .optional(),
   /**
    * Block B32 (FEAT-007 P18; DR-95 d): true while the master switch is on and
    * the location has a published experience. Only then does the page ask for

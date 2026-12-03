@@ -1,3 +1,4 @@
+import { translated } from '@guestit/contracts';
 import {
   rewardTotal,
   type ReservationExperience,
@@ -73,6 +74,7 @@ function toExperience(row: ExperienceRow): Experience {
     rewardQuantity: row.reward_quantity,
     rewardUnitCost: Number(row.cost_text).toFixed(2),
     guestConditions: row.guest_conditions,
+    translations: (row.translations ?? {}) as Experience['translations'],
     version: row.version,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
@@ -155,6 +157,7 @@ export async function insertAgreement(
   reservationId: string,
   experience: Experience,
   booked: { date: string; time: string; originalTime: string },
+  language: string,
   now: Date,
 ): Promise<void> {
   await trx
@@ -165,16 +168,20 @@ export async function insertAgreement(
       location_id: scope.locationId,
       experience_id: experience.id,
       experience_name: experience.name,
-      guest_title: experience.guestTitle,
+      // FEAT-019: frozen in the language the guest booked in (else the stored text).
+      guest_title: translated(experience.guestTitle, experience.translations, language, 'guestTitle'),
       booked_date: booked.date,
       booked_time: booked.time,
       original_time: booked.originalTime,
       reward_kind: experience.rewardKind,
-      reward_label: experience.rewardLabel,
+      reward_label: translated(experience.rewardLabel, experience.translations, language, 'rewardLabel'),
       reward_basis: experience.rewardBasis,
       reward_quantity: experience.rewardQuantity,
       reward_unit_cost: experience.rewardUnitCost,
-      guest_conditions: experience.guestConditions,
+      guest_conditions:
+        experience.guestConditions === null
+          ? null
+          : translated(experience.guestConditions, experience.translations, language, 'guestConditions'),
       committed_at: now,
     })
     .execute();

@@ -79,7 +79,7 @@ never reused.
 | FEAT-016 | Activity log in Reports | Reporting / Audit | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-017 | Phone version of the staff workspace | Web front end | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-018 | Tablet shows the desktop layout; supported screen sizes | Web front end / CI | **Approved** — product owner 2026-12-03 | handover-003 | not started |
-| FEAT-019 | Four languages; the guest chooses | Cross-cutting | **Approved** — product owner 2026-12-03 | handover-003 | not started |
+| FEAT-019 | Four languages; the guest chooses | Cross-cutting | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-019-languages`) |
 | FEAT-020 | Reservation type availability: zones, weekdays, arrival times (handover ID FEAT-010) | Reservations / Engine | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-021 | Booking widget editor with draft and publish (handover ID FEAT-011) | Widget / Configuration | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-022 | Confirmation e-mail designed independently of the widget (handover ID FEAT-012) | Messaging | **Approved** — product owner 2026-12-03 | handover-003 | not started |

@@ -11,6 +11,8 @@ import type { DB } from '../../database/db.generated';
 export interface PublicReservationType {
   id: string;
   name: string;
+  /** FEAT-019: the guest page shows the name in the guest's language when the restaurant wrote one. */
+  translations: Record<string, { name?: string }>;
 }
 
 /**
@@ -42,14 +44,19 @@ export async function activeReservationTypes(
   trx: Transaction<DB>,
   locationId: string,
 ): Promise<PublicReservationType[]> {
-  return trx
+  const rows = await trx
     .selectFrom('reservation_type')
-    .select(['id', 'name'])
+    .select(['id', 'name', 'translations'])
     .where('location_id', '=', locationId)
     .where('active', '=', true)
     .orderBy('position')
     .orderBy('id')
     .execute();
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    translations: (row.translations ?? {}) as PublicReservationType['translations'],
+  }));
 }
 
 /**

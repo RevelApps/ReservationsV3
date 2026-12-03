@@ -1,0 +1,11 @@
+{
+  "importReport": {
+    "row": "Ligne",
+    "guest_action": "Client",
+    "reservation_action": "Réservation",
+    "result": "Résultat",
+    "code": "Code",
+    "rollback": "Annulation",
+    "rollback_code": "Code d'annulation"
+  }
+}

@@ -5,6 +5,7 @@ import {
   type ExperienceUnavailableReason,
   type RewardBasis,
   type RewardKind,
+  type ExperienceTranslations,
 } from '@guestit/contracts';
 import { timeOf, weekdayOf } from '@guestit/backend';
 import { arrivalLoad } from '../constraints/capacity-rules';
@@ -52,6 +53,8 @@ export interface Experience {
   rewardQuantity: number;
   rewardUnitCost: string;
   guestConditions: string | null;
+  /** FEAT-019 item 4. */
+  translations: ExperienceTranslations;
   version: number;
   createdAt: string;
   updatedAt: string;

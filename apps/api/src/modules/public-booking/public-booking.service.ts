@@ -115,6 +115,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
           id: o.id,
           name: o.name,
           description: o.description,
+          translations: o.translations,
           weekdays: o.weekdays,
           fromTime: o.fromTime,
           toTime: o.toTime,

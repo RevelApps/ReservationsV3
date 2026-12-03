@@ -51,6 +51,9 @@ function settings(overrides: Partial<LocationSettings> = {}): LocationSettings {
     reminderMinDays: 2,
     cancellationEmailEnabled: true,
     waitlistOfferEmailEnabled: true,
+    changeEmailEnabled: true,
+    reviewRequestEnabled: false,
+    reviewLink: null,
     version: 3,
     ...overrides,
   };
@@ -88,6 +91,7 @@ function offer(n: number, overrides: Partial<Offer> = {}): Offer {
     active: true,
     online: true,
     archived: false,
+    translations: {},
     enabledHere: true,
     usage: { upcoming: 0, total: 0 },
     version: 1,
@@ -291,8 +295,10 @@ describe('phases and offers', () => {
     });
     renderApp(`/l/${LOC_A}/settings/offers`);
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieding' }));
-    fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'Vroeg diner' } });
-    fireEvent.change(screen.getByLabelText(/^Omschrijving/), { target: { value: 'Twee gangen voor 18:30' } });
+    fireEvent.change(screen.getByLabelText(/^Naam\b(?! ·)/), { target: { value: 'Vroeg diner' } });
+    fireEvent.change(screen.getByLabelText(/^Omschrijving\b(?! ·)/), { target: { value: 'Twee gangen voor 18:30' } });
+    // FEAT-019 item 4: the offer as English guests read it.
+    fireEvent.change(screen.getByLabelText('Naam · English'), { target: { value: 'Early dinner' } });
     fireEvent.click(screen.getByRole('button', { name: 'vr' }));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     await screen.findByText('Instelling opgeslagen');
@@ -303,6 +309,7 @@ describe('phases and offers', () => {
       minParty: 1,
       active: true,
       online: true,
+      translations: { en: { name: 'Early dinner' } },
     });
   });
 });
@@ -366,8 +373,8 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
   const T1 = '0192f0a0-0000-7000-8000-00000000c021';
   const T2 = '0192f0a0-0000-7000-8000-00000000c022';
   const types = [
-    { id: T1, name: 'Lunch', colour: '#A8761F', active: true, position: 0, usage: 3, version: 1 },
-    { id: T2, name: 'Borrel', colour: '#4D8A8C', active: true, position: 1, usage: 0, version: 2 },
+    { id: T1, name: 'Lunch', colour: '#A8761F', active: true, position: 0, usage: 3, version: 1, translations: {} },
+    { id: T2, name: 'Borrel', colour: '#4D8A8C', active: true, position: 1, usage: 0, version: 2, translations: {} },
   ];
   const typesApi = (extra: Record<string, Handler> = {}, permissions?: string[]) =>
     setup({ [`GET ${BASE}/reservation-types`]: () => ok({ items: types }), ...extra }, { permissions });
@@ -391,7 +398,10 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     });
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
-    fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'lunch' } });
+    fireEvent.change(screen.getByLabelText(/^Naam\b(?! ·)/), { target: { value: 'lunch' } });
+    // FEAT-019 item 4: the name for guests booking in another language (Dutch is the location's own).
+    expect(screen.queryByLabelText('Naam · Nederlands')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Naam · Deutsch'), { target: { value: 'Mittagessen' } });
     fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     expect(await screen.findByText(/bestaat al|al in gebruik/)).toBeVisible();
@@ -399,6 +409,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       name: 'lunch',
       colour: '#5B7290',
       active: true,
+      translations: { de: { name: 'Mittagessen' } },
     });
   });
 
@@ -414,6 +425,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         name: 'Lunch',
         colour: '#A8761F',
         active: false,
+        translations: {},
         version: 1,
       }),
     );
@@ -475,6 +487,7 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
     rewardQuantity: 1,
     rewardUnitCost: '2.50',
     guestConditions: null,
+    translations: {},
     status: 'active',
     usage: { today: 3, total: 12, ever: 12 },
     smart: { available: true, limitation: null },

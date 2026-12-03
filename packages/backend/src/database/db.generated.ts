@@ -665,6 +665,7 @@ export interface LocationReservationSettings {
    */
   cancel_hours: number | null;
   cancellation_email_enabled: Generated<boolean>;
+  change_email_enabled: Generated<boolean>;
   created_at: Generated<Timestamp>;
   deposit_currency: string | null;
   /**
@@ -694,6 +695,8 @@ export interface LocationReservationSettings {
    * A reminder goes 24 hours before arrival only for a booking made at least this many days ahead (DR-74 e).
    */
   reminder_min_days: Generated<number>;
+  review_link: string | null;
+  review_request_enabled: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   /**

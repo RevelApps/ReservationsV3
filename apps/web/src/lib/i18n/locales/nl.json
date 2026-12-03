@@ -1324,7 +1324,19 @@
         "title": "Sms aan gasten",
         "hint": "Staat voor elke nieuwe vestiging uit."
       },
-      "foot": "E-mails gaan uit als \"<restaurant> via Guestit\". Antwoorden komen binnen op het e-mailadres van de vestiging."
+      "review": "5. Reviewverzoek",
+      "reviewSub": "Drie uur na het bezoek een bedankmail met de link naar je reviewpagina. Staat uit tot je een link invult en hem aanzet.",
+      "reviewLink": "Link naar je reviewpagina",
+      "reviewLinkNeeded": "Vul eerst een link in die met https:// begint.",
+      "foot": "E-mails gaan uit als \"<restaurant> via Guestit\". Antwoorden komen binnen op het e-mailadres van de vestiging.",
+      "changeEmailEnabled": {
+        "title": "Wijzigingsmail",
+        "hint": "Als jij een bevestigde reservering naar een andere datum of tijd verzet."
+      },
+      "reviewRequestEnabled": {
+        "title": "Reviewverzoek versturen",
+        "hint": "Alleen per e-mail, één keer per bezoek."
+      }
     },
     "templates": {
       "title": "E-mailteksten",
@@ -1337,7 +1349,9 @@
         "request_confirmed": "Aanvraag bevestigd",
         "reminder": "Herinnering",
         "cancellation": "Annulering",
-        "waitlist_offer": "Wachtlijst — tafel vrij"
+        "waitlist_offer": "Wachtlijst — tafel vrij",
+        "change": "Wijziging",
+        "review_request": "Bedankt & review"
       },
       "when": {
         "confirmation": "Direct na de boeking",
@@ -1345,7 +1359,9 @@
         "request_confirmed": "Als je een aanvraag bevestigt",
         "reminder": "24 uur van tevoren",
         "cancellation": "Na annuleren",
-        "waitlist_offer": "Als je een tafel aanbiedt"
+        "waitlist_offer": "Als je een tafel aanbiedt",
+        "change": "Als je datum of tijd verzet",
+        "review_request": "3 uur na het bezoek"
       },
       "source": {
         "default": "Standaardtekst",
@@ -2043,6 +2059,10 @@
           "FORBIDDEN": "Je hebt hier geen rechten voor."
         }
       }
+    },
+    "translations": {
+      "title": "Andere talen",
+      "sub": "Wat gasten zien als ze in een andere taal reserveren. Leeg laten toont de naam hierboven."
     }
   },
   "notify": {

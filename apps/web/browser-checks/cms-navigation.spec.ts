@@ -20,6 +20,7 @@ async function syntheticApi(page: Page, signedIn = true, account = false) {
     address: { line: null, postalCode: null, town: 'Utrecht', country: 'NL' },
     phone: null,
     email: null,
+    defaultLanguage: 'nl',
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,

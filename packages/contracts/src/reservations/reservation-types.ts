@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translationsOf } from '../common/translations.ts';
 import { LocalDateString } from '../services/service.ts';
 import { HexColour } from '../settings/settings.ts';
 
@@ -17,6 +18,10 @@ import { HexColour } from '../settings/settings.ts';
  * payloads (public-booking.ts) carry names only, never a colour (C6).
  */
 
+/** FEAT-019 item 4: the name the guest sees, per language; empty = the stored name. */
+export const ReservationTypeTranslations = translationsOf({ name: z.string().trim().max(60) });
+export type ReservationTypeTranslations = z.infer<typeof ReservationTypeTranslations>;
+
 const TypeFields = {
   name: z.string().trim().min(1).max(60),
   /** Shown to staff only; stored in upper case. */
@@ -25,9 +30,10 @@ const TypeFields = {
   active: z.boolean(),
 };
 
-export const CreateReservationTypeRequest = z.strictObject(TypeFields);
+const RequestFields = { ...TypeFields, translations: ReservationTypeTranslations.optional() };
+export const CreateReservationTypeRequest = z.strictObject(RequestFields);
 export type CreateReservationTypeRequest = z.infer<typeof CreateReservationTypeRequest>;
-export const UpdateReservationTypeRequest = z.strictObject({ ...TypeFields, version: z.int().min(1) });
+export const UpdateReservationTypeRequest = z.strictObject({ ...RequestFields, version: z.int().min(1) });
 export type UpdateReservationTypeRequest = z.infer<typeof UpdateReservationTypeRequest>;
 /** Every type of the location, in the new order. */
 export const ReorderReservationTypesRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).max(100) });
@@ -36,6 +42,7 @@ export type ReorderReservationTypesRequest = z.infer<typeof ReorderReservationTy
 export const ReservationType = z.object({
   id: z.uuid(),
   ...TypeFields,
+  translations: ReservationTypeTranslations,
   position: z.int(),
   /** How many reservations carry the type (any status); above 0 it can no longer be deleted. */
   usage: z.int(),

@@ -5381,6 +5381,12 @@ export interface components {
                 id: string;
                 name: string;
                 description: string;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                        description?: string;
+                    };
+                };
                 weekdays: number[];
                 fromTime: string | null;
                 toTime: string | null;
@@ -5398,6 +5404,11 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 name: string;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                    };
+                };
             }[];
             bookingExperiences: boolean;
             /** @enum {string} */
@@ -6800,6 +6811,9 @@ export interface components {
             reminderMinDays: 1 | 2 | 3 | 7;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
+            changeEmailEnabled: boolean;
+            reviewRequestEnabled: boolean;
+            reviewLink: string | null;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -6840,6 +6854,9 @@ export interface components {
             reminderMinDays: 1 | 2 | 3 | 7;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
+            changeEmailEnabled?: boolean;
+            reviewRequestEnabled?: boolean;
+            reviewLink?: string | null;
             version: number;
         };
         Offer: {
@@ -6859,6 +6876,12 @@ export interface components {
             validTo: string | null;
             active: boolean;
             online: boolean;
+            translations: {
+                [key: string]: {
+                    name?: string;
+                    description?: string;
+                };
+            };
             archived: boolean;
             enabledHere: boolean;
             usage: {
@@ -6885,6 +6908,12 @@ export interface components {
                 validTo: string | null;
                 active: boolean;
                 online: boolean;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                        description?: string;
+                    };
+                };
                 archived: boolean;
                 enabledHere: boolean;
                 usage: {
@@ -6906,6 +6935,12 @@ export interface components {
             validTo: string | null;
             active: boolean;
             online: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                    description?: string;
+                };
+            };
         };
         UpdateOfferRequest: {
             name: string;
@@ -6919,6 +6954,12 @@ export interface components {
             validTo: string | null;
             active: boolean;
             online: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                    description?: string;
+                };
+            };
             archived: boolean;
             version: number;
         };
@@ -7024,7 +7065,7 @@ export interface components {
         };
         NotificationTemplate: {
             /** @enum {string} */
-            key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+            key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
             /** @enum {string} */
             locale: "nl" | "en" | "de" | "fr";
             subject: string;
@@ -7035,13 +7076,13 @@ export interface components {
                 subject: string;
                 body: string;
             };
-            placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience")[];
+            placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience" | "review")[];
             version: number;
         };
         NotificationTemplateList: {
             items: {
                 /** @enum {string} */
-                key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+                key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
                 /** @enum {string} */
                 locale: "nl" | "en" | "de" | "fr";
                 subject: string;
@@ -7052,7 +7093,7 @@ export interface components {
                     subject: string;
                     body: string;
                 };
-                placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience")[];
+                placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience" | "review")[];
                 version: number;
             }[];
         };
@@ -7071,7 +7112,7 @@ export interface components {
             /** @enum {string} */
             channel: "email" | "sms";
             /** @enum {string} */
-            template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+            template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
             /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
             toMasked: string | null;
@@ -7097,7 +7138,7 @@ export interface components {
                 /** @enum {string} */
                 channel: "email" | "sms";
                 /** @enum {string} */
-                template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+                template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
                 /** @enum {string} */
                 language: "nl" | "en" | "de" | "fr";
                 toMasked: string | null;
@@ -7191,6 +7232,11 @@ export interface components {
             name: string;
             colour: string;
             active: boolean;
+            translations: {
+                [key: string]: {
+                    name?: string;
+                };
+            };
             position: number;
             usage: number;
             version: number;
@@ -7202,6 +7248,11 @@ export interface components {
                 name: string;
                 colour: string;
                 active: boolean;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                    };
+                };
                 position: number;
                 usage: number;
                 version: number;
@@ -7211,11 +7262,21 @@ export interface components {
             name: string;
             colour: string;
             active: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                };
+            };
         };
         UpdateReservationTypeRequest: {
             name: string;
             colour: string;
             active: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                };
+            };
             version: number;
         };
         ReorderReservationTypesRequest: {
@@ -7269,6 +7330,14 @@ export interface components {
             rewardQuantity: number;
             rewardUnitCost: string;
             guestConditions: string | null;
+            translations: {
+                [key: string]: {
+                    guestTitle?: string;
+                    guestText?: string;
+                    rewardLabel?: string;
+                    guestConditions?: string;
+                };
+            };
             /** @enum {string} */
             status: "active" | "paused";
             usage: {
@@ -7324,6 +7393,14 @@ export interface components {
                 rewardQuantity: number;
                 rewardUnitCost: string;
                 guestConditions: string | null;
+                translations: {
+                    [key: string]: {
+                        guestTitle?: string;
+                        guestText?: string;
+                        rewardLabel?: string;
+                        guestConditions?: string;
+                    };
+                };
                 /** @enum {string} */
                 status: "active" | "paused";
                 usage: {
@@ -7374,6 +7451,14 @@ export interface components {
             rewardQuantity: number;
             rewardUnitCost: string;
             guestConditions: string | null;
+            translations?: {
+                [key: string]: {
+                    guestTitle?: string;
+                    guestText?: string;
+                    rewardLabel?: string;
+                    guestConditions?: string;
+                };
+            };
         };
         UpdateBookingExperienceRequest: {
             name: string;
@@ -7407,6 +7492,14 @@ export interface components {
             rewardQuantity: number;
             rewardUnitCost: string;
             guestConditions: string | null;
+            translations?: {
+                [key: string]: {
+                    guestTitle?: string;
+                    guestText?: string;
+                    rewardLabel?: string;
+                    guestConditions?: string;
+                };
+            };
             version: number;
         };
         ExperienceStatusRequest: {
@@ -7429,6 +7522,14 @@ export interface components {
                     quantity: number;
                 };
                 conditions: string | null;
+                translations: {
+                    [key: string]: {
+                        guestTitle?: string;
+                        guestText?: string;
+                        rewardLabel?: string;
+                        guestConditions?: string;
+                    };
+                };
             }[];
         };
         ExperienceEventRequest: {
@@ -9123,7 +9224,7 @@ export interface components {
         OfferId: string;
         PhaseId: string;
         TagId: string;
-        TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+        TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
         TemplateLocale: "nl" | "en" | "de" | "fr";
         ReservationTypeId: string;
         ExperienceId: string;

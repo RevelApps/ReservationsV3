@@ -165,6 +165,7 @@ function TemplateEditor({
     restaurant: location.name,
     link: 'https://…/manage/…',
     minutes: '15',
+    review: 'https://g.page/…',
   };
   const fill = (text: string) => text.replace(/\{([a-z]+)\}/g, (m, name: string) => sample[name] ?? m);
   const invalid = unknown.subject.length > 0 || unknown.body.length > 0 || !draft.subject.trim() || !draft.body.trim();

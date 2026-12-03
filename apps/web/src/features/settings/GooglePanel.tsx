@@ -5,6 +5,7 @@ import {
   type GoogleStatus,
   type UpdateGoogleIntegrationRequest,
   localeTag,
+  pickLocale,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -80,7 +81,7 @@ function useGoogleChange() {
 
 function StatusCard({ g }: { g: GoogleIntegration }) {
   const { t, i18n } = useTranslation();
-  const locale = i18n.language === 'en' ? 'en' : 'nl';
+  const locale = pickLocale([i18n.language]) ?? 'nl';
   const first = g.evidence.firstAt ? formatBusinessDate(g.evidence.firstAt.slice(0, 10), locale) : null;
   return (
     <section className="edcard setcard gstatus" aria-labelledby="g-status">
@@ -117,7 +118,7 @@ function LinkCard({ g, readOnly }: { g: GoogleIntegration; readOnly: boolean }) 
   const toast = useToast();
   const change = useGoogleChange();
   const check = useSettingsMutation(() => api.checkGoogleLink(scope), { saved: t('settings.google.link.checked') });
-  const locale = i18n.language === 'en' ? 'en' : 'nl';
+  const locale = pickLocale([i18n.language]) ?? 'nl';
   const plain = g.link.replace(/\?ref=google$/, '');
   const copy = async (value: string) => {
     try {

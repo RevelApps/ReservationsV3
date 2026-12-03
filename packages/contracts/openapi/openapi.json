@@ -12550,6 +12550,32 @@
                 "description": {
                   "type": "string"
                 },
+                "translations": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "nl",
+                      "en",
+                      "de",
+                      "fr"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
                 "weekdays": {
                   "type": "array",
                   "items": {
@@ -12626,6 +12652,7 @@
                 "id",
                 "name",
                 "description",
+                "translations",
                 "weekdays",
                 "fromTime",
                 "toTime",
@@ -12672,11 +12699,34 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "translations": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "nl",
+                      "en",
+                      "de",
+                      "fr"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 60
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
                 "id",
-                "name"
+                "name",
+                "translations"
               ],
               "additionalProperties": false
             }
@@ -20319,6 +20369,24 @@
           "waitlistOfferEmailEnabled": {
             "type": "boolean"
           },
+          "changeEmailEnabled": {
+            "type": "boolean"
+          },
+          "reviewRequestEnabled": {
+            "type": "boolean"
+          },
+          "reviewLink": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^https:\\/\\/\\S+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "integer",
             "minimum": 0,
@@ -20348,6 +20416,9 @@
           "reminderMinDays",
           "cancellationEmailEnabled",
           "waitlistOfferEmailEnabled",
+          "changeEmailEnabled",
+          "reviewRequestEnabled",
+          "reviewLink",
           "version"
         ],
         "additionalProperties": false
@@ -20621,6 +20692,24 @@
           "waitlistOfferEmailEnabled": {
             "type": "boolean"
           },
+          "changeEmailEnabled": {
+            "type": "boolean"
+          },
+          "reviewRequestEnabled": {
+            "type": "boolean"
+          },
+          "reviewLink": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "pattern": "^https:\\/\\/\\S+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "version": {
             "type": "integer",
             "minimum": 0,
@@ -20768,6 +20857,32 @@
           "online": {
             "type": "boolean"
           },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "archived": {
             "type": "boolean"
           },
@@ -20815,6 +20930,7 @@
           "validTo",
           "active",
           "online",
+          "translations",
           "archived",
           "enabledHere",
           "usage",
@@ -20942,6 +21058,32 @@
                 "online": {
                   "type": "boolean"
                 },
+                "translations": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "nl",
+                      "en",
+                      "de",
+                      "fr"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
                 "archived": {
                   "type": "boolean"
                 },
@@ -20989,6 +21131,7 @@
                 "validTo",
                 "active",
                 "online",
+                "translations",
                 "archived",
                 "enabledHere",
                 "usage",
@@ -21093,6 +21236,32 @@
           },
           "online": {
             "type": "boolean"
+          },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -21200,6 +21369,32 @@
           },
           "online": {
             "type": "boolean"
+          },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "additionalProperties": false
+            }
           },
           "archived": {
             "type": "boolean"
@@ -21820,7 +22015,9 @@
               "request_confirmed",
               "reminder",
               "cancellation",
-              "waitlist_offer"
+              "waitlist_offer",
+              "change",
+              "review_request"
             ]
           },
           "locale": {
@@ -21875,7 +22072,8 @@
                 "link",
                 "minutes",
                 "type",
-                "experience"
+                "experience",
+                "review"
               ]
             }
           },
@@ -21913,7 +22111,9 @@
                     "request_confirmed",
                     "reminder",
                     "cancellation",
-                    "waitlist_offer"
+                    "waitlist_offer",
+                    "change",
+                    "review_request"
                   ]
                 },
                 "locale": {
@@ -21968,7 +22168,8 @@
                       "link",
                       "minutes",
                       "type",
-                      "experience"
+                      "experience",
+                      "review"
                     ]
                   }
                 },
@@ -22056,7 +22257,9 @@
               "request_confirmed",
               "reminder",
               "cancellation",
-              "waitlist_offer"
+              "waitlist_offer",
+              "change",
+              "review_request"
             ]
           },
           "language": {
@@ -22228,7 +22431,9 @@
                     "request_confirmed",
                     "reminder",
                     "cancellation",
-                    "waitlist_offer"
+                    "waitlist_offer",
+                    "change",
+                    "review_request"
                   ]
                 },
                 "language": {
@@ -22746,6 +22951,28 @@
           "active": {
             "type": "boolean"
           },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 60
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "position": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -22767,6 +22994,7 @@
           "name",
           "colour",
           "active",
+          "translations",
           "position",
           "usage",
           "version"
@@ -22798,6 +23026,28 @@
                 "active": {
                   "type": "boolean"
                 },
+                "translations": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "nl",
+                      "en",
+                      "de",
+                      "fr"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "maxLength": 60
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
                 "position": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -22819,6 +23069,7 @@
                 "name",
                 "colour",
                 "active",
+                "translations",
                 "position",
                 "usage",
                 "version"
@@ -22846,6 +23097,28 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 60
+                }
+              },
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -22869,6 +23142,28 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 60
+                }
+              },
+              "additionalProperties": false
+            }
           },
           "version": {
             "type": "integer",
@@ -23216,6 +23511,40 @@
               }
             ]
           },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "guestTitle": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "guestText": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "rewardLabel": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "guestConditions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -23320,6 +23649,7 @@
           "rewardQuantity",
           "rewardUnitCost",
           "guestConditions",
+          "translations",
           "status",
           "usage",
           "smart",
@@ -23575,6 +23905,40 @@
                     }
                   ]
                 },
+                "translations": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "nl",
+                      "en",
+                      "de",
+                      "fr"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "guestTitle": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "guestText": {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      "rewardLabel": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "guestConditions": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -23679,6 +24043,7 @@
                 "rewardQuantity",
                 "rewardUnitCost",
                 "guestConditions",
+                "translations",
                 "status",
                 "usage",
                 "smart",
@@ -23924,6 +24289,40 @@
                 "type": "null"
               }
             ]
+          },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "guestTitle": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "guestText": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "rewardLabel": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "guestConditions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -24185,6 +24584,40 @@
               }
             ]
           },
+          "translations": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "guestTitle": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "guestText": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "rewardLabel": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "guestConditions": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "additionalProperties": false
+            }
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -24315,6 +24748,40 @@
                     "string",
                     "null"
                   ]
+                },
+                "translations": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "enum": [
+                      "nl",
+                      "en",
+                      "de",
+                      "fr"
+                    ]
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "guestTitle": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "guestText": {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      "rewardLabel": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "guestConditions": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -24325,7 +24792,8 @@
                 "title",
                 "text",
                 "reward",
-                "conditions"
+                "conditions",
+                "translations"
               ],
               "additionalProperties": false
             }
@@ -34009,7 +34477,9 @@
             "request_confirmed",
             "reminder",
             "cancellation",
-            "waitlist_offer"
+            "waitlist_offer",
+            "change",
+            "review_request"
           ]
         }
       },

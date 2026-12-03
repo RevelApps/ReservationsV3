@@ -1,4 +1,4 @@
-import type { ReservationType } from '@guestit/contracts';
+import type { Locale, ReservationType } from '@guestit/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -9,6 +9,7 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, Switch, TextInput } from './controls';
 import { useLocationSettings, useReservationTypes, useSettingsMutation } from './queries';
+import { TranslationFields } from './TranslationFields';
 
 /** The approved design's type colours (prototype/approved-ui TYPECOLS). */
 export const TYPE_COLOURS = [
@@ -40,6 +41,7 @@ interface Draft {
   name: string;
   colour: string;
   active: boolean;
+  translations: Partial<Record<Locale, { name?: string }>>;
 }
 
 /**
@@ -60,6 +62,7 @@ export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
       name: type.name,
       colour: type.colour,
       active: !type.active,
+      translations: type.translations,
       version: type.version,
     }),
   );
@@ -228,9 +231,11 @@ function TypeEditor({
 }) {
   const { t } = useTranslation();
   const scope = useScope();
-  const [draft, setDraft] = useState<Draft>(type ? { ...type } : { name: '', colour: TYPE_COLOURS[0]!, active: true });
+  const [draft, setDraft] = useState<Draft>(
+    type ? { ...type } : { name: '', colour: TYPE_COLOURS[0]!, active: true, translations: {} },
+  );
   const save = useSettingsMutation((d: Draft) => {
-    const body = { name: d.name.trim(), colour: d.colour, active: d.active };
+    const body = { name: d.name.trim(), colour: d.colour, active: d.active, translations: d.translations };
     return d.id
       ? api.updateReservationType(scope, d.id, { ...body, version: d.version! })
       : api.createReservationType(scope, body);
@@ -297,6 +302,12 @@ function TypeEditor({
           </div>
           {type && used ? <div className="secguide">{t('settings.rtypes.usedNote')}</div> : null}
         </div>
+        <TranslationFields
+          fields={[{ key: 'name', label: t('settings.tags.name'), maxLength: 60 }]}
+          value={draft.translations}
+          readOnly={readOnly}
+          onChange={(translations) => setDraft({ ...draft, translations })}
+        />
       </div>
       {readOnly ? null : (
         <div className="pfoot">

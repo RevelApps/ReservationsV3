@@ -8,6 +8,7 @@ import type {
 } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
+import { cleanTranslations } from '../../common/translations';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
@@ -221,6 +222,7 @@ export class ReservationTypesService extends ScopedRepository {
       name: row.name,
       colour: row.colour,
       active: row.active,
+      translations: (row.translations ?? {}) as ReservationType['translations'],
       position: row.position,
       usage: row.usage ?? 0,
       version: row.version,
@@ -270,7 +272,13 @@ export class ReservationTypesService extends ScopedRepository {
 }
 
 function columns(body: CreateReservationTypeRequest) {
-  return { name: body.name, colour: body.colour.toUpperCase(), active: body.active };
+  return {
+    name: body.name,
+    colour: body.colour.toUpperCase(),
+    active: body.active,
+    // Left out: unchanged (Kysely skips undefined); a new type then starts with none.
+    translations: body.translations === undefined ? undefined : JSON.stringify(cleanTranslations(body.translations)),
+  };
 }
 
 function stale(): ApiError {

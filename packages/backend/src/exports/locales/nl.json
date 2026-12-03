@@ -1,0 +1,11 @@
+{
+  "importReport": {
+    "row": "Rij",
+    "guest_action": "Gast",
+    "reservation_action": "Reservering",
+    "result": "Resultaat",
+    "code": "Code",
+    "rollback": "Terugdraaien",
+    "rollback_code": "Code terugdraaien"
+  }
+}

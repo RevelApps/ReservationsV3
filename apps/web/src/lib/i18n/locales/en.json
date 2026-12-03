@@ -1324,7 +1324,19 @@
         "title": "SMS to guests",
         "hint": "Off for every new location."
       },
-      "foot": "E-mails go out as \"<restaurant> via Guestit\". Replies reach the location's e-mail address."
+      "review": "5. Review request",
+      "reviewSub": "Three hours after the visit, a thank-you e-mail with the link to your review page. Off until you enter a link and switch it on.",
+      "reviewLink": "Link to your review page",
+      "reviewLinkNeeded": "First enter a link that starts with https://.",
+      "foot": "E-mails go out as \"<restaurant> via Guestit\". Replies reach the location's e-mail address.",
+      "changeEmailEnabled": {
+        "title": "Change e-mail",
+        "hint": "When you move a confirmed reservation to another date or time."
+      },
+      "reviewRequestEnabled": {
+        "title": "Send review requests",
+        "hint": "By e-mail only, once per visit."
+      }
     },
     "templates": {
       "title": "E-mail texts",
@@ -1337,7 +1349,9 @@
         "request_confirmed": "Request confirmed",
         "reminder": "Reminder",
         "cancellation": "Cancellation",
-        "waitlist_offer": "Waitlist — table free"
+        "waitlist_offer": "Waitlist — table free",
+        "change": "Change",
+        "review_request": "Thank you & review"
       },
       "when": {
         "confirmation": "Right after booking",
@@ -1345,7 +1359,9 @@
         "request_confirmed": "When you confirm a request",
         "reminder": "24 hours before",
         "cancellation": "After a cancellation",
-        "waitlist_offer": "When you offer a table"
+        "waitlist_offer": "When you offer a table",
+        "change": "When you move the date or time",
+        "review_request": "3 hours after the visit"
       },
       "source": {
         "default": "Standard text",
@@ -2043,6 +2059,10 @@
           "FORBIDDEN": "You do not have permission for this."
         }
       }
+    },
+    "translations": {
+      "title": "Other languages",
+      "sub": "What guests see when they book in another language. Left empty, the name above is shown."
     }
   },
   "notify": {

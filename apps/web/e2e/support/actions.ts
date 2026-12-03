@@ -68,3 +68,27 @@ export async function signOut(page: Page) {
   await page.getByRole('menuitem', { name: 'Uitloggen' }).click();
   await expect(page.getByText('Je bent uitgelogd.')).toBeVisible();
 }
+
+const LANGUAGE_CODES: Record<string, string> = { Nederlands: 'nl', English: 'en', Deutsch: 'de', Français: 'fr' };
+
+/** Whether the page is shown in this language (the document language follows the choice). */
+export async function inLanguage(page: Page, name: string): Promise<boolean> {
+  return (await page.locator('html').getAttribute('lang')) === LANGUAGE_CODES[name];
+}
+
+/**
+ * Chooses a language by its name in its own language. The guest pages and
+ * sign-in show the four as buttons; the staff screens keep them in the user
+ * menu (FEAT-019 item 1). Nothing happens when the page already uses it.
+ */
+export async function chooseLanguage(page: Page, name: string): Promise<void> {
+  if (await inLanguage(page, name)) return;
+  const button = page.getByRole('button', { name, exact: true }).first();
+  if (await button.isVisible().catch(() => false)) {
+    await button.click();
+  } else {
+    await page.locator('button.cms-avatar, button.av').first().click();
+    await page.getByRole('menuitemradio', { name, exact: true }).click();
+  }
+  await expect(page.locator('html')).toHaveAttribute('lang', LANGUAGE_CODES[name]!);
+}

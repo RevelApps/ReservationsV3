@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -190,10 +190,10 @@ test('at 390 px the question fits and books; in English too', async ({ browser }
   const overflow = await guest.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await shot(guest, '07-booking-type.phone.nl');
-  await guest.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(guest, 'English');
   await expect(guest.getByRole('group', { name: /What do you come for/ })).toBeVisible();
   await shot(guest, '08-booking-type.phone.en');
-  await guest.getByRole('button', { name: 'Nederlands' }).click();
+  await chooseLanguage(guest, 'Nederlands');
   await finish(guest, 'Pim Telefoon', address);
   expect(await typeOf(address)).toBe('Lunch');
   await guest.context().close();

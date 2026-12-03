@@ -23,6 +23,14 @@
     "waitlist_offer": {
       "subject": "Er is een tafel vrij bij {restaurant}",
       "body": "Goed nieuws, {name}: er is een tafel vrij voor {party} personen om {time}.\n\nWil je hem hebben? Reageer binnen {minutes} minuten door het restaurant te bellen of op deze e-mail te antwoorden.\n\n{restaurant}"
+    },
+    "change": {
+      "subject": "Je reservering bij {restaurant} is aangepast",
+      "body": "Beste {name},\n\nWe hebben je reservering aangepast. Je wordt nu verwacht op {date} om {time} met {party} personen.\nWaarvoor: {type}\nBooking Experience: {experience}\n\nPast het zo niet? Wijzigen of annuleren kan via {link}\n\nTot dan!\n{restaurant}"
+    },
+    "review_request": {
+      "subject": "Bedankt voor je bezoek aan {restaurant}",
+      "body": "Beste {name},\n\nBedankt dat je bij ons was. We horen graag hoe het was.\n\n{review}\n\nHartelijke groet,\n{restaurant}"
     }
   },
   "layout": {
@@ -35,6 +43,7 @@
     "request_confirmed": "{restaurant}: je reservering voor {party} personen op {date} om {time} is bevestigd. Wijzigen of annuleren: {link}",
     "reminder": "{restaurant}: tot morgen om {time} met {party} personen! Lukt het niet? {link}",
     "waitlist_offer": "{restaurant}: er is een tafel vrij voor {party} personen om {time}. Bel binnen {minutes} minuten om hem te nemen.",
+    "change": "{restaurant}: je reservering is aangepast naar {date} om {time} voor {party} personen. Wijzigen of annuleren: {link}",
     "optOut": "Geen sms meer? Antwoord STOP."
   }
 }

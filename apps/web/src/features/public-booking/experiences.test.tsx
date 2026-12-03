@@ -1,3 +1,4 @@
+import { ExperienceOffer } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { error, fakeApi, ok } from '../../test/harness';
@@ -13,6 +14,7 @@ import {
   slot,
   TODAY,
 } from '../../test/public-kit';
+import { localOffer } from './ExperienceCard';
 
 // Block B32 — the Booking Experience card on the booking page (FEAT-007 P3,
 // P4, P5, P13; acceptance 2, 4, 6, 7, 19) against a fake API shaped like the
@@ -35,6 +37,7 @@ const offer = (time = '17:30', extra: Record<string, unknown> = {}) => ({
   text: 'Kies {alternative} in plaats van {chosen} en krijg {reward}.',
   reward: { label: 'een gratis welkomstdrankje', basis: 'per_person', quantity: 1 },
   conditions: 'Bij aankomst vóór 18:00.',
+  translations: {},
   ...extra,
 });
 
@@ -233,6 +236,22 @@ describe('the Booking Experience card', () => {
     await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
     expect(calls.count(OFFERS)).toBe(0);
     expect(calls.count(EVENTS)).toBe(0);
+  });
+
+  it('FEAT-019: the texts follow the guest language where the restaurant wrote them, else stay as stored', () => {
+    const local = localOffer(
+      ExperienceOffer.parse(
+        offer('17:30', {
+          translations: { en: { guestTitle: 'Come a little earlier', rewardLabel: 'a free welcome drink' } },
+        }),
+      ),
+      'en',
+    );
+    expect(local.title).toBe('Come a little earlier');
+    expect(local.reward.label).toBe('a free welcome drink');
+    expect(local.text).toBe('Kies {alternative} in plaats van {chosen} en krijg {reward}.');
+    expect(local.conditions).toBe('Bij aankomst vóór 18:00.');
+    expect(localOffer(ExperienceOffer.parse(offer()), 'de').title).toBe('Kom iets eerder');
   });
 
   it('the guest’s manage page shows the agreed reward', async () => {

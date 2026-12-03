@@ -577,6 +577,7 @@ export class ReservationsService extends ScopedRepository {
             date: input.date,
             time: input.time,
             partySize: checked.candidate.partySize,
+            language: input.language ?? 'nl',
             groupRequest,
             startsAt: checked.candidate.startsAt,
             durationMinutes: checked.candidate.durationMinutes,
@@ -1018,7 +1019,10 @@ export class ReservationsService extends ScopedRepository {
         );
       }
       if (checked) await this.recordOverride(trx, scope, actor, id, checked, patch.override);
-      if (after.startAt !== before.startAt) await this.notify(trx, scope, { kind: 'moved', reservationId: id });
+      // FEAT-019 item 7: a staff move tells the guest ("change"); otherwise only the reminder follows.
+      if (after.startAt !== before.startAt) {
+        await this.notify(trx, scope, { kind: actor.actorType === 'staff' ? 'changed' : 'moved', reservationId: id });
+      }
       return { ...after, overridden: checked?.overridden ?? [] };
     });
   }
@@ -1310,6 +1314,9 @@ export class ReservationsService extends ScopedRepository {
         await this.capacity.occupy(() => this.assignments.restoreStay(trx, withLocation(scope), id));
       }
       if (to === 'done') await this.assignments.endStay(trx, withLocation(scope), id, now);
+      // FEAT-019 item 7: the review request after the visit; a reopened visit drops it.
+      if (to === 'done') await this.notify(trx, scope, { kind: 'visited', reservationId: id });
+      else if (before.visitStatus === 'done') await this.notify(trx, scope, { kind: 'reopened', reservationId: id });
       // The guest is here: a provisional table becomes final (block B18; DR-71 a, interpretation 2).
       if (to !== 'expected') await this.assignments.finalise(trx, withLocation(scope), id);
       // The real outcome in the decision log, in this transaction (block B20; DR-86 d).

@@ -1,10 +1,10 @@
 import {
   type CaptchaProvider,
   type CreateRegistrationRequest,
-  type Locale,
   REGISTRATION_COUNTRIES,
   type RegistrationCountry,
   TEST_CAPTCHA_TOKEN,
+  pickLocale,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useId, useState } from 'react';
@@ -56,7 +56,7 @@ export function SignUpPage() {
       country: draft.country,
       name: draft.name.trim(),
       email: draft.email.trim(),
-      locale: (i18n.language === 'en' ? 'en' : 'nl') as Locale,
+      locale: pickLocale([i18n.language]) ?? 'nl',
     };
     const at = new Date();
     try {

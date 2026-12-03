@@ -9,6 +9,7 @@ import {
   RESERVATION_STATUSES,
   TARGET_FIELD_KEYS,
   type TargetField,
+  pickLocale,
 } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
@@ -185,7 +186,7 @@ function HistoryTable({
 }) {
   const { t, i18n } = useTranslation();
   const { location } = useCurrent();
-  const locale = i18n.language === 'en' ? 'en' : 'nl';
+  const locale = pickLocale([i18n.language]) ?? 'nl';
   return (
     <table className="tbl" aria-label={t('settings.import.history')}>
       <thead>

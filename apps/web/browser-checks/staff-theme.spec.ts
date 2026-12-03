@@ -71,6 +71,7 @@ async function scenario(
     address: { line: null, postalCode: null, town: 'Utrecht', country: 'NL' },
     phone: null,
     email: null,
+    defaultLanguage: 'nl',
     vatNumber: null,
     cocNumber: null,
     externallyOwned: false,
@@ -447,17 +448,9 @@ for (const [width, height] of [
     expect(date.off).toBeLessThanOrEqual(1.5);
     expect(date.lines).toBe(1);
 
-    // The top bar shows the language codes under their full names, and the whole location name.
+    // FEAT-019 item 1: the language is chosen in the user menu, so the top bar keeps the whole location name.
     const bar = page.locator('.cms-topbar');
-    for (const [name, code] of [
-      ['Nederlands', 'NL'],
-      ['English', 'EN'],
-    ] as const) {
-      const button = bar.getByRole('button', { name, exact: true });
-      await expect(button.locator('.lang-short')).toHaveText(code);
-      await expect(button.locator('.lang-short')).toBeVisible();
-      await expect(button.locator('.lang-full')).toBeHidden();
-    }
+    await expect(bar.getByRole('group', { name: 'Taal' })).toHaveCount(0);
     const cut = await bar.locator('.cms-location .nm').evaluate((el) => el.scrollWidth - el.clientWidth);
     expect(cut).toBeLessThanOrEqual(0);
 
@@ -577,13 +570,14 @@ for (const width of [320, 390, 430, 640]) {
   });
 }
 
-test('desktop 1440: the top bar shows the full language names', async ({ page }) => {
+test('desktop 1440: the user menu offers the four languages, each in its own language (FEAT-019)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const api = await scenario(page);
   await page.goto(LIST);
-  const button = page.locator('.cms-topbar').getByRole('button', { name: 'Nederlands', exact: true });
-  await expect(button.locator('.lang-full')).toBeVisible();
-  await expect(button.locator('.lang-short')).toBeHidden();
+  await page.getByRole('button', { name: 'Gebruikersmenu', exact: true }).click();
+  const items = page.getByRole('menuitemradio');
+  await expect(items).toHaveText(['Nederlands', 'English', 'Deutsch', 'Français']);
+  await expect(page.getByRole('menuitemradio', { name: 'Nederlands' })).toHaveAttribute('aria-checked', 'true');
   api.check();
 });
 

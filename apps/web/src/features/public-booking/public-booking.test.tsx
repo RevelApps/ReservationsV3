@@ -365,6 +365,7 @@ describe('the booking page', () => {
       id,
       name,
       description: '',
+      translations: {},
       weekdays: [],
       fromTime: null,
       toTime: null,
@@ -463,8 +464,8 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
         ok(
           publicLocation({
             reservationTypes: [
-              { id: LUNCH, name: 'Lunch' },
-              { id: HIGH_WINE, name: 'High Wine' },
+              { id: LUNCH, name: 'Lunch', translations: { de: { name: 'Mittagessen' } } },
+              { id: HIGH_WINE, name: 'High Wine', translations: {} },
             ],
           }),
         ),
@@ -503,5 +504,14 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
     expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
     expect(screen.getByText('Waarvoor').nextSibling).toHaveTextContent('High Wine');
+  });
+
+  it('FEAT-019: a type shows its name in the guest language, else the stored name', async () => {
+    withTypes();
+    renderPublic(`/book/${SLUG}`, 'de');
+    await screen.findByRole('heading', { name: 'Tisch reservieren', level: 1 });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mittagessen' })).toBeVisible());
+    expect(screen.getByRole('button', { name: 'High Wine' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Lunch' })).toBeNull();
   });
 });

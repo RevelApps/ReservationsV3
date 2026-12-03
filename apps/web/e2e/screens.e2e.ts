@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT } from './support/environment';
 
 // Screenshots of every block B16 screen in Dutch and English for the product
@@ -32,7 +32,7 @@ for (const { lang, english } of LANGS) {
       await page.screenshot({ path: resolve(OUT, `${name}.${lang}.png`), animations: 'disabled', caret: 'hide' });
     };
     const toLanguage = async (p: Page) => {
-      if (english) await p.getByRole('button', { name: 'English' }).first().click();
+      if (english) await chooseLanguage(p, 'English');
     };
 
     // Before signing in.
@@ -57,14 +57,14 @@ for (const { lang, english } of LANGS) {
       // Leave the admin's stored language Dutch (the language follows the user).
       await page.getByRole('link', { name: /Utrecht/ }).click();
       const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale'));
-      await page.getByRole('button', { name: 'Nederlands' }).first().click();
+      await chooseLanguage(page, 'Nederlands');
       await saved;
     }
     await context.clearCookies();
 
     // A manager: day view, account, step-up, PIN switch.
     await page.goto('/login');
-    await page.getByRole('button', { name: 'Nederlands' }).click();
+    await chooseLanguage(page, 'Nederlands');
     await signIn(page, env.people.manager);
     await expect(page).toHaveURL(/reservations$/);
     await toLanguage(page);
@@ -107,7 +107,7 @@ for (const { lang, english } of LANGS) {
     if (english) {
       await page.goto(`/l/${env.locations.utrecht}/reservations`);
       const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale'));
-      await page.getByRole('button', { name: 'Nederlands' }).first().click();
+      await chooseLanguage(page, 'Nederlands');
       await saved;
     }
     await context.close();

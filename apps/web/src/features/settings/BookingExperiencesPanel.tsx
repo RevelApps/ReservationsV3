@@ -20,6 +20,7 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, Switch, TextInput, WEEKDAYS } from './controls';
 import { useLocationSettings, useSettingsKey, useSettingsMutation } from './queries';
+import { TranslationFields } from './TranslationFields';
 import { draftOf } from './useLocationDraft';
 
 type Draft = CreateBookingExperienceRequest;
@@ -715,6 +716,17 @@ function Editor({
             onChange={(v) => set({ guestConditions: v || null })}
           />
         </div>
+        <TranslationFields
+          fields={[
+            { key: 'guestTitle', label: t('settings.bx.guestTitle'), maxLength: 60 },
+            { key: 'guestText', label: t('settings.bx.guestText'), maxLength: 400 },
+            { key: 'rewardLabel', label: t('settings.bx.rewardLabel'), maxLength: 60 },
+            { key: 'guestConditions', label: t('settings.bx.conditions'), maxLength: 300 },
+          ]}
+          value={draft.translations ?? {}}
+          readOnly={readOnly}
+          onChange={(translations) => set({ translations })}
+        />
 
         <div className="edsec">
           <h3>{t('settings.bx.preview')}</h3>

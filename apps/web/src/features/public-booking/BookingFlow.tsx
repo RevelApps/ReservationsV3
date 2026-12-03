@@ -7,6 +7,7 @@ import type {
   PublicLocation,
   PublicReservation,
 } from '@guestit/contracts';
+import { translated } from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -66,7 +67,12 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   const [month, setMonth] = useState(monthOf(chosen ?? today));
   const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
   // Block B29 (FEAT-003 C1, C2): what the guest comes for, when the restaurant asks; names only.
-  const types = location.reservationTypes ?? [];
+  // FEAT-019 item 4: the name in the guest's language when the restaurant wrote one.
+  const lang = i18n.resolvedLanguage ?? 'nl';
+  const types = (location.reservationTypes ?? []).map((type) => ({
+    ...type,
+    name: translated(type.name, type.translations, lang, 'name'),
+  }));
   const [typeId, setTypeId] = useState<string | null>(null);
   const typeMissing = types.length > 0 && typeId === null;
   const [hold, setHold] = useState<PublicHold | null>(null);

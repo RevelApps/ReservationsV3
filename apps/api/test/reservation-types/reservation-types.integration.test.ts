@@ -189,6 +189,32 @@ describe('the location’s list of types (FEAT-003 C4, C8, C13; acceptance 3)', 
     expect(await audit('reservationtype.update', lunch.id)).toHaveLength(1);
   });
 
+  it('FEAT-019: keeps a name per language; empty ones are dropped, and a change without them keeps them', async () => {
+    const type = await addType('Proeverij');
+    expect(type.translations).toEqual({});
+    const res = await send('put', r.path(`/reservation-types/${type.id}`), {
+      name: 'Proeverij',
+      colour: type.colour,
+      active: true,
+      translations: { de: { name: ' Verkostung ' }, fr: { name: '' } },
+      version: type.version,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const named = ReservationType.parse(res.body);
+    expect(named.translations).toEqual({ de: { name: 'Verkostung' } });
+    const renamed = ReservationType.parse((await putType(named, { name: 'Wijnproeverij' })).body);
+    expect(renamed.translations).toEqual({ de: { name: 'Verkostung' } });
+    const refused = await send('put', r.path(`/reservation-types/${type.id}`), {
+      name: 'Wijnproeverij',
+      colour: type.colour,
+      active: true,
+      translations: { es: { name: 'Cata' } },
+      version: renamed.version,
+    });
+    expect(refused.status).toBe(422);
+    expect((await send('delete', r.path(`/reservation-types/${type.id}`))).status).toBe(204);
+  });
+
   it('a type no reservation carries can be deleted; a used one only switched off (acceptance 4; DR-78 c)', async () => {
     const unused = await addType('Proeverij', '#8A5A7A');
     expect((await send('delete', r.path(`/reservation-types/${unused.id}`))).status).toBe(204);
@@ -390,7 +416,9 @@ describe('the question in the booking widget (C1, C2, C6, C7, P2; acceptance 1, 
     const all = await types();
     const guest = guestClient();
     const location = PublicLocation.parse((await guest.get(`/public/book/${SLUG}`)).body);
-    expect(location.reservationTypes).toEqual(all.filter((t) => t.active).map(({ id, name }) => ({ id, name })));
+    expect(location.reservationTypes).toEqual(
+      all.filter((t) => t.active).map(({ id, name, translations }) => ({ id, name, translations })),
+    );
     const raw = JSON.stringify((await guest.get(`/public/book/${SLUG}`)).body);
     for (const t of all) expect(raw).not.toContain(t.colour);
 

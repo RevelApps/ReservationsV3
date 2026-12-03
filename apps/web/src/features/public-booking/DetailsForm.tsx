@@ -6,6 +6,7 @@ import {
   type PublicLocation,
 } from '@guestit/contracts';
 import { type FormEvent, useState } from 'react';
+import { translated } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
@@ -278,8 +279,12 @@ export function DetailsForm({
             <label key={offer.id} className="pub-radio">
               <input type="radio" name="offer" checked={offerId === offer.id} onChange={() => setOfferId(offer.id)} />
               <span>
-                {offer.name}
-                {offer.description ? <small className="pub-hint">{offer.description}</small> : null}
+                {translated(offer.name, offer.translations, locale, 'name')}
+                {offer.description ? (
+                  <small className="pub-hint">
+                    {translated(offer.description, offer.translations, locale, 'description')}
+                  </small>
+                ) : null}
               </span>
             </label>
           ))}

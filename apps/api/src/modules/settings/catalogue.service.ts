@@ -12,6 +12,7 @@ import type {
 } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
+import { cleanTranslations } from '../../common/translations';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
@@ -541,6 +542,8 @@ function offerColumns(body: CreateOfferRequest) {
   return {
     name: body.name,
     description: body.description,
+    // FEAT-019: left out = unchanged (Kysely skips undefined).
+    translations: body.translations === undefined ? undefined : JSON.stringify(cleanTranslations(body.translations)),
     weekdays: [...body.weekdays].sort(),
     from_time: body.fromTime,
     to_time: body.toTime,
@@ -560,6 +563,7 @@ function offerDto(row: OfferRow, enabledHere: boolean, usage: { upcoming: number
     locationId: row.locationId,
     name: row.name,
     description: row.description,
+    translations: row.translations,
     weekdays: row.weekdays,
     fromTime: row.fromTime,
     toTime: row.toTime,

@@ -125,11 +125,14 @@ export function renderMessage(
   };
 }
 
-/** The messages that have an SMS (block B36): a cancellation goes by e-mail only (DR-74 d). */
-export type SmsTemplateKey = Exclude<NotificationTemplateKey, 'cancellation'>;
+/**
+ * The messages that have an SMS (block B36): a cancellation goes by e-mail only
+ * (DR-74 d), and so does the review request (FEAT-019; DR-148).
+ */
+export type SmsTemplateKey = Exclude<NotificationTemplateKey, 'cancellation' | 'review_request'>;
 
 export function hasSms(key: NotificationTemplateKey): key is SmsTemplateKey {
-  return key !== 'cancellation';
+  return key !== 'cancellation' && key !== 'review_request';
 }
 
 /**

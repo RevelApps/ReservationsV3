@@ -8,7 +8,7 @@
 |---|---|
 | Specification status | **Approved** by the product owner, 2026-12-03 (handover-003) |
 | Handover status | **Handed over** in handover-003 |
-| Implementation status | not started |
+| Implementation status | **Implemented, pending review** on `feature/FEAT-019-languages` (2026-12-03). German and French texts need a native-speaker review before release (DR-132); items 7 and 8 follow the applied interpretation DR-148 |
 | Previous handover | handover-002 |
 | Gap analysis | `../../handover/handover-003/PLAN.md` |
 

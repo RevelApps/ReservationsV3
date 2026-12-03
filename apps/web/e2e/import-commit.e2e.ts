@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, startWorker, stopWorker } from './support/environment';
 
 // Block B25 end to end, against the real api (which runs the commit and
@@ -167,12 +167,11 @@ test('the admin imports, sees the reconciliation, meets the duplicate file, down
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // English.
-  const toEnglish = page.getByRole('button', { name: 'English' }).first();
-  if ((await toEnglish.getAttribute('aria-pressed')) !== 'true') await toEnglish.click();
+  await chooseLanguage(page, 'English');
   await expect(result).toContainText('Import finished');
   await expect(recon).toContainText('Check against the source file');
   await shot(page, '04-result-english', detail);
-  await page.getByRole('button', { name: 'Nederlands' }).first().click();
+  await chooseLanguage(page, 'Nederlands');
 
   // The same file offered again: the server asks to confirm; the admin does not.
   const again = await readyForImport(page, UTRECHT);

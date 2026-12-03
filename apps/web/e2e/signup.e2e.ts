@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn, signInWithCode } from './support/actions';
+import { signIn, signInWithCode, chooseLanguage } from './support/actions';
 import { type Person, readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -105,7 +105,7 @@ test('a look-alike of an existing restaurant is offered access, or set up with a
   const page = await visitor(browser, 'en-GB', { width: 390, height: 844 });
   const email = `lookalike-${run}@e2e.invalid`;
   await page.goto('/signup');
-  await page.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(page, 'English');
   await expect(page.getByRole('heading', { name: 'Register your restaurant', level: 1 })).toBeVisible();
   await page.getByLabel('Restaurant name').fill(demo.name);
   await page.getByLabel('Town').fill(demo.town);

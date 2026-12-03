@@ -51,7 +51,7 @@ export function securityHeaders(file = resolve(import.meta.dirname, 'security-he
  */
 function demoInbox(file = process.env.DEMO_INBOX_FILE): Plugin {
   const locales = resolve(import.meta.dirname, '../../packages/backend/src/email/locales');
-  const subjects = ['nl', 'en'].map(
+  const subjects = ['nl', 'en', 'de', 'fr'].map(
     (lang) =>
       (JSON.parse(readFileSync(resolve(locales, `${lang}.json`), 'utf8')) as { login_code: { subject: string } })
         .login_code.subject,

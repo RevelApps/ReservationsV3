@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage, inLanguage } from './support/actions';
 import { readEnvironment, ROOT } from './support/environment';
 
 // Screenshots of the block B22b screens in Dutch and English for the product
@@ -37,10 +37,9 @@ for (const { lang, english } of LANGS) {
       await page.screenshot({ path: resolve(OUT, `${name}.${lang}.png`), animations: 'disabled', caret: 'hide' });
     };
     const toLanguage = async (target: 'English' | 'Nederlands') => {
-      const button = page.getByRole('button', { name: target }).first();
-      if ((await button.getAttribute('aria-pressed')) === 'true') return;
+      if (await inLanguage(page, target)) return;
       const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale'));
-      await button.click();
+      await chooseLanguage(page, target);
       await saved;
     };
     const t = (nl: string, en: string) => (english ? en : nl);

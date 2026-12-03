@@ -23,6 +23,14 @@
     "waitlist_offer": {
       "subject": "Bei {restaurant} ist ein Tisch frei",
       "body": "Gute Nachrichten, {name}: Für {party} Personen ist um {time} ein Tisch frei.\n\nMöchten Sie ihn haben? Melden Sie sich innerhalb von {minutes} Minuten, indem Sie das Restaurant anrufen oder auf diese E-Mail antworten.\n\n{restaurant}"
+    },
+    "change": {
+      "subject": "Ihre Reservierung bei {restaurant} wurde geändert",
+      "body": "Guten Tag {name},\n\nwir haben Ihre Reservierung geändert. Wir erwarten Sie jetzt am {date} um {time} mit {party} Personen.\nAnlass: {type}\nBooking Experience: {experience}\n\nPasst es so nicht? Ändern oder stornieren können Sie unter {link}\n\nBis bald!\n{restaurant}"
+    },
+    "review_request": {
+      "subject": "Danke für Ihren Besuch bei {restaurant}",
+      "body": "Guten Tag {name},\n\nschön, dass Sie bei uns waren. Wir würden gern hören, wie es Ihnen gefallen hat.\n\n{review}\n\nHerzliche Grüße\n{restaurant}"
     }
   },
   "layout": {
@@ -35,6 +43,7 @@
     "request_confirmed": "{restaurant}: Ihre Reservierung für {party} Personen am {date} um {time} ist bestätigt. Ändern oder stornieren: {link}",
     "reminder": "{restaurant}: Bis morgen um {time} mit {party} Personen! Klappt es nicht? {link}",
     "waitlist_offer": "{restaurant}: Für {party} Personen ist um {time} ein Tisch frei. Rufen Sie innerhalb von {minutes} Minuten an, um ihn zu nehmen.",
+    "change": "{restaurant}: Ihre Reservierung wurde auf {date} um {time} für {party} Personen geändert. Ändern oder stornieren: {link}",
     "optOut": "Keine SMS mehr? Antworten Sie STOP."
   }
 }

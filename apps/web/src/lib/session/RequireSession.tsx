@@ -1,3 +1,4 @@
+import { pickLocale } from '@guestit/contracts';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router';
@@ -36,7 +37,8 @@ function useUserLocale(stored: string | undefined) {
   useEffect(() => {
     if (!stored || stored === applied.current) return;
     applied.current = stored;
-    if (stored === 'nl' || stored === 'en') uiLocale.set(stored);
+    const locale = pickLocale([stored]);
+    if (locale === stored) uiLocale.set(locale);
     if (i18n.resolvedLanguage !== stored) void i18n.changeLanguage(stored);
   }, [stored, i18n]);
 }

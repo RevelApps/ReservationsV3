@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, startWorker, stopWorker } from './support/environment';
 
 // Block B24 end to end, against the real api, database and worker
@@ -145,12 +145,11 @@ test('the admin runs the dry run, maps unknown values, runs again and decides a 
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // English.
-  const toEnglish = page.getByRole('button', { name: 'English' }).first();
-  if ((await toEnglish.getAttribute('aria-pressed')) !== 'true') await toEnglish.click();
+  await chooseLanguage(page, 'English');
   await expect(dry.getByRole('heading', { name: 'Dry run', exact: true })).toBeVisible();
   await expect(preview.getByText('Preview (dry run 2)')).toBeVisible();
   await shot(page, '06-dry-run-english', dry);
-  await page.getByRole('button', { name: 'Nederlands' }).first().click();
+  await chooseLanguage(page, 'Nederlands');
   await page.context().close();
 });
 

@@ -1324,7 +1324,19 @@
         "title": "SMS aux clients",
         "hint": "Désactivé pour chaque nouvel établissement."
       },
-      "foot": "Les e-mails partent sous le nom \"<restaurant> via Guestit\". Les réponses arrivent à l'adresse e-mail de l'établissement."
+      "review": "5. Demande d'avis",
+      "reviewSub": "Trois heures après la visite, un e-mail de remerciement avec le lien vers votre page d'avis. Désactivé tant que vous n'avez pas saisi de lien ni activé l'envoi.",
+      "reviewLink": "Lien vers votre page d'avis",
+      "reviewLinkNeeded": "Saisissez d'abord un lien qui commence par https://.",
+      "foot": "Les e-mails partent sous le nom \"<restaurant> via Guestit\". Les réponses arrivent à l'adresse e-mail de l'établissement.",
+      "changeEmailEnabled": {
+        "title": "E-mail de modification",
+        "hint": "Quand vous déplacez une réservation confirmée à une autre date ou heure."
+      },
+      "reviewRequestEnabled": {
+        "title": "Envoyer des demandes d'avis",
+        "hint": "Par e-mail uniquement, une fois par visite."
+      }
     },
     "templates": {
       "title": "Textes des e-mails",
@@ -1337,7 +1349,9 @@
         "request_confirmed": "Demande confirmée",
         "reminder": "Rappel",
         "cancellation": "Annulation",
-        "waitlist_offer": "Liste d'attente — table libre"
+        "waitlist_offer": "Liste d'attente — table libre",
+        "change": "Modification",
+        "review_request": "Merci & avis"
       },
       "when": {
         "confirmation": "Juste après la réservation",
@@ -1345,7 +1359,9 @@
         "request_confirmed": "Lorsque vous confirmez une demande",
         "reminder": "24 heures avant",
         "cancellation": "Après une annulation",
-        "waitlist_offer": "Lorsque vous proposez une table"
+        "waitlist_offer": "Lorsque vous proposez une table",
+        "change": "Quand vous déplacez la date ou l'heure",
+        "review_request": "3 heures après la visite"
       },
       "source": {
         "default": "Texte standard",
@@ -2043,6 +2059,10 @@
           "FORBIDDEN": "Vous n’avez pas l’autorisation pour cela."
         }
       }
+    },
+    "translations": {
+      "title": "Autres langues",
+      "sub": "Ce que voient les clients qui réservent dans une autre langue. Laissé vide, le nom ci-dessus s'affiche."
     }
   },
   "notify": {

@@ -277,6 +277,7 @@ export class NotificationSender {
       .selectFrom('reservation as r')
       .innerJoin('location as l', 'l.id', 'r.location_id')
       .leftJoin('guest as g', 'g.id', 'r.guest_id')
+      .leftJoin('location_reservation_settings as s', 's.location_id', 'r.location_id')
       .leftJoin('reservation_type as t', (join) =>
         join.onRef('t.id', '=', 'r.reservation_type_id').onRef('t.location_id', '=', 'r.location_id'),
       )
@@ -296,6 +297,8 @@ export class NotificationSender {
         'g.phone as profile_phone',
         'l.name as restaurant',
         'l.email as restaurant_email',
+        's.review_request_enabled',
+        's.review_link',
         't.name as type_name',
         // Block B32 (FEAT-007 P14): the frozen agreement, never the experience's internal name.
         sql<{
@@ -328,6 +331,13 @@ export class NotificationSender {
         startAt.getTime() > now.getTime(),
       cancellation: r.booking_status === 'cancelled',
       waitlist_offer: false,
+      // FEAT-019 item 7: still confirmed, still expected, not yet past.
+      change: r.booking_status === 'confirmed' && r.visit_status === 'expected' && startAt.getTime() > now.getTime(),
+      // The visit happened, and the location still asks for reviews with a link.
+      review_request:
+        r.booking_status === 'confirmed' &&
+        r.visit_status === 'done' &&
+        Boolean(r.review_request_enabled && r.review_link),
     };
     if (!current[template]) return { skip: 'stale' };
     return {
@@ -345,8 +355,9 @@ export class NotificationSender {
         type: r.type_name ?? '',
         // Block B32 (FEAT-007 P14): "2× free welcome drink — conditions"; empty leaves its line out.
         experience: r.experience ? experienceLine(r.experience, r.party_size) : '',
+        review: r.review_link ?? '',
       },
-      ...(template === 'cancellation'
+      ...(template === 'cancellation' || template === 'review_request'
         ? {}
         : { link: { reservationId, expiresAt: new Date(startAt.getTime() + r.duration_min * MINUTE) } }),
     };

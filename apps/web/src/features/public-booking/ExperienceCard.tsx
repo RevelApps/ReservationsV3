@@ -1,4 +1,4 @@
-import { type ExperienceOffer, fillGuestText, rewardCount, rewardPhrase } from '@guestit/contracts';
+import { type ExperienceOffer, fillGuestText, rewardCount, rewardPhrase, translated } from '@guestit/contracts';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -6,6 +6,18 @@ import { useTranslation } from 'react-i18next';
 export function useRewardPhrase() {
   const { t } = useTranslation();
   return (reward: ExperienceOffer['reward']) => rewardPhrase(reward, { perPerson: t('pub.experience.perPerson') });
+}
+
+/** FEAT-019 item 4: an offer with the restaurant's texts in the guest's language, where it wrote them. */
+export function localOffer(offer: ExperienceOffer, locale: string): ExperienceOffer {
+  const tr = offer.translations;
+  return {
+    ...offer,
+    title: translated(offer.title, tr, locale, 'guestTitle'),
+    text: translated(offer.text, tr, locale, 'guestText'),
+    reward: { ...offer.reward, label: translated(offer.reward.label, tr, locale, 'rewardLabel') },
+    conditions: offer.conditions === null ? null : translated(offer.conditions, tr, locale, 'guestConditions'),
+  };
 }
 
 /**
@@ -17,7 +29,7 @@ export function useRewardPhrase() {
  * filled in here.
  */
 export function ExperienceCard({
-  offers,
+  offers: stored,
   chosenTime,
   picked,
   onPick,
@@ -32,9 +44,10 @@ export function ExperienceCard({
   onContinue: () => void;
   busy: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const phrase = useRewardPhrase();
   const titleId = useId();
+  const offers = stored.map((offer) => localOffer(offer, i18n.resolvedLanguage ?? 'nl'));
   const first = offers[0]!;
   const isPicked = (offer: ExperienceOffer) =>
     picked?.experienceId === offer.experienceId && picked.alternativeTime === offer.alternativeTime;
@@ -82,7 +95,9 @@ export function ExperienceCard({
           </span>
         </button>
       </div>
-      {(picked ?? first).conditions ? <p className="pub-bx-cond">{(picked ?? first).conditions}</p> : null}
+      {(offers.find(isPicked) ?? first).conditions ? (
+        <p className="pub-bx-cond">{(offers.find(isPicked) ?? first).conditions}</p>
+      ) : null}
       <button type="button" className="pub-cta" disabled={busy} onClick={onContinue}>
         {t('pub.experience.continue')}
       </button>

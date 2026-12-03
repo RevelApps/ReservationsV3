@@ -13,6 +13,7 @@ export * from './jobs/queue.ts';
 export * from './jobs/runtime.ts';
 export * from './jobs/scoped-job.ts';
 export * from './email/texts.ts';
+export * from './exports/texts.ts';
 export * from './email/transport.ts';
 export * from './email/delivery.ts';
 export * from './audit/maintenance.ts';
