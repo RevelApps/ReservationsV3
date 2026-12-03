@@ -92,6 +92,11 @@ stable codes:
 `CAPACITY_CONFLICT`, `SERVICE_TIME_CONFLICT`, `TABLE_CONFLICT`,
 `ZONE_CONFLICT`, `CONFIGURATION_CONFLICT`.
 
+**Exception (handover-003, DR-137):** removing a zone is an explicit staff
+action; its upcoming reservations are relocated to other zones through the one
+table-assignment write path, or moved to "To assign" when nothing fits, and
+every move is audited (FEAT-013).
+
 The UI shows readable text plus the code; the team decides. There is **no
 silent data repair**.
 

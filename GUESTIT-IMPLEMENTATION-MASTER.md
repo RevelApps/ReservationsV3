@@ -9,6 +9,8 @@
 
 ## 0. Change log
 
+**2026-12-03 amendment — handover-003 (CHG-001 to CHG-006, register § 3):** the product name is Guestit Book (technical keys keep `reservations`); **four languages** — Dutch, English, German, French — and the guest chooses (B7, B18, T17 below; FEAT-019); the public booking domain is `book.guestit.nl` (B17; was `reserve.guestit.com`); Google starts with level 1, the reservation link, then the partner application (B17, FEAT-009); the phone version offers Today, Bookings, Messages and Reports (FEAT-017); tablets show the desktop layout (FEAT-018).
+
 **2026-11-23 amendment — DR-119, FEAT-012:** the owner explicitly replaces B1's
 password-only normal login/signup with email proof in Guestit Book. A remembered
 email session lasts seven days absolute; without opt-in it uses session cookies
@@ -72,7 +74,7 @@ Self-registration follows the core system and precedes public marketing. Verifie
 One-way imports from the external .NET API for restaurant reference data, product catalog and revenue. Guestit owns operating hours, services, tables, zones, capacity, guests, reservations and staff. Guestit Admin must verify/link external restaurant records. Field mapping, endpoints, authentication and synchronization schedule are **pending provider verification**.
 
 ### B7 — Languages
-Dutch and English across Guestit, using localization files from the first frontend development block. Respect guests' preferred language for emails and reminders. See T17 for defaults and prototype policy.
+Dutch, English, German and French across Guestit (handover-003, CHG-002), using localization files from the first frontend development block; **the guest chooses** the language. Respect guests' preferred language for emails and reminders. See T17 for defaults and prototype policy.
 
 ### B8 — Cross-location guest and HQ experience
 Suggest links to other locations in the same restaurant group. Authorized HQ users may create, edit and cancel reservations across group locations with audit logs. **Unresolved:** whether V1 additionally includes unified multi-location availability/search or only location-specific booking reached via group links; see B15 and decision register.
@@ -102,10 +104,10 @@ V1 includes staff PIN switching and cross-location bookings. Defer recurring res
 POS integration reads provider data but **does not write to POS**. Import POS-originated walk-ins into Guestit where provider capabilities allow. The POS-facing API of FEAT-008 (reservations and rewards offered to the POS) is post-launch, until the POS supplier commits. Per-person reward quantities follow the current party size and must never fall below the count of already redeemed rewards. Additional POS brands follow later. Require authentication, idempotency and offline/retry handling. T9 resolves the read-only versus walk-in distinction by creating Guestit-local records from incoming POS data, not pushing records to POS.
 
 ### B17 — Public URL and Google partner exploration
-Proposed public URL: `https://reserve.guestit.com/book/restaurant-name`, using internationally readable slugs. Start investigating Google booking partner application and requirements during development. **Do not claim** domain ownership, partner acceptance or a working Google integration without verification.
+Public URL: `https://book.guestit.nl/book/restaurant-name` (handover-003, CHG-003; was `reserve.guestit.com`). Google: start with level 1, the reservation link; after it is live, apply to Google for the integration (CHG-004). Proposed public URL slugs, using internationally readable slugs. Start investigating Google booking partner application and requirements during development. **Do not claim** domain ownership, partner acceptance or a working Google integration without verification.
 
 ### B18 — Email/SMS policy
-Email notifications on by default; optional SMS is controlled per restaurant and **off by default**. Usage-based SMS charges billed manually initially. Dutch/English templates, delivery logs/status and retries. Email/SMS failure never invalidates a committed reservation.
+Email notifications on by default; optional SMS is controlled per restaurant and **off by default**. Usage-based SMS charges billed manually initially. Templates in Dutch, English, German and French (CHG-002), delivery logs/status and retries. Email/SMS failure never invalidates a committed reservation.
 
 ### B19 — Deposit payments
 V1 must be deposit-ready in its architecture and data model. Real online deposit collection, refunds and reconciliation are **post-launch**, not initial V1 functionality.
@@ -182,7 +184,7 @@ Separate transactional email and SMS providers behind NestJS adapters, selected 
 **This file** is the authoritative master document for Claude Code: approved business/technical decisions, architecture, implementation phases, acceptance criteria, tests and the unresolved decision/dependency register. The full v2.0 documentation package (docs, build plan, feature specifications, website, handover files) is updated to match it; where a document conflicts with this file, this file wins and the conflict is logged in the register. Clearly label approved, deferred, pending verification and unresolved requirements. Do not fabricate details.
 
 ### T17 — Production localization
-Stop standalone English-to-Dutch translation of the existing prototype. Implement production Dutch/English i18n from the first frontend block with translation keys, pluralization, locale-aware date/time/currency formatting, translated validation, language switching and localized server notifications. **Dutch default** for restaurant-facing UI, English selectable; public booking respects guest preference/browser language. Do not lose unsaved form state when switching languages.
+Stop standalone English-to-Dutch translation of the existing prototype. Implement production i18n in Dutch, English, German and French (CHG-002) from the first frontend block with translation keys, ICU plurals (DR-138), locale-aware date/time/currency formatting, translated validation, language switching and localized server notifications. **The location's default language** (Dutch unless set) for restaurant-facing UI, the other three selectable (DR-138); public booking respects guest preference/browser language. Do not lose unsaved form state when switching languages.
 
 ## 5. Suggested logical architecture
 

@@ -105,7 +105,7 @@ request → report.
    updated in the same pull request.
 4. Audit events and structured logs are present where the block mutates data;
    no secrets or personal data appear in logs (`../engineering/OBSERVABILITY.md`).
-5. Every visible text exists in Dutch and English.
+5. Every visible text exists in Dutch, English, German and French (handover-003, CHG-002).
 6. `../../DEVELOPMENT-STATUS.md` is updated: block status, test results,
    remaining issues; new gaps are added to the decision register.
 7. The pull request is open with the block's evidence; it is merged by the
@@ -483,6 +483,10 @@ rolled-back transaction never runs; retry and dead-letter; log scan.
 **Definition of Done.** The common Definition of Done.
 
 ## B16 — Frontend shell, sign-in screens and Dutch/English
+
+> **Handover-003 (CHG-002, DR-138):** four languages — Dutch, English, German and
+> French — with ICU plurals and a location default language; built as FEAT-019.
+> Where this block says "Dutch and English", read all four languages for new work.
 
 **Phase.** 1 · **Risk.** normal · **Moved** into phase 1 (version 1.0: after
 block B15), because sign-in and both languages are part of the foundation.
