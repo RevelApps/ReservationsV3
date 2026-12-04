@@ -86,6 +86,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
       'GET /orgs/:orgId/locations/:locationId',
+      'GET /orgs/:orgId/locations/:locationId/activity',
+      'GET /orgs/:orgId/locations/:locationId/activity/people',
       'GET /orgs/:orgId/locations/:locationId/assignments/:assignmentId/explain',
       'GET /orgs/:orgId/locations/:locationId/assignments/recommendations',
       'GET /orgs/:orgId/locations/:locationId/attachments/:attachmentId/content',

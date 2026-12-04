@@ -364,44 +364,48 @@ describe('status actions in the editor', () => {
     await screen.findByText('Aanvraag bevestigd.');
   });
 
-  it('the history tab lists what happened, who did it and which fields changed (AUDIT-003)', async () => {
+  it('the history tab lists what happened with old → new values and who did it, by name (FEAT-016 item 9)', async () => {
     const r = reservation(1);
-    setup({
+    const api = setup({
       rows: [r],
+      permissions: [...ALL_PERMISSIONS, 'audit.activity_read'],
       handlers: {
-        [`GET /orgs/${ORG}/audit`]: () =>
+        [`GET /orgs/${ORG}/locations/${LOC_A}/activity`]: () =>
           ok({
             items: [
               {
                 id: '0192f0a0-0000-7000-8000-000000000a01',
                 occurredAt: '2026-09-21T10:00:00.000Z',
                 action: 'reservation.update',
-                actorType: 'staff',
-                actorId: '0192f0a0-0000-7000-8000-0000000000d1',
-                locationId: LOC_A,
-                entityType: 'reservation',
-                entityId: r.id,
-                before: { partySize: 2 },
-                after: { partySize: 4, hasNote: true },
-                reason: null,
-                correlationId: null,
-                actorScope: 'location',
+                kinds: ['time', 'other'],
+                actor: {
+                  type: 'staff',
+                  id: '0192f0a0-0000-7000-8000-0000000000d1',
+                  name: 'Mila Manager',
+                  via: null,
+                  viaHq: false,
+                },
+                reservation: null,
+                changes: [
+                  { field: 'partySize', from: 2, to: 4 },
+                  { field: 'note', from: null, to: null },
+                ],
               },
               {
                 id: '0192f0a0-0000-7000-8000-000000000a02',
                 occurredAt: '2026-09-21T09:00:00.000Z',
                 action: 'reservation.create',
-                actorType: 'staff',
-                actorId: '0192f0a0-0000-7000-8000-0000000000d2',
-                locationId: LOC_A,
-                entityType: 'reservation',
-                entityId: r.id,
-                before: null,
-                after: { partySize: 2 },
-                reason: null,
-                correlationId: null,
+                kinds: ['new'],
                 // Block B22c (register DR-75 b): made by HQ.
-                actorScope: 'organisation',
+                actor: {
+                  type: 'staff',
+                  id: '0192f0a0-0000-7000-8000-0000000000d2',
+                  name: 'Marco de Vries',
+                  via: null,
+                  viaHq: true,
+                },
+                reservation: null,
+                changes: [{ field: 'source', from: null, to: 'phone' }],
               },
             ],
             nextCursor: null,
@@ -410,9 +414,15 @@ describe('status actions in the editor', () => {
     });
     renderApp(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Historie' }));
-    expect(await screen.findByText('Gewijzigd')).toBeInTheDocument();
-    expect(screen.getByText('personen, notitie · jij')).toBeInTheDocument();
-    expect(screen.getByText('een medewerker · via het hoofdkantoor')).toBeInTheDocument();
+    expect(await screen.findByText('Groepsgrootte gewijzigd')).toBeInTheDocument();
+    expect(screen.getByText('personen 2 → 4 · notitie gewijzigd · jij')).toBeInTheDocument();
+    expect(screen.getByText('via Telefoon · Marco de Vries · via het hoofdkantoor')).toBeInTheDocument();
+    const call = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => String(input))
+      .find((url) => url.includes('/activity'))!;
+    expect(new URL(call, 'http://localhost').searchParams.get('reservation')).toBe(r.id);
+    expect(api.count(`GET /orgs/${ORG}/audit`)).toBe(0);
   });
 });
 

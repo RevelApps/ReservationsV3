@@ -7,5 +7,20 @@
     "code": "Code",
     "rollback": "Rollback",
     "rollback_code": "Rollback code"
+  },
+  "activityLog": {
+    "occurred_at": "When",
+    "kind": "Kind",
+    "action": "Action",
+    "changes": "Change (old → new)",
+    "actor": "By (kind)",
+    "actor_name": "Staff member",
+    "via": "Via",
+    "guest": "Guest",
+    "reservation_date": "Reservation date",
+    "reservation_time": "Arrival",
+    "party_size": "Guests",
+    "table": "Table",
+    "reservation_id": "Reservation"
   }
 }

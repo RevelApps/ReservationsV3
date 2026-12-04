@@ -31,6 +31,7 @@ import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
 import { PredictedStay } from '../predictions/PredictionHints';
+import { actorText, changeText, entryTitle } from '../reports/activity';
 import { useOffers, usePhases, useReservationTypes } from '../settings/queries';
 import { TypePill } from '../settings/ReservationTypesPanel';
 import {
@@ -454,7 +455,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     mutation.mutate(reservation, { onError: onCommandError, onSuccess: () => toast.show(t(done)) });
   };
 
-  const history = useHistory(reservation, tab === 'history' && can('audit.read'));
+  const history = useHistory(reservation, tab === 'history' && can('audit.activity_read'));
   // Block B22a: the offers the counter may book (the server checks day, time and party) and the phases.
   const offerQuery = useOffers(editable);
   const offers = (offerQuery.data?.items ?? []).filter(
@@ -705,7 +706,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         ) : null}
       </div>
 
-      {r && (can('audit.read') || can('reservation.read')) ? (
+      {r && (can('audit.activity_read') || can('reservation.read')) ? (
         <div className="edtabs">
           <div className="pivot" role="tablist" aria-label={t('res.editor.tabs')}>
             {(
@@ -715,7 +716,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                 ...(can('reservation.read') ? (['messages'] as const) : []),
                 // Block B20: why this table (reservation.read; OPT-008).
                 ...(can('reservation.read') && r.assignment ? (['why'] as const) : []),
-                ...(can('audit.read') ? (['history'] as const) : []),
+                // FEAT-016 item 9: the activity log of this reservation (audit.activity_read).
+                ...(can('audit.activity_read') ? (['history'] as const) : []),
               ] as const
             ).map((key) => (
               <button
@@ -743,14 +745,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
         ) : tab === 'why' && r?.assignment ? (
           <WhyThisTable assignmentId={r.assignment.id} />
         ) : tab === 'history' && r ? (
-          <History
-            reservationId={r.id}
-            query={history}
-            meId={me.user.id}
-            timeZone={location.timezone}
-            locale={locale}
-            typeNames={new Map(allTypes.map((x) => [x.id, x.name]))}
-          />
+          <History query={history} meId={me.user.id} timeZone={location.timezone} locale={locale} />
         ) : editable ? (
           <>
             {problem ? (
@@ -1245,26 +1240,23 @@ function ReadOnly({
   );
 }
 
+/**
+ * The History tab (FEAT-016 item 9; register DR-141): the entries of the
+ * activity log for this reservation, worded as in Reports → Log — what
+ * changed with old → new values, and who did it, by name.
+ */
 function History({
   query,
   meId,
   timeZone,
   locale,
-  typeNames,
 }: {
-  reservationId: string;
   query: ReturnType<typeof useHistory>;
   meId: string;
   timeZone: string;
   locale: Locale;
-  /** Block B29: type names by id, for 'reservation.type_changed'. */
-  typeNames: Map<string, string>;
 }) {
   const { t } = useTranslation();
-  const typeOf = (value: unknown) => {
-    const id = (value as { reservationTypeId?: string | null } | null)?.reservationTypeId ?? null;
-    return id === null ? t('res.type.none') : (typeNames.get(id) ?? t('res.type.removed'));
-  };
   return (
     <div className="edsec">
       <h3>{t('res.history.title')}</h3>
@@ -1276,26 +1268,17 @@ function History({
       ) : query.data.items.length === 0 ? (
         <p className="t-sm ink3">{t('res.history.empty')}</p>
       ) : (
-        query.data.items.map((event) => {
-          const fields = Object.keys(event.after ?? {}).filter((key) => key !== 'basis');
-          const who = event.actorId === meId ? t('res.history.you') : t(`res.history.actor.${event.actorType}`);
+        query.data.items.map((entry) => {
+          const change = changeText(t, entry, locale);
+          const who = entry.actor.id === meId ? t('res.history.you') : actorText(t, entry);
           return (
-            <div key={event.id} className="linkrow">
+            <div key={entry.id} className="linkrow">
               <span className="mono t-sm ink3" style={{ width: 120, flex: 'none' }}>
-                {formatDateTime(event.occurredAt, locale, timeZone)}
+                {formatDateTime(entry.occurredAt, locale, timeZone)}
               </span>
               <span className="tx">
-                <b>{t(`res.history.action.${event.action.replace(/\./g, '_')}`, { defaultValue: event.action })}</b>
-                <span>
-                  {event.action === 'reservation.update' && fields.length
-                    ? `${fields.map((key) => t(`res.history.field.${key}`, { defaultValue: key })).join(', ')} · `
-                    : ''}
-                  {event.action === 'reservation.type_changed'
-                    ? `${typeOf(event.before)} → ${typeOf(event.after)} · `
-                    : ''}
-                  {who}
-                  {event.actorScope === 'organisation' ? ` · ${t('res.history.viaHq')}` : ''}
-                </span>
+                <b>{entryTitle(t, entry)}</b>
+                <span>{[change, who].filter(Boolean).join(' · ')}</span>
               </span>
             </div>
           );

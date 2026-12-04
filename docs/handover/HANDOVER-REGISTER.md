@@ -76,7 +76,7 @@ never reused.
 | FEAT-013 | Zone management: reorder, rename, add, remove with relocation | Floor / Configuration | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-014 | Workspace refinements: one toolbar, filters menu, Today, Guests, Messages | Web front end | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-015 | Permissions per staff member | Identity and access (AUTH) | **Approved** — product owner 2026-12-03 | handover-003 | not started |
-| FEAT-016 | Activity log in Reports | Reporting / Audit | **Approved** — product owner 2026-12-03 | handover-003 | not started |
+| FEAT-016 | Activity log in Reports | Reporting / Audit | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-016-activity-log`) |
 | FEAT-017 | Phone version of the staff workspace | Web front end | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-018 | Tablet shows the desktop layout; supported screen sizes | Web front end / CI | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-018-screen-sizes`) |
 | FEAT-019 | Four languages; the guest chooses | Cross-cutting | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-019-languages`) |

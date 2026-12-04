@@ -7,5 +7,20 @@
     "code": "Code",
     "rollback": "Terugdraaien",
     "rollback_code": "Code terugdraaien"
+  },
+  "activityLog": {
+    "occurred_at": "Tijdstip",
+    "kind": "Soort",
+    "action": "Actie",
+    "changes": "Wijziging (oud → nieuw)",
+    "actor": "Door (soort)",
+    "actor_name": "Medewerker",
+    "via": "Via",
+    "guest": "Gast",
+    "reservation_date": "Reserveringsdatum",
+    "reservation_time": "Aankomst",
+    "party_size": "Gasten",
+    "table": "Tafel",
+    "reservation_id": "Reservering"
   }
 }

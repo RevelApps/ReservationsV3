@@ -7,5 +7,20 @@
     "code": "Code",
     "rollback": "Rückgängig",
     "rollback_code": "Code Rückgängig"
+  },
+  "activityLog": {
+    "occurred_at": "Zeitpunkt",
+    "kind": "Art",
+    "action": "Aktion",
+    "changes": "Änderung (alt → neu)",
+    "actor": "Durch (Art)",
+    "actor_name": "Mitarbeiter",
+    "via": "Über",
+    "guest": "Gast",
+    "reservation_date": "Reservierungsdatum",
+    "reservation_time": "Ankunft",
+    "party_size": "Gäste",
+    "table": "Tisch",
+    "reservation_id": "Reservierung"
   }
 }

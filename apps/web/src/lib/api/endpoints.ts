@@ -1,4 +1,7 @@
 import {
+  ActivityPage,
+  ActivityPeople,
+  type ActivityQuery,
   AttachmentLink,
   AttachmentList,
   Guest,
@@ -81,7 +84,6 @@ import {
   type UpdateZoneRequest,
   Zone,
   ZoneList,
-  AuditPage,
   type CancelReservationRequest,
   type ConfirmRequestRequest,
   type CreateReservationRequest,
@@ -164,6 +166,16 @@ const query = (params: Record<string, string | undefined>) => {
   const text = search.toString();
   return text ? `?${text}` : '';
 };
+const activityParams = (filter: Omit<ActivityQuery, 'format'>) => ({
+  from: filter.from,
+  to: filter.to,
+  kind: filter.kind,
+  actor: filter.actor,
+  q: filter.q,
+  reservation: filter.reservation,
+  limit: filter.limit === undefined ? undefined : String(filter.limit),
+  cursor: filter.cursor,
+});
 /** A change with the Idempotency-Key of its submit (see useSubmitKey). */
 type Keyed = { idempotencyKey?: string; answers?: readonly string[] };
 
@@ -397,18 +409,15 @@ export const api = {
     }),
   createWalkIn: (scope: Scope, body: WalkInRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, '/walk-ins'), { body, schema: ReservationResult, ...keyed }),
-  /** The history of one reservation (AUDIT-003; audit.read): its events since it was created. */
-  reservationHistory: (scope: Scope, id: string, from: string) =>
-    apiRequest(
-      'GET',
-      `/orgs/${encodeURIComponent(scope.organisationId)}/audit${query({
-        entity: id,
-        locationId: scope.locationId,
-        from,
-        limit: '200',
-      })}`,
-      { schema: AuditPage },
-    ),
+  /** FEAT-016: the activity log of the location (audit.activity_read), one page newest first. */
+  activity: (scope: Scope, filter: Omit<ActivityQuery, 'format'>) =>
+    apiRequest('GET', at(scope, `/activity${query(activityParams(filter))}`), { schema: ActivityPage }),
+  /** FEAT-016: every filtered row as CSV, headers in the staff language. */
+  activityCsv: (scope: Scope, filter: Omit<ActivityQuery, 'format' | 'cursor' | 'limit'>) =>
+    apiDownload(at(scope, `/activity${query({ ...activityParams(filter), format: 'csv' })}`)),
+  /** FEAT-016: who changed a reservation at the location in the period (the staff filter). */
+  activityPeople: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/activity/people${query({ from, to })}`), { schema: ActivityPeople }),
 
   // ---- block B22a: settings with HQ inheritance, offers, phases, attributes (register DR-73) ----
   organisationSettings: (organisationId: string) =>

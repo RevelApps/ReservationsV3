@@ -150,13 +150,14 @@ async function auditSizes(page: Page, screen: string, language: string, all: str
   }
 }
 
-/** Every page the workspace menu offers this user, plus the list view of the day. */
+/** Every page the workspace menu offers this user, plus the list view of the day and the Log tab. */
 async function staffScreens(page: Page): Promise<string[]> {
   const base = `/l/${env.locations.utrecht}`;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/reservations`);
   await settled(page);
-  const screens = new Set<string>([`${base}/reservations`, `${base}/reservations?view=list`]);
+  // The list view of the day, and Reports → Log (FEAT-016), a tab of a page the rail opens.
+  const screens = new Set<string>([`${base}/reservations`, `${base}/reservations?view=list`, `${base}/reports/log`]);
   const rail = page.locator('.cms-rail > .cms-module');
   for (let i = 0; i < (await rail.count()); i++) {
     const module = rail.nth(i);

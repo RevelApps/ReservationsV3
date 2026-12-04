@@ -70,6 +70,8 @@ export const routes: RouteObject[] = [
           { path: 'waitlist', element: <WaitlistPage /> },
           // Block B21a: reports (register DR-88); the server decides who may read them.
           { path: 'reports', element: <ReportsPage /> },
+          // FEAT-016: Reports → Log, the activity log (audit.activity_read).
+          { path: 'reports/log', element: <ReportsPage tab="log" /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'settings/:section', element: <SettingsPage /> },
           { path: 'account', element: <AccountPage /> },

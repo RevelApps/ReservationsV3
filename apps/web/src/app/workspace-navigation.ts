@@ -48,12 +48,15 @@ export function useWorkspaceNavigation(toAssign: number): NavigationGroup[] {
       ],
     },
   ];
-  if (can('report.read'))
+  // FEAT-016: Overview and Log are tabs of one Reports page (the reference's Rapportage); a
+  // user who may only view the activity log opens Reports on the Log.
+  const reportsAt = can('report.read') ? 'reports' : can('audit.activity_read') ? 'reports/log' : null;
+  if (reportsAt)
     groups.push({
       id: 'reports',
       label: t('shell.nav.reportsModule'),
       icon: 'chart',
-      sections: [{ items: [item('reports', 'shell.nav.reports')] }],
+      sections: [{ items: [item(reportsAt, 'shell.nav.reports')] }],
     });
   const hqItems = [
     ...(hqCan('reservation.read') ? [item('hq', 'shell.nav.hqOverview')] : []),

@@ -223,6 +223,7 @@ import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } 
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
+import { ActivityPage, ActivityPeople, ActivityPeopleQuery, ActivityQuery } from '../audit/activity.ts';
 import {
   Combination,
   CombinationList,
@@ -549,6 +550,54 @@ function registerAudit(registry: OpenAPIRegistry): void {
       404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
       422: err('VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor)'),
     },
+  });
+  // FEAT-016 (DR-141, DR-150): the activity log of a location, read only.
+  registry.registerComponent('schemas', 'ActivityPage', component(ActivityPage));
+  registry.registerComponent('schemas', 'ActivityPeople', component(ActivityPeople));
+  const locationParams = [
+    { $ref: '#/components/parameters/OrgId' },
+    { $ref: '#/components/parameters/LocationId' },
+  ] as never;
+  const activityErrors = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without audit.activity_read (FORBIDDEN)'),
+    404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED: no period, from after to, more than 366 days, a bad cursor, or export_too_large'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/activity',
+    operationId: 'listActivity',
+    tags: ['audit'],
+    summary:
+      'The activity log (audit.activity_read; FEAT-016): every change to a reservation at the location, newest ' +
+      'first, with who did it, the reservation and the old → new values, names resolved when read. Filters: ' +
+      'local dates from–to, kind, actor (a user id, guest or system), text q (guest, table, staff member), one ' +
+      'reservation. format=csv downloads every filtered row (headers in the staff language, formula-safe). ' +
+      'There is no route that changes or deletes an entry.',
+    security: [{ session: [] }],
+    parameters: locationParams,
+    request: { query: ActivityQuery as never },
+    responses: {
+      200: {
+        description: 'One page of entries, or the CSV',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { ...json('ActivityPage'), 'text/csv': { schema: { type: 'string' } } },
+      },
+      ...activityErrors,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/activity/people',
+    operationId: 'listActivityPeople',
+    tags: ['audit'],
+    summary:
+      'The staff members who changed a reservation at the location between the local dates from and to (FEAT-016).',
+    security: [{ session: [] }],
+    parameters: locationParams,
+    request: { query: ActivityPeopleQuery as never },
+    responses: { 200: withRequestId('The people', 'ActivityPeople'), ...activityErrors } as never,
   });
   registry.registerPath({
     method: 'get',

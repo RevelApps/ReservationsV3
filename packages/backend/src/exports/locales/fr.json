@@ -7,5 +7,20 @@
     "code": "Code",
     "rollback": "Annulation",
     "rollback_code": "Code d'annulation"
+  },
+  "activityLog": {
+    "occurred_at": "Moment",
+    "kind": "Type",
+    "action": "Action",
+    "changes": "Modification (ancien → nouveau)",
+    "actor": "Par (type)",
+    "actor_name": "Collaborateur",
+    "via": "Via",
+    "guest": "Client",
+    "reservation_date": "Date de réservation",
+    "reservation_time": "Arrivée",
+    "party_size": "Couverts",
+    "table": "Table",
+    "reservation_id": "Réservation"
   }
 }

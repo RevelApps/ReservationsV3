@@ -930,6 +930,13 @@ until the legal review (DR-09, DR-48).
 Retention: 60 months, like the guest data it describes (decision B9); guest data in
 `before/after` is pseudonymised after a deletion request or anonymisation.
 
+**Activity log indexes since FEAT-016** (`db/migrations/20261227090000_activity_log.sql`;
+register DR-141, DR-150): `audit_event_location_log_idx (organisation_id,
+location_id, occurred_at DESC, id DESC)` and `audit_event_location_action_idx
+(organisation_id, location_id, action, occurred_at DESC)`, both `WHERE
+location_id IS NOT NULL`, created on every partition. The log reads them;
+display names are looked up when read and never written into the audit row.
+
 **Actor scope since block B22c** (`db/migrations/20261123090000_hq.sql`;
 register DR-75 b): `actor_scope` (nullable; `location`, `organisation` or
 `platform`) records how a staff actor reached the change, so a change HQ

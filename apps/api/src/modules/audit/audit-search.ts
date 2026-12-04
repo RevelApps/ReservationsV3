@@ -85,11 +85,11 @@ export class AuditSearch {
   }
 }
 
-function encodeCursor(at: Date, id: string): string {
+export function encodeCursor(at: Date, id: string): string {
   return Buffer.from(JSON.stringify({ t: at.toISOString(), id }), 'utf8').toString('base64url');
 }
 
-function decodeCursor(value: string): { at: Date; id: string } {
+export function decodeCursor(value: string): { at: Date; id: string } {
   try {
     const parsed = Cursor.parse(JSON.parse(Buffer.from(value, 'base64url').toString('utf8')));
     return { at: new Date(parsed.t), id: parsed.id };
