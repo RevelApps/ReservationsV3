@@ -102,6 +102,7 @@ import {
   Explanation,
   FeasibleList,
   LocationReport,
+  TodayOverview,
   OptimizerKpis,
   Predictions,
   type PredictionKind,
@@ -555,6 +556,9 @@ export const api = {
     apiRequest('GET', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
       schema: Location,
     }),
+  // ---- FEAT-014 item 4, FEAT-017: the Today screen (DR-144, DR-154) ----
+  today: (scope: Scope, date: string) =>
+    apiRequest('GET', at(scope, `/today${query({ date })}`), { schema: TodayOverview }),
   // ---- block B21a: reports (register DR-88) ----
   /** The location's report over business dates from–to (report.read). */
   locationReport: (scope: Scope, from: string, to: string) =>

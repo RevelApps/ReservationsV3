@@ -189,7 +189,8 @@
       "hqLocations": "Établissements",
       "hqSiblings": "Afficher les autres établissements",
       "reports": "Rapports",
-      "hqReports": "Rapports"
+      "hqReports": "Rapports",
+      "today": "Aujourd’hui"
     },
     "location": {
       "label": "Établissement",
@@ -3297,5 +3298,37 @@
     },
     "party": "{count} pers.",
     "reservationGone": "Réservation plus disponible"
+  },
+  "today": {
+    "greeting": {
+      "morning": "Bonjour, {name}",
+      "afternoon": "Bon après-midi, {name}",
+      "evening": "Bonsoir, {name}"
+    },
+    "sub": "Voici votre aperçu pour {date}.",
+    "reservation": "Réservation",
+    "newReservation": "Nouvelle réservation",
+    "figures": {
+      "day": "Ce jour",
+      "reservations": "Réservations",
+      "guests": "Couverts",
+      "occupancyLabel": "Occupation",
+      "occupancy": "Prévue",
+      "noShowsLabel": "No-shows",
+      "noShows": "Ce jour"
+    },
+    "compare": {
+      "up": "↑ {amount} par rapport au {weekday} précédent",
+      "down": "↓ {amount} par rapport au {weekday} précédent",
+      "same": "Comme le {weekday} précédent"
+    },
+    "points": "{count, plural, one {# point} other {# points}}",
+    "chart": {
+      "title": "Occupation au fil de la journée",
+      "peak": "Pic à {time} : {guests} couverts à table, {share} des {seats} places.",
+      "peakNoSeats": "Pic à {time} : {guests} couverts à table.",
+      "empty": "Pas encore de réservations ce jour-là.",
+      "slot": "{time} : {guests} couverts"
+    }
   }
 }

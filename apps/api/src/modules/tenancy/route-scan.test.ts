@@ -131,6 +131,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/table-combinations',
       'GET /orgs/:orgId/locations/:locationId/tables',
       'GET /orgs/:orgId/locations/:locationId/tags',
+      'GET /orgs/:orgId/locations/:locationId/today',
       'GET /orgs/:orgId/locations/:locationId/waitlist',
       'GET /orgs/:orgId/locations/:locationId/walk-ins/options',
       'GET /orgs/:orgId/locations/:locationId/zones',

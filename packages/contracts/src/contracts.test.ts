@@ -196,6 +196,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/tables/{tableId}',
       '/orgs/{orgId}/locations/{locationId}/tags',
       '/orgs/{orgId}/locations/{locationId}/tags/{tagId}',
+      '/orgs/{orgId}/locations/{locationId}/today',
       '/orgs/{orgId}/locations/{locationId}/waitlist',
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}',
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}/answer',

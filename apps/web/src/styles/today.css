@@ -1,0 +1,184 @@
+/* The Today screen (FEAT-014 items 4–5, FEAT-017; register DR-144, DR-154). */
+.todaypage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+.todayhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.todayhead h1 {
+  margin: 0;
+}
+/* FEAT-014 item 5: the Reservation button stays to the right of the date, never below it. */
+.todaydate {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.todaydate .iconbtn,
+.todaydate .todaynew {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+}
+.todaydate .datebox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.todaydate .datebox time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.todaydate .datebox .date-short {
+  display: none;
+}
+.todaydate .datebox svg {
+  flex: none;
+}
+.todaynew {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.todaygrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.card.todaycard {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+a.card.todaycard:hover {
+  background: var(--hover-bg);
+}
+.todayicon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--status-neutral-bg);
+}
+.todayfig {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.todayfig b {
+  font-size: 28px;
+  line-height: 1.1;
+}
+.todayunit {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.todaycmp {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.todaycmp.good {
+  color: var(--status-positive-text);
+}
+.todaycmp.bad {
+  color: var(--status-warning-text);
+}
+.card.todaychart {
+  padding: 16px 18px;
+}
+.todaychart h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+.todaybars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 220px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+}
+.todaybars li {
+  display: flex;
+  flex: 1 0 28px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+  gap: 4px;
+}
+.todaybar {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: #4a5568;
+}
+.todaybars li.peak .todaybar {
+  background: var(--brand-coral);
+}
+.todaybar-n,
+.todaybar-t {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.todaybar-n {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+@media (max-width: 560px) {
+  .todaydate {
+    width: 100%;
+  }
+  .todaydate .datebox {
+    flex: 1 1 auto;
+  }
+  .todaydate .datebox .date-full {
+    display: none;
+  }
+  .todaydate .datebox .date-short {
+    display: inline;
+  }
+  /* On a phone only the plus, with its accessible name (FEAT-014 item 5). */
+  .todaynew-label {
+    display: none;
+  }
+  .todaygrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .card.todaycard {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .todaycard .todayicon {
+    display: none;
+  }
+}

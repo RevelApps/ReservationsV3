@@ -283,7 +283,7 @@ import {
   UpdateGuestRequest,
 } from '../guests/guest.ts';
 import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
-import { LocationReport, OrganisationReport, ReportQuery } from '../reporting/reports.ts';
+import { LocationReport, OrganisationReport, ReportQuery, TodayOverview, TodayQuery } from '../reporting/reports.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
 import {
@@ -3585,7 +3585,13 @@ function registerExperiences(registry: OpenAPIRegistry): void {
 
 /** Reporting (block B21a; REP-001..004; register DR-88). */
 function registerReporting(registry: OpenAPIRegistry): void {
-  for (const [name, schema] of Object.entries({ LocationReport, OrganisationReport, OptimizerKpis, Predictions })) {
+  for (const [name, schema] of Object.entries({
+    LocationReport,
+    OrganisationReport,
+    OptimizerKpis,
+    Predictions,
+    TodayOverview,
+  })) {
     registry.registerComponent('schemas', name, component(schema));
   }
   const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
@@ -3597,6 +3603,25 @@ function registerReporting(registry: OpenAPIRegistry): void {
     404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
     422: err('VALIDATION_FAILED: from after to, or more than 366 days'),
   };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/today',
+    operationId: 'getToday',
+    tags: ['reporting'],
+    summary:
+      'The Today screen (reservation.read; FEAT-014 item 4, FEAT-017; DR-144, DR-154): live reservations, guests, ' +
+      'planned occupancy and no-shows of one business date (default: the location’s today), the same figures of ' +
+      'the same weekday a week earlier (null without reservations), seats, and guests at the table per half hour.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: TodayQuery as never },
+    responses: {
+      200: withRequestId('The day', 'TodayOverview'),
+      ...read,
+      403: err('In scope, but without reservation.read (FORBIDDEN)'),
+      422: err('VALIDATION_FAILED: date'),
+    } as never,
+  });
   registry.registerPath({
     method: 'get',
     path: '/orgs/{orgId}/locations/{locationId}/reports/summary',

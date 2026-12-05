@@ -189,7 +189,8 @@
       "hqLocations": "Locations",
       "hqSiblings": "Show other locations",
       "reports": "Reports",
-      "hqReports": "Reports"
+      "hqReports": "Reports",
+      "today": "Today"
     },
     "location": {
       "label": "Location",
@@ -3297,5 +3298,37 @@
     },
     "party": "{count}p",
     "reservationGone": "Reservation no longer available"
+  },
+  "today": {
+    "greeting": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}"
+    },
+    "sub": "Here is your overview for {date}.",
+    "reservation": "Reservation",
+    "newReservation": "New reservation",
+    "figures": {
+      "day": "This day",
+      "reservations": "Reservations",
+      "guests": "Guests",
+      "occupancyLabel": "Occupancy",
+      "occupancy": "Planned",
+      "noShowsLabel": "No-shows",
+      "noShows": "This day"
+    },
+    "compare": {
+      "up": "↑ {amount} vs. last {weekday}",
+      "down": "↓ {amount} vs. last {weekday}",
+      "same": "Same as last {weekday}"
+    },
+    "points": "{count, plural, one {# point} other {# points}}",
+    "chart": {
+      "title": "Occupancy through the day",
+      "peak": "Peak at {time}: {guests} guests at the table, {share} of the {seats} seats.",
+      "peakNoSeats": "Peak at {time}: {guests} guests at the table.",
+      "empty": "No reservations on this day yet.",
+      "slot": "{time}: {guests} guests"
+    }
   }
 }

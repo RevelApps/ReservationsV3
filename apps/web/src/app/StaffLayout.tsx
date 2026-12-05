@@ -50,7 +50,7 @@ export function StaffLayout() {
   }
   const base = `/l/${location.id}`;
   const pathname = useLocation().pathname;
-  const atHome = pathname === `${base}/reservations`;
+  const atHome = pathname === `${base}/reservations` || pathname === `${base}/today`;
   const today = businessDate(new Date(), location.timezone);
   const workList = useWorkList(periodRange('today', today));
   const groups = useWorkspaceNavigation(workList.data?.items.length ?? 0);

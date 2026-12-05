@@ -189,7 +189,8 @@
       "hqLocations": "Locaties",
       "hqSiblings": "Andere locaties tonen",
       "reports": "Rapportage",
-      "hqReports": "Rapportage"
+      "hqReports": "Rapportage",
+      "today": "Vandaag"
     },
     "location": {
       "label": "Locatie",
@@ -3297,5 +3298,37 @@
     },
     "party": "{count}p",
     "reservationGone": "Reservering niet meer beschikbaar"
+  },
+  "today": {
+    "greeting": {
+      "morning": "Goedemorgen, {name}",
+      "afternoon": "Goedemiddag, {name}",
+      "evening": "Goedenavond, {name}"
+    },
+    "sub": "Dit is je overzicht voor {date}.",
+    "reservation": "Reservering",
+    "newReservation": "Nieuwe reservering",
+    "figures": {
+      "day": "Deze dag",
+      "reservations": "Reserveringen",
+      "guests": "Gasten",
+      "occupancyLabel": "Bezetting",
+      "occupancy": "Gepland",
+      "noShowsLabel": "No-shows",
+      "noShows": "Deze dag"
+    },
+    "compare": {
+      "up": "↑ {amount} t.o.v. vorige {weekday}",
+      "down": "↓ {amount} t.o.v. vorige {weekday}",
+      "same": "Gelijk aan vorige {weekday}"
+    },
+    "points": "{count, plural, one {# punt} other {# punten}}",
+    "chart": {
+      "title": "Bezetting door de dag",
+      "peak": "Piek om {time}: {guests} gasten aan tafel, {share} van de {seats} plaatsen.",
+      "peakNoSeats": "Piek om {time}: {guests} gasten aan tafel.",
+      "empty": "Nog geen reserveringen op deze dag.",
+      "slot": "{time}: {guests} gasten"
+    }
   }
 }

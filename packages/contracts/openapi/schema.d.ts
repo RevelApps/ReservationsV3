@@ -2375,6 +2375,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Today screen (reservation.read; FEAT-014 item 4, FEAT-017; DR-144, DR-154): live reservations, guests, planned occupancy and no-shows of one business date (default: the location’s today), the same figures of the same weekday a week earlier (null without reservations), seats, and guests at the table per half hour. */
+        get: operations["getToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reports/summary": {
         parameters: {
             query?: never;
@@ -8251,6 +8268,29 @@ export interface components {
                     samples: number;
                 }[];
             };
+        };
+        TodayOverview: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            comparedWith: string;
+            figures: {
+                reservations: number;
+                guests: number;
+                occupancy: number | null;
+                noShows: number;
+            };
+            previous: {
+                reservations: number;
+                guests: number;
+                occupancy: number | null;
+                noShows: number;
+            } | null;
+            seats: number;
+            byTime: {
+                time: string;
+                guests: number;
+            }[];
         };
         Attachment: {
             /** Format: uuid */
@@ -23142,6 +23182,72 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED (source other than google; to before from; more than 366 days) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getToday: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOverview"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without reservation.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: date */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

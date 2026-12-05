@@ -1,3 +1,4 @@
+import { TodayPage } from '../features/today/TodayPage';
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
 import { AdminLayout } from '../features/admin/AdminLayout';
@@ -64,6 +65,7 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { index: true, element: <Navigate to="reservations" replace /> },
+          { path: 'today', element: <TodayPage /> },
           { path: 'reservations', element: <ReservationsPage /> },
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },

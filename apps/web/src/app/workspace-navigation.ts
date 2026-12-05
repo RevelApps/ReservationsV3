@@ -28,6 +28,13 @@ export function useWorkspaceNavigation(toAssign: number): NavigationGroup[] {
   const base = `/l/${location.id}`;
   const item = (route: string, key: string): NavigationItem => ({ to: `${base}/${route}`, label: t(key) });
   const groups: NavigationGroup[] = [
+    // FEAT-014 item 4, FEAT-017 (DR-144): Today, the reference's first module.
+    {
+      id: 'today',
+      label: t('shell.nav.today'),
+      icon: 'cal',
+      sections: [{ items: [item('today', 'shell.nav.today')] }],
+    },
     {
       id: 'reservations',
       label: t('shell.nav.reservations'),

@@ -125,3 +125,35 @@ export const OrganisationReport = z.object({
   total: ReportFigures,
 });
 export type OrganisationReport = z.infer<typeof OrganisationReport>;
+
+// ---- FEAT-014 item 4, FEAT-017: the Today screen (register DR-144, DR-154) ----
+
+/** GET …/today?date — one business date; the location's today when left out. */
+export const TodayQuery = z.strictObject({ date: LocalDateString.optional() });
+export type TodayQuery = z.infer<typeof TodayQuery>;
+
+/** The figures of one business date as the Today screen shows them. */
+export const TodayFigures = z.object({
+  /** Live reservations (confirmed or requested). */
+  reservations: z.int(),
+  /** Party sizes of the live reservations. */
+  guests: z.int(),
+  /** Planned occupancy 0–1 (as in Reports); null without a service. */
+  occupancy: z.number().nullable(),
+  noShows: z.int(),
+});
+export type TodayFigures = z.infer<typeof TodayFigures>;
+
+export const TodayOverview = z.object({
+  date: LocalDateString,
+  /** The same weekday a week earlier (FEAT-014 item 4). */
+  comparedWith: LocalDateString,
+  figures: TodayFigures,
+  /** The figures of `comparedWith`; null when that day had no reservations (the comparison is hidden). */
+  previous: TodayFigures.nullable(),
+  /** Seats of the location's live tables. */
+  seats: z.int(),
+  /** Guests of live reservations at the table at each half hour of the day (local time), in time order. */
+  byTime: z.array(z.object({ time: z.string().regex(/^\d{2}:\d{2}$/), guests: z.int() })),
+});
+export type TodayOverview = z.infer<typeof TodayOverview>;
