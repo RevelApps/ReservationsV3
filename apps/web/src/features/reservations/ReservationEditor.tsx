@@ -33,6 +33,7 @@ import { NotificationList } from '../notifications/NotificationList';
 import { PredictedStay } from '../predictions/PredictionHints';
 import { actorText, changeText, entryTitle } from '../reports/activity';
 import { useOffers, usePhases, useReservationTypes } from '../settings/queries';
+import { availabilitySummary, offeredOn } from '../settings/type-availability';
 import { TypePill } from '../settings/ReservationTypesPanel';
 import {
   isLive,
@@ -466,7 +467,12 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   // Block B29: the active types, plus the one this reservation carries if it was switched off since.
   const typeQuery = useReservationTypes();
   const allTypes = typeQuery.data?.items ?? [];
-  const typeOptions = allTypes.filter((x) => x.active || x.id === form.reservationTypeId);
+  // FEAT-020 (AC-1): a type is not offered on a day its rules leave out; the one already chosen stays visible.
+  const arrivalDate = form.slot.split(' ')[0] || form.businessDate;
+  const typeOptions = allTypes.filter(
+    (x) => (x.active && offeredOn(x.availability, arrivalDate)) || x.id === form.reservationTypeId,
+  );
+  const chosenType = allTypes.find((x) => x.id === form.reservationTypeId);
   const currentType = reservation?.reservationTypeId
     ? allTypes.find((x) => x.id === reservation.reservationTypeId)
     : undefined;
@@ -756,6 +762,18 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
                     <span>{message}</span>
                   </div>
                 ))}
+                {chosenType && problem.codes?.some((code) => code.startsWith('type-')) ? (
+                  // FEAT-020 item 4: the rule named, and when the type can be booked instead.
+                  <div className="vmsg waar">
+                    <Icon name="calendar" />
+                    <span>
+                      {t('res.type.allowed', {
+                        name: chosenType.name,
+                        rule: availabilitySummary(t, chosenType.availability, zones, locale),
+                      })}
+                    </span>
+                  </div>
+                ) : null}
                 {problem.ambiguous.length ? (
                   <fieldset className="choice">
                     <legend className="sr-only">{t('res.occurrence.legend')}</legend>

@@ -544,7 +544,10 @@
         "seat_or_zone": "Choose a table or a zone.",
         "unknown_guest": "This guest profile does not exist (any more).",
         "walkins/off": "Walk-ins are turned off for this location.",
-        "experienceDecision/required": "Choose at the Booking Experience whether the reward stays or is dropped."
+        "experienceDecision/required": "Choose at the Booking Experience whether the reward stays or is dropped.",
+        "type-day": "This reservation type is not offered on this day.",
+        "type-time": "This reservation type is not offered at this time.",
+        "type-zone": "This reservation type cannot be booked in this zone."
       },
       "errors": {
         "STALE_VERSION": "Someone else changed this reservation in the meantime. The data has been refreshed; check it and try again.",
@@ -588,7 +591,8 @@
       "onlyNone": "Show only reservations without a type",
       "perType": "Reservations per type",
       "all": "All types",
-      "removed": "Deleted type"
+      "removed": "Deleted type",
+      "allowed": "{name} can be booked: {rule}."
     },
     "origin": {
       "googleLink": "Google · reservation link",
@@ -1384,7 +1388,41 @@
       "nameColour": "Name and colour",
       "nameColourSub": "Guests see the name. The colour is for your team only.",
       "activeHint": "Off: no longer selectable and not in the widget; existing reservations keep their type.",
-      "usedNote": "Reservations carry this type, so it cannot be deleted. Switch it off instead."
+      "usedNote": "Reservations carry this type, so it cannot be deleted. Switch it off instead.",
+      "avail": {
+        "zonesTitle": "Zones",
+        "zonesSub": "By default this type can be booked in every zone. Choose one or more zones to allow it only there, online and at the desk.",
+        "zonesLabel": "Zones for this type",
+        "allZones": "All zones",
+        "onlyIn": "Only bookable in {zones}.",
+        "everyZone": "Bookable in every zone.",
+        "daysTitle": "Days and times",
+        "daysSub": "Per day: whether this type can be booked, and between which arrival times. Empty follows that day’s opening hours. Applies online and at the desk.",
+        "quick": "Quick choice of days",
+        "allDays": "All days",
+        "workdays": "Weekdays",
+        "weekend": "Weekend",
+        "daysLabel": "Days and times for this type",
+        "day": "Day",
+        "first": "First arrival",
+        "last": "Last arrival",
+        "dayOn": "{day} bookable",
+        "firstOf": "{day}: first arrival",
+        "lastOf": "{day}: last arrival",
+        "opening": "Opening",
+        "closing": "Closing",
+        "badWindow": "The first arrival must be before the last one.",
+        "copyMonday": "Monday’s times for Tue to Fri",
+        "copySaturday": "Saturday’s times for Sunday too",
+        "bookable": "Bookable: {summary}. Outside that it is not in the widget and your team cannot choose it.",
+        "everyDay": "Bookable every day, within the opening hours.",
+        "existing": "Existing reservations stay as they are.",
+        "range": "{from} to {to}",
+        "between": "{from}–{until}",
+        "until": "until {time}",
+        "from": "from {time}",
+        "inZones": "in {zones}"
+      }
     },
     "bx": {
       "title": "Booking Experiences",
@@ -2280,7 +2318,8 @@
       "label": "What do you come for?",
       "required": "(required)",
       "choose": "Choose what you come for to continue.",
-      "summary": "Booked for"
+      "summary": "Booked for",
+      "noneThisDay": "Nothing can be booked online on this day. Choose another day."
     },
     "experience": {
       "label": "Booking Experience",

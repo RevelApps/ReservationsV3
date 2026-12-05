@@ -38,6 +38,12 @@ function shiftMonth(month: string, step: number): string {
 }
 const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
 
+/** ISO weekday of a calendar date, 1 = Monday … 7 = Sunday (FEAT-020: the weekdays a type is offered on). */
+function weekdayOf(date: string): number {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
 /**
  * The guest's booking flow (block B37; the prototype's guestSurface, decision
  * T11): party and date → time → details → confirmation. Every offer comes
@@ -74,7 +80,6 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
     name: translated(type.name, type.translations, lang, 'name'),
   }));
   const [typeId, setTypeId] = useState<string | null>(null);
-  const typeMissing = types.length > 0 && typeId === null;
   const [hold, setHold] = useState<PublicHold | null>(null);
   const [result, setResult] = useState<PublicReservation | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -92,8 +97,8 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   const phrase = useRewardPhrase();
 
   const monthQuery = useQuery({
-    queryKey: ['pub', 'month', slug, month, pax],
-    queryFn: () => publicApi.month(slug, month, pax),
+    queryKey: ['pub', 'month', slug, month, pax, typeId],
+    queryFn: () => publicApi.month(slug, month, pax, typeId),
     enabled: step === 'party',
   });
   const statuses: Record<string, DayStatus> | undefined = monthQuery.data
@@ -105,9 +110,16 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
     chosen && monthOf(chosen) === month && (!statuses || selectable(statuses[chosen]))
       ? chosen
       : (monthQuery.data?.days.find((d) => d.status === 'bookable')?.date ?? null);
+  // FEAT-020 (AC-1): only the types offered on the date shown; a chosen type the date leaves out no longer counts.
+  const typesOfDay = date
+    ? types.filter((type) => type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date)))
+    : types;
+  const chosenType = typesOfDay.some((type) => type.id === typeId) ? typeId : null;
+  const typeMissing = types.length > 0 && chosenType === null;
+  const noTypeThisDay = types.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
-    queryKey: ['pub', 'day', slug, date, pax],
-    queryFn: () => publicApi.day(slug, date!, pax),
+    queryKey: ['pub', 'day', slug, date, pax, chosenType],
+    queryFn: () => publicApi.day(slug, date!, pax, chosenType),
     enabled: step === 'time' && date !== null,
     staleTime: 0,
   });
@@ -197,7 +209,14 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   ) => {
     const taken = await publicApi.hold(
       slug,
-      { date: date!, time, occurrence, partySize: pax, ...extra },
+      {
+        date: date!,
+        time,
+        occurrence,
+        partySize: pax,
+        ...(chosenType ? { reservationTypeId: chosenType } : {}),
+        ...extra,
+      },
       { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
     );
     holdKey.renew();
@@ -281,7 +300,13 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
     try {
       const taken = await publicApi.hold(
         slug,
-        { date: date!, time: own.time, occurrence: own.occurrence, partySize: pax },
+        {
+          date: date!,
+          time: own.time,
+          occurrence: own.occurrence,
+          partySize: pax,
+          ...(chosenType ? { reservationTypeId: chosenType } : {}),
+        },
         { idempotencyKey: newIdempotencyKey() },
       );
       setSlot(own);
@@ -382,18 +407,23 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                 <Siblings location={location} date={date} pax={pax} />
               </div>
             ) : null}
-            {types.length ? (
+            {noTypeThisDay ? (
+              <p className="pub-note" role="status">
+                {t('pub.type.noneThisDay')}
+              </p>
+            ) : null}
+            {typesOfDay.length ? (
               <fieldset className="pub-fieldset pub-types">
                 <legend>
                   {t('pub.type.label')} <span className="pub-req">{t('pub.type.required')}</span>
                 </legend>
                 <div className="pub-opts">
-                  {types.map((type) => (
+                  {typesOfDay.map((type) => (
                     <button
                       key={type.id}
                       type="button"
-                      className={`pub-opt${typeId === type.id ? ' on' : ''}`}
-                      aria-pressed={typeId === type.id}
+                      className={`pub-opt${chosenType === type.id ? ' on' : ''}`}
+                      aria-pressed={chosenType === type.id}
                       onClick={() => setTypeId(type.id)}
                     >
                       {type.name}
@@ -539,7 +569,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                   ...(details.occasion ? { occasion: details.occasion } : {}),
                   ...(details.note ? { note: details.note } : {}),
                   ...(details.offerId ? { offerId: details.offerId } : {}),
-                  ...(typeId ? { reservationTypeId: typeId } : {}),
+                  ...(chosenType ? { reservationTypeId: chosenType } : {}),
                   ...(experience
                     ? { experience: { id: experience.offer.experienceId, originalTime: experience.own.time } }
                     : {}),
@@ -562,7 +592,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       <Done
         result={result!}
         location={location}
-        typeName={types.find((x) => x.id === typeId)?.name ?? null}
+        typeName={types.find((x) => x.id === chosenType)?.name ?? null}
         onAgain={reset}
         heading={heading}
       />

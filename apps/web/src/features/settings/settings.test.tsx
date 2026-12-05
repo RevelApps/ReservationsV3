@@ -2,7 +2,7 @@ import type { LocationSettings, Offer, Phase } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
-import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation } from '../../test/reservation-fixtures';
+import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation, ZONE_SERRE } from '../../test/reservation-fixtures';
 
 // Block B22a component tests: the settings screens (SET-001 … SET-004,
 // HQ-003; register DR-72, DR-73). The server decides every value; these
@@ -372,9 +372,33 @@ describe('the reservation editor (block B22a)', () => {
 describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)', () => {
   const T1 = '0192f0a0-0000-7000-8000-00000000c021';
   const T2 = '0192f0a0-0000-7000-8000-00000000c022';
+  const NONE = {
+    zoneIds: [] as string[],
+    days: [] as { weekday: number; from: string | null; until: string | null }[],
+  };
   const types = [
-    { id: T1, name: 'Lunch', colour: '#A8761F', active: true, position: 0, usage: 3, version: 1, translations: {} },
-    { id: T2, name: 'Borrel', colour: '#4D8A8C', active: true, position: 1, usage: 0, version: 2, translations: {} },
+    {
+      id: T1,
+      name: 'Lunch',
+      colour: '#A8761F',
+      active: true,
+      position: 0,
+      usage: 3,
+      version: 1,
+      translations: {},
+      availability: NONE,
+    },
+    {
+      id: T2,
+      name: 'Borrel',
+      colour: '#4D8A8C',
+      active: true,
+      position: 1,
+      usage: 0,
+      version: 2,
+      translations: {},
+      availability: NONE,
+    },
   ];
   const typesApi = (extra: Record<string, Handler> = {}, permissions?: string[]) =>
     setup({ [`GET ${BASE}/reservation-types`]: () => ok({ items: types }), ...extra }, { permissions });
@@ -410,6 +434,59 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       colour: '#5B7290',
       active: true,
       translations: { de: { name: 'Mittagessen' } },
+      // FEAT-020: a new type starts without restrictions.
+      availability: { zoneIds: [], days: [] },
+    });
+  });
+
+  it('FEAT-020: zones, days and arrival times with quick picks, copies and a summary', async () => {
+    const api = typesApi({
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...types[0], version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    const zones = await screen.findByRole('group', { name: 'Zones voor dit type' });
+    fireEvent.click(await within(zones).findByRole('button', { name: /^Serre/ }));
+    expect(screen.getByText('Alleen te reserveren in Serre.')).toBeInTheDocument();
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Snelkeuze dagen' })).getByRole('button', { name: 'Doordeweeks' }),
+    );
+    expect(screen.getByRole('switch', { name: 'zaterdag te reserveren' })).toHaveAttribute('aria-checked', 'false');
+    fireEvent.change(screen.getByRole('combobox', { name: 'maandag: laatste aankomst' }), {
+      target: { value: '19:30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tijden van maandag voor di t/m vr' }));
+    expect(screen.getByRole('combobox', { name: 'vrijdag: laatste aankomst' })).toHaveValue('19:30');
+    fireEvent.click(screen.getByRole('switch', { name: 'zaterdag te reserveren' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'zaterdag: laatste aankomst' }), {
+      target: { value: '20:00' },
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'zondag te reserveren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tijden van zaterdag ook op zondag' }));
+    expect(screen.getByText(/Te reserveren: ma t\/m vr tot 19:30 · za en zo tot 20:00\./)).toBeInTheDocument();
+    expect(screen.getByText(/Bestaande reserveringen blijven staan\./)).toBeInTheDocument();
+
+    // A window that ends before it starts cannot be saved.
+    fireEvent.change(screen.getByRole('combobox', { name: 'maandag: eerste aankomst' }), {
+      target: { value: '20:00' },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('De eerste aankomst moet vóór de laatste liggen.');
+    expect(screen.getByRole('button', { name: 'Opslaan' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'maandag: eerste aankomst' }), { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBe(1));
+    const body = api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)!.body as {
+      availability: unknown;
+    };
+    expect(body.availability).toEqual({
+      zoneIds: [ZONE_SERRE],
+      days: [
+        ...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, from: null, until: '19:30' })),
+        ...[6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' })),
+      ],
     });
   });
 

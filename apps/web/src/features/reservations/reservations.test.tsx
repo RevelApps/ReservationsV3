@@ -10,6 +10,7 @@ import {
   K1,
   operationalDay,
   reservation,
+  ZONE_SERRE,
   ZONE_KAMER,
 } from '../../test/reservation-fixtures';
 
@@ -519,6 +520,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     usage: 1,
     version: 1,
     translations: {},
+    availability: { zoneIds: [], days: [] },
   });
   const types = [
     type(LUNCH, 'Lunch', '#A8761F'),
@@ -585,6 +587,48 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
       version: 1,
       patch: { reservationTypeId: BORREL },
     });
+  });
+
+  it('FEAT-020: a type is not offered on a day it leaves out; a refused rule is named and can be overridden', async () => {
+    const BRUNCH = '0192f0a0-0000-7000-8000-00000000c004';
+    const SERRE = '0192f0a0-0000-7000-8000-00000000c005';
+    const limited = [
+      ...types,
+      {
+        ...type(BRUNCH, 'Brunch', '#5B7290', true, 3),
+        availability: { zoneIds: [], days: [6, 7].map((weekday) => ({ weekday, from: null, until: null })) },
+      },
+      { ...type(SERRE, 'Serre-diner', '#3E8E5A', true, 4), availability: { zoneIds: [ZONE_SERRE], days: [] } },
+    ];
+    const target = rows[3]!;
+    let call = 0;
+    const api = setup({
+      rows,
+      handlers: {
+        [`GET ${BASE}/reservation-types`]: () => ok({ items: limited }),
+        [`PATCH ${BASE}/reservations/${target.id}`]: () => {
+          call += 1;
+          return call === 1
+            ? error(422, 'VALIDATION_FAILED', [{ field: 'zoneId', code: 'type-zone' }])
+            : result({ ...target, reservationTypeId: SERRE, version: 2 });
+        },
+      },
+    });
+    renderApp(page(`&r=${target.id}`));
+    const group = await screen.findByRole('group', { name: 'Type' });
+    // DATE is a Tuesday: the weekend brunch is not offered (AC-1).
+    expect(within(group).queryByRole('button', { name: /Brunch/ })).toBeNull();
+    fireEvent.click(within(group).getByRole('button', { name: /Serre-diner/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
+    expect(await screen.findByText('Dit reserveringstype is in deze zone niet te reserveren.')).toBeVisible();
+    expect(screen.getByText('Serre-diner is te reserveren: in Serre.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Reden om toch te boeken'), { target: { value: 'Gast wil binnen zitten' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Toch boeken' }));
+    await screen.findByText('Wijzigingen opgeslagen.');
+    const sent = api.calls.filter((c) => c.key.startsWith('PATCH')).at(-1)!.body as {
+      patch: { override?: { codes: string[] } };
+    };
+    expect(sent.patch.override?.codes).toEqual(['type-zone']);
   });
 
   it('a reservation keeps a switched-off type, marked as off', async () => {

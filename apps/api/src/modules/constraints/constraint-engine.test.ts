@@ -8,7 +8,9 @@ import {
   feasibleSet,
   type Occupancy,
   seatsOf,
+  typeReasons,
   validateSeat,
+  validateZone,
   type World,
 } from './constraint-engine';
 
@@ -300,6 +302,75 @@ describe('the hard constraints one by one', () => {
 
   it('an unknown seat is refused by validation', () => {
     expect(validateSeat(world(), candidate(), 'nope')).toMatchObject({ ok: false, reasons: ['unknown-seat'] });
+  });
+});
+
+describe('the reservation type rules (FEAT-020; DR-139)', () => {
+  // D is a Tuesday (2); 2026-09-26 is a Saturday (6).
+  const SAT = '2026-09-26';
+  const weekend = {
+    zoneIds: [],
+    days: [
+      { weekday: 6, from: null, until: '20:00' },
+      { weekday: 7, from: null, until: '20:00' },
+    ],
+  };
+  const kitchen = {
+    zoneIds: [],
+    days: [1, 2, 3, 4, 5]
+      .map((weekday) => ({ weekday, from: null, until: '19:30' }))
+      .concat([6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' }))),
+  };
+
+  it('a type limited to Saturday and Sunday is refused on a Tuesday for every seat, and allowed on Saturday (AC-1)', () => {
+    const tuesday = feasibleSet(world(), candidate({ typeRule: weekend }));
+    expect(tuesday.feasible).toEqual([]);
+    expect(tuesday.candidateReasons).toEqual(['type-day']);
+    expect(feasibleSet(world(), candidate({ date: SAT, typeRule: weekend })).feasible.length).toBeGreaterThan(0);
+  });
+
+  it('weekday until 19:30, weekend until 20:00: 19:45 only on Saturday (AC-2); both ends inclusive', () => {
+    expect(typeReasons(kitchen, D, '19:45')).toEqual(['type-time']);
+    expect(typeReasons(kitchen, SAT, '19:45')).toEqual([]);
+    expect(typeReasons(kitchen, D, '19:30')).toEqual([]);
+    expect(typeReasons({ zoneIds: [], days: [{ weekday: 2, from: '18:00', until: null }] }, D, '17:45')).toEqual([
+      'type-time',
+    ]);
+    expect(typeReasons({ zoneIds: [], days: [] }, D, '03:00')).toEqual([]);
+  });
+
+  it('a type limited to a zone never gets a seat elsewhere; choosing one is refused with the zone rule (AC-3)', () => {
+    const rule = { zoneIds: ['zc'], days: [] };
+    const set = feasibleSet(world(), candidate({ typeRule: rule }));
+    expect(set.feasible.every((seat) => seat.zoneId === 'zc')).toBe(true);
+    expect(set.discarded.find((seat) => seat.seatId === 'tk')?.reasons).toEqual(['type-zone']);
+    expect(validateSeat(world(), candidate({ typeRule: rule }), 'tk').reasons).toEqual(['type-zone']);
+    expect(validateZone(world(), candidate({ typeRule: rule }), 'zk').reasons).toEqual(['type-zone']);
+    expect(validateZone(world(), candidate({ typeRule: rule }), 'zc').ok).toBe(true);
+  });
+
+  it('staff may override each rule; the verdict names what was waived (AC-4)', () => {
+    const rule = { zoneIds: ['zc'], days: [{ weekday: 6, from: null, until: null }] };
+    const refused = validateSeat(world(), candidate({ typeRule: rule }), 'tk');
+    expect(refused.candidateReasons).toEqual(['type-day']);
+    const waived = validateSeat(world(), candidate({ typeRule: rule, overrides: ['type-day', 'type-zone'] }), 'tk');
+    expect(waived.ok).toBe(true);
+    expect(waived.overridden).toEqual(['type-day', 'type-zone']);
+    // In an allowed zone the zone override waives nothing, so nothing is recorded for it.
+    expect(
+      validateSeat(world(), candidate({ typeRule: rule, overrides: ['type-day', 'type-zone'] }), 'tc1').overridden,
+    ).toEqual(['type-day']);
+  });
+
+  it('without a type, or with a type without rules, nothing changes', () => {
+    const plain = feasibleSet(world(), candidate());
+    expect(feasibleSet(world(), candidate({ typeRule: { zoneIds: [], days: [] } }))).toEqual(plain);
+  });
+
+  it('a weekday outside 1–7 is refused instead of guessed', () => {
+    expect(() =>
+      feasibleSet(world(), candidate({ typeRule: { zoneIds: [], days: [{ weekday: 0, from: null, until: null }] } })),
+    ).toThrow(ConstraintEngineError);
   });
 });
 

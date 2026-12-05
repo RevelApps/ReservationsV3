@@ -54,11 +54,23 @@ export const GuestContact = z.strictObject({
 });
 export type GuestContact = z.infer<typeof GuestContact>;
 
+/**
+ * The limits staff may override with `reservation.overbook` and a reason
+ * (CAP-007); since FEAT-020 also the reservation type's day, time and zone
+ * rules (register DR-139).
+ */
+export const OverridableCode = z.enum([
+  'outside-service',
+  'arrival-cap',
+  'service-cap',
+  'type-day',
+  'type-time',
+  'type-zone',
+]);
+export type OverridableCode = z.infer<typeof OverridableCode>;
+
 export const OverrideRequest = z.strictObject({
-  codes: z
-    .array(z.enum(['outside-service', 'arrival-cap', 'service-cap']))
-    .min(1)
-    .max(3),
+  codes: z.array(OverridableCode).min(1).max(6),
   reason: z.string().trim().min(3).max(500),
 });
 
@@ -331,7 +343,7 @@ export type Reservation = z.infer<typeof Reservation>;
 /** The answer to a create or change: the reservation, and the limits an override waived. */
 export const ReservationResult = z.object({
   reservation: Reservation,
-  overridden: z.array(z.enum(['outside-service', 'arrival-cap', 'service-cap'])),
+  overridden: z.array(OverridableCode),
   /** How the contact was linked to a guest profile (GUEST-001): conflicts are left for a person. */
   guestLink: z.enum(['given', 'matched', 'created', 'unlinked', 'none']).optional(),
 });

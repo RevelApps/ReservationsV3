@@ -122,7 +122,7 @@ none of them is "the one type of this reservation".
   writes an audit entry `reservation.type_changed` with old and new value.
 - **P8. No migration of historic free-text occasions.** The field starts
   empty on existing reservations; mapping text to types would be guessing.
-- **P9. A type has no effect on availability, duration or table assignment.**
+- **P9. A type has no effect on availability, duration or table assignment.** *(Replaced for days, arrival times and zones by FEAT-020; register DR-139. Duration is still unaffected.)*
   The customer did not ask for one, and adding it would make this a capacity
   feature in B11/B12/B14.
 

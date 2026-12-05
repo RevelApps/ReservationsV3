@@ -36,10 +36,10 @@ export class AvailabilityService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const now = this.clock.now();
       const fingerprint = await availabilityFingerprint(trx, locationId, now);
-      const key = cacheKey(locationId, 'day', query.date, query.pax, query.channel, now);
+      const key = cacheKey(locationId, 'day', query.date, query.pax, query.channel, now, query.type);
       const cached = this.cache.get<DayAvailability>(key, fingerprint);
       if (cached) return cached;
-      const query2 = { partySize: query.pax, channel: query.channel };
+      const query2 = { partySize: query.pax, channel: query.channel, type: query.type };
       const input = await loadAvailabilityInput(trx, scope, query.date, query.date, query2, now);
       const around = { ...input, world: worldAround(input.world, query.date, input.timeZone) };
       const slots = daySlots(around, query.date);
@@ -66,11 +66,11 @@ export class AvailabilityService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const now = this.clock.now();
       const fingerprint = await availabilityFingerprint(trx, locationId, now);
-      const key = cacheKey(locationId, 'month', query.month, query.pax, query.channel, now);
+      const key = cacheKey(locationId, 'month', query.month, query.pax, query.channel, now, query.type);
       const cached = this.cache.get<MonthAvailability>(key, fingerprint);
       if (cached) return cached;
       const dates = datesOf(query.month);
-      const query2 = { partySize: query.pax, channel: query.channel };
+      const query2 = { partySize: query.pax, channel: query.channel, type: query.type };
       const input = await loadAvailabilityInput(trx, scope, dates[0]!, dates.at(-1)!, query2, now);
       const days = dates.map((date) => ({
         date,
@@ -99,9 +99,16 @@ function locationOf(scope: TenantContext): string {
   return scope.locationId;
 }
 
-/** The minute is part of the key: the lead time moves with the clock. */
-const cacheKey = (locationId: string, kind: string, when: string, pax: number, channel: string, now: Date) =>
-  `${locationId}|${kind}|${when}|${pax}|${channel}|${Math.floor(now.getTime() / 60_000)}`;
+/** The minute is part of the key: the lead time moves with the clock. FEAT-020: so is the type asked for. */
+const cacheKey = (
+  locationId: string,
+  kind: string,
+  when: string,
+  pax: number,
+  channel: string,
+  now: Date,
+  type: string | undefined,
+) => `${locationId}|${kind}|${when}|${pax}|${channel}|${type ?? '-'}|${Math.floor(now.getTime() / 60_000)}`;
 
 /** Every calendar date of YYYY-MM. */
 function datesOf(month: string): string[] {

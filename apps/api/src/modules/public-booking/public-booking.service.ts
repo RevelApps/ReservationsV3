@@ -225,6 +225,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         partySize: body.partySize,
         channel: 'online',
         ...(durationMinutes !== undefined ? { durationMinutes } : {}),
+        // FEAT-020: the server picks a table in a zone the chosen type allows, on a day and time it allows.
+        ...(body.reservationTypeId ? { reservationTypeId: body.reservationTypeId } : {}),
       },
       GUEST_ACTOR,
       { autoSeat: true },

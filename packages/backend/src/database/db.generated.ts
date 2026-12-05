@@ -1176,7 +1176,7 @@ export interface Reservation {
    */
   required_attributes: Generated<string[]>;
   /**
-   * The reservation type (decision B13; block B29): one of the location's types, or null (no type). Never changes capacity, duration or the table (FEAT-003 P9).
+   * The reservation type (decision B13; block B29): one of the location's types, or null (no type). Since FEAT-020 its zones, weekdays and arrival windows limit new and changed reservations (DR-139); it never changes capacity or duration.
    */
   reservation_type_id: string | null;
   seated_at: Timestamp | null;
@@ -1293,6 +1293,22 @@ export interface ReservationType {
   translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+}
+
+export interface ReservationTypeDay {
+  arrival_from: string | null;
+  arrival_until: string | null;
+  location_id: string;
+  organisation_id: string;
+  reservation_type_id: string;
+  weekday: number;
+}
+
+export interface ReservationTypeZone {
+  location_id: string;
+  organisation_id: string;
+  reservation_type_id: string;
+  zone_id: string;
 }
 
 export interface RevenueRecord {
@@ -1703,6 +1719,8 @@ export interface DB {
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
   reservation_type: ReservationType;
+  reservation_type_day: ReservationTypeDay;
+  reservation_type_zone: ReservationTypeZone;
   revenue_record: RevenueRecord;
   role: Role;
   role_permission: RolePermission;

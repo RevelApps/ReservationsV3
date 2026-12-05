@@ -1,4 +1,5 @@
 import type { TableAttribute } from '@guestit/contracts';
+import { minutesOf, weekdayOf } from '@guestit/backend';
 import {
   isSeatBlocked,
   meetsRequirements,
@@ -26,7 +27,8 @@ import {
  *
  * Scope (register DR-58): the table rules (block B11) and, when the world
  * carries `capacity`, the service limit, arrival pacing and zone capacity
- * (block B12, capacity-rules.ts). Existing occupancy and bookings are input;
+ * (block B12, capacity-rules.ts). Since FEAT-020 (register DR-139, DR-151)
+ * also the rules of the reservation type, when the candidate carries one. Existing occupancy and bookings are input;
  * the capacity service reads them under the capacity lock.
  */
 
@@ -87,6 +89,24 @@ export interface World {
   capacity?: CapacityInput;
 }
 
+/** One allowed weekday of a reservation type, with an optional arrival window (both ends inclusive, HH:MM). */
+export interface TypeDay {
+  /** ISO weekday, 1 = Monday … 7 = Sunday (the repository convention). */
+  weekday: number;
+  from: string | null;
+  until: string | null;
+}
+
+/**
+ * The availability rules of a reservation type (FEAT-020; register DR-139):
+ * the zones it may sit in and the weekdays, each with an arrival window,
+ * it may arrive on. An empty list is no restriction.
+ */
+export interface TypeRule {
+  zoneIds: string[];
+  days: TypeDay[];
+}
+
 export interface Candidate {
   /** Set when an existing reservation is re-validated; its own occupancy is ignored. */
   reservationId?: string;
@@ -110,12 +130,14 @@ export interface Candidate {
    * capacity stays hard (prototype `groepsaanvraag`).
    */
   groupRequest?: boolean;
+  /** FEAT-020: the rules of the reservation's type; without it the type has no effect. */
+  typeRule?: TypeRule;
 }
 
 // ---- output ----
 
 /** Why the reservation itself cannot be seated at that moment, whatever the seat. */
-export type CandidateReason = 'outside-service' | 'arrival-cap' | 'service-cap';
+export type CandidateReason = 'outside-service' | 'arrival-cap' | 'service-cap' | 'type-day' | 'type-time';
 
 /** Why one seat is not valid. */
 export type SeatReason =
@@ -127,7 +149,9 @@ export type SeatReason =
   | 'attribute-missing'
   | 'blocked'
   | 'occupied'
-  | 'zone-cap';
+  | 'zone-cap'
+  /** FEAT-020: the reservation's type may not sit in this zone (overridable, DR-139). */
+  | 'type-zone';
 
 /** Valid, but worth knowing; suggestions skip `excluded` seats (DR-58). */
 export type SeatWarning = 'below-minimum' | 'excluded';
@@ -156,13 +180,14 @@ export interface FeasibleSet {
   discarded: DiscardedSeat[];
   candidateReasons: CandidateReason[];
   /** Candidate reasons waived by an override; recorded in the audit. */
-  overridden: CandidateReason[];
+  overridden: OverridableCode[];
 }
 
 export interface SeatVerdict {
   ok: boolean;
   candidateReasons: CandidateReason[];
-  overridden: CandidateReason[];
+  /** Candidate reasons and, for this seat, the type's zone rule waived by an override. */
+  overridden: OverridableCode[];
   reasons: (SeatReason | 'unknown-seat')[];
   warnings: SeatWarning[];
 }
@@ -252,19 +277,19 @@ export function validateSeat(world: World, candidate: Candidate, seatId: string)
   return {
     ok: reasons.length === 0 && context.candidateReasons.length === 0,
     candidateReasons: context.candidateReasons,
-    overridden: context.overridden,
+    overridden: withZoneWaiver(context, seat.zoneId),
     reasons,
     warnings,
   };
 }
 
 /** Why a zone cannot carry a booking without a table. */
-export type ZoneReason = 'unknown-zone' | 'zone-archived' | 'not-online' | 'no-fitting-seat' | 'zone-cap';
+export type ZoneReason = 'unknown-zone' | 'zone-archived' | 'not-online' | 'no-fitting-seat' | 'zone-cap' | 'type-zone';
 
 export interface ZoneVerdict {
   ok: boolean;
   candidateReasons: CandidateReason[];
-  overridden: CandidateReason[];
+  overridden: OverridableCode[];
   reasons: ZoneReason[];
 }
 
@@ -280,13 +305,14 @@ export function validateZone(world: World, candidate: Candidate, zoneId: string)
   const verdict = (reasons: ZoneReason[]): ZoneVerdict => ({
     ok: reasons.length === 0 && context.candidateReasons.length === 0,
     candidateReasons: context.candidateReasons,
-    overridden: context.overridden,
+    overridden: context.zones.has(zoneId) ? withZoneWaiver(context, zoneId) : context.overridden,
     reasons,
   });
   const zone = context.zones.get(zoneId);
   if (!zone) return verdict(['unknown-zone']);
   const reasons: ZoneReason[] = [];
   if (zone.archived) reasons.push('zone-archived');
+  if (typeForbidsZone(context, zoneId)) reasons.push('type-zone');
   const online = candidate.channel === 'online';
   if (online && !zone.onlineBookable) reasons.push('not-online');
   const fits = context.seats.some((seat) => {
@@ -312,7 +338,7 @@ interface Context {
   tables: Map<string, EngineTable>;
   combinations: Map<string, EngineCombination>;
   candidateReasons: CandidateReason[];
-  overridden: CandidateReason[];
+  overridden: OverridableCode[];
   from: Date;
   to: Date;
   /** Tables held by other bookings in a way that collides with the candidate (turn time included). */
@@ -398,6 +424,8 @@ function prepare(world: World, candidate: Candidate): Context {
   if (!serviceAt(candidate.date, candidate.time, world.services, world.exceptions, candidate.channel)) {
     found.push('outside-service');
   }
+  // FEAT-020: the type's weekdays and arrival window, on the arrival's calendar date.
+  if (candidate.typeRule) found.push(...typeReasons(candidate.typeRule, candidate.date, candidate.time));
   if (world.capacity) {
     // Arrival pacing (CAP-005) and the service limit (CAP-001), shared by every channel.
     const arrivals = arrivalLoad(world.capacity, candidate);
@@ -409,7 +437,7 @@ function prepare(world: World, candidate: Candidate): Context {
   }
   const waived = new Set<string>(candidate.overrides ?? []);
   const candidateReasons = found.filter((reason) => !waived.has(reason));
-  const overridden = found.filter((reason) => waived.has(reason));
+  const overridden: OverridableCode[] = found.filter((reason) => waived.has(reason));
   return {
     world,
     candidate,
@@ -455,6 +483,8 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
   // Closed zones; blocked or archived tables (a combination with an archived member is not valid).
   if ((combination?.archived ?? false) || members.some((table) => table.archived)) reasons.push('archived');
   if (zone.archived) reasons.push('zone-archived');
+  // FEAT-020: a zone the reservation's type may not sit in (overridable, DR-139).
+  if (typeForbidsZone(context, seat.zoneId)) reasons.push('type-zone');
   // Online bookable: the seat, its zone and, for a combination, every member (prototype `seatOnline`).
   if (candidate.channel === 'online') {
     const online =
@@ -491,6 +521,39 @@ function judge(context: Context, seat: Seat): { reasons: SeatReason[]; warnings:
   return { reasons, warnings };
 }
 
+/**
+ * The type's day and time rules for an arrival (FEAT-020): the weekday of the
+ * arrival's calendar date must be one of the type's days (none listed = every
+ * day), and the time within that day's arrival window when it has one.
+ */
+export function typeReasons(rule: TypeRule, date: string, time: string): ('type-day' | 'type-time')[] {
+  if (rule.days.length === 0) return [];
+  const day = rule.days.find((d) => d.weekday === weekdayOf(date));
+  if (!day) return ['type-day'];
+  const at = minutesOf(time);
+  if (day.from !== null && at < minutesOf(day.from)) return ['type-time'];
+  if (day.until !== null && at > minutesOf(day.until)) return ['type-time'];
+  return [];
+}
+
+/** May the reservation's type sit in this zone? No zones listed = every zone. */
+export function typeAllowsZone(rule: TypeRule | undefined, zoneId: string): boolean {
+  return !rule || rule.zoneIds.length === 0 || rule.zoneIds.includes(zoneId);
+}
+
+/** The zone rule refuses the zone, and no override waives it. */
+function typeForbidsZone(context: Context, zoneId: string): boolean {
+  if (typeAllowsZone(context.candidate.typeRule, zoneId)) return false;
+  return !(context.candidate.overrides ?? []).includes('type-zone');
+}
+
+/** The overridden codes of a check of one seat or zone: the zone rule counts when it was waived for that zone. */
+function withZoneWaiver(context: Context, zoneId: string): OverridableCode[] {
+  const waived =
+    !typeAllowsZone(context.candidate.typeRule, zoneId) && (context.candidate.overrides ?? []).includes('type-zone');
+  return waived ? [...context.overridden, 'type-zone'] : context.overridden;
+}
+
 /** Refuse input that contradicts itself instead of guessing (acceptance 4). */
 function check(world: World, candidate: Candidate): FloorPlan {
   const fail = (message: string): never => {
@@ -505,6 +568,9 @@ function check(world: World, candidate: Candidate): FloorPlan {
   const plan = floorPlanOf(world);
   const zones = plan.zoneIds;
   const ids = plan.seatIds;
+  for (const day of candidate.typeRule?.days ?? []) {
+    if (!Number.isInteger(day.weekday) || day.weekday < 1 || day.weekday > 7) fail('a type weekday must be 1–7');
+  }
   for (const code of candidate.overrides ?? []) {
     if (!(OVERRIDABLE as readonly string[]).includes(code)) fail(`${String(code)} cannot be overridden`);
   }

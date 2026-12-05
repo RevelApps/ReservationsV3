@@ -12,12 +12,13 @@ import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import {
   type Candidate,
-  type CandidateReason,
   type FeasibleSeat,
   type FeasibleSet,
   feasibleSet,
   type Seat,
   seatsOf,
+  typeAllowsZone,
+  typeReasons,
   validateSeat,
   validateZone,
   type World,
@@ -29,6 +30,7 @@ import { type ChannelKey, serviceAt, servicesOfDay, stayFor, wallClock } from '.
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { loadReservationSettings } from '../reservations/reservation-records';
+import { typeRuleOf } from '../reservation-types/reservation-type-records';
 import { loadCapacitySettings, loadLiveBookings, toRuleSettings } from './capacity-records';
 
 /** What to check: a table or combination, or a zone without a table (CAP-008). */
@@ -42,6 +44,16 @@ export interface CapacityRequest {
   requiredAttributes?: TableAttribute[];
   seatId?: string;
   zoneId?: string;
+  /** FEAT-020: the reservation's type; its days, arrival window and zones apply (register DR-139). */
+  reservationTypeId?: string | null;
+  /**
+   * FEAT-020: which of the type's rules this check applies; both by default.
+   * A change applies the day and time rules only when it moves the arrival or
+   * changes the type, and the zone rule only when it moves the seat or zone or
+   * changes the type, so a rule added later never blocks an unrelated edit
+   * (PRODUCT-DECISIONS § 6).
+   */
+  typeRules?: { days: boolean; zones: boolean };
 }
 
 export interface Override {
@@ -73,7 +85,7 @@ export interface Checked {
   serviceId: string | null;
   seat: Seat | null;
   zoneId: string;
-  overridden: CandidateReason[];
+  overridden: OverridableCode[];
 }
 
 const NIL = '00000000-0000-0000-0000-000000000000';
@@ -101,7 +113,7 @@ export class CapacityService extends ScopedRepository {
   }
 
   /** The full capacity check under the lock, without writing (block B13 and the availability of B15 call it). */
-  check(scope: TenantContext, request: CapacityRequest): Promise<{ ok: true; overridden: CandidateReason[] }> {
+  check(scope: TenantContext, request: CapacityRequest): Promise<{ ok: true; overridden: OverridableCode[] }> {
     return this.inScope(scope, async (trx) => {
       const checked = await this.lockAndCheck(trx, scope, request, {});
       return { ok: true as const, overridden: checked.overridden };
@@ -111,7 +123,7 @@ export class CapacityService extends ScopedRepository {
   /** Holds capacity while a booking is completed (T11; DR-04). */
   createHold(
     scope: TenantContext,
-    body: CreateHoldRequest | Omit<CreateHoldRequest, 'seatId' | 'zoneId'>,
+    body: (CreateHoldRequest | Omit<CreateHoldRequest, 'seatId' | 'zoneId'>) & { reservationTypeId?: string },
     actor: AuditActor,
     options: { autoSeat?: boolean } = {},
   ): Promise<Hold> {
@@ -272,6 +284,8 @@ export class CapacityService extends ScopedRepository {
         throw ApiError.validation(reasons.map((code) => ({ field: code === 'lead' ? 'time' : 'date', code })));
       }
     }
+    const typeRule = await typeRuleOf(trx, location, request.reservationTypeId);
+    const applies = request.typeRules ?? { days: true, zones: true };
     const candidate: Candidate = {
       date: request.date,
       time: request.time,
@@ -284,6 +298,9 @@ export class CapacityService extends ScopedRepository {
       overrides: extra.overrides,
       reservationId: extra.reservationId,
       groupRequest: extra.groupRequest,
+      ...(typeRule
+        ? { typeRule: { zoneIds: applies.zones ? typeRule.zoneIds : [], days: applies.days ? typeRule.days : [] } }
+        : {}),
     };
     if (lock) {
       await this.lock(trx, scope, lockKeys(loaded, request.date, request.time, arrival.at, candidate.durationMinutes));
@@ -383,6 +400,30 @@ export class CapacityService extends ScopedRepository {
     const loaded = await loadWorld(trx, scope, local.date, []);
     await this.lock(trx, scope, lockKeys(loaded, local.date, local.time, start, durationMinutes));
     return loaded;
+  }
+
+  /**
+   * FEAT-020: the type's rules for a reservation whose arrival and seat stay
+   * as they are (only its type changes). The same rule functions the engine
+   * runs; returns the rules an override waived. Refused: 422 with `time`
+   * `type-day` / `type-time` or `zoneId` `type-zone`.
+   */
+  async checkTypeRules(
+    trx: Transaction<DB>,
+    locationId: string,
+    typeId: string,
+    at: { date: string; time: string; zoneId: string },
+    overrides: OverridableCode[] = [],
+  ): Promise<OverridableCode[]> {
+    const rule = await typeRuleOf(trx, locationId, typeId);
+    if (!rule) return [];
+    const found: OverridableCode[] = [...typeReasons(rule, at.date, at.time)];
+    if (!typeAllowsZone(rule, at.zoneId)) found.push('type-zone');
+    const refused = found.filter((code) => !overrides.includes(code));
+    if (refused.length > 0) {
+      throw ApiError.validation(refused.map((code) => ({ field: code === 'type-zone' ? 'zoneId' : 'time', code })));
+    }
+    return found;
   }
 
   /** An override needs overridable codes, a reason and `reservation.overbook` (CAP-007). */

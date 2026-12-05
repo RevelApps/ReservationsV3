@@ -417,7 +417,8 @@ describe('the question in the booking widget (C1, C2, C6, C7, P2; acceptance 1, 
     const guest = guestClient();
     const location = PublicLocation.parse((await guest.get(`/public/book/${SLUG}`)).body);
     expect(location.reservationTypes).toEqual(
-      all.filter((t) => t.active).map(({ id, name, translations }) => ({ id, name, translations })),
+      // FEAT-020: with the weekdays the type is offered on (none set: every day).
+      all.filter((t) => t.active).map(({ id, name, translations }) => ({ id, name, translations, weekdays: [] })),
     );
     const raw = JSON.stringify((await guest.get(`/public/book/${SLUG}`)).body);
     for (const t of all) expect(raw).not.toContain(t.colour);

@@ -582,7 +582,17 @@ has a composite foreign key (`location_id`, `reservation_type_id`), so a
 reservation carries only a type of its own location; a type a reservation
 carries cannot be deleted (`409 RESERVATION_TYPE_IN_USE`, the foreign key is
 the second lock) and is switched off instead. There is no archived state
-(DR-78 c). A type changes no capacity, duration or table (FEAT-003 P9).
+(DR-78 c). A type changes no capacity or duration (FEAT-003 P9).
+
+FEAT-020 (DR-139, DR-151) replaces P9 for days, times and zones:
+`reservation_type_zone` (`organisation_id`, `location_id`,
+`reservation_type_id`, `zone_id`; key type + zone; composite foreign keys to
+the type, deleted with it, and to the zone) and `reservation_type_day`
+(`organisation_id`, `location_id`, `reservation_type_id`, `weekday` 1–7 with
+Monday = 1, `arrival_from`, `arrival_until`; key type + weekday; `from` before
+`until` when both are set). No rows means no limit. Both have row-level
+security. Saving them raises the type's `version`; reservations are never
+changed by it.
 
 ### ReservationAttachment (block B30; RES-017; FEAT-005; ADR 0018; register DR-91)
 `reservation_attachment`: `id`, `organisation_id`, `location_id`,

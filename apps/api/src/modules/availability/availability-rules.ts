@@ -1,6 +1,6 @@
 import type { AvailabilitySlot, DayStatus, PartyRoute } from '@guestit/contracts';
-import { addDays, boundaryInstant, localDateAt, resolveLocal, timeOf } from '@guestit/backend';
-import { type Candidate, feasibleSet, validateZone, type World } from '../constraints/constraint-engine';
+import { addDays, boundaryInstant, localDateAt, resolveLocal, timeOf, weekdayOf } from '@guestit/backend';
+import { type Candidate, feasibleSet, type TypeRule, validateZone, type World } from '../constraints/constraint-engine';
 import { type BookingWindow, bookingWindowReasons, horizonEnd } from '../services/booking-window';
 import {
   type ChannelKey,
@@ -36,6 +36,8 @@ export interface AvailabilityInput {
   settings: AvailabilitySettings;
   /** The step of the offered times: the location's arrival slot (register DR-65). */
   slotMinutes: number;
+  /** FEAT-020: the rules of the reservation type asked for; the engine applies them to every time. */
+  typeRule?: TypeRule;
 }
 
 /** How the party books: online above the maximum it is a request, or nothing when requests are off (RES-014). */
@@ -163,6 +165,9 @@ export function slotsAt(
 /** The day status (prototype `gDagStatus`): outside, closed, full or bookable. */
 export function dayStatus(input: AvailabilityInput, date: string): DayStatus {
   if (isOutside(input, date)) return 'outside';
+  // FEAT-020: a type not offered on this weekday makes the day closed for it, not full.
+  const days = input.typeRule?.days ?? [];
+  if (days.length > 0 && !days.some((day) => day.weekday === weekdayOf(date))) return 'closed';
   const { world } = input;
   if (arrivalTimes(date, world.services, world.exceptions, input.channel, input.slotMinutes).length === 0) {
     return 'closed';
@@ -194,6 +199,7 @@ function candidateAt(input: AvailabilityInput, date: string, time: string, at: D
     partySize: input.partySize,
     channel: input.channel,
     requiredAttributes: [],
+    ...(input.typeRule ? { typeRule: input.typeRule } : {}),
   };
 }
 

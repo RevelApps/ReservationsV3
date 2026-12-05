@@ -28,7 +28,7 @@ import {
   type RankedSeat,
 } from '../capacity/capacity.service';
 import type { CandidateReason } from '../constraints/constraint-engine';
-import { OVERRIDABLE } from '../constraints/capacity-rules';
+import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
 import { addDays, type NotificationIntent, NotificationPlanner, syncDecisionOutcome } from '@guestit/backend';
@@ -182,7 +182,7 @@ export interface ConfirmRequestInput extends StatusOptions {
 }
 
 export type CreatedReservation = Reservation & {
-  overridden: CandidateReason[];
+  overridden: OverridableCode[];
   /** How the contact was linked (block B15): `given` when the caller named the guest. */
   guestLink?: LinkOutcome | 'given';
 };
@@ -359,7 +359,12 @@ export class ReservationsService extends ScopedRepository {
     }
     if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
     const { seatId: _seat, zoneId: _zone, ...request } = this.requestFor(current, { version: current.version });
-    const { set, ranked } = await this.capacity.feasible(scope, request, { reservationId: id });
+    // FEAT-020: the seats offered respect the type's zones; its day and time rules judge moves, not this list.
+    const { set, ranked } = await this.capacity.feasible(
+      scope,
+      { ...request, typeRules: { days: false, zones: true } },
+      { reservationId: id },
+    );
     return { ranked, reasons: set.candidateReasons, partySize: current.partySize };
   }
 
@@ -902,8 +907,19 @@ export class ReservationsService extends ScopedRepository {
       }
       // A new type must be an active one of the location; keeping the current one needs no check (block B29).
       const typeChanges = patch.reservationTypeId !== undefined && patch.reservationTypeId !== before.reservationTypeId;
+      let typeOverridden: OverridableCode[] = [];
       if (typeChanges && patch.reservationTypeId) {
         await checkReservationType(trx, location, patch.reservationTypeId, { allowInactive: false });
+        // FEAT-020: a new type with the time and seat unchanged meets its rules here; a move met them in the check.
+        if (!touchesCapacity) {
+          typeOverridden = await this.capacity.checkTypeRules(
+            trx,
+            location,
+            patch.reservationTypeId,
+            { date: before.date, time: before.time, zoneId: before.zoneId },
+            patch.override?.codes,
+          );
+        }
       }
       if (patch.guestId) await this.checkGuest(trx, scope, patch.guestId);
       const contact =
@@ -1019,11 +1035,14 @@ export class ReservationsService extends ScopedRepository {
         );
       }
       if (checked) await this.recordOverride(trx, scope, actor, id, checked, patch.override);
+      if (typeOverridden.length > 0) {
+        await this.recordOverride(trx, scope, actor, id, { overridden: typeOverridden }, patch.override);
+      }
       // FEAT-019 item 7: a staff move tells the guest ("change"); otherwise only the reminder follows.
       if (after.startAt !== before.startAt) {
         await this.notify(trx, scope, { kind: actor.actorType === 'staff' ? 'changed' : 'moved', reservationId: id });
       }
-      return { ...after, overridden: checked?.overridden ?? [] };
+      return { ...after, overridden: [...(checked?.overridden ?? []), ...typeOverridden] };
     });
   }
 
@@ -1047,11 +1066,16 @@ export class ReservationsService extends ScopedRepository {
           : current.seatId
             ? { seatId: current.seatId }
             : { zoneId: current.zoneId };
+    const typeChanges = patch.reservationTypeId !== undefined && patch.reservationTypeId !== current.reservationTypeId;
+    const moves = date !== current.date || time !== current.time || patch.occurrence !== undefined;
     return {
       date,
       time,
       occurrence:
         patch.occurrence ?? (keepsTime ? occurrenceOf(new Date(current.startAt), current.timeZone) : undefined),
+      // FEAT-020: the type after the change; its rules apply to what the change moves (CapacityRequest.typeRules).
+      reservationTypeId: patch.reservationTypeId !== undefined ? patch.reservationTypeId : current.reservationTypeId,
+      typeRules: { days: typeChanges || moves, zones: typeChanges || this.seatChange(current, patch) },
       partySize: patch.partySize ?? current.partySize,
       durationMinutes: patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : undefined),
       channel: current.channel,
@@ -1635,7 +1659,7 @@ export class ReservationsService extends ScopedRepository {
     scope: TenantContext,
     actor: AuditActor,
     id: string,
-    checked: Checked,
+    checked: Pick<Checked, 'overridden'>,
     override: Override | undefined,
   ): Promise<void> {
     if (checked.overridden.length === 0) return Promise.resolve();

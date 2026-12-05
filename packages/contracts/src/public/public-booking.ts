@@ -123,7 +123,15 @@ export const PublicLocation = z.object({
    * one; otherwise the key is absent and the page is unchanged (C7; acceptance 5).
    */
   reservationTypes: z
-    .array(z.object({ id: z.uuid(), name: z.string(), translations: ReservationTypeTranslations }))
+    .array(
+      z.object({
+        id: z.uuid(),
+        name: z.string(),
+        translations: ReservationTypeTranslations,
+        /** FEAT-020: the weekdays (ISO 1–7) the type is offered on; empty = every day. */
+        weekdays: z.array(z.int().min(1).max(7)),
+      }),
+    )
     .optional(),
   /**
    * Block B32 (FEAT-007 P18; DR-95 d): true while the master switch is on and
@@ -145,12 +153,18 @@ export const PublicLocation = z.object({
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
 
-export const PublicAvailabilityQuery = z.strictObject({ date: LocalDateString, pax: PartySize });
+/** FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply. */
+export const PublicAvailabilityQuery = z.strictObject({
+  date: LocalDateString,
+  pax: PartySize,
+  type: z.uuid().optional(),
+});
 export type PublicAvailabilityQuery = z.infer<typeof PublicAvailabilityQuery>;
 
 export const PublicAvailabilityMonthQuery = z.strictObject({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM'),
   pax: PartySize,
+  type: z.uuid().optional(),
 });
 export type PublicAvailabilityMonthQuery = z.infer<typeof PublicAvailabilityMonthQuery>;
 
@@ -165,6 +179,8 @@ export const PublicHoldRequest = z.strictObject({
    * experience's table duration (FEAT-007 P8). The offer itself is checked when booking.
    */
   experienceId: z.uuid().optional(),
+  /** FEAT-020: the reservation type the guest chose; the server then picks a table its zones allow. */
+  reservationTypeId: z.uuid().optional(),
 });
 export type PublicHoldRequest = z.infer<typeof PublicHoldRequest>;
 

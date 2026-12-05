@@ -544,7 +544,10 @@
         "seat_or_zone": "Kies een tafel of een zone.",
         "unknown_guest": "Dit gastprofiel bestaat niet (meer).",
         "walkins/off": "Walk-ins staan uit voor deze locatie.",
-        "experienceDecision/required": "Kies bij de Booking Experience of de beloning blijft of vervalt."
+        "experienceDecision/required": "Kies bij de Booking Experience of de beloning blijft of vervalt.",
+        "type-day": "Dit reserveringstype is op deze dag niet te reserveren.",
+        "type-time": "Dit reserveringstype is op dit tijdstip niet te reserveren.",
+        "type-zone": "Dit reserveringstype is in deze zone niet te reserveren."
       },
       "errors": {
         "STALE_VERSION": "Iemand anders heeft deze reservering intussen gewijzigd. De gegevens zijn ververst; controleer ze en probeer het opnieuw.",
@@ -588,7 +591,8 @@
       "onlyNone": "Alleen reserveringen zonder type tonen",
       "perType": "Reserveringen per type",
       "all": "Alle types",
-      "removed": "Verwijderd type"
+      "removed": "Verwijderd type",
+      "allowed": "{name} is te reserveren: {rule}."
     },
     "origin": {
       "googleLink": "Google · reserveringslink",
@@ -1384,7 +1388,41 @@
       "nameColour": "Naam en kleur",
       "nameColourSub": "De gast ziet de naam. De kleur is alleen voor je team.",
       "activeHint": "Uit: niet meer te kiezen en niet in de widget; bestaande reserveringen houden hun type.",
-      "usedNote": "Er staan reserveringen op dit type, dus het kan niet weg. Zet het uit."
+      "usedNote": "Er staan reserveringen op dit type, dus het kan niet weg. Zet het uit.",
+      "avail": {
+        "zonesTitle": "Zones",
+        "zonesSub": "Standaard is dit type in alle zones te reserveren. Kies een of meer zones om het alleen daar toe te staan, online en aan de balie.",
+        "zonesLabel": "Zones voor dit type",
+        "allZones": "Alle zones",
+        "onlyIn": "Alleen te reserveren in {zones}.",
+        "everyZone": "Te reserveren in alle zones.",
+        "daysTitle": "Dagen en tijden",
+        "daysSub": "Per dag: of dit type te reserveren is, en tussen welke aankomsttijden. Leeg volgt de openingstijden van die dag. Geldt online en aan de balie.",
+        "quick": "Snelkeuze dagen",
+        "allDays": "Alle dagen",
+        "workdays": "Doordeweeks",
+        "weekend": "Weekend",
+        "daysLabel": "Dagen en tijden voor dit type",
+        "day": "Dag",
+        "first": "Eerste aankomst",
+        "last": "Laatste aankomst",
+        "dayOn": "{day} te reserveren",
+        "firstOf": "{day}: eerste aankomst",
+        "lastOf": "{day}: laatste aankomst",
+        "opening": "Opening",
+        "closing": "Sluiting",
+        "badWindow": "De eerste aankomst moet vóór de laatste liggen.",
+        "copyMonday": "Tijden van maandag voor di t/m vr",
+        "copySaturday": "Tijden van zaterdag ook op zondag",
+        "bookable": "Te reserveren: {summary}. Daarbuiten staat het niet in de widget en kan je team het niet kiezen.",
+        "everyDay": "Elke dag te reserveren, binnen de openingstijden.",
+        "existing": "Bestaande reserveringen blijven staan.",
+        "range": "{from} t/m {to}",
+        "between": "{from}–{until}",
+        "until": "tot {time}",
+        "from": "vanaf {time}",
+        "inZones": "in {zones}"
+      }
     },
     "bx": {
       "title": "Booking Experiences",
@@ -2280,7 +2318,8 @@
       "label": "Waarvoor kom je?",
       "required": "(verplicht)",
       "choose": "Kies waarvoor je komt om verder te gaan.",
-      "summary": "Waarvoor"
+      "summary": "Waarvoor",
+      "noneThisDay": "Op deze dag is online niets te reserveren. Kies een andere dag."
     },
     "experience": {
       "label": "Booking Experience",

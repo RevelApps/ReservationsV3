@@ -36,8 +36,15 @@ export function originLabel(t: TFunction, r: Pick<Reservation, 'source' | 'sourc
   return t(viaLink ? 'res.origin.googleLink' : 'res.origin.googleUnknown');
 }
 
-/** The codes staff may waive with reservation.overbook and a reason (CAP-007). */
-export const OVERRIDABLE = ['outside-service', 'arrival-cap', 'service-cap'] as const;
+/** The codes staff may waive with reservation.overbook and a reason (CAP-007; FEAT-020 the type's rules). */
+export const OVERRIDABLE = [
+  'outside-service',
+  'arrival-cap',
+  'service-cap',
+  'type-day',
+  'type-time',
+  'type-zone',
+] as const;
 export type OverridableCode = (typeof OVERRIDABLE)[number];
 
 export interface Problem {
@@ -47,6 +54,8 @@ export interface Problem {
   ambiguous: ApiError['options'];
   /** Every reason can be waived by staff with reservation.overbook. */
   overridable: OverridableCode[];
+  /** The detail codes of the refusal (FEAT-020: a type rule names what the type allows). */
+  codes?: string[];
 }
 
 /**
@@ -76,5 +85,5 @@ export function describeProblem(error: unknown, t: TFunction): Problem {
     codes.length > 0 && codes.every((code) => (OVERRIDABLE as readonly string[]).includes(code))
       ? (codes as OverridableCode[])
       : [];
-  return { messages, ambiguous: [], overridable };
+  return { messages, ambiguous: [], overridable, codes };
 }

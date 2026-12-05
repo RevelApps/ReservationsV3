@@ -992,3 +992,87 @@ input[type='file']:focus-visible + .impdrop,
     overflow-wrap: break-word;
   }
 }
+
+/* FEAT-020: reservation type availability — the summary under a type in the
+   list, and the days-and-times table of the editor (reference: .typeweek). */
+.typesum {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+.typepicks {
+  margin-bottom: 10px;
+}
+.typepicks .chip,
+.typechips .chip {
+  min-height: 44px;
+}
+.typecopy {
+  margin-top: 10px;
+}
+.typecopy .btn-secondary {
+  min-height: 44px;
+}
+.typenote {
+  margin-top: 8px;
+}
+.typeweek {
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.tw-head,
+.tw-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+}
+.tw-head {
+  background: var(--surface-0);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  min-height: 36px;
+}
+.tw-row {
+  border-top: 1px solid var(--divider);
+  min-height: 52px;
+}
+.tw-row.off b {
+  color: var(--ink-3);
+}
+.tw-row.bad select {
+  border-color: var(--critical);
+}
+.tw-day {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tw-day b {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tw-row select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input, 8px);
+  background: var(--surface-1);
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+}
+.tw-row select:disabled {
+  opacity: 0.45;
+}

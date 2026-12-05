@@ -544,7 +544,10 @@
         "seat_or_zone": "Choisissez une table ou une zone.",
         "unknown_guest": "Ce profil client n'existe pas (ou plus).",
         "walkins/off": "Les clients sans réservation sont désactivés pour cet établissement.",
-        "experienceDecision/required": "Choisissez pour la Booking Experience si la récompense est maintenue ou supprimée."
+        "experienceDecision/required": "Choisissez pour la Booking Experience si la récompense est maintenue ou supprimée.",
+        "type-day": "Ce type de réservation n’est pas proposé ce jour-là.",
+        "type-time": "Ce type de réservation n’est pas proposé à cette heure.",
+        "type-zone": "Ce type de réservation n’est pas réservable dans cette zone."
       },
       "errors": {
         "STALE_VERSION": "Quelqu'un d'autre a modifié cette réservation entre-temps. Les données ont été actualisées ; vérifiez-les et réessayez.",
@@ -588,7 +591,8 @@
       "onlyNone": "Afficher uniquement les réservations sans type",
       "perType": "Réservations par type",
       "all": "Tous les types",
-      "removed": "Type supprimé"
+      "removed": "Type supprimé",
+      "allowed": "{name} est réservable : {rule}."
     },
     "origin": {
       "googleLink": "Google · lien de réservation",
@@ -1384,7 +1388,41 @@
       "nameColour": "Nom et couleur",
       "nameColourSub": "Le client voit le nom. La couleur est réservée à votre équipe.",
       "activeHint": "Désactivé : plus sélectionnable et absent du widget ; les réservations existantes conservent leur type.",
-      "usedNote": "Des réservations utilisent ce type, il ne peut donc pas être supprimé. Désactivez-le plutôt."
+      "usedNote": "Des réservations utilisent ce type, il ne peut donc pas être supprimé. Désactivez-le plutôt.",
+      "avail": {
+        "zonesTitle": "Zones",
+        "zonesSub": "Par défaut, ce type est réservable dans toutes les zones. Choisissez une ou plusieurs zones pour l’autoriser uniquement là, en ligne et à l’accueil.",
+        "zonesLabel": "Zones pour ce type",
+        "allZones": "Toutes les zones",
+        "onlyIn": "Réservable uniquement en {zones}.",
+        "everyZone": "Réservable dans toutes les zones.",
+        "daysTitle": "Jours et horaires",
+        "daysSub": "Par jour : si ce type est réservable, et entre quelles heures d’arrivée. Vide suit les horaires d’ouverture du jour. S’applique en ligne et à l’accueil.",
+        "quick": "Choix rapide des jours",
+        "allDays": "Tous les jours",
+        "workdays": "En semaine",
+        "weekend": "Week-end",
+        "daysLabel": "Jours et horaires pour ce type",
+        "day": "Jour",
+        "first": "Première arrivée",
+        "last": "Dernière arrivée",
+        "dayOn": "{day} réservable",
+        "firstOf": "{day} : première arrivée",
+        "lastOf": "{day} : dernière arrivée",
+        "opening": "Ouverture",
+        "closing": "Fermeture",
+        "badWindow": "La première arrivée doit précéder la dernière.",
+        "copyMonday": "Horaires du lundi pour mar. à ven.",
+        "copySaturday": "Horaires du samedi aussi le dimanche",
+        "bookable": "Réservable : {summary}. En dehors, il n’apparaît pas dans le widget et votre équipe ne peut pas le choisir.",
+        "everyDay": "Réservable tous les jours, pendant les horaires d’ouverture.",
+        "existing": "Les réservations existantes restent inchangées.",
+        "range": "{from} à {to}",
+        "between": "{from}–{until}",
+        "until": "jusqu’à {time}",
+        "from": "à partir de {time}",
+        "inZones": "en {zones}"
+      }
     },
     "bx": {
       "title": "Booking Experiences",
@@ -2280,7 +2318,8 @@
       "label": "Pour quoi venez-vous ?",
       "required": "(obligatoire)",
       "choose": "Choisissez ce pour quoi vous venez afin de continuer.",
-      "summary": "Réservé pour"
+      "summary": "Réservé pour",
+      "noneThisDay": "Rien n’est réservable en ligne ce jour-là. Choisissez un autre jour."
     },
     "experience": {
       "label": "Booking Experience",

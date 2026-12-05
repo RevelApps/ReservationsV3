@@ -307,3 +307,35 @@ describe('the online booking window (register DR-65)', () => {
     expect(horizonEnd(window, late, 'Europe/Amsterdam')).toBe('2026-12-20');
   });
 });
+
+describe('the reservation type asked for (FEAT-020)', () => {
+  const SAT = '2026-09-26';
+  // Dinner 17:00–22:00 on Tuesday and Saturday; the type: weekdays until 19:30, weekend until 20:00.
+  const open = world([], { services: [service(2, '17:00', '22:00'), service(6, '17:00', '22:00')] });
+  const typeRule = {
+    zoneIds: [],
+    days: [
+      { weekday: 2, from: null, until: '19:30' },
+      { weekday: 6, from: null, until: '20:00' },
+    ],
+  };
+
+  it('19:45 is offered on Saturday and not on Tuesday (AC-2); without the type both offer it', () => {
+    const typed = input({ world: open, slotMinutes: 15, typeRule });
+    expect(times(daySlots(typed, D))).not.toContain('19:45');
+    expect(times(daySlots(typed, D)).at(-1)).toBe('19:30');
+    expect(times(daySlots(typed, SAT))).toContain('19:45');
+    expect(times(daySlots(typed, SAT)).at(-1)).toBe('20:00');
+    expect(times(daySlots(input({ world: open, slotMinutes: 15 }), D))).toContain('19:45');
+  });
+
+  it('a day the type is not offered on is closed for it, not full (AC-1)', () => {
+    const weekend = { zoneIds: [], days: [{ weekday: 6, from: null, until: null }] };
+    expect(dayStatus(input({ world: open, typeRule: weekend }), D)).toBe('closed');
+    expect(dayStatus(input({ world: open, typeRule: weekend }), SAT)).toBe('bookable');
+  });
+
+  it('a zone the type may not use offers nothing from that zone', () => {
+    expect(daySlots(input({ world: open, typeRule: { zoneIds: ['elsewhere'], days: [] } }), D)).toEqual([]);
+  });
+});

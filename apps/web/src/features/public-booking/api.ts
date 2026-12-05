@@ -30,13 +30,14 @@ export interface Write {
 
 export const publicApi = {
   location: (slug: string) => apiRequest('GET', book(slug), { schema: PublicLocation, anonymous: true }),
-  month: (slug: string, month: string, pax: number) =>
-    apiRequest('GET', book(slug, `/availability/month?month=${month}&pax=${pax}`), {
+  // FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply.
+  month: (slug: string, month: string, pax: number, type?: string | null) =>
+    apiRequest('GET', book(slug, `/availability/month?month=${month}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: MonthAvailability,
       anonymous: true,
     }),
-  day: (slug: string, date: string, pax: number) =>
-    apiRequest('GET', book(slug, `/availability?date=${date}&pax=${pax}`), {
+  day: (slug: string, date: string, pax: number, type?: string | null) =>
+    apiRequest('GET', book(slug, `/availability?date=${date}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: DayAvailability,
       anonymous: true,
     }),

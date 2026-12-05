@@ -1,6 +1,6 @@
 import { CAPTCHA_HEADER, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { guestLanguage } from '../../public/language';
 import { error, fakeApi, ok } from '../../test/harness';
 import { booked, day, hold, month, publicLocation, renderPublic, SLUG, slot, TODAY } from '../../test/public-kit';
@@ -464,8 +464,8 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
         ok(
           publicLocation({
             reservationTypes: [
-              { id: LUNCH, name: 'Lunch', translations: { de: { name: 'Mittagessen' } } },
-              { id: HIGH_WINE, name: 'High Wine', translations: {} },
+              { id: LUNCH, name: 'Lunch', translations: { de: { name: 'Mittagessen' } }, weekdays: [] },
+              { id: HIGH_WINE, name: 'High Wine', translations: {}, weekdays: [] },
             ],
           }),
         ),
@@ -504,6 +504,40 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
     expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
     expect(screen.getByText('Waarvoor').nextSibling).toHaveTextContent('High Wine');
+  });
+
+  it('FEAT-020: only the types offered that day; the chosen type goes with availability and the hold', async () => {
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              { id: LUNCH, name: 'Lunch', translations: {}, weekdays: [6, 7] },
+              { id: HIGH_WINE, name: 'High Wine', translations: {}, weekdays: [] },
+            ],
+          }),
+        ),
+    });
+    renderPublic(`/book/${SLUG}`);
+    const group = await screen.findByRole('group', { name: /Waarvoor kom je/ });
+    // TODAY (20 November 2026) is a Friday: the weekend lunch is not offered.
+    await waitFor(() =>
+      expect(
+        within(group)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['High Wine']),
+    );
+    fireEvent.click(within(group).getByRole('button', { name: 'High Wine' }));
+    const urls = (path: string) =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => new URL(String(input), 'http://localhost'))
+        .filter((url) => url.pathname.endsWith(path));
+    await waitFor(() => expect(urls('/availability/month').at(-1)!.searchParams.get('type')).toBe(HIGH_WINE));
+    await toDetails();
+    expect(urls('/availability').at(-1)!.searchParams.get('type')).toBe(HIGH_WINE);
+    expect(calls.calls.find((c) => c.key === HOLDS)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
   });
 
   it('FEAT-019: a type shows its name in the guest language, else the stored name', async () => {
