@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { designAssetIds, type WidgetDesign, type WidgetDesignState } from '@guestit/contracts';
+import {
+  designAssetIds,
+  type Locale,
+  type WidgetDesign,
+  type WidgetDesignState,
+  type WidgetEmailPreview,
+} from '@guestit/contracts';
+import { effectiveTemplate, emailLayout, longDate, renderMessage } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -104,6 +111,57 @@ export class WidgetDesignService extends ScopedRepository {
       await this.writeDraft(trx, scope, rows.draft, published, actor);
       await this.record(trx, scope, actor, 'widget.restored', { design: published }, { design: draft });
       return this.state(trx, scope);
+    });
+  }
+
+  /**
+   * FEAT-022: the confirmation e-mail of the saved draft, made by the same
+   * renderer and layout as a sent one, with sample booking details a week
+   * from now. Draft images show through the staff route once clean. Nothing
+   * is sent and no link works (the buttons point at an example address).
+   */
+  emailPreview(scope: TenantContext, language: Locale): Promise<WidgetEmailPreview> {
+    return this.inScope(scope, async (trx) => {
+      const rows = await this.rows(trx, scope, false);
+      const { draft } = await this.designs(trx, scope, rows);
+      const clean = await this.assets.cleanIds(trx, scope, designAssetIds(draft));
+      const location = await trx
+        .selectFrom('location')
+        .select(['name', 'timezone'])
+        .where('organisation_id', '=', scope.organisationId)
+        .where('id', '=', locationOf(scope))
+        .executeTakeFirstOrThrow();
+      const text = await effectiveTemplate(trx, scope.organisationId, locationOf(scope), 'confirmation', language);
+      const base = (process.env.PUBLIC_BOOKING_BASE_URL || 'https://reserve.guestit.com').replace(/\/+$/, '');
+      const link = `${base}/manage/preview`;
+      const content = `/api/orgs/${scope.organisationId}/locations/${locationOf(scope)}/widget-assets`;
+      const layout = emailLayout({
+        design: draft,
+        locale: language,
+        template: 'confirmation',
+        imageUrl: (id) => (clean.has(id) ? `${content}/${id}/content` : ''),
+        manageLink: link,
+      });
+      // An image still being checked (or refused) is left out, as in a sent e-mail.
+      if (layout.logo && !layout.logo.url) layout.logo = null;
+      if (layout.promotion && !layout.promotion.photoUrl) layout.promotion.photoUrl = null;
+      const week = new Date(this.clock.now().getTime() + 7 * 24 * 3_600_000);
+      const rendered = renderMessage(
+        language,
+        text,
+        {
+          name: SAMPLE_NAME[language],
+          party: '2',
+          date: longDate(week, location.timezone, language),
+          time: '19:00',
+          restaurant: location.name,
+          type: '',
+          experience: '',
+          link,
+        },
+        layout,
+      );
+      return { subject: rendered.subject, html: rendered.html };
     });
   }
 
@@ -226,6 +284,13 @@ export class WidgetDesignService extends ScopedRepository {
     );
   }
 }
+
+const SAMPLE_NAME: Record<Locale, string> = {
+  nl: 'Sanne de Vries',
+  en: 'Emma Taylor',
+  de: 'Lena Schmidt',
+  fr: 'Camille Martin',
+};
 
 function locationOf(scope: TenantContext): string {
   if (!scope.locationId) throw new Error('route without :locationId');

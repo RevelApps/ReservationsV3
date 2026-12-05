@@ -15,6 +15,7 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import { JOBS } from '../jobs/catalogue.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { sha256 } from '../links/links.ts';
+import { emailLayout, MESSAGES_WITH_ACTIONS, publicImageUrl, publishedEmailDesign } from './email-design.ts';
 import { toLocal } from '../time/time.ts';
 import {
   EmailDeliveryOffError,
@@ -155,10 +156,19 @@ export class NotificationSender {
 
     const text = await effectiveTemplate(trx, tenant.organisationId, tenant.locationId, template, locale);
     const values = { ...prepared.values };
-    if (prepared.link && text.body.includes('{link}')) {
-      values.link = await this.manageLink(trx, tenant, prepared.link, now);
-    }
-    const rendered = renderMessage(locale, text, values);
+    // FEAT-022: messages with the Change and Cancel buttons always get a link; one token per message (DR-74 b).
+    const needsLink = text.body.includes('{link}') || MESSAGES_WITH_ACTIONS.includes(template);
+    const link = prepared.link && needsLink ? await this.manageLink(trx, tenant, prepared.link, now) : null;
+    if (link) values.link = link;
+    const published = await publishedEmailDesign(trx, tenant.locationId);
+    const layout = emailLayout({
+      design: published.design,
+      locale,
+      template,
+      imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
+      manageLink: link,
+    });
+    const rendered = renderMessage(locale, text, values, layout);
     const message: MailMessage = {
       to: prepared.to,
       subject: rendered.subject,

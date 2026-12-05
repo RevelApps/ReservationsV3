@@ -27,6 +27,7 @@ export * from './reservations/check-out-due.ts';
 export * from './decisions/outcome.ts';
 export * from './time/time.ts';
 export * from './notifications/render.ts';
+export * from './notifications/email-design.ts';
 export * from './notifications/templates.ts';
 export * from './notifications/intents.ts';
 export * from './notifications/sender.ts';

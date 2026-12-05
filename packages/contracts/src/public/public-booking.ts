@@ -305,8 +305,33 @@ export const ManageView = z.object({
   /** The last instant a free cancellation is possible (inclusive). */
   cancelUntil: Instant,
   canCancel: z.boolean(),
+  /**
+   * FEAT-022 (DR-147, DR-159): the guest may change date, time and party size
+   * themselves — a confirmed booking, inside the cancellation window, without a
+   * locked table or an agreed Booking Experience. `maxPartySize` is the online
+   * limit of the location.
+   */
+  canChange: z.boolean(),
+  maxPartySize: z.int().min(1),
 });
 export type ManageView = z.infer<typeof ManageView>;
 
 export const ManageCancelRequest = z.strictObject({});
 export type ManageCancelRequest = z.infer<typeof ManageCancelRequest>;
+
+/** FEAT-022: the times the guest may change to; the reservation's own type applies. */
+export const ManageAvailabilityQuery = z.strictObject({ date: LocalDateString, pax: PartySize });
+export type ManageAvailabilityQuery = z.infer<typeof ManageAvailabilityQuery>;
+export const ManageAvailabilityMonthQuery = z.strictObject({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM'),
+  pax: PartySize,
+});
+export type ManageAvailabilityMonthQuery = z.infer<typeof ManageAvailabilityMonthQuery>;
+/** FEAT-022: the new date, time and party size; the server checks them like a new online booking. */
+export const ManageChangeRequest = z.strictObject({
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  occurrence: z.enum(['first', 'second']).nullable().optional(),
+  partySize: PartySize,
+});
+export type ManageChangeRequest = z.infer<typeof ManageChangeRequest>;

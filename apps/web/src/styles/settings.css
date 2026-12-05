@@ -1557,3 +1557,22 @@ tr[draggable='true'] .grouprow {
   align-items: center;
   gap: 10px;
 }
+
+/* FEAT-022: the widget / confirmation e-mail switch and the e-mail preview. */
+.wde-target {
+  margin: 0 0 12px;
+}
+.wde-email-note {
+  margin: 0 0 12px;
+}
+.wde-mailstage {
+  display: flex;
+}
+.wde-mail {
+  flex: 1;
+  width: 100%;
+  min-height: 560px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffffff;
+}

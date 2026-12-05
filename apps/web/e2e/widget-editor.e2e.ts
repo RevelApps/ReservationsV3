@@ -21,11 +21,14 @@ const OUT = resolve(import.meta.dirname, '../test-results/feat-021');
 const EMAIL = `preview-${Date.now().toString(36)}@example.nl`;
 let slug = '';
 
+let since = '';
 const reset = () => sql(env.ownerUrl, `DELETE FROM widget_design WHERE location_id = $1`, [UTRECHT]);
 
 test.beforeAll(async () => {
   if (SHOTS) mkdirSync(OUT, { recursive: true });
   await reset();
+  // Other suites publish designs for this location too (FEAT-022's e2e): the audit check counts only this file's.
+  since = (await sql<{ now: string }>(env.ownerUrl, `SELECT now()::text AS now`))[0]!.now;
   const rows = await sql<{ public_slug: string }>(env.ownerUrl, `SELECT public_slug FROM location WHERE id = $1`, [
     UTRECHT,
   ]);
@@ -94,8 +97,9 @@ test('draft, publish and restore: the guest page changes only after Publish (AC-
   const audit = await sql<{ action: string; before: { design: { layout: string } } }>(
     env.ownerUrl,
     `SELECT action, before_json AS before FROM audit_event
-      WHERE location_id = $1 AND action IN ('widget.published', 'widget.restored') ORDER BY occurred_at`,
-    [UTRECHT],
+      WHERE location_id = $1 AND action IN ('widget.published', 'widget.restored') AND occurred_at >= $2::timestamptz
+      ORDER BY occurred_at`,
+    [UTRECHT, since],
   );
   expect(audit.map((a) => a.action)).toEqual(['widget.published', 'widget.restored']);
   expect(audit[0]!.before.design.layout).toBe('compact');

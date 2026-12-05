@@ -2379,6 +2379,35 @@
         "copy": "Code kopiëren",
         "copied": "Gekopieerd",
         "link": "Of deel de link:"
+      },
+      "target": {
+        "label": "Instellingen voor",
+        "widget": "Widget",
+        "email": "Bevestigingsmail"
+      },
+      "email": {
+        "note": "Kleuren en lettertype komen van de widget (Huisstijl). De knoppen Reservering wijzigen en Annuleren staan altijd in de mail.",
+        "logo": "Logo in de mail",
+        "logoImage": "Logo-afbeelding voor de mail",
+        "logoHeight": "Hoogte logo in de mail",
+        "logoBackground": "Achtergrond achter het logo",
+        "noBackground": "Geen achtergrond",
+        "texts": "Kop",
+        "heading": "Kop van de bevestigingsmail",
+        "standardHeading": "Je reservering is bevestigd",
+        "body": "De tekst van de mail zelf pas je aan bij",
+        "bodyLink": "Instellingen → E-mails",
+        "promotion": "Promotiekaart",
+        "promotionOn": "Promotiekaart tonen",
+        "promotionPhoto": "Foto van de kaart",
+        "promotionTitle": "Titel",
+        "promotionText": "Tekst",
+        "promotionButton": "Knoptekst",
+        "promotionUrl": "Link van de knop",
+        "urlBad": "Vul een adres in dat begint met https://.",
+        "incomplete": "De kaart staat pas in de mail met een titel, een knoptekst en een link.",
+        "previewTitle": "Voorbeeld bevestigingsmail",
+        "previewNote": "Met voorbeeldgegevens; het concept na opslaan."
       }
     }
   },
@@ -2632,7 +2661,20 @@
       "notCancellable": "Deze reservering kan niet meer online worden geannuleerd.",
       "contact": "Neem contact op met het restaurant.",
       "contactPhone": "Neem contact op met het restaurant: {phone}.",
-      "failed": "Annuleren is niet gelukt. Probeer het opnieuw."
+      "failed": "Annuleren is niet gelukt. Probeer het opnieuw.",
+      "change": {
+        "title": "Reservering wijzigen",
+        "open": "Datum, tijd of aantal wijzigen",
+        "intro": "Kies het aantal personen, een datum en een nieuwe tijd.",
+        "pickTime": "Nieuwe tijd op {date}",
+        "summary": "Nieuw: {when}, {guests}.",
+        "confirm": "Wijziging bevestigen",
+        "close": "Niet wijzigen",
+        "done": "Je reservering is gewijzigd. Je ontvangt een bevestiging per e-mail.",
+        "taken": "Deze tijd is net niet meer beschikbaar. Kies een andere tijd.",
+        "failed": "Wijzigen is niet gelukt. Probeer het opnieuw.",
+        "rules": "Wijzigen kan zolang gratis annuleren kan. Voor iets anders: {contact}"
+      }
     },
     "type": {
       "label": "Waarvoor kom je?",

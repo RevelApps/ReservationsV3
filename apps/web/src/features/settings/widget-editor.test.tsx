@@ -314,4 +314,35 @@ describe('the widget editor (FEAT-021)', () => {
     expect((await screen.findByText(/embed\.js/)).textContent).toContain('data-placement="embedded"');
     await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(1), { timeout: 2000 });
   });
+
+  it('FEAT-022: the e-mail target has its own logo height, heading and promotion card; the preview is the e-mail of the server (AC-1)', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/widget`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('button', { name: 'Bevestigingsmail' }));
+    expect(screen.getByRole('button', { name: 'Bevestigingsmail' })).toHaveAttribute('aria-pressed', 'true');
+    const frame = screen.getByTitle('Voorbeeld bevestigingsmail');
+    expect(frame).toHaveAttribute('src', `/api${BASE}/widget-design/email-preview/page?language=nl`);
+    expect(screen.queryByRole('region', { name: 'Voorbeeld' })?.querySelector('.pub')).toBeFalsy();
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Hoogte logo in de mail' }), { target: { value: '64' } });
+    const heading = screen.getByLabelText('Kop van de bevestigingsmail');
+    expect(heading).toHaveAttribute('placeholder', 'Je reservering is bevestigd');
+    fireEvent.change(heading, { target: { value: 'Tot snel!' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Promotiekaart tonen' }));
+    expect(screen.getByText(/De kaart staat pas in de mail/)).toBeInTheDocument();
+    const url = screen.getByLabelText('Link van de knop');
+    fireEvent.change(url, { target: { value: 'http://restaurant.nl' } });
+    expect(screen.getByText('Vul een adres in dat begint met https://.')).toBeInTheDocument();
+    expect(url).toHaveAttribute('aria-invalid', 'true');
+
+    await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBeGreaterThan(0), { timeout: 2000 });
+    const last = api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)!;
+    const design = (last.body as { design: WidgetDesign }).design;
+    // The widget's logo keeps its own height (AC-1); a typed address that is not https is not saved.
+    expect(design.email.logo.height).toBe(64);
+    expect(design.logo.height).toBe(start.logo.height);
+    expect(design.email.heading).toEqual({ nl: 'Tot snel!' });
+    expect(design.email.promotion).toMatchObject({ enabled: true, url: null });
+  });
 });

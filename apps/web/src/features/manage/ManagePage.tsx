@@ -11,11 +11,12 @@ import { LoadingState } from '../../ui/States';
 import { publicApi } from '../public-booking/api';
 import { AgreedExperience } from '../public-booking/ExperienceCard';
 import { PublicShell } from '../public-booking/PublicShell';
+import { ManageChange } from './ManageChange';
 
 /**
  * The guest's own page, /manage/<token> (block B37; RES-013; register DR-67 b):
- * the reservation, and a free cancellation up to and including exactly
- * `cancelHours` before arrival. After that the page shows the restaurant's
+ * the reservation, a change of date, time and party size (FEAT-022), and a
+ * free cancellation up to and including exactly `cancelHours` before arrival. After that the page shows the restaurant's
  * contact details instead. The server decides (`canCancel`, `cancelUntil`);
  * the token is the only key and is never stored or logged by the page.
  */
@@ -100,6 +101,7 @@ function ManageDetails({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<'cancelled' | 'failed' | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const { reservation, location } = data;
   const cancelUntil = formatDateTime(data.cancelUntil, locale, location.timeZone);
   const open = reservation.bookingStatus === 'confirmed' || reservation.bookingStatus === 'request';
@@ -108,6 +110,12 @@ function ManageDetails({
   useEffect(() => {
     if (confirming) confirmRef.current?.focus();
   }, [confirming]);
+  // FEAT-022: the e-mail's Cancel button (#cancel) brings the guest to the cancel button; it still asks first.
+  useEffect(() => {
+    if (window.location.hash !== '#cancel') return;
+    cancelRef.current?.scrollIntoView?.({ block: 'center' });
+    cancelRef.current?.focus();
+  }, []);
 
   const cancel = () =>
     key.once(async () => {
@@ -156,7 +164,13 @@ function ManageDetails({
             </button>
           </div>
         ) : (
-          <button type="button" className="pub-cta pub-danger" onClick={() => setConfirming(true)}>
+          <button
+            ref={cancelRef}
+            id="cancel"
+            type="button"
+            className="pub-cta pub-danger"
+            onClick={() => setConfirming(true)}
+          >
             {t('pub.manage.cancel')}
           </button>
         )}
@@ -215,6 +229,7 @@ function ManageDetails({
           <dd>{t(`pub.manage.status.${reservation.bookingStatus}`)}</dd>
         </div>
       </dl>
+      <ManageChange token={token} data={data} onChanged={onChanged} onStale={onStale} contact={contact} />
       {action}
     </div>
   );

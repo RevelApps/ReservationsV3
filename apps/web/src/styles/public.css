@@ -868,3 +868,28 @@
   min-height: 0;
   padding-bottom: 16px;
 }
+
+/* FEAT-022: the guest's own change on the manage page. */
+.pub-change {
+  margin: 20px 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--pub-line, #e4e0d8);
+}
+.pub-change:focus {
+  outline: none;
+}
+.pub-change:focus-visible {
+  outline: 2px solid var(--pub-accent, #7d7b57);
+  outline-offset: 4px;
+}
+.pub-change h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+.pub-change .pub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 12px 0 4px;
+}

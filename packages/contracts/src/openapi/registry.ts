@@ -91,7 +91,10 @@ import {
 import { CapacitySettings, CreateHoldRequest, Hold, UpdateCapacitySettingsRequest } from '../capacity/capacity.ts';
 import {
   CAPTCHA_HEADER,
+  ManageAvailabilityMonthQuery,
+  ManageAvailabilityQuery,
   ManageCancelRequest,
+  ManageChangeRequest,
   ManageView,
   PublicAvailabilityMonthQuery,
   PublicAvailabilityQuery,
@@ -302,6 +305,8 @@ import {
   WidgetDesign,
   WidgetDesignActionRequest,
   WidgetDesignState,
+  WidgetEmailPreview,
+  WidgetEmailPreviewQuery,
   WidgetEmbed,
 } from '../widget/widget-design.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
@@ -2114,6 +2119,7 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     PublicReservationResult,
     ManageView,
     ManageCancelRequest,
+    ManageChangeRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -2259,6 +2265,55 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
       409: err('CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH'),
       422: err('VALIDATION_FAILED'),
+    },
+  });
+  // FEAT-022 (DR-147, DR-159): the guest changes date, time and party size through the one engine.
+  registry.registerPath({
+    method: 'get',
+    path: '/manage/{token}/availability',
+    operationId: 'getManagedAvailability',
+    tags: ['public'],
+    summary:
+      'INDICATIVE online times of one date for the guest’s change, with the reservation’s own type (as the ' +
+      'booking page). The guest’s own table still counts as taken here; the change itself does not count it.',
+    parameters: params('ManageToken'),
+    request: { query: ManageAvailabilityQuery },
+    responses: { 200: withRequestId('The availability', 'DayAvailability'), ...token, 422: err('VALIDATION_FAILED') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/manage/{token}/availability/month',
+    operationId: 'getManagedAvailabilityMonth',
+    tags: ['public'],
+    summary: 'INDICATIVE online day status of every date of a month for the guest’s change.',
+    parameters: params('ManageToken'),
+    request: { query: ManageAvailabilityMonthQuery },
+    responses: {
+      200: withRequestId('The day status of the month', 'MonthAvailability'),
+      ...token,
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/manage/{token}/change',
+    operationId: 'changeManagedReservation',
+    tags: ['public'],
+    summary:
+      'The guest moves their confirmed booking to another date, time or party size, checked like a new online ' +
+      'booking (booking window, online party limit, capacity; the server chooses the table). Allowed while a free ' +
+      'cancellation is; the guest gets the change e-mail.',
+    parameters: params('ManageToken', 'IdempotencyKey'),
+    request: { body: body('ManageChangeRequest') },
+    responses: {
+      200: withRequestId('Changed', 'ManageView'),
+      ...token,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err(
+        'CHANGE_NOT_ALLOWED (not confirmed, a locked table or an agreed Booking Experience), CANCEL_WINDOW_CLOSED, ' +
+          'CAPACITY_CHANGED / VALIDATION_FAILED details (no table, outside service), IDEMPOTENCY_MISMATCH',
+      ),
+      422: err('VALIDATION_FAILED with details (lead, horizon, maxpax, outside-service); time errors'),
     },
   });
 }
@@ -4914,6 +4969,40 @@ function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
     description,
     headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
     content: image,
+  });
+  registry.registerComponent('schemas', 'WidgetEmailPreview', component(WidgetEmailPreview));
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-design/email-preview`,
+    operationId: 'previewWidgetEmail',
+    tags: ['settings'],
+    summary:
+      'FEAT-022: the confirmation e-mail of the saved draft in one language, made by the real renderer with ' +
+      'sample booking details; images through the staff content route (clean ones only). Nothing is sent.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: WidgetEmailPreviewQuery },
+    responses: { 200: withRequestId('The e-mail', 'WidgetEmailPreview'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-design/email-preview/page`,
+    operationId: 'previewWidgetEmailPage',
+    tags: ['settings'],
+    summary:
+      'FEAT-022: the same e-mail as an HTML page for the editor’s preview frame: CSP sandbox (no script), only ' +
+      'inline styles and images, framed by this origin only; no-store.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: WidgetEmailPreviewQuery },
+    responses: {
+      200: {
+        description: 'The e-mail as a page',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'text/html': { schema: { type: 'string' } } },
+      },
+      ...read,
+    } as never,
   });
   registry.registerPath({
     method: 'get',

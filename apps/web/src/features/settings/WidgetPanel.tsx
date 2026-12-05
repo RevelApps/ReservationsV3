@@ -25,6 +25,8 @@ import type { EditSlot } from '../public-booking/widget-images';
 import { useLocationDraft } from './useLocationDraft';
 import { useWidgetAssets } from './useWidgetAssets';
 import { useWidgetDesign } from './useWidgetDesign';
+import { WidgetEmailPreview } from './WidgetEmailPreview';
+import { WidgetEmailTab } from './WidgetEmailTab';
 import { WidgetEmbedTab } from './WidgetEmbedTab';
 import { WidgetImageField } from './WidgetImageField';
 import { WidgetPreview } from './WidgetPreview';
@@ -64,6 +66,8 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
   const { t, i18n } = useTranslation();
   const w = useWidgetDesign();
   const [tab, setTab] = useState<Tab>('layout');
+  // FEAT-022 behaviour 1: the settings shown apply to the widget or to the confirmation e-mail.
+  const [target, setTarget] = useState<'widget' | 'email'>('widget');
   const [language, setLanguage] = useState<Locale>((i18n.resolvedLanguage ?? 'nl') as Locale);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const id = useId();
@@ -79,6 +83,7 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
         ? undefined
         : (slot: EditSlot) => {
             focusNext.current = slot;
+            setTarget('widget');
             setTab('branding');
           },
     }),
@@ -158,39 +163,68 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
             </span>
           </div>
           <p className="wde-meta">{t('settings.widgetEditor.meta')}</p>
-          <div className="wde-tabs" role="tablist" aria-label={t('settings.widget.title')}>
-            {TABS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`${id}-tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`${id}-panel`}
-                className={tab === key ? 'on' : ''}
-                onClick={() => setTab(key)}
-              >
-                {t(`settings.widgetEditor.tabs.${key}`)}
+          <span className="seg wde-target" role="group" aria-label={t('settings.widgetEditor.target.label')}>
+            {(['widget', 'email'] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={target === key} onClick={() => setTarget(key)}>
+                {t(`settings.widgetEditor.target.${key}`)}
               </button>
             ))}
-          </div>
-          <div className="pbody" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`}>
-            <fieldset className="wde-fields" disabled={readOnly}>
-              {tab === 'layout' ? <LayoutTab design={design} set={set} language={language} assets={assets} /> : null}
-              {tab === 'branding' ? (
-                <BrandingTab design={design} set={set} assets={assets} logoSlot={logoSlot} topSlot={topSlot} />
-              ) : null}
-              {tab === 'texts' ? (
-                <TextsTab design={design} set={set} language={language} onLanguage={setLanguage} />
-              ) : null}
-            </fieldset>
-            {tab === 'embed' ? (
-              <WidgetEmbedTab design={design} set={set} language={language} readOnly={readOnly} />
-            ) : null}
-            {tab === 'questions' ? <QuestionsTab readOnly={readOnly} /> : null}
-          </div>
+          </span>
+          {target === 'email' ? (
+            <div className="pbody">
+              <fieldset className="wde-fields" disabled={readOnly}>
+                <WidgetEmailTab
+                  design={design}
+                  set={set}
+                  language={language}
+                  onLanguage={setLanguage}
+                  assets={assets}
+                />
+              </fieldset>
+            </div>
+          ) : (
+            <>
+              <div className="wde-tabs" role="tablist" aria-label={t('settings.widget.title')}>
+                {TABS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    id={`${id}-tab-${key}`}
+                    aria-selected={tab === key}
+                    aria-controls={`${id}-panel`}
+                    className={tab === key ? 'on' : ''}
+                    onClick={() => setTab(key)}
+                  >
+                    {t(`settings.widgetEditor.tabs.${key}`)}
+                  </button>
+                ))}
+              </div>
+              <div className="pbody" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`}>
+                <fieldset className="wde-fields" disabled={readOnly}>
+                  {tab === 'layout' ? (
+                    <LayoutTab design={design} set={set} language={language} assets={assets} />
+                  ) : null}
+                  {tab === 'branding' ? (
+                    <BrandingTab design={design} set={set} assets={assets} logoSlot={logoSlot} topSlot={topSlot} />
+                  ) : null}
+                  {tab === 'texts' ? (
+                    <TextsTab design={design} set={set} language={language} onLanguage={setLanguage} />
+                  ) : null}
+                </fieldset>
+                {tab === 'embed' ? (
+                  <WidgetEmbedTab design={design} set={set} language={language} readOnly={readOnly} />
+                ) : null}
+                {tab === 'questions' ? <QuestionsTab readOnly={readOnly} /> : null}
+              </div>
+            </>
+          )}
         </div>
-        <WidgetPreview design={design} language={language} images={images} />
+        {target === 'email' ? (
+          <WidgetEmailPreview language={language} version={server.version} />
+        ) : (
+          <WidgetPreview design={design} language={language} images={images} />
+        )}
       </div>
     </div>
   );

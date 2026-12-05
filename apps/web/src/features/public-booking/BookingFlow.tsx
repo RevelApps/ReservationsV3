@@ -707,7 +707,7 @@ function StepBar({ step }: { step: 1 | 2 | 3 }) {
   );
 }
 
-function PartyField({ pax, max, onChange }: { pax: number; max: number; onChange: (pax: number) => void }) {
+export function PartyField({ pax, max, onChange }: { pax: number; max: number; onChange: (pax: number) => void }) {
   const { t } = useTranslation();
   const set = (value: number) => onChange(Math.min(max, Math.max(1, Math.round(value) || 1)));
   return (

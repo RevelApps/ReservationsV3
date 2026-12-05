@@ -2379,6 +2379,35 @@
         "copy": "Copy code",
         "copied": "Copied",
         "link": "Or share the link:"
+      },
+      "target": {
+        "label": "Settings for",
+        "widget": "Widget",
+        "email": "Confirmation e-mail"
+      },
+      "email": {
+        "note": "Colours and font come from the widget (Branding). The Change reservation and Cancel buttons are always in the e-mail.",
+        "logo": "Logo in the e-mail",
+        "logoImage": "Logo image for the e-mail",
+        "logoHeight": "Logo height in the e-mail",
+        "logoBackground": "Background behind the logo",
+        "noBackground": "No background",
+        "texts": "Heading",
+        "heading": "Heading of the confirmation e-mail",
+        "standardHeading": "Your reservation is confirmed",
+        "body": "The text of the e-mail itself is edited in",
+        "bodyLink": "Settings → E-mails",
+        "promotion": "Promotion card",
+        "promotionOn": "Show a promotion card",
+        "promotionPhoto": "Card photo",
+        "promotionTitle": "Title",
+        "promotionText": "Text",
+        "promotionButton": "Button text",
+        "promotionUrl": "Button link",
+        "urlBad": "Enter an address that starts with https://.",
+        "incomplete": "The card appears in the e-mail only with a title, a button text and a link.",
+        "previewTitle": "Confirmation e-mail preview",
+        "previewNote": "With sample details; the draft once saved."
       }
     }
   },
@@ -2632,7 +2661,20 @@
       "notCancellable": "This reservation can no longer be cancelled online.",
       "contact": "Please contact the restaurant.",
       "contactPhone": "Please contact the restaurant: {phone}.",
-      "failed": "Cancelling did not work. Please try again."
+      "failed": "Cancelling did not work. Please try again.",
+      "change": {
+        "title": "Change reservation",
+        "open": "Change date, time or party size",
+        "intro": "Choose the number of guests, a date and a new time.",
+        "pickTime": "New time on {date}",
+        "summary": "New: {when}, {guests}.",
+        "confirm": "Confirm change",
+        "close": "Keep as it is",
+        "done": "Your reservation has been changed. You will receive a confirmation by e-mail.",
+        "taken": "This time has just been taken. Please choose another time.",
+        "failed": "The change did not go through. Please try again.",
+        "rules": "You can change while free cancellation is possible. For anything else: {contact}"
+      }
     },
     "type": {
       "label": "What do you come for?",

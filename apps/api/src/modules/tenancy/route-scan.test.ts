@@ -78,6 +78,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /health',
       'GET /health/ready',
       'GET /manage/:token',
+      'GET /manage/:token/availability',
+      'GET /manage/:token/availability/month',
       'GET /me',
       'GET /onboarding/settings',
       'GET /orgs/:orgId/audit',
@@ -140,6 +142,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/widget-assets',
       'GET /orgs/:orgId/locations/:locationId/widget-assets/:assetId/content',
       'GET /orgs/:orgId/locations/:locationId/widget-design',
+      'GET /orgs/:orgId/locations/:locationId/widget-design/email-preview',
+      'GET /orgs/:orgId/locations/:locationId/widget-design/email-preview/page',
       'GET /orgs/:orgId/locations/:locationId/widget-embed',
       'GET /orgs/:orgId/locations/:locationId/zones',
       'GET /orgs/:orgId/locations/:locationId/zones/:zoneId/removal',
@@ -186,6 +190,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
+      'POST /manage/:token/change',
       'POST /monitoring/envelope',
       'POST /onboarding/registrations',
       'POST /onboarding/registrations/:registrationId/access-request',
@@ -300,13 +305,15 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021) and the sign-up routes are public', async () => {
+  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022) and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /client-config',
       'GET /health',
       'GET /health/ready',
       'GET /manage/:token',
+      'GET /manage/:token/availability',
+      'GET /manage/:token/availability/month',
       'GET /onboarding/settings',
       'GET /public/book/:slug',
       'GET /public/book/:slug/availability',
@@ -324,6 +331,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /integrations/messaging/:provider/webhook',
       'POST /integrations/pos/:connectionId/events',
       'POST /manage/:token/cancel',
+      'POST /manage/:token/change',
       'POST /monitoring/envelope',
       'POST /onboarding/registrations',
       'POST /onboarding/registrations/:registrationId/access-request',

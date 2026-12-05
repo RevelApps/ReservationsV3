@@ -171,6 +171,9 @@ export function manageView(overrides: Record<string, unknown> = {}, reservation:
     location: { name: 'De Gouden Lepel', town: 'Utrecht', phone: '030 123 4567', timeZone: 'Europe/Amsterdam' },
     cancelUntil: '2026-11-24T18:00:00.000Z',
     canCancel: true,
+    // FEAT-022: off unless a test is about the change, so the cancel tests see only cancel.
+    canChange: false,
+    maxPartySize: 8,
     ...overrides,
   };
 }

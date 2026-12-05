@@ -7,6 +7,7 @@ import {
   NotificationTemplateList,
   Reservation,
   ReservationResult,
+  WidgetDesignState,
 } from '@guestit/contracts';
 import { applyTenantContext, NotificationPlanner } from '@guestit/backend';
 import { Client } from 'pg';
@@ -779,5 +780,115 @@ describe('the notification log (DR-74 f)', () => {
     expect(outsider.status).toBe(404);
     expect((await other.admin.send('get', r.path('/notification-templates'))).status).toBe(404);
     expect((await send('get', r.path('/notifications?limit=0'))).status).toBe(422);
+  });
+});
+
+// FEAT-022 (register DR-147, DR-159): the confirmation e-mail designed with
+// the widget. Runs last: it publishes a design for the location.
+describe('the designed confirmation e-mail (FEAT-022)', () => {
+  const mailOf = async (to: string) =>
+    (
+      await eventually(() => {
+        const sent = mailsTo(to);
+        expect(sent).toHaveLength(1);
+        return sent;
+      })
+    )[0]!;
+  const buttons = (html: string | undefined) =>
+    [
+      ...(html ?? '').matchAll(
+        /<a href="([^"]+)" style="display:inline-block[^"]*background:([^;]+);color:([^;]+);[^"]*">([^<]+)<\/a>/g,
+      ),
+    ].map((m) => ({ href: m[1]!, background: m[2]!, ink: m[3]!, label: m[4]! }));
+
+  it('always has Change and a red Cancel, both opening this message’s own link, before any design (AC-2)', async () => {
+    const to = address();
+    await book({ guest: { name: 'Knop Gast', email: to }, date: '2026-10-01', time: '17:00', language: 'nl' });
+    const mail = await mailOf(to);
+    const token = tokenIn(mail.text);
+    const found = buttons(mail.html);
+    expect(found.map((b) => b.label)).toEqual(['Reservering wijzigen', 'Annuleren']);
+    expect(found.map((b) => b.href)).toEqual([
+      `${PUBLIC_BASE_URL}/manage/${token}#change`,
+      `${PUBLIC_BASE_URL}/manage/${token}#cancel`,
+    ]);
+    expect(found[1]).toMatchObject({ background: '#B42318', ink: '#FFFFFF' });
+    expect(mail.html).toContain('>Je reservering is bevestigd</h1>');
+    expect(mail.text).toContain(`Annuleren: ${PUBLIC_BASE_URL}/manage/${token}#cancel`);
+    expect((await request(app.getHttpServer()).get(`/manage/${token}`)).status).toBe(200);
+  });
+
+  it('after Publish: the design’s colours and font, the own heading, a complete promotion card; English falls back (AC-3, AC-4)', async () => {
+    const state = WidgetDesignState.parse((await send('get', r.path('/widget-design'))).body);
+    const design = {
+      ...state.draft,
+      palette: { ...state.draft.palette, button: '#1E3A5F', page: '#FAF7F2' },
+      font: 'classic_serif',
+      email: {
+        logo: { height: 48, background: null, bar: false, centred: true, image: null },
+        heading: { nl: 'Tot snel bij ons!' },
+        promotion: {
+          enabled: true,
+          photo: null,
+          title: { nl: 'Proeverij in oktober' },
+          text: { nl: 'Vijf wijnen, vijf gangen.' },
+          button: { nl: 'Bekijk het menu' },
+          url: 'https://restaurant.example/proeverij',
+        },
+      },
+    };
+    const saved = await send('put', r.path('/widget-design/draft'), { version: state.version, design });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const published = await send('post', r.path('/widget-design/publish'), { version: saved.body.version });
+    expect(published.status, JSON.stringify(published.body)).toBe(200);
+
+    const nl = address();
+    await book({ guest: { name: 'Ontwerp Gast', email: nl }, date: '2026-10-01', time: '17:30', language: 'nl' });
+    const mail = await mailOf(nl);
+    expect(mail.html).toContain('background:#FAF7F2');
+    expect(mail.html).toContain("font-family:Georgia,'Times New Roman',serif");
+    expect(mail.html).toContain('>Tot snel bij ons!</h1>');
+    const found = buttons(mail.html);
+    expect(found.map((b) => [b.label, b.background])).toEqual([
+      ['Reservering wijzigen', '#1E3A5F'],
+      ['Annuleren', '#B42318'],
+      ['Bekijk het menu', state.draft.palette.accent],
+    ]);
+    expect(found[2]!.href).toBe('https://restaurant.example/proeverij');
+    expect(mail.html).toContain('Vijf wijnen, vijf gangen.');
+
+    // AC-3: no English heading → the standard English one; the promotion falls back to its Dutch text.
+    const en = address();
+    await book({ guest: { name: 'Design Guest', email: en }, date: '2026-10-01', time: '18:00', language: 'en' });
+    const english = await mailOf(en);
+    expect(english.html).toContain('>Your reservation is confirmed</h1>');
+    expect(buttons(english.html).map((b) => b.label)).toEqual(['Change reservation', 'Cancel', 'Bekijk het menu']);
+
+    // AC-4: switched off, or without an address, there is no card; the buttons stay.
+    const off = { ...design, email: { ...design.email, promotion: { ...design.email.promotion, url: null } } };
+    const again = await send('put', r.path('/widget-design/draft'), { version: published.body.version, design: off });
+    expect(again.status).toBe(200);
+    expect((await send('post', r.path('/widget-design/publish'), { version: again.body.version })).status).toBe(200);
+    const none = address();
+    await book({ guest: { name: 'Geen Kaart', email: none }, date: '2026-10-01', time: '18:30', language: 'nl' });
+    const plain = await mailOf(none);
+    expect(buttons(plain.html).map((b) => b.label)).toEqual(['Reservering wijzigen', 'Annuleren']);
+    expect(plain.html).not.toContain('Proeverij in oktober');
+  });
+
+  it('the editor’s e-mail preview is the saved draft through the same renderer; staff only, in scope', async () => {
+    const res = await send('get', r.path('/widget-design/email-preview?language=nl'));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.subject).toContain('Restaurant notify-a');
+    expect(res.body.html).toContain('>Tot snel bij ons!</h1>');
+    expect(res.body.html).toContain('>Reservering wijzigen</a>');
+    const page = await send('get', r.path('/widget-design/email-preview/page?language=en'));
+    expect(page.status).toBe(200);
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.headers['content-security-policy']).toContain('sandbox allow-same-origin');
+    expect(page.headers['content-security-policy']).toContain("frame-ancestors 'self'");
+    expect(page.text).toContain('>Change reservation</a>');
+    expect((await send('get', r.path('/widget-design/email-preview?language=xx'))).status).toBe(422);
+    expect((await other.admin.send('get', r.path('/widget-design/email-preview?language=nl'))).status).toBe(404);
   });
 });

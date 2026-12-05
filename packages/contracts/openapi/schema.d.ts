@@ -1401,6 +1401,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/manage/{token}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** INDICATIVE online times of one date for the guest’s change, with the reservation’s own type (as the booking page). The guest’s own table still counts as taken here; the change itself does not count it. */
+        get: operations["getManagedAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/{token}/availability/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** INDICATIVE online day status of every date of a month for the guest’s change. */
+        get: operations["getManagedAvailabilityMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/{token}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The guest moves their confirmed booking to another date, time or party size, checked like a new online booking (booking window, online party limit, capacity; the server chooses the table). Allowed while a free cancellation is; the guest gets the change e-mail. */
+        post: operations["changeManagedReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/waitlist": {
         parameters: {
             query?: never;
@@ -2607,6 +2658,40 @@ export interface paths {
         put?: never;
         /** Puts the published design back into the draft (settings.modify); audited widget.restored. */
         post: operations["restoreWidgetDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/email-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FEAT-022: the confirmation e-mail of the saved draft in one language, made by the real renderer with sample booking details; images through the staff content route (clean ones only). Nothing is sent. */
+        get: operations["previewWidgetEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/email-preview/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FEAT-022: the same e-mail as an HTML page for the editor’s preview frame: CSP sandbox (no script), only inline styles and images, framed by this origin only; no-store. */
+        get: operations["previewWidgetEmailPage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5980,6 +6065,52 @@ export interface components {
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
             };
             deposit: {
                 fromParty: number;
@@ -6150,8 +6281,17 @@ export interface components {
             /** Format: date-time */
             cancelUntil: string;
             canCancel: boolean;
+            canChange: boolean;
+            maxPartySize: number;
         };
         ManageCancelRequest: Record<string, never>;
+        ManageChangeRequest: {
+            /** Format: date */
+            date: string;
+            time: string;
+            occurrence?: ("first" | "second") | null;
+            partySize: number;
+        };
         WaitlistEntry: {
             /** Format: uuid */
             id: string;
@@ -8739,6 +8879,52 @@ export interface components {
             };
             /** @enum {string} */
             placement: "floating" | "own_button" | "embedded";
+            /**
+             * @default {
+             *       "logo": {
+             *         "height": 36,
+             *         "background": null,
+             *         "bar": false,
+             *         "centred": false,
+             *         "image": null
+             *       },
+             *       "heading": {},
+             *       "promotion": {
+             *         "enabled": false,
+             *         "photo": null,
+             *         "title": {},
+             *         "text": {},
+             *         "button": {},
+             *         "url": null
+             *       }
+             *     }
+             */
+            email: {
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                    image: string | null;
+                };
+                heading: {
+                    [key: string]: string;
+                };
+                promotion: {
+                    enabled: boolean;
+                    photo: string | null;
+                    title: {
+                        [key: string]: string;
+                    };
+                    text: {
+                        [key: string]: string;
+                    };
+                    button: {
+                        [key: string]: string;
+                    };
+                    url: string | null;
+                };
+            };
         };
         WidgetDesignState: {
             draft: {
@@ -8810,6 +8996,52 @@ export interface components {
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
             };
             published: {
                 /** @enum {string} */
@@ -8880,6 +9112,52 @@ export interface components {
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
             };
             everPublished: boolean;
             changed: boolean;
@@ -8959,6 +9237,52 @@ export interface components {
                 };
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
             };
         };
         WidgetDesignActionRequest: {
@@ -9011,6 +9335,10 @@ export interface components {
         SaveWidgetEmbedRequest: {
             version: number;
             domains: string[];
+        };
+        WidgetEmailPreview: {
+            subject: string;
+            html: string;
         };
         Attachment: {
             /** Format: uuid */
@@ -17630,6 +17958,231 @@ export interface operations {
             };
         };
     };
+    getManagedAvailability: {
+        parameters: {
+            query: {
+                date: string;
+                pax: number;
+            };
+            header?: never;
+            path: {
+                /** @description The 128-bit token of the guest’s manage link (base64url, 22 characters). */
+                token: components["parameters"]["ManageToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The availability */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayAvailability"];
+                };
+            };
+            /** @description Unknown token (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MANAGE_LINK_EXPIRED: the visit is over */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP or per location); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getManagedAvailabilityMonth: {
+        parameters: {
+            query: {
+                month: string;
+                pax: number;
+            };
+            header?: never;
+            path: {
+                /** @description The 128-bit token of the guest’s manage link (base64url, 22 characters). */
+                token: components["parameters"]["ManageToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day status of the month */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthAvailability"];
+                };
+            };
+            /** @description Unknown token (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MANAGE_LINK_EXPIRED: the visit is over */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP or per location); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    changeManagedReservation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The 128-bit token of the guest’s manage link (base64url, 22 characters). */
+                token: components["parameters"]["ManageToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManageChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageView"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unknown token (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description CHANGE_NOT_ALLOWED (not confirmed, a locked table or an agreed Booking Experience), CANCEL_WINDOW_CLOSED, CAPACITY_CHANGED / VALIDATION_FAILED details (no table, outside service), IDEMPOTENCY_MISMATCH */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MANAGE_LINK_EXPIRED: the visit is over */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED with details (lead, horizon, maxpax, outside-service); time errors */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP or per location); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     listWaitlist: {
         parameters: {
             query: {
@@ -24910,6 +25463,118 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    previewWidgetEmail: {
+        parameters: {
+            query: {
+                language: "nl" | "en" | "de" | "fr";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The e-mail */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetEmailPreview"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    previewWidgetEmailPage: {
+        parameters: {
+            query: {
+                language: "nl" | "en" | "de" | "fr";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The e-mail as a page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     [name: string]: unknown;

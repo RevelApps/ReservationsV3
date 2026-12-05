@@ -2379,6 +2379,35 @@
         "copy": "Copier le code",
         "copied": "Copié",
         "link": "Ou partagez le lien :"
+      },
+      "target": {
+        "label": "Réglages pour",
+        "widget": "Widget",
+        "email": "E-mail de confirmation"
+      },
+      "email": {
+        "note": "Les couleurs et la police viennent du widget (Identité). Les boutons Modifier la réservation et Annuler figurent toujours dans l’e-mail.",
+        "logo": "Logo dans l’e-mail",
+        "logoImage": "Image du logo pour l’e-mail",
+        "logoHeight": "Hauteur du logo dans l’e-mail",
+        "logoBackground": "Fond derrière le logo",
+        "noBackground": "Pas de fond",
+        "texts": "Titre",
+        "heading": "Titre de l’e-mail de confirmation",
+        "standardHeading": "Votre réservation est confirmée",
+        "body": "Le texte de l’e-mail lui-même se modifie dans",
+        "bodyLink": "Réglages → E-mails",
+        "promotion": "Carte promotionnelle",
+        "promotionOn": "Afficher une carte promotionnelle",
+        "promotionPhoto": "Photo de la carte",
+        "promotionTitle": "Titre",
+        "promotionText": "Texte",
+        "promotionButton": "Texte du bouton",
+        "promotionUrl": "Lien du bouton",
+        "urlBad": "Saisissez une adresse qui commence par https://.",
+        "incomplete": "La carte n’apparaît dans l’e-mail qu’avec un titre, un texte de bouton et un lien.",
+        "previewTitle": "Aperçu de l’e-mail de confirmation",
+        "previewNote": "Avec des données d’exemple ; le brouillon une fois enregistré."
       }
     }
   },
@@ -2632,7 +2661,20 @@
       "notCancellable": "Cette réservation ne peut plus être annulée en ligne.",
       "contact": "Veuillez contacter le restaurant.",
       "contactPhone": "Veuillez contacter le restaurant : {phone}.",
-      "failed": "L’annulation n’a pas fonctionné. Veuillez réessayer."
+      "failed": "L’annulation n’a pas fonctionné. Veuillez réessayer.",
+      "change": {
+        "title": "Modifier la réservation",
+        "open": "Modifier la date, l’heure ou le nombre de personnes",
+        "intro": "Choisissez le nombre de personnes, une date et une nouvelle heure.",
+        "pickTime": "Nouvelle heure le {date}",
+        "summary": "Nouveau : {when}, {guests}.",
+        "confirm": "Confirmer la modification",
+        "close": "Ne pas modifier",
+        "done": "Votre réservation a été modifiée. Vous recevrez une confirmation par e-mail.",
+        "taken": "Cette heure vient d’être prise. Veuillez en choisir une autre.",
+        "failed": "La modification n’a pas abouti. Veuillez réessayer.",
+        "rules": "La modification est possible tant que l’annulation gratuite l’est. Pour toute autre demande : {contact}"
+      }
     },
     "type": {
       "label": "Pour quoi venez-vous ?",

@@ -17,7 +17,10 @@ import {
   ExperienceEventRequest,
   ExperienceOfferQuery,
   type ExperienceOffers,
+  ManageAvailabilityMonthQuery,
+  ManageAvailabilityQuery,
   ManageCancelRequest,
+  ManageChangeRequest,
   type ManageView,
   type MonthAvailability,
   PublicAvailabilityMonthQuery,
@@ -198,5 +201,35 @@ export class ManageController {
     @Body(new ZodBody(ManageCancelRequest)) _body: ManageCancelRequest,
   ): Promise<ManageView> {
     return this.booking.manageCancel(scope);
+  }
+
+  // FEAT-022 (DR-147, DR-159): the guest's own change of date, time and party size.
+  @Get('availability')
+  @PublicKindOf('availability')
+  changeDay(
+    @PublicScoped() scope: ManageScope,
+    @Query(new ZodBody(ManageAvailabilityQuery)) query: ManageAvailabilityQuery,
+  ): Promise<DayAvailability> {
+    return this.booking.manageDay(scope, query);
+  }
+
+  @Get('availability/month')
+  @PublicKindOf('availability')
+  changeMonth(
+    @PublicScoped() scope: ManageScope,
+    @Query(new ZodBody(ManageAvailabilityMonthQuery)) query: ManageAvailabilityMonthQuery,
+  ): Promise<MonthAvailability> {
+    return this.booking.manageMonth(scope, query);
+  }
+
+  @Post('change')
+  @HttpCode(HttpStatus.OK)
+  // The guest's writes from a manage link share one limit (10 per IP in 10 minutes).
+  @PublicKindOf('manage_cancel')
+  change(
+    @PublicScoped() scope: ManageScope,
+    @Body(new ZodBody(ManageChangeRequest)) body: ManageChangeRequest,
+  ): Promise<ManageView> {
+    return this.booking.manageChange(scope, body);
   }
 }

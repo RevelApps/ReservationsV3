@@ -15,6 +15,11 @@ import { HexColour } from '../settings/settings.ts';
 
 const Instant = z.iso.datetime({ offset: true });
 const DEFAULT_TOP = { variant: 'logo', photo: null, height: 160, zoom: 100, x: 50, y: 50 } as const;
+const defaultEmail = () => ({
+  logo: { height: 36, background: null, bar: false, centred: false, image: null },
+  heading: {},
+  promotion: { enabled: false, photo: null, title: {}, text: {}, button: {}, url: null },
+});
 
 export const WidgetLayout = z.enum(['compact', 'cards', 'banner']);
 export type WidgetLayout = z.infer<typeof WidgetLayout>;
@@ -101,12 +106,67 @@ export const WidgetDesign = z.strictObject({
   font: WidgetFont,
   texts: WidgetTexts,
   placement: WidgetPlacement,
+  /**
+   * FEAT-022: the confirmation e-mail's own logo settings, heading and
+   * promotion card; colours and font are the widget's. Published with it.
+   */
+  email: z
+    .strictObject({
+      logo: z.strictObject({
+        height: z.int().min(24).max(96),
+        background: HexColour.nullable(),
+        bar: z.boolean(),
+        centred: z.boolean(),
+        image: AssetRef,
+      }),
+      /** Per language; an empty one shows the standard heading. */
+      heading: z.partialRecord(Locale, text),
+      promotion: z.strictObject({
+        enabled: z.boolean(),
+        photo: AssetRef,
+        title: z.partialRecord(Locale, text),
+        text: z.partialRecord(Locale, z.string().trim().max(300)),
+        button: z.partialRecord(Locale, z.string().trim().max(40)),
+        /** Only an https address. */
+        url: z
+          .string()
+          .trim()
+          .max(500)
+          .regex(/^https:\/\/[^\s"'<>]+$/, 'an https address')
+          .nullable(),
+      }),
+    })
+    .default(defaultEmail),
 });
 export type WidgetDesign = z.infer<typeof WidgetDesign>;
+export type WidgetEmailDesign = WidgetDesign['email'];
 
-/** The widget images a design uses (logo, top photo, package photos). */
+/**
+ * The promotion card as a guest in `locale` sees it, or null: it shows only
+ * when switched on and complete — an address, and a title and button text in
+ * the guest's language or else in Dutch (FEAT-022 AC-4). The text is optional.
+ */
+export function emailPromotion(
+  email: WidgetEmailDesign,
+  locale: Locale,
+): { title: string; text: string; button: string; url: string; photo: string | null } | null {
+  const promotion = email.promotion;
+  const pick = (values: Partial<Record<Locale, string>>) => values[locale]?.trim() || values.nl?.trim() || '';
+  const title = pick(promotion.title);
+  const button = pick(promotion.button);
+  if (!promotion.enabled || !promotion.url || !title || !button) return null;
+  return { title, text: pick(promotion.text), button, url: promotion.url, photo: promotion.photo };
+}
+
+/** The images a design uses (logo, top photo, package photos; the e-mail's logo and promotion photo). */
 export function designAssetIds(design: WidgetDesign): string[] {
-  const ids = [design.logo.image, design.top.photo, ...Object.values(design.packages.items).map((item) => item.photo)];
+  const ids = [
+    design.logo.image,
+    design.top.photo,
+    ...Object.values(design.packages.items).map((item) => item.photo),
+    design.email.logo.image,
+    design.email.promotion.photo,
+  ];
   return [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
 }
 
@@ -152,6 +212,7 @@ export function defaultWidgetDesign(look: {
     font: look.headings === 'serif' ? 'classic_serif' : 'sans',
     texts: {},
     placement: 'floating',
+    email: defaultEmail(),
   };
 }
 
@@ -237,3 +298,9 @@ export const SaveWidgetEmbedRequest = z.strictObject({
     .refine((list) => new Set(list).size === list.length, 'each host once'),
 });
 export type SaveWidgetEmbedRequest = z.infer<typeof SaveWidgetEmbedRequest>;
+
+/** FEAT-022: the confirmation e-mail of the saved draft, as the real renderer makes it, with sample booking details. */
+export const WidgetEmailPreviewQuery = z.strictObject({ language: Locale });
+export type WidgetEmailPreviewQuery = z.infer<typeof WidgetEmailPreviewQuery>;
+export const WidgetEmailPreview = z.object({ subject: z.string(), html: z.string() });
+export type WidgetEmailPreview = z.infer<typeof WidgetEmailPreview>;

@@ -393,6 +393,11 @@ location).
 Part (b) (DR-158): the design also carries `logo.image`, `top` (variant, photo,
 height, zoom, focus point) and a `photo` per package — ids of widget assets.
 
+FEAT-022 (DR-159): the design also carries `email` — the confirmation e-mail's
+own logo (`image`, `height`, `background`, `bar`, `centred`), `heading` per
+language and `promotion` (`enabled`, `photo`, `title`, `text`, `button` per
+language, `url`, https only). No new table: it is published with the widget.
+
 `widget_asset`: `id`, `organisation_id`, `location_id`, `content_type`
 (`image/jpeg|image/png|image/webp`, CHECK), `size_bytes`, `sha256` (UNIQUE per
 location), `storage_key`, `scan_status` (`quarantined|clean|infected|failed`),

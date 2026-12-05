@@ -1,0 +1,249 @@
+import type { INestApplication } from '@nestjs/common';
+import {
+  DayAvailability,
+  ErrorEnvelope,
+  ManageView,
+  MonthAvailability,
+  PublicReservationResult,
+  Reservation,
+} from '@guestit/contracts';
+import { Client } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { idempotency } from '../support/authz';
+import { FakeClock, startTestApp, TestCaptcha } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+
+// FEAT-022 item 4 (register DR-147, DR-159): the guest changes date, time and
+// party size from the manage link, through the one engine — checked like a new
+// online booking (window, online party limit, capacity; the engine chooses the
+// table), only while a free cancellation is possible, never for a request, a
+// locked table or an agreed Booking Experience. The change is audited as the
+// guest's, queues the change e-mail, and the links of earlier messages follow
+// the new planned end.
+//
+// The restaurant (capacity-setup.ts): dinner 17:00–22:00 every day (online
+// too); Kamer K1, K2 (4); Serre S1, S2 (2) and S1+S2 (4); Europe/Amsterdam.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: Restaurant;
+const slug = 'pub-change-a';
+const clock = new FakeClock(new Date('2026-09-20T10:00:00.000Z')); // Sunday 20 September, 12:00 in Amsterdam
+let ips = 0;
+const freshIp = () => `198.51.100.${(ips += 1)}`;
+const err = (res: request.Response) => ErrorEnvelope.parse(res.body).error;
+const tokenOf = (url: string) => url.slice(url.lastIndexOf('/') + 1);
+
+function client(ip = freshIp()) {
+  const server = () => request(app.getHttpServer());
+  return {
+    get: (path: string) => server().get(path).set('X-Forwarded-For', ip),
+    post: (path: string, body: object, headers: Record<string, string> = idempotency()) => {
+      let req = server().post(path).set('X-Forwarded-For', ip);
+      for (const [name, value] of Object.entries(headers)) req = req.set(name, value);
+      return req.send(body);
+    },
+  };
+}
+
+async function book(fields: { date: string; time: string; partySize: number; email: string }) {
+  const { email, ...when } = fields;
+  const res = await client().post(`/public/book/${slug}/reservations`, {
+    ...when,
+    language: 'nl',
+    guest: { name: 'Wijzig Gast', email, phone: '+31 6 1234 5678' },
+  });
+  expect(res.status, JSON.stringify(res.body)).toBe(201);
+  return PublicReservationResult.parse(res.body).reservation;
+}
+
+const view = async (token: string) => ManageView.parse((await client().get(`/manage/${token}`)).body);
+const change = (token: string, body: object, headers?: Record<string, string>) =>
+  client().post(`/manage/${token}/change`, body, headers);
+const staffGet = async (id: string) =>
+  Reservation.parse((await r.admin.send('get', r.path(`/reservations/${id}`))).body);
+const changeMails = async (id: string) =>
+  Number(
+    (
+      await owner.query<{ n: string }>(
+        "SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'change'",
+        [id],
+      )
+    ).rows[0]!.n,
+  );
+
+beforeAll(async () => {
+  process.env.TRUST_PROXY = 'loopback';
+  process.env.PUBLIC_BOOKING_BASE_URL = 'https://reserve.test.invalid/';
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock, captcha: new TestCaptcha() });
+  r = await restaurant(app, 'change-a');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+  // Online up to 6 guests, one hour ahead (the location's online rules).
+  await owner.query(
+    `INSERT INTO location_reservation_settings (organisation_id, location_id, online_max_party, lead_minutes)
+     VALUES ($1, $2, 6, 60)
+     ON CONFLICT (location_id) DO UPDATE SET online_max_party = 6, lead_minutes = 60,
+       version = location_reservation_settings.version + 1`,
+    [r.scope.organisationId, r.scope.locationId],
+  );
+}, 180_000);
+
+afterAll(async () => {
+  delete process.env.TRUST_PROXY;
+  delete process.env.PUBLIC_BOOKING_BASE_URL;
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('the guest changes their own booking (FEAT-022 item 4)', () => {
+  it('another day, time and party size: checked by the engine, a new table, audited, the change e-mail queued', async () => {
+    const booked = await book({ date: '2026-09-22', time: '19:00', partySize: 2, email: 'wijzig@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    expect(await view(token)).toMatchObject({ canChange: true, canCancel: true, maxPartySize: 6 });
+    const before = await staffGet(booked.id);
+
+    // The times for the change, as on the booking page.
+    const month = await client().get(`/manage/${token}/availability/month?month=2026-09&pax=4`);
+    expect(month.status, JSON.stringify(month.body)).toBe(200);
+    expect(MonthAvailability.parse(month.body).days.find((d) => d.date === '2026-09-24')?.status).toBe('bookable');
+    const day = await client().get(`/manage/${token}/availability?date=2026-09-24&pax=4`);
+    expect(day.status).toBe(200);
+    expect(DayAvailability.parse(day.body).slots.map((s) => s.time)).toContain('20:00');
+
+    const res = await change(token, { date: '2026-09-24', time: '20:00', partySize: 4 });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(ManageView.parse(res.body).reservation).toMatchObject({ date: '2026-09-24', time: '20:00', partySize: 4 });
+    const after = await staffGet(booked.id);
+    expect(after).toMatchObject({ date: '2026-09-24', time: '20:00', partySize: 4, bookingStatus: 'confirmed' });
+    // A table for four, chosen by the engine (the old two-seat table does not fit).
+    expect(after.seatId).not.toBeNull();
+    expect(after.seatId).not.toBe(before.seatId);
+    const { rows: audit } = await owner.query(
+      "SELECT actor_type FROM audit_event WHERE entity_id = $1 AND action = 'reservation.update'",
+      [booked.id],
+    );
+    expect(audit.map((a) => a.actor_type)).toEqual(['guest']);
+    expect(await changeMails(booked.id)).toBe(1);
+
+    // The same values again: nothing changes, nothing is sent.
+    const again = await change(token, { date: '2026-09-24', time: '20:00', partySize: 4 });
+    expect(again.status).toBe(200);
+    expect((await staffGet(booked.id)).version).toBe(after.version);
+    expect(await changeMails(booked.id)).toBe(1);
+  });
+
+  it('a double click is one change (Idempotency-Key); without a key it is refused', async () => {
+    const booked = await book({ date: '2026-09-22', time: '18:00', partySize: 2, email: 'dubbel@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    expect((await change(token, { date: '2026-09-22', time: '18:30', partySize: 2 }, {})).status).toBe(400);
+    const key = idempotency();
+    const [one, two] = await Promise.all([
+      change(token, { date: '2026-09-22', time: '18:30', partySize: 2 }, key),
+      change(token, { date: '2026-09-22', time: '18:30', partySize: 2 }, key),
+    ]);
+    expect([one.status, two.status].filter((s) => s === 200).length).toBeGreaterThanOrEqual(1);
+    expect([one.status, two.status].every((s) => s === 200 || s === 409)).toBe(true);
+    expect(await changeMails(booked.id)).toBe(1);
+  });
+
+  it('the online rules apply: party limit, lead time, opening hours, capacity', async () => {
+    const booked = await book({ date: '2026-09-22', time: '20:30', partySize: 2, email: 'regels@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    const big = await change(token, { date: '2026-09-22', time: '20:30', partySize: 7 });
+    expect(big.status).toBe(422);
+    const soon = await change(token, { date: '2026-09-20', time: '12:30', partySize: 2 });
+    expect(soon.status).toBe(422);
+    // Thursday has dinner only (17:00–22:00; Tuesday also has a late service).
+    const closed = await change(token, { date: '2026-09-24', time: '23:30', partySize: 2 });
+    expect([409, 422]).toContain(closed.status);
+    // Every table taken at 21:00 on the 25th: the change is refused, the booking keeps its time.
+    for (const email of ['vol1@test.nl', 'vol2@test.nl', 'vol3@test.nl']) {
+      await book({ date: '2026-09-25', time: '21:00', partySize: 4, email });
+    }
+    const full = await change(token, { date: '2026-09-25', time: '21:00', partySize: 4 });
+    expect([409, 422]).toContain(full.status);
+    expect(await staffGet(booked.id)).toMatchObject({ date: '2026-09-22', time: '20:30', partySize: 2 });
+    expect(await changeMails(booked.id)).toBe(0);
+  });
+
+  it('not for a request, a locked table or a cancelled booking (409 CHANGE_NOT_ALLOWED)', async () => {
+    // A request: a party above the online maximum books without a table (RES-014).
+    const asked = await client().post(`/public/book/${slug}/reservations`, {
+      date: '2026-09-23',
+      time: '19:00',
+      partySize: 8,
+      language: 'nl',
+      guest: { name: 'Groep', email: 'groep@test.nl', phone: '+31 6 1234 5678' },
+    });
+    const requestToken = tokenOf(PublicReservationResult.parse(asked.body).reservation.manageUrl);
+    expect((await view(requestToken)).canChange).toBe(false);
+    const refused = await change(requestToken, { date: '2026-09-23', time: '19:30', partySize: 6 });
+    expect(refused.status).toBe(409);
+    expect(err(refused).code).toBe('CHANGE_NOT_ALLOWED');
+
+    // A locked table is a staff decision.
+    const locked = await book({ date: '2026-09-23', time: '20:00', partySize: 2, email: 'slot@test.nl' });
+    const current = await staffGet(locked.id);
+    const lock = await r.admin.send(
+      'post',
+      r.path(`/assignments/${current.assignment!.id}/lock`),
+      { version: current.version },
+      { headers: idempotency() },
+    );
+    expect(lock.status, JSON.stringify(lock.body)).toBe(200);
+    const lockedToken = tokenOf(locked.manageUrl);
+    expect((await view(lockedToken)).canChange).toBe(false);
+    expect(err(await change(lockedToken, { date: '2026-09-23', time: '20:30', partySize: 2 })).code).toBe(
+      'CHANGE_NOT_ALLOWED',
+    );
+
+    const gone = await book({ date: '2026-09-23', time: '21:00', partySize: 2, email: 'weg@test.nl' });
+    const goneToken = tokenOf(gone.manageUrl);
+    expect((await client().post(`/manage/${goneToken}/cancel`, {})).status).toBe(200);
+    expect(err(await change(goneToken, { date: '2026-09-23', time: '21:30', partySize: 2 })).code).toBe(
+      'CHANGE_NOT_ALLOWED',
+    );
+  });
+
+  it('an unknown token is 404; after the cancellation window 409 CANCEL_WINDOW_CLOSED', async () => {
+    expect((await change('AAAAAAAAAAAAAAAAAAAAAA', { date: '2026-09-27', time: '19:00', partySize: 2 })).status).toBe(
+      404,
+    );
+    expect((await client().get('/manage/AAAAAAAAAAAAAAAAAAAAAA/availability?date=2026-09-27&pax=2')).status).toBe(404);
+    const booked = await book({ date: '2026-09-27', time: '19:00', partySize: 2, email: 'laat@test.nl' });
+    const token = tokenOf(booked.manageUrl);
+    // 24 hours before 19:00 CEST is 17:00 UTC the day before; one minute later the window is closed.
+    clock.advance(new Date('2026-09-26T17:01:00.000Z').getTime() - clock.now().getTime());
+    expect(await view(token)).toMatchObject({ canChange: false, canCancel: false });
+    const late = await change(token, { date: '2026-09-27', time: '20:00', partySize: 2 });
+    expect(late.status).toBe(409);
+    expect(err(late).code).toBe('CANCEL_WINDOW_CLOSED');
+    expect(await staffGet(booked.id)).toMatchObject({ time: '19:00' });
+  });
+});
+
+describe('the links of earlier messages follow the new planned end', () => {
+  it('every manage token of the booking expires at the end of the changed visit', async () => {
+    const booked = await book({ date: '2026-09-29', time: '18:00', partySize: 2, email: 'tokens@test.nl' });
+    // A message link (as the sender stores one): expires at the old planned end.
+    await owner.query(
+      `INSERT INTO reservation_manage_token (token_hash, organisation_id, location_id, reservation_id, expires_at, created_at)
+       VALUES (decode(md5('feat022'), 'hex') || decode(md5('feat022b'), 'hex'), $1, $2, $3, '2026-09-29T18:00:00Z', now())`,
+      [r.scope.organisationId, r.scope.locationId, booked.id],
+    );
+    const res = await change(tokenOf(booked.manageUrl), { date: '2026-09-30', time: '21:00', partySize: 2 });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const view = ManageView.parse(res.body).reservation;
+    const end = new Date(new Date(view.startAt).getTime() + view.durationMinutes * 60_000).toISOString();
+    const { rows } = await owner.query('SELECT expires_at FROM reservation_manage_token WHERE reservation_id = $1', [
+      booked.id,
+    ]);
+    expect(rows.map((row) => new Date(row.expires_at).toISOString())).toEqual([end]);
+  });
+});

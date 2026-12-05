@@ -2379,6 +2379,35 @@
         "copy": "Code kopieren",
         "copied": "Kopiert",
         "link": "Oder teilen Sie den Link:"
+      },
+      "target": {
+        "label": "Einstellungen für",
+        "widget": "Widget",
+        "email": "Bestätigungs-E-Mail"
+      },
+      "email": {
+        "note": "Farben und Schrift kommen vom Widget (Gestaltung). Die Schaltflächen Reservierung ändern und Stornieren stehen immer in der E-Mail.",
+        "logo": "Logo in der E-Mail",
+        "logoImage": "Logobild für die E-Mail",
+        "logoHeight": "Logohöhe in der E-Mail",
+        "logoBackground": "Hintergrund hinter dem Logo",
+        "noBackground": "Kein Hintergrund",
+        "texts": "Überschrift",
+        "heading": "Überschrift der Bestätigungs-E-Mail",
+        "standardHeading": "Ihre Reservierung ist bestätigt",
+        "body": "Den Text der E-Mail selbst bearbeiten Sie unter",
+        "bodyLink": "Einstellungen → E-Mails",
+        "promotion": "Aktionskarte",
+        "promotionOn": "Aktionskarte zeigen",
+        "promotionPhoto": "Foto der Karte",
+        "promotionTitle": "Titel",
+        "promotionText": "Text",
+        "promotionButton": "Schaltflächentext",
+        "promotionUrl": "Link der Schaltfläche",
+        "urlBad": "Geben Sie eine Adresse ein, die mit https:// beginnt.",
+        "incomplete": "Die Karte erscheint erst mit Titel, Schaltflächentext und Link in der E-Mail.",
+        "previewTitle": "Vorschau der Bestätigungs-E-Mail",
+        "previewNote": "Mit Beispieldaten; der Entwurf nach dem Speichern."
       }
     }
   },
@@ -2632,7 +2661,20 @@
       "notCancellable": "Diese Reservierung kann nicht mehr online storniert werden.",
       "contact": "Bitte wenden Sie sich an das Restaurant.",
       "contactPhone": "Bitte wenden Sie sich an das Restaurant: {phone}.",
-      "failed": "Die Stornierung hat nicht funktioniert. Bitte versuchen Sie es erneut."
+      "failed": "Die Stornierung hat nicht funktioniert. Bitte versuchen Sie es erneut.",
+      "change": {
+        "title": "Reservierung ändern",
+        "open": "Datum, Uhrzeit oder Personenzahl ändern",
+        "intro": "Wählen Sie die Personenzahl, ein Datum und eine neue Uhrzeit.",
+        "pickTime": "Neue Uhrzeit am {date}",
+        "summary": "Neu: {when}, {guests}.",
+        "confirm": "Änderung bestätigen",
+        "close": "Nicht ändern",
+        "done": "Ihre Reservierung wurde geändert. Sie erhalten eine Bestätigung per E-Mail.",
+        "taken": "Diese Uhrzeit ist gerade vergeben worden. Bitte wählen Sie eine andere.",
+        "failed": "Die Änderung ist nicht gelungen. Bitte versuchen Sie es erneut.",
+        "rules": "Ändern ist möglich, solange kostenloses Stornieren möglich ist. Für alles andere: {contact}"
+      }
     },
     "type": {
       "label": "Weswegen kommen Sie?",

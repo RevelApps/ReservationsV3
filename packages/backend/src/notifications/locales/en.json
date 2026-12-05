@@ -35,7 +35,10 @@
   },
   "layout": {
     "from": "{restaurant} via Guestit",
-    "footer": "You receive this message because you were in contact with {restaurant}. Sent via Guestit."
+    "footer": "You receive this message because you were in contact with {restaurant}. Sent via Guestit.",
+    "change": "Change reservation",
+    "cancel": "Cancel",
+    "confirmationHeading": "Your reservation is confirmed"
   },
   "sms": {
     "confirmation": "{restaurant}: your reservation for {party} guests on {date} at {time} is booked. Change or cancel: {link}",

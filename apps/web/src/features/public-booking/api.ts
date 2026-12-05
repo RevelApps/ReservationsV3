@@ -3,6 +3,7 @@ import {
   DayAvailability,
   type ExperienceEventRequest,
   ExperienceOffers,
+  type ManageChangeRequest,
   ManageView,
   MonthAvailability,
   PublicHold,
@@ -69,4 +70,17 @@ export const publicApi = {
   manageView: (token: string) => apiRequest('GET', manage(token), { schema: ManageView, anonymous: true }),
   manageCancel: (token: string, idempotencyKey: string) =>
     apiRequest('POST', manage(token, '/cancel'), { body: {}, schema: ManageView, anonymous: true, idempotencyKey }),
+  // FEAT-022 (DR-147, DR-159): the guest's own change; the reservation's type applies on the server.
+  manageMonth: (token: string, month: string, pax: number) =>
+    apiRequest('GET', manage(token, `/availability/month?month=${month}&pax=${pax}`), {
+      schema: MonthAvailability,
+      anonymous: true,
+    }),
+  manageDay: (token: string, date: string, pax: number) =>
+    apiRequest('GET', manage(token, `/availability?date=${date}&pax=${pax}`), {
+      schema: DayAvailability,
+      anonymous: true,
+    }),
+  manageChange: (token: string, body: ManageChangeRequest, idempotencyKey: string) =>
+    apiRequest('POST', manage(token, '/change'), { body, schema: ManageView, anonymous: true, idempotencyKey }),
 };
