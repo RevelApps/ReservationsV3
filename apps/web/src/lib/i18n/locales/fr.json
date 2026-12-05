@@ -958,9 +958,7 @@
     },
     "widget": {
       "title": "Widget de réservation",
-      "meta": "Le style du siège s'applique jusqu'à ce que vous choisissiez le vôtre.",
       "look": "Apparence",
-      "lookSub": "Couleur, titres et coins.",
       "style": "Style",
       "accent": "Couleur d'accent",
       "headings": "Titres",
@@ -976,7 +974,6 @@
         "sans": "Sans serif"
       },
       "fields": "Champs",
-      "fieldsSub": "Ce que le client remplit.",
       "widgetAskPhone": {
         "title": "Demander un numéro de téléphone",
         "hint": "Obligatoire pour les réservations en ligne."
@@ -997,10 +994,6 @@
         "title": "Afficher les offres",
         "hint": "Les clients choisissent une offre lors de la réservation."
       },
-      "preview": "Aperçu",
-      "previewTitle": "Réserver une table",
-      "previewBook": "Réserver",
-      "foot": "La page de réservation utilise ces paramètres immédiatement.",
       "widgetAskReservationType": {
         "title": "Demander le type de réservation",
         "hint": "Le client choisit l'objet de sa venue avant de choisir une heure. Désactivé : le widget reste comme avant.",
@@ -2222,6 +2215,105 @@
           "hint": "Inviter des collègues et changer les fonctions et les droits."
         }
       }
+    },
+    "widgetEditor": {
+      "preview": "Aperçu",
+      "meta": "Les modifications sont enregistrées comme brouillon. Les clients ne les voient qu’après Publier.",
+      "device": {
+        "label": "Appareil",
+        "mobile": "Téléphone",
+        "tablet": "Tablette",
+        "desktop": "Ordinateur"
+      },
+      "phone": "L’éditeur du widget demande un écran plus grand. Ouvrez-le sur une tablette ou un ordinateur.",
+      "reload": "Recharger",
+      "retry": "Réessayer",
+      "restore": "Restaurer",
+      "restoreConfirm": "Abandonner le brouillon et revenir à la version publiée ?",
+      "restoreYes": "Oui, restaurer",
+      "publish": "Publier",
+      "publishing": "Publication…",
+      "tabs": {
+        "layout": "Mise en page",
+        "branding": "Identité",
+        "texts": "Textes",
+        "questions": "Questions"
+      },
+      "state": {
+        "stale": "Quelqu’un d’autre a modifié le design. Rechargez ; votre dernière modification n’a pas été enregistrée.",
+        "failed": "Non enregistré. Vérifiez la connexion.",
+        "restoring": "Restauration…",
+        "saving": "Enregistrement…",
+        "draft": "Brouillon enregistré · pas encore publié",
+        "published": "Publié le {when} par {name}",
+        "standard": "Design standard · jamais publié"
+      },
+      "layout": {
+        "title": "Mise en page",
+        "compact": "Compact",
+        "cards": "Cartes photo",
+        "banner": "Bannière d’ambiance"
+      },
+      "packages": {
+        "title": "Formules",
+        "sub": "Les types de réservation actifs, tels que le client les choisit. Description et prix sont facultatifs.",
+        "columns": "Colonnes",
+        "columnCount": "{count, plural, one {# colonne} other {# colonnes}}",
+        "none": "Aucun type de réservation actif. Créez-les sous Types de réservation ; les clients les voient quand la question est activée.",
+        "description": "Description courte ({language})",
+        "price": "Prix (facultatif)",
+        "priceInvalid": "Saisissez un montant, par exemple 39,50."
+      },
+      "logo": {
+        "title": "Logo",
+        "height": "Hauteur",
+        "background": "Fond du logo",
+        "sameAsButton": "Comme le bouton",
+        "bar": "Barre d’en-tête",
+        "centred": "Centré"
+      },
+      "colours": {
+        "title": "Couleurs",
+        "button": "Bouton",
+        "accent": "Accent",
+        "page": "Fond de page",
+        "card": "Carte",
+        "text": "Texte",
+        "heading": "Titres",
+        "standard": "Standard",
+        "reset": "Standard",
+        "required": "Saisissez une couleur, par exemple #1E3A5F.",
+        "invalid": "Couleur non valide. Utilisez # et six caractères, par exemple #1E3A5F."
+      },
+      "buttonText": {
+        "title": "Texte du bouton",
+        "white": "Blanc",
+        "black": "Noir",
+        "auto": "Automatique",
+        "ratio": "Contraste {ratio}:1",
+        "low": "Contraste {ratio}:1 — trop faible pour bien lire ; choisissez Automatique."
+      },
+      "shape": {
+        "title": "Forme et police",
+        "corners": "Arrondi des coins",
+        "font": "Police"
+      },
+      "fonts": {
+        "sans": "Sans empattement",
+        "classic_serif": "Empattement classique",
+        "modern_serif": "Empattement moderne",
+        "geometric": "Géométrique"
+      },
+      "texts": {
+        "heading": "Textes personnalisés",
+        "sub": "Par langue ; vide garde le texte standard.",
+        "language": "Langue",
+        "title": "Titre",
+        "packageQuestion": "Question sur la formule",
+        "timesHeading": "Titre des horaires",
+        "button": "Libellé du bouton"
+      },
+      "questionsSub": "Ce que le client remplit. Ces réglages s’appliquent dès l’enregistrement, sans publier."
     }
   },
   "notify": {
@@ -2500,6 +2592,9 @@
     "googlePaused": {
       "title": "La réservation via Google n’est pas possible pour le moment",
       "body": "{name} n’accepte pas de réservations via Google pour le moment."
+    },
+    "preview": {
+      "note": "Aperçu — rien n’est réservé ni envoyé."
     }
   },
   "admin": {

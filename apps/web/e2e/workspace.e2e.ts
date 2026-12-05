@@ -278,7 +278,17 @@ test('no settings list hides content it cannot scroll to, on wide screens (item 
         main.scrollTop = main.scrollHeight;
         const scroller = main.scrollHeight > main.clientHeight ? main : document.scrollingElement!;
         scroller.scrollTop = scroller.scrollHeight;
-        const last = [...main.querySelectorAll<HTMLElement>('*')].filter((el) => el.getClientRects().length).pop();
+        // Content inside a box that scrolls on its own (FEAT-021: the widget editor and its preview) is reached there.
+        const inOwnScroller = (el: HTMLElement) => {
+          for (let up = el.parentElement; up && up !== main; up = up.parentElement) {
+            const y = getComputedStyle(up).overflowY;
+            if ((y === 'auto' || y === 'scroll') && up.scrollHeight > up.clientHeight) return true;
+          }
+          return false;
+        };
+        const last = [...main.querySelectorAll<HTMLElement>('*')]
+          .filter((el) => el.getClientRects().length && !inOwnScroller(el))
+          .pop();
         return !last || last.getBoundingClientRect().bottom <= window.innerHeight + 2;
       });
       expect(reaches, `settings/${key} at ${width}px: the end is reachable`).toBe(true);

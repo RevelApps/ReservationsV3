@@ -22,6 +22,7 @@ export * from './hq/hq.ts';
 export * from './public/public-booking.ts';
 export * from './reservations/reservation.ts';
 export * from './messages/messages.ts';
+export * from './widget/widget-design.ts';
 export * from './reservations/reservation-types.ts';
 export * from './reservations/invoice-details.ts';
 export * from './experiences/experiences.ts';

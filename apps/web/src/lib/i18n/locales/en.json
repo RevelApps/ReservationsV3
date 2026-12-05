@@ -958,9 +958,7 @@
     },
     "widget": {
       "title": "Booking widget",
-      "meta": "The head office style applies until you choose your own.",
       "look": "Appearance",
-      "lookSub": "Colour, headings and corners.",
       "style": "Style",
       "accent": "Accent colour",
       "headings": "Headings",
@@ -976,7 +974,6 @@
         "sans": "Sans serif"
       },
       "fields": "Fields",
-      "fieldsSub": "What the guest fills in.",
       "widgetAskPhone": {
         "title": "Ask for a phone number",
         "hint": "Required for online bookings."
@@ -997,10 +994,6 @@
         "title": "Show offers",
         "hint": "Guests choose an offer when booking."
       },
-      "preview": "Preview",
-      "previewTitle": "Book a table",
-      "previewBook": "Book",
-      "foot": "The booking page uses these settings straight away.",
       "widgetAskReservationType": {
         "title": "Ask for the reservation type",
         "hint": "Guests choose what they come for before picking a time. Off: the widget is as before.",
@@ -2222,6 +2215,105 @@
           "hint": "Invite colleagues and change roles and permissions."
         }
       }
+    },
+    "widgetEditor": {
+      "preview": "Preview",
+      "meta": "Changes are saved as a draft. Guests see them only after Publish.",
+      "device": {
+        "label": "Device",
+        "mobile": "Phone",
+        "tablet": "Tablet",
+        "desktop": "Desktop"
+      },
+      "phone": "The widget editor needs a larger screen. Open it on a tablet or computer.",
+      "reload": "Reload",
+      "retry": "Try again",
+      "restore": "Restore",
+      "restoreConfirm": "Discard the draft and return to the published version?",
+      "restoreYes": "Yes, restore",
+      "publish": "Publish",
+      "publishing": "Publishing…",
+      "tabs": {
+        "layout": "Layout",
+        "branding": "Branding",
+        "texts": "Texts",
+        "questions": "Questions"
+      },
+      "state": {
+        "stale": "Someone else changed the design. Reload; your last change was not saved.",
+        "failed": "Not saved. Check the connection.",
+        "restoring": "Restoring…",
+        "saving": "Saving…",
+        "draft": "Draft saved · not published yet",
+        "published": "Published {when} by {name}",
+        "standard": "Standard design · never published"
+      },
+      "layout": {
+        "title": "Layout",
+        "compact": "Compact",
+        "cards": "Photo cards",
+        "banner": "Atmosphere banner"
+      },
+      "packages": {
+        "title": "Packages",
+        "sub": "The active reservation types, as the guest chooses them. Description and price are optional.",
+        "columns": "Columns",
+        "columnCount": "{count, plural, one {# column} other {# columns}}",
+        "none": "No active reservation types. Create them under Reservation types; guests see them when asking for a type is on.",
+        "description": "Short description ({language})",
+        "price": "Price (optional)",
+        "priceInvalid": "Enter an amount, for example 39.50."
+      },
+      "logo": {
+        "title": "Logo",
+        "height": "Height",
+        "background": "Logo background",
+        "sameAsButton": "Same as the button",
+        "bar": "Header bar",
+        "centred": "Centred"
+      },
+      "colours": {
+        "title": "Colours",
+        "button": "Button",
+        "accent": "Accent",
+        "page": "Page background",
+        "card": "Card",
+        "text": "Text",
+        "heading": "Headings",
+        "standard": "Standard",
+        "reset": "Standard",
+        "required": "Enter a colour, for example #1E3A5F.",
+        "invalid": "Not a valid colour. Use # and six characters, for example #1E3A5F."
+      },
+      "buttonText": {
+        "title": "Button text",
+        "white": "White",
+        "black": "Black",
+        "auto": "Automatic",
+        "ratio": "Contrast {ratio}:1",
+        "low": "Contrast {ratio}:1 — too low to read well; choose Automatic."
+      },
+      "shape": {
+        "title": "Shape and font",
+        "corners": "Corner radius",
+        "font": "Font"
+      },
+      "fonts": {
+        "sans": "Sans serif",
+        "classic_serif": "Classic serif",
+        "modern_serif": "Modern serif",
+        "geometric": "Geometric"
+      },
+      "texts": {
+        "heading": "Own texts",
+        "sub": "Per language; empty keeps the standard text.",
+        "language": "Language",
+        "title": "Title",
+        "packageQuestion": "Package question",
+        "timesHeading": "Times heading",
+        "button": "Button label"
+      },
+      "questionsSub": "What the guest fills in. These settings apply right after Save, without Publish."
     }
   },
   "notify": {
@@ -2500,6 +2592,9 @@
     "googlePaused": {
       "title": "Booking through Google is not possible right now",
       "body": "{name} is not taking bookings through Google at the moment."
+    },
+    "preview": {
+      "note": "Preview — nothing is booked or sent."
     }
   },
   "admin": {

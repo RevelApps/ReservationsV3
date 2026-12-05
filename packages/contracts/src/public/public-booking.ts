@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WidgetDesign } from '../widget/widget-design.ts';
 import { ReservationTypeTranslations } from '../reservations/reservation-types.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
@@ -92,6 +93,12 @@ export const PublicLocation = z.object({
     fullerTimesHint: z.boolean(),
     showOffers: z.boolean(),
   }),
+  /**
+   * FEAT-021: the published widget design (or the default derived from the
+   * look settings above until the first Publish); package entries only for
+   * the reservation types offered here.
+   */
+  design: WidgetDesign,
   /** Block B22a (SET-007): shown to the guest, never charged in V1 (decision B19); null = no deposit. */
   deposit: z.object({ fromParty: z.int(), perGuest: z.string(), currency: z.string() }).nullable(),
   /** Block B22a (SET-004): the offers a guest can book online from today on (empty when the widget hides them). */

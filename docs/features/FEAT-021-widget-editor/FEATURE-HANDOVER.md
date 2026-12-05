@@ -8,7 +8,7 @@
 |---|---|
 | Specification status | **Approved** by the product owner, 2026-12-03 (handover-003) |
 | Handover status | **Handed over** in handover-003 |
-| Implementation status | not started |
+| Implementation status | **Part (a) implemented, pending review** (2026-12-05) on `feature/FEAT-021-widget-editor` (DR-157): editor, draft, Publish, Restore, real preview, design fields without images, package description and price, required-field marking. Part (b) — images and embed code with allowed domains — not started |
 | Previous handover | handover-002 |
 | Gap analysis | `../../handover/handover-003/PLAN.md` |
 
@@ -23,3 +23,26 @@
 | 5 | Package description, photo, price | NEW | columns on `reservation_type` |
 | 6 | Embed code and allowed domains | NEW | per-location allowed-domain list replaces DR-108 (a) for listed domains |
 | 7 | Required-field marking | MODIFIED | live revalidation in `DetailsForm.tsx` |
+
+## 2. Implementation, part (a) (2026-12-05)
+
+| # | Item | Where | Status |
+|---|---|---|---|
+| 1 | Look settings become part of the design | `WidgetPanel.tsx` (now the editor), `defaultWidgetDesign` | implemented; DR-157 (c), (d) |
+| 2 | Draft, publish, restore | migration `20261231100000_widget_design.sql`, `modules/widget-design/`, `useWidgetDesign.ts` | implemented; DR-157 (h) |
+| 3 | Real preview | `WidgetPreview.tsx`, `BookingFlow` `preview`, `PublicShell` `preview`; public styles answer their own width (container queries) | implemented; DR-157 (i) |
+| 4 | Images | — | part (b) |
+| 5 | Package description, price (photo in part (b)) | `design.packages.items` | implemented in the design, not as type columns; DR-157 (b) |
+| 6 | Embed code and allowed domains | — | part (b) |
+| 7 | Required-field marking | `DetailsForm.tsx` (live revalidation); editor colour and price fields | implemented; DR-157 (k) |
+
+| AC | Evidence |
+|---|---|
+| AC-1 | `widget-editor.test.tsx` and `e2e/widget-editor.e2e.ts`: the preview changes on the click itself; the draft is saved a moment later and is still there after a reload |
+| AC-2 | `widget-design.integration.test.ts` and `e2e/widget-editor.e2e.ts`: the booking page keeps its design until Publish and shows the new one after it |
+| AC-3 | same files: Restore returns the draft to the published design |
+| AC-4 | part (b) |
+| AC-5 | `buttonTextColour` (white or black, whichever contrasts more: at least 4.58:1 for any colour); `public-booking.test.tsx`, `widget-editor.test.tsx` |
+| AC-6 | `e2e/widget-editor.e2e.ts` at 1280 and 800 px: the editor body scrolls, the page and the preview do not move; no editor on a phone (screenshots with `E2E_SCREENSHOTS=1` in `test-results/feat-021/`) |
+| AC-7 | part (b) |
+| AC-8 | `widget-design.integration.test.ts` and `e2e/widget-editor.e2e.ts`: `widget.published` and `widget.restored` with the design before and after |

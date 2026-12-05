@@ -1,4 +1,6 @@
 import {
+  type SaveWidgetDraftRequest,
+  WidgetDesignState,
   ActivityPage,
   ActivityPeople,
   type ActivityQuery,
@@ -440,6 +442,14 @@ export const api = {
   locationSettings: (scope: Scope) => apiRequest('GET', at(scope, '/settings'), { schema: LocationSettings }),
   updateLocationSettings: (scope: Scope, body: UpdateLocationSettingsRequest) =>
     apiRequest('PUT', at(scope, '/settings'), { body, schema: LocationSettings }),
+  // FEAT-021: the widget editor's draft, Publish and Restore.
+  widgetDesign: (scope: Scope) => apiRequest('GET', at(scope, '/widget-design'), { schema: WidgetDesignState }),
+  saveWidgetDraft: (scope: Scope, body: SaveWidgetDraftRequest) =>
+    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignState }),
+  publishWidgetDesign: (scope: Scope, version: number) =>
+    apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignState }),
+  restoreWidgetDesign: (scope: Scope, version: number) =>
+    apiRequest('POST', at(scope, '/widget-design/restore'), { body: { version }, schema: WidgetDesignState }),
   offers: (scope: Scope) => apiRequest('GET', at(scope, '/offers'), { schema: OfferList }),
   createOffer: (scope: Scope, body: CreateOfferRequest) =>
     apiRequest('POST', at(scope, '/offers'), { body, schema: Offer }),

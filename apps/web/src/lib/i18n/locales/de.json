@@ -958,9 +958,7 @@
     },
     "widget": {
       "title": "Buchungs-Widget",
-      "meta": "Der Stil der Zentrale gilt, bis Sie einen eigenen Stil wählen.",
       "look": "Aussehen",
-      "lookSub": "Farbe, Überschriften und Ecken.",
       "style": "Stil",
       "accent": "Akzentfarbe",
       "headings": "Überschriften",
@@ -976,7 +974,6 @@
         "sans": "Serifenlos"
       },
       "fields": "Felder",
-      "fieldsSub": "Was der Gast ausfüllt.",
       "widgetAskPhone": {
         "title": "Telefonnummer abfragen",
         "hint": "Pflicht für Online-Buchungen."
@@ -997,10 +994,6 @@
         "title": "Angebote anzeigen",
         "hint": "Gäste wählen beim Buchen ein Angebot."
       },
-      "preview": "Vorschau",
-      "previewTitle": "Tisch reservieren",
-      "previewBook": "Reservieren",
-      "foot": "Die Buchungsseite verwendet diese Einstellungen sofort.",
       "widgetAskReservationType": {
         "title": "Nach dem Reservierungstyp fragen",
         "hint": "Der Gast wählt den Anlass, bevor er eine Uhrzeit wählt. Aus: Das Widget bleibt wie bisher.",
@@ -2222,6 +2215,105 @@
           "hint": "Kolleginnen und Kollegen einladen, Rollen und Rechte ändern."
         }
       }
+    },
+    "widgetEditor": {
+      "preview": "Vorschau",
+      "meta": "Änderungen werden als Entwurf gespeichert. Gäste sehen sie erst nach Veröffentlichen.",
+      "device": {
+        "label": "Gerät",
+        "mobile": "Telefon",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "phone": "Der Widget-Editor braucht einen größeren Bildschirm. Öffnen Sie ihn auf einem Tablet oder Computer.",
+      "reload": "Neu laden",
+      "retry": "Erneut versuchen",
+      "restore": "Wiederherstellen",
+      "restoreConfirm": "Entwurf verwerfen und zur veröffentlichten Version zurückkehren?",
+      "restoreYes": "Ja, wiederherstellen",
+      "publish": "Veröffentlichen",
+      "publishing": "Wird veröffentlicht…",
+      "tabs": {
+        "layout": "Layout",
+        "branding": "Branding",
+        "texts": "Texte",
+        "questions": "Fragen"
+      },
+      "state": {
+        "stale": "Jemand anderes hat das Design geändert. Neu laden; Ihre letzte Änderung wurde nicht gespeichert.",
+        "failed": "Nicht gespeichert. Prüfen Sie die Verbindung.",
+        "restoring": "Wird wiederhergestellt…",
+        "saving": "Wird gespeichert…",
+        "draft": "Entwurf gespeichert · noch nicht veröffentlicht",
+        "published": "Veröffentlicht {when} von {name}",
+        "standard": "Standarddesign · nie veröffentlicht"
+      },
+      "layout": {
+        "title": "Layout",
+        "compact": "Kompakt",
+        "cards": "Fotokarten",
+        "banner": "Stimmungsbanner"
+      },
+      "packages": {
+        "title": "Arrangements",
+        "sub": "Die aktiven Reservierungstypen, wie der Gast sie wählt. Beschreibung und Preis sind optional.",
+        "columns": "Spalten",
+        "columnCount": "{count, plural, one {# Spalte} other {# Spalten}}",
+        "none": "Keine aktiven Reservierungstypen. Legen Sie sie unter Reservierungstypen an; Gäste sehen sie, wenn die Abfrage aktiv ist.",
+        "description": "Kurzbeschreibung ({language})",
+        "price": "Preis (optional)",
+        "priceInvalid": "Geben Sie einen Betrag ein, zum Beispiel 39,50."
+      },
+      "logo": {
+        "title": "Logo",
+        "height": "Höhe",
+        "background": "Logo-Hintergrund",
+        "sameAsButton": "Wie die Schaltfläche",
+        "bar": "Kopfleiste",
+        "centred": "Zentriert"
+      },
+      "colours": {
+        "title": "Farben",
+        "button": "Schaltfläche",
+        "accent": "Akzent",
+        "page": "Seitenhintergrund",
+        "card": "Karte",
+        "text": "Text",
+        "heading": "Überschriften",
+        "standard": "Standard",
+        "reset": "Standard",
+        "required": "Geben Sie eine Farbe ein, zum Beispiel #1E3A5F.",
+        "invalid": "Keine gültige Farbe. Verwenden Sie # und sechs Zeichen, zum Beispiel #1E3A5F."
+      },
+      "buttonText": {
+        "title": "Schaltflächentext",
+        "white": "Weiß",
+        "black": "Schwarz",
+        "auto": "Automatisch",
+        "ratio": "Kontrast {ratio}:1",
+        "low": "Kontrast {ratio}:1 — zu niedrig zum Lesen; wählen Sie Automatisch."
+      },
+      "shape": {
+        "title": "Form und Schrift",
+        "corners": "Eckenradius",
+        "font": "Schrift"
+      },
+      "fonts": {
+        "sans": "Serifenlos",
+        "classic_serif": "Klassische Serife",
+        "modern_serif": "Moderne Serife",
+        "geometric": "Geometrisch"
+      },
+      "texts": {
+        "heading": "Eigene Texte",
+        "sub": "Pro Sprache; leer behält den Standardtext.",
+        "language": "Sprache",
+        "title": "Titel",
+        "packageQuestion": "Frage nach dem Arrangement",
+        "timesHeading": "Überschrift der Zeiten",
+        "button": "Schaltflächentext"
+      },
+      "questionsSub": "Was der Gast ausfüllt. Diese Einstellungen gelten direkt nach Speichern, ohne Veröffentlichen."
     }
   },
   "notify": {
@@ -2500,6 +2592,9 @@
     "googlePaused": {
       "title": "Reservieren über Google ist derzeit nicht möglich",
       "body": "{name} nimmt derzeit keine Reservierungen über Google an."
+    },
+    "preview": {
+      "note": "Vorschau — es wird nichts gebucht oder gesendet."
     }
   },
   "admin": {

@@ -114,6 +114,8 @@ test('the admin adds types and switches the widget question on', async ({ page }
   await shot(page, '01-settings-types.desktop.nl');
 
   await page.goto(`/l/${AMERSFOORT}/settings/widget`);
+  // FEAT-021: the questions are a tab of the widget editor.
+  await page.getByRole('tab', { name: 'Vragen' }).click();
   await page.getByRole('switch', { name: 'Vraag naar het reserveringstype' }).click();
   await page.getByRole('button', { name: 'Opslaan' }).first().click();
   await expect(page.getByText('Instelling opgeslagen')).toBeVisible();

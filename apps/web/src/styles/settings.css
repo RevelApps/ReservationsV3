@@ -304,38 +304,328 @@ button.phic {
   box-shadow: 0 0 0 2px var(--ink);
 }
 
-/* widget preview */
-.wprev {
-  --wacc: var(--signal);
+/* FEAT-021: the widget editor — the editor left, the real booking page as a
+   preview right; from 761 px each scrolls on its own and the preview stays in
+   view (AC-6). On a phone the editor is not offered (FEAT-017). */
+.wde-wrap {
+  container: wde / inline-size;
+}
+.wde {
+  display: grid;
+  grid-template-areas: 'edit preview';
+  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+  height: calc(100dvh - var(--wde-top, 196px));
+  min-height: 520px;
+}
+.wde .card + .card,
+.wde .edcard + .edcard {
+  margin-top: 0;
+}
+.wde-edit {
+  grid-area: edit;
+  max-width: none;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.wde-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--hairline);
+  padding: 10px 16px;
   background: var(--surface-1);
+  border-bottom: 1px solid var(--hairline);
 }
-.wprev-h {
-  flex-basis: 100%;
-  font-size: 17px;
-}
-.wprev[data-headings='serif'] .wprev-h {
-  font-family: Georgia, 'Times New Roman', serif;
-}
-.wprev-chip {
-  padding: 6px 10px;
-  border: 1px solid color-mix(in srgb, var(--wacc) 40%, transparent);
-  color: var(--wacc);
+.wde-status {
+  flex: 1 1 160px;
   font-size: var(--fs-cap);
+  color: var(--ink-2);
+}
+.wde-status.bad {
+  color: var(--critical);
   font-weight: 600;
 }
-.wprev-btn {
+.wde-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
-  padding: 8px 14px;
-  background: var(--wacc);
-  color: #fff;
+}
+.wde-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   font-size: var(--fs-cap);
-  font-weight: 700;
+}
+.wde-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+.wde-tabs button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wde-tabs button.on {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.wde-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.wde-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.wde-fonts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+.wde-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--surface-1);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-cap);
+  cursor: pointer;
+}
+.wde-thumb[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-weight: 600;
+}
+.wde-pic {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  height: 54px;
+  padding: 5px;
+  border-radius: 5px;
+  background: var(--surface-0);
+}
+.wde-pic i {
+  display: block;
+  border-radius: 2px;
+  background: var(--hairline);
+}
+.wde-pic-compact {
+  grid-template-rows: 8px 1fr 10px;
+}
+.wde-pic-cards {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+.wde-pic-cards i:first-child {
+  grid-column: 1 / -1;
+}
+.wde-pic-banner {
+  grid-template-rows: 22px 1fr 8px;
+}
+.wde-pic-banner i:first-child {
+  background: var(--ink-3);
+}
+.wde-aa {
+  font-size: 24px;
+  line-height: 1.1;
+}
+.wde-aa[data-font='classic_serif'] {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.wde-aa[data-font='modern_serif'] {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', serif;
+}
+.wde-aa[data-font='geometric'] {
+  font-family: 'Avenir Next', Avenir, 'Century Gothic', Futura, var(--font-ui);
+}
+.wde-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.wde-range output {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-cap);
+}
+.wde-colour {
+  flex-wrap: wrap;
+}
+.wde-colour .lbl {
+  flex: 1 1 120px;
+}
+.wde-colourin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wde-colourin input[type='color'] {
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: none;
+}
+.wde-colourin input:not([type='color']) {
+  width: 104px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+}
+.wde-colour .field-error {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+}
+.field-invalid .wde-colourin input:not([type='color']) {
+  border-color: var(--critical);
+  box-shadow: 0 0 0 1px var(--critical);
+}
+.wde-warn {
+  color: var(--critical);
+  font-weight: 600;
+}
+.wde-pkglist {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wde-pkglist li {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+.wde-money {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wde-money input {
+  width: 110px;
+}
+
+.wde-preview {
+  grid-area: preview;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-0);
+  overflow: hidden;
+}
+.wde-previewbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-1);
+}
+.wde-previewbar h2 {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+.wde-previewbar .seg svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wde-meta {
+  margin: 0;
+  padding: 10px 16px 0;
+  font-size: var(--fs-cap);
+  color: var(--ink-2);
+}
+.wde-stage {
+  flex: 1;
+  min-height: 0;
+  padding: 12px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+.wde-devicebox {
+  flex: none;
+  position: relative;
+}
+.wde-device {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--hairline),
+    0 8px 24px rgb(0 0 0 / 0.08);
+  background: var(--surface-0);
+}
+.wde-phone-note {
+  display: none;
+}
+/* Two navigation columns leave little room on a small tablet: the preview goes
+   on top, the editor below; each still scrolls on its own. */
+@container wde (max-width: 700px) {
+  .wde {
+    grid-template-areas: 'preview' 'edit';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 5fr) minmax(0, 6fr);
+    height: calc(100dvh - var(--wde-top, 196px));
+  }
+}
+@media (max-width: 760px) {
+  .wde {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+  .wde > :not(.wde-phone-note) {
+    display: none;
+  }
+  .wde-phone-note {
+    display: block;
+    padding: 16px;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: var(--surface-1);
+  }
 }
 
 /* reservation editor: the phase picker */

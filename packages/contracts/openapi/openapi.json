@@ -13567,6 +13567,276 @@
             ],
             "additionalProperties": false
           },
+          "design": {
+            "type": "object",
+            "properties": {
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "compact",
+                  "cards",
+                  "banner"
+                ]
+              },
+              "logo": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "integer",
+                    "minimum": 24,
+                    "maximum": 96
+                  },
+                  "background": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "boolean"
+                  },
+                  "centred": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "height",
+                  "background",
+                  "bar",
+                  "centred"
+                ],
+                "additionalProperties": false
+              },
+              "packages": {
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      }
+                    ]
+                  },
+                  "photo": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "top",
+                      "none"
+                    ]
+                  },
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "nl",
+                              "en",
+                              "de",
+                              "fr"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "priceCents": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "priceCents"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "columns",
+                  "photo",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              "palette": {
+                "type": "object",
+                "properties": {
+                  "button": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "accent": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "page": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "card": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "heading": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "button",
+                  "accent",
+                  "page",
+                  "card",
+                  "text",
+                  "heading"
+                ],
+                "additionalProperties": false
+              },
+              "buttonText": {
+                "type": "string",
+                "enum": [
+                  "white",
+                  "black",
+                  "auto"
+                ]
+              },
+              "corners": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "sans",
+                  "classic_serif",
+                  "modern_serif",
+                  "geometric"
+                ]
+              },
+              "texts": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "packageQuestion": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "timesHeading": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "button": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "floatingButton": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "placement": {
+                "type": "string",
+                "enum": [
+                  "floating",
+                  "own_button",
+                  "embedded"
+                ]
+              }
+            },
+            "required": [
+              "layout",
+              "logo",
+              "packages",
+              "palette",
+              "buttonText",
+              "corners",
+              "font",
+              "texts",
+              "placement"
+            ],
+            "additionalProperties": false
+          },
           "deposit": {
             "anyOf": [
               {
@@ -13851,6 +14121,7 @@
           "languages",
           "defaultLanguage",
           "widget",
+          "design",
           "deposit",
           "offers",
           "siblings",
@@ -28771,6 +29042,1172 @@
         },
         "required": [
           "body"
+        ],
+        "additionalProperties": false
+      },
+      "WidgetDesign": {
+        "type": "object",
+        "properties": {
+          "layout": {
+            "type": "string",
+            "enum": [
+              "compact",
+              "cards",
+              "banner"
+            ]
+          },
+          "logo": {
+            "type": "object",
+            "properties": {
+              "height": {
+                "type": "integer",
+                "minimum": 24,
+                "maximum": 96
+              },
+              "background": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "bar": {
+                "type": "boolean"
+              },
+              "centred": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "height",
+              "background",
+              "bar",
+              "centred"
+            ],
+            "additionalProperties": false
+          },
+          "packages": {
+            "type": "object",
+            "properties": {
+              "columns": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "const": 1
+                  },
+                  {
+                    "type": "number",
+                    "const": 2
+                  }
+                ]
+              },
+              "photo": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "top",
+                  "none"
+                ]
+              },
+              "items": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "description": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "nl",
+                          "en",
+                          "de",
+                          "fr"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "priceCents": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 10000000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "description",
+                    "priceCents"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "columns",
+              "photo",
+              "items"
+            ],
+            "additionalProperties": false
+          },
+          "palette": {
+            "type": "object",
+            "properties": {
+              "button": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "accent": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "page": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "card": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "text": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "heading": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "button",
+              "accent",
+              "page",
+              "card",
+              "text",
+              "heading"
+            ],
+            "additionalProperties": false
+          },
+          "buttonText": {
+            "type": "string",
+            "enum": [
+              "white",
+              "black",
+              "auto"
+            ]
+          },
+          "corners": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 24
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "sans",
+              "classic_serif",
+              "modern_serif",
+              "geometric"
+            ]
+          },
+          "texts": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "enum": [
+                "nl",
+                "en",
+                "de",
+                "fr"
+              ]
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "packageQuestion": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "timesHeading": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "button": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "floatingButton": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "floating",
+              "own_button",
+              "embedded"
+            ]
+          }
+        },
+        "required": [
+          "layout",
+          "logo",
+          "packages",
+          "palette",
+          "buttonText",
+          "corners",
+          "font",
+          "texts",
+          "placement"
+        ],
+        "additionalProperties": false
+      },
+      "WidgetDesignState": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "type": "object",
+            "properties": {
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "compact",
+                  "cards",
+                  "banner"
+                ]
+              },
+              "logo": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "integer",
+                    "minimum": 24,
+                    "maximum": 96
+                  },
+                  "background": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "boolean"
+                  },
+                  "centred": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "height",
+                  "background",
+                  "bar",
+                  "centred"
+                ],
+                "additionalProperties": false
+              },
+              "packages": {
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      }
+                    ]
+                  },
+                  "photo": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "top",
+                      "none"
+                    ]
+                  },
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "nl",
+                              "en",
+                              "de",
+                              "fr"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "priceCents": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "priceCents"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "columns",
+                  "photo",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              "palette": {
+                "type": "object",
+                "properties": {
+                  "button": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "accent": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "page": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "card": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "heading": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "button",
+                  "accent",
+                  "page",
+                  "card",
+                  "text",
+                  "heading"
+                ],
+                "additionalProperties": false
+              },
+              "buttonText": {
+                "type": "string",
+                "enum": [
+                  "white",
+                  "black",
+                  "auto"
+                ]
+              },
+              "corners": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "sans",
+                  "classic_serif",
+                  "modern_serif",
+                  "geometric"
+                ]
+              },
+              "texts": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "packageQuestion": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "timesHeading": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "button": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "floatingButton": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "placement": {
+                "type": "string",
+                "enum": [
+                  "floating",
+                  "own_button",
+                  "embedded"
+                ]
+              }
+            },
+            "required": [
+              "layout",
+              "logo",
+              "packages",
+              "palette",
+              "buttonText",
+              "corners",
+              "font",
+              "texts",
+              "placement"
+            ],
+            "additionalProperties": false
+          },
+          "published": {
+            "type": "object",
+            "properties": {
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "compact",
+                  "cards",
+                  "banner"
+                ]
+              },
+              "logo": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "integer",
+                    "minimum": 24,
+                    "maximum": 96
+                  },
+                  "background": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "boolean"
+                  },
+                  "centred": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "height",
+                  "background",
+                  "bar",
+                  "centred"
+                ],
+                "additionalProperties": false
+              },
+              "packages": {
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      }
+                    ]
+                  },
+                  "photo": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "top",
+                      "none"
+                    ]
+                  },
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "nl",
+                              "en",
+                              "de",
+                              "fr"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "priceCents": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "priceCents"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "columns",
+                  "photo",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              "palette": {
+                "type": "object",
+                "properties": {
+                  "button": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "accent": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "page": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "card": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "heading": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "button",
+                  "accent",
+                  "page",
+                  "card",
+                  "text",
+                  "heading"
+                ],
+                "additionalProperties": false
+              },
+              "buttonText": {
+                "type": "string",
+                "enum": [
+                  "white",
+                  "black",
+                  "auto"
+                ]
+              },
+              "corners": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "sans",
+                  "classic_serif",
+                  "modern_serif",
+                  "geometric"
+                ]
+              },
+              "texts": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "packageQuestion": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "timesHeading": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "button": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "floatingButton": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "placement": {
+                "type": "string",
+                "enum": [
+                  "floating",
+                  "own_button",
+                  "embedded"
+                ]
+              }
+            },
+            "required": [
+              "layout",
+              "logo",
+              "packages",
+              "palette",
+              "buttonText",
+              "corners",
+              "font",
+              "texts",
+              "placement"
+            ],
+            "additionalProperties": false
+          },
+          "everPublished": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "draftSavedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publishedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "draft",
+          "published",
+          "everPublished",
+          "changed",
+          "version",
+          "draftSavedAt",
+          "publishedAt",
+          "publishedBy"
+        ],
+        "additionalProperties": false
+      },
+      "SaveWidgetDraftRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "design": {
+            "type": "object",
+            "properties": {
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "compact",
+                  "cards",
+                  "banner"
+                ]
+              },
+              "logo": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "integer",
+                    "minimum": 24,
+                    "maximum": 96
+                  },
+                  "background": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bar": {
+                    "type": "boolean"
+                  },
+                  "centred": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "height",
+                  "background",
+                  "bar",
+                  "centred"
+                ],
+                "additionalProperties": false
+              },
+              "packages": {
+                "type": "object",
+                "properties": {
+                  "columns": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      }
+                    ]
+                  },
+                  "photo": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "top",
+                      "none"
+                    ]
+                  },
+                  "items": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "description": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "nl",
+                              "en",
+                              "de",
+                              "fr"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "priceCents": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "description",
+                        "priceCents"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "columns",
+                  "photo",
+                  "items"
+                ],
+                "additionalProperties": false
+              },
+              "palette": {
+                "type": "object",
+                "properties": {
+                  "button": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "accent": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  "page": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "card": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "heading": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "button",
+                  "accent",
+                  "page",
+                  "card",
+                  "text",
+                  "heading"
+                ],
+                "additionalProperties": false
+              },
+              "buttonText": {
+                "type": "string",
+                "enum": [
+                  "white",
+                  "black",
+                  "auto"
+                ]
+              },
+              "corners": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 24
+              },
+              "font": {
+                "type": "string",
+                "enum": [
+                  "sans",
+                  "classic_serif",
+                  "modern_serif",
+                  "geometric"
+                ]
+              },
+              "texts": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "packageQuestion": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "timesHeading": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "button": {
+                      "type": "string",
+                      "maxLength": 80
+                    },
+                    "floatingButton": {
+                      "type": "string",
+                      "maxLength": 80
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "placement": {
+                "type": "string",
+                "enum": [
+                  "floating",
+                  "own_button",
+                  "embedded"
+                ]
+              }
+            },
+            "required": [
+              "layout",
+              "logo",
+              "packages",
+              "palette",
+              "buttonText",
+              "corners",
+              "font",
+              "texts",
+              "placement"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "version",
+          "design"
+        ],
+        "additionalProperties": false
+      },
+      "WidgetDesignActionRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "version"
         ],
         "additionalProperties": false
       },
@@ -59081,6 +60518,525 @@
           },
           "422": {
             "description": "VALIDATION_FAILED: body 1–1000 characters",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/widget-design": {
+      "get": {
+        "operationId": "getWidgetDesign",
+        "tags": [
+          "settings"
+        ],
+        "summary": "The widget design: the draft, what guests see now, and whether they differ (settings.modify).",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The draft and the published design",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetDesignState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "In scope, but without settings.modify (FORBIDDEN)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/widget-design/draft": {
+      "put": {
+        "operationId": "saveWidgetDraft",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Saves the draft; guests see nothing of it until Publish (settings.modify); audited widget.draft_saved.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWidgetDraftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The draft and the published design",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetDesignState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (without settings.modify) or CSRF_INVALID",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION: the draft was changed meanwhile",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/widget-design/publish": {
+      "post": {
+        "operationId": "publishWidgetDesign",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Makes the draft what guests see (settings.modify); audited widget.published with before and after.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetDesignActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The draft and the published design",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetDesignState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (without settings.modify) or CSRF_INVALID",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION: the draft was changed meanwhile",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/widget-design/restore": {
+      "post": {
+        "operationId": "restoreWidgetDesign",
+        "tags": [
+          "settings"
+        ],
+        "summary": "Puts the published design back into the draft (settings.modify); audited widget.restored.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WidgetDesignActionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The draft and the published design",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetDesignState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN (without settings.modify) or CSRF_INVALID",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION: the draft was changed meanwhile",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

@@ -84,6 +84,8 @@ export function DetailsForm({
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // FEAT-021 item 7: after the first attempt every field is checked again as the guest types.
+  const [attempted, setAttempted] = useState(false);
   const request = slot.route === 'request';
 
   // The offers of exactly this date, time and party: the one rule the server also checks (SET-004).
@@ -103,15 +105,23 @@ export function DetailsForm({
     location.timeZone,
   );
 
-  const set = (field: Field) => (event: { target: { value: string } }) =>
-    setValues((current) => ({ ...current, [field]: event.target.value }));
+  const change = (field: Field, value: string) => {
+    const next = { ...values, [field]: value };
+    setValues(next);
+    if (attempted) {
+      const found = validate(next);
+      setErrors(found);
+      if (!Object.keys(found).length) setFormError(null);
+    }
+  };
+  const set = (field: Field) => (event: { target: { value: string } }) => change(field, event.target.value);
 
-  const validate = (): Partial<Record<Field, string>> => {
+  const validate = (v = values): Partial<Record<Field, string>> => {
     const found: Partial<Record<Field, string>> = {};
-    if (!values.name.trim()) found.name = t('pub.details.required');
-    if (!values.email.trim()) found.email = t('pub.details.required');
-    else if (!EMAIL.test(values.email.trim())) found.email = t('pub.details.invalidEmail');
-    const phone = values.phone.trim();
+    if (!v.name.trim()) found.name = t('pub.details.required');
+    if (!v.email.trim()) found.email = t('pub.details.required');
+    else if (!EMAIL.test(v.email.trim())) found.email = t('pub.details.invalidEmail');
+    const phone = v.phone.trim();
     if (widget.askPhone && !phone) found.phone = t('pub.details.required');
     else if (phone && (phone.length < 6 || phone.length > 32)) found.phone = t('pub.details.invalidPhone');
     return found;
@@ -176,6 +186,7 @@ export function DetailsForm({
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    setAttempted(true);
     const found = validate();
     setErrors(found);
     if (Object.keys(found).length) {
@@ -245,7 +256,7 @@ export function DetailsForm({
           autoComplete="tel"
           required
           value={values.phone}
-          onChange={(phone) => setValues((v) => ({ ...v, phone }))}
+          onChange={(phone) => change('phone', phone)}
           errors={errors.phone ? [errors.phone] : []}
         />
       ) : null}

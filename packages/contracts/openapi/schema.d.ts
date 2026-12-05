@@ -2545,6 +2545,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/widget-design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The widget design: the draft, what guests see now, and whether they differ (settings.modify). */
+        get: operations["getWidgetDesign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves the draft; guests see nothing of it until Publish (settings.modify); audited widget.draft_saved. */
+        put: operations["saveWidgetDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes the draft what guests see (settings.modify); audited widget.published with before and after. */
+        post: operations["publishWidgetDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts the published design back into the draft (settings.modify); audited widget.restored. */
+        post: operations["restoreWidgetDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/attachments": {
         parameters: {
             query?: never;
@@ -5756,6 +5824,53 @@ export interface components {
                 fullerTimesHint: boolean;
                 showOffers: boolean;
             };
+            design: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+            };
             deposit: {
                 fromParty: number;
                 perGuest: string;
@@ -8444,6 +8559,208 @@ export interface components {
         };
         ReplyRequest: {
             body: string;
+        };
+        WidgetDesign: {
+            /** @enum {string} */
+            layout: "compact" | "cards" | "banner";
+            logo: {
+                height: number;
+                background: string | null;
+                bar: boolean;
+                centred: boolean;
+            };
+            packages: {
+                columns: 1 | 2;
+                /** @enum {string} */
+                photo: "left" | "top" | "none";
+                items: {
+                    [key: string]: {
+                        description: {
+                            [key: string]: string;
+                        };
+                        priceCents: number | null;
+                    };
+                };
+            };
+            palette: {
+                button: string;
+                accent: string;
+                page: string | null;
+                card: string | null;
+                text: string | null;
+                heading: string | null;
+            };
+            /** @enum {string} */
+            buttonText: "white" | "black" | "auto";
+            corners: number;
+            /** @enum {string} */
+            font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+            texts: {
+                [key: string]: {
+                    title?: string;
+                    packageQuestion?: string;
+                    timesHeading?: string;
+                    button?: string;
+                    floatingButton?: string;
+                };
+            };
+            /** @enum {string} */
+            placement: "floating" | "own_button" | "embedded";
+        };
+        WidgetDesignState: {
+            draft: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+            };
+            published: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+            };
+            everPublished: boolean;
+            changed: boolean;
+            version: number;
+            draftSavedAt: string | null;
+            publishedAt: string | null;
+            publishedBy: string | null;
+        };
+        SaveWidgetDraftRequest: {
+            version: number;
+            design: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+            };
+        };
+        WidgetDesignActionRequest: {
+            version: number;
         };
         Attachment: {
             /** Format: uuid */
@@ -24008,6 +24325,339 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED: body 1–1000 characters */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getWidgetDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveWidgetDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWidgetDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION: the draft was changed meanwhile */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    publishWidgetDesign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetDesignActionRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION: the draft was changed meanwhile */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    restoreWidgetDesign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetDesignActionRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION: the draft was changed meanwhile */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

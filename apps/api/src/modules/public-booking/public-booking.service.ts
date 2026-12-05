@@ -37,6 +37,7 @@ import { currentOnlineOffers } from '../settings/offer-records';
 import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
 import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
+import { publishedDesign } from '../widget-design/widget-design-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { CAPTCHA_PROVIDER } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
@@ -110,6 +111,13 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         languages: [...SUPPORTED_LOCALES],
         defaultLanguage: location.default_language as Locale,
         widget,
+        // FEAT-021: the published design (AC-2), packages only for the types offered here.
+        design: await publishedDesign(
+          trx,
+          scope.organisationId,
+          scope.locationId,
+          (types ?? []).map((t) => t.id),
+        ),
         deposit: settings.deposit ? { ...settings.deposit, perGuest: String(Number(settings.deposit.perGuest)) } : null,
         offers: offers.map((o) => ({
           id: o.id,

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { Locale } from '@guestit/contracts';
+import { defaultWidgetDesign, type Locale } from '@guestit/contracts';
 import { render } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -56,6 +56,8 @@ export function publicLocation(overrides: Record<string, unknown> = {}) {
       fullerTimesHint: false,
       showOffers: true,
     },
+    // FEAT-021: the design guests see before the first Publish, derived from the look above.
+    design: defaultWidgetDesign({ accent: '#7D7B57', headings: 'serif', corners: 12 }),
     deposit: null,
     offers: [],
     siblings: [{ name: 'De Gouden Lepel Amersfoort', publicSlug: 'de-gouden-lepel-amersfoort', town: 'Amersfoort' }],

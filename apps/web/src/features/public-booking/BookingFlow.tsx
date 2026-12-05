@@ -6,6 +6,7 @@ import type {
   PublicHold,
   PublicLocation,
   PublicReservation,
+  WidgetTextKey,
 } from '@guestit/contracts';
 import { translated } from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +14,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError, newIdempotencyKey } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
-import { addDays, formatBusinessDate, formatTime } from '../../lib/i18n';
+import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { Calendar, selectable } from './Calendar';
@@ -59,9 +60,28 @@ function weekdayOf(date: string): number {
  * the server refuses the offer at confirmation, the guest is returned to
  * their own time with their details kept, and told so.
  */
-export function BookingFlow({ slug, location, start }: { slug: string; location: PublicLocation; start: FlowStart }) {
+export function BookingFlow({
+  slug,
+  location,
+  start,
+  preview = false,
+}: {
+  slug: string;
+  location: PublicLocation;
+  start: FlowStart;
+  /**
+   * FEAT-021: the widget editor's preview — fully clickable on the real
+   * offer, but it never holds, books or counts anything; confirming shows the
+   * confirmation of a booking that was not made.
+   */
+  preview?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  // FEAT-021: the restaurant's own text in the guest's language, else the standard one.
+  const own = (key: WidgetTextKey, standard: string) => location.design.texts[locale]?.[key]?.trim() || standard;
+  const packages = location.design.packages;
+  const packageOf = (id: string) => packages.items[id];
   const queryClient = useQueryClient();
   const today = location.today;
   const horizonEnd = addDays(today, location.horizonDays);
@@ -125,9 +145,15 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   });
 
   // A new step moves the focus to its heading, for keyboard and screen-reader users.
+  // The editor's preview (FEAT-021) does not take the focus when it opens, only when the guest moves on.
+  const opened = useRef(!preview);
   useEffect(() => {
-    heading.current?.focus();
-  }, [step]);
+    if (!opened.current) {
+      opened.current = true;
+      return;
+    }
+    heading.current?.focus({ preventScroll: preview });
+  }, [step, preview]);
 
   const guests = t('pub.party.guests', { count: pax });
   const status = date ? statuses?.[date] : undefined;
@@ -148,6 +174,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
 
   /** P13 (DR-19): "shown" and "selected", once per widget session and offer; a lost signal is no error. */
   const signal = (kind: 'shown' | 'selected', chosen: AvailabilitySlot, offer: ExperienceOffer) => {
+    if (preview) return;
     const key = [kind, date, chosen.time, pax, offer.experienceId, offer.alternativeTime].join('|');
     if (counted.current.has(key)) return;
     counted.current.add(key);
@@ -228,6 +255,19 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       // A request books without a table, so it holds nothing (RES-014; DR-67 interpretation 2).
       setSlot(option);
       setHold(null);
+      go('details');
+      return;
+    }
+    if (preview) {
+      // FEAT-021: the preview holds nothing; with an offer it shows the alternative as the guest would get it.
+      setSlot(
+        offer
+          ? { ...option, time: offer.alternativeTime, occurrence: offer.occurrence, shortened: false, route: 'book' }
+          : option,
+      );
+      setHold(null);
+      if (offer) setExperience({ offer, own: option });
+      setOffers(null);
       go('details');
       return;
     }
@@ -346,7 +386,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       <>
         <StepBar step={1} />
         <h1 ref={heading} tabIndex={-1}>
-          {t('pub.party.title')}
+          {own('title', t('pub.party.title'))}
         </h1>
         <p className="pub-intro">{t('pub.party.intro')}</p>
         <PartyField
@@ -415,21 +455,48 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
             {typesOfDay.length ? (
               <fieldset className="pub-fieldset pub-types">
                 <legend>
-                  {t('pub.type.label')} <span className="pub-req">{t('pub.type.required')}</span>
+                  {own('packageQuestion', t('pub.type.label'))}{' '}
+                  <span className="pub-req">{t('pub.type.required')}</span>
                 </legend>
-                <div className="pub-opts">
-                  {typesOfDay.map((type) => (
-                    <button
-                      key={type.id}
-                      type="button"
-                      className={`pub-opt${chosenType === type.id ? ' on' : ''}`}
-                      aria-pressed={chosenType === type.id}
-                      onClick={() => setTypeId(type.id)}
-                    >
-                      {type.name}
-                    </button>
-                  ))}
-                </div>
+                {location.design.layout === 'compact' &&
+                typesOfDay.every((type) => !hasDetails(packageOf(type.id), locale)) ? (
+                  <div className="pub-opts">
+                    {typesOfDay.map((type) => (
+                      <button
+                        key={type.id}
+                        type="button"
+                        className={`pub-opt${chosenType === type.id ? ' on' : ''}`}
+                        aria-pressed={chosenType === type.id}
+                        onClick={() => setTypeId(type.id)}
+                      >
+                        {type.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  // FEAT-021: packages as cards, with the description and price the restaurant wrote.
+                  <div className="pub-pkgs" data-cols={packages.columns}>
+                    {typesOfDay.map((type) => {
+                      const item = packageOf(type.id);
+                      const description = item?.description[locale]?.trim();
+                      return (
+                        <button
+                          key={type.id}
+                          type="button"
+                          className="pub-pkg"
+                          aria-pressed={chosenType === type.id}
+                          onClick={() => setTypeId(type.id)}
+                        >
+                          <span className="pub-pkg-name">{type.name}</span>
+                          {description ? <span className="pub-pkg-desc">{description}</span> : null}
+                          {item?.priceCents != null ? (
+                            <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 {typeMissing && date && status === 'bookable' ? (
                   <p className="pub-hint">{t('pub.type.choose')}</p>
                 ) : null}
@@ -444,7 +511,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                 go('time');
               }}
             >
-              {t('pub.date.choose')}
+              {own('button', t('pub.date.choose'))}
             </button>
           </>
         )}
@@ -480,7 +547,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
           <LoadingState />
         ) : (
           <fieldset className="pub-fieldset" disabled={busy}>
-            <legend>{t('pub.time.label')}</legend>
+            <legend>{own('timesHeading', t('pub.time.label'))}</legend>
             {slots.length ? (
               <div className="pub-opts">
                 {slots.map((option) => (
@@ -556,6 +623,23 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
               go('time');
             }}
             submit={async (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => {
+              if (preview) {
+                // FEAT-021: nothing is sent; the confirmation shows what the guest would see.
+                setResult({
+                  id: '00000000-0000-4000-8000-000000000000',
+                  date: date!,
+                  time: slot!.time,
+                  startAt: slot!.startAt,
+                  durationMinutes: slot!.durationMinutes,
+                  partySize: pax,
+                  bookingStatus: slot!.route === 'request' ? 'request' : 'confirmed',
+                  language: locale,
+                  manageUrl: '',
+                  experience: null,
+                });
+                go('done');
+                return;
+              }
               const { reservation } = await publicApi.reserve(
                 slug,
                 {
@@ -732,4 +816,9 @@ function Done({
       </button>
     </div>
   );
+}
+
+/** A package the restaurant described or priced (FEAT-021). */
+function hasDetails(item: PublicLocation['design']['packages']['items'][string] | undefined, locale: Locale): boolean {
+  return Boolean(item && (item.priceCents != null || item.description[locale]?.trim()));
 }

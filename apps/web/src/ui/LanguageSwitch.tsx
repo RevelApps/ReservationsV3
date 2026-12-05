@@ -7,14 +7,16 @@ interface Props {
   onChange?: (locale: Locale) => void;
   /** Show the language codes (NL · EN · DE · FR) at every width: the guest pages and sign-in (FEAT-019). */
   codes?: boolean;
+  /** False in the widget editor's preview (FEAT-021): the choice stays in the preview and is not remembered. */
+  remember?: boolean;
 }
 
-function useChoose(onChange?: (locale: Locale) => void) {
+function useChoose(onChange?: (locale: Locale) => void, remember = true) {
   const { i18n } = useTranslation();
   return (locale: Locale) => {
     if (i18n.resolvedLanguage === locale) return;
     void i18n.changeLanguage(locale);
-    uiLocale.set(locale);
+    if (remember) uiLocale.set(locale);
     onChange?.(locale);
   };
 }
@@ -53,9 +55,9 @@ export function LanguageMenuItems({ onChange }: Pick<Props, 'onChange'>) {
  * no component is remounted, so unsaved form input stays. In the top
  * bar of a tablet or phone it shows the language code (register DR-70, DR-123).
  */
-export function LanguageSwitch({ onChange, codes = false }: Props) {
+export function LanguageSwitch({ onChange, codes = false, remember = true }: Props) {
   const { t, i18n } = useTranslation();
-  const choose = useChoose(onChange);
+  const choose = useChoose(onChange, remember);
   return (
     <div role="group" aria-label={t('language.label')} className={codes ? 'seg lang-codes' : 'seg'}>
       {SUPPORTED_LOCALES.map((locale) => (

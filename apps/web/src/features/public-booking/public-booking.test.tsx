@@ -1,4 +1,4 @@
-import { CAPTCHA_HEADER, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
+import { CAPTCHA_HEADER, defaultWidgetDesign, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { guestLanguage } from '../../public/language';
@@ -298,6 +298,24 @@ describe('the booking page', () => {
     expect(calls.count(RESERVE)).toBe(0);
   });
 
+  it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
+    api();
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findAllByText('Vul dit in.')).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Naam'), { target: { value: 'Sanne' } });
+    // The name is fine now: its red border and message go; the e-mail stays marked, with its message.
+    expect(screen.getByLabelText('Naam')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('E-mailadres')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Vul dit in.')).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@' } });
+    expect(screen.getByText('Vul een geldig e-mailadres in.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@example.nl' } });
+    expect(screen.getByLabelText('E-mailadres')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('the note and marketing questions follow the widget: shown and sent when on, absent and not sent when off (block B26; SET-003)', async () => {
     const on = api();
     const view = renderPublic(`/book/${SLUG}`);
@@ -334,20 +352,18 @@ describe('the booking page', () => {
   });
 
   it('the look settings reach the page: accent colour, corners and heading font (block B26; SET-003)', async () => {
+    // FEAT-021: until the first Publish the server sends the design derived from the look settings.
+    const look = { accent: '#1F5F4A', corners: 16, headings: 'serif' } as const;
     api({
       [`GET ${BOOK}`]: () =>
-        ok(
-          publicLocation({
-            widget: { ...publicLocation().widget, accent: '#1F5F4A', corners: 16, headings: 'serif' },
-          }),
-        ),
+        ok(publicLocation({ widget: { ...publicLocation().widget, ...look }, design: defaultWidgetDesign(look) })),
     });
     const { container } = renderPublic(`/book/${SLUG}`);
     await cta('Kies een tijd');
     const shell = container.querySelector<HTMLElement>('.pub')!;
     expect(shell.style.getPropertyValue('--pub-accent')).toBe('#1F5F4A');
     expect(shell.style.getPropertyValue('--pub-radius')).toBe('16px');
-    expect(shell.dataset.headings).toBe('serif');
+    expect(shell.dataset.font).toBe('classic_serif');
   });
 
   it('a duplicate booking is explained; the marketing source of the link is passed on', async () => {
@@ -504,6 +520,52 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
     expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
     expect(screen.getByText('Waarvoor').nextSibling).toHaveTextContent('High Wine');
+  });
+
+  it('FEAT-021: the published design reaches the page — colours, button text, own texts and packages', async () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              { id: LUNCH, name: 'Lunch', translations: {}, weekdays: [] },
+              { id: HIGH_WINE, name: 'High Wine', translations: {}, weekdays: [] },
+            ],
+            design: {
+              ...design,
+              layout: 'cards',
+              font: 'geometric',
+              palette: { ...design.palette, button: '#F2D16B', page: '#FAF7F2', heading: '#1E3A5F' },
+              buttonText: 'auto',
+              texts: { nl: { title: 'Kom bij ons eten', packageQuestion: 'Kies je arrangement' } },
+              packages: {
+                columns: 2,
+                photo: 'none',
+                items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950 } },
+              },
+            },
+          }),
+        ),
+    });
+    const { container } = renderPublic(`/book/${SLUG}`);
+    await screen.findByRole('heading', { name: 'Kom bij ons eten', level: 1 });
+    const shell = container.querySelector<HTMLElement>('.pub')!;
+    expect(shell.dataset.layout).toBe('cards');
+    expect(shell.dataset.font).toBe('geometric');
+    expect(shell.style.getPropertyValue('--pub-page')).toBe('#FAF7F2');
+    expect(shell.style.getPropertyValue('--pub-heading')).toBe('#1E3A5F');
+    // A light button gets black text (AC-5).
+    expect(shell.style.getPropertyValue('--pub-btn-ink')).toBe('#000000');
+    const group = screen.getByRole('group', { name: /Kies je arrangement/ });
+    const lunch = within(group).getByRole('button', { name: /Lunch/ });
+    expect(lunch).toHaveTextContent('Drie gangen');
+    expect(lunch).toHaveTextContent(/€\s?39,50/);
+    expect(group.querySelector('.pub-pkgs')).toHaveAttribute('data-cols', '2');
+    fireEvent.click(lunch);
+    expect(lunch).toHaveAttribute('aria-pressed', 'true');
+    // A text left empty keeps the standard one.
+    expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeInTheDocument();
   });
 
   it('FEAT-020: only the types offered that day; the chosen type goes with availability and the hold', async () => {

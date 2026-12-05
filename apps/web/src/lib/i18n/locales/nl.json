@@ -958,9 +958,7 @@
     },
     "widget": {
       "title": "Boekingswidget",
-      "meta": "De stijl van het hoofdkantoor geldt tot je een eigen stijl kiest.",
       "look": "Uiterlijk",
-      "lookSub": "Kleur, koppen en hoeken.",
       "style": "Stijl",
       "accent": "Accentkleur",
       "headings": "Koppen",
@@ -976,7 +974,6 @@
         "sans": "Schreefloos"
       },
       "fields": "Velden",
-      "fieldsSub": "Wat de gast invult.",
       "widgetAskPhone": {
         "title": "Telefoonnummer vragen",
         "hint": "Verplicht voor online boekingen."
@@ -997,10 +994,6 @@
         "title": "Aanbiedingen tonen",
         "hint": "Gasten kiezen een aanbieding bij het boeken."
       },
-      "preview": "Voorbeeld",
-      "previewTitle": "Reserveer een tafel",
-      "previewBook": "Reserveren",
-      "foot": "De boekingspagina gebruikt deze instellingen direct.",
       "widgetAskReservationType": {
         "title": "Vraag naar het reserveringstype",
         "hint": "De gast kiest waarvoor hij komt voordat hij een tijd kiest. Uit: de widget is zoals voorheen.",
@@ -2222,6 +2215,105 @@
           "hint": "Collega’s uitnodigen en functies en rechten wijzigen."
         }
       }
+    },
+    "widgetEditor": {
+      "preview": "Voorbeeld",
+      "meta": "Wijzigingen worden als concept bewaard. Gasten zien ze pas na Publiceren.",
+      "device": {
+        "label": "Apparaat",
+        "mobile": "Telefoon",
+        "tablet": "Tablet",
+        "desktop": "Computer"
+      },
+      "phone": "De widgeteditor heeft een groter scherm nodig. Open hem op een tablet of computer.",
+      "reload": "Opnieuw laden",
+      "retry": "Opnieuw proberen",
+      "restore": "Herstellen",
+      "restoreConfirm": "Concept weggooien en terug naar de gepubliceerde versie?",
+      "restoreYes": "Ja, herstellen",
+      "publish": "Publiceren",
+      "publishing": "Publiceren…",
+      "tabs": {
+        "layout": "Indeling",
+        "branding": "Huisstijl",
+        "texts": "Teksten",
+        "questions": "Vragen"
+      },
+      "state": {
+        "stale": "Iemand anders heeft het ontwerp gewijzigd. Laad opnieuw; je laatste wijziging is niet bewaard.",
+        "failed": "Niet opgeslagen. Controleer de verbinding.",
+        "restoring": "Herstellen…",
+        "saving": "Opslaan…",
+        "draft": "Concept opgeslagen · nog niet gepubliceerd",
+        "published": "Gepubliceerd {when} door {name}",
+        "standard": "Standaardontwerp · nog nooit gepubliceerd"
+      },
+      "layout": {
+        "title": "Indeling",
+        "compact": "Compact",
+        "cards": "Fotokaarten",
+        "banner": "Sfeerbanner"
+      },
+      "packages": {
+        "title": "Arrangementen",
+        "sub": "De actieve reserveringstypes, zoals de gast ze kiest. Beschrijving en prijs zijn optioneel.",
+        "columns": "Kolommen",
+        "columnCount": "{count, plural, one {# kolom} other {# kolommen}}",
+        "none": "Geen actieve reserveringstypes. Maak ze aan onder Reserveringstypes; de gast ziet ze als het vragen ernaar aanstaat.",
+        "description": "Korte beschrijving ({language})",
+        "price": "Prijs (optioneel)",
+        "priceInvalid": "Vul een bedrag in, bijvoorbeeld 39,50."
+      },
+      "logo": {
+        "title": "Logo",
+        "height": "Hoogte",
+        "background": "Achtergrond van het logo",
+        "sameAsButton": "Zoals de knop",
+        "bar": "Kopbalk",
+        "centred": "Gecentreerd"
+      },
+      "colours": {
+        "title": "Kleuren",
+        "button": "Knop",
+        "accent": "Accent",
+        "page": "Paginaachtergrond",
+        "card": "Kaart",
+        "text": "Tekst",
+        "heading": "Koppen",
+        "standard": "Standaard",
+        "reset": "Standaard",
+        "required": "Vul een kleur in, bijvoorbeeld #1E3A5F.",
+        "invalid": "Geen geldige kleur. Gebruik # en zes tekens, bijvoorbeeld #1E3A5F."
+      },
+      "buttonText": {
+        "title": "Tekst op de knop",
+        "white": "Wit",
+        "black": "Zwart",
+        "auto": "Automatisch",
+        "ratio": "Contrast {ratio}:1",
+        "low": "Contrast {ratio}:1 — te laag om goed te lezen; kies Automatisch."
+      },
+      "shape": {
+        "title": "Vorm en lettertype",
+        "corners": "Afronding van hoeken",
+        "font": "Lettertype"
+      },
+      "fonts": {
+        "sans": "Schreefloos",
+        "classic_serif": "Klassieke schreef",
+        "modern_serif": "Moderne schreef",
+        "geometric": "Geometrisch"
+      },
+      "texts": {
+        "heading": "Eigen teksten",
+        "sub": "Per taal; leeg laat de standaardtekst staan.",
+        "language": "Taal",
+        "title": "Titel",
+        "packageQuestion": "Vraag naar het arrangement",
+        "timesHeading": "Kop boven de tijden",
+        "button": "Tekst op de knop"
+      },
+      "questionsSub": "Wat de gast invult. Deze instellingen gelden direct na Opslaan, zonder Publiceren."
     }
   },
   "notify": {
@@ -2500,6 +2592,9 @@
     "googlePaused": {
       "title": "Reserveren via Google kan nu niet",
       "body": "{name} neemt op dit moment geen reserveringen via Google aan."
+    },
+    "preview": {
+      "note": "Voorbeeld — er wordt niets geboekt of verstuurd."
     }
   },
   "admin": {

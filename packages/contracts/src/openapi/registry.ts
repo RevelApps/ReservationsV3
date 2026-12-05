@@ -293,6 +293,12 @@ import {
   TodayQuery,
 } from '../reporting/reports.ts';
 import { ConversationList, ConversationThread, ReplyRequest } from '../messages/messages.ts';
+import {
+  SaveWidgetDraftRequest,
+  WidgetDesign,
+  WidgetDesignActionRequest,
+  WidgetDesignState,
+} from '../widget/widget-design.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
 import {
@@ -535,6 +541,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerGoogle(registry);
   registerReporting(registry);
   registerMessages(registry);
+  registerWidgetDesign(registry);
   registerAttachments(registry);
   registerImports(registry);
   registerAdmin(registry);
@@ -4795,3 +4802,76 @@ function registerOnboarding(registry: OpenAPIRegistry): void {
   for (const path of paths) registry.registerPath({ tags: ['onboarding'], ...path });
 }
 import { EmailCodeRequest, EmailCodeChallenge, EmailCodeVerify } from '../auth/email-code.ts';
+
+/** The booking widget design: draft, publish, restore (FEAT-021; register DR-146, DR-157). */
+function registerWidgetDesign(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    WidgetDesign,
+    WidgetDesignState,
+    SaveWidgetDraftRequest,
+    WidgetDesignActionRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/widget-design';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+    409: err('STALE_VERSION: the draft was changed meanwhile'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const state = { 200: withRequestId('The draft and the published design', 'WidgetDesignState') };
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'getWidgetDesign',
+    tags: ['settings'],
+    summary: 'The widget design: the draft, what guests see now, and whether they differ (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { ...state, ...read },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/draft`,
+    operationId: 'saveWidgetDraft',
+    tags: ['settings'],
+    summary: 'Saves the draft; guests see nothing of it until Publish (settings.modify); audited widget.draft_saved.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('SaveWidgetDraftRequest') } as never },
+    responses: { ...state, ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/publish`,
+    operationId: 'publishWidgetDesign',
+    tags: ['settings'],
+    summary: 'Makes the draft what guests see (settings.modify); audited widget.published with before and after.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('WidgetDesignActionRequest') } as never },
+    responses: { ...state, ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/restore`,
+    operationId: 'restoreWidgetDesign',
+    tags: ['settings'],
+    summary: 'Puts the published design back into the draft (settings.modify); audited widget.restored.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('WidgetDesignActionRequest') } as never },
+    responses: { ...state, ...write },
+  });
+}

@@ -377,6 +377,19 @@ merged guest's messages to the survivor and records them in
 `guest_merge.moved_message_ids`, so its undo moves exactly these back; guest
 retention deletes the messages of an anonymised guest.
 
+### WidgetDesign (FEAT-021; register DR-146, DR-157)
+`widget_design`: primary key (`location_id`, `status`), `organisation_id`,
+`status` (`draft|published`), `design` (jsonb, the `WidgetDesign` document of
+`packages/contracts/src/widget/widget-design.ts`: layout, logo, packages with
+description and price per reservation type, `palette`, button text, corners,
+font, texts per language, placement), `version` (the draft's guard against two
+editors), `updated_at`, `updated_by`, `published_at` and `published_by` (set on
+the published row, CHECK). At most one draft and one published row per
+location; a location without a published row shows the design derived from its
+widget look settings. Rows are replaced, never deleted (DELETE revoked from the
+application role). Tenant table with row-level security (organisation and
+location).
+
 ### Table (stored as `floor_table`, block B10)
 Fields: `id`, `organisation_id`, `location_id`, `zone_id`, `label`, `seats`,
 `min_party` (1–`seats`), `shape` (`round|square|rectangle`), `priority`,

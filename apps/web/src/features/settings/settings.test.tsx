@@ -1,4 +1,4 @@
-import type { LocationSettings, Offer, Phase } from '@guestit/contracts';
+import { defaultWidgetDesign, type LocationSettings, type Offer, type Phase } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
@@ -591,8 +591,23 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     setup({
       [`PUT ${BASE}/settings`]: () =>
         error(422, 'VALIDATION_FAILED', [{ field: 'widgetAskReservationType', code: 'reservation_type_needed' }]),
+      [`GET ${BASE}/widget-design`]: () => {
+        const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'serif', corners: 12 });
+        return ok({
+          draft: design,
+          published: design,
+          everPublished: false,
+          changed: false,
+          version: 0,
+          draftSavedAt: null,
+          publishedAt: null,
+          publishedBy: null,
+        });
+      },
     });
     renderApp(`/l/${LOC_A}/settings/widget`);
+    // FEAT-021: the questions moved to their own tab of the widget editor.
+    fireEvent.click(await screen.findByRole('tab', { name: 'Vragen' }));
     fireEvent.click(await screen.findByRole('switch', { name: 'Vraag naar het reserveringstype' }));
     fireEvent.click(screen.getByRole('button', { name: /Opslaan/ }));
     expect(await screen.findByText('Zet eerst minstens één reserveringstype aan.')).toBeVisible();

@@ -1673,6 +1673,18 @@ export interface WaitlistEntry {
   wanted_time: string | null;
 }
 
+export interface WidgetDesign {
+  design: Json;
+  location_id: string;
+  organisation_id: string;
+  published_at: Timestamp | null;
+  published_by: string | null;
+  status: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
 export interface Zone {
   archived_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -1790,6 +1802,7 @@ export interface DB {
   trusted_device: TrustedDevice;
   user_: User;
   waitlist_entry: WaitlistEntry;
+  widget_design: WidgetDesign;
   zone: Zone;
   zone_removal: ZoneRemoval;
 }
