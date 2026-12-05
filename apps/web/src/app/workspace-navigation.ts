@@ -58,6 +58,14 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0): Na
       ],
     },
   ];
+  // FEAT-014 item 6 (DR-145): Guests, with New guest; the reference's module after the waitlist.
+  if (can('guest.read'))
+    groups.push({
+      id: 'guests',
+      label: t('shell.nav.guests'),
+      icon: 'users',
+      sections: [{ items: [item('guests', 'shell.nav.guests')] }],
+    });
   // FEAT-014 item 7, FEAT-017 (DR-145): Messages, with the number of unread texts.
   if (can('guest.read'))
     groups.push({

@@ -191,7 +191,8 @@
       "reports": "Rapports",
       "hqReports": "Rapports",
       "today": "Aujourd’hui",
-      "messages": "Messages"
+      "messages": "Messages",
+      "guests": "Clients"
     },
     "location": {
       "label": "Établissement",
@@ -402,7 +403,9 @@
       "visit": "Visite",
       "unassigned": "Sans table",
       "clear": "Effacer les filtres",
-      "invoice": "Avec coordonnées de facturation"
+      "invoice": "Avec coordonnées de facturation",
+      "labelActive": "{count, plural, one {Filtres, # actif} other {Filtres, # actifs}}",
+      "more": "Autres"
     },
     "service": {
       "label": "Choisir un service",
@@ -566,7 +569,8 @@
         "EXPERIENCE_DROPPED": "La récompense de cette réservation a été supprimée.",
         "EXPERIENCE_REDEEMED": "Une partie de la récompense a déjà été remise ; corrigez cela d'abord.",
         "REDEMPTION_IN_POS": "Cette remise a été enregistrée dans la caisse ; corrigez-la là-bas.",
-        "RESERVATION_NOT_LIVE": "Impossible sur une réservation annulée ou un no-show."
+        "RESERVATION_NOT_LIVE": "Impossible sur une réservation annulée ou un no-show.",
+        "GUEST_EMAIL_EXISTS": "Un client avec cette adresse e-mail existe déjà. Retrouvez-le dans Clients."
       }
     },
     "history": {
@@ -594,8 +598,6 @@
       "noneYet": "Aucun type de réservation pour l'instant. Ajoutez-les dans Paramètres → Types de réservation.",
       "only": "Afficher uniquement {name}",
       "onlyNone": "Afficher uniquement les réservations sans type",
-      "perType": "Réservations par type",
-      "all": "Tous les types",
       "removed": "Type supprimé",
       "allowed": "{name} est réservable : {rule}."
     },
@@ -737,9 +739,7 @@
   },
   "floor": {
     "title": "Vue des tables",
-    "occupied": "{count} tables occupées sur {total}",
     "zoneLabel": "Zone",
-    "totals": "{count, plural, one {# réservation · {guests} couverts} other {# réservations · {guests} couverts}}",
     "free": "Libre",
     "atTable": "Clients à table",
     "hint": "Cliquez sur une table libre pour une réservation, sur une table occupée pour l'ouvrir.",
@@ -3386,5 +3386,30 @@
       "failed": "échec",
       "skipped": "non envoyé"
     }
+  },
+  "guests": {
+    "title": "Clients",
+    "sub": "Les profils clients de votre organisation. Recherchez par nom, adresse e-mail ou numéro de téléphone.",
+    "new": "Nouveau client",
+    "newHint": "Un profil client sans réservation.",
+    "search": {
+      "label": "Rechercher des clients",
+      "placeholder": "Nom, e-mail ou téléphone"
+    },
+    "empty": {
+      "title": "Pas encore de clients",
+      "body": "Les clients apparaissent ici dès qu'ils réservent, ou ajoutez-en un vous-même avec Nouveau client.",
+      "searchTitle": "Aucun client trouvé",
+      "searchBody": "Essayez une partie du nom, le début de l'adresse e-mail ou les chiffres du numéro de téléphone."
+    },
+    "more": "Charger plus de clients",
+    "noContact": "Aucune coordonnée",
+    "blocked": "Bloqué",
+    "created": "Client {name} créé.",
+    "field": {
+      "notes": "Note sur le client",
+      "nameRequired": "Saisissez le nom du client."
+    },
+    "save": "Créer le client"
   }
 }

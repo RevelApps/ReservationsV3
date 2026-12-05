@@ -3,7 +3,14 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
-import { addDays, businessDate, formatBusinessDate, formatTime, isBusinessDate } from '../../lib/i18n';
+import {
+  addDays,
+  businessDate,
+  formatBusinessDate,
+  formatBusinessDateShort,
+  formatTime,
+  isBusinessDate,
+} from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
@@ -68,9 +75,6 @@ export function FloorPage() {
     () => (zone ? tableStates(floor.data, zone.id, rows, seats, moment) : []),
     [floor.data, zone, rows, seats, moment],
   );
-  const occupied = states.filter((s) => s.current).length;
-  const live = rows.filter(isLive);
-  const guests = live.reduce((sum, r) => sum + r.partySize, 0);
   const base = `/l/${location.id}/reservations?date=${date}`;
   const canWalkIn = isToday && can('reservation.create') && can('table.assign');
 
@@ -79,62 +83,71 @@ export function FloorPage() {
 
   return (
     <div className="resscreen">
-      <div className="screenhead">
-        <div>
-          <h1>{t('floor.title')}</h1>
-          <p className="sub">
-            {formatBusinessDate(date, locale)}
-            {zone ? ` · ${zone.name} · ${t('floor.occupied', { count: occupied, total: states.length })}` : ''}
-          </p>
+      {/* FEAT-014 item 1: the same toolbar as Bookings — same row, height and place, counters out. */}
+      <div className="planhead dayhead-bar floorhead">
+        <div className="ph-left">
+          <h1 className="sr-only">{t('floor.title')}</h1>
         </div>
-      </div>
-      <div className="calbar floorbar">
-        <span className="datenav" role="group" aria-label={t('day.dateLabel')}>
+        <div className="ph-mid">
           <button type="button" className="btn-secondary" disabled={isToday} onClick={() => go({ date: null })}>
             {t('day.today')}
           </button>
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label={t('day.previous')}
-            onClick={() => go({ date: addDays(date, -1) })}
-          >
-            <Icon name="left" />
-          </button>
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label={t('day.next')}
-            onClick={() => go({ date: addDays(date, 1) })}
-          >
-            <Icon name="right" />
-          </button>
-        </span>
-        <span className="rowflex" role="group" aria-label={t('floor.zoneLabel')}>
-          {zones.map((z) => (
+          <div className="datenav" role="group" aria-label={t('day.dateLabel')}>
             <button
-              key={z.id}
               type="button"
-              className={`chip${zone?.id === z.id ? ' on' : ''}`}
-              aria-pressed={zone?.id === z.id}
-              onClick={() => go({ zone: z.id })}
+              className="iconbtn"
+              aria-label={t('day.previous')}
+              onClick={() => go({ date: addDays(date, -1) })}
             >
-              {z.name}
+              <Icon name="left" />
             </button>
-          ))}
-        </span>
-        <span className="t-sm ink2">{t('floor.totals', { count: live.length, guests })}</span>
-        <span className="grow" />
-        {canWalkIn ? (
-          <button type="button" className="btn-secondary" onClick={() => setWalkIn(true)}>
-            {t('walkin.button')} <Icon name="walkin" />
-          </button>
-        ) : null}
-        {can('reservation.create') ? (
-          <button type="button" className="btn-primary" onClick={() => navigate(`${base}&r=new`)}>
-            {t('res.new')} <Icon name="plus" />
-          </button>
-        ) : null}
+            <span className="datebox" aria-live="polite">
+              <time dateTime={date}>
+                <span className="date-full">{formatBusinessDate(date, locale)}</span>
+                <span className="date-short" aria-hidden="true">
+                  {formatBusinessDateShort(date, locale, today)}
+                </span>
+              </time>
+            </span>
+            <button
+              type="button"
+              className="iconbtn"
+              aria-label={t('day.next')}
+              onClick={() => go({ date: addDays(date, 1) })}
+            >
+              <Icon name="right" />
+            </button>
+          </div>
+          {zones.length ? (
+            <span className="zonewrap">
+              <span className="zoneseg" role="group" aria-label={t('floor.zoneLabel')}>
+                {zones.map((z) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    className={zone?.id === z.id ? 'on' : undefined}
+                    aria-pressed={zone?.id === z.id}
+                    onClick={() => go({ zone: z.id })}
+                  >
+                    {z.name}
+                  </button>
+                ))}
+              </span>
+            </span>
+          ) : null}
+        </div>
+        <div className="ph-right">
+          {canWalkIn ? (
+            <button type="button" className="btn-secondary walkinbtn" onClick={() => setWalkIn(true)}>
+              <span className="btn-label">{t('walkin.button')}</span> <Icon name="walkin" />
+            </button>
+          ) : null}
+          {can('reservation.create') ? (
+            <button type="button" className="btn-primary" onClick={() => navigate(`${base}&r=new`)}>
+              <span className="btn-label">{t('res.new')}</span> <Icon name="plus" />
+            </button>
+          ) : null}
+        </div>
       </div>
       {loading ? (
         <LoadingState />

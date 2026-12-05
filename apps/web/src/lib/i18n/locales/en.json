@@ -191,7 +191,8 @@
       "reports": "Reports",
       "hqReports": "Reports",
       "today": "Today",
-      "messages": "Messages"
+      "messages": "Messages",
+      "guests": "Guests"
     },
     "location": {
       "label": "Location",
@@ -402,7 +403,9 @@
       "visit": "Visit",
       "unassigned": "Without a table",
       "clear": "Clear filters",
-      "invoice": "With invoice details"
+      "invoice": "With invoice details",
+      "labelActive": "{count, plural, one {Filters, # active} other {Filters, # active}}",
+      "more": "More"
     },
     "service": {
       "label": "Choose a service",
@@ -566,7 +569,8 @@
         "EXPERIENCE_DROPPED": "The reward of this reservation was dropped.",
         "EXPERIENCE_REDEEMED": "Part of the reward was already given; correct that first.",
         "REDEMPTION_IN_POS": "This use was recorded in the POS; correct it there.",
-        "RESERVATION_NOT_LIVE": "Not possible on a cancelled reservation or a no-show."
+        "RESERVATION_NOT_LIVE": "Not possible on a cancelled reservation or a no-show.",
+        "GUEST_EMAIL_EXISTS": "A guest with this email address already exists. Look them up in Guests."
       }
     },
     "history": {
@@ -594,8 +598,6 @@
       "noneYet": "No reservation types yet. Add them in Settings → Reservation types.",
       "only": "Show only {name}",
       "onlyNone": "Show only reservations without a type",
-      "perType": "Reservations per type",
-      "all": "All types",
       "removed": "Deleted type",
       "allowed": "{name} can be booked: {rule}."
     },
@@ -737,9 +739,7 @@
   },
   "floor": {
     "title": "Floor overview",
-    "occupied": "{count} of {total} tables occupied",
     "zoneLabel": "Zone",
-    "totals": "{count, plural, one {# booking · {guests} guests} other {# bookings · {guests} guests}}",
     "free": "Free",
     "atTable": "Guests at the table",
     "hint": "Click a free table for a booking, an occupied one to open it.",
@@ -3386,5 +3386,30 @@
       "failed": "failed",
       "skipped": "not sent"
     }
+  },
+  "guests": {
+    "title": "Guests",
+    "sub": "Your organisation's guest profiles. Search by name, email address or phone number.",
+    "new": "New guest",
+    "newHint": "A guest profile without a reservation.",
+    "search": {
+      "label": "Search guests",
+      "placeholder": "Name, email or phone"
+    },
+    "empty": {
+      "title": "No guests yet",
+      "body": "Guests appear here once they book, or add one yourself with New guest.",
+      "searchTitle": "No guest found",
+      "searchBody": "Try part of the name, the start of the email address or the digits of the phone number."
+    },
+    "more": "Load more guests",
+    "noContact": "No contact details",
+    "blocked": "Blocked",
+    "created": "Guest {name} created.",
+    "field": {
+      "notes": "Note about the guest",
+      "nameRequired": "Enter the guest's name."
+    },
+    "save": "Create guest"
   }
 }

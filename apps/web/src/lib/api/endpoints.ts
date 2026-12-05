@@ -6,6 +6,8 @@ import {
   AttachmentList,
   Guest,
   type GuestInvoiceDetailsRequest,
+  GuestPage,
+  type CreateGuestRequest,
   AttachmentUploadResult,
   AdminLocationList,
   AdminOrganisationList,
@@ -627,6 +629,13 @@ export const api = {
     apiRequest('GET', at(scope, `/attachments/${encodeURIComponent(attachmentId)}/link`), { schema: AttachmentLink }),
   deleteAttachment: (scope: Scope, attachmentId: string) =>
     apiRequest('DELETE', at(scope, `/attachments/${encodeURIComponent(attachmentId)}`)),
+  // ---- FEAT-014 item 6: Guests, with New guest (DR-145) ----
+  guests: (organisationId: string, filter: { q?: string; cursor?: string }) =>
+    apiRequest('GET', `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor })}`, {
+      schema: GuestPage,
+    }),
+  createGuest: (organisationId: string, body: CreateGuestRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', `${org(organisationId)}/guests`, { body, schema: Guest, ...keyed }),
   // ---- block B31: invoice details saved on the guest (FEAT-006 P4; register DR-93) ----
   guest: (organisationId: string, guestId: string) =>
     apiRequest('GET', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}`, { schema: Guest }),

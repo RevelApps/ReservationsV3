@@ -69,7 +69,8 @@ describe('the day and the service (acceptances 4 and 6)', () => {
       '00:30+1',
     ]);
     expect(within(lines[1]!).getByText('Verjaardag')).toBeInTheDocument();
-    expect(screen.getByText(/3 reserveringen · 6 gasten/)).toBeInTheDocument();
+    // FEAT-014 item 1: the counters left the toolbar.
+    expect(screen.queryByText(/3 reserveringen · 6 gasten/)).toBeNull();
     expect(screen.getByRole('button', { name: '2 zonder tafel' })).toBeInTheDocument();
   });
 
@@ -541,7 +542,10 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     withTypes();
     renderApp(page());
     const table = await screen.findByRole('table', { name: 'Reserveringen' });
-    const bar = await screen.findByRole('group', { name: 'Reserveringen per type' });
+    // FEAT-014 item 2: the counts per type are in the Filters menu, no longer a row above the list.
+    expect(screen.queryByRole('group', { name: 'Reserveringen per type' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const bar = screen.getByRole('group', { name: 'Filters' });
     // Cancelled bookings are not counted, as in the period report; a switched-off type without bookings is hidden.
     expect(within(bar).getByRole('button', { name: /Lunch 2/ })).toBeVisible();
     expect(within(bar).getByRole('button', { name: /Borrel 1/ })).toBeVisible();
@@ -557,7 +561,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('19:00');
     fireEvent.click(within(bar).getByRole('button', { name: /Geen type 1/ }));
     await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('19:30'));
-    fireEvent.click(within(bar).getByRole('button', { name: 'Alle types' }));
+    fireEvent.click(within(bar).getByRole('button', { name: /Geen type 1/ }));
     await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(6));
   });
 
@@ -565,7 +569,8 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     setup({ rows: [reservation(1)] });
     renderApp(page(`&r=${reservation(1).id}`));
     await screen.findByRole('table', { name: 'Reserveringen' });
-    expect(screen.queryByRole('group', { name: 'Reserveringen per type' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(within(screen.getByRole('group', { name: 'Filters' })).queryByText('Type')).toBeNull();
     expect(await screen.findByText(/Nog geen reserveringstypes/)).toBeVisible();
   });
 

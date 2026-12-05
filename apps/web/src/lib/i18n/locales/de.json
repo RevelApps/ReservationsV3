@@ -191,7 +191,8 @@
       "reports": "Berichte",
       "hqReports": "Berichte",
       "today": "Heute",
-      "messages": "Nachrichten"
+      "messages": "Nachrichten",
+      "guests": "Gäste"
     },
     "location": {
       "label": "Standort",
@@ -402,7 +403,9 @@
       "visit": "Besuch",
       "unassigned": "Ohne Tisch",
       "clear": "Filter zurücksetzen",
-      "invoice": "Mit Rechnungsdaten"
+      "invoice": "Mit Rechnungsdaten",
+      "labelActive": "{count, plural, one {Filter, # aktiv} other {Filter, # aktiv}}",
+      "more": "Weitere"
     },
     "service": {
       "label": "Service wählen",
@@ -566,7 +569,8 @@
         "EXPERIENCE_DROPPED": "Die Belohnung dieser Reservierung ist entfallen.",
         "EXPERIENCE_REDEEMED": "Ein Teil der Belohnung wurde bereits ausgegeben; korrigieren Sie das zuerst.",
         "REDEMPTION_IN_POS": "Diese Ausgabe wurde in der Kasse erfasst; korrigieren Sie sie dort.",
-        "RESERVATION_NOT_LIVE": "Das ist bei einer stornierten Reservierung oder einem No-Show nicht möglich."
+        "RESERVATION_NOT_LIVE": "Das ist bei einer stornierten Reservierung oder einem No-Show nicht möglich.",
+        "GUEST_EMAIL_EXISTS": "Es gibt bereits einen Gast mit dieser E-Mail-Adresse. Suchen Sie ihn unter Gäste."
       }
     },
     "history": {
@@ -594,8 +598,6 @@
       "noneYet": "Noch keine Reservierungstypen. Fügen Sie sie unter Einstellungen → Reservierungstypen hinzu.",
       "only": "Nur {name} anzeigen",
       "onlyNone": "Nur Reservierungen ohne Typ anzeigen",
-      "perType": "Reservierungen nach Typ",
-      "all": "Alle Typen",
       "removed": "Gelöschter Typ",
       "allowed": "{name} ist buchbar: {rule}."
     },
@@ -737,9 +739,7 @@
   },
   "floor": {
     "title": "Tischübersicht",
-    "occupied": "{count} von {total} Tischen besetzt",
     "zoneLabel": "Bereich",
-    "totals": "{count, plural, one {# Reservierung · {guests} Gäste} other {# Reservierungen · {guests} Gäste}}",
     "free": "Frei",
     "atTable": "Gäste am Tisch",
     "hint": "Klicken Sie auf einen freien Tisch für eine Reservierung, auf einen besetzten, um ihn zu öffnen.",
@@ -3386,5 +3386,30 @@
       "failed": "fehlgeschlagen",
       "skipped": "nicht gesendet"
     }
+  },
+  "guests": {
+    "title": "Gäste",
+    "sub": "Die Gästeprofile Ihrer Organisation. Suchen Sie nach Name, E-Mail-Adresse oder Telefonnummer.",
+    "new": "Neuer Gast",
+    "newHint": "Ein Gästeprofil ohne Reservierung.",
+    "search": {
+      "label": "Gäste suchen",
+      "placeholder": "Name, E-Mail oder Telefon"
+    },
+    "empty": {
+      "title": "Noch keine Gäste",
+      "body": "Gäste erscheinen hier, sobald sie reservieren, oder legen Sie selbst einen mit Neuer Gast an.",
+      "searchTitle": "Kein Gast gefunden",
+      "searchBody": "Versuchen Sie einen Teil des Namens, den Anfang der E-Mail-Adresse oder die Ziffern der Telefonnummer."
+    },
+    "more": "Weitere Gäste laden",
+    "noContact": "Keine Kontaktdaten",
+    "blocked": "Gesperrt",
+    "created": "Gast {name} angelegt.",
+    "field": {
+      "notes": "Notiz zum Gast",
+      "nameRequired": "Geben Sie den Namen des Gastes ein."
+    },
+    "save": "Gast anlegen"
   }
 }

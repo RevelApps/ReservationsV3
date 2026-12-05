@@ -1,0 +1,73 @@
+/* Guests (FEAT-014 item 6; register DR-145). */
+.guestspage .screenhead {
+  align-items: flex-start;
+}
+.guestspage .state-empty svg {
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.srch.guestsearch {
+  max-width: 520px;
+  margin: 0 0 14px;
+}
+.guestlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 900px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-1);
+}
+.guestlist li + li {
+  border-top: 1px solid var(--divider);
+}
+.guestrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+}
+.guestavatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--status-neutral-bg);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.guestmain {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.guestmain > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.guesttags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.guestmore {
+  margin-top: 12px;
+}
+@media (max-width: 560px) {
+  .guesttags {
+    display: none;
+  }
+}

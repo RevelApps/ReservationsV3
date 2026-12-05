@@ -191,7 +191,8 @@
       "reports": "Rapportage",
       "hqReports": "Rapportage",
       "today": "Vandaag",
-      "messages": "Berichten"
+      "messages": "Berichten",
+      "guests": "Gasten"
     },
     "location": {
       "label": "Locatie",
@@ -402,7 +403,9 @@
       "visit": "Bezoek",
       "unassigned": "Zonder tafel",
       "clear": "Filters wissen",
-      "invoice": "Met factuurgegevens"
+      "invoice": "Met factuurgegevens",
+      "labelActive": "{count, plural, one {Filters, # actief} other {Filters, # actief}}",
+      "more": "Verder"
     },
     "service": {
       "label": "Dienst kiezen",
@@ -566,7 +569,8 @@
         "EXPERIENCE_DROPPED": "De beloning van deze reservering is vervallen.",
         "EXPERIENCE_REDEEMED": "Er is al iets van de beloning verstrekt; corrigeer dat eerst.",
         "REDEMPTION_IN_POS": "Deze verstrekking is in de kassa geregistreerd; corrigeer haar daar.",
-        "RESERVATION_NOT_LIVE": "Dit kan niet bij een geannuleerde reservering of no-show."
+        "RESERVATION_NOT_LIVE": "Dit kan niet bij een geannuleerde reservering of no-show.",
+        "GUEST_EMAIL_EXISTS": "Er is al een gast met dit e-mailadres. Zoek die gast op in Gasten."
       }
     },
     "history": {
@@ -594,8 +598,6 @@
       "noneYet": "Nog geen reserveringstypes. Voeg ze toe bij Instellingen → Reserveringstypes.",
       "only": "Alleen {name} tonen",
       "onlyNone": "Alleen reserveringen zonder type tonen",
-      "perType": "Reserveringen per type",
-      "all": "Alle types",
       "removed": "Verwijderd type",
       "allowed": "{name} is te reserveren: {rule}."
     },
@@ -737,9 +739,7 @@
   },
   "floor": {
     "title": "Tafeloverzicht",
-    "occupied": "{count} van {total} tafels bezet",
     "zoneLabel": "Zone",
-    "totals": "{count, plural, one {# reservering · {guests} gasten} other {# reserveringen · {guests} gasten}}",
     "free": "Vrij",
     "atTable": "Gasten aan tafel",
     "hint": "Klik op een lege tafel voor een reservering, op een bezette om hem te openen.",
@@ -3386,5 +3386,30 @@
       "failed": "mislukt",
       "skipped": "niet verstuurd"
     }
+  },
+  "guests": {
+    "title": "Gasten",
+    "sub": "De gastprofielen van je organisatie. Zoek op naam, e-mailadres of telefoonnummer.",
+    "new": "Nieuwe gast",
+    "newHint": "Een gastprofiel zonder reservering.",
+    "search": {
+      "label": "Gasten zoeken",
+      "placeholder": "Naam, e-mail of telefoon"
+    },
+    "empty": {
+      "title": "Nog geen gasten",
+      "body": "Gasten verschijnen hier zodra ze reserveren, of maak er zelf een aan met Nieuwe gast.",
+      "searchTitle": "Geen gast gevonden",
+      "searchBody": "Probeer een deel van de naam, het begin van het e-mailadres of de cijfers van het telefoonnummer."
+    },
+    "more": "Meer gasten laden",
+    "noContact": "Geen contactgegevens",
+    "blocked": "Geblokkeerd",
+    "created": "Gast {name} aangemaakt.",
+    "field": {
+      "notes": "Notitie over de gast",
+      "nameRequired": "Vul de naam van de gast in."
+    },
+    "save": "Gast aanmaken"
   }
 }

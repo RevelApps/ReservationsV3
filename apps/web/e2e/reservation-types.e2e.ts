@@ -148,12 +148,15 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   const row = page.getByRole('row').filter({ hasText: 'Wendy Wijn' });
   await expect(row).toContainText('High Wine');
   await expect(row).toHaveClass(/typed/);
-  const bar = page.getByRole('group', { name: 'Reserveringen per type' });
+  // FEAT-014 item 2: the counts per type are in the Filters menu.
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const bar = page.getByRole('group', { name: 'Filters' });
   await expect(bar.getByRole('button', { name: /High Wine 1/ })).toBeVisible();
   await shot(page, '04-list-types.desktop.nl');
   await bar.getByRole('button', { name: /Lunch 0/ }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Wendy Wijn' })).toHaveCount(0);
-  await bar.getByRole('button', { name: 'Alle types' }).click();
+  await bar.getByRole('button', { name: /Lunch 0/ }).click();
+  await page.keyboard.press('Escape');
 
   // The editor changes the type; the change is audited with the old and new value.
   await page

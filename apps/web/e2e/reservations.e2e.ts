@@ -482,6 +482,8 @@ for (const viewport of WIDTHS) {
     else await row(page, name).getByRole('button', { name, exact: true }).click();
     await page.setViewportSize(viewport);
     const note = editor(page).getByLabel('Notitie voor het team');
+    // At phone width the screen becomes Bookings (FEAT-017) and the editor mounts again: wait for it.
+    await expect(note).toBeVisible();
     await note.scrollIntoViewIfNeeded();
     await expect(note).toBeInViewport();
     await expect(editor(page).getByRole('button', { name: 'Wijzigingen opslaan' })).toBeInViewport();
@@ -521,10 +523,11 @@ test('at 1024 px with the forecast and "zonder tafel" pills the header wraps ins
   else await row(page, name).getByRole('button', { name, exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(page.getByTestId('day-forecast')).toBeVisible();
-  await expect(page.locator('.planhead .pill.cau')).toBeVisible();
+  // FEAT-014 item 1: the pills sit on the line under the toolbar.
+  await expect(page.locator('.dayinfo .pill.cau')).toBeVisible();
   // Nothing of the reservations screen sticks out sideways, and both pills stay readable.
   expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  for (const pill of [page.getByTestId('day-forecast'), page.locator('.planhead .pill.cau')]) {
+  for (const pill of [page.getByTestId('day-forecast'), page.locator('.dayinfo .pill.cau')]) {
     await expect(pill).toBeInViewport({ ratio: 1 });
   }
 });
