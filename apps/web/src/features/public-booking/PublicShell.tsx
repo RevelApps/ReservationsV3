@@ -1,8 +1,9 @@
 import { buttonTextColour, type PublicLocation, type WidgetDesign } from '@guestit/contracts';
-import type { CSSProperties, ReactNode } from 'react';
+import { type CSSProperties, type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import { Wordmark } from '../../ui/Wordmark';
+import { type EditSlot, useWidgetImages } from './widget-images';
 
 interface Props {
   /** The restaurant, once known: its name heads the page and its widget styling applies (SET-003). */
@@ -12,6 +13,8 @@ interface Props {
   };
   /** FEAT-021: the widget editor's preview — the language choice stays inside it, and the page says nothing is booked. */
   preview?: boolean;
+  /** FEAT-021 part (b): /embed/<slug>, framed by the restaurant's site — it tells the frame its height. */
+  embed?: boolean;
   children: ReactNode;
 }
 
@@ -36,6 +39,9 @@ export function designStyle(design: WidgetDesign): CSSProperties {
     vars['--pub-ink-2'] = `color-mix(in srgb, ${design.palette.text} 75%, transparent)`;
   }
   if (design.palette.heading) vars['--pub-heading'] = design.palette.heading;
+  vars['--pub-top-h'] = `${design.top.height}px`;
+  // An image logo keeps a transparent background unless the restaurant chose one.
+  if (design.logo.background) vars['--pub-logo-img-bg'] = design.logo.background;
   return vars as CSSProperties;
 }
 
@@ -47,9 +53,53 @@ export function designStyle(design: WidgetDesign): CSSProperties {
  * colour, the corners and the heading font. No pop-ups: everything happens
  * inside the card.
  */
-export function PublicShell({ location, preview = false, children }: Props) {
+export function PublicShell({ location, preview = false, embed = false, children }: Props) {
   const { t } = useTranslation();
+  const images = useWidgetImages();
   const design = location?.design;
+  useEmbedHeight(embed);
+  // Part (b): the logo image and the top photo, when the design has them and they can be shown.
+  const logoUrl = images.url(design?.logo.image);
+  const variant = design?.top.variant ?? 'logo';
+  const photoUrl = variant === 'logo' ? null : images.url(design?.top.photo);
+  // In the editor's preview a top variant with a photo but none chosen yet shows a place to add one.
+  const showBand = Boolean(photoUrl) || (variant !== 'logo' && Boolean(images.edit));
+  const editable = (slot: EditSlot, node: ReactNode, label: string) =>
+    images.edit ? (
+      <button
+        type="button"
+        className="pub-edit"
+        data-slot={slot}
+        aria-label={label}
+        onClick={() => images.edit?.(slot)}
+      >
+        {node}
+      </button>
+    ) : (
+      node
+    );
+  const band =
+    design && showBand
+      ? editable(
+          'top',
+          <div className="pub-top" data-empty={photoUrl ? undefined : true}>
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt=""
+                style={{
+                  objectPosition: `${design.top.x}% ${design.top.y}%`,
+                  transformOrigin: `${design.top.x}% ${design.top.y}%`,
+                  transform: design.top.zoom > 100 ? `scale(${design.top.zoom / 100})` : undefined,
+                }}
+              />
+            ) : (
+              <span>{t('pub.preview.addPhoto')}</span>
+            )}
+          </div>,
+          t('pub.preview.editPhoto'),
+        )
+      : null;
   const widget = location?.widget;
   const style = design
     ? designStyle(design)
@@ -62,11 +112,13 @@ export function PublicShell({ location, preview = false, children }: Props) {
         'data-font': design.font,
         'data-logo-bar': design.logo.bar || undefined,
         'data-logo-centred': design.logo.centred || undefined,
+        'data-top': showBand ? variant : undefined,
+        'data-logo-image': logoUrl ? true : undefined,
       }
     : {};
   return (
     <div
-      className={`pub${preview ? ' pub-preview' : ''}`}
+      className={`pub${preview ? ' pub-preview' : ''}${embed ? ' pub-embed' : ''}`}
       style={style}
       data-headings={design ? undefined : (widget?.headings ?? 'sans')}
       {...data}
@@ -76,12 +128,19 @@ export function PublicShell({ location, preview = false, children }: Props) {
           {t('pub.preview.note')}
         </p>
       ) : null}
+      {variant === 'photo_above_logo' || variant === 'photo' || variant === 'logo_on_edge' ? band : null}
       <header className="pub-head">
         {location ? (
           <div className="pub-brand">
-            <span className="pub-logo" aria-hidden="true">
-              {location.name.slice(0, 1).toUpperCase()}
-            </span>
+            {showBand && variant === 'photo'
+              ? null
+              : editable(
+                  'logo',
+                  <span className="pub-logo" aria-hidden="true">
+                    {logoUrl ? <img src={logoUrl} alt="" /> : location.name.slice(0, 1).toUpperCase()}
+                  </span>,
+                  t('pub.preview.editLogo'),
+                )}
             <span>
               <span className="pub-name">{location.name}</span>
               <span className="pub-town">{location.town}</span>
@@ -92,7 +151,8 @@ export function PublicShell({ location, preview = false, children }: Props) {
         )}
         <LanguageSwitch codes remember={!preview} />
       </header>
-      {design?.layout === 'banner' && location ? (
+      {variant === 'logo_above_photo' ? band : null}
+      {design?.layout === 'banner' && location && !photoUrl ? (
         <div className="pub-banner" aria-hidden="true">
           <span>{location.name}</span>
         </div>
@@ -102,4 +162,31 @@ export function PublicShell({ location, preview = false, children }: Props) {
       </main>
     </div>
   );
+}
+
+/**
+ * In /embed/<slug> the page tells the restaurant's site how tall it is, so an
+ * embedded widget needs no scroll bar of its own, and that Escape was pressed,
+ * so a panel closes (embed.js; DR-158). Nothing else is sent.
+ */
+function useEmbedHeight(embed: boolean): void {
+  useEffect(() => {
+    if (!embed || window.parent === window) return;
+    const root = document.querySelector<HTMLElement>('.pub');
+    if (!root) return;
+    // The page's own height (not the frame's), so the frame can also shrink.
+    const send = () => window.parent.postMessage({ type: 'guestit:height', height: root.offsetHeight }, '*');
+    send();
+    // Escape inside the widget closes the panel it opened in (embed.js).
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') window.parent.postMessage({ type: 'guestit:close' }, '*');
+    };
+    document.addEventListener('keydown', onKey);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(send);
+    observer?.observe(root);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      observer?.disconnect();
+    };
+  }, [embed]);
 }

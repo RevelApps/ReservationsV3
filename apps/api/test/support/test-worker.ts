@@ -27,6 +27,7 @@ import {
   purgeAttachments,
   ScannerUnavailableError,
   scanAttachment,
+  scanWidgetAsset,
   type ExternalRestaurantProvider,
   externalSyncJob,
   externalSyncSweep,
@@ -172,6 +173,18 @@ export async function startTestWorker(
         };
         const last = deps.lastAttempt ?? ATTACHMENT_SCAN_RETRY.retryLimit;
         return scanAttachment({ db, store: deps.store, scanner, logger, now }, context.scope!, payload.attachmentId, {
+          number: context.attempt,
+          last: context.attempt >= last,
+        });
+      },
+      widgetAssetScan: (payload, context) => {
+        const deps = options.attachments;
+        if (!deps) throw new ScannerUnavailableError('no object store in this test');
+        const scanner = deps.scanner ?? {
+          scan: () => Promise.reject(new ScannerUnavailableError('no scanner in this test')),
+        };
+        const last = deps.lastAttempt ?? ATTACHMENT_SCAN_RETRY.retryLimit;
+        return scanWidgetAsset({ db, store: deps.store, scanner, logger, now }, context.scope!, payload.assetId, {
           number: context.attempt,
           last: context.attempt >= last,
         });

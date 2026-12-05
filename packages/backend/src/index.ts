@@ -35,6 +35,7 @@ export * from './notifications/sms-usage.ts';
 export * from './files/object-store.ts';
 export * from './files/malware-scanner.ts';
 export * from './files/attachment-jobs.ts';
+export * from './files/widget-asset-jobs.ts';
 export * from './guests/identity-keys.ts';
 export * from './guests/matching.ts';
 // Block B24: the service rules and their readers, shared by the api and the import dry run (worker).

@@ -1402,3 +1402,158 @@ tr[draggable='true'] .grouprow {
   margin: 8px 0;
   padding-left: 18px;
 }
+
+/* FEAT-021 part (b): images, the top of the widget, embedding. */
+.wde-image {
+  padding: 10px 0;
+  border-top: 1px solid var(--divider);
+}
+.wde-image:focus {
+  outline: 2px solid var(--accent, var(--ink-1));
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.wde-image .lbl {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.wde-image-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wde-image-thumb {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 52px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+}
+.wde-image-thumb[data-empty] {
+  border-style: dashed;
+}
+.wde-image-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wde-image-actions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* The file input is reached through its visible button; it stays in the accessibility tree. */
+.wde-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.wde-image.field-invalid .wde-image-thumb {
+  border-color: var(--critical);
+}
+.wde-image .sub,
+.wde-image .field-error {
+  margin: 6px 0 0;
+}
+.wde-tops {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+}
+.wde-pic[class*='wde-top-'] {
+  grid-template-rows: 1fr 1fr;
+}
+.wde-top-logo i:first-child,
+.wde-top-logo_above_photo i:first-child,
+.wde-top-photo_above_logo i:last-child,
+.wde-top-logo_on_edge i:last-child {
+  width: 30%;
+  justify-self: center;
+}
+.wde-top-logo i:last-child {
+  opacity: 0.35;
+}
+.wde-top-logo_above_photo i:last-child,
+.wde-top-photo i,
+.wde-top-photo_above_logo i:first-child,
+.wde-top-logo_on_edge i:first-child {
+  background: var(--ink-3);
+}
+.wde-top-photo {
+  grid-template-rows: 1fr;
+}
+.wde-top-photo i:last-child {
+  display: none;
+}
+.wde-top-logo_on_edge i:last-child {
+  margin-top: -12px;
+  border: 2px solid var(--surface-0);
+}
+.wde-place-floating,
+.wde-place-own_button,
+.wde-place-embedded {
+  grid-template-rows: 8px 1fr 12px;
+}
+.wde-place-floating i:last-child {
+  width: 40%;
+  justify-self: end;
+  border-radius: 6px;
+  background: var(--ink-3);
+}
+.wde-place-own_button i:first-child {
+  width: 34%;
+  justify-self: end;
+  background: var(--ink-3);
+}
+.wde-place-embedded i:nth-child(2) {
+  margin: 0 18%;
+  background: var(--ink-3);
+}
+.wde-domains {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.wde-domains li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.wde-domain-row {
+  display: flex;
+  gap: 8px;
+}
+.wde-domain-row input {
+  flex: 1;
+  min-width: 0;
+}
+.wde-domain-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.wde-code {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.wde-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}

@@ -2237,7 +2237,8 @@
         "layout": "Layout",
         "branding": "Branding",
         "texts": "Texte",
-        "questions": "Fragen"
+        "questions": "Fragen",
+        "embed": "Einbetten"
       },
       "state": {
         "stale": "Jemand anderes hat das Design geändert. Neu laden; Ihre letzte Änderung wurde nicht gespeichert.",
@@ -2262,7 +2263,14 @@
         "none": "Keine aktiven Reservierungstypen. Legen Sie sie unter Reservierungstypen an; Gäste sehen sie, wenn die Abfrage aktiv ist.",
         "description": "Kurzbeschreibung ({language})",
         "price": "Preis (optional)",
-        "priceInvalid": "Geben Sie einen Betrag ein, zum Beispiel 39,50."
+        "priceInvalid": "Geben Sie einen Betrag ein, zum Beispiel 39,50.",
+        "photo": "Foto",
+        "photoAt": {
+          "left": "Links",
+          "top": "Oben",
+          "none": "Keine"
+        },
+        "photoOf": "Foto von {name}"
       },
       "logo": {
         "title": "Logo",
@@ -2270,7 +2278,8 @@
         "background": "Logo-Hintergrund",
         "sameAsButton": "Wie die Schaltfläche",
         "bar": "Kopfleiste",
-        "centred": "Zentriert"
+        "centred": "Zentriert",
+        "image": "Logobild"
       },
       "colours": {
         "title": "Farben",
@@ -2311,9 +2320,66 @@
         "title": "Titel",
         "packageQuestion": "Frage nach dem Arrangement",
         "timesHeading": "Überschrift der Zeiten",
-        "button": "Schaltflächentext"
+        "button": "Schaltflächentext",
+        "floatingButton": "Schwebende Schaltfläche"
       },
-      "questionsSub": "Was der Gast ausfüllt. Diese Einstellungen gelten direkt nach Speichern, ohne Veröffentlichen."
+      "questionsSub": "Was der Gast ausfüllt. Diese Einstellungen gelten direkt nach Speichern, ohne Veröffentlichen.",
+      "image": {
+        "upload": "Hochladen",
+        "replace": "Ersetzen",
+        "remove": "Entfernen",
+        "uploading": "Wird hochgeladen…",
+        "checking": "Wird auf Viren geprüft; erscheint, sobald es sicher ist.",
+        "refused": "Die Virenprüfung hat dieses Bild abgelehnt; es wird nicht gezeigt. Wählen Sie ein anderes.",
+        "rules": "JPEG, PNG oder WebP, höchstens 10 MB.",
+        "problem": {
+          "type": "Nur JPEG-, PNG- und WebP-Bilder.",
+          "size": "Ein Bild darf höchstens 10 MB groß sein.",
+          "damaged": "Die Datei ist beschädigt oder unvollständig.",
+          "limit": "Dieser Standort hat seine 200 Bilder erreicht.",
+          "failed": "Das Hochladen hat nicht geklappt. Bitte erneut versuchen."
+        }
+      },
+      "top": {
+        "title": "Oberer Bereich",
+        "logo": "Logo",
+        "logo_above_photo": "Logo über Foto",
+        "photo": "Nur Foto",
+        "photo_above_logo": "Foto über Logo",
+        "logo_on_edge": "Logo am Fotorand",
+        "image": "Foto oben",
+        "height": "Höhe",
+        "zoom": "Zoom",
+        "x": "Position horizontal",
+        "y": "Position vertikal"
+      },
+      "embed": {
+        "placement": "Platzierung",
+        "placementSub": "Wie das Widget auf Ihrer eigenen Website erscheint. Gilt nach dem Veröffentlichen.",
+        "floating": "Schwebende Schaltfläche",
+        "own_button": "Hinter eigener Schaltfläche",
+        "embedded": "In der Seite",
+        "domains": "Erlaubte Websites",
+        "domainsSub": "Nur Seiten auf diesen Domains dürfen das Widget zeigen, zum Beispiel restaurant.nl oder *.restaurant.nl. Gilt sofort.",
+        "removeDomain": "{domain} entfernen",
+        "noDomains": "Noch keine Websites: Das Widget lässt sich nur über den Link öffnen.",
+        "addDomain": "Website hinzufügen",
+        "add": "Hinzufügen",
+        "domainInvalid": "Geben Sie nur einen Domainnamen ein, z. B. restaurant.nl (ohne https:// oder Pfad).",
+        "stale": "Jemand anderes hat die Liste inzwischen geändert. Abbrechen und erneut versuchen.",
+        "failed": "Speichern hat nicht geklappt. Bitte erneut versuchen.",
+        "saveDomains": "Websites speichern",
+        "code": "Code für Ihre Website",
+        "codeSub": {
+          "floating": "Fügen Sie diese Zeile direkt vor </body> ein. Unten rechts erscheint eine Schaltfläche, die das Widget öffnet.",
+          "own_button": "Fügen Sie die Skriptzeile direkt vor </body> ein und geben Sie Ihrer eigenen Schaltfläche das Attribut data-guestit-open.",
+          "embedded": "Fügen Sie diese Zeile dort in die Seite ein, wo das Widget erscheinen soll."
+        },
+        "codeNoDomains": "Fügen Sie zuerst Ihre Website unter Erlaubte Websites hinzu; sonst zeigen Browser das Widget nicht.",
+        "copy": "Code kopieren",
+        "copied": "Kopiert",
+        "link": "Oder teilen Sie den Link:"
+      }
     }
   },
   "notify": {
@@ -2594,7 +2660,10 @@
       "body": "{name} nimmt derzeit keine Reservierungen über Google an."
     },
     "preview": {
-      "note": "Vorschau — es wird nichts gebucht oder gesendet."
+      "note": "Vorschau — es wird nichts gebucht oder gesendet.",
+      "addPhoto": "Klicken, um ein Foto hinzuzufügen",
+      "editPhoto": "Foto oben ändern",
+      "editLogo": "Logo ändern"
     }
   },
   "admin": {

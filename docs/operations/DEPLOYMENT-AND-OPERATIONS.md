@@ -126,6 +126,8 @@ in the database, not as environment variables.
 | `AI_PROVIDER_API_KEY`, `AI_PROVIDER_REGION` | worker | reserved for the real AI provider once DR-23 is verified (EU processing, no retention); masked data only |
 | `TZ` | all | always `UTC`; restaurant logic uses each location's IANA zone |
 | `PORT` | api | HTTP port of the API (default 3000) |
+| `API_UPSTREAM` | web (container) | where nginx asks the api for a location's frame policy for `/embed/<slug>` (default `http://api:3000`; FEAT-021 part (b), DR-158); unreachable = the embed page answers 500 |
+| `NGINX_RESOLVER` | web (container) | the DNS resolver nginx uses for `API_UPSTREAM` (default `127.0.0.11`, Docker's) |
 | `API_PROXY_TARGET` | web (dev and preview only) | where the Vite dev and preview servers forward `/api` (default `http://localhost:3000`); the end-to-end tests point it at their own api (block B16) |
 | `E2E_API_PORT`, `E2E_BUILD_API`, `E2E_SCREENSHOTS` | tests only | end-to-end tests (block B16): port of the test api (default 3100); `0` reuses an existing api build; `1` writes the review screenshots to `docs/implementation/screenshots/b16/` |
 | `COMMIT_SHA` | api | commit of the running build, reported by `GET /health`; set at image build (block B02); outside production the API falls back to the local git checkout |

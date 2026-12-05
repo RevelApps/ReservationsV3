@@ -31,5 +31,7 @@ import { AttachmentsService, OBJECT_STORE } from './attachments.service';
       },
     },
   ],
+  // FEAT-021 part (b): widget images use the same private storage.
+  exports: [OBJECT_STORE],
 })
 export class FilesModule {}

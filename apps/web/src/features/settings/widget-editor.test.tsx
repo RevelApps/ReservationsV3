@@ -10,6 +10,10 @@ import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
 // Publish and Restore send the version they show (AC-2, AC-3); the preview is
 // the real booking page and books nothing; a typed colour that is not one is
 // marked and never saved; a conflict is explained.
+//
+// Part (b) (DR-146, DR-158): a refused file says why (AC-4); a clean image
+// shows in the preview; a click on the logo in the preview opens its field;
+// the embed tab checks a host name and gives the code for the placement.
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
 const MANAGER = [...ALL_PERMISSIONS, 'settings.modify'];
@@ -64,6 +68,8 @@ function setup(handlers: Record<string, Handler> = {}) {
         ],
       }),
     [`GET ${BOOK}`]: () => ok(publicLocation({ name: 'Noord Utrecht', design: start })),
+    [`GET ${BASE}/widget-assets`]: () => ok({ items: [] }),
+    [`GET ${BASE}/widget-embed`]: () => ok({ domains: [], version: 0, slug: SLUG, baseUrl: 'https://book.guestit.nl' }),
     [`GET ${BOOK}/availability/month`]: () => ok(month(2)),
     [`GET ${BOOK}/availability`]: () => ok(day(TODAY, 2, [slot('18:30'), slot('19:00')])),
     ...handlers,
@@ -214,5 +220,98 @@ describe('the widget editor (FEAT-021)', () => {
     await screen.findByText(/Iemand anders heeft het ontwerp gewijzigd/, {}, { timeout: 2000 });
     expect(screen.getByRole('button', { name: 'Opnieuw laden' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publiceren' })).toBeDisabled();
+  });
+
+  it('refuses a file that is not a JPEG, PNG or WebP image, and says why (AC-4)', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/widget`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('tab', { name: 'Huisstijl' }));
+    const field = screen.getByRole('group', { name: 'Logo-afbeelding' });
+    const input = within(field).getByLabelText('Uploaden');
+    fireEvent.change(input, { target: { files: [new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })] } });
+    expect(await within(field).findByRole('alert')).toHaveTextContent('Alleen JPEG-, PNG- en WebP-afbeeldingen.');
+    const big = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [big] } });
+    expect(await within(field).findByRole('alert')).toHaveTextContent('Een afbeelding mag maximaal 10 MB zijn.');
+    expect(api.count(`POST ${BASE}/widget-assets`)).toBe(0);
+  });
+
+  it('uploads a logo; once clean it shows in the preview, and a click on it opens its field (AC-4, behaviour 5)', async () => {
+    const LOGO = '0192f0a0-0000-7000-8000-0000000000a1';
+    let scanned = false;
+    const asset = () => ({
+      id: LOGO,
+      contentType: 'image/png',
+      sizeBytes: 120,
+      scanStatus: scanned ? 'clean' : 'quarantined',
+      createdAt: '2026-11-20T09:00:00.000Z',
+    });
+    const api = setup({
+      [`POST ${BASE}/widget-assets`]: () => ok({ asset: asset(), duplicate: false }),
+      [`GET ${BASE}/widget-assets`]: () => ok({ items: scanned ? [asset()] : [] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/widget`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('tab', { name: 'Huisstijl' }));
+    const field = screen.getByRole('group', { name: 'Logo-afbeelding' });
+    fireEvent.change(within(field).getByLabelText('Uploaden'), {
+      target: { files: [new File([new Uint8Array([137, 80, 78, 71])], 'logo.png', { type: 'image/png' })] },
+    });
+    expect(await within(field).findByText(/Wordt op virussen gecontroleerd/)).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/widget-assets`)).toBe(1);
+    expect(shell().querySelector('.pub-logo img')).toBeNull();
+    // The draft keeps the image id; the preview shows it once the scan says clean.
+    await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(1), { timeout: 2000 });
+    const sent = api.calls.find((c) => c.key === `PUT ${BASE}/widget-design/draft`)!;
+    expect((sent.body as { design: WidgetDesign }).design.logo.image).toBe(LOGO);
+    scanned = true;
+    await waitFor(
+      () =>
+        expect(shell().querySelector('.pub-logo img')).toHaveAttribute(
+          'src',
+          `/api${BASE}/widget-assets/${LOGO}/content`,
+        ),
+      { timeout: 4000 },
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Indeling' }));
+    fireEvent.click(within(preview()).getByRole('button', { name: 'Logo wijzigen' }));
+    expect(screen.getByRole('tab', { name: 'Huisstijl' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Logo-afbeelding' })).toHaveFocus());
+  });
+
+  it('the embed tab checks the host name, saves the list at once and gives the code for the placement (item 7)', async () => {
+    const api = setup({
+      [`PUT ${BASE}/widget-embed`]: (body) =>
+        ok({ ...(body as object), version: 1, slug: SLUG, baseUrl: 'https://book.guestit.nl' }),
+    });
+    renderApp(`/l/${LOC_A}/settings/widget`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('tab', { name: 'Insluiten' }));
+    const code = await screen.findByText(/embed\.js/);
+    expect(code.textContent).toContain('src="https://book.guestit.nl/embed.js"');
+    expect(code.textContent).toContain(`data-guestit="${SLUG}"`);
+    expect(code.textContent).toContain('data-placement="floating"');
+    expect(screen.getByText(/Voeg eerst uw website toe/)).toHaveAttribute('role', 'note');
+
+    const entry = screen.getByLabelText('Website toevoegen');
+    fireEvent.change(entry, { target: { value: 'https://restaurant.nl/menu' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Toevoegen' }));
+    expect(screen.getByText(/Vul alleen een domeinnaam in/)).toBeInTheDocument();
+    expect(entry).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(entry, { target: { value: 'Restaurant.nl' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Toevoegen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Websites opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/widget-embed`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/widget-embed`)!.body).toEqual({
+      version: 0,
+      domains: ['restaurant.nl'],
+    });
+
+    // The placement is part of the design: the code follows it, and the draft is saved.
+    fireEvent.click(screen.getByRole('button', { name: 'In de pagina' }));
+    expect((await screen.findByText(/embed\.js/)).textContent).toContain('data-placement="embedded"');
+    await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(1), { timeout: 2000 });
   });
 });

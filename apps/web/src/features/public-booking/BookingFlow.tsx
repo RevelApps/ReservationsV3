@@ -12,7 +12,7 @@ import { translated } from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, NetworkError, newIdempotencyKey } from '../../lib/api/client';
+import { ApiError, NetworkError, newIdempotencyKey, randomId } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
 import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
@@ -21,6 +21,7 @@ import { Calendar, selectable } from './Calendar';
 import { CaptchaChallenge } from './CaptchaChallenge';
 import { DetailsForm, type GuestDetails } from './DetailsForm';
 import { AgreedExperience, ExperienceCard, useRewardPhrase } from './ExperienceCard';
+import { useWidgetImages } from './widget-images';
 
 export interface FlowStart {
   pax: number;
@@ -82,6 +83,9 @@ export function BookingFlow({
   const own = (key: WidgetTextKey, standard: string) => location.design.texts[locale]?.[key]?.trim() || standard;
   const packages = location.design.packages;
   const packageOf = (id: string) => packages.items[id];
+  // Part (b): the package photo, when the layout shows photos and the image can be shown.
+  const images = useWidgetImages();
+  const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
   const queryClient = useQueryClient();
   const today = location.today;
   const horizonEnd = addDays(today, location.horizonDays);
@@ -178,7 +182,7 @@ export function BookingFlow({
     const key = [kind, date, chosen.time, pax, offer.experienceId, offer.alternativeTime].join('|');
     if (counted.current.has(key)) return;
     counted.current.add(key);
-    session.current ??= crypto.randomUUID();
+    session.current ??= randomId();
     publicApi
       .experienceEvent(
         slug,
@@ -459,7 +463,7 @@ export function BookingFlow({
                   <span className="pub-req">{t('pub.type.required')}</span>
                 </legend>
                 {location.design.layout === 'compact' &&
-                typesOfDay.every((type) => !hasDetails(packageOf(type.id), locale)) ? (
+                typesOfDay.every((type) => !hasDetails(packageOf(type.id), locale) && !photoOf(type.id)) ? (
                   <div className="pub-opts">
                     {typesOfDay.map((type) => (
                       <button
@@ -475,10 +479,11 @@ export function BookingFlow({
                   </div>
                 ) : (
                   // FEAT-021: packages as cards, with the description and price the restaurant wrote.
-                  <div className="pub-pkgs" data-cols={packages.columns}>
+                  <div className="pub-pkgs" data-cols={packages.columns} data-photo={packages.photo}>
                     {typesOfDay.map((type) => {
                       const item = packageOf(type.id);
                       const description = item?.description[locale]?.trim();
+                      const photo = photoOf(type.id);
                       return (
                         <button
                           key={type.id}
@@ -487,11 +492,14 @@ export function BookingFlow({
                           aria-pressed={chosenType === type.id}
                           onClick={() => setTypeId(type.id)}
                         >
-                          <span className="pub-pkg-name">{type.name}</span>
-                          {description ? <span className="pub-pkg-desc">{description}</span> : null}
-                          {item?.priceCents != null ? (
-                            <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
-                          ) : null}
+                          {photo ? <img className="pub-pkg-photo" src={photo} alt="" /> : null}
+                          <span className="pub-pkg-body">
+                            <span className="pub-pkg-name">{type.name}</span>
+                            {description ? <span className="pub-pkg-desc">{description}</span> : null}
+                            {item?.priceCents != null ? (
+                              <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
+                            ) : null}
+                          </span>
                         </button>
                       );
                     })}

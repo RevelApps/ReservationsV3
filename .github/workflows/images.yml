@@ -51,6 +51,9 @@ jobs:
           curl -fs http://localhost:8080/ | grep -q 'id="root"'
           curl -fs http://localhost:8080/book/some-restaurant | grep -q 'id="root"'
           curl -fsI http://localhost:8080/ | grep -i '^x-request-id: '
+          # FEAT-021 part (b): the embed script is served; without the api the embed page fails closed.
+          curl -fs http://localhost:8080/embed.js | grep -q 'guestit'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/embed/some-restaurant)" = 500
       - name: Container logs
         if: always()
         run: for c in api worker web; do echo "::group::$c"; docker logs "$c" 2>&1 | tail -50 || true; echo "::endgroup::"; done

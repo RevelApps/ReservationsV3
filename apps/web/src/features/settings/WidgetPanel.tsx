@@ -11,17 +11,22 @@ import {
   type WidgetHeadings,
   type WidgetStyle,
   type WidgetTextKey,
+  type WidgetTopVariant,
 } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { formatDateTime } from '../../lib/i18n';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, SaveBar, SettingRow, Switch } from './controls';
+import type { EditSlot } from '../public-booking/widget-images';
 import { useLocationDraft } from './useLocationDraft';
+import { useWidgetAssets } from './useWidgetAssets';
 import { useWidgetDesign } from './useWidgetDesign';
+import { WidgetEmbedTab } from './WidgetEmbedTab';
+import { WidgetImageField } from './WidgetImageField';
 import { WidgetPreview } from './WidgetPreview';
 
 /** The prototype's four styles (WSTYLE), HQ's defaults for a new location's design (HqPanel). */
@@ -33,12 +38,12 @@ export const STYLE_PRESETS: Record<WidgetStyle, { accent: string; headings: Widg
     fresh: { accent: '#4D8A8C', headings: 'sans', corners: 12 },
   };
 
-type Tab = 'layout' | 'branding' | 'texts' | 'questions';
-const TABS: Tab[] = ['layout', 'branding', 'texts', 'questions'];
+type Tab = 'layout' | 'branding' | 'texts' | 'embed' | 'questions';
+const TABS: Tab[] = ['layout', 'branding', 'texts', 'embed', 'questions'];
 const LAYOUTS: WidgetLayout[] = ['compact', 'cards', 'banner'];
 const FONTS: WidgetFont[] = ['sans', 'classic_serif', 'modern_serif', 'geometric'];
-/** The texts part (a) applies; the floating-button label follows with the embed code in part (b). */
-const TEXTS: WidgetTextKey[] = ['title', 'packageQuestion', 'timesHeading', 'button'];
+const TOPS: WidgetTopVariant[] = ['logo', 'logo_above_photo', 'photo', 'photo_above_logo', 'logo_on_edge'];
+const TEXTS: WidgetTextKey[] = ['title', 'packageQuestion', 'timesHeading', 'button', 'floatingButton'];
 const STANDARD: Record<WidgetTextKey, string> = {
   title: 'pub.party.title',
   packageQuestion: 'pub.type.label',
@@ -62,6 +67,32 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
   const [language, setLanguage] = useState<Locale>((i18n.resolvedLanguage ?? 'nl') as Locale);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const id = useId();
+  const assets = useWidgetAssets();
+  // FEAT-021 behaviour 5: a click on the logo or the top photo in the preview opens that field.
+  const logoSlot = useRef<HTMLDivElement>(null);
+  const topSlot = useRef<HTMLDivElement>(null);
+  const focusNext = useRef<EditSlot | null>(null);
+  const images = useMemo(
+    () => ({
+      url: assets.url,
+      edit: readOnly
+        ? undefined
+        : (slot: EditSlot) => {
+            focusNext.current = slot;
+            setTab('branding');
+          },
+    }),
+    [assets.url, readOnly],
+  );
+  // After the Branding tab is drawn, the clicked part's field gets the focus.
+  useEffect(() => {
+    const slot = focusNext.current;
+    const target = slot === 'logo' ? logoSlot.current : slot === 'top' ? topSlot.current : null;
+    if (!target) return;
+    focusNext.current = null;
+    target.scrollIntoView?.({ block: 'center' });
+    target.focus({ preventScroll: true });
+  });
 
   if (w.query.isPending) return <LoadingState />;
   if (w.query.isError || !w.design || !w.server)
@@ -145,16 +176,21 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
           </div>
           <div className="pbody" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`}>
             <fieldset className="wde-fields" disabled={readOnly}>
-              {tab === 'layout' ? <LayoutTab design={design} set={set} language={language} /> : null}
-              {tab === 'branding' ? <BrandingTab design={design} set={set} /> : null}
+              {tab === 'layout' ? <LayoutTab design={design} set={set} language={language} assets={assets} /> : null}
+              {tab === 'branding' ? (
+                <BrandingTab design={design} set={set} assets={assets} logoSlot={logoSlot} topSlot={topSlot} />
+              ) : null}
               {tab === 'texts' ? (
                 <TextsTab design={design} set={set} language={language} onLanguage={setLanguage} />
               ) : null}
             </fieldset>
+            {tab === 'embed' ? (
+              <WidgetEmbedTab design={design} set={set} language={language} readOnly={readOnly} />
+            ) : null}
             {tab === 'questions' ? <QuestionsTab readOnly={readOnly} /> : null}
           </div>
         </div>
-        <WidgetPreview design={design} language={language} />
+        <WidgetPreview design={design} language={language} images={images} />
       </div>
     </div>
   );
@@ -186,8 +222,9 @@ interface TabProps {
   design: WidgetDesign;
   set: (patch: Partial<WidgetDesign>) => void;
 }
+type Assets = ReturnType<typeof useWidgetAssets>;
 
-function LayoutTab({ design, set, language }: TabProps & { language: Locale }) {
+function LayoutTab({ design, set, language, assets }: TabProps & { language: Locale; assets: Assets }) {
   const { t } = useTranslation();
   const scope = useScope();
   const types = useQuery({
@@ -197,7 +234,7 @@ function LayoutTab({ design, set, language }: TabProps & { language: Locale }) {
   const active = (types.data?.items ?? []).filter((type) => type.active);
   const packages = design.packages;
   const setItem = (typeId: string, patch: Partial<WidgetDesign['packages']['items'][string]>) => {
-    const current = packages.items[typeId] ?? { description: {}, priceCents: null };
+    const current = packages.items[typeId] ?? { description: {}, priceCents: null, photo: null };
     set({ packages: { ...packages, items: { ...packages.items, [typeId]: { ...current, ...patch } } } });
   };
   return (
@@ -240,6 +277,20 @@ function LayoutTab({ design, set, language }: TabProps & { language: Locale }) {
             ))}
           </span>
         </SettingRow>
+        <SettingRow title={t('settings.widgetEditor.packages.photo')}>
+          <span className="seg" role="group" aria-label={t('settings.widgetEditor.packages.photo')}>
+            {(['left', 'top', 'none'] as const).map((photo) => (
+              <button
+                key={photo}
+                type="button"
+                aria-pressed={packages.photo === photo}
+                onClick={() => set({ packages: { ...packages, photo } })}
+              >
+                {t(`settings.widgetEditor.packages.photoAt.${photo}`)}
+              </button>
+            ))}
+          </span>
+        </SettingRow>
         {types.isPending ? (
           <LoadingState />
         ) : active.length === 0 ? (
@@ -268,6 +319,14 @@ function LayoutTab({ design, set, language }: TabProps & { language: Locale }) {
                     cents={item?.priceCents ?? null}
                     onChange={(priceCents) => setItem(type.id, { priceCents })}
                   />
+                  {packages.photo === 'none' ? null : (
+                    <WidgetImageField
+                      label={t('settings.widgetEditor.packages.photoOf', { name: type.name })}
+                      value={item?.photo ?? null}
+                      assets={assets}
+                      onChange={(photo) => setItem(type.id, { photo })}
+                    />
+                  )}
                 </li>
               );
             })}
@@ -325,7 +384,17 @@ function PriceField({
   );
 }
 
-function BrandingTab({ design, set }: TabProps) {
+function BrandingTab({
+  design,
+  set,
+  assets,
+  logoSlot,
+  topSlot,
+}: TabProps & {
+  assets: Assets;
+  logoSlot: RefObject<HTMLDivElement | null>;
+  topSlot: RefObject<HTMLDivElement | null>;
+}) {
   const { t } = useTranslation();
   const colours = design.palette;
   const setColour = (key: keyof WidgetDesign['palette'], value: string | null) =>
@@ -337,6 +406,13 @@ function BrandingTab({ design, set }: TabProps) {
     <>
       <div className="edsec">
         <h3>{t('settings.widgetEditor.logo.title')}</h3>
+        <WidgetImageField
+          ref={logoSlot}
+          label={t('settings.widgetEditor.logo.image')}
+          value={logo.image}
+          assets={assets}
+          onChange={(image) => set({ logo: { ...logo, image } })}
+        />
         <SettingRow first title={t('settings.widgetEditor.logo.height')}>
           <span className="wde-range">
             <input
@@ -372,6 +448,7 @@ function BrandingTab({ design, set }: TabProps) {
           />
         </SettingRow>
       </div>
+      <TopSection design={design} set={set} assets={assets} slot={topSlot} />
       <div className="edsec">
         <h3>{t('settings.widgetEditor.colours.title')}</h3>
         <ColourField
@@ -450,6 +527,71 @@ function BrandingTab({ design, set }: TabProps) {
         </div>
       </div>
     </>
+  );
+}
+
+/** The top of the widget (FEAT-021 behaviour 4): logo and/or photo, the band's height, zoom and focus point. */
+function TopSection({
+  design,
+  set,
+  assets,
+  slot,
+}: TabProps & { assets: Assets; slot: RefObject<HTMLDivElement | null> }) {
+  const { t } = useTranslation();
+  const top = design.top;
+  const range = (key: 'height' | 'zoom' | 'x' | 'y', min: number, max: number, unit: string) => (
+    <SettingRow title={t(`settings.widgetEditor.top.${key}`)}>
+      <span className="wde-range">
+        <input
+          type="range"
+          min={min}
+          max={max}
+          value={top[key]}
+          aria-label={t(`settings.widgetEditor.top.${key}`)}
+          onChange={(e) => set({ top: { ...top, [key]: Number(e.target.value) } })}
+        />
+        <output>
+          {top[key]} {unit}
+        </output>
+      </span>
+    </SettingRow>
+  );
+  return (
+    <div className="edsec">
+      <h3>{t('settings.widgetEditor.top.title')}</h3>
+      <div className="wde-thumbs wde-tops" role="group" aria-label={t('settings.widgetEditor.top.title')}>
+        {TOPS.map((variant) => (
+          <button
+            key={variant}
+            type="button"
+            className="wde-thumb"
+            aria-pressed={top.variant === variant}
+            onClick={() => set({ top: { ...top, variant } })}
+          >
+            <span className={`wde-pic wde-top-${variant}`} aria-hidden="true">
+              <i />
+              <i />
+            </span>
+            <span>{t(`settings.widgetEditor.top.${variant}`)}</span>
+          </button>
+        ))}
+      </div>
+      {top.variant === 'logo' ? null : (
+        <>
+          <WidgetImageField
+            ref={slot}
+            label={t('settings.widgetEditor.top.image')}
+            value={top.photo}
+            assets={assets}
+            onChange={(photo) => set({ top: { ...top, photo } })}
+          />
+          {range('height', 80, 320, 'px')}
+          {range('zoom', 100, 300, '%')}
+          {range('x', 0, 100, '%')}
+          {range('y', 0, 100, '%')}
+        </>
+      )}
+    </div>
   );
 }
 

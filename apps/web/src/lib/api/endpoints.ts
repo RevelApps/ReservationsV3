@@ -1,5 +1,9 @@
 import {
   type SaveWidgetDraftRequest,
+  type SaveWidgetEmbedRequest,
+  WidgetAssetList,
+  WidgetAssetUploadResult,
+  WidgetEmbed,
   WidgetDesignState,
   ActivityPage,
   ActivityPeople,
@@ -450,6 +454,13 @@ export const api = {
     apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignState }),
   restoreWidgetDesign: (scope: Scope, version: number) =>
     apiRequest('POST', at(scope, '/widget-design/restore'), { body: { version }, schema: WidgetDesignState }),
+  // FEAT-021 part (b): widget images and the allowed-domain list.
+  widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
+  uploadWidgetAsset: (scope: Scope, file: Blob) =>
+    apiUpload(at(scope, '/widget-assets'), file, WidgetAssetUploadResult),
+  widgetEmbed: (scope: Scope) => apiRequest('GET', at(scope, '/widget-embed'), { schema: WidgetEmbed }),
+  saveWidgetEmbed: (scope: Scope, body: SaveWidgetEmbedRequest) =>
+    apiRequest('PUT', at(scope, '/widget-embed'), { body, schema: WidgetEmbed }),
   offers: (scope: Scope) => apiRequest('GET', at(scope, '/offers'), { schema: OfferList }),
   createOffer: (scope: Scope, body: CreateOfferRequest) =>
     apiRequest('POST', at(scope, '/offers'), { body, schema: Offer }),

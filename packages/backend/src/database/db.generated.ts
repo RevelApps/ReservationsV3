@@ -1673,6 +1673,21 @@ export interface WaitlistEntry {
   wanted_time: string | null;
 }
 
+export interface WidgetAsset {
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  scan_detail: string | null;
+  scan_status: Generated<string>;
+  scanned_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string;
+}
+
 export interface WidgetDesign {
   design: Json;
   location_id: string;
@@ -1680,6 +1695,15 @@ export interface WidgetDesign {
   published_at: Timestamp | null;
   published_by: string | null;
   status: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
+export interface WidgetEmbed {
+  domains: Generated<string[]>;
+  location_id: string;
+  organisation_id: string;
   updated_at: Generated<Timestamp>;
   updated_by: string | null;
   version: Generated<number>;
@@ -1802,7 +1826,9 @@ export interface DB {
   trusted_device: TrustedDevice;
   user_: User;
   waitlist_entry: WaitlistEntry;
+  widget_asset: WidgetAsset;
   widget_design: WidgetDesign;
+  widget_embed: WidgetEmbed;
   zone: Zone;
   zone_removal: ZoneRemoval;
 }

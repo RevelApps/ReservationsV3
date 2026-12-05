@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { WidgetDesign, WidgetDesignState } from '@guestit/contracts';
+import { designAssetIds, type WidgetDesign, type WidgetDesignState } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -9,6 +9,7 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import { WidgetAssetsService } from './widget-assets.service';
 import { canonical, parseDesign, startingDesign } from './widget-design-records';
 
 interface Row {
@@ -33,6 +34,7 @@ export class WidgetDesignService extends ScopedRepository {
     @Inject(DATABASE) database: Database | null,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
     @Inject(Clock) private readonly clock: Clock,
+    @Inject(WidgetAssetsService) private readonly assets: WidgetAssetsService,
   ) {
     super(database);
   }
@@ -50,6 +52,8 @@ export class WidgetDesignService extends ScopedRepository {
     return this.inScope(scope, async (trx) => {
       const rows = await this.rows(trx, scope);
       this.check(rows.draft, version);
+      // Part (b): only this location's images, and none the virus check refused (422 WIDGET_IMAGE_UNKNOWN).
+      await this.assets.checkUsable(trx, scope, designAssetIds(design));
       await this.writeDraft(trx, scope, rows.draft, design, actor);
       await this.record(trx, scope, actor, 'widget.draft_saved', { version: version + 1 });
       return this.state(trx, scope);

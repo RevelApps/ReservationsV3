@@ -295,9 +295,14 @@ import {
 import { ConversationList, ConversationThread, ReplyRequest } from '../messages/messages.ts';
 import {
   SaveWidgetDraftRequest,
+  SaveWidgetEmbedRequest,
+  WidgetAsset,
+  WidgetAssetList,
+  WidgetAssetUploadResult,
   WidgetDesign,
   WidgetDesignActionRequest,
   WidgetDesignState,
+  WidgetEmbed,
 } from '../widget/widget-design.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
@@ -4873,5 +4878,158 @@ function registerWidgetDesign(registry: OpenAPIRegistry): void {
     parameters: change,
     request: { body: { required: true, content: json('WidgetDesignActionRequest') } as never },
     responses: { ...state, ...write },
+  });
+  registerWidgetAssetsAndEmbed(registry);
+}
+
+/** FEAT-021 part (b) (DR-146, DR-158): widget images and the allowed-domain list. */
+function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    WidgetAsset,
+    WidgetAssetList,
+    WidgetAssetUploadResult,
+    WidgetEmbed,
+    SaveWidgetEmbedRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'WidgetAssetId', {
+    name: 'assetId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location or image outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const binary = { schema: { type: 'string', format: 'binary' } };
+  const image = { 'image/jpeg': binary, 'image/png': binary, 'image/webp': binary };
+  const file = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+    content: image,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-assets`,
+    operationId: 'listWidgetAssets',
+    tags: ['settings'],
+    summary: 'The widget images of the location with their scan status, newest first (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The images', 'WidgetAssetList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/widget-assets`,
+    operationId: 'uploadWidgetAsset',
+    tags: ['settings'],
+    summary:
+      'Upload a widget image (settings.modify; FEAT-021 AC-4): the raw bytes of a JPEG, PNG or WebP of at most ' +
+      '10 MB, detected by content, metadata removed, quarantined until the malware scan. The same bytes again ' +
+      'answer 200 with `duplicate`. Audited widget.image_uploaded.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: {
+      body: { required: true, content: { 'application/octet-stream': binary, ...image } } as never,
+    },
+    responses: {
+      201: withRequestId('Uploaded; quarantined until the scan', 'WidgetAssetUploadResult'),
+      200: withRequestId('The location already has this image (duplicate)', 'WidgetAssetUploadResult'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images)'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-assets/{assetId}/content`,
+    operationId: 'getWidgetAssetContent',
+    tags: ['settings'],
+    summary:
+      'A clean widget image for the editor’s preview, also before it is published (settings.modify); private, ' +
+      'no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      ...read,
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-embed`,
+    operationId: 'getWidgetEmbed',
+    tags: ['settings'],
+    summary: 'The hosts that may embed the booking widget, and the slug for the embed code (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The allowed hosts', 'WidgetEmbed'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/widget-embed`,
+    operationId: 'saveWidgetEmbed',
+    tags: ['settings'],
+    summary:
+      'Replaces the allowed-domain list (settings.modify; DR-146): at most 20 host names such as restaurant.nl ' +
+      'or *.restaurant.nl. Applies at once (not part of the draft). Audited widget.embed_domains_changed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('SaveWidgetEmbedRequest') } as never },
+    responses: {
+      200: withRequestId('The allowed hosts', 'WidgetEmbed'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+      409: err('STALE_VERSION'),
+      422: err('VALIDATION_FAILED: not a host name, a host twice, or more than 20'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/book/{slug}/images/{assetId}',
+    operationId: 'getPublicWidgetImage',
+    tags: ['public'],
+    summary:
+      'A widget image for guests (DR-146): only a clean image that the location’s published design uses; ' +
+      'anything else is 404. Cacheable, nosniff, sandboxed. No session.',
+    parameters: params('PublicSlug', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      404: err('Unknown slug or image, or not used by the published design (NOT_FOUND)'),
+      429: err('RATE_LIMITED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/frame-policy/{slug}',
+    operationId: 'getPublicFramePolicy',
+    tags: ['public'],
+    summary:
+      'For the web server of /embed/<slug> (DR-158): 204 with X-Frame-Ancestors — the location’s allowed hosts, ' +
+      "or 'none' (also for an unknown slug). No session.",
+    parameters: params('PublicSlug'),
+    responses: {
+      204: {
+        description: 'The policy, in the X-Frame-Ancestors header',
+        headers: {
+          [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' },
+          'X-Frame-Ancestors': { schema: { type: 'string' } },
+        },
+      },
+    } as never,
   });
 }

@@ -9,10 +9,12 @@ import { HexColour } from '../settings/settings.ts';
  * automatically and a published version that guests see. Colours left null
  * follow the booking page's own theme, so the default design looks exactly
  * like the page before FEAT-021. Images (logo, top photo, package photos)
- * follow in part (b).
+ * are widget assets (part (b); DR-158): uploaded, scanned, and referenced by
+ * id; fields added in part (b) have defaults, so a part (a) design still reads.
  */
 
 const Instant = z.iso.datetime({ offset: true });
+const DEFAULT_TOP = { variant: 'logo', photo: null, height: 160, zoom: 100, x: 50, y: 50 } as const;
 
 export const WidgetLayout = z.enum(['compact', 'cards', 'banner']);
 export type WidgetLayout = z.infer<typeof WidgetLayout>;
@@ -24,6 +26,11 @@ export const WidgetPlacement = z.enum(['floating', 'own_button', 'embedded']);
 export type WidgetPlacement = z.infer<typeof WidgetPlacement>;
 export const WidgetPackagePhoto = z.enum(['left', 'top', 'none']);
 export type WidgetPackagePhoto = z.infer<typeof WidgetPackagePhoto>;
+/** What the top of the widget shows (FEAT-021 behaviour 4). */
+export const WidgetTopVariant = z.enum(['logo', 'logo_above_photo', 'photo', 'photo_above_logo', 'logo_on_edge']);
+export type WidgetTopVariant = z.infer<typeof WidgetTopVariant>;
+/** A widget image: the id of a widget asset of the same location. */
+const AssetRef = z.uuid().nullable();
 
 /** The texts a restaurant may replace, per language; an empty one shows the standard text. */
 export const WIDGET_TEXT_KEYS = ['title', 'packageQuestion', 'timesHeading', 'button', 'floatingButton'] as const;
@@ -44,6 +51,8 @@ export const WidgetPackage = z.strictObject({
   description: z.partialRecord(Locale, z.string().trim().max(200)),
   /** In cents of the location's currency; null shows no price. */
   priceCents: z.int().min(0).max(10_000_000).nullable(),
+  /** Part (b): the package photo. */
+  photo: AssetRef.default(null),
 });
 export type WidgetPackage = z.infer<typeof WidgetPackage>;
 
@@ -56,7 +65,23 @@ export const WidgetDesign = z.strictObject({
     /** The name and logo on a bar of their own above the card. */
     bar: z.boolean(),
     centred: z.boolean(),
+    /** Part (b): the logo image; null shows the restaurant's initial. */
+    image: AssetRef.default(null),
   }),
+  /** Part (b): the top of the widget — logo and/or a photo, its height, zoom and focus point. */
+  top: z
+    .strictObject({
+      variant: WidgetTopVariant,
+      photo: AssetRef,
+      /** The photo band's height in px. */
+      height: z.int().min(80).max(320),
+      /** 100 = the photo just covers the band. */
+      zoom: z.int().min(100).max(300),
+      /** The focus point in %, 0–100 from the left and from the top. */
+      x: z.int().min(0).max(100),
+      y: z.int().min(0).max(100),
+    })
+    .default(() => ({ ...DEFAULT_TOP })),
   packages: z.strictObject({
     columns: z.union([z.literal(1), z.literal(2)]),
     photo: WidgetPackagePhoto,
@@ -78,6 +103,12 @@ export const WidgetDesign = z.strictObject({
   placement: WidgetPlacement,
 });
 export type WidgetDesign = z.infer<typeof WidgetDesign>;
+
+/** The widget images a design uses (logo, top photo, package photos). */
+export function designAssetIds(design: WidgetDesign): string[] {
+  const ids = [design.logo.image, design.top.photo, ...Object.values(design.packages.items).map((item) => item.photo)];
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string'))];
+}
 
 /** The editor's view: the draft being worked on and what guests see now. */
 export const WidgetDesignState = z.object({
@@ -112,7 +143,8 @@ export function defaultWidgetDesign(look: {
   const accent = HexColour.safeParse(look.accent).success ? look.accent.toUpperCase() : '#7D7B57';
   return {
     layout: 'compact',
-    logo: { height: 36, background: null, bar: false, centred: false },
+    logo: { height: 36, background: null, bar: false, centred: false, image: null },
+    top: { ...DEFAULT_TOP },
     packages: { columns: 1, photo: 'none', items: {} },
     palette: { button: accent, accent, page: null, card: null, text: null, heading: null },
     buttonText: 'white',
@@ -149,3 +181,59 @@ export function buttonTextColour(design: Pick<WidgetDesign, 'buttonText' | 'pale
     ? '#FFFFFF'
     : '#000000';
 }
+
+// ---- Part (b): images and embedding (DR-146, DR-158) ----
+
+/** Widget images follow the attachment rules (FEAT-021 AC-4): JPEG, PNG, WebP by content, at most 10 MB. */
+export const WIDGET_ASSET_LIMITS = {
+  fileBytes: 10 * 1024 * 1024,
+  /** Images per location (all ever uploaded; the same bytes count once). */
+  perLocation: 200,
+  types: ['image/jpeg', 'image/png', 'image/webp'],
+} as const;
+
+export const WidgetAssetType = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export const WidgetAsset = z.object({
+  id: z.uuid(),
+  contentType: WidgetAssetType,
+  sizeBytes: z.int().min(1),
+  /** Only a clean image shows; quarantined = still being checked; infected or failed = refused. */
+  scanStatus: z.enum(['quarantined', 'clean', 'infected', 'failed']),
+  createdAt: Instant,
+});
+export type WidgetAsset = z.infer<typeof WidgetAsset>;
+export const WidgetAssetList = z.object({ items: z.array(WidgetAsset) });
+export type WidgetAssetList = z.infer<typeof WidgetAssetList>;
+/** 201 for a new image; 200 with the existing one when the location already has these bytes. */
+export const WidgetAssetUploadResult = z.object({ asset: WidgetAsset, duplicate: z.boolean() });
+export type WidgetAssetUploadResult = z.infer<typeof WidgetAssetUploadResult>;
+
+/**
+ * A host that may embed the widget: `restaurant.nl`, `www.restaurant.nl` or
+ * `*.restaurant.nl` (every subdomain), lower case, no scheme, path or port.
+ */
+export const EmbedDomain = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(/^(\*\.)?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, 'a host name such as restaurant.nl');
+export const WIDGET_EMBED_MAX_DOMAINS = 20;
+export const WidgetEmbed = z.object({
+  domains: z.array(z.string()),
+  /** The version for the next save; 0 before the first. */
+  version: z.int().min(0),
+  /** The location's public booking slug, for the embed code. */
+  slug: z.string(),
+  /** The public pages' address (PUBLIC_BOOKING_BASE_URL, e.g. https://book.guestit.nl); empty = not configured. */
+  baseUrl: z.string(),
+});
+export type WidgetEmbed = z.infer<typeof WidgetEmbed>;
+export const SaveWidgetEmbedRequest = z.strictObject({
+  version: z.int().min(0),
+  domains: z
+    .array(EmbedDomain)
+    .max(WIDGET_EMBED_MAX_DOMAINS)
+    .refine((list) => new Set(list).size === list.length, 'each host once'),
+});
+export type SaveWidgetEmbedRequest = z.infer<typeof SaveWidgetEmbedRequest>;

@@ -752,3 +752,119 @@
   font-size: 13px;
   text-align: center;
 }
+
+/* FEAT-021 part (b): the logo image, the top photo and package photos. */
+.pub[data-logo-image] .pub-logo {
+  width: auto;
+  min-width: var(--pub-logo-h, 36px);
+  background: var(--pub-logo-img-bg, transparent);
+  padding: 0;
+  overflow: hidden;
+}
+.pub-logo img {
+  display: block;
+  height: var(--pub-logo-h, 36px);
+  width: auto;
+  max-width: 220px;
+  object-fit: contain;
+}
+.pub-top {
+  position: relative;
+  max-width: 560px;
+  height: var(--pub-top-h, 160px);
+  margin: 0 auto 12px;
+  border-radius: var(--pub-radius);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--pub-accent) 18%, var(--surface-1));
+}
+.pub-top img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pub-top[data-empty] {
+  display: grid;
+  place-items: center;
+  border: 2px dashed color-mix(in srgb, var(--pub-accent) 50%, transparent);
+  color: var(--pub-ink-2, var(--ink-2));
+  font-size: 14px;
+}
+.pub[data-top='photo_above_logo'] .pub-top,
+.pub[data-top='photo'] .pub-top,
+.pub[data-top='logo_on_edge'] .pub-top {
+  margin-top: 16px;
+}
+/* The logo on the photo's lower edge: centred, half over the photo. */
+.pub[data-top='logo_on_edge'] .pub-head {
+  flex-direction: column;
+  text-align: center;
+  padding-top: 0;
+}
+.pub[data-top='logo_on_edge'] .pub-brand {
+  flex-direction: column;
+}
+.pub[data-top='logo_on_edge'] .pub-logo {
+  margin-top: calc(var(--pub-logo-h, 36px) / -2 - 12px);
+  box-shadow: 0 0 0 4px var(--pub-page, var(--surface-0, #fff));
+  position: relative;
+}
+.pub-pkg {
+  overflow: hidden;
+}
+.pub-pkg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pub-pkg-photo {
+  display: block;
+  object-fit: cover;
+  border-radius: calc(var(--pub-radius) / 2);
+}
+.pub-pkgs[data-photo='top'] .pub-pkg-photo {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 4px;
+}
+.pub-pkgs[data-photo='left'] .pub-pkg:has(.pub-pkg-photo) {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pub-pkgs[data-photo='left'] .pub-pkg-photo {
+  width: 72px;
+  height: 72px;
+  flex: none;
+}
+/* The editor's preview: the logo and the top photo are buttons that open them for editing. */
+.pub-edit {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--pub-radius);
+}
+.pub-edit:hover > *,
+.pub-edit:focus-visible > * {
+  outline: 2px dashed var(--pub-accent);
+  outline-offset: 2px;
+}
+.pub-head .pub-edit {
+  flex: none;
+  border-radius: calc(var(--pub-radius) / 1.5);
+}
+.pub > .pub-edit {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+/* /embed/<slug>: the restaurant's site is the page; the widget only needs its own height. */
+.pub-embed {
+  min-height: 0;
+  padding-bottom: 16px;
+}

@@ -2613,6 +2613,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/widget-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The widget images of the location with their scan status, newest first (settings.modify). */
+        get: operations["listWidgetAssets"];
+        put?: never;
+        /** Upload a widget image (settings.modify; FEAT-021 AC-4): the raw bytes of a JPEG, PNG or WebP of at most 10 MB, detected by content, metadata removed, quarantined until the malware scan. The same bytes again answer 200 with `duplicate`. Audited widget.image_uploaded. */
+        post: operations["uploadWidgetAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-assets/{assetId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A clean widget image for the editor’s preview, also before it is published (settings.modify); private, no-store, nosniff, sandboxed. */
+        get: operations["getWidgetAssetContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-embed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The hosts that may embed the booking widget, and the slug for the embed code (settings.modify). */
+        get: operations["getWidgetEmbed"];
+        /** Replaces the allowed-domain list (settings.modify; DR-146): at most 20 host names such as restaurant.nl or *.restaurant.nl. Applies at once (not part of the draft). Audited widget.embed_domains_changed. */
+        put: operations["saveWidgetEmbed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/book/{slug}/images/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A widget image for guests (DR-146): only a clean image that the location’s published design uses; anything else is 404. Cacheable, nosniff, sandboxed. No session. */
+        get: operations["getPublicWidgetImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/frame-policy/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** For the web server of /embed/<slug> (DR-158): 204 with X-Frame-Ancestors — the location’s allowed hosts, or 'none' (also for an unknown slug). No session. */
+        get: operations["getPublicFramePolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/attachments": {
         parameters: {
             query?: never;
@@ -5832,6 +5919,27 @@ export interface components {
                     background: string | null;
                     bar: boolean;
                     centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
                 };
                 packages: {
                     columns: 1 | 2;
@@ -5843,6 +5951,8 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
                         };
                     };
                 };
@@ -8568,6 +8678,27 @@ export interface components {
                 background: string | null;
                 bar: boolean;
                 centred: boolean;
+                /** @default null */
+                image: string | null;
+            };
+            /**
+             * @default {
+             *       "variant": "logo",
+             *       "photo": null,
+             *       "height": 160,
+             *       "zoom": 100,
+             *       "x": 50,
+             *       "y": 50
+             *     }
+             */
+            top: {
+                /** @enum {string} */
+                variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                photo: string | null;
+                height: number;
+                zoom: number;
+                x: number;
+                y: number;
             };
             packages: {
                 columns: 1 | 2;
@@ -8579,6 +8710,8 @@ export interface components {
                             [key: string]: string;
                         };
                         priceCents: number | null;
+                        /** @default null */
+                        photo: string | null;
                     };
                 };
             };
@@ -8616,6 +8749,27 @@ export interface components {
                     background: string | null;
                     bar: boolean;
                     centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
                 };
                 packages: {
                     columns: 1 | 2;
@@ -8627,6 +8781,8 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
                         };
                     };
                 };
@@ -8663,6 +8819,27 @@ export interface components {
                     background: string | null;
                     bar: boolean;
                     centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
                 };
                 packages: {
                     columns: 1 | 2;
@@ -8674,6 +8851,8 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
                         };
                     };
                 };
@@ -8719,6 +8898,27 @@ export interface components {
                     background: string | null;
                     bar: boolean;
                     centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
                 };
                 packages: {
                     columns: 1 | 2;
@@ -8730,6 +8930,8 @@ export interface components {
                                 [key: string]: string;
                             };
                             priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
                         };
                     };
                 };
@@ -8761,6 +8963,54 @@ export interface components {
         };
         WidgetDesignActionRequest: {
             version: number;
+        };
+        WidgetAsset: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            contentType: "image/jpeg" | "image/png" | "image/webp";
+            sizeBytes: number;
+            /** @enum {string} */
+            scanStatus: "quarantined" | "clean" | "infected" | "failed";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WidgetAssetList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                contentType: "image/jpeg" | "image/png" | "image/webp";
+                sizeBytes: number;
+                /** @enum {string} */
+                scanStatus: "quarantined" | "clean" | "infected" | "failed";
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
+        WidgetAssetUploadResult: {
+            asset: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                contentType: "image/jpeg" | "image/png" | "image/webp";
+                sizeBytes: number;
+                /** @enum {string} */
+                scanStatus: "quarantined" | "clean" | "infected" | "failed";
+                /** Format: date-time */
+                createdAt: string;
+            };
+            duplicate: boolean;
+        };
+        WidgetEmbed: {
+            domains: string[];
+            version: number;
+            slug: string;
+            baseUrl: string;
+        };
+        SaveWidgetEmbedRequest: {
+            version: number;
+            domains: string[];
         };
         Attachment: {
             /** Format: uuid */
@@ -10059,6 +10309,7 @@ export interface components {
         ExperienceId: string;
         RedemptionId: string;
         GuestIdPath: string;
+        WidgetAssetId: string;
         AttachmentId: string;
         ImportId: string;
         SupportAccessId: string;
@@ -24666,6 +24917,478 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
+            };
+        };
+    };
+    listWidgetAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The images */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    uploadWidgetAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The location already has this image (duplicate) */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetUploadResult"];
+                };
+            };
+            /** @description Uploaded; quarantined until the scan */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetUploadResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Over 10 MB (ATTACHMENT_TOO_LARGE) */
+            413: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE) */
+            415: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Storage is not configured (ATTACHMENTS_UNAVAILABLE) */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getWidgetAssetContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                assetId: components["parameters"]["WidgetAssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getWidgetEmbed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allowed hosts */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetEmbed"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveWidgetEmbed: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWidgetEmbedRequest"];
+            };
+        };
+        responses: {
+            /** @description The allowed hosts */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetEmbed"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: not a host name, a host twice, or more than 20 */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicWidgetImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+                assetId: components["parameters"]["WidgetAssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Unknown slug or image, or not used by the published design (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicFramePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy, in the X-Frame-Ancestors header */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Frame-Ancestors"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -568,6 +568,61 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeInTheDocument();
   });
 
+  it('FEAT-021 part (b): the logo, the top photo and package photos come from the public image route', async () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    const LOGO = '0192f0a0-0000-7000-8000-0000000000a1';
+    const PHOTO = '0192f0a0-0000-7000-8000-0000000000a2';
+    const DISH = '0192f0a0-0000-7000-8000-0000000000a3';
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [{ id: LUNCH, name: 'Lunch', translations: {}, weekdays: [] }],
+            design: {
+              ...design,
+              logo: { ...design.logo, image: LOGO },
+              top: { variant: 'photo_above_logo', photo: PHOTO, height: 200, zoom: 150, x: 30, y: 70 },
+              packages: {
+                columns: 1,
+                photo: 'top',
+                items: { [LUNCH]: { description: {}, priceCents: null, photo: DISH } },
+              },
+            },
+          }),
+        ),
+    });
+    const { container } = renderPublic(`/book/${SLUG}`);
+    await screen.findByRole('heading', { level: 1 });
+    const image = (id: string) => `/api/public/book/${SLUG}/images/${id}`;
+    const shell = container.querySelector<HTMLElement>('.pub')!;
+    expect(shell.dataset.top).toBe('photo_above_logo');
+    expect(shell.style.getPropertyValue('--pub-top-h')).toBe('200px');
+    expect(container.querySelector('.pub-logo img')).toHaveAttribute('src', image(LOGO));
+    const photo = container.querySelector<HTMLImageElement>('.pub-top img')!;
+    expect(photo).toHaveAttribute('src', image(PHOTO));
+    expect(photo.style.objectPosition).toBe('30% 70%');
+    expect(photo.style.transform).toBe('scale(1.5)');
+    // The photo comes before the header with the logo; nothing in the guest page is editable.
+    expect(container.querySelector('.pub-top')!.compareDocumentPosition(container.querySelector('.pub-head')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(container.querySelector('.pub-edit')).toBeNull();
+    const lunch = await screen.findByRole('button', { name: /Lunch/ });
+    expect(lunch.querySelector('img')).toHaveAttribute('src', image(DISH));
+  });
+
+  it('FEAT-021 part (b): /embed/<slug> is the same page, and tells the frame its height', async () => {
+    api({});
+    const parent = { postMessage: vi.fn() };
+    vi.stubGlobal('parent', parent);
+    const { container } = renderPublic(`/embed/${SLUG}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(container.querySelector('.pub')).toHaveClass('pub-embed');
+    await waitFor(() =>
+      expect(parent.postMessage).toHaveBeenCalledWith({ type: 'guestit:height', height: expect.any(Number) }, '*'),
+    );
+  });
+
   it('FEAT-020: only the types offered that day; the chosen type goes with availability and the hold', async () => {
     const calls = api({
       [`GET ${BOOK}`]: () =>

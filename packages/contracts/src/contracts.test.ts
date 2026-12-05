@@ -210,10 +210,13 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}/remove',
       '/orgs/{orgId}/locations/{locationId}/walk-ins',
       '/orgs/{orgId}/locations/{locationId}/walk-ins/options',
+      '/orgs/{orgId}/locations/{locationId}/widget-assets',
+      '/orgs/{orgId}/locations/{locationId}/widget-assets/{assetId}/content',
       '/orgs/{orgId}/locations/{locationId}/widget-design',
       '/orgs/{orgId}/locations/{locationId}/widget-design/draft',
       '/orgs/{orgId}/locations/{locationId}/widget-design/publish',
       '/orgs/{orgId}/locations/{locationId}/widget-design/restore',
+      '/orgs/{orgId}/locations/{locationId}/widget-embed',
       '/orgs/{orgId}/locations/{locationId}/zone-removals/{removalId}/undo',
       '/orgs/{orgId}/locations/{locationId}/zones',
       '/orgs/{orgId}/locations/{locationId}/zones/order',
@@ -237,7 +240,9 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/experience-events',
       '/public/book/{slug}/experiences',
       '/public/book/{slug}/holds',
+      '/public/book/{slug}/images/{assetId}',
       '/public/book/{slug}/reservations',
+      '/public/frame-policy/{slug}',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
   });

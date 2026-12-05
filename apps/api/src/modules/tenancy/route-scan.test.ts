@@ -137,7 +137,10 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/today',
       'GET /orgs/:orgId/locations/:locationId/waitlist',
       'GET /orgs/:orgId/locations/:locationId/walk-ins/options',
+      'GET /orgs/:orgId/locations/:locationId/widget-assets',
+      'GET /orgs/:orgId/locations/:locationId/widget-assets/:assetId/content',
       'GET /orgs/:orgId/locations/:locationId/widget-design',
+      'GET /orgs/:orgId/locations/:locationId/widget-embed',
       'GET /orgs/:orgId/locations/:locationId/zones',
       'GET /orgs/:orgId/locations/:locationId/zones/:zoneId/removal',
       'GET /orgs/:orgId/notification-templates',
@@ -152,6 +155,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/availability',
       'GET /public/book/:slug/availability/month',
       'GET /public/book/:slug/experiences',
+      'GET /public/book/:slug/images/:assetId',
+      'GET /public/frame-policy/:slug',
       'PATCH /orgs/:orgId/locations/:locationId/integrations/google',
       'PATCH /orgs/:orgId/locations/:locationId/reservations/:reservationId',
       'PATCH /orgs/:orgId/locations/:locationId/waitlist/:entryId',
@@ -240,6 +245,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/waitlist/:entryId/offer',
       'POST /orgs/:orgId/locations/:locationId/waitlist/:entryId/remove',
       'POST /orgs/:orgId/locations/:locationId/walk-ins',
+      'POST /orgs/:orgId/locations/:locationId/widget-assets',
       'POST /orgs/:orgId/locations/:locationId/widget-design/publish',
       'POST /orgs/:orgId/locations/:locationId/widget-design/restore',
       'POST /orgs/:orgId/locations/:locationId/zone-removals/:removalId/undo',
@@ -277,6 +283,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId/tables/:tableId',
       'PUT /orgs/:orgId/locations/:locationId/tags/:tagId',
       'PUT /orgs/:orgId/locations/:locationId/widget-design/draft',
+      'PUT /orgs/:orgId/locations/:locationId/widget-embed',
       'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId',
       'PUT /orgs/:orgId/locations/:locationId/zones/:zoneId/overbooking',
       'PUT /orgs/:orgId/locations/:locationId/zones/order',
@@ -293,7 +300,7 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes and the sign-up routes are public', async () => {
+  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021) and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /client-config',
@@ -305,6 +312,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/availability',
       'GET /public/book/:slug/availability/month',
       'GET /public/book/:slug/experiences',
+      'GET /public/book/:slug/images/:assetId',
+      'GET /public/frame-policy/:slug',
       'POST /auth/email-code/request',
       'POST /auth/email-code/verify',
       'POST /auth/email/verify',

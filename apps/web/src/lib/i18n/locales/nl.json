@@ -2237,7 +2237,8 @@
         "layout": "Indeling",
         "branding": "Huisstijl",
         "texts": "Teksten",
-        "questions": "Vragen"
+        "questions": "Vragen",
+        "embed": "Insluiten"
       },
       "state": {
         "stale": "Iemand anders heeft het ontwerp gewijzigd. Laad opnieuw; je laatste wijziging is niet bewaard.",
@@ -2262,7 +2263,14 @@
         "none": "Geen actieve reserveringstypes. Maak ze aan onder Reserveringstypes; de gast ziet ze als het vragen ernaar aanstaat.",
         "description": "Korte beschrijving ({language})",
         "price": "Prijs (optioneel)",
-        "priceInvalid": "Vul een bedrag in, bijvoorbeeld 39,50."
+        "priceInvalid": "Vul een bedrag in, bijvoorbeeld 39,50.",
+        "photo": "Foto",
+        "photoAt": {
+          "left": "Links",
+          "top": "Boven",
+          "none": "Geen"
+        },
+        "photoOf": "Foto van {name}"
       },
       "logo": {
         "title": "Logo",
@@ -2270,7 +2278,8 @@
         "background": "Achtergrond van het logo",
         "sameAsButton": "Zoals de knop",
         "bar": "Kopbalk",
-        "centred": "Gecentreerd"
+        "centred": "Gecentreerd",
+        "image": "Logo-afbeelding"
       },
       "colours": {
         "title": "Kleuren",
@@ -2311,9 +2320,66 @@
         "title": "Titel",
         "packageQuestion": "Vraag naar het arrangement",
         "timesHeading": "Kop boven de tijden",
-        "button": "Tekst op de knop"
+        "button": "Tekst op de knop",
+        "floatingButton": "Zwevende knop"
       },
-      "questionsSub": "Wat de gast invult. Deze instellingen gelden direct na Opslaan, zonder Publiceren."
+      "questionsSub": "Wat de gast invult. Deze instellingen gelden direct na Opslaan, zonder Publiceren.",
+      "image": {
+        "upload": "Uploaden",
+        "replace": "Vervangen",
+        "remove": "Verwijderen",
+        "uploading": "Bezig met uploaden…",
+        "checking": "Wordt op virussen gecontroleerd; verschijnt zodra het veilig is.",
+        "refused": "Deze afbeelding is door de viruscontrole geweigerd en wordt niet getoond. Kies een andere.",
+        "rules": "JPEG, PNG of WebP, maximaal 10 MB.",
+        "problem": {
+          "type": "Alleen JPEG-, PNG- en WebP-afbeeldingen.",
+          "size": "Een afbeelding mag maximaal 10 MB zijn.",
+          "damaged": "Het bestand is beschadigd of onvolledig.",
+          "limit": "Deze vestiging heeft het maximum van 200 afbeeldingen bereikt.",
+          "failed": "Uploaden is niet gelukt. Probeer het opnieuw."
+        }
+      },
+      "top": {
+        "title": "Bovenkant",
+        "logo": "Logo",
+        "logo_above_photo": "Logo boven foto",
+        "photo": "Alleen foto",
+        "photo_above_logo": "Foto boven logo",
+        "logo_on_edge": "Logo op fotorand",
+        "image": "Foto bovenaan",
+        "height": "Hoogte",
+        "zoom": "Zoom",
+        "x": "Positie horizontaal",
+        "y": "Positie verticaal"
+      },
+      "embed": {
+        "placement": "Plaatsing",
+        "placementSub": "Hoe de widget op uw eigen website verschijnt. Wordt zichtbaar na Publiceren.",
+        "floating": "Zwevende knop",
+        "own_button": "Achter eigen knop",
+        "embedded": "In de pagina",
+        "domains": "Toegestane websites",
+        "domainsSub": "Alleen pagina’s op deze domeinen mogen de widget tonen, bijvoorbeeld restaurant.nl of *.restaurant.nl. Wordt meteen toegepast.",
+        "removeDomain": "{domain} verwijderen",
+        "noDomains": "Nog geen websites: de widget kan alleen via de link worden geopend.",
+        "addDomain": "Website toevoegen",
+        "add": "Toevoegen",
+        "domainInvalid": "Vul alleen een domeinnaam in, zoals restaurant.nl (zonder https:// of pad).",
+        "stale": "Iemand anders heeft de lijst intussen gewijzigd. Annuleer en probeer opnieuw.",
+        "failed": "Opslaan is niet gelukt. Probeer het opnieuw.",
+        "saveDomains": "Websites opslaan",
+        "code": "Code voor uw website",
+        "codeSub": {
+          "floating": "Plak deze regel vlak voor </body>. Er verschijnt een knop rechtsonder die de widget opent.",
+          "own_button": "Plak de scriptregel vlak voor </body> en geef uw eigen knop het kenmerk data-guestit-open.",
+          "embedded": "Plak deze regel op de plek in de pagina waar de widget moet staan."
+        },
+        "codeNoDomains": "Voeg eerst uw website toe bij Toegestane websites; anders weigert de browser de widget te tonen.",
+        "copy": "Code kopiëren",
+        "copied": "Gekopieerd",
+        "link": "Of deel de link:"
+      }
     }
   },
   "notify": {
@@ -2594,7 +2660,10 @@
       "body": "{name} neemt op dit moment geen reserveringen via Google aan."
     },
     "preview": {
-      "note": "Voorbeeld — er wordt niets geboekt of verstuurd."
+      "note": "Voorbeeld — er wordt niets geboekt of verstuurd.",
+      "addPhoto": "Klik om een foto toe te voegen",
+      "editPhoto": "Foto bovenaan wijzigen",
+      "editLogo": "Logo wijzigen"
     }
   },
   "admin": {

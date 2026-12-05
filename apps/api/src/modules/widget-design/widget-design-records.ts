@@ -1,4 +1,4 @@
-import { defaultWidgetDesign, WidgetDesign } from '@guestit/contracts';
+import { defaultWidgetDesign, designAssetIds, WidgetDesign } from '@guestit/contracts';
 import type { Transaction } from 'kysely';
 import type { DB } from '../../database/db.generated';
 import { loadWidgetSettings } from '../settings/settings-records';
@@ -21,7 +21,8 @@ export function parseDesign(value: unknown): WidgetDesign | null {
 
 /**
  * What guests see (FEAT-021 AC-2): the published design, else the starting
- * design. Package entries are kept only for the reservation types offered.
+ * design. Package entries are kept only for the reservation types offered;
+ * an image that is not clean (yet) is left out (part (b); DR-146).
  */
 export async function publishedDesign(
   trx: Transaction<DB>,
@@ -37,8 +38,33 @@ export async function publishedDesign(
     .executeTakeFirst();
   const design = (row && parseDesign(row.design)) || (await startingDesign(trx, organisationId, locationId));
   const offered = new Set(offeredTypeIds);
-  const items = Object.fromEntries(Object.entries(design.packages.items).filter(([id]) => offered.has(id)));
-  return { ...design, packages: { ...design.packages, items } };
+  const ids = designAssetIds(design);
+  const clean = new Set(
+    ids.length
+      ? (
+          await trx
+            .selectFrom('widget_asset')
+            .select('id')
+            .where('location_id', '=', locationId)
+            .where('organisation_id', '=', organisationId)
+            .where('id', 'in', ids)
+            .where('scan_status', '=', 'clean')
+            .execute()
+        ).map((row) => row.id)
+      : [],
+  );
+  const image = (id: string | null) => (id && clean.has(id) ? id : null);
+  const items = Object.fromEntries(
+    Object.entries(design.packages.items)
+      .filter(([id]) => offered.has(id))
+      .map(([id, item]) => [id, { ...item, photo: image(item.photo) }]),
+  );
+  return {
+    ...design,
+    logo: { ...design.logo, image: image(design.logo.image) },
+    top: { ...design.top, photo: image(design.top.photo) },
+    packages: { ...design.packages, items },
+  };
 }
 
 /** JSON with sorted keys: jsonb does not keep key order, so two equal designs compare equal. */

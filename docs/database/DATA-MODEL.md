@@ -390,6 +390,20 @@ widget look settings. Rows are replaced, never deleted (DELETE revoked from the
 application role). Tenant table with row-level security (organisation and
 location).
 
+Part (b) (DR-158): the design also carries `logo.image`, `top` (variant, photo,
+height, zoom, focus point) and a `photo` per package — ids of widget assets.
+
+`widget_asset`: `id`, `organisation_id`, `location_id`, `content_type`
+(`image/jpeg|image/png|image/webp`, CHECK), `size_bytes`, `sha256` (UNIQUE per
+location), `storage_key`, `scan_status` (`quarantined|clean|infected|failed`),
+`scan_detail`, `scanned_at`, `created_at`, `created_by`. The bytes are in the
+object store (`org/<o>/loc/<l>/widget/<id>`). Never deleted (DELETE revoked).
+
+`widget_embed`: primary key `location_id`, `organisation_id`, `domains`
+(text[], at most 20, CHECK), `version`, `updated_at`, `updated_by`: the hosts
+that may frame the location's widget. Never deleted (DELETE revoked). Both are
+tenant tables with row-level security (organisation and location).
+
 ### Table (stored as `floor_table`, block B10)
 Fields: `id`, `organisation_id`, `location_id`, `zone_id`, `label`, `seats`,
 `min_party` (1–`seats`), `shape` (`round|square|rectangle`), `priority`,

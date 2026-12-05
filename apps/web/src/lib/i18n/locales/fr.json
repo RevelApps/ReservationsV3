@@ -2237,7 +2237,8 @@
         "layout": "Mise en page",
         "branding": "Identité",
         "texts": "Textes",
-        "questions": "Questions"
+        "questions": "Questions",
+        "embed": "Intégrer"
       },
       "state": {
         "stale": "Quelqu’un d’autre a modifié le design. Rechargez ; votre dernière modification n’a pas été enregistrée.",
@@ -2262,7 +2263,14 @@
         "none": "Aucun type de réservation actif. Créez-les sous Types de réservation ; les clients les voient quand la question est activée.",
         "description": "Description courte ({language})",
         "price": "Prix (facultatif)",
-        "priceInvalid": "Saisissez un montant, par exemple 39,50."
+        "priceInvalid": "Saisissez un montant, par exemple 39,50.",
+        "photo": "Photo",
+        "photoAt": {
+          "left": "À gauche",
+          "top": "En haut",
+          "none": "Aucune"
+        },
+        "photoOf": "Photo de {name}"
       },
       "logo": {
         "title": "Logo",
@@ -2270,7 +2278,8 @@
         "background": "Fond du logo",
         "sameAsButton": "Comme le bouton",
         "bar": "Barre d’en-tête",
-        "centred": "Centré"
+        "centred": "Centré",
+        "image": "Image du logo"
       },
       "colours": {
         "title": "Couleurs",
@@ -2311,9 +2320,66 @@
         "title": "Titre",
         "packageQuestion": "Question sur la formule",
         "timesHeading": "Titre des horaires",
-        "button": "Libellé du bouton"
+        "button": "Libellé du bouton",
+        "floatingButton": "Bouton flottant"
       },
-      "questionsSub": "Ce que le client remplit. Ces réglages s’appliquent dès l’enregistrement, sans publier."
+      "questionsSub": "Ce que le client remplit. Ces réglages s’appliquent dès l’enregistrement, sans publier.",
+      "image": {
+        "upload": "Téléverser",
+        "replace": "Remplacer",
+        "remove": "Supprimer",
+        "uploading": "Téléversement…",
+        "checking": "Vérification antivirus en cours ; elle apparaît dès qu’elle est sûre.",
+        "refused": "La vérification antivirus a refusé cette image ; elle n’est pas affichée. Choisissez-en une autre.",
+        "rules": "JPEG, PNG ou WebP, 10 Mo au maximum.",
+        "problem": {
+          "type": "Uniquement des images JPEG, PNG et WebP.",
+          "size": "Une image ne peut dépasser 10 Mo.",
+          "damaged": "Le fichier est endommagé ou incomplet.",
+          "limit": "Cet établissement a atteint ses 200 images.",
+          "failed": "Le téléversement a échoué. Réessayez."
+        }
+      },
+      "top": {
+        "title": "Haut",
+        "logo": "Logo",
+        "logo_above_photo": "Logo au-dessus de la photo",
+        "photo": "Photo seule",
+        "photo_above_logo": "Photo au-dessus du logo",
+        "logo_on_edge": "Logo sur le bord de la photo",
+        "image": "Photo du haut",
+        "height": "Hauteur",
+        "zoom": "Zoom",
+        "x": "Position horizontale",
+        "y": "Position verticale"
+      },
+      "embed": {
+        "placement": "Emplacement",
+        "placementSub": "Comment le widget apparaît sur votre propre site. S’applique après Publier.",
+        "floating": "Bouton flottant",
+        "own_button": "Derrière votre bouton",
+        "embedded": "Intégré dans la page",
+        "domains": "Sites autorisés",
+        "domainsSub": "Seules les pages de ces domaines peuvent afficher le widget, par exemple restaurant.nl ou *.restaurant.nl. S’applique immédiatement.",
+        "removeDomain": "Supprimer {domain}",
+        "noDomains": "Aucun site pour l’instant : le widget ne s’ouvre que par le lien.",
+        "addDomain": "Ajouter un site",
+        "add": "Ajouter",
+        "domainInvalid": "Saisissez seulement un nom de domaine, comme restaurant.nl (sans https:// ni chemin).",
+        "stale": "Quelqu’un d’autre a modifié la liste entre-temps. Annulez et réessayez.",
+        "failed": "L’enregistrement a échoué. Réessayez.",
+        "saveDomains": "Enregistrer les sites",
+        "code": "Code pour votre site",
+        "codeSub": {
+          "floating": "Collez cette ligne juste avant </body>. Un bouton apparaît en bas à droite et ouvre le widget.",
+          "own_button": "Collez la ligne de script juste avant </body> et ajoutez l’attribut data-guestit-open à votre bouton.",
+          "embedded": "Collez cette ligne à l’endroit de la page où le widget doit apparaître."
+        },
+        "codeNoDomains": "Ajoutez d’abord votre site sous Sites autorisés ; sinon les navigateurs refusent d’afficher le widget.",
+        "copy": "Copier le code",
+        "copied": "Copié",
+        "link": "Ou partagez le lien :"
+      }
     }
   },
   "notify": {
@@ -2594,7 +2660,10 @@
       "body": "{name} n’accepte pas de réservations via Google pour le moment."
     },
     "preview": {
-      "note": "Aperçu — rien n’est réservé ni envoyé."
+      "note": "Aperçu — rien n’est réservé ni envoyé.",
+      "addPhoto": "Cliquez pour ajouter une photo",
+      "editPhoto": "Modifier la photo du haut",
+      "editLogo": "Modifier le logo"
     }
   },
   "admin": {

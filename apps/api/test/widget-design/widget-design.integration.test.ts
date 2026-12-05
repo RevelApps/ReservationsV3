@@ -158,8 +158,8 @@ describe('the widget design (FEAT-021)', () => {
     const lunch = ReservationType.parse(created.body);
     const { draft, version } = await load();
     const items = {
-      [lunch.id]: { description: { nl: 'Drie gangen', en: 'Three courses' }, priceCents: 3950 },
-      '0190a000-0000-7000-8000-0000000000ff': { description: {}, priceCents: 100 },
+      [lunch.id]: { description: { nl: 'Drie gangen', en: 'Three courses' }, priceCents: 3950, photo: null },
+      '0190a000-0000-7000-8000-0000000000ff': { description: {}, priceCents: 100, photo: null },
     };
     const saved = state(await save(version, { ...draft, packages: { columns: 2, photo: 'none', items } }));
     state(await act('publish', saved.version));

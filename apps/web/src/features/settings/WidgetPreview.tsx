@@ -8,6 +8,7 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { publicApi } from '../public-booking/api';
 import { BookingFlow } from '../public-booking/BookingFlow';
 import { PublicShell } from '../public-booking/PublicShell';
+import { type EditSlot, type ImageUrl, WidgetImages } from '../public-booking/widget-images';
 
 export type Device = 'mobile' | 'tablet' | 'desktop';
 const WIDTHS: Record<Device, number> = { mobile: 390, tablet: 768, desktop: 1280 };
@@ -20,7 +21,16 @@ const ICONS: Record<Device, IconName> = { mobile: 'mobile', tablet: 'tablet', de
  * holds, books and counts nothing (BookingFlow `preview`). Its language is
  * its own: switching it never changes the staff screen.
  */
-export function WidgetPreview({ design, language }: { design: WidgetDesign; language: Locale }) {
+export function WidgetPreview({
+  design,
+  language,
+  images,
+}: {
+  design: WidgetDesign;
+  language: Locale;
+  /** Part (b): the draft's images as the editor may see them, and what a click on the logo or photo opens. */
+  images: { url: ImageUrl; edit?: (slot: EditSlot) => void };
+}) {
   const { t, i18n } = useTranslation();
   const { location } = useCurrent();
   const slug = location.publicSlug;
@@ -95,9 +105,11 @@ export function WidgetPreview({ design, language }: { design: WidgetDesign; lang
               }}
             >
               <I18nextProvider i18n={previewI18n}>
-                <PublicShell location={{ ...page.data, design }} preview>
-                  <BookingFlow slug={slug} location={{ ...page.data, design }} start={START} preview />
-                </PublicShell>
+                <WidgetImages value={images}>
+                  <PublicShell location={{ ...page.data, design }} preview>
+                    <BookingFlow slug={slug} location={{ ...page.data, design }} start={START} preview />
+                  </PublicShell>
+                </WidgetImages>
               </I18nextProvider>
             </div>
           </div>

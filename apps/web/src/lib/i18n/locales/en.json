@@ -2237,7 +2237,8 @@
         "layout": "Layout",
         "branding": "Branding",
         "texts": "Texts",
-        "questions": "Questions"
+        "questions": "Questions",
+        "embed": "Embed"
       },
       "state": {
         "stale": "Someone else changed the design. Reload; your last change was not saved.",
@@ -2262,7 +2263,14 @@
         "none": "No active reservation types. Create them under Reservation types; guests see them when asking for a type is on.",
         "description": "Short description ({language})",
         "price": "Price (optional)",
-        "priceInvalid": "Enter an amount, for example 39.50."
+        "priceInvalid": "Enter an amount, for example 39.50.",
+        "photo": "Photo",
+        "photoAt": {
+          "left": "Left",
+          "top": "Top",
+          "none": "None"
+        },
+        "photoOf": "Photo of {name}"
       },
       "logo": {
         "title": "Logo",
@@ -2270,7 +2278,8 @@
         "background": "Logo background",
         "sameAsButton": "Same as the button",
         "bar": "Header bar",
-        "centred": "Centred"
+        "centred": "Centred",
+        "image": "Logo image"
       },
       "colours": {
         "title": "Colours",
@@ -2311,9 +2320,66 @@
         "title": "Title",
         "packageQuestion": "Package question",
         "timesHeading": "Times heading",
-        "button": "Button label"
+        "button": "Button label",
+        "floatingButton": "Floating button"
       },
-      "questionsSub": "What the guest fills in. These settings apply right after Save, without Publish."
+      "questionsSub": "What the guest fills in. These settings apply right after Save, without Publish.",
+      "image": {
+        "upload": "Upload",
+        "replace": "Replace",
+        "remove": "Remove",
+        "uploading": "Uploading…",
+        "checking": "Being checked for viruses; it appears as soon as it is safe.",
+        "refused": "The virus check refused this image; it is not shown. Choose another one.",
+        "rules": "JPEG, PNG or WebP, at most 10 MB.",
+        "problem": {
+          "type": "Only JPEG, PNG and WebP images.",
+          "size": "An image can be at most 10 MB.",
+          "damaged": "The file is damaged or incomplete.",
+          "limit": "This location has reached its 200 images.",
+          "failed": "The upload did not work. Try again."
+        }
+      },
+      "top": {
+        "title": "Top",
+        "logo": "Logo",
+        "logo_above_photo": "Logo above photo",
+        "photo": "Photo only",
+        "photo_above_logo": "Photo above logo",
+        "logo_on_edge": "Logo on the photo edge",
+        "image": "Top photo",
+        "height": "Height",
+        "zoom": "Zoom",
+        "x": "Horizontal position",
+        "y": "Vertical position"
+      },
+      "embed": {
+        "placement": "Placement",
+        "placementSub": "How the widget appears on your own website. Applies after Publish.",
+        "floating": "Floating button",
+        "own_button": "Behind your own button",
+        "embedded": "Embedded in the page",
+        "domains": "Allowed websites",
+        "domainsSub": "Only pages on these domains may show the widget, for example restaurant.nl or *.restaurant.nl. Applies at once.",
+        "removeDomain": "Remove {domain}",
+        "noDomains": "No websites yet: the widget can only be opened through the link.",
+        "addDomain": "Add a website",
+        "add": "Add",
+        "domainInvalid": "Enter only a domain name, such as restaurant.nl (no https:// or path).",
+        "stale": "Someone else changed the list meanwhile. Cancel and try again.",
+        "failed": "Saving did not work. Try again.",
+        "saveDomains": "Save websites",
+        "code": "Code for your website",
+        "codeSub": {
+          "floating": "Paste this line just before </body>. A button appears at the bottom right that opens the widget.",
+          "own_button": "Paste the script line just before </body> and give your own button the attribute data-guestit-open.",
+          "embedded": "Paste this line where the widget should appear in the page."
+        },
+        "codeNoDomains": "Add your website under Allowed websites first; otherwise browsers refuse to show the widget.",
+        "copy": "Copy code",
+        "copied": "Copied",
+        "link": "Or share the link:"
+      }
     }
   },
   "notify": {
@@ -2594,7 +2660,10 @@
       "body": "{name} is not taking bookings through Google at the moment."
     },
     "preview": {
-      "note": "Preview — nothing is booked or sent."
+      "note": "Preview — nothing is booked or sent.",
+      "addPhoto": "Click to add a photo",
+      "editPhoto": "Change the top photo",
+      "editLogo": "Change the logo"
     }
   },
   "admin": {

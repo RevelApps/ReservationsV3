@@ -46,3 +46,18 @@
 | AC-6 | `e2e/widget-editor.e2e.ts` at 1280 and 800 px: the editor body scrolls, the page and the preview do not move; no editor on a phone (screenshots with `E2E_SCREENSHOTS=1` in `test-results/feat-021/`) |
 | AC-7 | part (b) |
 | AC-8 | `widget-design.integration.test.ts` and `e2e/widget-editor.e2e.ts`: `widget.published` and `widget.restored` with the design before and after |
+
+## 3. Implementation, part (b) (2026-12-05)
+
+| # | Item | Where | Status |
+|---|---|---|---|
+| 4 | Images: logo, top photo (five variants, height, zoom, focus point), package photos | migration `20261231110000_widget_assets_embed.sql`, `widget-assets.service.ts`, `widget-asset-jobs.ts` (scan), `WidgetImageField.tsx`, `PublicShell.tsx`, `BookingFlow.tsx` | implemented; DR-158 (a)–(c) |
+| 5 | Package photo and its position | `design.packages.items[].photo`, `packages.photo` | implemented |
+| 6 | Embed code per placement, allowed domains | `WidgetEmbedTab.tsx`, `public/embed.js`, `widget-embed.service.ts`, `nginx.conf` + `embed-headers.conf`, `vite.config.ts` (preview) | implemented; DR-158 (e)–(g) |
+| — | Direct editing in the preview | `widget-images.tsx` (`edit`), `WidgetPanel.tsx` | implemented; DR-158 (d) |
+| — | Floating-button label | `texts.floatingButton` | implemented |
+
+| AC | Evidence |
+|---|---|
+| AC-4 | `widget-assets.integration.test.ts` (type, size, empty, damaged, limit, duplicate, scan, isolation); `widget-editor.test.tsx` (the message for a wrong type and a large file); `e2e/widget-embed.e2e.ts` (a fake PNG refused with a message; a real one scanned by the worker and shown in the preview; published images from the public route) |
+| AC-7 | `e2e/widget-embed.e2e.ts`: the code of each placement, pasted into a page served under `restaurant.test`, loads the published widget (floating button with the published label, own button, inline with its height); a host not on the list cannot frame it; `/embed/<slug>` carries the list as `frame-ancestors`, `/book/<slug>` keeps `'none'` and `DENY` |
