@@ -5,6 +5,7 @@ export * from './auth/auth.ts';
 export * from './availability/availability.ts';
 export * from './authorization/permissions.ts';
 export * from './authorization/authorization.ts';
+export * from './authorization/staff.ts';
 export * from './common/error.ts';
 export * from './common/idempotency.ts';
 export * from './common/job-scope.ts';

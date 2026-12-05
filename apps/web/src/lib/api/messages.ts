@@ -17,6 +17,10 @@ const KNOWN = new Set([
   'SERVER_ERROR',
   // Block B28b: the trial has ended its grace period.
   'TRIAL_READ_ONLY',
+  // FEAT-015: the staff screen's limits.
+  'ROLE_NOT_GRANTABLE',
+  'PERMISSION_NOT_GRANTABLE',
+  'OWN_PERMISSIONS',
 ]);
 
 /** The locale key of the message for an error (stable API codes → translated text). */

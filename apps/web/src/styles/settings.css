@@ -1076,3 +1076,21 @@ input[type='file']:focus-visible + .impdrop,
 .tw-row select:disabled {
   opacity: 0.45;
 }
+
+/* FEAT-015: Settings → Staff. */
+.staffpill {
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.staffgroup {
+  margin: 14px 0 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 12px;
+}
+.staffreset {
+  margin-bottom: 12px;
+}
+.staffreset .btn-secondary {
+  min-height: 44px;
+}

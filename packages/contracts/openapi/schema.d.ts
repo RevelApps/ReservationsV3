@@ -483,6 +483,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The staff of a location and head office (read only), each with role, role defaults, overrides and the effective permissions; the roles and permissions the caller may give (user.manage; FEAT-015). */
+        get: operations["listStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a staff member’s permission overrides (user.manage, step-up; FEAT-015). An empty list is “back to the default of the role”; a value equal to the role is no override. Never overridable: location.read, the owner’s and Guestit permissions, and change or cancel for Floor Staff (DR-133). One audit entry auth.permission_changed per changed permission; takes effect on the person’s next request. */
+        put: operations["setStaffPermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a staff member’s role at the location (user.manage, step-up; FEAT-015). The overrides stay; those equal to the new role are marked redundant, and Floor Staff lose a granted change or cancel. Audited as auth.role_changed. */
+        put: operations["setStaffRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/invitations/accept": {
         parameters: {
             query?: never;
@@ -3404,6 +3455,80 @@ export interface components {
             };
             permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
         };
+        StaffList: {
+            items: {
+                /** Format: uuid */
+                membershipId: string;
+                /** Format: uuid */
+                userId: string;
+                name: string;
+                email: string;
+                /** @enum {string} */
+                status: "invited" | "active";
+                /** @enum {string} */
+                scope: "location" | "organisation";
+                role: {
+                    key: string;
+                    name: string;
+                };
+                roleDefaults: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+                overrides: {
+                    /** @enum {string} */
+                    permission: "reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read";
+                    granted: boolean;
+                    redundant: boolean;
+                }[];
+                different: number;
+                editable: boolean;
+                version: number;
+            }[];
+            roles: {
+                key: string;
+                name: string;
+                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+            }[];
+            grantable: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+        };
+        StaffMember: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "invited" | "active";
+            /** @enum {string} */
+            scope: "location" | "organisation";
+            role: {
+                key: string;
+                name: string;
+            };
+            roleDefaults: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+            permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+            overrides: {
+                /** @enum {string} */
+                permission: "reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read";
+                granted: boolean;
+                redundant: boolean;
+            }[];
+            different: number;
+            editable: boolean;
+            version: number;
+        };
+        StaffPermissionsRequest: {
+            version: number;
+            overrides: {
+                /** @enum {string} */
+                permission: "reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read";
+                granted: boolean;
+            }[];
+        };
+        StaffRoleRequest: {
+            version: number;
+            roleKey: string;
+        };
         AuditEvent: {
             /** Format: uuid */
             id: string;
@@ -5232,7 +5357,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
             };
-            overridden: ("outside-service" | "arrival-cap" | "service-cap")[];
+            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
             /** @enum {string} */
             guestLink?: "given" | "matched" | "created" | "unlinked" | "none";
         };
@@ -5296,7 +5421,7 @@ export interface components {
                 currency: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
             invoiceDetails?: {
@@ -5363,7 +5488,7 @@ export interface components {
                     currency: string;
                 };
                 override?: {
-                    codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                     reason: string;
                 };
                 invoiceDetails?: {
@@ -5407,7 +5532,7 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -5484,6 +5609,7 @@ export interface components {
                         name?: string;
                     };
                 };
+                weekdays: number[];
             }[];
             bookingExperiences: boolean;
             /** @enum {string} */
@@ -5503,6 +5629,8 @@ export interface components {
             partySize: number;
             /** Format: uuid */
             experienceId?: string;
+            /** Format: uuid */
+            reservationTypeId?: string;
         };
         PublicHold: {
             /** Format: uuid */
@@ -5906,7 +6034,7 @@ export interface components {
             answer: "accepted" | "declined" | "expired";
             version?: number;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -5932,7 +6060,7 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -6021,7 +6149,7 @@ export interface components {
             language?: "nl" | "en" | "de" | "fr";
             note?: string;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -7312,6 +7440,14 @@ export interface components {
                     name?: string;
                 };
             };
+            availability: {
+                zoneIds: string[];
+                days: {
+                    weekday: number;
+                    from: string | null;
+                    until: string | null;
+                }[];
+            };
             position: number;
             usage: number;
             version: number;
@@ -7328,6 +7464,14 @@ export interface components {
                         name?: string;
                     };
                 };
+                availability: {
+                    zoneIds: string[];
+                    days: {
+                        weekday: number;
+                        from: string | null;
+                        until: string | null;
+                    }[];
+                };
                 position: number;
                 usage: number;
                 version: number;
@@ -7342,6 +7486,14 @@ export interface components {
                     name?: string;
                 };
             };
+            availability?: {
+                zoneIds: string[];
+                days: {
+                    weekday: number;
+                    from: string | null;
+                    until: string | null;
+                }[];
+            };
         };
         UpdateReservationTypeRequest: {
             name: string;
@@ -7351,6 +7503,14 @@ export interface components {
                 [key: string]: {
                     name?: string;
                 };
+            };
+            availability?: {
+                zoneIds: string[];
+                days: {
+                    weekday: number;
+                    from: string | null;
+                    until: string | null;
+                }[];
             };
             version: number;
         };
@@ -11029,6 +11189,258 @@ export interface operations {
             };
         };
     };
+    listStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staff */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without user.manage, or the role exceeds your own: ROLE_NOT_GRANTABLE), CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setStaffPermissions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description The staff member as now */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The staff member was changed meanwhile (STALE_VERSION) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (not_overridable) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setStaffRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description The staff member as now */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The staff member was changed meanwhile (STALE_VERSION) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     acceptInvitation: {
         parameters: {
             query?: never;
@@ -14635,6 +15047,7 @@ export interface operations {
                 date: string;
                 pax: number;
                 channel: "online" | "counter";
+                type?: string;
             };
             header?: never;
             path: {
@@ -14703,6 +15116,7 @@ export interface operations {
                 month: string;
                 pax: number;
                 channel: "online" | "counter";
+                type?: string;
             };
             header?: never;
             path: {
@@ -15610,6 +16024,7 @@ export interface operations {
             query: {
                 date: string;
                 pax: number;
+                type?: string;
             };
             header?: never;
             path: {
@@ -15666,6 +16081,7 @@ export interface operations {
             query: {
                 month: string;
                 pax: number;
+                type?: string;
             };
             header?: never;
             path: {

@@ -45,7 +45,10 @@
     "SERVER_ERROR": "Le serveur n'a pas pu traiter cette demande pour le moment. Réessayez dans quelques instants.",
     "UNKNOWN": "Une erreur s'est produite. Réessayez.",
     "NETWORK": "Aucune connexion au serveur. Vérifiez votre connexion Internet.",
-    "TRIAL_READ_ONLY": "Votre période d'essai est terminée : vous pouvez tout consulter et télécharger vos données, mais pas effectuer de modifications. Contactez Guestit pour devenir client."
+    "TRIAL_READ_ONLY": "Votre période d'essai est terminée : vous pouvez tout consulter et télécharger vos données, mais pas effectuer de modifications. Contactez Guestit pour devenir client.",
+    "ROLE_NOT_GRANTABLE": "Vous ne pouvez donner qu’une fonction dont vous avez vous-même les droits.",
+    "PERMISSION_NOT_GRANTABLE": "Vous ne pouvez donner ou retirer qu’un droit que vous avez vous-même.",
+    "OWN_PERMISSIONS": "Vous ne pouvez pas modifier votre propre fonction ni vos droits."
   },
   "passwordPolicy": {
     "too_short": "Au moins 12 caractères.",
@@ -804,7 +807,8 @@
       "communication": "Communication",
       "organisation": "Organisation",
       "integrations": "Intégrations",
-      "data": "Données"
+      "data": "Données",
+      "team": "Équipe"
     },
     "nav": {
       "general": "Informations du restaurant",
@@ -826,7 +830,8 @@
       "bx": "Booking Experiences",
       "google": "Google Reservations",
       "pos": "Caisse",
-      "import": "Importer"
+      "import": "Importer",
+      "staff": "Personnel"
     },
     "sub": {
       "general": "Informations, liste d'attente, clients sans réservation et argent.",
@@ -841,7 +846,8 @@
       "rtypes": "Ce pour quoi les clients viennent, avec une couleur pour l'équipe.",
       "bx": "Une récompense pour un moment plus calme.",
       "google": "Réservations via Google Recherche et Maps.",
-      "pos": "Clients sans réservation depuis votre caisse."
+      "pos": "Clients sans réservation depuis votre caisse.",
+      "staff": "Qui travaille ici, avec fonction et droits."
     },
     "inherit": {
       "own": "Valeur propre",
@@ -2060,6 +2066,142 @@
     "translations": {
       "title": "Autres langues",
       "sub": "Ce que voient les clients qui réservent dans une autre langue. Laissé vide, le nom ci-dessus s'affiche."
+    },
+    "staff": {
+      "count": "{count, plural, one {# personne} other {# personnes}}",
+      "person": "Membre du personnel",
+      "role": "Fonction",
+      "permissions": "Droits",
+      "headOffice": "Siège",
+      "invited": "Invité",
+      "ofPermissions": "{count} droits sur {total}",
+      "different": "{count} différent(s) de la fonction",
+      "differs": "différent",
+      "followsRole": "suit la fonction",
+      "introBar": "Comment ça marche",
+      "introTitle": "Fonctions et droits",
+      "roleTitle": "Fonction",
+      "permissionsTitle": "Droits",
+      "limitsTitle": "Limites",
+      "introRole": "La fonction fixe la valeur par défaut : ce qu’un hôte, un chef de service ou un manager peut faire.",
+      "introPermissions": "Par personne, vous activez ou désactivez un droit. Cette personne diffère alors de sa fonction, par exemple l’hôtesse qui tient aussi les chiffres de la semaine.",
+      "introLimits": "Vous ne donnez que ce que vous avez vous-même, ne modifiez jamais vos propres droits, et le personnel de salle ne modifie ni n’annule jamais de réservation. Le siège est géré par le propriétaire.",
+      "edit": "Membre du personnel",
+      "roleHint": "En changeant de fonction, les droits réglés à la main sont conservés.",
+      "redundant": "{count, plural, one {Désormais identique à la fonction : {names}. Cela ne change plus rien.} other {Désormais identiques à la fonction : {names}. Ils ne changent plus rien.}}",
+      "permissionsSub": "La fonction fixe la valeur par défaut. Si vous en différez, ce que vous réglez ici s’applique, dès la prochaine action de la personne.",
+      "reset": "Revenir à la valeur par défaut de {role}",
+      "floorStaffNever": "Jamais pour le personnel de salle : il ne modifie ni n’annule de réservation.",
+      "notHere": "Le siège est géré par le propriétaire, pas par établissement.",
+      "notYours": "Vous ne pouvez pas modifier vos propres droits, ni ceux d’une personne qui en a plus que vous.",
+      "groups": {
+        "service": "Pendant le service",
+        "guests": "Clients",
+        "setup": "Configuration",
+        "management": "Gestion"
+      },
+      "roles": {
+        "floor_staff": "Personnel de salle",
+        "host": "Hôte/hôtesse",
+        "reservation_manager": "Chef de service",
+        "location_manager": "Manager",
+        "organisation_admin": "Propriétaire",
+        "read_only": "Lecture seule"
+      },
+      "perm": {
+        "reservation_read": {
+          "name": "Voir les réservations",
+          "hint": "Consulter la liste, la matrice horaire et le plan de salle."
+        },
+        "reservation_create": {
+          "name": "Prendre des réservations et des clients de passage",
+          "hint": "Créer des réservations, aussi pour les clients de passage."
+        },
+        "reservation_modify": {
+          "name": "Modifier des réservations",
+          "hint": "Déplacer une réservation, changer le nombre de couverts, la durée ou le statut."
+        },
+        "reservation_cancel": {
+          "name": "Annuler et no-show",
+          "hint": "Annuler une réservation ou la marquer comme no-show."
+        },
+        "reservation_service": {
+          "name": "Travail en salle",
+          "hint": "Arrivé, installé, parti, et enregistrer une récompense."
+        },
+        "table_assign": {
+          "name": "Attribuer des tables",
+          "hint": "Choisir ou changer la table d’une réservation."
+        },
+        "table_lock": {
+          "name": "Verrouiller des tables",
+          "hint": "Fixer une table pour que l’optimisation ne la déplace pas."
+        },
+        "reservation_overbook": {
+          "name": "Passer outre les règles",
+          "hint": "Réserver hors service ou au-delà d’une limite, avec un motif."
+        },
+        "guest_read": {
+          "name": "Voir les profils clients",
+          "hint": "Historique, préférences et notes."
+        },
+        "guest_modify": {
+          "name": "Modifier les profils clients",
+          "hint": "Changer les notes et les caractéristiques."
+        },
+        "guest_export": {
+          "name": "Exporter les données clients",
+          "hint": "Télécharger le fichier clients."
+        },
+        "guest_merge": {
+          "name": "Fusionner des profils clients",
+          "hint": "Réunir deux profils du même client."
+        },
+        "settings_modify": {
+          "name": "Paramètres",
+          "hint": "Horaires, tables, widget, e-mails et les autres paramètres."
+        },
+        "capacity_modify": {
+          "name": "Capacité et arrivées",
+          "hint": "Limites d’arrivée et règles de réservation."
+        },
+        "optimizer_configure": {
+          "name": "Optimisation des tables",
+          "hint": "Pondérations et limite des propositions de table."
+        },
+        "integration_manage": {
+          "name": "Intégrations",
+          "hint": "Connecter la caisse et d’autres systèmes."
+        },
+        "device_trust": {
+          "name": "Appareils de confiance",
+          "hint": "Désigner une tablette partagée pour la connexion par code PIN."
+        },
+        "import_execute": {
+          "name": "Importer des données",
+          "hint": "Importer des réservations et des clients d’un autre système."
+        },
+        "report_read": {
+          "name": "Rapports",
+          "hint": "Occupation, no-shows et sources."
+        },
+        "prediction_read": {
+          "name": "Prévisions",
+          "hint": "Durée prévue, no-shows et affluence."
+        },
+        "audit_activity_read": {
+          "name": "Journal d’activité",
+          "hint": "Chaque modification d’une réservation, avec qui et quand."
+        },
+        "audit_read": {
+          "name": "Piste d’audit complète",
+          "hint": "Tous les événements enregistrés de l’établissement."
+        },
+        "user_manage": {
+          "name": "Gérer le personnel",
+          "hint": "Inviter des collègues et changer les fonctions et les droits."
+        }
+      }
     }
   },
   "notify": {

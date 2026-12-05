@@ -61,5 +61,8 @@ export const AuthorizationErrorCode = z.enum([
   'LAST_ADMINISTRATOR',
   'ROLE_NOT_GRANTABLE',
   'UNKNOWN_ROLE',
+  // FEAT-015: a permission the caller does not hold, or one's own permissions.
+  'PERMISSION_NOT_GRANTABLE',
+  'OWN_PERMISSIONS',
 ]);
 export type AuthorizationErrorCode = z.infer<typeof AuthorizationErrorCode>;

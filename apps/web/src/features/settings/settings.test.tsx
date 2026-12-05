@@ -714,3 +714,141 @@ describe('restaurant details linked to the restaurant system (block B34; DR-98 b
     expect(screen.queryByText('Btw-nummer')).not.toBeInTheDocument();
   });
 });
+
+describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
+  const HOST_ROLE = [
+    'reservation.read',
+    'reservation.create',
+    'reservation.modify',
+    'reservation.cancel',
+    'reservation.service',
+    'table.assign',
+    'table.lock',
+    'guest.read',
+    'guest.modify',
+    'prediction.read',
+    'report.read',
+  ];
+  const FLOOR_ROLE = ['reservation.read', 'reservation.service', 'guest.read'];
+  const id = (n: number) => `0192f0a0-0000-7000-8000-0000000015${String(n).padStart(2, '0')}`;
+  const member = (
+    n: number,
+    name: string,
+    role: { key: string; name: string },
+    defaults: string[],
+    extra: object = {},
+  ) => ({
+    membershipId: id(n),
+    userId: id(n + 50),
+    name,
+    email: `${name.split(' ')[0]!.toLowerCase()}@example.nl`,
+    status: 'active',
+    scope: 'location',
+    role,
+    roleDefaults: defaults,
+    permissions: defaults,
+    overrides: [],
+    different: 0,
+    editable: true,
+    version: 1,
+    ...extra,
+  });
+  const host = member(1, 'Hanna Host', { key: 'host', name: 'Host' }, HOST_ROLE);
+  const floorStaff = member(2, 'Femke Floor', { key: 'floor_staff', name: 'Floor staff' }, FLOOR_ROLE, {
+    overrides: [{ permission: 'report.read', granted: true, redundant: false }],
+    permissions: [...FLOOR_ROLE, 'report.read'],
+    different: 1,
+  });
+  const owner = member(3, 'Olaf Owner', { key: 'organisation_admin', name: 'Organisation admin' }, HOST_ROLE, {
+    scope: 'organisation',
+    editable: false,
+  });
+  const list = {
+    items: [owner, host, floorStaff],
+    roles: [
+      { key: 'floor_staff', name: 'Floor staff', permissions: FLOOR_ROLE },
+      { key: 'host', name: 'Host', permissions: HOST_ROLE },
+    ],
+    grantable: [...HOST_ROLE, 'guest.export', 'settings.modify'],
+  };
+  const staffApi = (extra: Record<string, Handler> = {}, permissions = [...MANAGER, 'user.manage']) =>
+    setup({ [`GET ${BASE}/staff`]: () => ok(list), ...extra }, { permissions });
+
+  it('lists the staff with role and permissions; only with user.manage', async () => {
+    staffApi();
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Medewerkers' })).toBeInTheDocument();
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Olaf Owner');
+    expect(rows[1]).toHaveTextContent('Hoofdkantoor');
+    expect(rows[2]).toHaveTextContent('Gastvrouw/-heer');
+    expect(rows[3]).toHaveTextContent('Bediening');
+    expect(rows[3]).toHaveTextContent('1 afwijkend van de functie');
+  });
+
+  it('without user.manage there is no staff screen', async () => {
+    staffApi({}, MANAGER);
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    expect((await screen.findAllByText(/niet gevonden|bestaat niet/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { level: 1, name: 'Medewerkers' })).toBeNull();
+  });
+
+  it('switches a permission away from the role, counts it, saves it after step-up; back to the default', async () => {
+    let calls = 0;
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${host.membershipId}/permissions`]: () => {
+        calls += 1;
+        return calls === 1 ? error(403, 'STEP_UP_REQUIRED') : ok({ ...host, version: 2 });
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hanna Host' }));
+    expect(await screen.findByText('volgt de functie')).toBeInTheDocument();
+    const exportSwitch = screen.getByRole('switch', { name: 'Gastgegevens exporteren' });
+    expect(exportSwitch).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(exportSwitch);
+    fireEvent.click(screen.getByRole('switch', { name: 'Annuleren en no-show' }));
+    expect(screen.getByText('2 afwijkend van de functie')).toBeInTheDocument();
+    // A permission the manager does not hold cannot be switched.
+    expect(screen.getByRole('switch', { name: 'Medewerkers beheren' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Terug naar de standaard van Gastvrouw/-heer' }));
+    expect(screen.getByText('volgt de functie')).toBeInTheDocument();
+    fireEvent.click(exportSwitch);
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    // The step-up panel asks for fresh proof before the change goes through.
+    expect(await screen.findByRole('region', { name: /bevestig/i })).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/staff/${host.membershipId}/permissions`)!.body).toEqual({
+      version: 1,
+      overrides: [{ permission: 'guest.export', granted: true }],
+    });
+  });
+
+  it('floor staff never get change or cancel; head office is read only', async () => {
+    staffApi();
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
+    const change = await screen.findByRole('switch', { name: 'Boekingen wijzigen' });
+    expect(change).toBeDisabled();
+    expect(screen.getAllByText(/Nooit voor bediening/).length).toBe(2);
+    expect(screen.getByRole('switch', { name: 'Rapportage' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Olaf Owner' }));
+    expect(await screen.findByText(/Het hoofdkantoor beheert de eigenaar/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Functie' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+  });
+
+  it('a role change keeps the overrides and names the ones that now equal the role', async () => {
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${floorStaff.membershipId}/role`]: () =>
+        ok({ ...floorStaff, role: { key: 'host', name: 'Host' }, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Functie' }), { target: { value: 'host' } });
+    expect(screen.getByText(/Nu gelijk aan de functie: Rapportage\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/role`)).toBe(1));
+    expect(api.calls.find((c) => c.key.endsWith('/role'))!.body).toEqual({ version: 1, roleKey: 'host' });
+    expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/permissions`)).toBe(0);
+  });
+});

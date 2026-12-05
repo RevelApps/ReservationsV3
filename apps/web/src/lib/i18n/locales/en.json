@@ -45,7 +45,10 @@
     "SERVER_ERROR": "The server could not handle this right now. Try again shortly.",
     "UNKNOWN": "Something went wrong. Try again.",
     "NETWORK": "No connection to the server. Check your internet connection.",
-    "TRIAL_READ_ONLY": "Your trial has ended: you can view everything and download your data, but not make changes. Contact Guestit to become a customer."
+    "TRIAL_READ_ONLY": "Your trial has ended: you can view everything and download your data, but not make changes. Contact Guestit to become a customer.",
+    "ROLE_NOT_GRANTABLE": "You can only give a role whose permissions you hold yourself.",
+    "PERMISSION_NOT_GRANTABLE": "You can only give or take away a permission you hold yourself.",
+    "OWN_PERMISSIONS": "You cannot change your own role or permissions."
   },
   "passwordPolicy": {
     "too_short": "At least 12 characters.",
@@ -804,7 +807,8 @@
       "communication": "Communication",
       "organisation": "Organisation",
       "integrations": "Integrations",
-      "data": "Data"
+      "data": "Data",
+      "team": "Team"
     },
     "nav": {
       "general": "Restaurant details",
@@ -826,7 +830,8 @@
       "bx": "Booking Experiences",
       "google": "Google Reservations",
       "pos": "POS",
-      "import": "Import"
+      "import": "Import",
+      "staff": "Staff"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -841,7 +846,8 @@
       "rtypes": "What guests come for, with a colour for the team.",
       "bx": "A reward for a quieter time.",
       "google": "Bookings from Google Search and Maps.",
-      "pos": "Walk-ins from your POS."
+      "pos": "Walk-ins from your POS.",
+      "staff": "Who works here, their role and their permissions."
     },
     "inherit": {
       "own": "Own value",
@@ -2060,6 +2066,142 @@
     "translations": {
       "title": "Other languages",
       "sub": "What guests see when they book in another language. Left empty, the name above is shown."
+    },
+    "staff": {
+      "count": "{count, plural, one {# person} other {# people}}",
+      "person": "Staff member",
+      "role": "Role",
+      "permissions": "Permissions",
+      "headOffice": "Head office",
+      "invited": "Invited",
+      "ofPermissions": "{count} of {total} permissions",
+      "different": "{count} different from the role",
+      "differs": "different",
+      "followsRole": "follows the role",
+      "introBar": "How it works",
+      "introTitle": "Roles and permissions",
+      "roleTitle": "Role",
+      "permissionsTitle": "Permissions",
+      "limitsTitle": "Limits",
+      "introRole": "The role sets the default: what a host, a shift lead or a manager may do.",
+      "introPermissions": "Per person you can switch a permission on or off. That person then differs from the role, for example the one host who also keeps the weekly figures.",
+      "introLimits": "You only give what you hold yourself, never change your own permissions, and floor staff never change or cancel bookings. Head office is managed by the owner.",
+      "edit": "Staff member",
+      "roleHint": "Changing the role keeps the permissions you set by hand.",
+      "redundant": "{count, plural, one {Now the same as the role: {names}. It no longer makes a difference.} other {Now the same as the role: {names}. They no longer make a difference.}}",
+      "permissionsSub": "The role sets the default. If you differ, what you set here applies. It works from the person’s next action.",
+      "reset": "Back to the default of {role}",
+      "floorStaffNever": "Never for floor staff: they do not change or cancel bookings.",
+      "notHere": "Head office is managed by the owner, not per location.",
+      "notYours": "You cannot change your own permissions, or those of someone with more permissions than you.",
+      "groups": {
+        "service": "During service",
+        "guests": "Guests",
+        "setup": "Setup",
+        "management": "Management"
+      },
+      "roles": {
+        "floor_staff": "Floor staff",
+        "host": "Host",
+        "reservation_manager": "Shift lead",
+        "location_manager": "Manager",
+        "organisation_admin": "Owner",
+        "read_only": "Read only"
+      },
+      "perm": {
+        "reservation_read": {
+          "name": "View reservations",
+          "hint": "See the list, the time matrix and the floor plan."
+        },
+        "reservation_create": {
+          "name": "Take bookings and walk-ins",
+          "hint": "Create reservations, also walk-ins."
+        },
+        "reservation_modify": {
+          "name": "Change bookings",
+          "hint": "Move a booking, change party size, length of stay or status."
+        },
+        "reservation_cancel": {
+          "name": "Cancel and no-show",
+          "hint": "Cancel a reservation or mark it as a no-show."
+        },
+        "reservation_service": {
+          "name": "Floor work",
+          "hint": "Arrived, seated, finished, and recording a reward."
+        },
+        "table_assign": {
+          "name": "Assign tables",
+          "hint": "Choose or change the table of a booking."
+        },
+        "table_lock": {
+          "name": "Lock tables",
+          "hint": "Fix a table so the optimizer cannot move it."
+        },
+        "reservation_overbook": {
+          "name": "Override rules",
+          "hint": "Book outside a service or above a limit, with a reason."
+        },
+        "guest_read": {
+          "name": "View guest profiles",
+          "hint": "History, preferences and notes."
+        },
+        "guest_modify": {
+          "name": "Edit guest profiles",
+          "hint": "Change notes and attributes."
+        },
+        "guest_export": {
+          "name": "Export guest data",
+          "hint": "Download the guest file."
+        },
+        "guest_merge": {
+          "name": "Merge guest profiles",
+          "hint": "Combine two profiles of the same guest."
+        },
+        "settings_modify": {
+          "name": "Settings",
+          "hint": "Opening hours, tables, widget, e-mails and the other settings."
+        },
+        "capacity_modify": {
+          "name": "Capacity and arrivals",
+          "hint": "Arrival limits and reservation rules."
+        },
+        "optimizer_configure": {
+          "name": "Table optimizer",
+          "hint": "Weights and cut-off of the table suggestions."
+        },
+        "integration_manage": {
+          "name": "Integrations",
+          "hint": "Connect the POS and other systems."
+        },
+        "device_trust": {
+          "name": "Trusted devices",
+          "hint": "Mark a shared tablet for PIN sign-in."
+        },
+        "import_execute": {
+          "name": "Import data",
+          "hint": "Import reservations and guests from another system."
+        },
+        "report_read": {
+          "name": "Reports",
+          "hint": "Occupancy, no-shows and sources."
+        },
+        "prediction_read": {
+          "name": "Predictions",
+          "hint": "Expected length of stay, no-shows and busy times."
+        },
+        "audit_activity_read": {
+          "name": "Activity log",
+          "hint": "Every change to a reservation, with who and when."
+        },
+        "audit_read": {
+          "name": "Full audit trail",
+          "hint": "All recorded events of the location."
+        },
+        "user_manage": {
+          "name": "Manage staff",
+          "hint": "Invite colleagues and change roles and permissions."
+        }
+      }
     }
   },
   "notify": {

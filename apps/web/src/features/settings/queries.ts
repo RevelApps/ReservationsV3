@@ -44,6 +44,12 @@ export function useTags(kind: 'reservation' | 'guest') {
 }
 
 /** The location's reservation types (block B29): the settings screen and the reservation screens. */
+/** FEAT-015: the staff of the location with their permissions. */
+export function useStaff() {
+  const scope = useScope();
+  return useQuery({ queryKey: useSettingsKey('staff'), queryFn: () => api.staff(scope) });
+}
+
 export function useReservationTypes() {
   const scope = useScope();
   return useQuery({

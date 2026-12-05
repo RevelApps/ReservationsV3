@@ -264,6 +264,21 @@ memberships, archived places and disabled users) and
 `email_outbox.membership_id` link an invitation; `session.revoked_reason` adds
 `membership_revoked`.
 
+### StaffPermissionOverride (FEAT-015; register DR-133, DR-152)
+`staff_permission_override`: `organisation_id`, `membership_id` (deleted with
+the membership), `permission_key` (foreign key to `permission`), `granted`
+(true = granted although the role lacks it, false = removed although the role
+has it), `updated_by`, `updated_at`; key `(membership_id, permission_key)`.
+No row means the permission follows the role. A CHECK refuses
+`location.read`, the owner's organisation-wide permissions
+(`location.manage`, `reservation.group_manage`, `import.dietary`) and the
+Guestit permissions; a trigger allows only a location membership of the same
+organisation and refuses granting `reservation.modify` or `reservation.cancel`
+to the standard Floor Staff role (decision B3, until DR-133 is decided).
+Tenant table with row-level security. `app_user_grants` returns the role's
+permissions without the removed ones plus the granted ones, so the API checks
+the effective permission on the next request (DR-45).
+
 ### Session / OneTimeToken
 Session: `id` (stored as a hash of the opaque cookie value), `user_id`,
 `active_organisation_id`, `active_location_id`, `auth_method` (`password|pin`),

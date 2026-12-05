@@ -222,6 +222,7 @@ import { ClientConfig, HealthResponse, MonitoringRelayResponse, ReadinessRespons
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
+import { StaffList, StaffMember, StaffPermissionsRequest, StaffRoleRequest } from '../authorization/staff.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
 import { ActivityPage, ActivityPeople, ActivityPeopleQuery, ActivityQuery } from '../audit/activity.ts';
 import {
@@ -885,6 +886,69 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
       204: noContent('Revoked'),
       ...scoped,
       409: err('It is the organisation’s last administrator (LAST_ADMINISTRATOR)'),
+    },
+  });
+  // FEAT-015 (DR-133, DR-152): Settings → Staff, permissions per staff member.
+  registry.registerComponent('schemas', 'StaffList', component(StaffList));
+  registry.registerComponent('schemas', 'StaffMember', component(StaffMember));
+  registry.registerComponent('schemas', 'StaffPermissionsRequest', component(StaffPermissionsRequest));
+  registry.registerComponent('schemas', 'StaffRoleRequest', component(StaffRoleRequest));
+  const staffChange = {
+    ...scoped,
+    403: err(
+      'FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), ' +
+        'PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED',
+    ),
+    404: err('Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND)'),
+    409: err('The staff member was changed meanwhile (STALE_VERSION)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/staff',
+    operationId: 'listStaff',
+    tags: ['memberships'],
+    summary:
+      'The staff of a location and head office (read only), each with role, role defaults, overrides and the ' +
+      'effective permissions; the roles and permissions the caller may give (user.manage; FEAT-015).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The staff', 'StaffList'), ...scoped },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/permissions',
+    operationId: 'setStaffPermissions',
+    tags: ['memberships'],
+    summary:
+      'Replace a staff member’s permission overrides (user.manage, step-up; FEAT-015). An empty list is “back to ' +
+      'the default of the role”; a value equal to the role is no override. Never overridable: location.read, the ' +
+      'owner’s and Guestit permissions, and change or cancel for Floor Staff (DR-133). One audit entry ' +
+      'auth.permission_changed per changed permission; takes effect on the person’s next request.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffPermissionsRequest') } as never },
+    responses: {
+      200: withRequestId('The staff member as now', 'StaffMember'),
+      ...staffChange,
+      422: err('VALIDATION_FAILED (not_overridable)'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/role',
+    operationId: 'setStaffRole',
+    tags: ['memberships'],
+    summary:
+      'Change a staff member’s role at the location (user.manage, step-up; FEAT-015). The overrides stay; those ' +
+      'equal to the new role are marked redundant, and Floor Staff lose a granted change or cancel. Audited as ' +
+      'auth.role_changed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffRoleRequest') } as never },
+    responses: {
+      200: withRequestId('The staff member as now', 'StaffMember'),
+      ...staffChange,
+      422: err('UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location)'),
     },
   });
   registry.registerPath({

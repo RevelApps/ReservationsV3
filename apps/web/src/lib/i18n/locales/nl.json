@@ -45,7 +45,10 @@
     "SERVER_ERROR": "De server kon dit nu niet afhandelen. Probeer het zo opnieuw.",
     "UNKNOWN": "Er ging iets mis. Probeer het opnieuw.",
     "NETWORK": "Geen verbinding met de server. Controleer je internetverbinding.",
-    "TRIAL_READ_ONLY": "Je proefperiode is voorbij: je kunt alles bekijken en je gegevens downloaden, maar niets wijzigen. Neem contact op met Guestit om klant te worden."
+    "TRIAL_READ_ONLY": "Je proefperiode is voorbij: je kunt alles bekijken en je gegevens downloaden, maar niets wijzigen. Neem contact op met Guestit om klant te worden.",
+    "ROLE_NOT_GRANTABLE": "Je kunt alleen een functie geven waarvan je de rechten zelf hebt.",
+    "PERMISSION_NOT_GRANTABLE": "Je kunt alleen een recht geven of afnemen dat je zelf hebt.",
+    "OWN_PERMISSIONS": "Je kunt je eigen functie of rechten niet wijzigen."
   },
   "passwordPolicy": {
     "too_short": "Minstens 12 tekens.",
@@ -804,7 +807,8 @@
       "communication": "Communicatie",
       "organisation": "Organisatie",
       "integrations": "Koppelingen",
-      "data": "Gegevens"
+      "data": "Gegevens",
+      "team": "Team"
     },
     "nav": {
       "general": "Restaurantgegevens",
@@ -826,7 +830,8 @@
       "bx": "Booking Experiences",
       "google": "Google Reservations",
       "pos": "Kassa",
-      "import": "Importeren"
+      "import": "Importeren",
+      "staff": "Medewerkers"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -841,7 +846,8 @@
       "rtypes": "Waarvoor gasten komen, met een kleur voor het team.",
       "bx": "Een beloning voor een rustiger tijd.",
       "google": "Reserveringen via Google Zoeken en Maps.",
-      "pos": "Walk-ins uit je kassa."
+      "pos": "Walk-ins uit je kassa.",
+      "staff": "Wie hier werkt, met functie en rechten."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -2060,6 +2066,142 @@
     "translations": {
       "title": "Andere talen",
       "sub": "Wat gasten zien als ze in een andere taal reserveren. Leeg laten toont de naam hierboven."
+    },
+    "staff": {
+      "count": "{count, plural, one {# persoon} other {# personen}}",
+      "person": "Medewerker",
+      "role": "Functie",
+      "permissions": "Rechten",
+      "headOffice": "Hoofdkantoor",
+      "invited": "Uitgenodigd",
+      "ofPermissions": "{count} van de {total} rechten",
+      "different": "{count} afwijkend van de functie",
+      "differs": "afwijkend",
+      "followsRole": "volgt de functie",
+      "introBar": "Zo werkt het",
+      "introTitle": "Functies en rechten",
+      "roleTitle": "Functie",
+      "permissionsTitle": "Rechten",
+      "limitsTitle": "Grenzen",
+      "introRole": "De functie zet de standaard: wat een gastvrouw, een shiftleider of een manager mag.",
+      "introPermissions": "Per persoon zet je een recht aan of uit. Die persoon wijkt dan af van de functie, bijvoorbeeld die ene gastvrouw die ook de weekcijfers bijhoudt.",
+      "introLimits": "Je geeft alleen wat je zelf hebt, wijzigt nooit je eigen rechten, en bediening wijzigt of annuleert nooit boekingen. Het hoofdkantoor beheert de eigenaar.",
+      "edit": "Medewerker",
+      "roleHint": "Bij een andere functie blijven de rechten staan die je met de hand hebt gezet.",
+      "redundant": "{count, plural, one {Nu gelijk aan de functie: {names}. Dat maakt geen verschil meer.} other {Nu gelijk aan de functie: {names}. Die maken geen verschil meer.}}",
+      "permissionsSub": "De functie zet de standaard. Wijk je af, dan geldt wat je hier zet. Het werkt vanaf de volgende handeling van die persoon.",
+      "reset": "Terug naar de standaard van {role}",
+      "floorStaffNever": "Nooit voor bediening: die wijzigt of annuleert geen boekingen.",
+      "notHere": "Het hoofdkantoor beheert de eigenaar, niet per vestiging.",
+      "notYours": "Je kunt je eigen rechten niet wijzigen, en ook niet die van iemand met meer rechten dan jij.",
+      "groups": {
+        "service": "Tijdens de dienst",
+        "guests": "Gasten",
+        "setup": "Inrichting",
+        "management": "Beheer"
+      },
+      "roles": {
+        "floor_staff": "Bediening",
+        "host": "Gastvrouw/-heer",
+        "reservation_manager": "Shiftleider",
+        "location_manager": "Manager",
+        "organisation_admin": "Eigenaar",
+        "read_only": "Alleen lezen"
+      },
+      "perm": {
+        "reservation_read": {
+          "name": "Reserveringen bekijken",
+          "hint": "De lijst, de tijdmatrix en de plattegrond inzien."
+        },
+        "reservation_create": {
+          "name": "Boekingen en walk-ins aannemen",
+          "hint": "Reserveringen aanmaken, ook walk-ins."
+        },
+        "reservation_modify": {
+          "name": "Boekingen wijzigen",
+          "hint": "Een boeking verzetten, groepsgrootte, verblijfsduur of status aanpassen."
+        },
+        "reservation_cancel": {
+          "name": "Annuleren en no-show",
+          "hint": "Een reservering afzeggen of als no-show markeren."
+        },
+        "reservation_service": {
+          "name": "Werk in de zaal",
+          "hint": "Aangekomen, gezeten, vertrokken, en een beloning vastleggen."
+        },
+        "table_assign": {
+          "name": "Tafels toewijzen",
+          "hint": "De tafel van een boeking kiezen of wijzigen."
+        },
+        "table_lock": {
+          "name": "Tafels vastzetten",
+          "hint": "Een tafel vastzetten zodat de optimalisatie hem niet verplaatst."
+        },
+        "reservation_overbook": {
+          "name": "Regels overschrijven",
+          "hint": "Buiten een dienst of boven een limiet boeken, met een reden."
+        },
+        "guest_read": {
+          "name": "Gastprofielen bekijken",
+          "hint": "Historie, voorkeuren en notities inzien."
+        },
+        "guest_modify": {
+          "name": "Gastprofielen bewerken",
+          "hint": "Notities en kenmerken aanpassen."
+        },
+        "guest_export": {
+          "name": "Gastgegevens exporteren",
+          "hint": "Het gastenbestand downloaden."
+        },
+        "guest_merge": {
+          "name": "Gastprofielen samenvoegen",
+          "hint": "Twee profielen van dezelfde gast samenvoegen."
+        },
+        "settings_modify": {
+          "name": "Instellingen",
+          "hint": "Openingstijden, tafels, widget, e-mails en de andere instellingen."
+        },
+        "capacity_modify": {
+          "name": "Capaciteit en aankomst",
+          "hint": "Aankomstlimieten en reserveringsregels."
+        },
+        "optimizer_configure": {
+          "name": "Tafeloptimalisatie",
+          "hint": "Gewichten en grens van de tafelvoorstellen."
+        },
+        "integration_manage": {
+          "name": "Integraties",
+          "hint": "Het kassasysteem en andere systemen koppelen."
+        },
+        "device_trust": {
+          "name": "Vertrouwde apparaten",
+          "hint": "Een gedeelde tablet aanmerken voor inloggen met pincode."
+        },
+        "import_execute": {
+          "name": "Gegevens importeren",
+          "hint": "Reserveringen en gasten uit een ander systeem importeren."
+        },
+        "report_read": {
+          "name": "Rapportage",
+          "hint": "Bezetting, no-shows en bronnen."
+        },
+        "prediction_read": {
+          "name": "Voorspellingen",
+          "hint": "Verwachte verblijfsduur, no-shows en drukte."
+        },
+        "audit_activity_read": {
+          "name": "Logboek",
+          "hint": "Elke wijziging aan een reservering, met wie en wanneer."
+        },
+        "audit_read": {
+          "name": "Volledige audittrail",
+          "hint": "Alle vastgelegde gebeurtenissen van de vestiging."
+        },
+        "user_manage": {
+          "name": "Medewerkers beheren",
+          "hint": "Collega’s uitnodigen en functies en rechten wijzigen."
+        }
+      }
     }
   },
   "notify": {

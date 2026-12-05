@@ -75,7 +75,7 @@ never reused.
 | FEAT-012 | Guestit Book passwordless sign-in, with a password backup | Identity and access (AUTH) / Web | **Requested** — product owner 2026-11-23, reviewed 2026-11-24 (register DR-119) | not handed over | Codex on `feature/B05-book-passwordless`; review fixes on local branch `feature/B05-passwordless-review`, pending written approval |
 | FEAT-013 | Zone management: reorder, rename, add, remove with relocation | Floor / Configuration | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-014 | Workspace refinements: one toolbar, filters menu, Today, Guests, Messages | Web front end | **Approved** — product owner 2026-12-03 | handover-003 | not started |
-| FEAT-015 | Permissions per staff member | Identity and access (AUTH) | **Approved** — product owner 2026-12-03 | handover-003 | not started |
+| FEAT-015 | Permissions per staff member | Identity and access (AUTH) | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-015-staff-permission-overrides`) |
 | FEAT-016 | Activity log in Reports | Reporting / Audit | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-016-activity-log`) |
 | FEAT-017 | Phone version of the staff workspace | Web front end | **Approved** — product owner 2026-12-03 | handover-003 | not started |
 | FEAT-018 | Tablet shows the desktop layout; supported screen sizes | Web front end / CI | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-018-screen-sizes`) |

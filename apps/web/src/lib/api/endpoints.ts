@@ -48,6 +48,10 @@ import {
   type CreateReservationTypeRequest,
   ReservationType,
   ReservationTypeList,
+  StaffList,
+  StaffMember,
+  type StaffPermissionsRequest,
+  type StaffRoleRequest,
   type UpdateReservationTypeRequest,
   type CreateServiceExceptionRequest,
   type CreateServiceRequest,
@@ -507,6 +511,15 @@ export const api = {
     apiRequest('DELETE', at(scope, `/reservation-types/${encodeURIComponent(id)}`)),
   reorderReservationTypes: (scope: Scope, ids: string[]) =>
     apiRequest('PUT', at(scope, '/reservation-types/order'), { body: { ids }, schema: ReservationTypeList }),
+  // ---- FEAT-015: Settings → Staff, permissions per staff member (DR-152) ----
+  staff: (scope: Scope) => apiRequest('GET', at(scope, '/staff'), { schema: StaffList }),
+  setStaffRole: (scope: Scope, membershipId: string, body: StaffRoleRequest) =>
+    apiRequest('PUT', at(scope, `/staff/${encodeURIComponent(membershipId)}/role`), { body, schema: StaffMember }),
+  setStaffPermissions: (scope: Scope, membershipId: string, body: StaffPermissionsRequest) =>
+    apiRequest('PUT', at(scope, `/staff/${encodeURIComponent(membershipId)}/permissions`), {
+      body,
+      schema: StaffMember,
+    }),
   // ---- block B32: Booking Experiences (FEAT-007; DR-95) ----
   bookingExperiences: (scope: Scope) =>
     apiRequest('GET', at(scope, '/booking-experiences'), { schema: BookingExperienceList }),

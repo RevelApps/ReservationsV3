@@ -45,7 +45,10 @@
     "SERVER_ERROR": "Der Server konnte dies gerade nicht verarbeiten. Versuchen Sie es in Kürze erneut.",
     "UNKNOWN": "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
     "NETWORK": "Keine Verbindung zum Server. Prüfen Sie Ihre Internetverbindung.",
-    "TRIAL_READ_ONLY": "Ihr Testzeitraum ist abgelaufen: Sie können alles ansehen und Ihre Daten herunterladen, aber keine Änderungen vornehmen. Kontaktieren Sie Guestit, um Kunde zu werden."
+    "TRIAL_READ_ONLY": "Ihr Testzeitraum ist abgelaufen: Sie können alles ansehen und Ihre Daten herunterladen, aber keine Änderungen vornehmen. Kontaktieren Sie Guestit, um Kunde zu werden.",
+    "ROLE_NOT_GRANTABLE": "Sie können nur eine Rolle vergeben, deren Rechte Sie selbst haben.",
+    "PERMISSION_NOT_GRANTABLE": "Sie können nur ein Recht vergeben oder entziehen, das Sie selbst haben.",
+    "OWN_PERMISSIONS": "Sie können Ihre eigene Rolle oder Ihre Rechte nicht ändern."
   },
   "passwordPolicy": {
     "too_short": "Mindestens 12 Zeichen.",
@@ -804,7 +807,8 @@
       "communication": "Kommunikation",
       "organisation": "Organisation",
       "integrations": "Integrationen",
-      "data": "Daten"
+      "data": "Daten",
+      "team": "Team"
     },
     "nav": {
       "general": "Restaurantdaten",
@@ -826,7 +830,8 @@
       "bx": "Booking Experiences",
       "google": "Google Reservations",
       "pos": "Kasse",
-      "import": "Importieren"
+      "import": "Importieren",
+      "staff": "Mitarbeitende"
     },
     "sub": {
       "general": "Daten, Warteliste, Walk-ins und Geld.",
@@ -841,7 +846,8 @@
       "rtypes": "Wofür Gäste kommen, mit einer Farbe für das Team.",
       "bx": "Eine Belohnung für eine ruhigere Zeit.",
       "google": "Reservierungen über Google Suche und Maps.",
-      "pos": "Walk-ins aus Ihrer Kasse."
+      "pos": "Walk-ins aus Ihrer Kasse.",
+      "staff": "Wer hier arbeitet, mit Rolle und Rechten."
     },
     "inherit": {
       "own": "Eigener Wert",
@@ -2060,6 +2066,142 @@
     "translations": {
       "title": "Weitere Sprachen",
       "sub": "Was Gäste sehen, wenn sie in einer anderen Sprache reservieren. Leer gelassen, wird der Name oben angezeigt."
+    },
+    "staff": {
+      "count": "{count, plural, one {# Person} other {# Personen}}",
+      "person": "Mitarbeiter/in",
+      "role": "Rolle",
+      "permissions": "Rechte",
+      "headOffice": "Zentrale",
+      "invited": "Eingeladen",
+      "ofPermissions": "{count} von {total} Rechten",
+      "different": "{count} abweichend von der Rolle",
+      "differs": "abweichend",
+      "followsRole": "folgt der Rolle",
+      "introBar": "So funktioniert es",
+      "introTitle": "Rollen und Rechte",
+      "roleTitle": "Rolle",
+      "permissionsTitle": "Rechte",
+      "limitsTitle": "Grenzen",
+      "introRole": "Die Rolle legt den Standard fest: was ein Gastgeber, eine Schichtleitung oder ein Manager darf.",
+      "introPermissions": "Pro Person schalten Sie ein Recht ein oder aus. Diese Person weicht dann von der Rolle ab, zum Beispiel der eine Gastgeber, der auch die Wochenzahlen führt.",
+      "introLimits": "Sie vergeben nur, was Sie selbst haben, ändern nie Ihre eigenen Rechte, und der Service ändert oder storniert nie Buchungen. Die Zentrale verwaltet der Inhaber.",
+      "edit": "Mitarbeiter/in",
+      "roleHint": "Bei einer anderen Rolle bleiben die von Hand gesetzten Rechte bestehen.",
+      "redundant": "{count, plural, one {Jetzt gleich wie die Rolle: {names}. Das macht keinen Unterschied mehr.} other {Jetzt gleich wie die Rolle: {names}. Sie machen keinen Unterschied mehr.}}",
+      "permissionsSub": "Die Rolle legt den Standard fest. Weichen Sie ab, gilt, was Sie hier einstellen. Es wirkt ab der nächsten Aktion dieser Person.",
+      "reset": "Zurück zum Standard von {role}",
+      "floorStaffNever": "Nie für den Service: er ändert oder storniert keine Buchungen.",
+      "notHere": "Die Zentrale verwaltet der Inhaber, nicht pro Standort.",
+      "notYours": "Sie können Ihre eigenen Rechte nicht ändern, auch nicht die von jemandem mit mehr Rechten als Sie.",
+      "groups": {
+        "service": "Während der Schicht",
+        "guests": "Gäste",
+        "setup": "Einrichtung",
+        "management": "Verwaltung"
+      },
+      "roles": {
+        "floor_staff": "Service",
+        "host": "Gastgeber/in",
+        "reservation_manager": "Schichtleitung",
+        "location_manager": "Manager/in",
+        "organisation_admin": "Inhaber/in",
+        "read_only": "Nur lesen"
+      },
+      "perm": {
+        "reservation_read": {
+          "name": "Reservierungen ansehen",
+          "hint": "Liste, Zeitmatrix und Tischplan einsehen."
+        },
+        "reservation_create": {
+          "name": "Buchungen und Laufkundschaft annehmen",
+          "hint": "Reservierungen anlegen, auch für Laufkundschaft."
+        },
+        "reservation_modify": {
+          "name": "Buchungen ändern",
+          "hint": "Eine Buchung verschieben, Personenzahl, Aufenthaltsdauer oder Status ändern."
+        },
+        "reservation_cancel": {
+          "name": "Stornieren und No-Show",
+          "hint": "Eine Reservierung stornieren oder als No-Show markieren."
+        },
+        "reservation_service": {
+          "name": "Arbeit im Saal",
+          "hint": "Angekommen, platziert, gegangen und eine Belohnung erfassen."
+        },
+        "table_assign": {
+          "name": "Tische zuweisen",
+          "hint": "Den Tisch einer Buchung wählen oder ändern."
+        },
+        "table_lock": {
+          "name": "Tische fixieren",
+          "hint": "Einen Tisch fixieren, damit die Optimierung ihn nicht verschiebt."
+        },
+        "reservation_overbook": {
+          "name": "Regeln übergehen",
+          "hint": "Außerhalb einer Schicht oder über einem Limit buchen, mit Begründung."
+        },
+        "guest_read": {
+          "name": "Gästeprofile ansehen",
+          "hint": "Verlauf, Vorlieben und Notizen."
+        },
+        "guest_modify": {
+          "name": "Gästeprofile bearbeiten",
+          "hint": "Notizen und Merkmale ändern."
+        },
+        "guest_export": {
+          "name": "Gästedaten exportieren",
+          "hint": "Die Gästedatei herunterladen."
+        },
+        "guest_merge": {
+          "name": "Gästeprofile zusammenführen",
+          "hint": "Zwei Profile desselben Gastes zusammenführen."
+        },
+        "settings_modify": {
+          "name": "Einstellungen",
+          "hint": "Öffnungszeiten, Tische, Widget, E-Mails und die übrigen Einstellungen."
+        },
+        "capacity_modify": {
+          "name": "Kapazität und Ankunft",
+          "hint": "Ankunftslimits und Reservierungsregeln."
+        },
+        "optimizer_configure": {
+          "name": "Tischoptimierung",
+          "hint": "Gewichtung und Grenze der Tischvorschläge."
+        },
+        "integration_manage": {
+          "name": "Integrationen",
+          "hint": "Kassensystem und andere Systeme verbinden."
+        },
+        "device_trust": {
+          "name": "Vertrauenswürdige Geräte",
+          "hint": "Ein gemeinsames Tablet für die PIN-Anmeldung freigeben."
+        },
+        "import_execute": {
+          "name": "Daten importieren",
+          "hint": "Reservierungen und Gäste aus einem anderen System importieren."
+        },
+        "report_read": {
+          "name": "Berichte",
+          "hint": "Auslastung, No-Shows und Quellen."
+        },
+        "prediction_read": {
+          "name": "Prognosen",
+          "hint": "Erwartete Aufenthaltsdauer, No-Shows und Auslastung."
+        },
+        "audit_activity_read": {
+          "name": "Aktivitätsprotokoll",
+          "hint": "Jede Änderung an einer Reservierung, mit wer und wann."
+        },
+        "audit_read": {
+          "name": "Vollständiges Audit-Protokoll",
+          "hint": "Alle erfassten Ereignisse des Standorts."
+        },
+        "user_manage": {
+          "name": "Mitarbeitende verwalten",
+          "hint": "Kolleginnen und Kollegen einladen, Rollen und Rechte ändern."
+        }
+      }
     }
   },
   "notify": {

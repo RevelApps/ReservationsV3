@@ -115,6 +115,19 @@ to a reservation at the location with who did it and the old → new values
 hold it, the Reservation Manager included, who has no `audit.read`; the Guestit
 roles that read the audit hold it too. Without it the route answers `403` and
 the tab is not shown. No route changes or deletes an entry.
+*Since FEAT-015 (register DR-133, DR-152):* the role is the default; per
+location membership a permission may be granted although the role lacks it, or
+removed although the role has it (Settings → Staff, `user.manage` at the
+location, step-up). The API checks the effective permission (role ± overrides,
+`app_user_grants`) on the next request. A caller changes only someone whose
+role they hold themselves, only permissions they hold themselves, and never
+their own membership; head office (organisation-wide memberships) is not
+changed per location. Never overridable: `location.read`, the owner's
+organisation-wide permissions (`location.manage`, `reservation.group_manage`,
+`import.dietary`), the Guestit permissions, and — until DR-133 is decided —
+granting `reservation.modify` or `reservation.cancel` to Floor Staff. Every
+changed permission writes `auth.permission_changed` with the old and new value;
+a role change writes `auth.role_changed`.
 *Since block B24 (register DR-102 b):* `import.dietary` lets an import bring
 in allergy and dietary data (special-category data, decision B12): it is given
 per dry run with a lawful basis and recorded on the job with who gave it and

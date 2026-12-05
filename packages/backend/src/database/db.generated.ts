@@ -1438,6 +1438,15 @@ export interface SmsUsageLedger {
   updated_at: Generated<Timestamp>;
 }
 
+export interface StaffPermissionOverride {
+  granted: boolean;
+  membership_id: string;
+  organisation_id: string;
+  permission_key: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+}
+
 export interface StaffPin {
   pin_hash: string;
   set_at: Generated<Timestamp>;
@@ -1730,6 +1739,7 @@ export interface DB {
   service_exception_shift: ServiceExceptionShift;
   session: Session;
   sms_usage_ledger: SmsUsageLedger;
+  staff_permission_override: StaffPermissionOverride;
   staff_pin: StaffPin;
   stay_custom_rule: StayCustomRule;
   stay_party_rule: StayPartyRule;
