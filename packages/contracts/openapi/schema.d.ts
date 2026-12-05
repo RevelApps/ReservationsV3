@@ -989,6 +989,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/zones/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put every live zone of the location in a new order (settings.modify); every screen follows it. */
+        put: operations["reorderZones"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What removing the zone would touch (settings.modify): its tables, combinations and upcoming reservations, whether it is the last zone, and the undo period. */
+        get: operations["getZoneRemovalImpact"];
+        put?: never;
+        /** Remove a zone (settings.modify; version required), in one transaction: the zone, its tables and combinations are archived; every upcoming reservation in it moves to the best table elsewhere, or keeps its time and party size in "To assign" without a table. Nothing is cancelled. Undo within the period. */
+        post: operations["removeZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/zone-removals/{removalId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a zone removal within its period (settings.modify): the zone, tables and combinations come back; each reservation returns to its own table when that is still free and it was not changed since. */
+        post: operations["undoZoneRemoval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking": {
         parameters: {
             query?: never;
@@ -4500,6 +4552,37 @@ export interface components {
         UpdateZoneOverbookingRequest: {
             overbookPct: number;
             version: number;
+        };
+        ReorderZonesRequest: {
+            ids: string[];
+        };
+        ZoneRemovalImpact: {
+            /** Format: uuid */
+            zoneId: string;
+            tables: number;
+            combinations: number;
+            reservations: number;
+            lastZone: boolean;
+            undoMinutes: number;
+        };
+        RemoveZoneRequest: {
+            version: number;
+        };
+        ZoneRemovalResult: {
+            /** Format: uuid */
+            removalId: string;
+            /** Format: uuid */
+            zoneId: string;
+            moved: number;
+            toAssign: number;
+            /** Format: date-time */
+            undoUntil: string;
+        };
+        ZoneRemovalUndoResult: {
+            /** Format: uuid */
+            zoneId: string;
+            restored: number;
+            notRestored: number;
         };
         Table: {
             /** Format: uuid */
@@ -9447,6 +9530,7 @@ export interface components {
         TableId: string;
         CombinationId: string;
         BlockId: string;
+        RemovalId: string;
         HoldId: string;
         ReservationId: string;
         PublicSlug: string;
@@ -14531,6 +14615,328 @@ export interface operations {
                 };
             };
             /** @description TABLEBLOCK_IN_USE: archive it instead */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    reorderZones: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderZonesRequest"];
+            };
+        };
+        responses: {
+            /** @description The live zones in their new order */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getZoneRemovalImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                zoneId: components["parameters"]["ZoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneRemovalImpact"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    removeZone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                zoneId: components["parameters"]["ZoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed; how many moved and how many wait in "To assign" */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneRemovalResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, LAST_ZONE (a location keeps one zone) or CAPACITY_CHANGED */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    undoZoneRemoval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                removalId: components["parameters"]["RemovalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone; how many came back and how many stayed */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneRemovalUndoResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description ALREADY_UNDONE or UNDO_EXPIRED */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

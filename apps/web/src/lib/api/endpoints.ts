@@ -88,6 +88,9 @@ import {
   type UpdateZoneRequest,
   Zone,
   ZoneList,
+  ZoneRemovalImpact,
+  ZoneRemovalResult,
+  ZoneRemovalUndoResult,
   type CancelReservationRequest,
   type ConfirmRequestRequest,
   type CreateReservationRequest,
@@ -647,6 +650,21 @@ export const api = {
   updateZone: (scope: Scope, id: string, body: UpdateZoneRequest) =>
     apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}`), { body, schema: Zone }),
   deleteZone: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/zones/${encodeURIComponent(id)}`)),
+  // ---- FEAT-013: zone order, removal with relocation, undo (DR-137, DR-140, DR-153) ----
+  reorderZones: (scope: Scope, ids: string[]) =>
+    apiRequest('PUT', at(scope, '/zones/order'), { body: { ids }, schema: ZoneList }),
+  zoneRemovalImpact: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/zones/${encodeURIComponent(id)}/removal`), { schema: ZoneRemovalImpact }),
+  removeZone: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/zones/${encodeURIComponent(id)}/removal`), {
+      body: { version },
+      schema: ZoneRemovalResult,
+    }),
+  undoZoneRemoval: (scope: Scope, removalId: string) =>
+    apiRequest('POST', at(scope, `/zone-removals/${encodeURIComponent(removalId)}/undo`), {
+      body: {},
+      schema: ZoneRemovalUndoResult,
+    }),
   tables: (scope: Scope) => apiRequest('GET', at(scope, '/tables'), { schema: TableList }),
   createTable: (scope: Scope, body: CreateTableRequest) =>
     apiRequest('POST', at(scope, '/tables'), { body, schema: Table }),

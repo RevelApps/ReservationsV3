@@ -350,6 +350,16 @@ Fields: `id`, `organisation_id`, `location_id`, `name`, `online_bookable`,
 `priority`, `overbook_pct` (whole 0–30, CHECK), `sort_order`, `version`,
 `created_at`, `updated_at`, `archived_at`.
 
+### ZoneRemoval (FEAT-013; register DR-137, DR-140, DR-153)
+`zone_removal`: `id`, `organisation_id`, `location_id`, `zone_id`,
+`snapshot` (jsonb: the archived table and combination ids, and per relocated
+reservation its table and zone before and after, whether it was locked, and
+its version after the move), `removed_by`, `removed_at`, `undo_until`
+(after `removed_at`, CHECK), `undone_at`, `undone_by`. One row per removal;
+the undo reads it. Removing archives the zone, its tables and combinations —
+never deletes them — so `reservation.zone_id` keeps pointing at the zone in
+history. Tenant table with row-level security (organisation and location).
+
 ### Table (stored as `floor_table`, block B10)
 Fields: `id`, `organisation_id`, `location_id`, `zone_id`, `label`, `seats`,
 `min_party` (1–`seats`), `shape` (`round|square|rectangle`), `priority`,

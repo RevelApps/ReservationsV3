@@ -6,6 +6,8 @@ import { GuestsModule } from '../guests/guests.module';
 import { PredictionsModule } from '../predictions/predictions.module';
 import { ReservationsController } from './reservations.controller';
 import { ReservationsService } from './reservations.service';
+import { ZoneRemovalController } from './zone-removal.controller';
+import { ZoneRemovalService } from './zone-removal.service';
 
 /**
  * The reservation domain (block B13): create, change, cancel, no-show,
@@ -14,8 +16,8 @@ import { ReservationsService } from './reservations.service';
  */
 @Module({
   imports: [AssignmentsModule, AuthorizationModule, CapacityModule, GuestsModule, PredictionsModule],
-  controllers: [ReservationsController],
-  providers: [ReservationsService],
+  controllers: [ReservationsController, ZoneRemovalController],
+  providers: [ReservationsService, ZoneRemovalService],
   exports: [ReservationsService],
 })
 export class ReservationsModule {}

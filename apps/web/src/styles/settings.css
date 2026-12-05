@@ -1094,3 +1094,21 @@ input[type='file']:focus-visible + .impdrop,
 .staffreset .btn-secondary {
   min-height: 44px;
 }
+
+/* FEAT-013: zone order arrows in the group row, the dragged zone, the inline removal check. */
+.zoneord {
+  margin-right: 8px;
+}
+tr.dragging {
+  opacity: 0.5;
+}
+tr[draggable='true'] .grouprow {
+  cursor: grab;
+}
+.removezone {
+  border-top: 1px solid var(--divider);
+}
+.removecount {
+  margin: 8px 0;
+  padding-left: 18px;
+}

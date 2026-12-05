@@ -244,6 +244,11 @@ import {
   UpdateTableBlockRequest,
   UpdateTableRequest,
   UpdateZoneOverbookingRequest,
+  ReorderZonesRequest,
+  ZoneRemovalImpact,
+  RemoveZoneRequest,
+  ZoneRemovalResult,
+  ZoneRemovalUndoResult,
   UpdateZoneRequest,
   Zone,
   ZoneList,
@@ -1468,6 +1473,11 @@ function registerFloor(registry: OpenAPIRegistry): void {
     CreateZoneRequest,
     UpdateZoneRequest,
     UpdateZoneOverbookingRequest,
+    ReorderZonesRequest,
+    ZoneRemovalImpact,
+    RemoveZoneRequest,
+    ZoneRemovalResult,
+    ZoneRemovalUndoResult,
     Table,
     TableList,
     CreateTableRequest,
@@ -1488,6 +1498,7 @@ function registerFloor(registry: OpenAPIRegistry): void {
     ['TableId', 'tableId'],
     ['CombinationId', 'combinationId'],
     ['BlockId', 'blockId'],
+    ['RemovalId', 'removalId'],
   ] as const) {
     registry.registerComponent('parameters', componentName, {
       name,
@@ -1644,6 +1655,64 @@ function registerFloor(registry: OpenAPIRegistry): void {
     },
     TableBlockQuery,
   );
+  // FEAT-013 (register DR-137, DR-140, DR-153): zone order, removal with relocation, undo.
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/zones/order`,
+    operationId: 'reorderZones',
+    tags: ['floor'],
+    summary: 'Put every live zone of the location in a new order (settings.modify); every screen follows it.',
+    security,
+    parameters: change(),
+    request: { body: body('ReorderZonesRequest') },
+    responses: { 200: withRequestId('The live zones in their new order', 'ZoneList'), ...write },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/zones/{zoneId}/removal`,
+    operationId: 'getZoneRemovalImpact',
+    tags: ['floor'],
+    summary:
+      'What removing the zone would touch (settings.modify): its tables, combinations and upcoming reservations, ' +
+      'whether it is the last zone, and the undo period.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ZoneId'),
+    responses: { 200: withRequestId('The impact', 'ZoneRemovalImpact'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/zones/{zoneId}/removal`,
+    operationId: 'removeZone',
+    tags: ['floor'],
+    summary:
+      'Remove a zone (settings.modify; version required), in one transaction: the zone, its tables and ' +
+      'combinations are archived; every upcoming reservation in it moves to the best table elsewhere, or keeps ' +
+      'its time and party size in "To assign" without a table. Nothing is cancelled. Undo within the period.',
+    security,
+    parameters: change('ZoneId'),
+    request: { body: body('RemoveZoneRequest') },
+    responses: {
+      200: withRequestId('Removed; how many moved and how many wait in "To assign"', 'ZoneRemovalResult'),
+      ...write,
+      409: err('STALE_VERSION, LAST_ZONE (a location keeps one zone) or CAPACITY_CHANGED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/zone-removals/{removalId}/undo`,
+    operationId: 'undoZoneRemoval',
+    tags: ['floor'],
+    summary:
+      'Undo a zone removal within its period (settings.modify): the zone, tables and combinations come back; ' +
+      'each reservation returns to its own table when that is still free and it was not changed since.',
+    security,
+    parameters: change('RemovalId'),
+    responses: {
+      200: withRequestId('Undone; how many came back and how many stayed', 'ZoneRemovalUndoResult'),
+      ...write,
+      409: err('ALREADY_UNDONE or UNDO_EXPIRED'),
+    },
+  });
   registry.registerPath({
     method: 'put',
     path: `${base}/zones/{zoneId}/overbooking`,

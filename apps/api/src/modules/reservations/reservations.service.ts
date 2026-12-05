@@ -1085,6 +1085,101 @@ export class ReservationsService extends ScopedRepository {
     };
   }
 
+  // ---- FEAT-013: relocation when a zone is removed (register DR-137, DR-153) ----
+
+  /**
+   * Moves one upcoming reservation out of a removed zone, in the caller's
+   * transaction (the zone and its tables are already archived, so the engine
+   * never picks them). With a table it gets the engine's best table elsewhere
+   * (`chooseSeat`: capacity, overlaps, attributes and the type's zone rule);
+   * without one, or when none fits, it keeps its time and party size and goes
+   * to "To assign" in `fallbackZoneId`. `seatId` asks for one seat (the undo):
+   * when it is no longer free nothing changes and null is returned. The
+   * reservation's time, day and service limits are not checked again — the
+   * time does not change — and a locked table is relocated too (DR-137). The
+   * table moves only through the assignment service; one audit entry
+   * `reservation.relocated` per reservation (FEAT-016 shows it).
+   */
+  async relocate(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    target: { seatId: string; zoneId: string } | { fallbackZoneId: string; autoSeat: boolean },
+    actor: AuditActor,
+    basis: 'zone_removed' | 'zone_restored',
+    /** The undo: the table was locked before the removal and is locked again. */
+    relock = false,
+  ): Promise<{ seatId: string | null; zoneId: string } | null> {
+    const location = locationOf(scope);
+    const now = this.clock.now();
+    const before = (await loadReservation(trx, location, id))!;
+    const request: CapacityRequest = {
+      date: before.date,
+      time: before.time,
+      occurrence: occurrenceOf(new Date(before.startAt), before.timeZone),
+      partySize: before.partySize,
+      durationMinutes: before.durationMinutes,
+      channel: before.channel,
+      requiredAttributes: before.requiredAttributes,
+      reservationTypeId: before.reservationTypeId,
+      typeRules: { days: false, zones: true },
+    };
+    // The arrival stays as it is: only the seat is checked again (never the type's zone rule away).
+    const overrides: OverridableCode[] = ['outside-service', 'arrival-cap', 'service-cap', 'type-day', 'type-time'];
+    let checked: Checked | null = null;
+    try {
+      if ('seatId' in target) {
+        checked = await this.capacity.lockAndCheck(
+          trx,
+          scope,
+          { ...request, seatId: target.seatId },
+          { reservationId: id, overrides },
+        );
+      } else if (target.autoSeat) {
+        checked = await this.capacity.lockAndCheck(trx, scope, request, {
+          reservationId: id,
+          overrides,
+          autoSeat: true,
+        });
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      checked = null;
+    }
+    if ('seatId' in target && !checked) return null;
+    await this.assignments.release(trx, withLocation(scope), id, now);
+    if (checked?.seat) await this.seat(trx, scope, id, checked, actor, 'manual', null);
+    if (relock && checked?.seat) {
+      const assignment = await trx
+        .selectFrom('table_assignment')
+        .select('id')
+        .where('location_id', '=', location)
+        .where('reservation_id', '=', id)
+        .where('active', '=', true)
+        .executeTakeFirst();
+      if (assignment)
+        await this.assignments.setLock(trx, withLocation(scope), assignment.id, { by: actor.actorId, at: now });
+    }
+    const zoneId = checked?.seat?.zoneId ?? ('seatId' in target ? target.zoneId : target.fallbackZoneId);
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({ zone_id: zoneId, version: eb('version', '+', 1) }))
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .execute();
+    const after = { seatId: checked?.seat?.seatId ?? null, zoneId };
+    await this.record(
+      trx,
+      scope,
+      actor,
+      'reservation.relocated',
+      id,
+      { seatId: before.seatId, zoneId: before.zoneId, ...(before.assignment?.locked ? { locked: true } : {}) },
+      { ...after, basis },
+    );
+    return after;
+  }
+
   // ---- booking status (RES-004, RES-005, RES-014) ----
 
   /** Cancelling frees service, zone and table capacity at once; twice is one audit record (RES-004). */

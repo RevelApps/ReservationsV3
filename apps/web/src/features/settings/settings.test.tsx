@@ -250,6 +250,73 @@ describe('group headings that fold (register DR-126)', () => {
     expect(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' })).toBeInTheDocument();
   });
 
+  // FEAT-013 (register DR-137, DR-140, DR-153): order, removal with relocation, undo.
+  it('the arrows put the zones in a new order; the first cannot go up', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      [`PUT ${BASE}/zones/order`]: () => ok({ items: [zone(2, 'Serre'), zone(1, 'Restaurant')] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    expect(await screen.findByRole('button', { name: 'Restaurant omhoog' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Serre omlaag' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Serre omhoog' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/order`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/order`)!.body).toEqual({ ids: [id(2), id(1)] });
+  });
+
+  it('removing a zone shows what it touches first, then reports the relocation with Undo', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
+        ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 14, lastZone: false, undoMinutes: 15 }),
+      [`POST ${BASE}/zones/${id(2)}/removal`]: () =>
+        ok({ removalId: id(90), zoneId: id(2), moved: 12, toAssign: 2, undoUntil: '2026-09-24T10:15:00.000Z' }),
+      [`POST ${BASE}/zone-removals/${id(90)}/undo`]: () => ok({ zoneId: id(2), restored: 14, notRestored: 0 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zone Serre wijzigen' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zone verwijderen' }));
+    const check = await within(dialog).findByRole('region', { name: 'Serre verwijderen?' });
+    expect(await within(check).findByText('14 komende reserveringen verplaatst')).toBeInTheDocument();
+    expect(within(check).getByText('1 tafel gearchiveerd')).toBeInTheDocument();
+    expect(within(check).getByText(/Je kunt dit 15 minuten ongedaan maken/)).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/zones/${id(2)}/removal`)).toBe(0);
+
+    fireEvent.click(within(check).getByRole('button', { name: 'Verwijderen en reserveringen verplaatsen' }));
+    expect(await screen.findByText('Serre verwijderd: 12 verplaatst, 2 toe te wijzen')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/zones/${id(2)}/removal`)!.body).toEqual({ version: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Ongedaan maken' }));
+    expect(await screen.findByText('Serre is terug, met de reserveringen')).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/zone-removals/${id(90)}/undo`)).toBe(1);
+  });
+
+  it('cancel leaves the zone alone; the last zone cannot be removed (AC-6)', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
+        ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 0, lastZone: false, undoMinutes: 15 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zone Serre wijzigen' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zone verwijderen' }));
+    const check = await within(dialog).findByRole('region', { name: 'Serre verwijderen?' });
+    expect(await within(check).findByText('Er staan geen komende reserveringen in deze zone.')).toBeInTheDocument();
+    fireEvent.click(within(check).getByRole('button', { name: 'Annuleren' }));
+    expect(within(dialog).queryByRole('region', { name: 'Serre verwijderen?' })).not.toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/zones/${id(2)}/removal`)).toBe(0);
+  });
+
+  it('with one zone the remove button is off', async () => {
+    setup(floorOf([zone(1, 'Restaurant')]));
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zone Restaurant wijzigen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Zone verwijderen' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Restaurant omhoog' })).not.toBeInTheDocument();
+  });
+
   it('a stage of the phases folds its phases', async () => {
     setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1), phase(2, { stage: 'seated' })] }) });
     renderApp(`/l/${LOC_A}/settings/phases`);

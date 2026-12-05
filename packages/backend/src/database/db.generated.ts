@@ -1665,6 +1665,19 @@ export interface Zone {
   version: Generated<number>;
 }
 
+export interface ZoneRemoval {
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  removed_at: Timestamp;
+  removed_by: string | null;
+  snapshot: Json;
+  undo_until: Timestamp;
+  undone_at: Timestamp | null;
+  undone_by: string | null;
+  zone_id: string;
+}
+
 export interface DB {
   arrival_window: ArrivalWindow;
   audit_event: AuditEvent;
@@ -1754,4 +1767,5 @@ export interface DB {
   user_: User;
   waitlist_entry: WaitlistEntry;
   zone: Zone;
+  zone_removal: ZoneRemoval;
 }
