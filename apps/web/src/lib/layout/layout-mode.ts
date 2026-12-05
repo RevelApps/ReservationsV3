@@ -21,6 +21,13 @@ export type LayoutMode = 'desktop' | 'touch';
 
 const KEY = 'guestit.layoutMode';
 const NARROW = '(max-width: 760px)';
+/**
+ * FEAT-017: the phone version — at most 560 px wide, or a phone held sideways
+ * (a touch screen at most 500 px high in landscape), so turning the phone keeps
+ * the phone layout and its state while the upright message shows (AC-6).
+ */
+const PHONE = '(max-width: 560px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse)';
+const STANDALONE = '(display-mode: standalone)';
 const TABLET = '(min-width: 561px) and (max-width: 1279px)';
 
 function stored(): LayoutMode {
@@ -41,9 +48,23 @@ export function overlayNavigation(): boolean {
   return matches(NARROW) || (mode === 'touch' && matches(TABLET));
 }
 
+/** FEAT-017: the phone version applies (see PHONE). */
+export function phoneLayout(): boolean {
+  return matches(PHONE);
+}
+
+/** FEAT-017 item 5: running installed from the home screen (iOS Safari also reports navigator.standalone). */
+export function standalone(): boolean {
+  return matches(STANDALONE) || (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
 function apply() {
   const root = document.documentElement;
   root.dataset.layout = mode;
+  if (phoneLayout()) root.dataset.phone = '';
+  else delete root.dataset.phone;
+  if (standalone()) root.dataset.standalone = '';
+  else delete root.dataset.standalone;
   if (overlayNavigation()) root.dataset.nav = 'overlay';
   else delete root.dataset.nav;
 }
@@ -54,7 +75,7 @@ export function installLayoutMode(): void {
   apply();
   if (installed || typeof window.matchMedia !== 'function') return;
   installed = true;
-  for (const query of [NARROW, TABLET]) {
+  for (const query of [NARROW, TABLET, PHONE, STANDALONE]) {
     window.matchMedia(query).addEventListener('change', () => {
       apply();
       listeners.forEach((listener) => listener());
@@ -91,4 +112,9 @@ export function useLayoutMode(): LayoutMode {
 /** Whether the page menu is an overlay now, re-rendering when that changes. */
 export function useOverlayNavigation(): boolean {
   return useSyncExternalStore(subscribe, overlayNavigation, () => false);
+}
+
+/** FEAT-017: whether the phone version applies now, re-rendering when that changes. */
+export function usePhoneLayout(): boolean {
+  return useSyncExternalStore(subscribe, phoneLayout, () => false);
 }

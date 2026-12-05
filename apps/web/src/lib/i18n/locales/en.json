@@ -190,7 +190,8 @@
       "hqSiblings": "Show other locations",
       "reports": "Reports",
       "hqReports": "Reports",
-      "today": "Today"
+      "today": "Today",
+      "messages": "Messages"
     },
     "location": {
       "label": "Location",
@@ -1338,7 +1339,8 @@
         "cancellation": "Cancellation",
         "waitlist_offer": "Waitlist — table free",
         "change": "Change",
-        "review_request": "Thank you & review"
+        "review_request": "Thank you & review",
+        "staff_reply": "Reply from staff"
       },
       "when": {
         "confirmation": "Right after booking",
@@ -3191,7 +3193,28 @@
     }
   },
   "phone": {
-    "country": "Country code"
+    "country": "Country code",
+    "bookings": "Bookings",
+    "view": {
+      "calendar": "Calendar",
+      "tables": "Tables"
+    },
+    "viewLabel": "View",
+    "pickDate": "Choose a date",
+    "strip": "The next 14 days",
+    "closed": "closed",
+    "closedShort": "closed",
+    "count": "{count, plural, one {# reservation} other {# reservations}}",
+    "totals": "{reservations, plural, one {# reservation} other {# reservations}} · {guests, plural, one {# guest} other {# guests}}",
+    "empty": "No reservations on this day.",
+    "seats": "{count, plural, one {# seat} other {# seats}}",
+    "state": {
+      "seated": "Occupied",
+      "free": "Free"
+    },
+    "noReservations": "No reservations",
+    "unplaced": "To be placed",
+    "upright": "Hold your phone upright to use Guestit."
   },
   "activity": {
     "tabsLabel": "Section",
@@ -3329,6 +3352,39 @@
       "peakNoSeats": "Peak at {time}: {guests} guests at the table.",
       "empty": "No reservations on this day yet.",
       "slot": "{time}: {guests} guests"
+    }
+  },
+  "messages": {
+    "title": "Messages",
+    "sub": "Text messages from guests. Your reply goes back by text.",
+    "empty": {
+      "title": "No messages yet",
+      "body": "When a guest texts back, the message appears here."
+    },
+    "you": "You",
+    "unread": "{count, plural, one {# unread message} other {# unread messages}}",
+    "with": "Conversation with {name}",
+    "back": "Back to messages",
+    "channel": {
+      "sms": "text",
+      "email": "email"
+    },
+    "reply": "Reply",
+    "placeholder": "Type a reply…",
+    "send": "Send",
+    "sent": "Reply sent",
+    "noPermission": "You may read messages, but not reply.",
+    "blocked": {
+      "sms_off": "Text messages are off for this location. Turn them on under Settings → E-mails to reply.",
+      "opted_out": "This guest opted out of text messages. A reply cannot be sent."
+    },
+    "status": {
+      "received": "received",
+      "queued": "queued",
+      "sent": "sent",
+      "delivered": "delivered",
+      "failed": "failed",
+      "skipped": "not sent"
     }
   }
 }

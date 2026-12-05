@@ -1,5 +1,7 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
 import {
+  type DayStrip,
+  DayStripQuery,
   type LocationReport,
   type OptimizerKpis,
   type OrganisationReport,
@@ -34,6 +36,13 @@ export class ReportingController {
   @RequirePermission('reservation.read')
   todayOverview(@Ctx() ctx: RequestContext, @Query(new ZodBody(TodayQuery)) query: TodayQuery): Promise<TodayOverview> {
     return this.today.overview(ctx.scope, query.date);
+  }
+
+  /** The phone Bookings day strip (FEAT-017 item 3): fourteen days with counts or closed. */
+  @Get('locations/:locationId/day-strip')
+  @RequirePermission('reservation.read')
+  dayStrip(@Ctx() ctx: RequestContext, @Query(new ZodBody(DayStripQuery)) query: DayStripQuery): Promise<DayStrip> {
+    return this.today.strip(ctx.scope, query.from);
   }
 
   @Get('locations/:locationId/reports/summary')

@@ -54,6 +54,13 @@
 }
 .todaydate .datebox svg {
   flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .todaynew {
   display: inline-flex;
@@ -64,6 +71,10 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 12px;
+}
+/* The grid spaces the cards; the stacked-card margin of base.css would push every later card down. */
+.todaygrid .card + .card {
+  margin-top: 0;
 }
 .card.todaycard {
   display: flex;
@@ -83,6 +94,15 @@ a.card.todaycard:hover {
   height: 40px;
   border-radius: 10px;
   background: var(--status-neutral-bg);
+}
+.todayicon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .todayfig {
   display: flex;

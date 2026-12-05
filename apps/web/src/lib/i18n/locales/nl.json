@@ -190,7 +190,8 @@
       "hqSiblings": "Andere locaties tonen",
       "reports": "Rapportage",
       "hqReports": "Rapportage",
-      "today": "Vandaag"
+      "today": "Vandaag",
+      "messages": "Berichten"
     },
     "location": {
       "label": "Locatie",
@@ -1338,7 +1339,8 @@
         "cancellation": "Annulering",
         "waitlist_offer": "Wachtlijst — tafel vrij",
         "change": "Wijziging",
-        "review_request": "Bedankt & review"
+        "review_request": "Bedankt & review",
+        "staff_reply": "Antwoord van een medewerker"
       },
       "when": {
         "confirmation": "Direct na de boeking",
@@ -3191,7 +3193,28 @@
     }
   },
   "phone": {
-    "country": "Landcode"
+    "country": "Landcode",
+    "bookings": "Boekingen",
+    "view": {
+      "calendar": "Kalender",
+      "tables": "Tafels"
+    },
+    "viewLabel": "Weergave",
+    "pickDate": "Kies een datum",
+    "strip": "De komende 14 dagen",
+    "closed": "gesloten",
+    "closedShort": "dicht",
+    "count": "{count, plural, one {# reservering} other {# reserveringen}}",
+    "totals": "{reservations, plural, one {# reservering} other {# reserveringen}} · {guests, plural, one {# gast} other {# gasten}}",
+    "empty": "Geen reserveringen op deze dag.",
+    "seats": "{count, plural, one {# plaats} other {# plaatsen}}",
+    "state": {
+      "seated": "Bezet",
+      "free": "Vrij"
+    },
+    "noReservations": "Geen reserveringen",
+    "unplaced": "Nog te plaatsen",
+    "upright": "Houd je telefoon rechtop om Guestit te gebruiken."
   },
   "activity": {
     "tabsLabel": "Onderdeel",
@@ -3329,6 +3352,39 @@
       "peakNoSeats": "Piek om {time}: {guests} gasten aan tafel.",
       "empty": "Nog geen reserveringen op deze dag.",
       "slot": "{time}: {guests} gasten"
+    }
+  },
+  "messages": {
+    "title": "Berichten",
+    "sub": "Sms-berichten van gasten. Je antwoord gaat per sms terug.",
+    "empty": {
+      "title": "Nog geen berichten",
+      "body": "Als een gast een sms terugstuurt, staat die hier."
+    },
+    "you": "Jij",
+    "unread": "{count, plural, one {# ongelezen bericht} other {# ongelezen berichten}}",
+    "with": "Gesprek met {name}",
+    "back": "Terug naar berichten",
+    "channel": {
+      "sms": "sms",
+      "email": "e-mail"
+    },
+    "reply": "Antwoord",
+    "placeholder": "Typ een antwoord…",
+    "send": "Versturen",
+    "sent": "Antwoord verstuurd",
+    "noPermission": "Je mag berichten lezen, maar niet beantwoorden.",
+    "blocked": {
+      "sms_off": "Sms staat uit voor deze vestiging. Zet het aan onder Instellingen → E-mails om te antwoorden.",
+      "opted_out": "Deze gast heeft zich afgemeld voor sms. Een antwoord kan niet worden verstuurd."
+    },
+    "status": {
+      "received": "ontvangen",
+      "queued": "in de wachtrij",
+      "sent": "verstuurd",
+      "delivered": "afgeleverd",
+      "failed": "mislukt",
+      "skipped": "niet verstuurd"
     }
   }
 }

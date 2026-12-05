@@ -489,8 +489,10 @@ for (const viewport of WIDTHS) {
     await expect(heading).toBeInViewport();
     // The whole name is readable: nothing of it is cut off.
     expect(await heading.evaluate((h) => h.scrollWidth <= h.clientWidth + 1)).toBe(true);
-    // Nothing of the reservations screen sticks out sideways.
-    expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    // Nothing of the reservations screen sticks out sideways (on a phone: Bookings, FEAT-017).
+    expect(await page.locator('.resscreen, .phonebookings').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(
+      true,
+    );
     await context.close();
   });
 }

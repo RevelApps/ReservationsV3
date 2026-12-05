@@ -453,6 +453,10 @@ export interface GuestMerge {
   merged_at: Timestamp;
   merged_by: string;
   /**
+   * Guest messages re-pointed to the target by this merge; the undo moves exactly these back (FEAT-017, DR-155).
+   */
+  moved_message_ids: Generated<string[]>;
+  /**
    * Reservations re-pointed to the target by this merge; the undo moves exactly these back (register DR-64).
    */
   moved_reservation_ids: Generated<string[]>;
@@ -462,6 +466,25 @@ export interface GuestMerge {
   target_version_after: number;
   undone_at: Timestamp | null;
   undone_by: string | null;
+}
+
+export interface GuestMessage {
+  address: string;
+  body: string;
+  channel: string;
+  created_at: Generated<Timestamp>;
+  direction: string;
+  guest_id: string;
+  id: Generated<string>;
+  location_id: string;
+  notification_id: string | null;
+  occurred_at: Timestamp;
+  organisation_id: string;
+  provider: string | null;
+  provider_event_id: string | null;
+  read_at: Timestamp | null;
+  reservation_id: string | null;
+  sent_by: string | null;
 }
 
 export interface IdempotencyRecord {
@@ -1702,6 +1725,7 @@ export interface DB {
   guest: Guest;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
+  guest_message: GuestMessage;
   idempotency_record: IdempotencyRecord;
   import_job: ImportJob;
   import_mapping: ImportMapping;

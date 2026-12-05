@@ -108,6 +108,32 @@ export class NotificationPlanner {
     private readonly options: { sms: boolean } = { sms: false },
   ) {}
 
+  /**
+   * FEAT-017, FEAT-014 item 7 (DR-155): a staff reply to a guest's text, sent
+   * by the one sender as notification `staff_reply`, queued in the caller's
+   * transaction. The text lives in `guest_message` (the caller writes it with
+   * the returned id). Without an SMS provider it is recorded as skipped.
+   */
+  async reply(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: { reservationId: string; language: Locale; phone: string },
+    now: Date,
+  ): Promise<{ notificationId: string; skipped: boolean }> {
+    const skip = this.options.sms ? null : 'sms_unavailable';
+    const id = await this.row(
+      trx,
+      scope,
+      { reservationId: subject.reservationId, language: subject.language, email: null, phone: subject.phone },
+      'staff_reply',
+      'sms',
+      now,
+      now,
+      { toMasked: maskPhone(subject.phone), skip },
+    );
+    return { notificationId: id, skipped: skip !== null };
+  }
+
   async plan(trx: Transaction<DB>, scope: IntentScope, intent: NotificationIntent, now: Date): Promise<void> {
     const settings = await messaging(trx, scope.locationId);
     if (intent.kind === 'waitlist_offered') {
@@ -268,12 +294,12 @@ export class NotificationPlanner {
     trx: Transaction<DB>,
     scope: IntentScope,
     subject: Subject,
-    template: NotificationTemplateKey,
+    template: NotificationTemplateKey | 'staff_reply',
     channel: 'email' | 'sms',
     dueAt: Date,
     now: Date,
     outcome: { toMasked: string | null; skip: string | null },
-  ): Promise<void> {
+  ): Promise<string> {
     const dueNow = dueAt.getTime() <= now.getTime();
     const queued = outcome.skip === null;
     const row = await trx
@@ -295,12 +321,13 @@ export class NotificationPlanner {
       })
       .returning('id')
       .executeTakeFirstOrThrow();
-    if (!queued || !dueNow) return;
+    if (!queued || !dueNow) return row.id;
     if (!this.queue) throw new Error('the job queue is not configured (DATABASE_URL)');
     await this.queue.enqueue(trx, 'notificationSend', {
       payload: { notificationId: row.id },
       scope: { organisationId: scope.organisationId, locationId: scope.locationId },
       singletonKey: row.id,
     });
+    return row.id;
   }
 }

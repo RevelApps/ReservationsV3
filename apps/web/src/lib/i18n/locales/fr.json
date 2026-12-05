@@ -190,7 +190,8 @@
       "hqSiblings": "Afficher les autres établissements",
       "reports": "Rapports",
       "hqReports": "Rapports",
-      "today": "Aujourd’hui"
+      "today": "Aujourd’hui",
+      "messages": "Messages"
     },
     "location": {
       "label": "Établissement",
@@ -1338,7 +1339,8 @@
         "cancellation": "Annulation",
         "waitlist_offer": "Liste d'attente — table libre",
         "change": "Modification",
-        "review_request": "Merci & avis"
+        "review_request": "Merci & avis",
+        "staff_reply": "Réponse d’un membre de l’équipe"
       },
       "when": {
         "confirmation": "Juste après la réservation",
@@ -3191,7 +3193,28 @@
     }
   },
   "phone": {
-    "country": "Indicatif pays"
+    "country": "Indicatif pays",
+    "bookings": "Réservations",
+    "view": {
+      "calendar": "Calendrier",
+      "tables": "Tables"
+    },
+    "viewLabel": "Affichage",
+    "pickDate": "Choisir une date",
+    "strip": "Les 14 prochains jours",
+    "closed": "fermé",
+    "closedShort": "fermé",
+    "count": "{count, plural, one {# réservation} other {# réservations}}",
+    "totals": "{reservations, plural, one {# réservation} other {# réservations}} · {guests, plural, one {# client} other {# clients}}",
+    "empty": "Aucune réservation ce jour-là.",
+    "seats": "{count, plural, one {# place} other {# places}}",
+    "state": {
+      "seated": "Occupée",
+      "free": "Libre"
+    },
+    "noReservations": "Aucune réservation",
+    "unplaced": "À placer",
+    "upright": "Tenez votre téléphone à la verticale pour utiliser Guestit."
   },
   "activity": {
     "tabsLabel": "Rubrique",
@@ -3329,6 +3352,39 @@
       "peakNoSeats": "Pic à {time} : {guests} couverts à table.",
       "empty": "Pas encore de réservations ce jour-là.",
       "slot": "{time} : {guests} couverts"
+    }
+  },
+  "messages": {
+    "title": "Messages",
+    "sub": "SMS des clients. Votre réponse repart par SMS.",
+    "empty": {
+      "title": "Aucun message pour l’instant",
+      "body": "Quand un client répond par SMS, le message apparaît ici."
+    },
+    "you": "Vous",
+    "unread": "{count, plural, one {# message non lu} other {# messages non lus}}",
+    "with": "Conversation avec {name}",
+    "back": "Retour aux messages",
+    "channel": {
+      "sms": "SMS",
+      "email": "e-mail"
+    },
+    "reply": "Réponse",
+    "placeholder": "Écrire une réponse…",
+    "send": "Envoyer",
+    "sent": "Réponse envoyée",
+    "noPermission": "Vous pouvez lire les messages, mais pas y répondre.",
+    "blocked": {
+      "sms_off": "Les SMS sont désactivés pour cet établissement. Activez-les dans Paramètres → E-mails pour répondre.",
+      "opted_out": "Ce client s’est désinscrit des SMS. Une réponse ne peut pas être envoyée."
+    },
+    "status": {
+      "received": "reçu",
+      "queued": "en attente",
+      "sent": "envoyé",
+      "delivered": "remis",
+      "failed": "échec",
+      "skipped": "non envoyé"
     }
   }
 }

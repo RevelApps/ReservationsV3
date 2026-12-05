@@ -12,7 +12,12 @@ afterEach(() => {
 });
 
 function setup(permissions = ['location.read', 'reservation.read', 'settings.modify', 'report.read'], compact = false) {
-  vi.stubGlobal('matchMedia', () => ({ matches: compact, addEventListener: () => {}, removeEventListener: () => {} }));
+  // compact: a window of 561–760 px — narrow, but wider than a phone (FEAT-017 matches the phone query apart).
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: compact && !query.includes('560px'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   return fakeApi({
     'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
     [`GET /orgs/${ORG}/locations`]: () =>

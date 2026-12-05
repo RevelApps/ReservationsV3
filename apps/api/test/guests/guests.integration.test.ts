@@ -578,6 +578,17 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       );
     }
     await owner.query(`UPDATE guest SET invoice_details = '{"name": "Panningenevents"}' WHERE id = $1`, [old]);
+    // FEAT-017 (DR-155 f): the old guest's text message is deleted with the anonymisation.
+    await owner.query(
+      `INSERT INTO guest_message (organisation_id, location_id, guest_id, reservation_id, direction, channel, body,
+         address, provider, provider_event_id, occurred_at)
+       VALUES ($1, $2, $3, $4, 'in', 'sms', 'Tafel bij het raam?', '+31612345640', 'simulated', 'ret-1',
+         '2021-10-01T12:00:00Z')`,
+      [own.organisationId, own.locationId, old, booking.rows[0]!.id],
+    );
+    const messages = async () =>
+      (await owner.query<{ n: number }>('SELECT count(*)::int AS n FROM guest_message WHERE guest_id = $1', [old]))
+        .rows[0]!.n;
     const hasInvoice = async (reservationId: string) =>
       (await owner.query('SELECT 1 FROM reservation_invoice_details WHERE reservation_id = $1', [reservationId])).rows
         .length === 1;
@@ -608,6 +619,7 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       expect((await owner.query('SELECT name FROM guest WHERE id = $1', [old])).rows[0]).toEqual({ name: 'Oud Gast' });
       expect(await attachmentDeleted(booking.rows[0]!.id)).toBe(false);
       expect(await hasInvoice(booking.rows[0]!.id)).toBe(true);
+      expect(await messages()).toBe(1);
 
       const on = logger();
       const done = await guestRetention(db, { months: 60, start: 'last_activity', anonymise: true }, now, on.logger);
@@ -647,6 +659,7 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       // Invoice details are deleted with the anonymisation, on the booking and on the profile (block B31).
       expect(await hasInvoice(booking.rows[0]!.id)).toBe(false);
       expect(await hasInvoice(other.rows[0]!.id)).toBe(true);
+      expect(await messages()).toBe(0);
       expect((await owner.query('SELECT invoice_details FROM guest WHERE id = $1', [old])).rows[0]).toEqual({
         invoice_details: null,
       });

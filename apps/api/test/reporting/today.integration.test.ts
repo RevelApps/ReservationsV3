@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { ReservationResult, TodayOverview } from '@guestit/contracts';
+import { DayStrip, ReservationResult, TodayOverview } from '@guestit/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restaurant, type Restaurant } from '../capacity/capacity-setup';
 import { createStaff } from '../support/auth-client';
@@ -92,5 +92,35 @@ describe('GET /today', () => {
     expect((await floor.send('get', r.path('/today?date=2026-10-06'))).status).toBe(200);
     expect((await r.admin.send('get', r.path('/today?date=06-10-2026'))).status).toBe(422);
     expect((await r.admin.send('get', other.path('/today'))).status).toBe(404);
+  });
+});
+
+describe('GET /day-strip (FEAT-017 item 3)', () => {
+  it('gives fourteen days with live reservations and guests, and closed days', async () => {
+    const closing = await r.admin.send(
+      'post',
+      r.path('/service-exceptions'),
+      { kind: 'close', dateFrom: '2026-10-01', dateTo: '2026-10-01', online: true, counter: true, reason: null },
+      { headers: idempotency() },
+    );
+    expect(closing.status, JSON.stringify(closing.body)).toBe(201);
+    const res = await r.admin.send('get', r.path('/day-strip'));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const strip = DayStrip.parse(res.body);
+    expect(strip.from).toBe('2026-09-24');
+    expect(strip.today).toBe('2026-09-24');
+    expect(strip.days).toHaveLength(14);
+    expect(strip.days.at(-1)!.date).toBe('2026-10-07');
+    const day = (date: string) => strip.days.find((d) => d.date === date)!;
+    expect(day('2026-09-29')).toEqual({ date: '2026-09-29', reservations: 2, guests: 4, closed: false });
+    // The cancelled reservation does not count.
+    expect(day('2026-10-06')).toMatchObject({ reservations: 2, guests: 6 });
+    expect(day('2026-10-01')).toMatchObject({ reservations: 0, closed: true });
+    expect(day('2026-09-25').closed).toBe(false);
+
+    const later = DayStrip.parse((await r.admin.send('get', r.path('/day-strip?from=2026-10-06'))).body);
+    expect(later.days[0]).toMatchObject({ date: '2026-10-06', reservations: 2 });
+    expect((await r.admin.send('get', r.path('/day-strip?from=6-10-2026'))).status).toBe(422);
+    expect((await other.admin.send('get', r.path('/day-strip'))).status).toBe(404);
   });
 });

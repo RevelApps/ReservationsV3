@@ -283,7 +283,16 @@ import {
   UpdateGuestRequest,
 } from '../guests/guest.ts';
 import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
-import { LocationReport, OrganisationReport, ReportQuery, TodayOverview, TodayQuery } from '../reporting/reports.ts';
+import {
+  DayStrip,
+  DayStripQuery,
+  LocationReport,
+  OrganisationReport,
+  ReportQuery,
+  TodayOverview,
+  TodayQuery,
+} from '../reporting/reports.ts';
+import { ConversationList, ConversationThread, ReplyRequest } from '../messages/messages.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
 import {
@@ -525,6 +534,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerExperiences(registry);
   registerGoogle(registry);
   registerReporting(registry);
+  registerMessages(registry);
   registerAttachments(registry);
   registerImports(registry);
   registerAdmin(registry);
@@ -3583,6 +3593,82 @@ function registerExperiences(registry: OpenAPIRegistry): void {
   });
 }
 
+/** Messages: guest conversations and staff replies (FEAT-017, FEAT-014 item 7; register DR-145, DR-155). */
+function registerMessages(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ ConversationList, ConversationThread, ReplyRequest })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'GuestIdPath', {
+    name: 'guestId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/messages';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Location or conversation outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without the permission) or CSRF_INVALID'),
+  };
+  const change = params('OrgId', 'LocationId', 'GuestIdPath', 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listConversations',
+    tags: ['messages'],
+    summary: 'The guest conversations of the location, newest first, with unread counts (guest.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The conversations', 'ConversationList'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{guestId}`,
+    operationId: 'getConversation',
+    tags: ['messages'],
+    summary: 'One conversation with a guest, oldest first, and whether a reply can go out now (guest.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GuestIdPath'),
+    responses: { 200: withRequestId('The conversation', 'ConversationThread'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{guestId}/read`,
+    operationId: 'markConversationRead',
+    tags: ['messages'],
+    summary: 'Marks the guest’s messages read (guest.read); audited guest.messages_read.',
+    security,
+    parameters: change,
+    responses: { 200: withRequestId('The conversation', 'ConversationThread'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{guestId}/reply`,
+    operationId: 'replyToGuest',
+    tags: ['messages'],
+    summary:
+      'A reply over the channel the guest used, sent by the one notification sender, queued in this transaction ' +
+      '(guest.modify); audited guest.message_sent without the text.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('ReplyRequest') } as never },
+    responses: {
+      200: withRequestId('The conversation with the reply', 'ConversationThread'),
+      ...write,
+      409: err('SMS_OFF, GUEST_OPTED_OUT or NO_RESERVATION'),
+      422: err('VALIDATION_FAILED: body 1–1000 characters'),
+    },
+  });
+}
+
 /** Reporting (block B21a; REP-001..004; register DR-88). */
 function registerReporting(registry: OpenAPIRegistry): void {
   for (const [name, schema] of Object.entries({
@@ -3591,6 +3677,7 @@ function registerReporting(registry: OpenAPIRegistry): void {
     OptimizerKpis,
     Predictions,
     TodayOverview,
+    DayStrip,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -3620,6 +3707,24 @@ function registerReporting(registry: OpenAPIRegistry): void {
       ...read,
       403: err('In scope, but without reservation.read (FORBIDDEN)'),
       422: err('VALIDATION_FAILED: date'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/day-strip',
+    operationId: 'getDayStrip',
+    tags: ['reporting'],
+    summary:
+      'The phone Bookings day strip (reservation.read; FEAT-017 item 3): fourteen business dates from `from` ' +
+      '(default: the location’s today), each with live reservations and guests, and closed when no service is open.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: DayStripQuery as never },
+    responses: {
+      200: withRequestId('The fourteen days', 'DayStrip'),
+      ...read,
+      403: err('In scope, but without reservation.read (FORBIDDEN)'),
+      422: err('VALIDATION_FAILED: from'),
     } as never,
   });
   registry.registerPath({

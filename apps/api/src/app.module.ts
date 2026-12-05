@@ -26,6 +26,7 @@ import { PredictionsModule } from './modules/predictions/predictions.module';
 import { FilesModule } from './modules/files/files.module';
 import { ImportModule } from './modules/import/import.module';
 import { ReportingModule } from './modules/reporting/reporting.module';
+import { MessagesModule } from './modules/messages/messages.module';
 import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
 import { ExperiencesModule } from './modules/experiences/experiences.module';
 import { GoogleModule } from './modules/integrations/google/google.module';
@@ -60,6 +61,7 @@ import { ServicesModule } from './modules/services/services.module';
     SettingsModule,
     HqModule,
     ReportingModule,
+    MessagesModule,
     PredictionsModule,
     FilesModule,
     ImportModule,

@@ -1,4 +1,5 @@
 import { TodayPage } from '../features/today/TodayPage';
+import { MessagesPage } from '../features/messages/MessagesPage';
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
 import { AdminLayout } from '../features/admin/AdminLayout';
@@ -22,7 +23,7 @@ import { PinSwitchPage } from '../features/auth/PinSwitchPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignInPage } from '../features/auth/SignInPage';
 import { LocationSelectPage } from '../features/locations/LocationSelectPage';
-import { ReservationsPage } from '../features/reservations/ReservationsPage';
+import { BookingsRoute } from '../features/reservations/BookingsRoute';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { AreaPlaceholder, NotFoundPage } from '../features/system/NotFoundPage';
 import { WaitlistPage } from '../features/waitlist/WaitlistPage';
@@ -66,7 +67,8 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <Navigate to="reservations" replace /> },
           { path: 'today', element: <TodayPage /> },
-          { path: 'reservations', element: <ReservationsPage /> },
+          { path: 'messages', element: <MessagesPage /> },
+          { path: 'reservations', element: <BookingsRoute /> },
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },
           { path: 'waitlist', element: <WaitlistPage /> },

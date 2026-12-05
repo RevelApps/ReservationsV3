@@ -360,6 +360,23 @@ the undo reads it. Removing archives the zone, its tables and combinations —
 never deletes them — so `reservation.zone_id` keeps pointing at the zone in
 history. Tenant table with row-level security (organisation and location).
 
+### GuestMessage (FEAT-017, FEAT-014 item 7; register DR-145, DR-155)
+`guest_message`: `id`, `organisation_id`, `location_id`, `guest_id`
+(deleted with the guest), `reservation_id` (the guest's latest reservation at
+the location; set null when it goes), `direction` (`in|out`), `channel`
+(`sms|email`; only `sms` arrives so far, DR-155 b), `body` (1–2000, personal
+data), `address` (the guest's number, to answer on; shown masked), `provider`
+and `provider_event_id` (inbound; unique per organisation and provider, so a
+repeated event is stored once), `notification_id` (a reply: its notification
+with template `staff_reply`), `sent_by` (a reply's writer), `occurred_at`,
+`read_at` (inbound only, CHECK), `created_at`. An inbound row needs its
+provider event, CHECK. Tenant table with row-level security (organisation and
+location). `notification.template` also allows `staff_reply` (a reply staff
+wrote; its text lives here, not in the notification). A guest merge moves the
+merged guest's messages to the survivor and records them in
+`guest_merge.moved_message_ids`, so its undo moves exactly these back; guest
+retention deletes the messages of an anonymised guest.
+
 ### Table (stored as `floor_table`, block B10)
 Fields: `id`, `organisation_id`, `location_id`, `zone_id`, `label`, `seats`,
 `min_party` (1–`seats`), `shape` (`round|square|rectangle`), `priority`,

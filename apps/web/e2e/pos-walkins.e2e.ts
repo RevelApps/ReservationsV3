@@ -152,9 +152,10 @@ test('the organisation admin connects a POS; signed walk-ins arrive, the log exp
   await page.context().close();
 });
 
-test('phone width and English: the POS screen fits 390 px', async ({ browser }) => {
+// FEAT-017 (DR-142): Settings is not offered on a phone (≤ 560 px); the narrowest window that shows it is 600 px.
+test('narrow window and English: the POS screen fits 600 px', async ({ browser }) => {
   test.skip(!secret, 'needs the connection of the first test');
-  const page = await open(browser, { width: 390, height: 844 }, 'en-GB');
+  const page = await open(browser, { width: 600, height: 844 }, 'en-GB');
   await page.goto(`/l/${AMERSFOORT}/settings/pos`);
   await chooseLanguage(page, 'English');
   await expect(page.getByRole('heading', { name: 'POS walk-ins', level: 1 })).toBeVisible();

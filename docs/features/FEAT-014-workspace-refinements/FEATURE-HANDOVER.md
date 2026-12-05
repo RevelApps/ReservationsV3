@@ -8,7 +8,7 @@
 |---|---|
 | Specification status | **Approved** by the product owner, 2026-12-03 (handover-003) |
 | Handover status | **Handed over** in handover-003 |
-| Implementation status | not started |
+| Implementation status | **Partly implemented, pending review** on `feature/FEAT-017-phone-version` (2026-12-05): Today (items 4–5 of the prompt; DR-154) and Messages with reply (prompt behaviour 7, row 6 below; DR-155, inbound e-mail open). Not started: one toolbar, Filters menu, Guests with New guest, settings lists |
 | Previous handover | handover-002 |
 | Gap analysis | `../../handover/handover-003/PLAN.md` |
 

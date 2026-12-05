@@ -186,6 +186,14 @@ export class GuestMergeService extends ScopedRepository {
         .returning('id')
         .execute();
       const movedIds = moved.map((row) => row.id);
+      // FEAT-017 (DR-155): the merged guest's conversation follows the survivor too.
+      const movedMessages = await trx
+        .updateTable('guest_message')
+        .set({ guest_id: targetId })
+        .where('organisation_id', '=', scope.organisationId)
+        .where('guest_id', '=', source.id)
+        .returning('id')
+        .execute();
 
       const record = await trx
         .insertInto('guest_merge')
@@ -197,6 +205,7 @@ export class GuestMergeService extends ScopedRepository {
           merged_at: now,
           target_version_after: survivor.version,
           moved_reservation_ids: movedIds,
+          moved_message_ids: movedMessages.map((row) => row.id),
         })
         .returning('id')
         .executeTakeFirstOrThrow();
@@ -315,6 +324,15 @@ export class GuestMergeService extends ScopedRepository {
           .returning('id')
           .execute();
         movedBack = back.length;
+      }
+      if (merge.moved_message_ids.length > 0) {
+        await trx
+          .updateTable('guest_message')
+          .set({ guest_id: source.id })
+          .where('organisation_id', '=', scope.organisationId)
+          .where('id', 'in', merge.moved_message_ids)
+          .where('guest_id', '=', target.id)
+          .execute();
       }
 
       const now = this.clock.now();

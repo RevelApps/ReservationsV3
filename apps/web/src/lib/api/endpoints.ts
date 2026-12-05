@@ -103,6 +103,9 @@ import {
   FeasibleList,
   LocationReport,
   TodayOverview,
+  ConversationList,
+  DayStrip,
+  ConversationThread,
   OptimizerKpis,
   Predictions,
   type PredictionKind,
@@ -559,6 +562,23 @@ export const api = {
   // ---- FEAT-014 item 4, FEAT-017: the Today screen (DR-144, DR-154) ----
   today: (scope: Scope, date: string) =>
     apiRequest('GET', at(scope, `/today${query({ date })}`), { schema: TodayOverview }),
+  /** FEAT-017 item 3: the phone Bookings day strip — fourteen days from `from`. */
+  dayStrip: (scope: Scope, from: string) =>
+    apiRequest('GET', at(scope, `/day-strip${query({ from })}`), { schema: DayStrip }),
+  // FEAT-017, FEAT-014 item 7: Messages (DR-145, DR-155).
+  conversations: (scope: Scope) => apiRequest('GET', at(scope, '/messages'), { schema: ConversationList }),
+  conversation: (scope: Scope, guestId: string) =>
+    apiRequest('GET', at(scope, `/messages/${encodeURIComponent(guestId)}`), { schema: ConversationThread }),
+  markConversationRead: (scope: Scope, guestId: string) =>
+    apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/read`), {
+      body: {},
+      schema: ConversationThread,
+    }),
+  replyToGuest: (scope: Scope, guestId: string, body: string) =>
+    apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/reply`), {
+      body: { body },
+      schema: ConversationThread,
+    }),
   // ---- block B21a: reports (register DR-88) ----
   /** The location's report over business dates from–to (report.read). */
   locationReport: (scope: Scope, from: string, to: string) =>

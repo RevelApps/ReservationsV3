@@ -120,14 +120,15 @@ test('nonsense is Low, an old .xls is refused, an unsafe XML file is not read', 
   await shot(page, '06-unsafe-xml', page.getByTestId('import-detail'));
 });
 
-test('XLSX at 390 px and in English', async ({ browser }) => {
-  const phone = await open(browser, { width: 390, height: 844 });
+// FEAT-017 (DR-142): Settings is not offered on a phone (≤ 560 px); the narrowest window that shows it is 600 px.
+test('XLSX at 600 px and in English', async ({ browser }) => {
+  const phone = await open(browser, { width: 600, height: 844 });
   await phone.goto(`/l/${AMERSFOORT}/settings/import`);
   await upload(phone, 'reservations.xlsx');
   await expect(phone.getByTestId('import-detail').getByTestId('import-column')).toHaveCount(9, { timeout: 20_000 });
   const scroll = await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(scroll).toBe(true);
-  await shot(phone, '07-xlsx-390px', phone.getByTestId('import-detail'));
+  await shot(phone, '07-xlsx-600px', phone.getByTestId('import-detail'));
 
   await phone.context().close();
 

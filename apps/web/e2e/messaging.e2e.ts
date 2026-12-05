@@ -211,12 +211,12 @@ test.describe('messaging providers (block B36)', () => {
     await expect(page.getByRole('row').filter({ hasText: 'Gast heeft zich afgemeld voor sms' }).first()).toBeVisible();
     await shot(page, 'b36-02-message-log-opted-out');
 
-    // 390 px.
-    const phone = await open(browser, env.people.admin, { width: 390, height: 844 });
+    // 600 px: Settings is not offered on a phone (≤ 560 px; FEAT-017, DR-142).
+    const phone = await open(browser, env.people.admin, { width: 600, height: 844 });
     await phone.goto(`/l/${AMERSFOORT}/settings/messages`);
     await expect(phone.getByRole('row').filter({ hasText: 'Gast heeft zich afgemeld voor sms' }).first()).toBeVisible();
     expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await shot(phone, 'b36-03-message-log-390');
+    await shot(phone, 'b36-03-message-log-600');
   });
 
   test('a Guestit admin sees the month’s SMS usage per restaurant in the console', async ({ browser }) => {

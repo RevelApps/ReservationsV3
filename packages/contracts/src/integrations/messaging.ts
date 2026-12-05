@@ -92,6 +92,8 @@ export const MessagingWebhookReason = z.enum([
   'not_opt_out',
   'no_guest',
   'already_opted_out',
+  /** FEAT-017: the guest has no reservation in the organisation, so no location to show the message at. */
+  'no_reservation',
 ]);
 export type MessagingWebhookReason = z.infer<typeof MessagingWebhookReason>;
 

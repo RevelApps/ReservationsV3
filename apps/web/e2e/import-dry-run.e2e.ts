@@ -137,11 +137,11 @@ test('the admin runs the dry run, maps unknown values, runs again and decides a 
   );
   await shot(page, '04-exceptions-all', dry);
 
-  // 390 px: no sideways scrolling.
-  await page.setViewportSize({ width: 390, height: 844 });
+  // 600 px, the narrowest window with Settings (a phone does not offer it; FEAT-017, DR-142): no sideways scrolling.
+  await page.setViewportSize({ width: 600, height: 844 });
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(fits).toBe(true);
-  await shot(page, '05-dry-run-390px', dry);
+  await shot(page, '05-dry-run-600px', dry);
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // English.

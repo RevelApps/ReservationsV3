@@ -13,7 +13,8 @@ import { withTenantContext } from '../database/tenant-context.ts';
  * personal data), the reservations themselves and the profile row stay for
  * statistics. The attachments of those reservations are deleted, not
  * anonymised (block B30; FEAT-005 P10): soft-deleted here, their files
- * removed by the attachment purge job (ATTACHMENT_PURGE, DR-91 d).
+ * removed by the attachment purge job (ATTACHMENT_PURGE, DR-91 d). Guest
+ * messages (FEAT-017) are deleted too.
  *
  * Anonymisation is OFF unless RETENTION_GUEST_ANONYMISE=on: the job then only
  * reports, per organisation, how many guests are due (product owner
@@ -149,6 +150,12 @@ async function anonymise(
             .where('organisation_id', '=', organisationId)
             .where('guest_id', 'in', ids),
         )
+        .execute();
+      // The guest's text messages and the staff replies are deleted, never kept anonymised (FEAT-017; DR-155 f).
+      await trx
+        .deleteFrom('guest_message')
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', 'in', ids)
         .execute();
       // Screenshots and documents on those bookings are deleted, never kept anonymised (FEAT-005 P10).
       await trx

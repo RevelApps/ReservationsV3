@@ -398,11 +398,13 @@ describe('opting out by SMS (acceptance 3; DR-100 b)', () => {
     await sentSms(second.id);
   });
 
-  it('a reply that is not an opt-out, or from an unknown number, changes nothing', async () => {
+  // FEAT-017 (DR-155): a reply that is not an opt-out is now stored as a message of a known guest; from an
+  // unknown number it still changes nothing (formerly answered 'not_opt_out').
+  it('a reply from an unknown number changes nothing', async () => {
     expect(await post(reply(clock, phone(), 'STOP'))).toMatchObject({ outcome: 'ignored', reason: 'no_guest' });
     expect(await post(reply(clock, '+31612999999', 'Tot morgen!'))).toMatchObject({
       outcome: 'ignored',
-      reason: 'not_opt_out',
+      reason: 'no_guest',
     });
   });
 });

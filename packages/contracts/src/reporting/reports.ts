@@ -157,3 +157,24 @@ export const TodayOverview = z.object({
   byTime: z.array(z.object({ time: z.string().regex(/^\d{2}:\d{2}$/), guests: z.int() })),
 });
 export type TodayOverview = z.infer<typeof TodayOverview>;
+
+/** GET …/day-strip — the phone Bookings day strip (FEAT-017 item 3). */
+export const DayStripQuery = z.strictObject({ from: LocalDateString.optional() });
+export type DayStripQuery = z.infer<typeof DayStripQuery>;
+
+/** Fourteen business dates from `from` (default: the location's today). */
+export const DayStrip = z.object({
+  from: LocalDateString,
+  today: LocalDateString,
+  days: z.array(
+    z.object({
+      date: LocalDateString,
+      /** Live reservations (confirmed or request) and their guests. */
+      reservations: z.int().min(0),
+      guests: z.int().min(0),
+      /** No service open on that date (no service, or every service closed by an exception or the week policy). */
+      closed: z.boolean(),
+    }),
+  ),
+});
+export type DayStrip = z.infer<typeof DayStrip>;

@@ -24,7 +24,7 @@ import {
   type SmsTransport,
 } from '../email/transport.ts';
 import { REMINDER_LEAD_MS } from './intents.ts';
-import { hasSms, renderMessage, renderSms, type MessageValues } from './render.ts';
+import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
 
 export interface NotificationSenderOptions {
@@ -128,6 +128,8 @@ export class NotificationSender {
       return 'skipped';
     }
     const locale = row.language as NotificationLocale;
+    // FEAT-017 (DR-155): a staff reply carries staff's own text, not a template.
+    if (row.template === 'staff_reply') return this.sendReply(trx, tenant, id, locale, smsTransport, now);
     const template = row.template as NotificationTemplateKey;
     const prepared = row.reservation_id
       ? await this.forReservation(
@@ -205,6 +207,47 @@ export class NotificationSender {
     const values = { ...prepared.values };
     if (prepared.link) values.link = await this.manageLink(trx, tenant, prepared.link, now);
     const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values) });
+    await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    return 'sent';
+  }
+
+  /**
+   * FEAT-017, FEAT-014 item 7 (DR-155): staff's reply to a guest's text, to
+   * the number the guest wrote from, under the same SMS rules: the location's
+   * switch on and the guest not opted out.
+   */
+  private async sendReply(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    locale: NotificationLocale,
+    transport: SmsTransport,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const message = await trx
+      .selectFrom('guest_message')
+      .select(['body', 'address', 'guest_id'])
+      .where('location_id', '=', tenant.locationId)
+      .where('notification_id', '=', id)
+      .executeTakeFirst();
+    if (!message) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    const location = await trx
+      .selectFrom('location')
+      .select('sms_enabled')
+      .where('id', '=', tenant.locationId)
+      .executeTakeFirstOrThrow();
+    if (!location.sms_enabled) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'turned_off' });
+      return 'skipped';
+    }
+    if (await smsOptedOut(trx, tenant.organisationId, message.address, message.guest_id)) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
+      return 'skipped';
+    }
+    const sent = await transport.send({ to: message.address, text: renderReplySms(locale, message.body) });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
     return 'sent';
   }

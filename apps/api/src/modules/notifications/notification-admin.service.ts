@@ -154,7 +154,7 @@ export class NotificationAdminService extends ScopedRepository {
         createdAt: row.created_at.toISOString(),
         dueAt: row.due_at.toISOString(),
         channel: row.channel as NotificationLogEntry['channel'],
-        template: row.template as NotificationTemplateKey,
+        template: row.template as NotificationTemplateKey | 'staff_reply',
         language: row.language as NotificationLocale,
         toMasked: row.to_masked,
         status: row.status as NotificationStatus,

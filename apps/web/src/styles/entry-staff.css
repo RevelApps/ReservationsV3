@@ -10,9 +10,11 @@
 @import './settings.css';
 @import './reports.css';
 @import './today.css';
+@import './messages.css';
 @import './attachments.css';
 @import './admin.css';
 @import './cms.css';
 @import './theme-tokens.css';
 @import './staff-theme.css';
 @import './responsive.css';
+@import './phone.css';

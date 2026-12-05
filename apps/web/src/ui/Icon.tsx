@@ -67,6 +67,8 @@ const PATHS = {
   // Block B30: attachments (the paperclip is also FEAT-004's indicator, block B31).
   clip: 'M20.5 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9',
   file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
+  // FEAT-017: Messages.
+  chat: 'M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-9l-5 4v-4h-2a1 1 0 0 1 -1 -1v-10a1 1 0 0 1 1 -1z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

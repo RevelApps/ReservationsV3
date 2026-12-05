@@ -225,14 +225,16 @@ test.describe('the floor overview and walk-ins', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('in English, at phone and tablet width, nothing sticks out', async ({ page }) => {
+  // FEAT-017 (DR-142): a phone (≤ 560 px) no longer offers the floor or the work list; the narrowest
+  // window that shows them, 600 px, is checked instead (phone.e2e.ts covers the phone).
+  test('in English, at a narrow window and tablet width, nothing sticks out', async ({ page }) => {
     await signedIn(page, env.people.admin);
     await page.goto(`/l/${AMERSFOORT}/floor`);
     await language(page, 'English');
     try {
       await expect(page.getByRole('heading', { name: 'Floor overview' })).toBeVisible();
       await expect(page.getByRole('navigation').getByText('To be assigned')).toBeVisible();
-      for (const width of [390, 1024]) {
+      for (const width of [600, 1024]) {
         await page.setViewportSize({ width, height: 844 });
         for (const path of ['floor', 'assign?period=week']) {
           await page.goto(`/l/${AMERSFOORT}/${path}`);
@@ -245,7 +247,6 @@ test.describe('the floor overview and walk-ins', () => {
         await expect(dialog).toBeVisible();
         const box = (await dialog.boundingBox())!;
         expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
-        if (width === 390) expect(box.width).toBeGreaterThanOrEqual(389);
         await page.keyboard.press('Escape');
       }
     } finally {

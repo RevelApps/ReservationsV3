@@ -145,6 +145,11 @@ export function renderSms(locale: NotificationLocale, key: SmsTemplateKey, value
   return `${fill(texts[key], values).replace(/\s+/g, ' ').trim()}\n${texts.optOut}`;
 }
 
+/** FEAT-017 (DR-155): a staff reply as a text message — staff's own words with the opt-out line. */
+export function renderReplySms(locale: NotificationLocale, body: string): string {
+  return `${body.trim()}\n${LOCALES[locale].sms.optOut}`;
+}
+
 /** `jan.jansen@example.nl` → `j***@e***.nl`: enough to recognise, not to read (DR-74 f). */
 export function maskEmail(address: string): string {
   const at = address.lastIndexOf('@');

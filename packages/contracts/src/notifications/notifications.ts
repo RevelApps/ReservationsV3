@@ -142,7 +142,8 @@ export const NotificationLogEntry = z.object({
   createdAt: z.iso.datetime({ offset: true }),
   dueAt: z.iso.datetime({ offset: true }),
   channel: NotificationChannel,
-  template: NotificationTemplateKey,
+  /** A template, or `staff_reply`: a reply staff wrote in Messages (FEAT-017; DR-155). */
+  template: z.enum([...NotificationTemplateKey.options, 'staff_reply']),
   language: NotificationLocale,
   toMasked: z.string().nullable(),
   status: NotificationStatus,
