@@ -426,6 +426,41 @@ describe('status actions in the editor', () => {
     expect(new URL(call, 'http://localhost').searchParams.get('reservation')).toBe(r.id);
     expect(api.count(`GET /orgs/${ORG}/audit`)).toBe(0);
   });
+
+  it('your own entry made through head office says "jij" and keeps "via het hoofdkantoor"', async () => {
+    const r = reservation(1);
+    setup({
+      rows: [r],
+      permissions: [...ALL_PERMISSIONS, 'audit.activity_read'],
+      handlers: {
+        [`GET /orgs/${ORG}/locations/${LOC_A}/activity`]: () =>
+          ok({
+            items: [
+              {
+                id: '0192f0a0-0000-7000-8000-000000000a03',
+                occurredAt: '2026-09-21T11:00:00.000Z',
+                action: 'reservation.lock',
+                kinds: ['table'],
+                actor: {
+                  type: 'staff',
+                  id: '0192f0a0-0000-7000-8000-0000000000d1',
+                  name: 'Mila Manager',
+                  via: null,
+                  viaHq: true,
+                },
+                reservation: null,
+                changes: [],
+              },
+            ],
+            nextCursor: null,
+          }),
+      },
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Historie' }));
+    expect(await screen.findByText('Tafel vastgezet')).toBeInTheDocument();
+    expect(screen.getByText('jij · via het hoofdkantoor')).toBeInTheDocument();
+  });
 });
 
 describe('the time matrix', () => {

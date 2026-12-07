@@ -40,12 +40,10 @@ describe('googleStatus (P3)', () => {
 
 describe('googleLink (P1, P2)', () => {
   it('is the public booking page with ?ref=google, whatever the base ends with', () => {
-    expect(googleLink('https://reserve.guestit.com/', 'tatsu-utrecht')).toBe(
-      'https://reserve.guestit.com/book/tatsu-utrecht?ref=google',
+    expect(googleLink('https://book.guestit.nl/', 'tatsu-utrecht')).toBe(
+      'https://book.guestit.nl/book/tatsu-utrecht?ref=google',
     );
-    expect(googleLink('https://reserve.guestit.com', 'tatsu')).toBe(
-      'https://reserve.guestit.com/book/tatsu?ref=google',
-    );
+    expect(googleLink('https://book.guestit.nl', 'tatsu')).toBe('https://book.guestit.nl/book/tatsu?ref=google');
   });
 });
 

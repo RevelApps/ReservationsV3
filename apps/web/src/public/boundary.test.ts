@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// Register DR-30 and block B37: the public booking bundle (reserve.guestit.com)
+// Register DR-30 and block B37: the public booking bundle (book.guestit.nl)
 // contains no staff code. Every module the public entry reaches through
 // relative imports must stay out of src/staff, src/app and the staff features.
 

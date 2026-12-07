@@ -117,9 +117,10 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(row(page, 'E2E Bakker').getByRole('cell').nth(2)).toHaveText('3');
 
     await editor(page).getByRole('tab', { name: 'Historie' }).click();
-    await expect(editor(page).getByText('Aangemaakt', { exact: true })).toBeVisible();
-    await expect(editor(page).getByText('Gewijzigd', { exact: true })).toBeVisible();
-    await expect(editor(page).getByText(/personen/)).toBeVisible();
+    // FEAT-016 item 9: the history names what happened and shows old → new.
+    await expect(editor(page).getByText('Reservering aangemaakt', { exact: true })).toBeVisible();
+    await expect(editor(page).getByText('Groepsgrootte gewijzigd', { exact: true })).toBeVisible();
+    await expect(editor(page).getByText(/^2 → 3 · /)).toBeVisible();
   });
 
   test('a refused change leaves the reservation visibly unchanged (acceptance 2)', async ({ page }) => {
@@ -477,15 +478,21 @@ for (const viewport of WIDTHS) {
     await signedIn(page, env.people.manager);
     await page.goto(day(UTRECHT, DATE));
     const name = 'Annemarie van den Berg-Oosterhout';
-    await expect(list(page)).toBeVisible();
+    // The day may still be empty (this test does not rely on others having booked): then there is no table yet.
+    await expect(list(page).or(page.getByRole('heading', { level: 2, name: 'Geen reserveringen' }))).toBeVisible();
     if ((await row(page, name).count()) === 0) await create(page, { name, time: '17:30' });
     else await row(page, name).getByRole('button', { name, exact: true }).click();
     await page.setViewportSize(viewport);
+    // At phone width wait for the phone screen itself, so the editor found below is the remounted one.
+    if (viewport.width < 600) await expect(page.locator('.phonebookings')).toBeVisible();
     const note = editor(page).getByLabel('Notitie voor het team');
     // At phone width the screen becomes Bookings (FEAT-017) and the editor mounts again: wait for it.
     await expect(note).toBeVisible();
-    await note.scrollIntoViewIfNeeded();
-    await expect(note).toBeInViewport();
+    // Scroll and check again if the panel is rebuilt meanwhile (a detached field cannot be scrolled).
+    await expect(async () => {
+      await note.scrollIntoViewIfNeeded({ timeout: 1000 });
+      await expect(note).toBeInViewport({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
     await expect(editor(page).getByRole('button', { name: 'Wijzigingen opslaan' })).toBeInViewport();
     const heading = editor(page).getByRole('heading', { level: 2, name });
     await expect(heading).toBeInViewport();

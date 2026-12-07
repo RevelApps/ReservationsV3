@@ -10,7 +10,7 @@ import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
 const MANAGER = [...ALL_PERMISSIONS, 'settings.modify'];
-const LINK = 'https://reserve.guestit.com/book/noord-utrecht?ref=google';
+const LINK = 'https://book.guestit.nl/book/noord-utrecht?ref=google';
 
 beforeEach(() => {
   localStorage.clear();
@@ -63,7 +63,7 @@ describe('Google Reservations (block B33; FEAT-009 P12)', () => {
     expect(screen.getByTestId('google-status')).toHaveTextContent('Reserveringslink beschikbaar');
     expect(screen.getByRole('textbox', { name: 'Link voor je Google-bedrijfsprofiel' })).toHaveValue(LINK);
     expect(screen.getByRole('textbox', { name: 'Jouw boekingspagina' })).toHaveValue(
-      'https://reserve.guestit.com/book/noord-utrecht',
+      'https://book.guestit.nl/book/noord-utrecht',
     );
     expect(screen.getAllByRole('link', { name: 'Openen' })[1]).toHaveAttribute('href', LINK);
     expect(screen.getByText(/Kies Link toevoegen \(Add link\)/)).toBeVisible();

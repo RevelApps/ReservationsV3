@@ -3471,7 +3471,7 @@
       "type": "Typ geändert",
       "phase": "Phase geändert",
       "locked": "Tisch fixiert",
-      "unlocked": "Tisch freigegeben",
+      "unlocked": "Tischfixierung aufgehoben",
       "relocated": "In eine andere Zone verlegt",
       "override": "Über einer Grenze gebucht",
       "table": "Tisch geändert",

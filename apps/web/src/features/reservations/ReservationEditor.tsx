@@ -1288,7 +1288,11 @@ function History({
       ) : (
         query.data.items.map((entry) => {
           const change = changeText(t, entry, locale);
-          const who = entry.actor.id === meId ? t('res.history.you') : actorText(t, entry);
+          // Your own entries say "you" instead of your name, and keep "via head office".
+          const who = actorText(
+            t,
+            entry.actor.id === meId ? { ...entry, actor: { ...entry.actor, name: t('res.history.you') } } : entry,
+          );
           return (
             <div key={entry.id} className="linkrow">
               <span className="mono t-sm ink3" style={{ width: 120, flex: 'none' }}>
