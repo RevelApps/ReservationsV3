@@ -10,7 +10,7 @@ import type { IconName } from '../../ui/Icon';
  * Booking Experiences arrive with block B32; Google Reservations, the first
  * integration, with block B33 (FEAT-009); the POS walk-in import with block
  * B35 (POS-001; integration.manage); the data import with block B23
- * (AIMIG-001..004; import.execute). Menus, reviews, staff and the
+ * (AIMIG-001..004; import.execute); staff with FEAT-015 (user.manage). Menus, reviews and the
  * other integrations arrive in later blocks (B27, B34) and are not listed.
  */
 export type SectionKey =
@@ -33,6 +33,7 @@ export type SectionKey =
   | 'google'
   | 'pos'
   | 'import'
+  | 'staff'
   | 'hq';
 
 export interface Section {
@@ -91,6 +92,11 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
   {
     group: 'data',
     sections: [{ key: 'import', icon: 'file', read: 'import.execute', write: 'import.execute' }],
+  },
+  {
+    // FEAT-015: Settings → Staff (the reference's Beheer → Medewerkers).
+    group: 'team',
+    sections: [{ key: 'staff', icon: 'users', read: 'user.manage', write: 'user.manage' }],
   },
 ];
 

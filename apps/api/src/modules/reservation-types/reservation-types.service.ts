@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type {
   CreateReservationTypeRequest,
+  ReservationTypeAvailability,
   ReservationType,
   ReservationTypeCounts,
   ReservationTypeCountsQuery,
@@ -8,6 +9,7 @@ import type {
 } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
+import { cleanTranslations } from '../../common/translations';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
@@ -15,6 +17,7 @@ import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import { typeAvailabilities } from './reservation-type-records';
 
 /**
  * A location's reservation types (block B29; RES-015; FEAT-003; register
@@ -22,8 +25,10 @@ import { ScopedRepository } from '../tenancy/scoped-repository';
  * change is version-checked where it updates and audited. A type a
  * reservation carries is never deleted (409 RESERVATION_TYPE_IN_USE; the
  * foreign key is the second lock): it is switched off and stays on its
- * reservations (DR-78 c). A type has no effect on availability, duration or
- * tables (FEAT-003 P9).
+ * reservations (DR-78 c). Since FEAT-020 (register DR-139) a type may limit
+ * its zones, weekdays and arrival times; saving them raises the type's version
+ * (the availability cache follows it) and never touches a reservation
+ * (PRODUCT-DECISIONS § 6). It still has no effect on duration or capacity.
  */
 @Injectable()
 export class ReservationTypesService extends ScopedRepository {
@@ -63,6 +68,7 @@ export class ReservationTypesService extends ScopedRepository {
         })
         .returning('id')
         .executeTakeFirstOrThrow();
+      if (body.availability) await this.saveAvailability(trx, scope, row.id, body.availability);
       const created = await this.type(trx, location, row.id);
       await this.write(trx, scope, actor, 'reservationtype.create', row.id, null, created);
       return created;
@@ -87,6 +93,7 @@ export class ReservationTypesService extends ScopedRepository {
         .where('location_id', '=', location)
         .where('id', '=', id)
         .execute();
+      if (body.availability) await this.saveAvailability(trx, scope, id, body.availability);
       const after = await this.type(trx, location, id);
       await this.write(trx, scope, actor, 'reservationtype.update', id, before, after);
       return after;
@@ -200,6 +207,61 @@ export class ReservationTypesService extends ScopedRepository {
     await sql`SELECT pg_advisory_xact_lock(hashtext(${`catalogue:reservation_type:${location}`}))`.execute(trx);
   }
 
+  /**
+   * FEAT-020: replaces the type's zones and days. Every zone must be one of
+   * the location's (422 `availability.zoneIds` `unknown`; another location's
+   * zone is unknown here too). Reservations are never read or changed.
+   */
+  private async saveAvailability(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    availability: ReservationTypeAvailability,
+  ): Promise<void> {
+    const location = locationOf(scope);
+    if (availability.zoneIds.length > 0) {
+      const known = await trx
+        .selectFrom('zone')
+        .select('id')
+        .where('location_id', '=', location)
+        .where('id', 'in', availability.zoneIds)
+        .execute();
+      if (known.length !== availability.zoneIds.length) {
+        throw ApiError.validation([{ field: 'availability.zoneIds', code: 'unknown' }]);
+      }
+    }
+    await trx
+      .deleteFrom('reservation_type_zone')
+      .where('location_id', '=', location)
+      .where('reservation_type_id', '=', id)
+      .execute();
+    await trx
+      .deleteFrom('reservation_type_day')
+      .where('location_id', '=', location)
+      .where('reservation_type_id', '=', id)
+      .execute();
+    const own = { organisation_id: scope.organisationId, location_id: location, reservation_type_id: id };
+    if (availability.zoneIds.length > 0) {
+      await trx
+        .insertInto('reservation_type_zone')
+        .values(availability.zoneIds.map((zoneId) => ({ ...own, zone_id: zoneId })))
+        .execute();
+    }
+    if (availability.days.length > 0) {
+      await trx
+        .insertInto('reservation_type_day')
+        .values(
+          availability.days.map((day) => ({
+            ...own,
+            weekday: day.weekday,
+            arrival_from: day.from,
+            arrival_until: day.until,
+          })),
+        )
+        .execute();
+    }
+  }
+
   private async types(trx: Transaction<DB>, location: string): Promise<ReservationType[]> {
     const rows = await trx
       .selectFrom('reservation_type as t')
@@ -216,11 +278,14 @@ export class ReservationTypesService extends ScopedRepository {
       .orderBy('t.position')
       .orderBy('t.id')
       .execute();
+    const rules = await typeAvailabilities(trx, location);
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
       colour: row.colour,
       active: row.active,
+      translations: (row.translations ?? {}) as ReservationType['translations'],
+      availability: rules.get(row.id) ?? { zoneIds: [], days: [] },
       position: row.position,
       usage: row.usage ?? 0,
       version: row.version,
@@ -270,7 +335,13 @@ export class ReservationTypesService extends ScopedRepository {
 }
 
 function columns(body: CreateReservationTypeRequest) {
-  return { name: body.name, colour: body.colour.toUpperCase(), active: body.active };
+  return {
+    name: body.name,
+    colour: body.colour.toUpperCase(),
+    active: body.active,
+    // Left out: unchanged (Kysely skips undefined); a new type then starts with none.
+    translations: body.translations === undefined ? undefined : JSON.stringify(cleanTranslations(body.translations)),
+  };
 }
 
 function stale(): ApiError {

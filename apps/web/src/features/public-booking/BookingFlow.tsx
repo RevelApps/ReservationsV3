@@ -6,19 +6,22 @@ import type {
   PublicHold,
   PublicLocation,
   PublicReservation,
+  WidgetTextKey,
 } from '@guestit/contracts';
+import { translated } from '@guestit/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError, NetworkError, newIdempotencyKey } from '../../lib/api/client';
+import { ApiError, NetworkError, newIdempotencyKey, randomId } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
-import { addDays, formatBusinessDate, formatTime } from '../../lib/i18n';
+import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { Calendar, selectable } from './Calendar';
 import { CaptchaChallenge } from './CaptchaChallenge';
 import { DetailsForm, type GuestDetails } from './DetailsForm';
 import { AgreedExperience, ExperienceCard, useRewardPhrase } from './ExperienceCard';
+import { useWidgetImages } from './widget-images';
 
 export interface FlowStart {
   pax: number;
@@ -37,6 +40,12 @@ function shiftMonth(month: string, step: number): string {
 }
 const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
 
+/** ISO weekday of a calendar date, 1 = Monday … 7 = Sunday (FEAT-020: the weekdays a type is offered on). */
+function weekdayOf(date: string): number {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
 /**
  * The guest's booking flow (block B37; the prototype's guestSurface, decision
  * T11): party and date → time → details → confirmation. Every offer comes
@@ -52,9 +61,31 @@ const isCode = (error: unknown, code: string) => error instanceof ApiError && er
  * the server refuses the offer at confirmation, the guest is returned to
  * their own time with their details kept, and told so.
  */
-export function BookingFlow({ slug, location, start }: { slug: string; location: PublicLocation; start: FlowStart }) {
+export function BookingFlow({
+  slug,
+  location,
+  start,
+  preview = false,
+}: {
+  slug: string;
+  location: PublicLocation;
+  start: FlowStart;
+  /**
+   * FEAT-021: the widget editor's preview — fully clickable on the real
+   * offer, but it never holds, books or counts anything; confirming shows the
+   * confirmation of a booking that was not made.
+   */
+  preview?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  // FEAT-021: the restaurant's own text in the guest's language, else the standard one.
+  const own = (key: WidgetTextKey, standard: string) => location.design.texts[locale]?.[key]?.trim() || standard;
+  const packages = location.design.packages;
+  const packageOf = (id: string) => packages.items[id];
+  // Part (b): the package photo, when the layout shows photos and the image can be shown.
+  const images = useWidgetImages();
+  const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
   const queryClient = useQueryClient();
   const today = location.today;
   const horizonEnd = addDays(today, location.horizonDays);
@@ -66,9 +97,13 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   const [month, setMonth] = useState(monthOf(chosen ?? today));
   const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
   // Block B29 (FEAT-003 C1, C2): what the guest comes for, when the restaurant asks; names only.
-  const types = location.reservationTypes ?? [];
+  // FEAT-019 item 4: the name in the guest's language when the restaurant wrote one.
+  const lang = i18n.resolvedLanguage ?? 'nl';
+  const types = (location.reservationTypes ?? []).map((type) => ({
+    ...type,
+    name: translated(type.name, type.translations, lang, 'name'),
+  }));
   const [typeId, setTypeId] = useState<string | null>(null);
-  const typeMissing = types.length > 0 && typeId === null;
   const [hold, setHold] = useState<PublicHold | null>(null);
   const [result, setResult] = useState<PublicReservation | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -86,8 +121,8 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   const phrase = useRewardPhrase();
 
   const monthQuery = useQuery({
-    queryKey: ['pub', 'month', slug, month, pax],
-    queryFn: () => publicApi.month(slug, month, pax),
+    queryKey: ['pub', 'month', slug, month, pax, typeId],
+    queryFn: () => publicApi.month(slug, month, pax, typeId),
     enabled: step === 'party',
   });
   const statuses: Record<string, DayStatus> | undefined = monthQuery.data
@@ -99,17 +134,30 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
     chosen && monthOf(chosen) === month && (!statuses || selectable(statuses[chosen]))
       ? chosen
       : (monthQuery.data?.days.find((d) => d.status === 'bookable')?.date ?? null);
+  // FEAT-020 (AC-1): only the types offered on the date shown; a chosen type the date leaves out no longer counts.
+  const typesOfDay = date
+    ? types.filter((type) => type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date)))
+    : types;
+  const chosenType = typesOfDay.some((type) => type.id === typeId) ? typeId : null;
+  const typeMissing = types.length > 0 && chosenType === null;
+  const noTypeThisDay = types.length > 0 && typesOfDay.length === 0;
   const dayQuery = useQuery({
-    queryKey: ['pub', 'day', slug, date, pax],
-    queryFn: () => publicApi.day(slug, date!, pax),
+    queryKey: ['pub', 'day', slug, date, pax, chosenType],
+    queryFn: () => publicApi.day(slug, date!, pax, chosenType),
     enabled: step === 'time' && date !== null,
     staleTime: 0,
   });
 
   // A new step moves the focus to its heading, for keyboard and screen-reader users.
+  // The editor's preview (FEAT-021) does not take the focus when it opens, only when the guest moves on.
+  const opened = useRef(!preview);
   useEffect(() => {
-    heading.current?.focus();
-  }, [step]);
+    if (!opened.current) {
+      opened.current = true;
+      return;
+    }
+    heading.current?.focus({ preventScroll: preview });
+  }, [step, preview]);
 
   const guests = t('pub.party.guests', { count: pax });
   const status = date ? statuses?.[date] : undefined;
@@ -130,10 +178,11 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
 
   /** P13 (DR-19): "shown" and "selected", once per widget session and offer; a lost signal is no error. */
   const signal = (kind: 'shown' | 'selected', chosen: AvailabilitySlot, offer: ExperienceOffer) => {
+    if (preview) return;
     const key = [kind, date, chosen.time, pax, offer.experienceId, offer.alternativeTime].join('|');
     if (counted.current.has(key)) return;
     counted.current.add(key);
-    session.current ??= crypto.randomUUID();
+    session.current ??= randomId();
     publicApi
       .experienceEvent(
         slug,
@@ -191,7 +240,14 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
   ) => {
     const taken = await publicApi.hold(
       slug,
-      { date: date!, time, occurrence, partySize: pax, ...extra },
+      {
+        date: date!,
+        time,
+        occurrence,
+        partySize: pax,
+        ...(chosenType ? { reservationTypeId: chosenType } : {}),
+        ...extra,
+      },
       { idempotencyKey: holdKey.current(), ...(captchaToken ? { captchaToken } : {}) },
     );
     holdKey.renew();
@@ -203,6 +259,19 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       // A request books without a table, so it holds nothing (RES-014; DR-67 interpretation 2).
       setSlot(option);
       setHold(null);
+      go('details');
+      return;
+    }
+    if (preview) {
+      // FEAT-021: the preview holds nothing; with an offer it shows the alternative as the guest would get it.
+      setSlot(
+        offer
+          ? { ...option, time: offer.alternativeTime, occurrence: offer.occurrence, shortened: false, route: 'book' }
+          : option,
+      );
+      setHold(null);
+      if (offer) setExperience({ offer, own: option });
+      setOffers(null);
       go('details');
       return;
     }
@@ -275,7 +344,13 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
     try {
       const taken = await publicApi.hold(
         slug,
-        { date: date!, time: own.time, occurrence: own.occurrence, partySize: pax },
+        {
+          date: date!,
+          time: own.time,
+          occurrence: own.occurrence,
+          partySize: pax,
+          ...(chosenType ? { reservationTypeId: chosenType } : {}),
+        },
         { idempotencyKey: newIdempotencyKey() },
       );
       setSlot(own);
@@ -315,7 +390,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       <>
         <StepBar step={1} />
         <h1 ref={heading} tabIndex={-1}>
-          {t('pub.party.title')}
+          {own('title', t('pub.party.title'))}
         </h1>
         <p className="pub-intro">{t('pub.party.intro')}</p>
         <PartyField
@@ -376,24 +451,60 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                 <Siblings location={location} date={date} pax={pax} />
               </div>
             ) : null}
-            {types.length ? (
+            {noTypeThisDay ? (
+              <p className="pub-note" role="status">
+                {t('pub.type.noneThisDay')}
+              </p>
+            ) : null}
+            {typesOfDay.length ? (
               <fieldset className="pub-fieldset pub-types">
                 <legend>
-                  {t('pub.type.label')} <span className="pub-req">{t('pub.type.required')}</span>
+                  {own('packageQuestion', t('pub.type.label'))}{' '}
+                  <span className="pub-req">{t('pub.type.required')}</span>
                 </legend>
-                <div className="pub-opts">
-                  {types.map((type) => (
-                    <button
-                      key={type.id}
-                      type="button"
-                      className={`pub-opt${typeId === type.id ? ' on' : ''}`}
-                      aria-pressed={typeId === type.id}
-                      onClick={() => setTypeId(type.id)}
-                    >
-                      {type.name}
-                    </button>
-                  ))}
-                </div>
+                {location.design.layout === 'compact' &&
+                typesOfDay.every((type) => !hasDetails(packageOf(type.id), locale) && !photoOf(type.id)) ? (
+                  <div className="pub-opts">
+                    {typesOfDay.map((type) => (
+                      <button
+                        key={type.id}
+                        type="button"
+                        className={`pub-opt${chosenType === type.id ? ' on' : ''}`}
+                        aria-pressed={chosenType === type.id}
+                        onClick={() => setTypeId(type.id)}
+                      >
+                        {type.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  // FEAT-021: packages as cards, with the description and price the restaurant wrote.
+                  <div className="pub-pkgs" data-cols={packages.columns} data-photo={packages.photo}>
+                    {typesOfDay.map((type) => {
+                      const item = packageOf(type.id);
+                      const description = item?.description[locale]?.trim();
+                      const photo = photoOf(type.id);
+                      return (
+                        <button
+                          key={type.id}
+                          type="button"
+                          className="pub-pkg"
+                          aria-pressed={chosenType === type.id}
+                          onClick={() => setTypeId(type.id)}
+                        >
+                          {photo ? <img className="pub-pkg-photo" src={photo} alt="" /> : null}
+                          <span className="pub-pkg-body">
+                            <span className="pub-pkg-name">{type.name}</span>
+                            {description ? <span className="pub-pkg-desc">{description}</span> : null}
+                            {item?.priceCents != null ? (
+                              <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
+                            ) : null}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
                 {typeMissing && date && status === 'bookable' ? (
                   <p className="pub-hint">{t('pub.type.choose')}</p>
                 ) : null}
@@ -408,7 +519,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                 go('time');
               }}
             >
-              {t('pub.date.choose')}
+              {own('button', t('pub.date.choose'))}
             </button>
           </>
         )}
@@ -444,7 +555,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
           <LoadingState />
         ) : (
           <fieldset className="pub-fieldset" disabled={busy}>
-            <legend>{t('pub.time.label')}</legend>
+            <legend>{own('timesHeading', t('pub.time.label'))}</legend>
             {slots.length ? (
               <div className="pub-opts">
                 {slots.map((option) => (
@@ -520,6 +631,23 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
               go('time');
             }}
             submit={async (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => {
+              if (preview) {
+                // FEAT-021: nothing is sent; the confirmation shows what the guest would see.
+                setResult({
+                  id: '00000000-0000-4000-8000-000000000000',
+                  date: date!,
+                  time: slot!.time,
+                  startAt: slot!.startAt,
+                  durationMinutes: slot!.durationMinutes,
+                  partySize: pax,
+                  bookingStatus: slot!.route === 'request' ? 'request' : 'confirmed',
+                  language: locale,
+                  manageUrl: '',
+                  experience: null,
+                });
+                go('done');
+                return;
+              }
               const { reservation } = await publicApi.reserve(
                 slug,
                 {
@@ -533,7 +661,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
                   ...(details.occasion ? { occasion: details.occasion } : {}),
                   ...(details.note ? { note: details.note } : {}),
                   ...(details.offerId ? { offerId: details.offerId } : {}),
-                  ...(typeId ? { reservationTypeId: typeId } : {}),
+                  ...(chosenType ? { reservationTypeId: chosenType } : {}),
                   ...(experience
                     ? { experience: { id: experience.offer.experienceId, originalTime: experience.own.time } }
                     : {}),
@@ -556,7 +684,7 @@ export function BookingFlow({ slug, location, start }: { slug: string; location:
       <Done
         result={result!}
         location={location}
-        typeName={types.find((x) => x.id === typeId)?.name ?? null}
+        typeName={types.find((x) => x.id === chosenType)?.name ?? null}
         onAgain={reset}
         heading={heading}
       />
@@ -579,7 +707,7 @@ function StepBar({ step }: { step: 1 | 2 | 3 }) {
   );
 }
 
-function PartyField({ pax, max, onChange }: { pax: number; max: number; onChange: (pax: number) => void }) {
+export function PartyField({ pax, max, onChange }: { pax: number; max: number; onChange: (pax: number) => void }) {
   const { t } = useTranslation();
   const set = (value: number) => onChange(Math.min(max, Math.max(1, Math.round(value) || 1)));
   return (
@@ -696,4 +824,9 @@ function Done({
       </button>
     </div>
   );
+}
+
+/** A package the restaurant described or priced (FEAT-021). */
+function hasDetails(item: PublicLocation['design']['packages']['items'][string] | undefined, locale: Locale): boolean {
+  return Boolean(item && (item.priceCents != null || item.description[locale]?.trim()));
 }

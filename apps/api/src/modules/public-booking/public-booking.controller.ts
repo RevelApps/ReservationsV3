@@ -1,10 +1,26 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
 import {
   type DayAvailability,
   ExperienceEventRequest,
   ExperienceOfferQuery,
   type ExperienceOffers,
+  ManageAvailabilityMonthQuery,
+  ManageAvailabilityQuery,
   ManageCancelRequest,
+  ManageChangeRequest,
   type ManageView,
   type MonthAvailability,
   PublicAvailabilityMonthQuery,
@@ -14,10 +30,15 @@ import {
   type PublicLocation,
   PublicReservationRequest,
   type PublicReservationResult,
+  PublicSlug,
 } from '@guestit/contracts';
+import type { Response } from 'express';
 import { ZodBody } from '../../common/zod-body';
 import { IdempotentReplay } from '../idempotency/idempotency';
 import { Public } from '../tenancy/access';
+import { assetIdOf, imageHeaders } from '../widget-design/widget-assets.controller';
+import { WidgetAssetsService } from '../widget-design/widget-assets.service';
+import { WidgetEmbedService } from '../widget-design/widget-embed.service';
 import { PUBLIC_RESERVATION_REPLAY, PublicBookingService } from './public-booking.service';
 import {
   type ManageScope,
@@ -26,6 +47,7 @@ import {
   PublicKindOf,
   type PublicScope,
   PublicScoped,
+  PublicScopeResolver,
 } from './public-scope';
 
 /**
@@ -37,11 +59,23 @@ import {
 @Public()
 @UseGuards(PublicBookingGuard)
 export class PublicBookingController {
-  constructor(@Inject(PublicBookingService) private readonly booking: PublicBookingService) {}
+  constructor(
+    @Inject(PublicBookingService) private readonly booking: PublicBookingService,
+    @Inject(WidgetAssetsService) private readonly assets: WidgetAssetsService,
+  ) {}
 
+  /**
+   * FEAT-021 part (b): readable from any site (no credentials), so the embed
+   * script on the restaurant's own site shows the published button label and
+   * colours (DR-158). Nothing in it is private.
+   */
   @Get()
   @PublicKindOf('availability')
-  location(@PublicScoped() scope: PublicScope): Promise<PublicLocation> {
+  location(
+    @PublicScoped() scope: PublicScope,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<PublicLocation> {
+    response.setHeader('Access-Control-Allow-Origin', '*');
     return this.booking.location(scope);
   }
 
@@ -104,6 +138,46 @@ export class PublicBookingController {
   ): Promise<PublicReservationResult> {
     return this.booking.reserve(scope, body);
   }
+
+  /**
+   * FEAT-021 part (b) (DR-146): a widget image for guests — clean and used by
+   * the published design, else 404. Rate limited with the page's reads.
+   */
+  @Get('images/:assetId')
+  @PublicKindOf('availability')
+  async image(
+    @PublicScoped() scope: PublicScope,
+    @Param('assetId') assetId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.assets.publicContent(scope, assetIdOf(assetId));
+    imageHeaders(response, 'public, max-age=86400');
+    return new StreamableFile(file.bytes, { type: file.contentType, length: file.bytes.length });
+  }
+}
+
+/**
+ * The framing policy of /embed/<slug> (FEAT-021 part (b); DR-146, DR-158),
+ * asked by the web server for every embed page: 204 with X-Frame-Ancestors —
+ * the location's allowed hosts, or 'none' (also for an unknown or malformed
+ * slug, so the answer says nothing more than the embed page's own header).
+ * No rate limit: the web server asks from one address for every visitor.
+ */
+@Controller('public/frame-policy')
+@Public()
+export class FramePolicyController {
+  constructor(
+    @Inject(PublicScopeResolver) private readonly resolver: PublicScopeResolver,
+    @Inject(WidgetEmbedService) private readonly embed: WidgetEmbedService,
+  ) {}
+
+  @Get(':slug')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async policy(@Param('slug') slug: string, @Res({ passthrough: true }) response: Response): Promise<void> {
+    const scope = PublicSlug.safeParse(slug).success ? await this.resolver.location(slug) : null;
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Frame-Ancestors', scope ? await this.embed.frameAncestors(scope) : "'none'");
+  }
 }
 
 /** Guest self-service (RES-013): the manage token is the only key. */
@@ -127,5 +201,35 @@ export class ManageController {
     @Body(new ZodBody(ManageCancelRequest)) _body: ManageCancelRequest,
   ): Promise<ManageView> {
     return this.booking.manageCancel(scope);
+  }
+
+  // FEAT-022 (DR-147, DR-159): the guest's own change of date, time and party size.
+  @Get('availability')
+  @PublicKindOf('availability')
+  changeDay(
+    @PublicScoped() scope: ManageScope,
+    @Query(new ZodBody(ManageAvailabilityQuery)) query: ManageAvailabilityQuery,
+  ): Promise<DayAvailability> {
+    return this.booking.manageDay(scope, query);
+  }
+
+  @Get('availability/month')
+  @PublicKindOf('availability')
+  changeMonth(
+    @PublicScoped() scope: ManageScope,
+    @Query(new ZodBody(ManageAvailabilityMonthQuery)) query: ManageAvailabilityMonthQuery,
+  ): Promise<MonthAvailability> {
+    return this.booking.manageMonth(scope, query);
+  }
+
+  @Post('change')
+  @HttpCode(HttpStatus.OK)
+  // The guest's writes from a manage link share one limit (10 per IP in 10 minutes).
+  @PublicKindOf('manage_cancel')
+  change(
+    @PublicScoped() scope: ManageScope,
+    @Body(new ZodBody(ManageChangeRequest)) body: ManageChangeRequest,
+  ): Promise<ManageView> {
+    return this.booking.manageChange(scope, body);
   }
 }

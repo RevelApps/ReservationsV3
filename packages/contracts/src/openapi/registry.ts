@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { SUPPORTED_LOCALES } from '../common/locale.ts';
 import {
   MESSAGING_SIGNATURE_HEADER,
   MESSAGING_TIMESTAMP_HEADER,
@@ -90,7 +91,10 @@ import {
 import { CapacitySettings, CreateHoldRequest, Hold, UpdateCapacitySettingsRequest } from '../capacity/capacity.ts';
 import {
   CAPTCHA_HEADER,
+  ManageAvailabilityMonthQuery,
+  ManageAvailabilityQuery,
   ManageCancelRequest,
+  ManageChangeRequest,
   ManageView,
   PublicAvailabilityMonthQuery,
   PublicAvailabilityQuery,
@@ -221,7 +225,9 @@ import { ClientConfig, HealthResponse, MonitoringRelayResponse, ReadinessRespons
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
+import { StaffList, StaffMember, StaffPermissionsRequest, StaffRoleRequest } from '../authorization/staff.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
+import { ActivityPage, ActivityPeople, ActivityPeopleQuery, ActivityQuery } from '../audit/activity.ts';
 import {
   Combination,
   CombinationList,
@@ -241,6 +247,11 @@ import {
   UpdateTableBlockRequest,
   UpdateTableRequest,
   UpdateZoneOverbookingRequest,
+  ReorderZonesRequest,
+  ZoneRemovalImpact,
+  RemoveZoneRequest,
+  ZoneRemovalResult,
+  ZoneRemovalUndoResult,
   UpdateZoneRequest,
   Zone,
   ZoneList,
@@ -275,7 +286,29 @@ import {
   UpdateGuestRequest,
 } from '../guests/guest.ts';
 import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
-import { LocationReport, OrganisationReport, ReportQuery } from '../reporting/reports.ts';
+import {
+  DayStrip,
+  DayStripQuery,
+  LocationReport,
+  OrganisationReport,
+  ReportQuery,
+  TodayOverview,
+  TodayQuery,
+} from '../reporting/reports.ts';
+import { ConversationList, ConversationThread, ReplyRequest } from '../messages/messages.ts';
+import {
+  SaveWidgetDraftRequest,
+  SaveWidgetEmbedRequest,
+  WidgetAsset,
+  WidgetAssetList,
+  WidgetAssetUploadResult,
+  WidgetDesign,
+  WidgetDesignActionRequest,
+  WidgetDesignState,
+  WidgetEmailPreview,
+  WidgetEmailPreviewQuery,
+  WidgetEmbed,
+} from '../widget/widget-design.ts';
 import { OptimizerKpis } from '../reporting/optimizer-kpis.ts';
 import { PredictionQuery, Predictions } from '../predictions/predictions.ts';
 import {
@@ -517,6 +550,8 @@ export function buildRegistry(): OpenAPIRegistry {
   registerExperiences(registry);
   registerGoogle(registry);
   registerReporting(registry);
+  registerMessages(registry);
+  registerWidgetDesign(registry);
   registerAttachments(registry);
   registerImports(registry);
   registerAdmin(registry);
@@ -548,6 +583,54 @@ function registerAudit(registry: OpenAPIRegistry): void {
       404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
       422: err('VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor)'),
     },
+  });
+  // FEAT-016 (DR-141, DR-150): the activity log of a location, read only.
+  registry.registerComponent('schemas', 'ActivityPage', component(ActivityPage));
+  registry.registerComponent('schemas', 'ActivityPeople', component(ActivityPeople));
+  const locationParams = [
+    { $ref: '#/components/parameters/OrgId' },
+    { $ref: '#/components/parameters/LocationId' },
+  ] as never;
+  const activityErrors = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without audit.activity_read (FORBIDDEN)'),
+    404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
+    422: err('VALIDATION_FAILED: no period, from after to, more than 366 days, a bad cursor, or export_too_large'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/activity',
+    operationId: 'listActivity',
+    tags: ['audit'],
+    summary:
+      'The activity log (audit.activity_read; FEAT-016): every change to a reservation at the location, newest ' +
+      'first, with who did it, the reservation and the old → new values, names resolved when read. Filters: ' +
+      'local dates from–to, kind, actor (a user id, guest or system), text q (guest, table, staff member), one ' +
+      'reservation. format=csv downloads every filtered row (headers in the staff language, formula-safe). ' +
+      'There is no route that changes or deletes an entry.',
+    security: [{ session: [] }],
+    parameters: locationParams,
+    request: { query: ActivityQuery as never },
+    responses: {
+      200: {
+        description: 'One page of entries, or the CSV',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { ...json('ActivityPage'), 'text/csv': { schema: { type: 'string' } } },
+      },
+      ...activityErrors,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/activity/people',
+    operationId: 'listActivityPeople',
+    tags: ['audit'],
+    summary:
+      'The staff members who changed a reservation at the location between the local dates from and to (FEAT-016).',
+    security: [{ session: [] }],
+    parameters: locationParams,
+    request: { query: ActivityPeopleQuery as never },
+    responses: { 200: withRequestId('The people', 'ActivityPeople'), ...activityErrors } as never,
   });
   registry.registerPath({
     method: 'get',
@@ -835,6 +918,69 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
       204: noContent('Revoked'),
       ...scoped,
       409: err('It is the organisation’s last administrator (LAST_ADMINISTRATOR)'),
+    },
+  });
+  // FEAT-015 (DR-133, DR-152): Settings → Staff, permissions per staff member.
+  registry.registerComponent('schemas', 'StaffList', component(StaffList));
+  registry.registerComponent('schemas', 'StaffMember', component(StaffMember));
+  registry.registerComponent('schemas', 'StaffPermissionsRequest', component(StaffPermissionsRequest));
+  registry.registerComponent('schemas', 'StaffRoleRequest', component(StaffRoleRequest));
+  const staffChange = {
+    ...scoped,
+    403: err(
+      'FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), ' +
+        'PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED',
+    ),
+    404: err('Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND)'),
+    409: err('The staff member was changed meanwhile (STALE_VERSION)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/staff',
+    operationId: 'listStaff',
+    tags: ['memberships'],
+    summary:
+      'The staff of a location and head office (read only), each with role, role defaults, overrides and the ' +
+      'effective permissions; the roles and permissions the caller may give (user.manage; FEAT-015).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The staff', 'StaffList'), ...scoped },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/permissions',
+    operationId: 'setStaffPermissions',
+    tags: ['memberships'],
+    summary:
+      'Replace a staff member’s permission overrides (user.manage, step-up; FEAT-015). An empty list is “back to ' +
+      'the default of the role”; a value equal to the role is no override. Never overridable: location.read, the ' +
+      'owner’s and Guestit permissions, and change or cancel for Floor Staff (DR-133). One audit entry ' +
+      'auth.permission_changed per changed permission; takes effect on the person’s next request.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffPermissionsRequest') } as never },
+    responses: {
+      200: withRequestId('The staff member as now', 'StaffMember'),
+      ...staffChange,
+      422: err('VALIDATION_FAILED (not_overridable)'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/role',
+    operationId: 'setStaffRole',
+    tags: ['memberships'],
+    summary:
+      'Change a staff member’s role at the location (user.manage, step-up; FEAT-015). The overrides stay; those ' +
+      'equal to the new role are marked redundant, and Floor Staff lose a granted change or cancel. Audited as ' +
+      'auth.role_changed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffRoleRequest') } as never },
+    responses: {
+      200: withRequestId('The staff member as now', 'StaffMember'),
+      ...staffChange,
+      422: err('UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location)'),
     },
   });
   registry.registerPath({
@@ -1354,6 +1500,11 @@ function registerFloor(registry: OpenAPIRegistry): void {
     CreateZoneRequest,
     UpdateZoneRequest,
     UpdateZoneOverbookingRequest,
+    ReorderZonesRequest,
+    ZoneRemovalImpact,
+    RemoveZoneRequest,
+    ZoneRemovalResult,
+    ZoneRemovalUndoResult,
     Table,
     TableList,
     CreateTableRequest,
@@ -1374,6 +1525,7 @@ function registerFloor(registry: OpenAPIRegistry): void {
     ['TableId', 'tableId'],
     ['CombinationId', 'combinationId'],
     ['BlockId', 'blockId'],
+    ['RemovalId', 'removalId'],
   ] as const) {
     registry.registerComponent('parameters', componentName, {
       name,
@@ -1530,6 +1682,64 @@ function registerFloor(registry: OpenAPIRegistry): void {
     },
     TableBlockQuery,
   );
+  // FEAT-013 (register DR-137, DR-140, DR-153): zone order, removal with relocation, undo.
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/zones/order`,
+    operationId: 'reorderZones',
+    tags: ['floor'],
+    summary: 'Put every live zone of the location in a new order (settings.modify); every screen follows it.',
+    security,
+    parameters: change(),
+    request: { body: body('ReorderZonesRequest') },
+    responses: { 200: withRequestId('The live zones in their new order', 'ZoneList'), ...write },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/zones/{zoneId}/removal`,
+    operationId: 'getZoneRemovalImpact',
+    tags: ['floor'],
+    summary:
+      'What removing the zone would touch (settings.modify): its tables, combinations and upcoming reservations, ' +
+      'whether it is the last zone, and the undo period.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ZoneId'),
+    responses: { 200: withRequestId('The impact', 'ZoneRemovalImpact'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/zones/{zoneId}/removal`,
+    operationId: 'removeZone',
+    tags: ['floor'],
+    summary:
+      'Remove a zone (settings.modify; version required), in one transaction: the zone, its tables and ' +
+      'combinations are archived; every upcoming reservation in it moves to the best table elsewhere, or keeps ' +
+      'its time and party size in "To assign" without a table. Nothing is cancelled. Undo within the period.',
+    security,
+    parameters: change('ZoneId'),
+    request: { body: body('RemoveZoneRequest') },
+    responses: {
+      200: withRequestId('Removed; how many moved and how many wait in "To assign"', 'ZoneRemovalResult'),
+      ...write,
+      409: err('STALE_VERSION, LAST_ZONE (a location keeps one zone) or CAPACITY_CHANGED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/zone-removals/{removalId}/undo`,
+    operationId: 'undoZoneRemoval',
+    tags: ['floor'],
+    summary:
+      'Undo a zone removal within its period (settings.modify): the zone, tables and combinations come back; ' +
+      'each reservation returns to its own table when that is still free and it was not changed since.',
+    security,
+    parameters: change('RemovalId'),
+    responses: {
+      200: withRequestId('Undone; how many came back and how many stayed', 'ZoneRemovalUndoResult'),
+      ...write,
+      409: err('ALREADY_UNDONE or UNDO_EXPIRED'),
+    },
+  });
   registry.registerPath({
     method: 'put',
     path: `${base}/zones/{zoneId}/overbooking`,
@@ -1909,6 +2119,7 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
     PublicReservationResult,
     ManageView,
     ManageCancelRequest,
+    ManageChangeRequest,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -2054,6 +2265,55 @@ function registerPublicBooking(registry: OpenAPIRegistry): void {
       400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
       409: err('CANCEL_WINDOW_CLOSED, INVALID_TRANSITION (the visit started), IDEMPOTENCY_MISMATCH'),
       422: err('VALIDATION_FAILED'),
+    },
+  });
+  // FEAT-022 (DR-147, DR-159): the guest changes date, time and party size through the one engine.
+  registry.registerPath({
+    method: 'get',
+    path: '/manage/{token}/availability',
+    operationId: 'getManagedAvailability',
+    tags: ['public'],
+    summary:
+      'INDICATIVE online times of one date for the guest’s change, with the reservation’s own type (as the ' +
+      'booking page). The guest’s own table still counts as taken here; the change itself does not count it.',
+    parameters: params('ManageToken'),
+    request: { query: ManageAvailabilityQuery },
+    responses: { 200: withRequestId('The availability', 'DayAvailability'), ...token, 422: err('VALIDATION_FAILED') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/manage/{token}/availability/month',
+    operationId: 'getManagedAvailabilityMonth',
+    tags: ['public'],
+    summary: 'INDICATIVE online day status of every date of a month for the guest’s change.',
+    parameters: params('ManageToken'),
+    request: { query: ManageAvailabilityMonthQuery },
+    responses: {
+      200: withRequestId('The day status of the month', 'MonthAvailability'),
+      ...token,
+      422: err('VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/manage/{token}/change',
+    operationId: 'changeManagedReservation',
+    tags: ['public'],
+    summary:
+      'The guest moves their confirmed booking to another date, time or party size, checked like a new online ' +
+      'booking (booking window, online party limit, capacity; the server chooses the table). Allowed while a free ' +
+      'cancellation is; the guest gets the change e-mail.',
+    parameters: params('ManageToken', 'IdempotencyKey'),
+    request: { body: body('ManageChangeRequest') },
+    responses: {
+      200: withRequestId('Changed', 'ManageView'),
+      ...token,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err(
+        'CHANGE_NOT_ALLOWED (not confirmed, a locked table or an agreed Booking Experience), CANCEL_WINDOW_CLOSED, ' +
+          'CAPACITY_CHANGED / VALIDATION_FAILED details (no table, outside service), IDEMPOTENCY_MISMATCH',
+      ),
+      422: err('VALIDATION_FAILED with details (lead, horizon, maxpax, outside-service); time errors'),
     },
   });
 }
@@ -2837,7 +3097,7 @@ function registerNotifications(registry: OpenAPIRegistry): void {
     name: 'locale',
     in: 'path',
     required: true,
-    schema: { type: 'string', enum: ['nl', 'en'] },
+    schema: { type: 'string', enum: [...SUPPORTED_LOCALES] },
   });
   const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
   const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
@@ -3400,9 +3660,92 @@ function registerExperiences(registry: OpenAPIRegistry): void {
   });
 }
 
+/** Messages: guest conversations and staff replies (FEAT-017, FEAT-014 item 7; register DR-145, DR-155). */
+function registerMessages(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ ConversationList, ConversationThread, ReplyRequest })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'GuestIdPath', {
+    name: 'guestId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/messages';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Location or conversation outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without the permission) or CSRF_INVALID'),
+  };
+  const change = params('OrgId', 'LocationId', 'GuestIdPath', 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listConversations',
+    tags: ['messages'],
+    summary: 'The guest conversations of the location, newest first, with unread counts (guest.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The conversations', 'ConversationList'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{guestId}`,
+    operationId: 'getConversation',
+    tags: ['messages'],
+    summary: 'One conversation with a guest, oldest first, and whether a reply can go out now (guest.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GuestIdPath'),
+    responses: { 200: withRequestId('The conversation', 'ConversationThread'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{guestId}/read`,
+    operationId: 'markConversationRead',
+    tags: ['messages'],
+    summary: 'Marks the guest’s messages read (guest.read); audited guest.messages_read.',
+    security,
+    parameters: change,
+    responses: { 200: withRequestId('The conversation', 'ConversationThread'), ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{guestId}/reply`,
+    operationId: 'replyToGuest',
+    tags: ['messages'],
+    summary:
+      'A reply over the channel the guest used, sent by the one notification sender, queued in this transaction ' +
+      '(guest.modify); audited guest.message_sent without the text.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('ReplyRequest') } as never },
+    responses: {
+      200: withRequestId('The conversation with the reply', 'ConversationThread'),
+      ...write,
+      409: err('SMS_OFF, GUEST_OPTED_OUT or NO_RESERVATION'),
+      422: err('VALIDATION_FAILED: body 1–1000 characters'),
+    },
+  });
+}
+
 /** Reporting (block B21a; REP-001..004; register DR-88). */
 function registerReporting(registry: OpenAPIRegistry): void {
-  for (const [name, schema] of Object.entries({ LocationReport, OrganisationReport, OptimizerKpis, Predictions })) {
+  for (const [name, schema] of Object.entries({
+    LocationReport,
+    OrganisationReport,
+    OptimizerKpis,
+    Predictions,
+    TodayOverview,
+    DayStrip,
+  })) {
     registry.registerComponent('schemas', name, component(schema));
   }
   const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
@@ -3414,6 +3757,43 @@ function registerReporting(registry: OpenAPIRegistry): void {
     404: err('Organisation or location outside the caller’s scope (NOT_FOUND)'),
     422: err('VALIDATION_FAILED: from after to, or more than 366 days'),
   };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/today',
+    operationId: 'getToday',
+    tags: ['reporting'],
+    summary:
+      'The Today screen (reservation.read; FEAT-014 item 4, FEAT-017; DR-144, DR-154): live reservations, guests, ' +
+      'planned occupancy and no-shows of one business date (default: the location’s today), the same figures of ' +
+      'the same weekday a week earlier (null without reservations), seats, and guests at the table per half hour.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: TodayQuery as never },
+    responses: {
+      200: withRequestId('The day', 'TodayOverview'),
+      ...read,
+      403: err('In scope, but without reservation.read (FORBIDDEN)'),
+      422: err('VALIDATION_FAILED: date'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/day-strip',
+    operationId: 'getDayStrip',
+    tags: ['reporting'],
+    summary:
+      'The phone Bookings day strip (reservation.read; FEAT-017 item 3): fourteen business dates from `from` ' +
+      '(default: the location’s today), each with live reservations and guests, and closed when no service is open.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: DayStripQuery as never },
+    responses: {
+      200: withRequestId('The fourteen days', 'DayStrip'),
+      ...read,
+      403: err('In scope, but without reservation.read (FORBIDDEN)'),
+      422: err('VALIDATION_FAILED: from'),
+    } as never,
+  });
   registry.registerPath({
     method: 'get',
     path: '/orgs/{orgId}/locations/{locationId}/reports/summary',
@@ -4482,3 +4862,263 @@ function registerOnboarding(registry: OpenAPIRegistry): void {
   for (const path of paths) registry.registerPath({ tags: ['onboarding'], ...path });
 }
 import { EmailCodeRequest, EmailCodeChallenge, EmailCodeVerify } from '../auth/email-code.ts';
+
+/** The booking widget design: draft, publish, restore (FEAT-021; register DR-146, DR-157). */
+function registerWidgetDesign(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    WidgetDesign,
+    WidgetDesignState,
+    SaveWidgetDraftRequest,
+    WidgetDesignActionRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/widget-design';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+    409: err('STALE_VERSION: the draft was changed meanwhile'),
+    422: err('VALIDATION_FAILED'),
+  };
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const state = { 200: withRequestId('The draft and the published design', 'WidgetDesignState') };
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'getWidgetDesign',
+    tags: ['settings'],
+    summary: 'The widget design: the draft, what guests see now, and whether they differ (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { ...state, ...read },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/draft`,
+    operationId: 'saveWidgetDraft',
+    tags: ['settings'],
+    summary: 'Saves the draft; guests see nothing of it until Publish (settings.modify); audited widget.draft_saved.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('SaveWidgetDraftRequest') } as never },
+    responses: { ...state, ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/publish`,
+    operationId: 'publishWidgetDesign',
+    tags: ['settings'],
+    summary: 'Makes the draft what guests see (settings.modify); audited widget.published with before and after.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('WidgetDesignActionRequest') } as never },
+    responses: { ...state, ...write },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/restore`,
+    operationId: 'restoreWidgetDesign',
+    tags: ['settings'],
+    summary: 'Puts the published design back into the draft (settings.modify); audited widget.restored.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('WidgetDesignActionRequest') } as never },
+    responses: { ...state, ...write },
+  });
+  registerWidgetAssetsAndEmbed(registry);
+}
+
+/** FEAT-021 part (b) (DR-146, DR-158): widget images and the allowed-domain list. */
+function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    WidgetAsset,
+    WidgetAssetList,
+    WidgetAssetUploadResult,
+    WidgetEmbed,
+    SaveWidgetEmbedRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'WidgetAssetId', {
+    name: 'assetId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location or image outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const binary = { schema: { type: 'string', format: 'binary' } };
+  const image = { 'image/jpeg': binary, 'image/png': binary, 'image/webp': binary };
+  const file = (description: string) => ({
+    description,
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+    content: image,
+  });
+  registry.registerComponent('schemas', 'WidgetEmailPreview', component(WidgetEmailPreview));
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-design/email-preview`,
+    operationId: 'previewWidgetEmail',
+    tags: ['settings'],
+    summary:
+      'FEAT-022: the confirmation e-mail of the saved draft in one language, made by the real renderer with ' +
+      'sample booking details; images through the staff content route (clean ones only). Nothing is sent.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: WidgetEmailPreviewQuery },
+    responses: { 200: withRequestId('The e-mail', 'WidgetEmailPreview'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-design/email-preview/page`,
+    operationId: 'previewWidgetEmailPage',
+    tags: ['settings'],
+    summary:
+      'FEAT-022: the same e-mail as an HTML page for the editor’s preview frame: CSP sandbox (no script), only ' +
+      'inline styles and images, framed by this origin only; no-store.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: WidgetEmailPreviewQuery },
+    responses: {
+      200: {
+        description: 'The e-mail as a page',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: { 'text/html': { schema: { type: 'string' } } },
+      },
+      ...read,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-assets`,
+    operationId: 'listWidgetAssets',
+    tags: ['settings'],
+    summary: 'The widget images of the location with their scan status, newest first (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The images', 'WidgetAssetList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/widget-assets`,
+    operationId: 'uploadWidgetAsset',
+    tags: ['settings'],
+    summary:
+      'Upload a widget image (settings.modify; FEAT-021 AC-4): the raw bytes of a JPEG, PNG or WebP of at most ' +
+      '10 MB, detected by content, metadata removed, quarantined until the malware scan. The same bytes again ' +
+      'answer 200 with `duplicate`. Audited widget.image_uploaded.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: {
+      body: { required: true, content: { 'application/octet-stream': binary, ...image } } as never,
+    },
+    responses: {
+      201: withRequestId('Uploaded; quarantined until the scan', 'WidgetAssetUploadResult'),
+      200: withRequestId('The location already has this image (duplicate)', 'WidgetAssetUploadResult'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images)'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-assets/{assetId}/content`,
+    operationId: 'getWidgetAssetContent',
+    tags: ['settings'],
+    summary:
+      'A clean widget image for the editor’s preview, also before it is published (settings.modify); private, ' +
+      'no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      ...read,
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/widget-embed`,
+    operationId: 'getWidgetEmbed',
+    tags: ['settings'],
+    summary: 'The hosts that may embed the booking widget, and the slug for the embed code (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The allowed hosts', 'WidgetEmbed'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/widget-embed`,
+    operationId: 'saveWidgetEmbed',
+    tags: ['settings'],
+    summary:
+      'Replaces the allowed-domain list (settings.modify; DR-146): at most 20 host names such as restaurant.nl ' +
+      'or *.restaurant.nl. Applies at once (not part of the draft). Audited widget.embed_domains_changed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('SaveWidgetEmbedRequest') } as never },
+    responses: {
+      200: withRequestId('The allowed hosts', 'WidgetEmbed'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+      409: err('STALE_VERSION'),
+      422: err('VALIDATION_FAILED: not a host name, a host twice, or more than 20'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/book/{slug}/images/{assetId}',
+    operationId: 'getPublicWidgetImage',
+    tags: ['public'],
+    summary:
+      'A widget image for guests (DR-146): only a clean image that the location’s published design uses; ' +
+      'anything else is 404. Cacheable, nosniff, sandboxed. No session.',
+    parameters: params('PublicSlug', 'WidgetAssetId'),
+    responses: {
+      200: file('The image'),
+      404: err('Unknown slug or image, or not used by the published design (NOT_FOUND)'),
+      429: err('RATE_LIMITED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/frame-policy/{slug}',
+    operationId: 'getPublicFramePolicy',
+    tags: ['public'],
+    summary:
+      'For the web server of /embed/<slug> (DR-158): 204 with X-Frame-Ancestors — the location’s allowed hosts, ' +
+      "or 'none' (also for an unknown slug). No session.",
+    parameters: params('PublicSlug'),
+    responses: {
+      204: {
+        description: 'The policy, in the X-Frame-Ancestors header',
+        headers: {
+          [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' },
+          'X-Frame-Ancestors': { schema: { type: 'string' } },
+        },
+      },
+    } as never,
+  });
+}

@@ -264,6 +264,21 @@ memberships, archived places and disabled users) and
 `email_outbox.membership_id` link an invitation; `session.revoked_reason` adds
 `membership_revoked`.
 
+### StaffPermissionOverride (FEAT-015; register DR-133, DR-152)
+`staff_permission_override`: `organisation_id`, `membership_id` (deleted with
+the membership), `permission_key` (foreign key to `permission`), `granted`
+(true = granted although the role lacks it, false = removed although the role
+has it), `updated_by`, `updated_at`; key `(membership_id, permission_key)`.
+No row means the permission follows the role. A CHECK refuses
+`location.read`, the owner's organisation-wide permissions
+(`location.manage`, `reservation.group_manage`, `import.dietary`) and the
+Guestit permissions; a trigger allows only a location membership of the same
+organisation and refuses granting `reservation.modify` or `reservation.cancel`
+to the standard Floor Staff role (decision B3, until DR-133 is decided).
+Tenant table with row-level security. `app_user_grants` returns the role's
+permissions without the removed ones plus the granted ones, so the API checks
+the effective permission on the next request (DR-45).
+
 ### Session / OneTimeToken
 Session: `id` (stored as a hash of the opaque cookie value), `user_id`,
 `active_organisation_id`, `active_location_id`, `auth_method` (`password|pin`),
@@ -334,6 +349,65 @@ only.
 Fields: `id`, `organisation_id`, `location_id`, `name`, `online_bookable`,
 `priority`, `overbook_pct` (whole 0–30, CHECK), `sort_order`, `version`,
 `created_at`, `updated_at`, `archived_at`.
+
+### ZoneRemoval (FEAT-013; register DR-137, DR-140, DR-153)
+`zone_removal`: `id`, `organisation_id`, `location_id`, `zone_id`,
+`snapshot` (jsonb: the archived table and combination ids, and per relocated
+reservation its table and zone before and after, whether it was locked, and
+its version after the move), `removed_by`, `removed_at`, `undo_until`
+(after `removed_at`, CHECK), `undone_at`, `undone_by`. One row per removal;
+the undo reads it. Removing archives the zone, its tables and combinations —
+never deletes them — so `reservation.zone_id` keeps pointing at the zone in
+history. Tenant table with row-level security (organisation and location).
+
+### GuestMessage (FEAT-017, FEAT-014 item 7; register DR-145, DR-155)
+`guest_message`: `id`, `organisation_id`, `location_id`, `guest_id`
+(deleted with the guest), `reservation_id` (the guest's latest reservation at
+the location; set null when it goes), `direction` (`in|out`), `channel`
+(`sms|email`; only `sms` arrives so far, DR-155 b), `body` (1–2000, personal
+data), `address` (the guest's number, to answer on; shown masked), `provider`
+and `provider_event_id` (inbound; unique per organisation and provider, so a
+repeated event is stored once), `notification_id` (a reply: its notification
+with template `staff_reply`), `sent_by` (a reply's writer), `occurred_at`,
+`read_at` (inbound only, CHECK), `created_at`. An inbound row needs its
+provider event, CHECK. Tenant table with row-level security (organisation and
+location). `notification.template` also allows `staff_reply` (a reply staff
+wrote; its text lives here, not in the notification). A guest merge moves the
+merged guest's messages to the survivor and records them in
+`guest_merge.moved_message_ids`, so its undo moves exactly these back; guest
+retention deletes the messages of an anonymised guest.
+
+### WidgetDesign (FEAT-021; register DR-146, DR-157)
+`widget_design`: primary key (`location_id`, `status`), `organisation_id`,
+`status` (`draft|published`), `design` (jsonb, the `WidgetDesign` document of
+`packages/contracts/src/widget/widget-design.ts`: layout, logo, packages with
+description and price per reservation type, `palette`, button text, corners,
+font, texts per language, placement), `version` (the draft's guard against two
+editors), `updated_at`, `updated_by`, `published_at` and `published_by` (set on
+the published row, CHECK). At most one draft and one published row per
+location; a location without a published row shows the design derived from its
+widget look settings. Rows are replaced, never deleted (DELETE revoked from the
+application role). Tenant table with row-level security (organisation and
+location).
+
+Part (b) (DR-158): the design also carries `logo.image`, `top` (variant, photo,
+height, zoom, focus point) and a `photo` per package — ids of widget assets.
+
+FEAT-022 (DR-159): the design also carries `email` — the confirmation e-mail's
+own logo (`image`, `height`, `background`, `bar`, `centred`), `heading` per
+language and `promotion` (`enabled`, `photo`, `title`, `text`, `button` per
+language, `url`, https only). No new table: it is published with the widget.
+
+`widget_asset`: `id`, `organisation_id`, `location_id`, `content_type`
+(`image/jpeg|image/png|image/webp`, CHECK), `size_bytes`, `sha256` (UNIQUE per
+location), `storage_key`, `scan_status` (`quarantined|clean|infected|failed`),
+`scan_detail`, `scanned_at`, `created_at`, `created_by`. The bytes are in the
+object store (`org/<o>/loc/<l>/widget/<id>`). Never deleted (DELETE revoked).
+
+`widget_embed`: primary key `location_id`, `organisation_id`, `domains`
+(text[], at most 20, CHECK), `version`, `updated_at`, `updated_by`: the hosts
+that may frame the location's widget. Never deleted (DELETE revoked). Both are
+tenant tables with row-level security (organisation and location).
 
 ### Table (stored as `floor_table`, block B10)
 Fields: `id`, `organisation_id`, `location_id`, `zone_id`, `label`, `seats`,
@@ -582,7 +656,17 @@ has a composite foreign key (`location_id`, `reservation_type_id`), so a
 reservation carries only a type of its own location; a type a reservation
 carries cannot be deleted (`409 RESERVATION_TYPE_IN_USE`, the foreign key is
 the second lock) and is switched off instead. There is no archived state
-(DR-78 c). A type changes no capacity, duration or table (FEAT-003 P9).
+(DR-78 c). A type changes no capacity or duration (FEAT-003 P9).
+
+FEAT-020 (DR-139, DR-151) replaces P9 for days, times and zones:
+`reservation_type_zone` (`organisation_id`, `location_id`,
+`reservation_type_id`, `zone_id`; key type + zone; composite foreign keys to
+the type, deleted with it, and to the zone) and `reservation_type_day`
+(`organisation_id`, `location_id`, `reservation_type_id`, `weekday` 1–7 with
+Monday = 1, `arrival_from`, `arrival_until`; key type + weekday; `from` before
+`until` when both are set). No rows means no limit. Both have row-level
+security. Saving them raises the type's `version`; reservations are never
+changed by it.
 
 ### ReservationAttachment (block B30; RES-017; FEAT-005; ADR 0018; register DR-91)
 `reservation_attachment`: `id`, `organisation_id`, `location_id`,
@@ -929,6 +1013,13 @@ counts rows older than a cutoff for the retention report; nothing is deleted
 until the legal review (DR-09, DR-48).
 Retention: 60 months, like the guest data it describes (decision B9); guest data in
 `before/after` is pseudonymised after a deletion request or anonymisation.
+
+**Activity log indexes since FEAT-016** (`db/migrations/20261227090000_activity_log.sql`;
+register DR-141, DR-150): `audit_event_location_log_idx (organisation_id,
+location_id, occurred_at DESC, id DESC)` and `audit_event_location_action_idx
+(organisation_id, location_id, action, occurred_at DESC)`, both `WHERE
+location_id IS NOT NULL`, created on every partition. The log reads them;
+display names are looked up when read and never written into the audit row.
 
 **Actor scope since block B22c** (`db/migrations/20261123090000_hq.sql`;
 register DR-75 b): `actor_scope` (nullable; `location`, `organisation` or

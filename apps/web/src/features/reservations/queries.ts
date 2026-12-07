@@ -46,7 +46,8 @@ export function useHistory(reservation: Reservation | null, enabled: boolean) {
   const scope = useScope();
   return useQuery({
     queryKey: reservationKeys.history(scope, reservation?.id ?? 'none'),
-    queryFn: () => api.reservationHistory(scope, reservation!.id, reservation!.createdAt),
+    // FEAT-016 item 9: the entries of the activity log for this reservation, with names and values.
+    queryFn: () => api.activity(scope, { reservation: reservation!.id, limit: 200 }),
     enabled: enabled && reservation !== null,
   });
 }

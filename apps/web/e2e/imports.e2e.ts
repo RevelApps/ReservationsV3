@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, startWorker, stopWorker } from './support/environment';
 
 // Block B23 end to end, against the real api, database and worker with the
@@ -120,21 +120,21 @@ test('nonsense is Low, an old .xls is refused, an unsafe XML file is not read', 
   await shot(page, '06-unsafe-xml', page.getByTestId('import-detail'));
 });
 
-test('XLSX at 390 px and in English', async ({ browser }) => {
-  const phone = await open(browser, { width: 390, height: 844 });
+// FEAT-017 (DR-142): Settings is not offered on a phone (≤ 560 px); the narrowest window that shows it is 600 px.
+test('XLSX at 600 px and in English', async ({ browser }) => {
+  const phone = await open(browser, { width: 600, height: 844 });
   await phone.goto(`/l/${AMERSFOORT}/settings/import`);
   await upload(phone, 'reservations.xlsx');
   await expect(phone.getByTestId('import-detail').getByTestId('import-column')).toHaveCount(9, { timeout: 20_000 });
   const scroll = await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(scroll).toBe(true);
-  await shot(phone, '07-xlsx-390px', phone.getByTestId('import-detail'));
+  await shot(phone, '07-xlsx-600px', phone.getByTestId('import-detail'));
 
   await phone.context().close();
 
   const english = await open(browser, { width: 1280, height: 900 }, 'en-GB');
   await english.goto(`/l/${AMERSFOORT}/settings/import`);
-  const toEnglish = english.getByRole('button', { name: 'English' }).first();
-  if ((await toEnglish.getAttribute('aria-pressed')) !== 'true') await toEnglish.click();
+  await chooseLanguage(english, 'English');
   await expect(english.getByRole('heading', { name: 'Import data', level: 1 })).toBeVisible();
   await upload(english, 'guests.json');
   await expect(english.getByTestId('import-detail').getByText('3 rows and 8 columns found (JSON)')).toBeVisible({
@@ -142,7 +142,7 @@ test('XLSX at 390 px and in English', async ({ browser }) => {
   });
   await shot(english, '08-json-english', english.getByTestId('import-detail'));
   // Back to Dutch for the other suites that sign in as this person.
-  await english.getByRole('button', { name: 'Nederlands' }).first().click();
+  await chooseLanguage(english, 'Nederlands');
   await english.context().close();
 });
 

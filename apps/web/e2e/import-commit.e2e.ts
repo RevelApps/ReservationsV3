@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, startWorker, stopWorker } from './support/environment';
 
 // Block B25 end to end, against the real api (which runs the commit and
@@ -159,20 +159,19 @@ test('the admin imports, sees the reconciliation, meets the duplicate file, down
   expect(csv).not.toContain('example.test');
   expect(csv).not.toContain('Anna');
 
-  // 390 px: no sideways scrolling.
-  await page.setViewportSize({ width: 390, height: 844 });
+  // 600 px, the narrowest window with Settings (a phone does not offer it; FEAT-017, DR-142): no sideways scrolling.
+  await page.setViewportSize({ width: 600, height: 844 });
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
   expect(fits).toBe(true);
-  await shot(page, '03-result-390px', detail);
+  await shot(page, '03-result-600px', detail);
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // English.
-  const toEnglish = page.getByRole('button', { name: 'English' }).first();
-  if ((await toEnglish.getAttribute('aria-pressed')) !== 'true') await toEnglish.click();
+  await chooseLanguage(page, 'English');
   await expect(result).toContainText('Import finished');
   await expect(recon).toContainText('Check against the source file');
   await shot(page, '04-result-english', detail);
-  await page.getByRole('button', { name: 'Nederlands' }).first().click();
+  await chooseLanguage(page, 'Nederlands');
 
   // The same file offered again: the server asks to confirm; the admin does not.
   const again = await readyForImport(page, UTRECHT);

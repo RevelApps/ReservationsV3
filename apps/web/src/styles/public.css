@@ -8,8 +8,10 @@
   --pub-accent: var(--signal);
   --pub-radius: 12px;
   min-height: 100vh;
-  background: var(--surface-0);
-  color: var(--ink);
+  background: var(--pub-page, var(--surface-0));
+  color: var(--pub-ink, var(--ink));
+  /* FEAT-021: the page answers its own width, so the editor's preview frame behaves as a phone or tablet. */
+  container: pub / inline-size;
   font-family: var(--font-ui);
   padding: 0 16px 32px;
 }
@@ -488,7 +490,7 @@
   outline-offset: 2px;
 }
 
-@media (min-width: 600px) {
+@container pub (min-width: 600px) {
   .pub-card {
     padding: 28px 32px 32px;
   }
@@ -496,14 +498,14 @@
 
 /* The language switch shows its full names, and only its codes on a phone
    (as the staff top bar, styles/shell.css, which the public entry does not load). */
-.lang-short {
+.pub .lang-short {
   display: none;
 }
-@media (max-width: 520px) {
-  .lang-full {
+@container pub (max-width: 520px) {
+  .pub .lang-full {
     display: none;
   }
-  .lang-short {
+  .pub .lang-short {
     display: inline;
   }
 }
@@ -602,4 +604,292 @@
 
 .pub-bx-summary {
   margin: 0 0 8px;
+}
+
+/* FEAT-019: with four languages the guest pages and sign-in show the codes
+   NL · EN · DE · FR at every width; the full name stays the accessible name. */
+.lang-codes .lang-full {
+  display: none;
+}
+.lang-codes .lang-short {
+  display: inline;
+}
+
+/* FEAT-021: the published widget design (register DR-157). PublicShell sets the
+   variables; a colour the restaurant left empty keeps the page theme. */
+.pub-card {
+  background: var(--pub-surface, var(--surface-1));
+}
+.pub[data-layout] h1,
+.pub[data-layout] h2,
+.pub[data-layout] .pub-name {
+  color: var(--pub-heading, inherit);
+}
+.pub[data-layout] .pub-town,
+.pub[data-layout] .pub-intro,
+.pub[data-layout] .pub-hint {
+  color: var(--pub-ink-2, var(--ink-2));
+}
+.pub[data-layout] .pub-opt {
+  background: var(--pub-surface, var(--surface-1));
+  color: inherit;
+}
+.pub[data-layout] .pub-cta {
+  background: var(--pub-btn, var(--pub-accent));
+  color: var(--pub-btn-ink, #fff);
+}
+.pub[data-layout] .pub-logo {
+  width: var(--pub-logo-h, 36px);
+  height: var(--pub-logo-h, 36px);
+  font-size: calc(var(--pub-logo-h, 36px) * 0.45);
+  background: var(--pub-logo-bg, var(--pub-accent));
+  color: var(--pub-logo-ink, #fff);
+}
+.pub[data-font='classic_serif'] :is(h1, h2, .pub-name, .pub-banner) {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.pub[data-font='modern_serif'] :is(h1, h2, .pub-name, .pub-banner) {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', serif;
+  letter-spacing: -0.01em;
+}
+.pub[data-font='geometric'] :is(h1, h2, .pub-name, .pub-banner) {
+  font-family: 'Avenir Next', Avenir, 'Century Gothic', Futura, var(--font-ui);
+  letter-spacing: 0.01em;
+}
+
+/* The name and logo on a bar of their own, and centred. */
+.pub[data-logo-bar] .pub-head {
+  max-width: none;
+  margin: 0 -16px 16px;
+  padding: 12px 16px;
+  background: var(--pub-surface, var(--surface-1));
+  border-bottom: 1px solid var(--hairline);
+}
+.pub[data-logo-centred] .pub-head {
+  flex-direction: column;
+  text-align: center;
+}
+.pub[data-logo-centred] .pub-brand {
+  flex-direction: column;
+}
+
+/* Atmosphere banner: a band in the accent colour above the card (photos follow in part (b)). */
+.pub-banner {
+  max-width: 560px;
+  margin: 0 auto -24px;
+  min-height: 132px;
+  padding: 20px 20px 40px;
+  border-radius: var(--pub-radius) var(--pub-radius) 0 0;
+  background: linear-gradient(135deg, var(--pub-accent), color-mix(in srgb, var(--pub-accent) 55%, #000));
+  color: #fff;
+  display: flex;
+  align-items: flex-end;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.pub[data-layout='banner'] .pub-card {
+  position: relative;
+}
+
+/* Photo cards: the card stands out more; packages as cards (also in the other layouts once described). */
+.pub[data-layout='cards'] .pub-card {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.08);
+}
+.pub-pkgs {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+@container pub (min-width: 480px) {
+  .pub-pkgs[data-cols='2'] {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.pub-pkg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 56px;
+  padding: 12px 14px;
+  text-align: start;
+  border: 1px solid var(--hairline);
+  border-radius: calc(var(--pub-radius) / 1.5);
+  background: var(--pub-surface, var(--surface-1));
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pub-pkg:hover {
+  border-color: var(--pub-accent);
+}
+.pub-pkg[aria-pressed='true'] {
+  border-color: var(--pub-accent);
+  box-shadow: inset 0 0 0 1px var(--pub-accent);
+}
+.pub-pkg-name {
+  font-weight: 600;
+}
+.pub-pkg-desc {
+  font-size: 14px;
+  opacity: 0.8;
+}
+.pub-pkg-price {
+  font-weight: 600;
+  color: var(--pub-accent);
+}
+
+/* The widget editor's preview: it fills its frame, and says nothing is booked. */
+.pub-preview {
+  min-height: 100%;
+}
+.pub-preview-note {
+  margin: 0 -16px;
+  padding: 6px 16px;
+  background: #242222;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* FEAT-021 part (b): the logo image, the top photo and package photos. */
+.pub[data-logo-image] .pub-logo {
+  width: auto;
+  min-width: var(--pub-logo-h, 36px);
+  background: var(--pub-logo-img-bg, transparent);
+  padding: 0;
+  overflow: hidden;
+}
+.pub-logo img {
+  display: block;
+  height: var(--pub-logo-h, 36px);
+  width: auto;
+  max-width: 220px;
+  object-fit: contain;
+}
+.pub-top {
+  position: relative;
+  max-width: 560px;
+  height: var(--pub-top-h, 160px);
+  margin: 0 auto 12px;
+  border-radius: var(--pub-radius);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--pub-accent) 18%, var(--surface-1));
+}
+.pub-top img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pub-top[data-empty] {
+  display: grid;
+  place-items: center;
+  border: 2px dashed color-mix(in srgb, var(--pub-accent) 50%, transparent);
+  color: var(--pub-ink-2, var(--ink-2));
+  font-size: 14px;
+}
+.pub[data-top='photo_above_logo'] .pub-top,
+.pub[data-top='photo'] .pub-top,
+.pub[data-top='logo_on_edge'] .pub-top {
+  margin-top: 16px;
+}
+/* The logo on the photo's lower edge: centred, half over the photo. */
+.pub[data-top='logo_on_edge'] .pub-head {
+  flex-direction: column;
+  text-align: center;
+  padding-top: 0;
+}
+.pub[data-top='logo_on_edge'] .pub-brand {
+  flex-direction: column;
+}
+.pub[data-top='logo_on_edge'] .pub-logo {
+  margin-top: calc(var(--pub-logo-h, 36px) / -2 - 12px);
+  box-shadow: 0 0 0 4px var(--pub-page, var(--surface-0, #fff));
+  position: relative;
+}
+.pub-pkg {
+  overflow: hidden;
+}
+.pub-pkg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.pub-pkg-photo {
+  display: block;
+  object-fit: cover;
+  border-radius: calc(var(--pub-radius) / 2);
+}
+.pub-pkgs[data-photo='top'] .pub-pkg-photo {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 4px;
+}
+.pub-pkgs[data-photo='left'] .pub-pkg:has(.pub-pkg-photo) {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+}
+.pub-pkgs[data-photo='left'] .pub-pkg-photo {
+  width: 72px;
+  height: 72px;
+  flex: none;
+}
+/* The editor's preview: the logo and the top photo are buttons that open them for editing. */
+.pub-edit {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--pub-radius);
+}
+.pub-edit:hover > *,
+.pub-edit:focus-visible > * {
+  outline: 2px dashed var(--pub-accent);
+  outline-offset: 2px;
+}
+.pub-head .pub-edit {
+  flex: none;
+  border-radius: calc(var(--pub-radius) / 1.5);
+}
+.pub > .pub-edit {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+/* /embed/<slug>: the restaurant's site is the page; the widget only needs its own height. */
+.pub-embed {
+  min-height: 0;
+  padding-bottom: 16px;
+}
+
+/* FEAT-022: the guest's own change on the manage page. */
+.pub-change {
+  margin: 20px 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--pub-line, #e4e0d8);
+}
+.pub-change:focus {
+  outline: none;
+}
+.pub-change:focus-visible {
+  outline: 2px solid var(--pub-accent, #7d7b57);
+  outline-offset: 4px;
+}
+.pub-change h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+.pub-change .pub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 12px 0 4px;
 }

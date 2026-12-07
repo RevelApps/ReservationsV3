@@ -1,3 +1,5 @@
+import { SUPPORTED_LOCALES, type Locale } from '@guestit/contracts';
+
 /**
  * Per-browser conveniences (block B16; register DR-51). Never a token or a
  * secret: the session and the device token are HttpOnly cookies the page
@@ -11,7 +13,7 @@ const LOCATION_KEY = 'guestit.lastLocationId';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const LOCALE_KEY = 'guestit.locale';
-const LOCALE = /^(nl|en)$/;
+const LOCALE = new RegExp(`^(${SUPPORTED_LOCALES.join('|')})$`);
 
 function read(key: string, valid: RegExp = UUID): string | null {
   try {
@@ -49,8 +51,8 @@ export const lastLocation = {
  * wins (decision B7; register DR-51).
  */
 export const uiLocale = {
-  get: () => read(LOCALE_KEY, LOCALE) as 'nl' | 'en' | null,
-  set: (locale: 'nl' | 'en') => write(LOCALE_KEY, locale),
+  get: () => read(LOCALE_KEY, LOCALE) as Locale | null,
+  set: (locale: Locale) => write(LOCALE_KEY, locale),
 };
 
 /** Only a same-app path may be a redirect target after sign-in (no open redirect). */

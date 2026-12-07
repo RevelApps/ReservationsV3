@@ -18,6 +18,7 @@ import { PosPanel } from './PosPanel';
 import { ReservationTypesPanel } from './ReservationTypesPanel';
 import { useCanChangeHq, useFirstSection } from './queries';
 import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
+import { StaffPanel } from './StaffPanel';
 import { TagsPanel } from './TagsPanel';
 import { WidgetPanel } from './WidgetPanel';
 import { ZonesPanel } from './ZonesPanel';
@@ -35,6 +36,7 @@ const OWN_HEADING = new Set<SectionKey>([
   'google',
   'pos',
   'import',
+  'staff',
 ]);
 
 /**
@@ -114,6 +116,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <PosPanel readOnly={readOnly} />;
     case 'import':
       return <ImportPanel />;
+    case 'staff':
+      return <StaffPanel readOnly={readOnly} />;
     case 'hq':
       return <HqPanel />;
   }

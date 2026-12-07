@@ -5,6 +5,7 @@ import type { TenantContext } from '../../database/tenant-context';
 import { loadCapacitySettings, loadLiveBookings, toRuleSettings } from '../capacity/capacity-records';
 import { loadWorldRange } from '../constraints/constraints.service';
 import { loadReservationSettings } from '../reservations/reservation-records';
+import { typeRuleOf } from '../reservation-types/reservation-type-records';
 import type { ChannelKey } from '../services/service-rules';
 import type { AvailabilityInput } from './availability-rules';
 
@@ -20,12 +21,13 @@ export async function loadAvailabilityInput(
   scope: TenantContext,
   first: string,
   last: string,
-  query: { partySize: number; channel: ChannelKey },
+  query: { partySize: number; channel: ChannelKey; type?: string },
   now: Date,
 ): Promise<AvailabilityInput> {
   const locationId = scope.locationId!;
   const loaded = await loadWorldRange(trx, scope, first, last, []);
   const { services, exceptions } = loaded.world;
+  const typeRule = await typeRuleOf(trx, locationId, query.type);
   const [capacity, reservation, live] = await Promise.all([
     loadCapacitySettings(trx, locationId),
     loadReservationSettings(trx, locationId),
@@ -55,6 +57,7 @@ export async function loadAvailabilityInput(
     partySize: query.partySize,
     settings: reservation,
     slotMinutes: capacity.arrivalSlotMinutes,
+    ...(typeRule ? { typeRule } : {}),
   };
 }
 
@@ -83,6 +86,7 @@ export async function availabilityFingerprint(trx: Transaction<DB>, locationId: 
       ${versioned('service_exception')},
       ${versioned('location_service_settings')},
       ${versioned('location_capacity_settings')},
+      ${versioned('reservation_type')},
       ${counted('service_channel_policy')},
       ${counted('service_exception_shift')},
       ${counted('stay_party_rule')},

@@ -1,4 +1,4 @@
-import { type ImportJob, type ImportProgress, RECONCILIATION_ITEMS } from '@guestit/contracts';
+import { type ImportJob, type ImportProgress, RECONCILIATION_ITEMS, localeTag, pickLocale } from '@guestit/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -198,8 +198,8 @@ function Interrupted({ job, progress }: { job: ImportJob; progress: ImportProgre
 function Result({ job }: { job: ImportJob }) {
   const { t, i18n } = useTranslation();
   const { location } = useCurrent();
-  const locale = i18n.language === 'en' ? 'en' : 'nl';
-  const n = (value: number) => value.toLocaleString(locale === 'en' ? 'en-GB' : 'nl-NL');
+  const locale = pickLocale([i18n.language]) ?? 'nl';
+  const n = (value: number) => value.toLocaleString(localeTag(locale));
   const commit = job.commit!;
   const figures: [string, number][] = [
     ['guestsCreated', commit.guests.created],

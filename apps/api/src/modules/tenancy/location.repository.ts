@@ -185,6 +185,8 @@ function toColumns(fields: LocationFields) {
     country: fields.address.country,
     phone: fields.phone ?? null,
     email: fields.email ?? null,
+    // FEAT-019: left out = unchanged (Kysely skips undefined); the column defaults to Dutch on insert.
+    default_language: fields.defaultLanguage,
   };
 }
 
@@ -232,6 +234,7 @@ function toContract(row: Selectable<LocationRow>, externallyOwned: boolean): Loc
     address: { line: row.address_line, postalCode: row.postal_code, town: row.town, country: row.country },
     phone: row.phone,
     email: row.email,
+    defaultLanguage: row.default_language as Location['defaultLanguage'],
     vatNumber: row.vat_number,
     cocNumber: row.coc_number,
     externallyOwned,

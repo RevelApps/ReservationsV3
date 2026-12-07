@@ -532,3 +532,12 @@
     margin-left: 20px;
   }
 }
+
+/* FEAT-019: with four languages the guest pages and sign-in show the codes
+   NL · EN · DE · FR at every width; the full name stays the accessible name. */
+.lang-codes .lang-full {
+  display: none;
+}
+.lang-codes .lang-short {
+  display: inline;
+}

@@ -31,6 +31,7 @@ const stored: Location = {
   address: { line: null, postalCode: null, town: 'Haarlem', country: 'NL' },
   phone: null,
   email: null,
+  defaultLanguage: 'nl',
   vatNumber: null,
   cocNumber: null,
   externallyOwned: false,
@@ -56,6 +57,7 @@ class MemoryLocations {
       address: { line: null, postalCode: null, ...fields.address },
       phone: fields.phone ?? null,
       email: fields.email ?? null,
+      defaultLanguage: fields.defaultLanguage ?? 'nl',
     });
   }
   update(scope: TenantContext, id: string, _fields: CreateLocationRequest, version: number): Promise<UpdateOutcome> {

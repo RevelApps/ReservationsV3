@@ -6,6 +6,7 @@ import {
   CreateTableBlockRequest,
   CreateTableRequest,
   CreateZoneRequest,
+  ReorderZonesRequest,
   type Floor,
   FloorListQuery,
   FloorQuery,
@@ -68,6 +69,16 @@ export class FloorController {
   @RequirePermission('settings.modify')
   createZone(@Ctx() ctx: RequestContext, @Body(new ZodBody(CreateZoneRequest)) body: CreateZoneRequest): Promise<Zone> {
     return this.floor.createZone(ctx.scope, body, staff(ctx));
+  }
+
+  /** FEAT-013 item 2: the order every screen lists the zones in (before `zones/:zoneId`). */
+  @Put('zones/order')
+  @RequirePermission('settings.modify')
+  async reorderZones(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(ReorderZonesRequest)) body: ReorderZonesRequest,
+  ): Promise<ZoneList> {
+    return { items: await this.floor.reorderZones(ctx.scope, body.ids, staff(ctx)) };
   }
 
   @Put('zones/:zoneId')

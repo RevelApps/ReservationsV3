@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { chooseLanguage, inLanguage, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B17 end to end, against the real api and database: the reservation
@@ -35,10 +35,9 @@ async function signedIn(page: Page, person: Person) {
 
 /** Switches the signed-in user's language; it is stored for the user (block B16). */
 async function language(page: Page, name: 'English' | 'Nederlands') {
-  const button = page.getByRole('button', { name }).first();
-  if ((await button.getAttribute('aria-pressed')) === 'true') return; // already the user's language
+  if (await inLanguage(page, name)) return; // already the user's language
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale') && r.status() === 204);
-  await button.click();
+  await chooseLanguage(page, name);
   await saved;
 }
 
@@ -483,6 +482,8 @@ for (const viewport of WIDTHS) {
     else await row(page, name).getByRole('button', { name, exact: true }).click();
     await page.setViewportSize(viewport);
     const note = editor(page).getByLabel('Notitie voor het team');
+    // At phone width the screen becomes Bookings (FEAT-017) and the editor mounts again: wait for it.
+    await expect(note).toBeVisible();
     await note.scrollIntoViewIfNeeded();
     await expect(note).toBeInViewport();
     await expect(editor(page).getByRole('button', { name: 'Wijzigingen opslaan' })).toBeInViewport();
@@ -490,8 +491,10 @@ for (const viewport of WIDTHS) {
     await expect(heading).toBeInViewport();
     // The whole name is readable: nothing of it is cut off.
     expect(await heading.evaluate((h) => h.scrollWidth <= h.clientWidth + 1)).toBe(true);
-    // Nothing of the reservations screen sticks out sideways.
-    expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    // Nothing of the reservations screen sticks out sideways (on a phone: Bookings, FEAT-017).
+    expect(await page.locator('.resscreen, .phonebookings').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(
+      true,
+    );
     await context.close();
   });
 }
@@ -520,10 +523,11 @@ test('at 1024 px with the forecast and "zonder tafel" pills the header wraps ins
   else await row(page, name).getByRole('button', { name, exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(page.getByTestId('day-forecast')).toBeVisible();
-  await expect(page.locator('.planhead .pill.cau')).toBeVisible();
+  // FEAT-014 item 1: the pills sit on the line under the toolbar.
+  await expect(page.locator('.dayinfo .pill.cau')).toBeVisible();
   // Nothing of the reservations screen sticks out sideways, and both pills stay readable.
   expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  for (const pill of [page.getByTestId('day-forecast'), page.locator('.planhead .pill.cau')]) {
+  for (const pill of [page.getByTestId('day-forecast'), page.locator('.dayinfo .pill.cau')]) {
     await expect(pill).toBeInViewport({ ratio: 1 });
   }
 });

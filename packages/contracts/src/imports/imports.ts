@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SUPPORTED_LOCALES } from '../common/locale.ts';
 
 /**
  * Import: source, parsing and AI-assisted mapping (block B23; AIMIG-001..004,
@@ -167,7 +168,7 @@ export function targetSpec(field: TargetField): TargetFieldSpec {
 /** Fields whose values are converted through a value mapping (`IMPORT-PIPELINE.md`: statuses never guessed). */
 export const VALUE_MAPPED_FIELDS = ['reservation.status', 'guest.language'] as const satisfies readonly TargetField[];
 export const RESERVATION_STATUSES = ['confirmed', 'request', 'cancelled', 'no_show'] as const;
-export const GUEST_LANGUAGES = ['nl', 'en'] as const;
+export const GUEST_LANGUAGES = SUPPORTED_LOCALES;
 
 /**
  * Mandatory fields (AI-MIGRATION-ARCHITECTURE § 4.2): a file with reservation

@@ -1,14 +1,23 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { layoutMode } from '../lib/layout/layout-mode';
 import { fakeApi, LOC_A, LOC_B, location, me, ok, ORG, renderApp } from '../test/harness';
 
 beforeEach(() => {
   localStorage.clear();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  layoutMode.set('desktop');
+});
 
 function setup(permissions = ['location.read', 'reservation.read', 'settings.modify', 'report.read'], compact = false) {
-  vi.stubGlobal('matchMedia', () => ({ matches: compact, addEventListener: () => {}, removeEventListener: () => {} }));
+  // compact: a window of 561–760 px — narrow, but wider than a phone (FEAT-017 matches the phone query apart).
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: compact && !query.includes('560px'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
   return fakeApi({
     'GET /me': () => ok(me({ locationId: LOC_A, permissions })),
     [`GET /orgs/${ORG}/locations`]: () =>
@@ -90,5 +99,58 @@ describe('CMS navigation in the reservation workspace', () => {
     const menu = await screen.findByRole('group', { name: 'Hoofdkantoor' });
     expect(within(menu).getByRole('link', { name: 'Rapportage' })).toHaveAttribute('aria-current', 'page');
     expect(within(menu).getByRole('link', { name: 'Overzicht' })).not.toHaveAttribute('aria-current');
+  });
+});
+
+// FEAT-018 (register DR-143): a tablet shows the laptop layout; the adapted
+// tablet view is a per-device choice in the user menu.
+describe('layout on a tablet', () => {
+  function tablet() {
+    setup();
+    // An iPad in landscape: wider than 760 px, narrower than 1280 px.
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('1279px'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  }
+
+  it('keeps the page menu beside the screen, as on a laptop', async () => {
+    tablet();
+    renderApp(`/l/${LOC_A}/reservations`);
+    expect(await screen.findByRole('navigation', { name: 'Paginamenu' })).toBeInTheDocument();
+    expect(document.documentElement.dataset.layout).toBe('desktop');
+    expect(document.documentElement.dataset.nav).toBeUndefined();
+  });
+
+  it('switches to the adapted tablet view and back, keeping the screen and its state (AC-3)', async () => {
+    tablet();
+    const { router } = renderApp(`/l/${LOC_A}/waitlist`);
+    await screen.findByRole('navigation', { name: 'Paginamenu' });
+    const search = within(screen.getByRole('search')).getByRole('searchbox');
+    fireEvent.change(search, { target: { value: 'wacht' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gebruikersmenu' }));
+    const choice = screen.getByRole('menuitemcheckbox', { name: 'Aangepaste tabletweergave' });
+    expect(choice).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(choice);
+
+    expect(document.documentElement.dataset.layout).toBe('touch');
+    expect(document.documentElement.dataset.nav).toBe('overlay');
+    expect(localStorage.getItem('guestit.layoutMode')).toBe('touch');
+    expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/waitlist`);
+    expect(search).toHaveValue('wacht');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gebruikersmenu' }));
+    const again = screen.getByRole('menuitemcheckbox', { name: 'Aangepaste tabletweergave' });
+    expect(again).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(again);
+    expect(document.documentElement.dataset.layout).toBe('desktop');
+    expect(localStorage.getItem('guestit.layoutMode')).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Paginamenu' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/waitlist`);
+    expect(within(screen.getByRole('search')).getByRole('searchbox')).toBe(search);
+    expect(search).toHaveValue('wacht');
   });
 });

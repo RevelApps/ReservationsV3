@@ -1,4 +1,4 @@
-import type { Location, UpdateLocationRequest } from '@guestit/contracts';
+import { SUPPORTED_LOCALES, type Location, type UpdateLocationRequest } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ function detailsOf(location: Location): UpdateLocationRequest {
     },
     phone: location.phone,
     email: location.email,
+    defaultLanguage: location.defaultLanguage,
     version: location.version,
   };
 }
@@ -143,6 +144,23 @@ function DetailsCard() {
           </SettingRow>
           <SettingRow title={t('settings.general.timezone')}>
             <span className="mono">{draft.timezone}</span>
+          </SettingRow>
+          {/* FEAT-019: the first language of new staff and of the guest pages. */}
+          <SettingRow title={t('settings.general.defaultLanguage')} hint={t('settings.general.defaultLanguageHint')}>
+            <span className="seg" role="group" aria-label={t('settings.general.defaultLanguage')}>
+              {SUPPORTED_LOCALES.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  lang={l}
+                  aria-pressed={(draft.defaultLanguage ?? 'nl') === l}
+                  disabled={readOnly}
+                  onClick={() => set({ defaultLanguage: l })}
+                >
+                  {t(`language.${l}`)}
+                </button>
+              ))}
+            </span>
           </SettingRow>
           {owned || query.data.vatNumber || query.data.cocNumber ? (
             <>

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { deliverSignInCode, signIn } from './support/actions';
+import { deliverSignInCode, signIn, chooseLanguage } from './support/actions';
 import { readEnvironment } from './support/environment';
 
 // Block B16 end to end, against the real api and database.
@@ -108,7 +108,7 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   await page.goto('/login');
   await page.getByRole('button', { name: /Inloggen Je hebt/ }).click();
   await page.getByLabel('E-mailadres').fill('half-typed@exam');
-  await page.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(page, 'English');
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await expect(page.getByLabel('Email address')).toHaveValue('half-typed@exam');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -121,7 +121,7 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   await page.getByRole('link', { name: 'Mijn account' }).click();
   await page.getByLabel('Nieuwe pincode').fill('1234');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale') && r.request().method() === 'PUT');
-  await page.getByRole('button', { name: 'English' }).first().click();
+  await chooseLanguage(page, 'English');
   expect((await saved).status()).toBe(204);
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
   await expect(page.getByLabel('New PIN')).toHaveValue('1234');
@@ -134,7 +134,7 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   await expect(other.getByRole('region', { name: 'Time matrix' })).toBeVisible();
   // Back to Dutch for the other tests.
   const restored = other.waitForResponse((r) => r.url().endsWith('/api/auth/locale') && r.status() === 204);
-  await other.getByRole('button', { name: 'Nederlands' }).first().click();
+  await chooseLanguage(other, 'Nederlands');
   await restored;
   await expect(other.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await fresh.close();
@@ -154,12 +154,12 @@ test('a 409 shows a message and refreshes the data (acceptance 2)', async ({ pag
     }),
   );
   const refetch = page.waitForResponse((r) => r.url().endsWith('/api/me') && r.ok());
-  await page.getByRole('button', { name: 'English' }).first().click();
+  await chooseLanguage(page, 'English');
   await expect(page.getByText(/Someone else changed this in the meantime/)).toBeVisible();
   await refetch;
   await page.unroute('**/api/auth/locale');
   // The refreshed data still says Dutch; put the screen back.
-  await page.getByRole('button', { name: 'Nederlands' }).first().click();
+  await chooseLanguage(page, 'Nederlands');
 });
 
 test('a session ended elsewhere sends the user to sign-in with a message', async ({ browser }) => {

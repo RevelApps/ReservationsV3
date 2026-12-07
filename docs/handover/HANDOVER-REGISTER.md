@@ -21,12 +21,17 @@ handover-001 is listed in `../decisions/DECISION-REGISTER.md` § 3; the version
 | ID | Date | Baseline / previous | Contents | Status |
 |---|---|---|---|---|
 | handover-001 | `TO CONFIRM` | — (first) | The complete v1.0 production handover: 26 build blocks B01–B26, 113 feature IDs, 7 ADRs | **Handed Over** — confirmed by the Product Owner on 2026-11-05 |
+| handover-003 | 2026-12-03 (received) | handover-002 | Guestit Book update: ten feature specifications (repository IDs FEAT-020, FEAT-021, FEAT-022 for the handover's FEAT-010 to FEAT-012, which clash with existing IDs; FEAT-013 to FEAT-019 unchanged), changed decisions CHG-001 to CHG-006, open items DR-NEW-1 to DR-NEW-6 (registered as DR-132 to DR-136 and DR-140), prototype v48 as reference | **Handed Over** — plan approved by the Product Owner on 2026-12-03; specifications copied into `../features/` |
 | handover-002 | 2026-11-11 (prepared) | handover-001 | Documentation package v2.0: master v1.1, decision register, standalone architecture, build plan B01–B37, FEAT-002 to FEAT-009 approved with v2.0 decision updates, FEAT-001 superseded, defect fixes DEF-001, DEF-005, DEF-006, DEF-007, DEF-008 | **Ready for Handover** — becomes Handed Over when the Product Owner confirms the transfer took place |
 
 **Open question — `TO CONFIRM`.** The Product Owner has confirmed that the
 initial handover took place, but the exact date has not been recorded here.
 It is left as `TO CONFIRM` rather than estimated. Fill it in and this register
 is complete.
+
+### handover-003 — Guestit Book update of 3 December 2026
+
+See `handover-003/HANDOVER-003.md` and the gap analysis `handover-003/PLAN.md`.
 
 ### handover-002 — documentation v2.0
 
@@ -68,6 +73,16 @@ never reused.
 | FEAT-009 | Google Reservations — V1 scope: phase 1 (reservation link per location) | Integrations / Public booking / Reporting | **Approved** — v1.0 + v2.0 decision update (phase 2 pending Google, phase 3 deferred) | in handover-002 (prepared) | not started — block B33 |
 | FEAT-011 | Staff design finished, and the whole app responsive | Web front end | **Requested** — product owner 2026-11-23 (register DR-117) | not handed over | implemented on local branch `feature/FEAT-011-staff-design-responsive`, pending review |
 | FEAT-012 | Guestit Book passwordless sign-in, with a password backup | Identity and access (AUTH) / Web | **Requested** — product owner 2026-11-23, reviewed 2026-11-24 (register DR-119) | not handed over | Codex on `feature/B05-book-passwordless`; review fixes on local branch `feature/B05-passwordless-review`, pending written approval |
+| FEAT-013 | Zone management: reorder, rename, add, remove with relocation | Floor / Configuration | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-013-zone-management`) |
+| FEAT-014 | Workspace refinements: one toolbar, filters menu, Today, Guests, Messages | Web front end | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review: Today and Messages (`feature/FEAT-017-phone-version`); toolbar, Filters menu, Guests, settings check (`feature/FEAT-014-workspace-refinements`) |
+| FEAT-015 | Permissions per staff member | Identity and access (AUTH) | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-015-staff-permission-overrides`) |
+| FEAT-016 | Activity log in Reports | Reporting / Audit | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-016-activity-log`) |
+| FEAT-017 | Phone version of the staff workspace | Web front end | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-017-phone-version`); real-iPhone checks open (DR-134) |
+| FEAT-018 | Tablet shows the desktop layout; supported screen sizes | Web front end / CI | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-018-screen-sizes`) |
+| FEAT-019 | Four languages; the guest chooses | Cross-cutting | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-019-languages`) |
+| FEAT-020 | Reservation type availability: zones, weekdays, arrival times (handover ID FEAT-010) | Reservations / Engine | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-020-reservation-type-availability`) |
+| FEAT-021 | Booking widget editor with draft and publish (handover ID FEAT-011) | Widget / Configuration | **Approved** — product owner 2026-12-03 | handover-003 | part (a) implemented, pending review: editor, draft, Publish, Restore, real preview (`feature/FEAT-021-widget-editor`; DR-157); part (b) implemented, pending review: images, direct editing, embed code, allowed domains (`feature/FEAT-021-widget-images-embed`; DR-158) |
+| FEAT-022 | Confirmation e-mail designed independently of the widget (handover ID FEAT-012) | Messaging | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review: e-mail design in the widget editor, Change and Cancel buttons, guest change flow (`feature/FEAT-022-confirmation-email`; DR-159); AC-5 manual mail-client check open |
 
 **Version 2.0.** Each FEAT document now starts with a *v2.0 decision update*
 that takes precedence over the rest of the document. Handover status moves to

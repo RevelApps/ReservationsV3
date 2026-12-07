@@ -27,9 +27,11 @@ import {
   wallClock,
 } from './model';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
+import { WalkInPanel } from '../assignments/WalkInPanel';
 import { DayForecast } from '../predictions/PredictionHints';
 import { useReservationTypes } from '../settings/queries';
 import { ReservationList, type RowActions, type TypeInfo } from './ReservationList';
+import { FilterRow, FiltersMenu } from './FiltersMenu';
 import { TypeBar } from './TypeBar';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
@@ -81,6 +83,7 @@ export function ReservationsPage() {
   // Block B31: the paperclip asks the details to show the additional information (FEAT-004 P4).
   const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [walkIn, setWalkIn] = useState(false);
   const folds = useFoldedGroups();
   // A new reservation at a table (block B18: a free table on the floor overview links here with ?table=).
   const [defaults, setDefaults] = useState<EditorDefaults>(() => {
@@ -108,6 +111,10 @@ export function ReservationsPage() {
   const day = useOperationalDay(date);
   const floor = useFloor(date);
   const seats = useMemo(() => seatIndex(floor.data), [floor.data]);
+  const zones = useMemo(
+    () => [...(floor.data?.zones ?? [])].filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder),
+    [floor.data],
+  );
   const zoneNames = useMemo(() => new Map((floor.data?.zones ?? []).map((z) => [z.id, z.name])), [floor.data]);
   const rows = useMemo(() => reservations.data?.items ?? [], [reservations.data]);
   // Block B29: the location's reservation types (colours for the team; FEAT-003 C5, C10).
@@ -258,6 +265,16 @@ export function ReservationsPage() {
   }, [date]);
   const window = useMemo(() => matrixWindow(day.data, rows, fallback), [day.data, rows, fallback]);
   const filterCount = activeFilterCount(filters);
+  // FEAT-014 item 2: the zone is in the Filters menu too, so the button counts it.
+  const menuCount = filterCount + (zone ? 1 : 0);
+  const clearFilters = () => {
+    setStatus(null);
+    setVisit(null);
+    setUnassigned(false);
+    setType(null);
+    setInvoice(false);
+    update({ zone: null });
+  };
 
   let body: React.ReactNode;
   if (loading) body = <LoadingState />;
@@ -319,7 +336,10 @@ export function ReservationsPage() {
     <div className={`resscreen${selected ? ' panel-open' : ''}`}>
       <div className={`planhead dayhead-bar${filtersOpen ? ' more' : ''}${zone ? ' zoned' : ''}`}>
         <div className="ph-left">
-          <h1 id="day-title">{t('day.title')}</h1>
+          {/* FEAT-014 item 1: the toolbar shows no title (prototype); the selected menu item names the page. */}
+          <h1 id="day-title" className="sr-only">
+            {t('day.title')}
+          </h1>
           <span className="iconseg dagdienst" role="group" aria-label={t('res.mode.label')}>
             {(['day', 'service'] as const).map((m) => (
               <button
@@ -334,23 +354,6 @@ export function ReservationsPage() {
               </button>
             ))}
           </span>
-          <span className="ph-tel" aria-live="polite">
-            {t('day.reservations', { count: count.reservations })} · {t('res.guests', { count: count.guests })}
-          </span>
-          <DayForecast date={date} />
-          {count.unassigned ? (
-            <button
-              type="button"
-              className="pill cau"
-              aria-pressed={unassigned}
-              onClick={() => {
-                setUnassigned((u) => !u);
-                update({ view: 'list' });
-              }}
-            >
-              {t('res.withoutTable', { count: count.unassigned })}
-            </button>
-          ) : null}
         </div>
         <div className="ph-mid">
           <button
@@ -387,7 +390,7 @@ export function ReservationsPage() {
               <Icon name="right" />
             </button>
           </div>
-          {(floor.data?.zones.length ?? 0) > 1 ? (
+          {zones.length > 1 ? (
             <span className="zonewrap">
               <span className="zoneseg" role="group" aria-label={t('res.zone.label')}>
                 <button
@@ -398,37 +401,82 @@ export function ReservationsPage() {
                 >
                   {t('res.zone.all')}
                 </button>
-                {floor
-                  .data!.zones.filter((z) => !z.archived)
-                  .sort((a, b) => a.sortOrder - b.sortOrder)
-                  .map((z) => (
-                    <button
-                      key={z.id}
-                      type="button"
-                      className={zone === z.id ? 'on' : undefined}
-                      aria-pressed={zone === z.id}
-                      onClick={() => update({ zone: z.id })}
-                    >
-                      {z.name}
-                    </button>
-                  ))}
+                {zones.map((z) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    className={zone === z.id ? 'on' : undefined}
+                    aria-pressed={zone === z.id}
+                    onClick={() => update({ zone: z.id })}
+                  >
+                    {z.name}
+                  </button>
+                ))}
               </span>
             </span>
           ) : null}
-          <span className="filterwrap">
-            <button
-              type="button"
-              className="icbtn"
-              aria-label={t('res.filter.label')}
-              title={t('res.filter.label')}
-              aria-expanded={filtersOpen}
-              aria-controls="res-filters"
-              onClick={() => setFiltersOpen((o) => !o)}
-            >
-              <Icon name="sliders" />
-            </button>
-            {filterCount ? <i className="dotmark" aria-hidden="true" /> : null}
-          </span>
+          <FiltersMenu open={filtersOpen} onOpenChange={setFiltersOpen} active={menuCount} onClear={clearFilters}>
+            {zones.length > 1 ? (
+              <FilterRow label={t('res.zone.label')}>
+                {zones.map((z) => (
+                  <button
+                    key={z.id}
+                    type="button"
+                    className={`chip${zone === z.id ? ' on' : ''}`}
+                    aria-pressed={zone === z.id}
+                    onClick={() => update({ zone: zone === z.id ? null : z.id })}
+                  >
+                    {z.name}
+                  </button>
+                ))}
+              </FilterRow>
+            ) : null}
+            <FilterRow label={t('res.filter.status')}>
+              {STATUSES.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`chip${status === s ? ' on' : ''}`}
+                  aria-pressed={status === s}
+                  onClick={() => setStatus(status === s ? null : s)}
+                >
+                  {t(`res.booking.${s}`)}
+                </button>
+              ))}
+            </FilterRow>
+            <FilterRow label={t('res.filter.visit')}>
+              {VISITS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`chip${visit === v ? ' on' : ''}`}
+                  aria-pressed={visit === v}
+                  onClick={() => setVisit(visit === v ? null : v)}
+                >
+                  {t(`res.visit.${v}`)}
+                </button>
+              ))}
+            </FilterRow>
+            <TypeBar types={types} counts={perType} value={type} onChange={setType} />
+            <FilterRow label={t('res.filter.more')}>
+              <button
+                type="button"
+                className={`chip${unassigned ? ' on' : ''}`}
+                aria-pressed={unassigned}
+                onClick={() => setUnassigned((u) => !u)}
+              >
+                {t('res.filter.unassigned')}
+              </button>
+              <button
+                type="button"
+                className={`chip${invoice ? ' on' : ''}`}
+                aria-pressed={invoice}
+                onClick={() => setInvoice((v) => !v)}
+              >
+                {t('res.filter.invoice')}
+              </button>
+            </FilterRow>
+          </FiltersMenu>
         </div>
         <div className="ph-right">
           <div className="srch klein">
@@ -464,6 +512,11 @@ export function ReservationsPage() {
               <Icon name="list" />
             </button>
           </span>
+          {date === today && can('reservation.create') && can('table.assign') ? (
+            <button type="button" className="btn-secondary walkinbtn" onClick={() => setWalkIn(true)}>
+              <span className="btn-label">{t('walkin.button')}</span> <Icon name="walkin" />
+            </button>
+          ) : null}
           {can('reservation.create') ? (
             <button type="button" className="btn-primary" onClick={() => startNew()}>
               <span className="btn-label">{t('res.new')}</span> <Icon name="plus" />
@@ -472,6 +525,23 @@ export function ReservationsPage() {
         </div>
       </div>
 
+      {/* The day's notes stay out of the toolbar (FEAT-014 item 1): the forecast and the bookings without a table. */}
+      <div className="dayinfo">
+        <DayForecast date={date} />
+        {count.unassigned ? (
+          <button
+            type="button"
+            className="pill cau"
+            aria-pressed={unassigned}
+            onClick={() => {
+              setUnassigned((u) => !u);
+              update({ view: 'list' });
+            }}
+          >
+            {t('res.withoutTable', { count: count.unassigned })}
+          </button>
+        ) : null}
+      </div>
       {mode === 'service' ? (
         <div
           className="calbar dienstbar"
@@ -520,79 +590,8 @@ export function ReservationsPage() {
         </div>
       ) : null}
 
-      {filtersOpen ? (
-        <div className="filterbar" id="res-filters" role="group" aria-label={t('res.filter.label')}>
-          <span className="lbl">{t('res.filter.status')}</span>
-          {STATUSES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`chip${status === s ? ' on' : ''}`}
-              aria-pressed={status === s}
-              onClick={() => setStatus(status === s ? null : s)}
-            >
-              {t(`res.booking.${s}`)}
-            </button>
-          ))}
-          <span className="lbl">{t('res.filter.visit')}</span>
-          {VISITS.map((v) => (
-            <button
-              key={v}
-              type="button"
-              className={`chip${visit === v ? ' on' : ''}`}
-              aria-pressed={visit === v}
-              onClick={() => setVisit(visit === v ? null : v)}
-            >
-              {t(`res.visit.${v}`)}
-            </button>
-          ))}
-          <button
-            type="button"
-            className={`chip${unassigned ? ' on' : ''}`}
-            aria-pressed={unassigned}
-            onClick={() => setUnassigned((u) => !u)}
-          >
-            {t('res.filter.unassigned')}
-          </button>
-          <button
-            type="button"
-            className={`chip${invoice ? ' on' : ''}`}
-            aria-pressed={invoice}
-            onClick={() => setInvoice((v) => !v)}
-          >
-            {t('res.filter.invoice')}
-          </button>
-          <TypeBar
-            types={types}
-            counts={perType}
-            value={type}
-            onChange={setType}
-            variant="filter"
-            label={<span className="lbl">{t('res.type.label')}</span>}
-          />
-          {filterCount ? (
-            <button
-              type="button"
-              className="btn-text"
-              onClick={() => {
-                setStatus(null);
-                setVisit(null);
-                setUnassigned(false);
-                setType(null);
-                setInvoice(false);
-              }}
-            >
-              {t('res.filter.clear')}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
       <div className="modegrid">
-        <div className="planbody desk">
-          {loading || failed ? null : <TypeBar types={types} counts={perType} value={type} onChange={setType} />}
-          {body}
-        </div>
+        <div className="planbody desk">{body}</div>
       </div>
       {selected === 'new' && can('reservation.create') ? (
         <SlideOver label={t('res.editor.new')} onClose={closePanel}>
@@ -626,6 +625,7 @@ export function ReservationsPage() {
           </div>
         </SlideOver>
       ) : null}
+      {walkIn ? <WalkInPanel onClose={() => setWalkIn(false)} /> : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B21a end to end, against the real api and database: the reports page
@@ -31,10 +31,10 @@ test.describe('reports', () => {
     await expect(page).toHaveURL(/days=90/);
     await expect(page.getByText(/Laatste 90 dagen/)).toBeVisible();
 
-    await page.getByRole('button', { name: 'English' }).first().click();
+    await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Key figures' })).toBeVisible();
-    await page.getByRole('button', { name: 'Nederlands' }).first().click();
+    await chooseLanguage(page, 'Nederlands');
   });
 
   test('the organisation administrator compares the locations', async ({ page }) => {

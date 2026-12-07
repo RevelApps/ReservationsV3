@@ -4,6 +4,7 @@ import {
   type JobScope,
   type NotificationLocale,
   type NotificationTemplateKey,
+  localeTag,
 } from '@guestit/contracts';
 import type { Logger } from '@guestit/observability/node';
 import { sql, type Transaction } from 'kysely';
@@ -14,6 +15,7 @@ import { withTenantContext } from '../database/tenant-context.ts';
 import { JOBS } from '../jobs/catalogue.ts';
 import type { JobQueue } from '../jobs/queue.ts';
 import { sha256 } from '../links/links.ts';
+import { emailLayout, MESSAGES_WITH_ACTIONS, publicImageUrl, publishedEmailDesign } from './email-design.ts';
 import { toLocal } from '../time/time.ts';
 import {
   EmailDeliveryOffError,
@@ -23,7 +25,7 @@ import {
   type SmsTransport,
 } from '../email/transport.ts';
 import { REMINDER_LEAD_MS } from './intents.ts';
-import { hasSms, renderMessage, renderSms, type MessageValues } from './render.ts';
+import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } from './render.ts';
 import { effectiveTemplate } from './templates.ts';
 
 export interface NotificationSenderOptions {
@@ -127,6 +129,8 @@ export class NotificationSender {
       return 'skipped';
     }
     const locale = row.language as NotificationLocale;
+    // FEAT-017 (DR-155): a staff reply carries staff's own text, not a template.
+    if (row.template === 'staff_reply') return this.sendReply(trx, tenant, id, locale, smsTransport, now);
     const template = row.template as NotificationTemplateKey;
     const prepared = row.reservation_id
       ? await this.forReservation(
@@ -152,10 +156,19 @@ export class NotificationSender {
 
     const text = await effectiveTemplate(trx, tenant.organisationId, tenant.locationId, template, locale);
     const values = { ...prepared.values };
-    if (prepared.link && text.body.includes('{link}')) {
-      values.link = await this.manageLink(trx, tenant, prepared.link, now);
-    }
-    const rendered = renderMessage(locale, text, values);
+    // FEAT-022: messages with the Change and Cancel buttons always get a link; one token per message (DR-74 b).
+    const needsLink = text.body.includes('{link}') || MESSAGES_WITH_ACTIONS.includes(template);
+    const link = prepared.link && needsLink ? await this.manageLink(trx, tenant, prepared.link, now) : null;
+    if (link) values.link = link;
+    const published = await publishedEmailDesign(trx, tenant.locationId);
+    const layout = emailLayout({
+      design: published.design,
+      locale,
+      template,
+      imageUrl: (assetId) => publicImageUrl(this.options.publicBaseUrl, published.slug, assetId),
+      manageLink: link,
+    });
+    const rendered = renderMessage(locale, text, values, layout);
     const message: MailMessage = {
       to: prepared.to,
       subject: rendered.subject,
@@ -204,6 +217,47 @@ export class NotificationSender {
     const values = { ...prepared.values };
     if (prepared.link) values.link = await this.manageLink(trx, tenant, prepared.link, now);
     const sent = await transport.send({ to: prepared.phone, text: renderSms(locale, template, values) });
+    await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
+    return 'sent';
+  }
+
+  /**
+   * FEAT-017, FEAT-014 item 7 (DR-155): staff's reply to a guest's text, to
+   * the number the guest wrote from, under the same SMS rules: the location's
+   * switch on and the guest not opted out.
+   */
+  private async sendReply(
+    trx: Transaction<DB>,
+    tenant: { organisationId: string; locationId: string },
+    id: string,
+    locale: NotificationLocale,
+    transport: SmsTransport,
+    now: Date,
+  ): Promise<SendOutcome> {
+    const message = await trx
+      .selectFrom('guest_message')
+      .select(['body', 'address', 'guest_id'])
+      .where('location_id', '=', tenant.locationId)
+      .where('notification_id', '=', id)
+      .executeTakeFirst();
+    if (!message) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'stale' });
+      return 'skipped';
+    }
+    const location = await trx
+      .selectFrom('location')
+      .select('sms_enabled')
+      .where('id', '=', tenant.locationId)
+      .executeTakeFirstOrThrow();
+    if (!location.sms_enabled) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'turned_off' });
+      return 'skipped';
+    }
+    if (await smsOptedOut(trx, tenant.organisationId, message.address, message.guest_id)) {
+      await this.mark(trx, tenant.locationId, id, { status: 'skipped', skip_reason: 'opted_out' });
+      return 'skipped';
+    }
+    const sent = await transport.send({ to: message.address, text: renderReplySms(locale, message.body) });
     await this.markSent(trx, tenant.locationId, id, now, transport.provider, sent.messageId);
     return 'sent';
   }
@@ -276,6 +330,7 @@ export class NotificationSender {
       .selectFrom('reservation as r')
       .innerJoin('location as l', 'l.id', 'r.location_id')
       .leftJoin('guest as g', 'g.id', 'r.guest_id')
+      .leftJoin('location_reservation_settings as s', 's.location_id', 'r.location_id')
       .leftJoin('reservation_type as t', (join) =>
         join.onRef('t.id', '=', 'r.reservation_type_id').onRef('t.location_id', '=', 'r.location_id'),
       )
@@ -295,6 +350,8 @@ export class NotificationSender {
         'g.phone as profile_phone',
         'l.name as restaurant',
         'l.email as restaurant_email',
+        's.review_request_enabled',
+        's.review_link',
         't.name as type_name',
         // Block B32 (FEAT-007 P14): the frozen agreement, never the experience's internal name.
         sql<{
@@ -327,6 +384,13 @@ export class NotificationSender {
         startAt.getTime() > now.getTime(),
       cancellation: r.booking_status === 'cancelled',
       waitlist_offer: false,
+      // FEAT-019 item 7: still confirmed, still expected, not yet past.
+      change: r.booking_status === 'confirmed' && r.visit_status === 'expected' && startAt.getTime() > now.getTime(),
+      // The visit happened, and the location still asks for reviews with a link.
+      review_request:
+        r.booking_status === 'confirmed' &&
+        r.visit_status === 'done' &&
+        Boolean(r.review_request_enabled && r.review_link),
     };
     if (!current[template]) return { skip: 'stale' };
     return {
@@ -344,8 +408,9 @@ export class NotificationSender {
         type: r.type_name ?? '',
         // Block B32 (FEAT-007 P14): "2× free welcome drink — conditions"; empty leaves its line out.
         experience: r.experience ? experienceLine(r.experience, r.party_size) : '',
+        review: r.review_link ?? '',
       },
-      ...(template === 'cancellation'
+      ...(template === 'cancellation' || template === 'review_request'
         ? {}
         : { link: { reservationId, expiresAt: new Date(startAt.getTime() + r.duration_min * MINUTE) } }),
     };
@@ -427,7 +492,7 @@ export async function smsOptedOut(
 
 /** "vrijdag 20 november" / "Friday 20 November", on the location's calendar (ADR 0016). */
 export function longDate(instant: Date, zone: string, locale: NotificationLocale): string {
-  return new Intl.DateTimeFormat(locale === 'nl' ? 'nl-NL' : 'en-GB', {
+  return new Intl.DateTimeFormat(localeTag(locale), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',

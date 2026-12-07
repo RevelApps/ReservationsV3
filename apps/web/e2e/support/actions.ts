@@ -68,3 +68,43 @@ export async function signOut(page: Page) {
   await page.getByRole('menuitem', { name: 'Uitloggen' }).click();
   await expect(page.getByText('Je bent uitgelogd.')).toBeVisible();
 }
+
+const LANGUAGE_CODES: Record<string, string> = { Nederlands: 'nl', English: 'en', Deutsch: 'de', Français: 'fr' };
+
+/** Whether the page is shown in this language (the document language follows the choice). */
+export async function inLanguage(page: Page, name: string): Promise<boolean> {
+  // index.html starts as `lang="nl"` and the app applies a signed-in user's language after its first
+  // render; a guest page shows its choice at once.
+  await page.locator('button.cms-avatar, button.av, button[lang]:has(.lang-short)').first().waitFor();
+  if (await page.locator('button.cms-avatar, button.av').count()) {
+    const me = await page.request.get('/api/me');
+    if (me.ok()) {
+      const locale = ((await me.json()) as { user: { locale: string } }).user.locale;
+      // Give the app the moment it needs to show the stored language; a screen switched without
+      // saving (a refused save) keeps its own, and then the screen decides.
+      await expect(page.locator('html'))
+        .toHaveAttribute('lang', locale, { timeout: 3000 })
+        .catch(() => {});
+    }
+  }
+  return (await page.locator('html').getAttribute('lang')) === LANGUAGE_CODES[name];
+}
+
+/**
+ * Chooses a language by its name in its own language. The guest pages and
+ * sign-in show the four as buttons; the staff screens keep them in the user
+ * menu (FEAT-019 item 1). Nothing happens when the page already uses it.
+ */
+export async function chooseLanguage(page: Page, name: string): Promise<void> {
+  if (await inLanguage(page, name)) return;
+  // The language switch of a guest or sign-in page (its buttons hold the language code), unlike
+  // other buttons with a language name, such as a location's default language in the settings.
+  const button = page.locator(`button[lang="${LANGUAGE_CODES[name]}"]:has(.lang-short)`).first();
+  if (await button.isVisible().catch(() => false)) {
+    await button.click();
+  } else {
+    await page.locator('button.cms-avatar, button.av').first().click();
+    await page.getByRole('menuitemradio', { name, exact: true }).click();
+  }
+  await expect(page.locator('html')).toHaveAttribute('lang', LANGUAGE_CODES[name]!);
+}

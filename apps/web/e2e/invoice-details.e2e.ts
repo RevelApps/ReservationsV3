@@ -163,7 +163,8 @@ test.describe('invoice details and the paperclip', () => {
         invoiceDetails: { name: 'Mila BV', description: 'Teamuitje' },
       });
       await page.goto(list());
-      const row = page.locator(`tr[data-reservation="${id}"]`);
+      // FEAT-017: on a phone the day is the Bookings list, one card per reservation.
+      const row = page.locator(`[data-reservation="${id}"]`);
       await expect(row.getByRole('img', { name: 'Extra informatie: opmerking en factuurgegevens' })).toBeVisible();
       await expect(row.getByRole('button', { name: /Extra informatie/ })).toHaveCount(0);
 

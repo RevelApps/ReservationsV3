@@ -6,6 +6,7 @@ import {
   type PublicLocation,
 } from '@guestit/contracts';
 import { type FormEvent, useState } from 'react';
+import { translated } from '@guestit/contracts';
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError } from '../../lib/api/client';
 import { useSubmitKey } from '../../lib/api/submit-key';
@@ -83,6 +84,8 @@ export function DetailsForm({
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // FEAT-021 item 7: after the first attempt every field is checked again as the guest types.
+  const [attempted, setAttempted] = useState(false);
   const request = slot.route === 'request';
 
   // The offers of exactly this date, time and party: the one rule the server also checks (SET-004).
@@ -102,15 +105,23 @@ export function DetailsForm({
     location.timeZone,
   );
 
-  const set = (field: Field) => (event: { target: { value: string } }) =>
-    setValues((current) => ({ ...current, [field]: event.target.value }));
+  const change = (field: Field, value: string) => {
+    const next = { ...values, [field]: value };
+    setValues(next);
+    if (attempted) {
+      const found = validate(next);
+      setErrors(found);
+      if (!Object.keys(found).length) setFormError(null);
+    }
+  };
+  const set = (field: Field) => (event: { target: { value: string } }) => change(field, event.target.value);
 
-  const validate = (): Partial<Record<Field, string>> => {
+  const validate = (v = values): Partial<Record<Field, string>> => {
     const found: Partial<Record<Field, string>> = {};
-    if (!values.name.trim()) found.name = t('pub.details.required');
-    if (!values.email.trim()) found.email = t('pub.details.required');
-    else if (!EMAIL.test(values.email.trim())) found.email = t('pub.details.invalidEmail');
-    const phone = values.phone.trim();
+    if (!v.name.trim()) found.name = t('pub.details.required');
+    if (!v.email.trim()) found.email = t('pub.details.required');
+    else if (!EMAIL.test(v.email.trim())) found.email = t('pub.details.invalidEmail');
+    const phone = v.phone.trim();
     if (widget.askPhone && !phone) found.phone = t('pub.details.required');
     else if (phone && (phone.length < 6 || phone.length > 32)) found.phone = t('pub.details.invalidPhone');
     return found;
@@ -175,6 +186,7 @@ export function DetailsForm({
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    setAttempted(true);
     const found = validate();
     setErrors(found);
     if (Object.keys(found).length) {
@@ -244,7 +256,7 @@ export function DetailsForm({
           autoComplete="tel"
           required
           value={values.phone}
-          onChange={(phone) => setValues((v) => ({ ...v, phone }))}
+          onChange={(phone) => change('phone', phone)}
           errors={errors.phone ? [errors.phone] : []}
         />
       ) : null}
@@ -278,8 +290,12 @@ export function DetailsForm({
             <label key={offer.id} className="pub-radio">
               <input type="radio" name="offer" checked={offerId === offer.id} onChange={() => setOfferId(offer.id)} />
               <span>
-                {offer.name}
-                {offer.description ? <small className="pub-hint">{offer.description}</small> : null}
+                {translated(offer.name, offer.translations, locale, 'name')}
+                {offer.description ? (
+                  <small className="pub-hint">
+                    {translated(offer.description, offer.translations, locale, 'description')}
+                  </small>
+                ) : null}
               </span>
             </label>
           ))}

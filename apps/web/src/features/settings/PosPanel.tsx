@@ -1,3 +1,4 @@
+import { pickLocale } from '@guestit/contracts';
 import type { IssuedPosSecret, PosConnection, PosEvent, PosEventStatus } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -107,7 +108,7 @@ function ConnectionRow({
   const submit = useSubmitKey();
   const onError = usePosError();
   const { guard, panel } = useStepUp();
-  const locale = i18n.language === 'en' ? 'en' : 'nl';
+  const locale = pickLocale([i18n.language]) ?? 'nl';
   const when = (value: string) => formatDateTime(value, locale, location.timezone);
   const issue = useMutation({
     mutationFn: () => guard(() => api.issuePosSecret(scope, c.id, c.version, { idempotencyKey: submit.current() })),
@@ -270,7 +271,7 @@ function EventLog() {
   const scope = useScope();
   const { location } = useCurrent();
   const events = useQuery({ queryKey: useSettingsKey('pos-events'), queryFn: () => api.posEvents(scope) });
-  const locale = i18n.language === 'en' ? 'en' : 'nl';
+  const locale = pickLocale([i18n.language]) ?? 'nl';
   return (
     <section className="edcard setcard" aria-labelledby="pos-events">
       <div className="edtitle">

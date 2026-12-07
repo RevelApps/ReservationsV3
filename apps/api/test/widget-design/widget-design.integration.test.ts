@@ -1,0 +1,209 @@
+import type { INestApplication } from '@nestjs/common';
+import {
+  ErrorEnvelope,
+  LocationSettings,
+  PublicLocation,
+  ReservationType,
+  type WidgetDesign,
+  WidgetDesignState,
+} from '@guestit/contracts';
+import { Client } from 'pg';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { restaurant, type Restaurant } from '../capacity/capacity-setup';
+import { createStaff } from '../support/auth-client';
+import { grant, idempotency, signIn } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+
+// FEAT-021 part (a) — the widget editor's draft, Publish and Restore against
+// the real api and database (register DR-146, DR-157): a saved draft
+// survives a reload and guests do not see it (AC-1, AC-2); Publish makes it
+// what the booking page shows; Restore puts the published design back
+// (AC-3); both are audited with the design before and after (AC-8); a stale
+// version is refused; floor staff and another location get nothing.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: Restaurant;
+let other: Restaurant;
+const clock = new FakeClock(new Date('2026-09-24T10:00:00.000Z'));
+const SLUG = 'pub-wd-a';
+let ips = 0;
+
+const err = (res: request.Response) => ErrorEnvelope.parse(res.body).error;
+const state = (res: request.Response) => {
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return WidgetDesignState.parse(res.body);
+};
+const load = async (target = r) => state(await target.admin.send('get', target.path('/widget-design')));
+const save = (version: number, design: WidgetDesign, client = r.admin) =>
+  client.send('put', r.path('/widget-design/draft'), { version, design }, { headers: idempotency() });
+const act = (action: 'publish' | 'restore', version: number, client = r.admin) =>
+  client.send('post', r.path(`/widget-design/${action}`), { version }, { headers: idempotency() });
+const page = async () => {
+  const res = await request(app.getHttpServer())
+    .get(`/public/book/${SLUG}`)
+    .set('X-Forwarded-For', `198.51.100.${(ips += 1)}`);
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+  return PublicLocation.parse(res.body);
+};
+
+beforeAll(async () => {
+  process.env.TRUST_PROXY = 'loopback';
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  r = await restaurant(app, 'wd-a');
+  other = await restaurant(app, 'wd-b');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+}, 180_000);
+
+afterAll(async () => {
+  delete process.env.TRUST_PROXY;
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('the widget design (FEAT-021)', () => {
+  it('starts from the widget look settings, and guests see that default until the first Publish', async () => {
+    const first = await load();
+    expect(first).toMatchObject({ everPublished: false, changed: false, version: 0, draftSavedAt: null });
+    expect(first.draft).toEqual(first.published);
+    expect(first.draft.layout).toBe('compact');
+    expect((await page()).design).toEqual(first.published);
+  });
+
+  it('saves a draft that survives a reload, without changing the booking page (AC-1, AC-2)', async () => {
+    const start = await load();
+    const draft: WidgetDesign = {
+      ...start.draft,
+      layout: 'cards',
+      palette: { ...start.draft.palette, button: '#1E3A5F', page: '#FAF7F2' },
+      buttonText: 'auto',
+      font: 'modern_serif',
+      texts: { en: { title: 'Book a table' } },
+    };
+    const saved = state(await save(start.version, draft));
+    expect(saved).toMatchObject({ version: 1, changed: true, everPublished: false });
+    expect(saved.draftSavedAt).not.toBeNull();
+    const reloaded = await load();
+    expect(reloaded.draft).toEqual(draft);
+    expect((await page()).design).toEqual(start.published);
+
+    // A save with the old version is refused, and changes nothing.
+    const stale = await save(start.version, { ...draft, layout: 'banner' });
+    expect(stale.status).toBe(409);
+    expect(err(stale).code).toBe('STALE_VERSION');
+    expect((await load()).draft.layout).toBe('cards');
+  });
+
+  it('refuses a design that is not one: a bad colour, an unknown field, corners out of range', async () => {
+    const { draft, version } = await load();
+    const bad = [
+      { ...draft, palette: { ...draft.palette, button: 'red' } },
+      { ...draft, extra: true },
+      { ...draft, corners: 40 },
+    ];
+    for (const design of bad) {
+      expect((await save(version, design as WidgetDesign)).status).toBe(422);
+    }
+  });
+
+  it('Publish makes the draft what guests see, audited with before and after (AC-2, AC-8)', async () => {
+    const before = await load();
+    const published = state(await act('publish', before.version));
+    expect(published).toMatchObject({ everPublished: true, changed: false });
+    expect(published.published).toEqual(before.draft);
+    expect(published.publishedAt).not.toBeNull();
+    expect(published.publishedBy).toBeTruthy();
+    expect((await page()).design.layout).toBe('cards');
+    const { rows } = await owner.query<{ before: { design: WidgetDesign }; after: { design: WidgetDesign } }>(
+      `SELECT before_json AS before, after_json AS after FROM audit_event
+        WHERE action = 'widget.published' AND location_id = $1`,
+      [r.scope.locationId],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.after.design.layout).toBe('cards');
+    expect(rows[0]!.before.design.layout).toBe('compact');
+    // A second editor still on the old version cannot publish over it.
+    expect((await act('publish', before.version)).status).toBe(409);
+  });
+
+  it('Restore puts the published design back into the draft, audited (AC-3, AC-8)', async () => {
+    const start = await load();
+    const changed = state(await save(start.version, { ...start.draft, layout: 'banner', corners: 0 }));
+    expect(changed.changed).toBe(true);
+    expect((await page()).design.layout).toBe('cards');
+    const restored = state(await act('restore', changed.version));
+    expect(restored.changed).toBe(false);
+    expect(restored.draft).toEqual(start.published);
+    const { rows } = await owner.query<{ before: { design: WidgetDesign } }>(
+      `SELECT before_json AS before FROM audit_event WHERE action = 'widget.restored' AND location_id = $1`,
+      [r.scope.locationId],
+    );
+    expect(rows.at(-1)!.before.design.layout).toBe('banner');
+  });
+
+  it('shows package details only for the types the page offers', async () => {
+    const created = await r.admin.send(
+      'post',
+      r.path('/reservation-types'),
+      { name: 'Lunch', colour: '#a8761f', active: true },
+      { headers: idempotency() },
+    );
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const lunch = ReservationType.parse(created.body);
+    const { draft, version } = await load();
+    const items = {
+      [lunch.id]: { description: { nl: 'Drie gangen', en: 'Three courses' }, priceCents: 3950, photo: null },
+      '0190a000-0000-7000-8000-0000000000ff': { description: {}, priceCents: 100, photo: null },
+    };
+    const saved = state(await save(version, { ...draft, packages: { columns: 2, photo: 'none', items } }));
+    state(await act('publish', saved.version));
+    // The location does not ask for a type yet: no package shows.
+    expect((await page()).design.packages.items).toEqual({});
+
+    const {
+      locationId: _l,
+      inherited,
+      ...local
+    } = LocationSettings.parse((await r.admin.send('get', r.path('/settings'))).body);
+    const overrides = Object.fromEntries(
+      Object.entries(inherited).map(([key, v]) => [key, v.source === 'location' ? v.value : null]),
+    );
+    const asked = await r.admin.send(
+      'put',
+      r.path('/settings'),
+      { ...local, overrides, widgetAskReservationType: true },
+      { headers: idempotency() },
+    );
+    expect(asked.status, JSON.stringify(asked.body)).toBe(200);
+    const shown = await page();
+    expect(shown.design.packages.columns).toBe(2);
+    expect(shown.design.packages.items).toEqual({ [lunch.id]: items[lunch.id] });
+  });
+
+  it('needs settings.modify, and another location sees and changes nothing', async () => {
+    const user = await createStaff(app);
+    await grant(app, user.id, r.scope, 'floor_staff');
+    const floor = await signIn(app, user.email);
+    const { draft, version } = await load();
+    expect((await floor.send('get', r.path('/widget-design'))).status).toBe(403);
+    expect((await save(version, draft, floor)).status).toBe(403);
+    expect((await act('publish', version, floor)).status).toBe(403);
+
+    const outside = `/orgs/${other.scope.organisationId}/locations/${r.scope.locationId}/widget-design`;
+    expect((await other.admin.send('get', outside)).status).toBe(404);
+    expect((await other.admin.send('get', r.path('/widget-design'))).status).toBe(404);
+    const theirs = await load(other);
+    expect(theirs.everPublished).toBe(false);
+  });
+
+  it('needs an Idempotency-Key on every change', async () => {
+    const { draft, version } = await load();
+    expect((await r.admin.send('put', r.path('/widget-design/draft'), { version, design: draft })).status).toBe(400);
+  });
+});

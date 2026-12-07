@@ -4,7 +4,7 @@ import { api } from '../../lib/api/endpoints';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { NotificationList } from '../notifications/NotificationList';
 import { useScope } from '../reservations/queries';
-import { SaveBar, SettingRow, Switch } from './controls';
+import { invalidFields, SaveBar, SettingRow, Switch, TextInput } from './controls';
 import { useSettingsKey } from './queries';
 import { TemplatesCard } from './TemplatesCard';
 import { useLocationDraft } from './useLocationDraft';
@@ -30,14 +30,21 @@ export function EmailsPanel({ readOnly }: { readOnly: boolean }) {
   if (d.query.isPending) return <LoadingState />;
   if (d.query.error || !d.draft) return <ErrorState error={d.query.error} onRetry={() => void d.query.refetch()} />;
   const draft = d.draft;
+  const bad = invalidFields(d.error);
   const toggle = (
-    key: 'reminderEnabled' | 'cancellationEmailEnabled' | 'waitlistOfferEmailEnabled' | 'smsEnabled',
+    key:
+      | 'reminderEnabled'
+      | 'cancellationEmailEnabled'
+      | 'waitlistOfferEmailEnabled'
+      | 'smsEnabled'
+      | 'changeEmailEnabled'
+      | 'reviewRequestEnabled',
     first = false,
   ) => (
     <SettingRow first={first} title={t(`settings.emails.${key}.title`)} hint={t(`settings.emails.${key}.hint`)}>
       <Switch
         label={t(`settings.emails.${key}.title`)}
-        checked={draft[key]}
+        checked={draft[key] ?? false}
         disabled={readOnly}
         onChange={(v) => d.update({ [key]: v })}
       />
@@ -81,11 +88,29 @@ export function EmailsPanel({ readOnly }: { readOnly: boolean }) {
             <p className="sub">{t('settings.emails.otherSub')}</p>
             {toggle('cancellationEmailEnabled', true)}
             {toggle('waitlistOfferEmailEnabled')}
+            {/* FEAT-019 item 7: a staff move to another date or time is told to the guest. */}
+            {toggle('changeEmailEnabled')}
           </div>
           <div className="edsec">
             <h3>{t('settings.emails.sms')}</h3>
             <p className="sub">{t('settings.emails.smsSub')}</p>
             {toggle('smsEnabled', true)}
+          </div>
+          {/* FEAT-019 item 7 (DR-148): three hours after the visit, by e-mail; off until there is a link. */}
+          <div className="edsec">
+            <h3>{t('settings.emails.review')}</h3>
+            <p className="sub">{t('settings.emails.reviewSub')}</p>
+            <TextInput
+              label={t('settings.emails.reviewLink')}
+              type="url"
+              maxLength={500}
+              value={draft.reviewLink ?? ''}
+              disabled={readOnly}
+              invalid={bad.has('reviewLink')}
+              onChange={(v) => d.update({ reviewLink: v.trim() === '' ? null : v.trim() })}
+            />
+            {bad.has('reviewLink') ? <p className="field-error">{t('settings.emails.reviewLinkNeeded')}</p> : null}
+            {toggle('reviewRequestEnabled', true)}
           </div>
         </div>
         <div className="pfoot">

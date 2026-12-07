@@ -1,0 +1,89 @@
+import { defaultWidgetDesign, emailPromotion, type WidgetDesign } from '@guestit/contracts';
+import { describe, expect, it } from 'vitest';
+import { emailLayout } from './email-design.ts';
+import { defaultTemplate, renderMessage } from './render.ts';
+
+// FEAT-022 (register DR-147, DR-159): the guest e-mail designed with the
+// widget — buttons from the message kind, the heading's fallback, the
+// promotion card only when complete, and every own text escaped.
+
+const values = { name: 'Anna', party: '2', date: 'zaterdag 3 oktober', time: '19:00', restaurant: 'De Gans' };
+const link = 'https://reserve.example/manage/AAAAAAAAAAAAAAAAAAAAAA';
+const image = (id: string) => `https://reserve.example/api/public/book/de-gans/images/${id}`;
+const designed = (email: Partial<WidgetDesign['email']> = {}): WidgetDesign => {
+  const base = defaultWidgetDesign({ accent: '#7D7B57', headings: 'serif', corners: 12 });
+  return { ...base, email: { ...base.email, ...email } };
+};
+
+describe('the e-mail layout (FEAT-022)', () => {
+  it('confirmation, change, reminder and request confirmed get Change and Cancel; a cancellation does not', () => {
+    for (const template of ['confirmation', 'change', 'reminder', 'request_confirmed'] as const) {
+      expect(emailLayout({ design: null, locale: 'nl', template, imageUrl: image, manageLink: link }).actions).toEqual({
+        change: `${link}#change`,
+        cancel: `${link}#cancel`,
+      });
+    }
+    expect(
+      emailLayout({ design: null, locale: 'nl', template: 'cancellation', imageUrl: image, manageLink: null }).actions,
+    ).toBeNull();
+    expect(
+      emailLayout({ design: null, locale: 'nl', template: 'request_received', imageUrl: image, manageLink: link })
+        .actions,
+    ).toBeNull();
+  });
+
+  it('an empty own heading shows the standard one in the guest’s language (AC-3)', () => {
+    const design = designed({ heading: { nl: 'Welkom!', en: '  ' } });
+    const of = (locale: 'nl' | 'en' | 'de') =>
+      emailLayout({ design, locale, template: 'confirmation', imageUrl: image, manageLink: link }).heading;
+    expect(of('nl')).toBe('Welkom!');
+    expect(of('en')).toBe('Your reservation is confirmed');
+    expect(of('de')).toBe('Ihre Reservierung ist bestätigt');
+  });
+
+  it('the e-mail logo has its own height, apart from the widget logo (AC-1)', () => {
+    const design = designed({ logo: { height: 64, background: '#FFFFFF', bar: true, centred: true, image: 'a1' } });
+    design.logo.height = 30;
+    const layout = emailLayout({ design, locale: 'nl', template: 'change', imageUrl: image, manageLink: link });
+    expect(layout.logo).toEqual({ url: image('a1'), height: 64, background: '#FFFFFF', bar: true, centred: true });
+    expect(renderMessage('nl', defaultTemplate('nl', 'change'), values, layout).html).toContain('height:64px');
+  });
+
+  it('the promotion card shows only when switched on and complete (AC-4)', () => {
+    const complete = {
+      enabled: true,
+      photo: null,
+      title: { nl: 'Proeverij' },
+      text: {},
+      button: { nl: 'Meer' },
+      url: 'https://x.example/p',
+    };
+    expect(emailPromotion(designed({ promotion: complete }).email, 'en')).toMatchObject({ title: 'Proeverij' });
+    expect(emailPromotion(designed({ promotion: { ...complete, enabled: false } }).email, 'nl')).toBeNull();
+    expect(emailPromotion(designed({ promotion: { ...complete, url: null } }).email, 'nl')).toBeNull();
+    expect(emailPromotion(designed({ promotion: { ...complete, button: {} } }).email, 'nl')).toBeNull();
+  });
+
+  it('own texts are escaped; Cancel is red with white text whatever the design', () => {
+    const design = designed({
+      heading: { nl: '<script>x</script>' },
+      promotion: {
+        enabled: true,
+        photo: null,
+        title: { nl: '"><img src=x>' },
+        text: { nl: 'a & b' },
+        button: { nl: 'Ga' },
+        url: 'https://x.example/?a=1&b=2',
+      },
+    });
+    const layout = emailLayout({ design, locale: 'nl', template: 'confirmation', imageUrl: image, manageLink: link });
+    const { html, text } = renderMessage('nl', defaultTemplate('nl', 'confirmation'), { ...values, link }, layout);
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img src=x>');
+    expect(html).toContain('&lt;script&gt;x&lt;/script&gt;');
+    expect(html).toContain('a &amp; b');
+    expect(html).toContain('href="https://x.example/?a=1&amp;b=2"');
+    expect(html).toMatch(/background:#B42318;color:#FFFFFF;[^>]*>Annuleren<\/a>/);
+    expect(text).toContain(`Reservering wijzigen: ${link}#change`);
+  });
+});

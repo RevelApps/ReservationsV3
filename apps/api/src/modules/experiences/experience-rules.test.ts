@@ -53,6 +53,7 @@ const experience = (extra: Partial<Experience> = {}): Experience => ({
   rewardQuantity: 1,
   rewardUnitCost: '4.00',
   guestConditions: null,
+  translations: {},
   version: 1,
   createdAt: '2026-09-01T00:00:00.000Z',
   updatedAt: '2026-09-01T00:00:00.000Z',

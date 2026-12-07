@@ -1,7 +1,13 @@
 import type { Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import type { DB } from '../../database/db.generated';
-import { type OfferBooking, offerCurrent, offerRefusal, type OfferRule } from '@guestit/contracts';
+import {
+  type OfferBooking,
+  offerCurrent,
+  offerRefusal,
+  type OfferRule,
+  type OfferTranslations,
+} from '@guestit/contracts';
 
 /**
  * Offers as one location sees them (block B22a; SET-004; DR-73 c and
@@ -14,6 +20,8 @@ export interface OfferRow extends OfferRule {
   locationId: string | null;
   name: string;
   description: string;
+  /** FEAT-019 item 4. */
+  translations: OfferTranslations;
   version: number;
 }
 
@@ -22,6 +30,7 @@ const COLUMNS = [
   'o.location_id',
   'o.name',
   'o.description',
+  'o.translations',
   'o.weekdays',
   'o.from_time',
   'o.to_time',
@@ -40,6 +49,7 @@ type Raw = {
   location_id: string | null;
   name: string;
   description: string;
+  translations: unknown;
   weekdays: number[];
   from_time: string | null;
   to_time: string | null;
@@ -59,6 +69,7 @@ export function toOfferRow(row: Raw): OfferRow {
     locationId: row.location_id,
     name: row.name,
     description: row.description,
+    translations: (row.translations ?? {}) as OfferTranslations,
     weekdays: row.weekdays.map(Number),
     fromTime: row.from_time === null ? null : row.from_time.slice(0, 5),
     toTime: row.to_time === null ? null : row.to_time.slice(0, 5),

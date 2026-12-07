@@ -1,6 +1,7 @@
-import { CAPTCHA_HEADER, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
+import { CAPTCHA_HEADER, defaultWidgetDesign, IDEMPOTENCY_KEY_HEADER } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { guestLanguage } from '../../public/language';
 import { error, fakeApi, ok } from '../../test/harness';
 import { booked, day, hold, month, publicLocation, renderPublic, SLUG, slot, TODAY } from '../../test/public-kit';
 
@@ -57,6 +58,19 @@ describe('the booking page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
     expect(await screen.findByRole('heading', { name: 'Book a table', level: 1 })).toBeVisible();
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('FEAT-019: shows the four languages as codes and starts in the location language when nothing else names one', async () => {
+    guestLanguage.set('location');
+    api({ [`GET ${BOOK}`]: () => ok(publicLocation({ defaultLanguage: 'de' })) });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByRole('heading', { name: 'Tisch reservieren', level: 1 })).toBeVisible();
+    for (const name of ['Nederlands', 'English', 'Deutsch', 'Français'])
+      expect(screen.getByRole('button', { name })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Deutsch' })).toHaveTextContent('DE');
+    fireEvent.click(screen.getByRole('button', { name: 'Français' }));
+    expect(await screen.findByRole('heading', { name: /réserver une table/i, level: 1 })).toBeVisible();
+    expect(document.documentElement.lang).toBe('fr');
   });
 
   it('books end to end: a time takes a hold, confirming consumes it, the manage link is shown once', async () => {
@@ -284,6 +298,24 @@ describe('the booking page', () => {
     expect(calls.count(RESERVE)).toBe(0);
   });
 
+  it('FEAT-021 item 7: after the first attempt each field is checked again as the guest types', async () => {
+    api();
+    renderPublic(`/book/${SLUG}`);
+    await toDetails();
+    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    expect(await screen.findAllByText('Vul dit in.')).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Naam'), { target: { value: 'Sanne' } });
+    // The name is fine now: its red border and message go; the e-mail stays marked, with its message.
+    expect(screen.getByLabelText('Naam')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('E-mailadres')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getAllByText('Vul dit in.')).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@' } });
+    expect(screen.getByText('Vul een geldig e-mailadres in.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'sanne@example.nl' } });
+    expect(screen.getByLabelText('E-mailadres')).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('the note and marketing questions follow the widget: shown and sent when on, absent and not sent when off (block B26; SET-003)', async () => {
     const on = api();
     const view = renderPublic(`/book/${SLUG}`);
@@ -320,20 +352,18 @@ describe('the booking page', () => {
   });
 
   it('the look settings reach the page: accent colour, corners and heading font (block B26; SET-003)', async () => {
+    // FEAT-021: until the first Publish the server sends the design derived from the look settings.
+    const look = { accent: '#1F5F4A', corners: 16, headings: 'serif' } as const;
     api({
       [`GET ${BOOK}`]: () =>
-        ok(
-          publicLocation({
-            widget: { ...publicLocation().widget, accent: '#1F5F4A', corners: 16, headings: 'serif' },
-          }),
-        ),
+        ok(publicLocation({ widget: { ...publicLocation().widget, ...look }, design: defaultWidgetDesign(look) })),
     });
     const { container } = renderPublic(`/book/${SLUG}`);
     await cta('Kies een tijd');
     const shell = container.querySelector<HTMLElement>('.pub')!;
     expect(shell.style.getPropertyValue('--pub-accent')).toBe('#1F5F4A');
     expect(shell.style.getPropertyValue('--pub-radius')).toBe('16px');
-    expect(shell.dataset.headings).toBe('serif');
+    expect(shell.dataset.font).toBe('classic_serif');
   });
 
   it('a duplicate booking is explained; the marketing source of the link is passed on', async () => {
@@ -351,6 +381,7 @@ describe('the booking page', () => {
       id,
       name,
       description: '',
+      translations: {},
       weekdays: [],
       fromTime: null,
       toTime: null,
@@ -449,8 +480,8 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
         ok(
           publicLocation({
             reservationTypes: [
-              { id: LUNCH, name: 'Lunch' },
-              { id: HIGH_WINE, name: 'High Wine' },
+              { id: LUNCH, name: 'Lunch', translations: { de: { name: 'Mittagessen' } }, weekdays: [] },
+              { id: HIGH_WINE, name: 'High Wine', translations: {}, weekdays: [] },
             ],
           }),
         ),
@@ -489,5 +520,149 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
     expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
     expect(screen.getByText('Waarvoor').nextSibling).toHaveTextContent('High Wine');
+  });
+
+  it('FEAT-021: the published design reaches the page — colours, button text, own texts and packages', async () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              { id: LUNCH, name: 'Lunch', translations: {}, weekdays: [] },
+              { id: HIGH_WINE, name: 'High Wine', translations: {}, weekdays: [] },
+            ],
+            design: {
+              ...design,
+              layout: 'cards',
+              font: 'geometric',
+              palette: { ...design.palette, button: '#F2D16B', page: '#FAF7F2', heading: '#1E3A5F' },
+              buttonText: 'auto',
+              texts: { nl: { title: 'Kom bij ons eten', packageQuestion: 'Kies je arrangement' } },
+              packages: {
+                columns: 2,
+                photo: 'none',
+                items: { [LUNCH]: { description: { nl: 'Drie gangen' }, priceCents: 3950 } },
+              },
+            },
+          }),
+        ),
+    });
+    const { container } = renderPublic(`/book/${SLUG}`);
+    await screen.findByRole('heading', { name: 'Kom bij ons eten', level: 1 });
+    const shell = container.querySelector<HTMLElement>('.pub')!;
+    expect(shell.dataset.layout).toBe('cards');
+    expect(shell.dataset.font).toBe('geometric');
+    expect(shell.style.getPropertyValue('--pub-page')).toBe('#FAF7F2');
+    expect(shell.style.getPropertyValue('--pub-heading')).toBe('#1E3A5F');
+    // A light button gets black text (AC-5).
+    expect(shell.style.getPropertyValue('--pub-btn-ink')).toBe('#000000');
+    const group = screen.getByRole('group', { name: /Kies je arrangement/ });
+    const lunch = within(group).getByRole('button', { name: /Lunch/ });
+    expect(lunch).toHaveTextContent('Drie gangen');
+    expect(lunch).toHaveTextContent(/€\s?39,50/);
+    expect(group.querySelector('.pub-pkgs')).toHaveAttribute('data-cols', '2');
+    fireEvent.click(lunch);
+    expect(lunch).toHaveAttribute('aria-pressed', 'true');
+    // A text left empty keeps the standard one.
+    expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeInTheDocument();
+  });
+
+  it('FEAT-021 part (b): the logo, the top photo and package photos come from the public image route', async () => {
+    const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'sans', corners: 12 });
+    const LOGO = '0192f0a0-0000-7000-8000-0000000000a1';
+    const PHOTO = '0192f0a0-0000-7000-8000-0000000000a2';
+    const DISH = '0192f0a0-0000-7000-8000-0000000000a3';
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [{ id: LUNCH, name: 'Lunch', translations: {}, weekdays: [] }],
+            design: {
+              ...design,
+              logo: { ...design.logo, image: LOGO },
+              top: { variant: 'photo_above_logo', photo: PHOTO, height: 200, zoom: 150, x: 30, y: 70 },
+              packages: {
+                columns: 1,
+                photo: 'top',
+                items: { [LUNCH]: { description: {}, priceCents: null, photo: DISH } },
+              },
+            },
+          }),
+        ),
+    });
+    const { container } = renderPublic(`/book/${SLUG}`);
+    await screen.findByRole('heading', { level: 1 });
+    const image = (id: string) => `/api/public/book/${SLUG}/images/${id}`;
+    const shell = container.querySelector<HTMLElement>('.pub')!;
+    expect(shell.dataset.top).toBe('photo_above_logo');
+    expect(shell.style.getPropertyValue('--pub-top-h')).toBe('200px');
+    expect(container.querySelector('.pub-logo img')).toHaveAttribute('src', image(LOGO));
+    const photo = container.querySelector<HTMLImageElement>('.pub-top img')!;
+    expect(photo).toHaveAttribute('src', image(PHOTO));
+    expect(photo.style.objectPosition).toBe('30% 70%');
+    expect(photo.style.transform).toBe('scale(1.5)');
+    // The photo comes before the header with the logo; nothing in the guest page is editable.
+    expect(container.querySelector('.pub-top')!.compareDocumentPosition(container.querySelector('.pub-head')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(container.querySelector('.pub-edit')).toBeNull();
+    const lunch = await screen.findByRole('button', { name: /Lunch/ });
+    expect(lunch.querySelector('img')).toHaveAttribute('src', image(DISH));
+  });
+
+  it('FEAT-021 part (b): /embed/<slug> is the same page, and tells the frame its height', async () => {
+    api({});
+    const parent = { postMessage: vi.fn() };
+    vi.stubGlobal('parent', parent);
+    const { container } = renderPublic(`/embed/${SLUG}`);
+    await screen.findByRole('heading', { level: 1 });
+    expect(container.querySelector('.pub')).toHaveClass('pub-embed');
+    await waitFor(() =>
+      expect(parent.postMessage).toHaveBeenCalledWith({ type: 'guestit:height', height: expect.any(Number) }, '*'),
+    );
+  });
+
+  it('FEAT-020: only the types offered that day; the chosen type goes with availability and the hold', async () => {
+    const calls = api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            reservationTypes: [
+              { id: LUNCH, name: 'Lunch', translations: {}, weekdays: [6, 7] },
+              { id: HIGH_WINE, name: 'High Wine', translations: {}, weekdays: [] },
+            ],
+          }),
+        ),
+    });
+    renderPublic(`/book/${SLUG}`);
+    const group = await screen.findByRole('group', { name: /Waarvoor kom je/ });
+    // TODAY (20 November 2026) is a Friday: the weekend lunch is not offered.
+    await waitFor(() =>
+      expect(
+        within(group)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ).toEqual(['High Wine']),
+    );
+    fireEvent.click(within(group).getByRole('button', { name: 'High Wine' }));
+    const urls = (path: string) =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => new URL(String(input), 'http://localhost'))
+        .filter((url) => url.pathname.endsWith(path));
+    await waitFor(() => expect(urls('/availability/month').at(-1)!.searchParams.get('type')).toBe(HIGH_WINE));
+    await toDetails();
+    expect(urls('/availability').at(-1)!.searchParams.get('type')).toBe(HIGH_WINE);
+    expect(calls.calls.find((c) => c.key === HOLDS)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
+  });
+
+  it('FEAT-019: a type shows its name in the guest language, else the stored name', async () => {
+    withTypes();
+    renderPublic(`/book/${SLUG}`, 'de');
+    await screen.findByRole('heading', { name: 'Tisch reservieren', level: 1 });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mittagessen' })).toBeVisible());
+    expect(screen.getByRole('button', { name: 'High Wine' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Lunch' })).toBeNull();
   });
 });

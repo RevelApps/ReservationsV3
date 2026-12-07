@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { FilterRow } from './FiltersMenu';
 import { NO_TYPE } from './model';
 import type { TypeInfo } from './ReservationList';
 
@@ -9,9 +10,6 @@ interface Props {
   /** The chosen type id, NO_TYPE, or null for all. */
   value: string | null;
   onChange: (value: string | null) => void;
-  /** 'bar': the counts above the list (a quick filter); 'filter': the Type section of the filter panel. */
-  variant?: 'bar' | 'filter';
-  label?: React.ReactNode;
 }
 
 /**
@@ -19,8 +17,10 @@ interface Props {
  * active type, plus a switched-off type that bookings of this day still
  * carry, plus "No type". A chip filters the list; the counts are those of the
  * period report (register DR-78). Shown only when there is a type to show.
+ * FEAT-014 item 2: only inside the Filters menu — the separate row of type
+ * chips above the grid is gone.
  */
-export function TypeBar({ types, counts, value, onChange, variant = 'bar', label }: Props) {
+export function TypeBar({ types, counts, value, onChange }: Props) {
   const { t } = useTranslation();
   const shown = [...types.entries()].filter(([id, x]) => x.active || (counts.get(id) ?? 0) > 0);
   if (shown.length === 0) return null;
@@ -36,35 +36,19 @@ export function TypeBar({ types, counts, value, onChange, variant = 'bar', label
       {content} <span className="mono">{counts.get(key) ?? 0}</span>
     </button>
   );
-  const chips = [
-    ...shown.map(([id, x]) =>
-      chip(
-        id,
-        <>
-          <i className="typedot" style={{ background: x.colour }} />
-          {x.name}
-        </>,
-        t('res.type.only', { name: x.name }),
-      ),
-    ),
-    chip(NO_TYPE, t('res.type.none'), t('res.type.onlyNone')),
-  ];
-  if (variant === 'filter') {
-    return (
-      <>
-        {label}
-        {chips}
-      </>
-    );
-  }
   return (
-    <div className="typebar" role="group" aria-label={t('res.type.perType')}>
-      {chips}
-      {value !== null ? (
-        <button type="button" className="btn-text" onClick={() => onChange(null)}>
-          {t('res.type.all')}
-        </button>
-      ) : null}
-    </div>
+    <FilterRow label={t('res.type.label')}>
+      {shown.map(([id, x]) =>
+        chip(
+          id,
+          <>
+            <i className="typedot" style={{ background: x.colour }} />
+            {x.name}
+          </>,
+          t('res.type.only', { name: x.name }),
+        ),
+      )}
+      {chip(NO_TYPE, t('res.type.none'), t('res.type.onlyNone'))}
+    </FilterRow>
   );
 }

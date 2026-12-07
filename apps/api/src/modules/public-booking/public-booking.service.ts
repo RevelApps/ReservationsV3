@@ -5,6 +5,9 @@ import type {
   ExperienceEventRequest,
   ExperienceOfferQuery,
   ExperienceOffers,
+  ManageAvailabilityMonthQuery,
+  ManageAvailabilityQuery,
+  ManageChangeRequest,
   ManageView,
   MonthAvailability,
   PublicAvailabilityMonthQuery,
@@ -16,6 +19,7 @@ import type {
   PublicReservationRequest,
   PublicReservationResult,
 } from '@guestit/contracts';
+import { SUPPORTED_LOCALES, type Locale } from '@guestit/contracts';
 import { localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
 import { randomBytes } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
@@ -31,11 +35,12 @@ import { chosenExperience } from '../experiences/experience-gate';
 import { ExperienceOffersService } from '../experiences/experience-offers.service';
 import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
 import { loadReservation, loadReservationSettings, type Reservation } from '../reservations/reservation-records';
-import { type CreateReservationInput, ReservationsService } from '../reservations/reservations.service';
+import { type CreateReservationInput, guestMayChange, ReservationsService } from '../reservations/reservations.service';
 import { currentOnlineOffers } from '../settings/offer-records';
 import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
 import { googleState } from '../integrations/google/google-records';
 import { loadWidgetRow, loadWidgetSettings } from '../settings/settings-records';
+import { publishedDesign } from '../widget-design/widget-design-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { CAPTCHA_PROVIDER } from './public-abuse';
 import type { ManageScope, PublicScope } from './public-scope';
@@ -79,7 +84,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.inScope(scope, async (trx) => {
       const location = await trx
         .selectFrom('location')
-        .select(['name', 'town', 'phone', 'timezone'])
+        .select(['name', 'town', 'phone', 'timezone', 'default_language'])
         .where('organisation_id', '=', scope.organisationId)
         .where('id', '=', scope.locationId)
         .executeTakeFirstOrThrow();
@@ -106,13 +111,22 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         leadMinutes: settings.leadMinutes,
         horizonDays: settings.horizonDays,
         cancelHours: settings.cancelHours,
-        languages: ['nl', 'en'],
+        languages: [...SUPPORTED_LOCALES],
+        defaultLanguage: location.default_language as Locale,
         widget,
+        // FEAT-021: the published design (AC-2), packages only for the types offered here.
+        design: await publishedDesign(
+          trx,
+          scope.organisationId,
+          scope.locationId,
+          (types ?? []).map((t) => t.id),
+        ),
         deposit: settings.deposit ? { ...settings.deposit, perGuest: String(Number(settings.deposit.perGuest)) } : null,
         offers: offers.map((o) => ({
           id: o.id,
           name: o.name,
           description: o.description,
+          translations: o.translations,
           weekdays: o.weekdays,
           fromTime: o.fromTime,
           toTime: o.toTime,
@@ -222,6 +236,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         partySize: body.partySize,
         channel: 'online',
         ...(durationMinutes !== undefined ? { durationMinutes } : {}),
+        // FEAT-020: the server picks a table in a zone the chosen type allows, on a day and time it allows.
+        ...(body.reservationTypeId ? { reservationTypeId: body.reservationTypeId } : {}),
       },
       GUEST_ACTOR,
       { autoSeat: true },
@@ -339,6 +355,69 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     return this.manageView(scope);
   }
 
+  // ---- FEAT-022: the guest's own change (DR-147, DR-159) ----
+
+  /** The times for a change: as the booking page, with the reservation's own type. */
+  async manageDay(scope: ManageScope, query: ManageAvailabilityQuery): Promise<DayAvailability> {
+    const type = await this.changeType(scope);
+    return this.availability.day(scope, { ...query, channel: 'online', ...(type ? { type } : {}) });
+  }
+
+  async manageMonth(scope: ManageScope, query: ManageAvailabilityMonthQuery): Promise<MonthAvailability> {
+    const type = await this.changeType(scope);
+    return this.availability.month(scope, { ...query, channel: 'online', ...(type ? { type } : {}) });
+  }
+
+  /**
+   * The guest moves their booking: only while a free cancellation is possible
+   * (409 CANCEL_WINDOW_CLOSED), only what guestMayChange allows (409
+   * CHANGE_NOT_ALLOWED), never once the trial stopped taking bookings; the
+   * engine then checks it like a new online booking.
+   */
+  async manageChange(scope: ManageScope, body: ManageChangeRequest): Promise<ManageView> {
+    const { version, closed } = await this.inScope(scope, async (trx) => {
+      const reservation = await loadReservation(trx, scope.locationId, scope.reservationId);
+      if (!reservation) throw ApiError.notFound();
+      return { version: reservation.version, closed: await bookingClosed(trx, scope.organisationId) };
+    });
+    if (closed) throw publicBookingClosed();
+    const current = await this.manageView(scope);
+    if (!current.canChange) {
+      if (this.clock.now().getTime() > new Date(current.cancelUntil).getTime()) {
+        throw ApiError.conflict(
+          'CANCEL_WINDOW_CLOSED',
+          'The reservation can no longer be changed online; please contact the restaurant.',
+        );
+      }
+      throw ApiError.conflict(
+        'CHANGE_NOT_ALLOWED',
+        'This reservation cannot be changed online; contact the restaurant.',
+      );
+    }
+    const same =
+      body.date === current.reservation.date &&
+      body.time === current.reservation.time &&
+      body.partySize === current.reservation.partySize &&
+      !body.occurrence;
+    if (same) return current;
+    await this.reservations.guestChange(scope, scope.reservationId, {
+      version,
+      date: body.date,
+      time: body.time,
+      ...(body.occurrence ? { occurrence: body.occurrence } : {}),
+      partySize: body.partySize,
+    });
+    return this.manageView(scope);
+  }
+
+  private changeType(scope: ManageScope): Promise<string | undefined> {
+    return this.inScope(scope, async (trx) => {
+      const reservation = await loadReservation(trx, scope.locationId, scope.reservationId);
+      if (!reservation) throw ApiError.notFound();
+      return reservation.reservationTypeId ?? undefined;
+    });
+  }
+
   private async view(trx: Transaction<DB>, scope: ManageScope): Promise<ManageView> {
     const reservation = await loadReservation(trx, scope.locationId, scope.reservationId);
     if (!reservation) throw ApiError.notFound();
@@ -368,6 +447,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
       location: { name: location.name, town: location.town, phone: location.phone, timeZone: location.timezone },
       cancelUntil: cancelUntil.toISOString(),
       canCancel: open && reservation.visitStatus === 'expected' && this.clock.now().getTime() <= cancelUntil.getTime(),
+      canChange: guestMayChange(reservation) && this.clock.now().getTime() <= cancelUntil.getTime(),
+      maxPartySize: settings.onlineMaxParty,
     };
   }
 

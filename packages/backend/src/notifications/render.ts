@@ -1,9 +1,11 @@
 import type { NotificationLocale, NotificationTemplateKey } from '@guestit/contracts';
+import de from './locales/de.json';
 import en from './locales/en.json';
+import fr from './locales/fr.json';
 import nl from './locales/nl.json';
 
 /**
- * Guest messages (block B22b; DR-74 c): the built-in Dutch and English texts
+ * Guest messages (block B22b; DR-74 c): the built-in texts in the four languages (FEAT-019)
  * and the renderer. A text is plain text with `{placeholder}`s; the renderer
  * makes a text part and an HTML part in a fixed layout. Every literal piece
  * and every value is HTML-escaped, so neither a staff text nor a guest's name
@@ -11,7 +13,7 @@ import nl from './locales/nl.json';
  * is an http(s) URL.
  */
 
-const LOCALES = { nl, en } as const;
+const LOCALES = { nl, en, de, fr } as const;
 
 export interface MessageText {
   subject: string;
@@ -23,7 +25,7 @@ export function defaultTemplate(locale: NotificationLocale, key: NotificationTem
   return LOCALES[locale].templates[key];
 }
 
-/** Every built-in text and the layout strings, both languages (checked by a test). */
+/** Every built-in text and the layout strings, every language (checked by a test). */
 export const NOTIFICATION_LOCALES = LOCALES;
 
 export type MessageValues = Partial<Record<string, string>>;
@@ -61,7 +63,7 @@ function htmlLine(line: string, values: MessageValues): string {
     if (value === undefined) out += escapeHtml(match[0]);
     else if (name === 'link' && /^https?:\/\//.test(value)) {
       const href = escapeHtml(value);
-      out += `<a href="${href}" style="color:#1f5f4a">${href}</a>`;
+      out += `<a href="${href}" style="color:${values.__accent ?? STANDARD.accent}">${href}</a>`;
     } else out += escapeHtml(value);
     last = match.index + match[0].length;
   }
@@ -86,12 +88,64 @@ function withoutEmptyLines(text: string, values: MessageValues): string {
     .join('\n');
 }
 
+/**
+ * FEAT-022 (DR-159): what the published widget design adds to a guest
+ * e-mail. `look` is null before the first Publish (the standard look); the
+ * buttons come from the message kind, never from a text, so no setting can
+ * remove them.
+ */
+export interface EmailLayout {
+  look: {
+    page: string;
+    card: string;
+    text: string;
+    heading: string;
+    accent: string;
+    button: string;
+    buttonInk: string;
+    font: string;
+    corners: number;
+  } | null;
+  logo: { url: string; height: number; background: string | null; bar: boolean; centred: boolean } | null;
+  /** The confirmation's heading (own text or the standard one); null for no heading. */
+  heading: string | null;
+  promotion: { title: string; text: string; button: string; url: string; photoUrl: string | null } | null;
+  /** The two self-service buttons (one manage token, two sections of the manage page). */
+  actions: { change: string; cancel: string } | null;
+}
+
+/** Cancel is always red with white text (FEAT-022 behaviour 4); 5.9:1. */
+const CANCEL = { background: '#B42318', ink: '#FFFFFF' };
+const STANDARD = {
+  page: '#f4f2ee',
+  card: '#ffffff',
+  text: '#1d1d1b',
+  heading: '#1d1d1b',
+  accent: '#1f5f4a',
+  button: '#1f5f4a',
+  buttonInk: '#FFFFFF',
+  font: 'Helvetica,Arial,sans-serif',
+  corners: 8,
+};
+const safeUrl = (url: string) => /^https?:\/\//.test(url);
+
+function button(href: string, label: string, background: string, ink: string, corners: number): string {
+  return (
+    `<a href="${escapeHtml(href)}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 20px;` +
+    `background:${background};color:${ink};border-radius:${Math.min(corners, 24)}px;font-weight:bold;` +
+    `text-decoration:none">${escapeHtml(label)}</a>`
+  );
+}
+
 export function renderMessage(
   locale: NotificationLocale,
   given: MessageText,
   values: MessageValues & { restaurant: string },
+  extra?: EmailLayout,
 ): RenderedMessage {
   const template = { subject: given.subject, body: withoutEmptyLines(given.body, values) };
+  const look = extra?.look ?? STANDARD;
+  const shown = { ...values, __accent: look.accent };
   const layout = LOCALES[locale].layout;
   const footer = fill(layout.footer, values);
   const subject = fill(template.subject, values).replace(/[\r\n]+/g, ' ');
@@ -101,33 +155,76 @@ export function renderMessage(
     .map((paragraph) =>
       paragraph
         .split('\n')
-        .map((line) => htmlLine(line, values))
+        .map((line) => htmlLine(line, shown))
         .join('<br>'),
     )
     .map((paragraph) => `<p style="margin:0 0 16px">${paragraph}</p>`)
     .join('');
+  const corners = Math.min(look.corners, 24);
+  const logo = extra?.logo && safeUrl(extra.logo.url) ? extra.logo : null;
+  const align = logo?.centred ? 'center' : 'left';
+  const header = logo
+    ? `<div style="text-align:${align};margin:${logo.bar ? '-28px -28px 20px' : '0 0 20px'};` +
+      `${logo.bar ? `padding:16px 28px;border-radius:${corners}px ${corners}px 0 0;` : ''}` +
+      `${logo.background ? `background:${logo.background};` : ''}">` +
+      `<img src="${escapeHtml(logo.url)}" alt="${escapeHtml(values.restaurant)}" height="${logo.height}" ` +
+      `style="height:${logo.height}px;width:auto;max-width:100%;border:0;display:inline-block"></div>`
+    : `<div style="font-size:18px;font-weight:bold;margin:0 0 20px;color:${look.heading}">${escapeHtml(values.restaurant)}</div>`;
+  const heading = extra?.heading
+    ? `<h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${look.heading}">${escapeHtml(extra.heading)}</h1>`
+    : '';
+  const strings = LOCALES[locale].layout;
+  const actions =
+    extra?.actions && safeUrl(extra.actions.change) && safeUrl(extra.actions.cancel)
+      ? `<div style="margin:8px 0 20px">` +
+        button(extra.actions.change, strings.change, look.button, look.buttonInk, corners) +
+        button(extra.actions.cancel, strings.cancel, CANCEL.background, CANCEL.ink, corners) +
+        '</div>'
+      : '';
+  const promo = extra?.promotion && safeUrl(extra.promotion.url) ? extra.promotion : null;
+  const promotion = promo
+    ? `<div style="margin:4px 0 20px;border:1px solid ${look.accent};border-radius:${corners}px;overflow:hidden">` +
+      (promo.photoUrl && safeUrl(promo.photoUrl)
+        ? `<img src="${escapeHtml(promo.photoUrl)}" alt="" width="504" style="display:block;width:100%;height:auto;border:0">`
+        : '') +
+      `<div style="padding:16px">` +
+      `<div style="font-size:17px;font-weight:bold;margin:0 0 6px;color:${look.heading}">${escapeHtml(promo.title)}</div>` +
+      (promo.text ? `<p style="margin:0 0 12px">${escapeHtml(promo.text)}</p>` : '') +
+      button(promo.url, promo.button, look.accent, '#FFFFFF', corners) +
+      '</div></div>'
+    : '';
   const html =
     `<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>` +
-    '<body style="margin:0;padding:24px;background:#f4f2ee;font-family:Helvetica,Arial,sans-serif;color:#1d1d1b">' +
-    '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:8px;padding:28px 28px 12px">' +
-    `<div style="font-size:18px;font-weight:bold;margin:0 0 20px">${escapeHtml(values.restaurant)}</div>` +
+    `<body style="margin:0;padding:24px;background:${look.page};font-family:${look.font};color:${look.text}">` +
+    `<div style="max-width:560px;margin:0 auto;background:${look.card};border-radius:${corners}px;padding:28px 28px 12px">` +
+    header +
+    heading +
     `<div style="font-size:15px;line-height:1.5">${paragraphs}</div>` +
+    actions +
+    promotion +
     '</div>' +
     `<p style="max-width:560px;margin:16px auto 0;font-size:12px;color:#6b6b66">${escapeHtml(footer)}</p>` +
     '</body></html>';
+  const textActions = extra?.actions
+    ? `\n\n${strings.change}: ${extra.actions.change}\n${strings.cancel}: ${extra.actions.cancel}`
+    : '';
+  const textPromotion = promo ? `\n\n${promo.title}${promo.text ? `\n${promo.text}` : ''}\n${promo.url}` : '';
   return {
     subject,
-    text: `${fill(template.body, values)}\n\n-- \n${footer}\n`,
+    text: `${extra?.heading ? `${extra.heading}\n\n` : ''}${fill(template.body, values)}${textActions}${textPromotion}\n\n-- \n${footer}\n`,
     html,
     fromName: fill(layout.from, values).replace(/["\r\n<>]/g, ''),
   };
 }
 
-/** The messages that have an SMS (block B36): a cancellation goes by e-mail only (DR-74 d). */
-export type SmsTemplateKey = Exclude<NotificationTemplateKey, 'cancellation'>;
+/**
+ * The messages that have an SMS (block B36): a cancellation goes by e-mail only
+ * (DR-74 d), and so does the review request (FEAT-019; DR-148).
+ */
+export type SmsTemplateKey = Exclude<NotificationTemplateKey, 'cancellation' | 'review_request'>;
 
 export function hasSms(key: NotificationTemplateKey): key is SmsTemplateKey {
-  return key !== 'cancellation';
+  return key !== 'cancellation' && key !== 'review_request';
 }
 
 /**
@@ -138,6 +235,11 @@ export function hasSms(key: NotificationTemplateKey): key is SmsTemplateKey {
 export function renderSms(locale: NotificationLocale, key: SmsTemplateKey, values: MessageValues): string {
   const texts = LOCALES[locale].sms;
   return `${fill(texts[key], values).replace(/\s+/g, ' ').trim()}\n${texts.optOut}`;
+}
+
+/** FEAT-017 (DR-155): a staff reply as a text message — staff's own words with the opt-out line. */
+export function renderReplySms(locale: NotificationLocale, body: string): string {
+  return `${body.trim()}\n${LOCALES[locale].sms.optOut}`;
 }
 
 /** `jan.jansen@example.nl` → `j***@e***.nl`: enough to recognise, not to read (DR-74 f). */

@@ -3,6 +3,7 @@ import {
   DayAvailability,
   type ExperienceEventRequest,
   ExperienceOffers,
+  type ManageChangeRequest,
   ManageView,
   MonthAvailability,
   PublicHold,
@@ -30,13 +31,14 @@ export interface Write {
 
 export const publicApi = {
   location: (slug: string) => apiRequest('GET', book(slug), { schema: PublicLocation, anonymous: true }),
-  month: (slug: string, month: string, pax: number) =>
-    apiRequest('GET', book(slug, `/availability/month?month=${month}&pax=${pax}`), {
+  // FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply.
+  month: (slug: string, month: string, pax: number, type?: string | null) =>
+    apiRequest('GET', book(slug, `/availability/month?month=${month}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: MonthAvailability,
       anonymous: true,
     }),
-  day: (slug: string, date: string, pax: number) =>
-    apiRequest('GET', book(slug, `/availability?date=${date}&pax=${pax}`), {
+  day: (slug: string, date: string, pax: number, type?: string | null) =>
+    apiRequest('GET', book(slug, `/availability?date=${date}&pax=${pax}${type ? `&type=${type}` : ''}`), {
       schema: DayAvailability,
       anonymous: true,
     }),
@@ -68,4 +70,17 @@ export const publicApi = {
   manageView: (token: string) => apiRequest('GET', manage(token), { schema: ManageView, anonymous: true }),
   manageCancel: (token: string, idempotencyKey: string) =>
     apiRequest('POST', manage(token, '/cancel'), { body: {}, schema: ManageView, anonymous: true, idempotencyKey }),
+  // FEAT-022 (DR-147, DR-159): the guest's own change; the reservation's type applies on the server.
+  manageMonth: (token: string, month: string, pax: number) =>
+    apiRequest('GET', manage(token, `/availability/month?month=${month}&pax=${pax}`), {
+      schema: MonthAvailability,
+      anonymous: true,
+    }),
+  manageDay: (token: string, date: string, pax: number) =>
+    apiRequest('GET', manage(token, `/availability?date=${date}&pax=${pax}`), {
+      schema: DayAvailability,
+      anonymous: true,
+    }),
+  manageChange: (token: string, body: ManageChangeRequest, idempotencyKey: string) =>
+    apiRequest('POST', manage(token, '/change'), { body, schema: ManageView, anonymous: true, idempotencyKey }),
 };

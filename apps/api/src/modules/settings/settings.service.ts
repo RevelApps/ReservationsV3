@@ -129,6 +129,12 @@ export class SettingsService extends ScopedRepository {
           throw ApiError.validation([{ field: 'widgetAskReservationType', code: 'reservation_type_needed' }]);
         }
       }
+      // FEAT-019 item 7: asking for reviews needs the link they are sent to.
+      const reviewOn = body.reviewRequestEnabled ?? before.reviewRequestEnabled;
+      const reviewLink = body.reviewLink === undefined ? before.reviewLink : body.reviewLink || null;
+      if (reviewOn && !reviewLink) {
+        throw ApiError.validation([{ field: 'reviewLink', code: 'review_link_needed' }]);
+      }
       const o = body.overrides;
       const reservation = {
         lead_minutes: o.leadMinutes,
@@ -149,6 +155,10 @@ export class SettingsService extends ScopedRepository {
         reminder_min_days: body.reminderMinDays,
         cancellation_email_enabled: body.cancellationEmailEnabled,
         waitlist_offer_email_enabled: body.waitlistOfferEmailEnabled,
+        // FEAT-019 item 7: left out = unchanged (Kysely skips undefined).
+        change_email_enabled: body.changeEmailEnabled,
+        review_request_enabled: body.reviewRequestEnabled,
+        review_link: body.reviewLink === undefined ? undefined : body.reviewLink || null,
       };
       if (current) {
         await trx
@@ -242,7 +252,16 @@ export async function loadLocationSettings(
     loadReservationSettings(trx, locationId),
     trx
       .selectFrom('location_reservation_settings')
-      .select(['lead_minutes', 'horizon_days', 'online_max_party', 'cancel_hours', 'version'])
+      .select([
+        'lead_minutes',
+        'horizon_days',
+        'online_max_party',
+        'cancel_hours',
+        'change_email_enabled',
+        'review_request_enabled',
+        'review_link',
+        'version',
+      ])
       .where('location_id', '=', locationId)
       .executeTakeFirst(),
     loadWidgetRow(trx, locationId),
@@ -282,6 +301,10 @@ export async function loadLocationSettings(
     reminderMinDays: effective.reminderMinDays,
     cancellationEmailEnabled: effective.cancellationEmailEnabled,
     waitlistOfferEmailEnabled: effective.waitlistOfferEmailEnabled,
+    // FEAT-019 item 7 (DR-148).
+    changeEmailEnabled: local?.change_email_enabled ?? true,
+    reviewRequestEnabled: local?.review_request_enabled ?? false,
+    reviewLink: local?.review_link ?? null,
     version: local?.version ?? 0,
   };
 }

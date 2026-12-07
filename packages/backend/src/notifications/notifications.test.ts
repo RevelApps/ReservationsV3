@@ -12,7 +12,7 @@ import { EmailDeliveryOffError } from '../email/transport.ts';
 const placeholders = (text: string) => [...text.matchAll(/\{([a-z]+)\}/g)].map((m) => m[1]).sort();
 
 describe('built-in texts (acceptance 7)', () => {
-  it('every default message exists in Dutch and English, non-empty', () => {
+  it('every default message exists in every language, non-empty', () => {
     for (const key of NotificationTemplateKey.options) {
       for (const locale of NotificationLocale.options) {
         const text = defaultTemplate(locale, key);
@@ -20,16 +20,22 @@ describe('built-in texts (acceptance 7)', () => {
         expect(text.body.trim(), `${locale}.${key}.body`).not.toBe('');
       }
     }
-    expect(Object.keys(NOTIFICATION_LOCALES.nl.templates).sort()).toEqual([...NotificationTemplateKey.options].sort());
-    expect(Object.keys(NOTIFICATION_LOCALES.en.templates).sort()).toEqual([...NotificationTemplateKey.options].sort());
+    for (const locale of NotificationLocale.options) {
+      expect(Object.keys(NOTIFICATION_LOCALES[locale].templates).sort(), locale).toEqual(
+        [...NotificationTemplateKey.options].sort(),
+      );
+    }
+    expect([...NotificationLocale.options].sort()).toEqual(['de', 'en', 'fr', 'nl']);
   });
 
-  it('Dutch and English use the same placeholders, and only the ones the message offers', () => {
+  it('every language uses the placeholders of Dutch, and only the ones the message offers', () => {
     for (const key of NotificationTemplateKey.options) {
       const nl = defaultTemplate('nl', key);
-      const en = defaultTemplate('en', key);
-      expect(placeholders(nl.subject + nl.body), key).toEqual(placeholders(en.subject + en.body));
       for (const locale of NotificationLocale.options) {
+        const other = defaultTemplate(locale, key);
+        expect(placeholders(other.subject + other.body), `${locale}.${key}`).toEqual(
+          placeholders(nl.subject + nl.body),
+        );
         const text = defaultTemplate(locale, key);
         expect(unknownPlaceholders(key, text.subject, 'subject'), `${locale}.${key}.subject`).toEqual([]);
         expect(unknownPlaceholders(key, text.body, 'body'), `${locale}.${key}.body`).toEqual([]);
@@ -45,7 +51,7 @@ describe('built-in texts (acceptance 7)', () => {
     expect(defaultTemplate('nl', 'waitlist_offer').body).toContain('{minutes}');
   });
 
-  it('the layout strings exist in both languages', () => {
+  it('the layout strings exist in every language', () => {
     for (const locale of NotificationLocale.options) {
       expect(NOTIFICATION_LOCALES[locale].layout.footer).toContain('{restaurant}');
       expect(NOTIFICATION_LOCALES[locale].layout.from).toContain('{restaurant}');

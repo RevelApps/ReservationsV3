@@ -9,6 +9,8 @@ import {
   RESERVATION_STATUSES,
   type ResolveDecision,
   type TargetField,
+  localeTag,
+  pickLocale,
 } from '@guestit/contracts';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -228,8 +230,8 @@ function PreviewSummary({
   onCause: (cause: ExceptionCause | null) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const locale = i18n.language === 'en' ? 'en' : 'nl';
-  const n = (value: number) => value.toLocaleString(locale === 'en' ? 'en-GB' : 'nl-NL');
+  const locale = pickLocale([i18n.language]) ?? 'nl';
+  const n = (value: number) => value.toLocaleString(localeTag(locale));
   const groups: [string, [string, number][]][] = [
     [
       'rows',
@@ -582,7 +584,7 @@ function ExceptionRow({
   const can = useCan();
   const { location } = useCurrent();
   const id = useId();
-  const locale = i18n.language === 'en' ? 'en-GB' : 'nl-NL';
+  const locale = localeTag(i18n.language);
   const contact = item.contact;
   const reservation = item.reservation;
   const isIdentity = IDENTITY.includes(item.cause);

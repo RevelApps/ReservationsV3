@@ -84,6 +84,51 @@ export type Zone = z.infer<typeof Zone>;
 export const ZoneList = z.object({ items: z.array(Zone) });
 export type ZoneList = z.infer<typeof ZoneList>;
 
+// ---- FEAT-013: zone order, removal with relocation, undo (DR-137, DR-140, DR-153) ----
+
+/** PUT …/zones/order — every live zone of the location exactly once, in the new order. */
+export const ReorderZonesRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).max(200) });
+export type ReorderZonesRequest = z.infer<typeof ReorderZonesRequest>;
+
+/** GET …/zones/:zoneId/removal — what removing the zone would touch, for the inline confirmation. */
+export const ZoneRemovalImpact = z.object({
+  zoneId: z.uuid(),
+  tables: z.int().min(0),
+  combinations: z.int().min(0),
+  /** Upcoming reservations in the zone: they are relocated, never cancelled. */
+  reservations: z.int().min(0),
+  /** The last live zone of the location cannot be removed (AC-6). */
+  lastZone: z.boolean(),
+  /** How long the removal can be undone, in minutes (DR-140). */
+  undoMinutes: z.int().min(1),
+});
+export type ZoneRemovalImpact = z.infer<typeof ZoneRemovalImpact>;
+
+/** POST …/zones/:zoneId/removal */
+export const RemoveZoneRequest = z.strictObject({ version: z.int().min(1) });
+export type RemoveZoneRequest = z.infer<typeof RemoveZoneRequest>;
+
+export const ZoneRemovalResult = z.object({
+  removalId: z.uuid(),
+  zoneId: z.uuid(),
+  /** Moved to a table in another zone. */
+  moved: z.int().min(0),
+  /** No table fits: same time and party size, in "To assign" without a table. */
+  toAssign: z.int().min(0),
+  undoUntil: z.iso.datetime({ offset: true }),
+});
+export type ZoneRemovalResult = z.infer<typeof ZoneRemovalResult>;
+
+/** POST …/zone-removals/:removalId/undo */
+export const ZoneRemovalUndoResult = z.object({
+  zoneId: z.uuid(),
+  /** Back on their own table. */
+  restored: z.int().min(0),
+  /** Left where they are: their old table was taken meanwhile, or the reservation was changed since. */
+  notRestored: z.int().min(0),
+});
+export type ZoneRemovalUndoResult = z.infer<typeof ZoneRemovalUndoResult>;
+
 // ---- tables ----
 
 const TableFields = {

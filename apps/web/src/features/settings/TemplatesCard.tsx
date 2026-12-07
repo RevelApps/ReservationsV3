@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from '@guestit/contracts';
 import {
   type NotificationLocale,
   type NotificationTemplate,
@@ -21,7 +22,7 @@ const KEYS: NotificationTemplateKey[] = [
   'cancellation',
   'waitlist_offer',
 ];
-const LOCALES: NotificationLocale[] = ['nl', 'en'];
+const LOCALES: readonly NotificationLocale[] = SUPPORTED_LOCALES;
 
 interface Draft {
   subject: string;
@@ -164,6 +165,7 @@ function TemplateEditor({
     restaurant: location.name,
     link: 'https://…/manage/…',
     minutes: '15',
+    review: 'https://g.page/…',
   };
   const fill = (text: string) => text.replace(/\{([a-z]+)\}/g, (m, name: string) => sample[name] ?? m);
   const invalid = unknown.subject.length > 0 || unknown.body.length > 0 || !draft.subject.trim() || !draft.body.trim();

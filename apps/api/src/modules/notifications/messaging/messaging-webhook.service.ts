@@ -47,7 +47,8 @@ const result = (
  *   `undelivered`) if it is newer than what is known, and an SMS's billable
  *   segments go into the location's usage ledger once per message;
  * - an SMS reply that is an opt-out word withdraws SMS consent for every
- *   guest profile with that number (a consent event, DR-100 b).
+ *   guest profile with that number (a consent event, DR-100 b);
+ * - any other SMS reply goes into the guest's conversation (FEAT-017; DR-155).
  *
  * Each event is recorded once per tenant and provider event id; a repeated
  * delivery changes nothing again. A webhook never touches a reservation.
@@ -184,9 +185,79 @@ export class MessagingWebhookService extends ScopedRepository {
     });
   }
 
+  /**
+   * FEAT-017, FEAT-014 item 7 (DR-145, DR-155): any other text a guest sends
+   * goes into their conversation at the location of their latest reservation
+   * in each organisation that knows the number. No reservation, no location:
+   * ignored. A repeated delivery stores nothing again.
+   */
+  private async message(provider: string, event: MessagingInboundEvent): Promise<MessagingWebhookResult> {
+    const body = event.text.trim();
+    if (body === '') return result(event.id, 'ignored', 'no_guest');
+    const { rows } = await sql<{ organisation_id: string; guest_id: string }>`
+      SELECT * FROM app_guests_with_phone(${event.from})`.execute(this.db);
+    if (rows.length === 0) return result(event.id, 'ignored', 'no_guest');
+    const byOrganisation = new Map<string, string[]>();
+    for (const row of rows)
+      byOrganisation.set(row.organisation_id, [...(byOrganisation.get(row.organisation_id) ?? []), row.guest_id]);
+    const now = this.clock.now();
+    const outcomes: ('applied' | 'duplicate' | 'none')[] = [];
+    for (const [organisationId, guestIds] of byOrganisation) {
+      outcomes.push(
+        await this.inScope({ organisationId }, async (trx) => {
+          const latest = await trx
+            .selectFrom('reservation')
+            .select(['id', 'location_id', 'guest_id'])
+            .where('organisation_id', '=', organisationId)
+            .where('guest_id', 'in', guestIds)
+            .orderBy('start_at', 'desc')
+            .orderBy('id', 'desc')
+            .executeTakeFirst();
+          if (!latest || !latest.guest_id) return 'none' as const;
+          const stored = await trx
+            .insertInto('guest_message')
+            .values({
+              organisation_id: organisationId,
+              location_id: latest.location_id,
+              guest_id: latest.guest_id,
+              reservation_id: latest.id,
+              direction: 'in',
+              channel: 'sms',
+              body: body.slice(0, 2000),
+              address: event.from,
+              provider,
+              provider_event_id: event.id,
+              occurred_at: new Date(event.occurredAt),
+            })
+            .onConflict((oc) => oc.columns(['organisation_id', 'provider', 'provider_event_id']).doNothing())
+            .returning('id')
+            .executeTakeFirst();
+          if (!stored) return 'duplicate' as const;
+          await this.audit.tenant(
+            trx,
+            {
+              organisationId,
+              locationId: latest.location_id,
+              ...SYSTEM_ACTOR,
+              action: 'guest.message_received',
+              entityType: 'guest',
+              entityId: latest.guest_id,
+              after: { channel: 'sms', messageId: stored.id },
+            },
+            now,
+          );
+          return 'applied' as const;
+        }),
+      );
+    }
+    if (outcomes.includes('applied')) return result(event.id, 'applied');
+    if (outcomes.every((outcome) => outcome === 'duplicate')) return result(event.id, 'duplicate');
+    return result(event.id, 'ignored', 'no_reservation');
+  }
+
   /** An SMS reply: an opt-out word withdraws SMS consent for the number's guest profiles (DR-100 b). */
   private async inbound(provider: string, event: MessagingInboundEvent): Promise<MessagingWebhookResult> {
-    if (!isOptOut(event.text)) return result(event.id, 'ignored', 'not_opt_out');
+    if (!isOptOut(event.text)) return this.message(provider, event);
     const { rows } = await sql<{ organisation_id: string; guest_id: string }>`
       SELECT * FROM app_guests_with_phone(${event.from})`.execute(this.db);
     if (rows.length === 0) return result(event.id, 'ignored', 'no_guest');

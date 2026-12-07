@@ -15,10 +15,14 @@ const apiProxy: Record<string, ProxyOptions> = {
   },
 };
 
-/** Serves book.html for /book/* and /manage/* in dev and preview, like the production web server (DR-30; ADR 0012). */
+/**
+ * Serves book.html for /book/*, /manage/* and /embed/* (FEAT-021) in dev and
+ * preview, like the production web server (DR-30; ADR 0012).
+ */
 function publicEntry(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
-    if (req.url && /^\/(book|manage)(\/|$)/.test(req.url) && !req.url.includes('.')) req.url = '/book.html';
+    if (req.url && /^\/(book|manage|embed)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
+      req.url = '/book.html';
     next();
   };
   return {
@@ -51,7 +55,7 @@ export function securityHeaders(file = resolve(import.meta.dirname, 'security-he
  */
 function demoInbox(file = process.env.DEMO_INBOX_FILE): Plugin {
   const locales = resolve(import.meta.dirname, '../../packages/backend/src/email/locales');
-  const subjects = ['nl', 'en'].map(
+  const subjects = ['nl', 'en', 'de', 'fr'].map(
     (lang) =>
       (JSON.parse(readFileSync(resolve(locales, `${lang}.json`), 'utf8')) as { login_code: { subject: string } })
         .login_code.subject,
@@ -83,14 +87,40 @@ function demoInbox(file = process.env.DEMO_INBOX_FILE): Plugin {
   };
 }
 
+/**
+ * The preview server sends the image's headers: security-headers.conf, and
+ * for /embed/<slug> (FEAT-021 part (b); DR-158) embed-headers.conf with the
+ * frame-ancestors the api answers for that slug — what nginx does with
+ * auth_request. When the api cannot be asked, the embed page fails closed
+ * (500), as in production.
+ */
 function previewSecurityHeaders(): Plugin {
   const headers = securityHeaders();
+  const embed = securityHeaders(resolve(import.meta.dirname, 'embed-headers.conf'));
+  const api = process.env.API_PROXY_TARGET ?? 'http://localhost:3000';
   return {
     name: 'guestit-security-headers',
     configurePreviewServer: (server) =>
-      void server.middlewares.use((_req, res, next) => {
-        for (const [name, value] of headers) res.setHeader(name, value);
-        next();
+      void server.middlewares.use((req, res, next) => {
+        // The path as asked, before publicEntry rewrites it to /book.html.
+        const path = (req as { originalUrl?: string }).originalUrl ?? req.url ?? '';
+        const slug = /^\/embed\/([a-z0-9-]{1,63})(?:[/?#]|$)/.exec(path)?.[1];
+        if (!path.startsWith('/embed/')) {
+          for (const [name, value] of headers) res.setHeader(name, value);
+          next();
+          return;
+        }
+        void fetch(`${api}/public/frame-policy/${slug ?? '-'}`)
+          .then((answer) => {
+            const ancestors = answer.status === 204 ? answer.headers.get('x-frame-ancestors') : null;
+            if (!ancestors) throw new Error('no frame policy');
+            for (const [name, value] of embed) res.setHeader(name, value.replace('$frame_ancestors', ancestors));
+            next();
+          })
+          .catch(() => {
+            res.statusCode = 500;
+            res.end('frame policy unavailable');
+          });
       }),
   };
 }

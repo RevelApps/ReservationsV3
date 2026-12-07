@@ -40,7 +40,19 @@ const DYNAMIC = [
   'res.occurrence.second',
   'res.occurrence.chosen.first',
   'res.occurrence.chosen.second',
-  ...['staff', 'guest', 'system', 'import'].map((k) => `res.history.actor.${k}`),
+  // FEAT-016: the activity log's titles, fields, kinds, actors, channels and tabs
+  ...['created', 'imported', 'cancelled', 'noShow', 'restored', 'confirmed', 'visit', 'checkout', 'voided']
+    .concat(['type', 'phase', 'locked', 'unlocked', 'relocated', 'override', 'table', 'zone', 'time', 'date'])
+    .concat(['duration', 'partySize', 'status', 'details', 'other'])
+    .map((k) => `activity.title.${k}`),
+  ...['time', 'date', 'duration', 'partySize', 'table', 'zone', 'status', 'visit', 'type', 'phase', 'offer']
+    .concat(['guest', 'tags', 'note', 'occasion', 'contact', 'language', 'source', 'sourceDetail', 'channel'])
+    .concat(['deposit', 'locked', 'override'])
+    .map((k) => `activity.field.${k}`),
+  ...['all', 'new', 'table', 'time', 'status', 'other'].map((k) => `activity.kind.${k}`),
+  ...['website', 'google', 'email', 'guest', 'system', 'import', 'staff'].map((k) => `activity.actor.${k}`),
+  ...['online', 'counter'].map((k) => `activity.channel.${k}`),
+  ...['overview', 'log'].map((k) => `activity.tab.${k}`),
   'wait.priority.normal',
   'wait.priority.high',
   ...['seated', 'moved', 'lapsed', 'declined', 'expired', 'booked'].map((k) => `wait.outcome.${k}`),

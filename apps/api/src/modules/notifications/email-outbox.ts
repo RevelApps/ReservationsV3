@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import type { Locale } from '@guestit/contracts';
 import { JobQueue } from '@guestit/backend';
 import { currentCorrelationId } from '@guestit/observability/node';
 import type { Transaction } from 'kysely';
@@ -39,13 +40,13 @@ export class EmailOutbox {
       | {
           userId: string;
           template: EmailTemplate;
-          locale: 'nl' | 'en';
+          locale: Locale;
           membershipId?: string;
           challengeId?: string;
           /** The sign-up an access request is about (registration_access_request). */
           registrationId?: string;
         }
-      | { registrationId: string; template: RegistrationEmailTemplate; locale: 'nl' | 'en' },
+      | { registrationId: string; template: RegistrationEmailTemplate; locale: Locale },
     at: Date,
   ): Promise<void> {
     if (!this.jobs) throw new Error('the job queue is not configured (DATABASE_URL)');

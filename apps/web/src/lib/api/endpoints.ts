@@ -1,8 +1,19 @@
 import {
+  type SaveWidgetDraftRequest,
+  type SaveWidgetEmbedRequest,
+  WidgetAssetList,
+  WidgetAssetUploadResult,
+  WidgetEmbed,
+  WidgetDesignState,
+  ActivityPage,
+  ActivityPeople,
+  type ActivityQuery,
   AttachmentLink,
   AttachmentList,
   Guest,
   type GuestInvoiceDetailsRequest,
+  GuestPage,
+  type CreateGuestRequest,
   AttachmentUploadResult,
   AdminLocationList,
   AdminOrganisationList,
@@ -45,6 +56,10 @@ import {
   type CreateReservationTypeRequest,
   ReservationType,
   ReservationTypeList,
+  StaffList,
+  StaffMember,
+  type StaffPermissionsRequest,
+  type StaffRoleRequest,
   type UpdateReservationTypeRequest,
   type CreateServiceExceptionRequest,
   type CreateServiceRequest,
@@ -81,7 +96,9 @@ import {
   type UpdateZoneRequest,
   Zone,
   ZoneList,
-  AuditPage,
+  ZoneRemovalImpact,
+  ZoneRemovalResult,
+  ZoneRemovalUndoResult,
   type CancelReservationRequest,
   type ConfirmRequestRequest,
   type CreateReservationRequest,
@@ -93,6 +110,10 @@ import {
   Explanation,
   FeasibleList,
   LocationReport,
+  TodayOverview,
+  ConversationList,
+  DayStrip,
+  ConversationThread,
   OptimizerKpis,
   Predictions,
   type PredictionKind,
@@ -164,6 +185,16 @@ const query = (params: Record<string, string | undefined>) => {
   const text = search.toString();
   return text ? `?${text}` : '';
 };
+const activityParams = (filter: Omit<ActivityQuery, 'format'>) => ({
+  from: filter.from,
+  to: filter.to,
+  kind: filter.kind,
+  actor: filter.actor,
+  q: filter.q,
+  reservation: filter.reservation,
+  limit: filter.limit === undefined ? undefined : String(filter.limit),
+  cursor: filter.cursor,
+});
 /** A change with the Idempotency-Key of its submit (see useSubmitKey). */
 type Keyed = { idempotencyKey?: string; answers?: readonly string[] };
 
@@ -397,18 +428,15 @@ export const api = {
     }),
   createWalkIn: (scope: Scope, body: WalkInRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, '/walk-ins'), { body, schema: ReservationResult, ...keyed }),
-  /** The history of one reservation (AUDIT-003; audit.read): its events since it was created. */
-  reservationHistory: (scope: Scope, id: string, from: string) =>
-    apiRequest(
-      'GET',
-      `/orgs/${encodeURIComponent(scope.organisationId)}/audit${query({
-        entity: id,
-        locationId: scope.locationId,
-        from,
-        limit: '200',
-      })}`,
-      { schema: AuditPage },
-    ),
+  /** FEAT-016: the activity log of the location (audit.activity_read), one page newest first. */
+  activity: (scope: Scope, filter: Omit<ActivityQuery, 'format'>) =>
+    apiRequest('GET', at(scope, `/activity${query(activityParams(filter))}`), { schema: ActivityPage }),
+  /** FEAT-016: every filtered row as CSV, headers in the staff language. */
+  activityCsv: (scope: Scope, filter: Omit<ActivityQuery, 'format' | 'cursor' | 'limit'>) =>
+    apiDownload(at(scope, `/activity${query({ ...activityParams(filter), format: 'csv' })}`)),
+  /** FEAT-016: who changed a reservation at the location in the period (the staff filter). */
+  activityPeople: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/activity/people${query({ from, to })}`), { schema: ActivityPeople }),
 
   // ---- block B22a: settings with HQ inheritance, offers, phases, attributes (register DR-73) ----
   organisationSettings: (organisationId: string) =>
@@ -418,6 +446,21 @@ export const api = {
   locationSettings: (scope: Scope) => apiRequest('GET', at(scope, '/settings'), { schema: LocationSettings }),
   updateLocationSettings: (scope: Scope, body: UpdateLocationSettingsRequest) =>
     apiRequest('PUT', at(scope, '/settings'), { body, schema: LocationSettings }),
+  // FEAT-021: the widget editor's draft, Publish and Restore.
+  widgetDesign: (scope: Scope) => apiRequest('GET', at(scope, '/widget-design'), { schema: WidgetDesignState }),
+  saveWidgetDraft: (scope: Scope, body: SaveWidgetDraftRequest, keepalive = false) =>
+    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignState, keepalive }),
+  publishWidgetDesign: (scope: Scope, version: number) =>
+    apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignState }),
+  restoreWidgetDesign: (scope: Scope, version: number) =>
+    apiRequest('POST', at(scope, '/widget-design/restore'), { body: { version }, schema: WidgetDesignState }),
+  // FEAT-021 part (b): widget images and the allowed-domain list.
+  widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
+  uploadWidgetAsset: (scope: Scope, file: Blob) =>
+    apiUpload(at(scope, '/widget-assets'), file, WidgetAssetUploadResult),
+  widgetEmbed: (scope: Scope) => apiRequest('GET', at(scope, '/widget-embed'), { schema: WidgetEmbed }),
+  saveWidgetEmbed: (scope: Scope, body: SaveWidgetEmbedRequest) =>
+    apiRequest('PUT', at(scope, '/widget-embed'), { body, schema: WidgetEmbed }),
   offers: (scope: Scope) => apiRequest('GET', at(scope, '/offers'), { schema: OfferList }),
   createOffer: (scope: Scope, body: CreateOfferRequest) =>
     apiRequest('POST', at(scope, '/offers'), { body, schema: Offer }),
@@ -498,6 +541,15 @@ export const api = {
     apiRequest('DELETE', at(scope, `/reservation-types/${encodeURIComponent(id)}`)),
   reorderReservationTypes: (scope: Scope, ids: string[]) =>
     apiRequest('PUT', at(scope, '/reservation-types/order'), { body: { ids }, schema: ReservationTypeList }),
+  // ---- FEAT-015: Settings → Staff, permissions per staff member (DR-152) ----
+  staff: (scope: Scope) => apiRequest('GET', at(scope, '/staff'), { schema: StaffList }),
+  setStaffRole: (scope: Scope, membershipId: string, body: StaffRoleRequest) =>
+    apiRequest('PUT', at(scope, `/staff/${encodeURIComponent(membershipId)}/role`), { body, schema: StaffMember }),
+  setStaffPermissions: (scope: Scope, membershipId: string, body: StaffPermissionsRequest) =>
+    apiRequest('PUT', at(scope, `/staff/${encodeURIComponent(membershipId)}/permissions`), {
+      body,
+      schema: StaffMember,
+    }),
   // ---- block B32: Booking Experiences (FEAT-007; DR-95) ----
   bookingExperiences: (scope: Scope) =>
     apiRequest('GET', at(scope, '/booking-experiences'), { schema: BookingExperienceList }),
@@ -529,6 +581,26 @@ export const api = {
   location: (scope: Scope) =>
     apiRequest('GET', `${org(scope.organisationId)}/locations/${encodeURIComponent(scope.locationId)}`, {
       schema: Location,
+    }),
+  // ---- FEAT-014 item 4, FEAT-017: the Today screen (DR-144, DR-154) ----
+  today: (scope: Scope, date: string) =>
+    apiRequest('GET', at(scope, `/today${query({ date })}`), { schema: TodayOverview }),
+  /** FEAT-017 item 3: the phone Bookings day strip — fourteen days from `from`. */
+  dayStrip: (scope: Scope, from: string) =>
+    apiRequest('GET', at(scope, `/day-strip${query({ from })}`), { schema: DayStrip }),
+  // FEAT-017, FEAT-014 item 7: Messages (DR-145, DR-155).
+  conversations: (scope: Scope) => apiRequest('GET', at(scope, '/messages'), { schema: ConversationList }),
+  conversation: (scope: Scope, guestId: string) =>
+    apiRequest('GET', at(scope, `/messages/${encodeURIComponent(guestId)}`), { schema: ConversationThread }),
+  markConversationRead: (scope: Scope, guestId: string) =>
+    apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/read`), {
+      body: {},
+      schema: ConversationThread,
+    }),
+  replyToGuest: (scope: Scope, guestId: string, body: string) =>
+    apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/reply`), {
+      body: { body },
+      schema: ConversationThread,
     }),
   // ---- block B21a: reports (register DR-88) ----
   /** The location's report over business dates from–to (report.read). */
@@ -578,6 +650,13 @@ export const api = {
     apiRequest('GET', at(scope, `/attachments/${encodeURIComponent(attachmentId)}/link`), { schema: AttachmentLink }),
   deleteAttachment: (scope: Scope, attachmentId: string) =>
     apiRequest('DELETE', at(scope, `/attachments/${encodeURIComponent(attachmentId)}`)),
+  // ---- FEAT-014 item 6: Guests, with New guest (DR-145) ----
+  guests: (organisationId: string, filter: { q?: string; cursor?: string }) =>
+    apiRequest('GET', `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor })}`, {
+      schema: GuestPage,
+    }),
+  createGuest: (organisationId: string, body: CreateGuestRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', `${org(organisationId)}/guests`, { body, schema: Guest, ...keyed }),
   // ---- block B31: invoice details saved on the guest (FEAT-006 P4; register DR-93) ----
   guest: (organisationId: string, guestId: string) =>
     apiRequest('GET', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}`, { schema: Guest }),
@@ -625,6 +704,21 @@ export const api = {
   updateZone: (scope: Scope, id: string, body: UpdateZoneRequest) =>
     apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}`), { body, schema: Zone }),
   deleteZone: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/zones/${encodeURIComponent(id)}`)),
+  // ---- FEAT-013: zone order, removal with relocation, undo (DR-137, DR-140, DR-153) ----
+  reorderZones: (scope: Scope, ids: string[]) =>
+    apiRequest('PUT', at(scope, '/zones/order'), { body: { ids }, schema: ZoneList }),
+  zoneRemovalImpact: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/zones/${encodeURIComponent(id)}/removal`), { schema: ZoneRemovalImpact }),
+  removeZone: (scope: Scope, id: string, version: number) =>
+    apiRequest('POST', at(scope, `/zones/${encodeURIComponent(id)}/removal`), {
+      body: { version },
+      schema: ZoneRemovalResult,
+    }),
+  undoZoneRemoval: (scope: Scope, removalId: string) =>
+    apiRequest('POST', at(scope, `/zone-removals/${encodeURIComponent(removalId)}/undo`), {
+      body: {},
+      schema: ZoneRemovalUndoResult,
+    }),
   tables: (scope: Scope) => apiRequest('GET', at(scope, '/tables'), { schema: TableList }),
   createTable: (scope: Scope, body: CreateTableRequest) =>
     apiRequest('POST', at(scope, '/tables'), { body, schema: Table }),

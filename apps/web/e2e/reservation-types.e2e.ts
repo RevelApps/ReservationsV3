@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -105,7 +105,7 @@ test('the admin adds types and switches the widget question on', async ({ page }
     ['Lunch', '#A8761F'],
   ] as const) {
     await page.getByRole('button', { name: /^Type/ }).click();
-    await page.getByLabel(/^Naam/).fill(name);
+    await page.getByLabel(/^Naam\b(?! ·)/).fill(name);
     await page.getByRole('button', { name: colour }).click();
     await page.getByRole('button', { name: 'Opslaan' }).click();
     await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
@@ -114,6 +114,8 @@ test('the admin adds types and switches the widget question on', async ({ page }
   await shot(page, '01-settings-types.desktop.nl');
 
   await page.goto(`/l/${AMERSFOORT}/settings/widget`);
+  // FEAT-021: the questions are a tab of the widget editor.
+  await page.getByRole('tab', { name: 'Vragen' }).click();
   await page.getByRole('switch', { name: 'Vraag naar het reserveringstype' }).click();
   await page.getByRole('button', { name: 'Opslaan' }).first().click();
   await expect(page.getByText('Instelling opgeslagen')).toBeVisible();
@@ -148,12 +150,15 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   const row = page.getByRole('row').filter({ hasText: 'Wendy Wijn' });
   await expect(row).toContainText('High Wine');
   await expect(row).toHaveClass(/typed/);
-  const bar = page.getByRole('group', { name: 'Reserveringen per type' });
+  // FEAT-014 item 2: the counts per type are in the Filters menu.
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const bar = page.getByRole('group', { name: 'Filters' });
   await expect(bar.getByRole('button', { name: /High Wine 1/ })).toBeVisible();
   await shot(page, '04-list-types.desktop.nl');
   await bar.getByRole('button', { name: /Lunch 0/ }).click();
   await expect(page.getByRole('row').filter({ hasText: 'Wendy Wijn' })).toHaveCount(0);
-  await bar.getByRole('button', { name: 'Alle types' }).click();
+  await bar.getByRole('button', { name: /Lunch 0/ }).click();
+  await page.keyboard.press('Escape');
 
   // The editor changes the type; the change is audited with the old and new value.
   await page
@@ -190,10 +195,10 @@ test('at 390 px the question fits and books; in English too', async ({ browser }
   const overflow = await guest.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await shot(guest, '07-booking-type.phone.nl');
-  await guest.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(guest, 'English');
   await expect(guest.getByRole('group', { name: /What do you come for/ })).toBeVisible();
   await shot(guest, '08-booking-type.phone.en');
-  await guest.getByRole('button', { name: 'Nederlands' }).click();
+  await chooseLanguage(guest, 'Nederlands');
   await finish(guest, 'Pim Telefoon', address);
   expect(await typeOf(address)).toBe('Lunch');
   await guest.context().close();

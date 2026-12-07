@@ -1,12 +1,14 @@
 import type { Table, TableAttribute, Zone } from '@guestit/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
+import { errorKey, isCode } from '../../lib/api/messages';
 import { GroupTitle, useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
+import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, Switch, TextInput } from './controls';
 import { useSettingsKey, useSettingsMutation } from './queries';
@@ -21,6 +23,10 @@ type Selection = { kind: 'zone'; id: string | 'new' } | { kind: 'table'; id: str
  * attributes guests may ask for. A zone with tables cannot be deleted —
  * archive it (register DR-56, DR-73 d 2). Combinations and table blocks stay
  * on the floor routes; their editing screen is not part of this block.
+ * FEAT-013 (DR-137, DR-140, DR-153): the zones are put in order with the
+ * arrows or by dragging; "Remove zone" shows what it touches inline, and the
+ * server archives the zone and relocates its upcoming reservations, with
+ * Undo in the message.
  */
 export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
@@ -28,7 +34,12 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
   const zones = useQuery({ queryKey: useSettingsKey('zones'), queryFn: () => api.zones(scope) });
   const tables = useQuery({ queryKey: useSettingsKey('tables'), queryFn: () => api.tables(scope) });
   const [selected, setSelected] = useState<Selection>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   const groups = useFoldedGroups();
+  const queryClient = useQueryClient();
+  const reorder = useSettingsMutation((ids: string[]) => api.reorderZones(scope, ids));
+  const order = (ids: string[]) =>
+    reorder.mutate(ids, { onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['floor'] }) });
   if (zones.isPending || tables.isPending) return <LoadingState />;
   if (zones.error || tables.error || !zones.data || !tables.data) {
     return <ErrorState error={zones.error ?? tables.error} onRetry={() => void zones.refetch()} />;
@@ -36,6 +47,27 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
   const liveZones = zones.data.items.filter((z) => !z.archived).sort((a, b) => a.sortOrder - b.sortOrder);
   const liveTables = tables.data.items.filter((x) => !x.archived);
   const seats = liveTables.reduce((sum, x) => sum + x.seats, 0);
+  const move = (zone: Zone, step: number) => {
+    const ids = liveZones.map((z) => z.id);
+    const at = ids.indexOf(zone.id);
+    const target = at + step;
+    if (target < 0 || target >= ids.length) return;
+    [ids[at], ids[target]] = [ids[target]!, ids[at]!];
+    order(ids);
+  };
+  const drop = (onto: string) => {
+    if (dragging === null || dragging === onto) return;
+    const ids = liveZones.map((z) => z.id).filter((id) => id !== dragging);
+    ids.splice(
+      ids.indexOf(onto) +
+        (liveZones.findIndex((z) => z.id === dragging) < liveZones.findIndex((z) => z.id === onto) ? 1 : 0),
+      0,
+      dragging,
+    );
+    setDragging(null);
+    order(ids);
+  };
+  const sortable = !readOnly && liveZones.length > 1;
   return (
     <>
       <div className="screenhead">
@@ -55,15 +87,43 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
         <div className="card flush listscroll">
           <table className="tbl">
             <tbody>
-              {liveZones.map((zone) => {
+              {liveZones.map((zone, index) => {
                 const ofZone = liveTables
                   .filter((x) => x.zoneId === zone.id)
                   .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
                 const open = liveZones.length < 2 || groups.isOpen(zone.id);
                 return [
-                  <tr key={zone.id}>
+                  <tr
+                    key={zone.id}
+                    draggable={sortable}
+                    className={dragging === zone.id ? 'dragging' : undefined}
+                    onDragStart={sortable ? () => setDragging(zone.id) : undefined}
+                    onDragEnd={sortable ? () => setDragging(null) : undefined}
+                    onDragOver={sortable ? (event) => event.preventDefault() : undefined}
+                    onDrop={sortable ? () => drop(zone.id) : undefined}
+                  >
                     <td colSpan={3} className="grouprow">
                       <span className="spread">
+                        {sortable ? (
+                          <span className="ordbtn zoneord">
+                            <button
+                              type="button"
+                              disabled={index === 0 || reorder.isPending}
+                              aria-label={t('settings.phases.up', { name: zone.name })}
+                              onClick={() => move(zone, -1)}
+                            >
+                              <Icon name="chevup" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={index === liveZones.length - 1 || reorder.isPending}
+                              aria-label={t('settings.phases.down', { name: zone.name })}
+                              onClick={() => move(zone, 1)}
+                            >
+                              <Icon name="chev" />
+                            </button>
+                          </span>
+                        ) : null}
                         <GroupTitle
                           title={zone.name}
                           foldable={liveZones.length > 1}
@@ -150,6 +210,7 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
               key={selected.id}
               zone={liveZones.find((z) => z.id === selected.id) ?? null}
               hasTables={liveTables.some((x) => x.zoneId === selected.id)}
+              lastZone={liveZones.length < 2}
               readOnly={readOnly}
               onClose={() => setSelected(null)}
             />
@@ -172,11 +233,13 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
 function ZoneEditor({
   zone,
   hasTables,
+  lastZone,
   readOnly,
   onClose,
 }: {
   zone: Zone | null;
   hasTables: boolean;
+  lastZone: boolean;
   readOnly: boolean;
   onClose: () => void;
 }) {
@@ -197,6 +260,7 @@ function ZoneEditor({
       : api.createZone(scope, { name: name.trim(), onlineBookable: online }),
   );
   const remove = useSettingsMutation((id: string) => api.deleteZone(scope, id));
+  const [confirming, setConfirming] = useState(false);
   const bad = invalidFields(save.error);
   return (
     <div className="edcard">
@@ -228,6 +292,9 @@ function ZoneEditor({
             <Switch label={t('settings.zones.online')} checked={online} disabled={readOnly} onChange={setOnline} />
           </div>
         </div>
+        {zone && confirming ? (
+          <RemoveZone zone={zone} onCancel={() => setConfirming(false)} onRemoved={onClose} />
+        ) : null}
       </div>
       {readOnly ? null : (
         <div className="pfoot">
@@ -235,11 +302,12 @@ function ZoneEditor({
             hasTables ? (
               <button
                 type="button"
-                className="btn-secondary"
-                disabled={save.isPending}
-                onClick={() => save.mutate(true, { onSuccess: onClose })}
+                className="btn-danger"
+                disabled={confirming || lastZone}
+                title={lastZone ? t('settings.zones.remove.last') : undefined}
+                onClick={() => setConfirming(true)}
               >
-                <Icon name="archive" /> {t('settings.archive')}
+                <Icon name="trash" /> {t('settings.zones.remove.button')}
               </button>
             ) : (
               <button
@@ -263,6 +331,93 @@ function ZoneEditor({
             {t('settings.save')}
           </button>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * FEAT-013 items 3–7: what removing the zone touches, inline, before staff
+ * confirm; the server relocates and reports "12 moved, 2 to assign" with Undo.
+ */
+function RemoveZone({ zone, onCancel, onRemoved }: { zone: Zone; onCancel: () => void; onRemoved: () => void }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const impact = useQuery({
+    queryKey: ['settings', scope.locationId, 'zone-removal', zone.id],
+    queryFn: () => api.zoneRemovalImpact(scope, zone.id),
+  });
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['settings', scope.locationId] }),
+      queryClient.invalidateQueries({ queryKey: ['reservations', scope.locationId] }),
+      queryClient.invalidateQueries({ queryKey: ['floor'] }),
+    ]);
+  const undo = async (removalId: string) => {
+    try {
+      const result = await api.undoZoneRemoval(scope, removalId);
+      await refresh();
+      toast.show(
+        result.notRestored > 0
+          ? t('settings.zones.remove.undonePartly', { restored: result.restored, count: result.notRestored })
+          : t('settings.zones.remove.undone', { zone: zone.name }),
+      );
+    } catch (error) {
+      toast.show(isCode(error, 'UNDO_EXPIRED') ? t('settings.zones.remove.undoExpired') : t(errorKey(error)));
+    }
+  };
+  const remove = useMutation({
+    mutationFn: () => api.removeZone(scope, zone.id, zone.version),
+    onSuccess: async (result) => {
+      await refresh();
+      onRemoved();
+      toast.show(t('settings.zones.remove.done', { zone: zone.name, moved: result.moved, count: result.toAssign }), {
+        label: t('settings.zones.remove.undo'),
+        run: () => void undo(result.removalId),
+      });
+    },
+    onError: async (error) => {
+      if (isCode(error, 'STALE_VERSION')) {
+        await refresh();
+        toast.show(t('settings.stale'));
+        return;
+      }
+      toast.show(isCode(error, 'LAST_ZONE') ? t('settings.zones.remove.last') : t(errorKey(error)));
+    },
+  });
+  return (
+    <div className="edsec removezone" role="region" aria-label={t('settings.zones.remove.title', { zone: zone.name })}>
+      <h3>{t('settings.zones.remove.title', { zone: zone.name })}</h3>
+      {impact.isPending ? (
+        <LoadingState />
+      ) : impact.error || !impact.data ? (
+        <ErrorState error={impact.error} onRetry={() => void impact.refetch()} />
+      ) : impact.data.lastZone ? (
+        <div className="secguide">{t('settings.zones.remove.last')}</div>
+      ) : (
+        <>
+          <ul className="removecount">
+            <li>{t('settings.zones.remove.tables', { count: impact.data.tables })}</li>
+            <li>{t('settings.zones.remove.combinations', { count: impact.data.combinations })}</li>
+            <li>
+              <b>{t('settings.zones.remove.reservations', { count: impact.data.reservations })}</b>
+            </li>
+          </ul>
+          <p className="t-sm ink2">
+            {impact.data.reservations > 0 ? t('settings.zones.remove.relocate') : t('settings.zones.remove.none')}
+          </p>
+          <p className="t-sm ink3">{t('settings.zones.remove.keep', { minutes: impact.data.undoMinutes })}</p>
+          <div className="rowflex">
+            <button type="button" className="btn-secondary" onClick={onCancel}>
+              {t('common.cancel')}
+            </button>
+            <button type="button" className="btn-danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+              {t('settings.zones.remove.confirm')}
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

@@ -141,6 +141,7 @@ export interface BookingExperience {
   shift_later_min: Generated<number[]>;
   status: Generated<string>;
   total_cap: number | null;
+  translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
   updated_by: string | null;
   valid_from: Timestamp | null;
@@ -452,6 +453,10 @@ export interface GuestMerge {
   merged_at: Timestamp;
   merged_by: string;
   /**
+   * Guest messages re-pointed to the target by this merge; the undo moves exactly these back (FEAT-017, DR-155).
+   */
+  moved_message_ids: Generated<string[]>;
+  /**
    * Reservations re-pointed to the target by this merge; the undo moves exactly these back (register DR-64).
    */
   moved_reservation_ids: Generated<string[]>;
@@ -461,6 +466,25 @@ export interface GuestMerge {
   target_version_after: number;
   undone_at: Timestamp | null;
   undone_by: string | null;
+}
+
+export interface GuestMessage {
+  address: string;
+  body: string;
+  channel: string;
+  created_at: Generated<Timestamp>;
+  direction: string;
+  guest_id: string;
+  id: Generated<string>;
+  location_id: string;
+  notification_id: string | null;
+  occurred_at: Timestamp;
+  organisation_id: string;
+  provider: string | null;
+  provider_event_id: string | null;
+  read_at: Timestamp | null;
+  reservation_id: string | null;
+  sent_by: string | null;
 }
 
 export interface IdempotencyRecord {
@@ -603,6 +627,7 @@ export interface Location {
   coc_number: string | null;
   country: string;
   created_at: Generated<Timestamp>;
+  default_language: Generated<string>;
   email: string | null;
   id: Generated<string>;
   name: string;
@@ -663,6 +688,7 @@ export interface LocationReservationSettings {
    */
   cancel_hours: number | null;
   cancellation_email_enabled: Generated<boolean>;
+  change_email_enabled: Generated<boolean>;
   created_at: Generated<Timestamp>;
   deposit_currency: string | null;
   /**
@@ -692,6 +718,8 @@ export interface LocationReservationSettings {
    * A reminder goes 24 hours before arrival only for a booking made at least this many days ahead (DR-74 e).
    */
   reminder_min_days: Generated<number>;
+  review_link: string | null;
+  review_request_enabled: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
   /**
@@ -831,6 +859,7 @@ export interface Offer {
   online: Generated<boolean>;
   organisation_id: string;
   to_time: string | null;
+  translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
   valid_from: Timestamp | null;
   valid_to: Timestamp | null;
@@ -1170,7 +1199,7 @@ export interface Reservation {
    */
   required_attributes: Generated<string[]>;
   /**
-   * The reservation type (decision B13; block B29): one of the location's types, or null (no type). Never changes capacity, duration or the table (FEAT-003 P9).
+   * The reservation type (decision B13; block B29): one of the location's types, or null (no type). Since FEAT-020 its zones, weekdays and arrival windows limit new and changed reservations (DR-139); it never changes capacity or duration.
    */
   reservation_type_id: string | null;
   seated_at: Timestamp | null;
@@ -1284,8 +1313,25 @@ export interface ReservationType {
   name: string;
   organisation_id: string;
   position: number;
+  translations: Generated<Json>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+}
+
+export interface ReservationTypeDay {
+  arrival_from: string | null;
+  arrival_until: string | null;
+  location_id: string;
+  organisation_id: string;
+  reservation_type_id: string;
+  weekday: number;
+}
+
+export interface ReservationTypeZone {
+  location_id: string;
+  organisation_id: string;
+  reservation_type_id: string;
+  zone_id: string;
 }
 
 export interface RevenueRecord {
@@ -1413,6 +1459,15 @@ export interface SmsUsageLedger {
   organisation_id: string;
   segments: Generated<number>;
   updated_at: Generated<Timestamp>;
+}
+
+export interface StaffPermissionOverride {
+  granted: boolean;
+  membership_id: string;
+  organisation_id: string;
+  permission_key: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
 }
 
 export interface StaffPin {
@@ -1618,6 +1673,42 @@ export interface WaitlistEntry {
   wanted_time: string | null;
 }
 
+export interface WidgetAsset {
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  scan_detail: string | null;
+  scan_status: Generated<string>;
+  scanned_at: Timestamp | null;
+  sha256: string;
+  size_bytes: number;
+  storage_key: string;
+}
+
+export interface WidgetDesign {
+  design: Json;
+  location_id: string;
+  organisation_id: string;
+  published_at: Timestamp | null;
+  published_by: string | null;
+  status: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
+export interface WidgetEmbed {
+  domains: Generated<string[]>;
+  location_id: string;
+  organisation_id: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: string | null;
+  version: Generated<number>;
+}
+
 export interface Zone {
   archived_at: Timestamp | null;
   created_at: Generated<Timestamp>;
@@ -1631,6 +1722,19 @@ export interface Zone {
   sort_order: Generated<number>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+}
+
+export interface ZoneRemoval {
+  id: Generated<string>;
+  location_id: string;
+  organisation_id: string;
+  removed_at: Timestamp;
+  removed_by: string | null;
+  snapshot: Json;
+  undo_until: Timestamp;
+  undone_at: Timestamp | null;
+  undone_by: string | null;
+  zone_id: string;
 }
 
 export interface DB {
@@ -1657,6 +1761,7 @@ export interface DB {
   guest: Guest;
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
+  guest_message: GuestMessage;
   idempotency_record: IdempotencyRecord;
   import_job: ImportJob;
   import_mapping: ImportMapping;
@@ -1696,6 +1801,8 @@ export interface DB {
   reservation_manage_token: ReservationManageToken;
   reservation_phase: ReservationPhase;
   reservation_type: ReservationType;
+  reservation_type_day: ReservationTypeDay;
+  reservation_type_zone: ReservationTypeZone;
   revenue_record: RevenueRecord;
   role: Role;
   role_permission: RolePermission;
@@ -1705,6 +1812,7 @@ export interface DB {
   service_exception_shift: ServiceExceptionShift;
   session: Session;
   sms_usage_ledger: SmsUsageLedger;
+  staff_permission_override: StaffPermissionOverride;
   staff_pin: StaffPin;
   stay_custom_rule: StayCustomRule;
   stay_party_rule: StayPartyRule;
@@ -1718,5 +1826,9 @@ export interface DB {
   trusted_device: TrustedDevice;
   user_: User;
   waitlist_entry: WaitlistEntry;
+  widget_asset: WidgetAsset;
+  widget_design: WidgetDesign;
+  widget_embed: WidgetEmbed;
   zone: Zone;
+  zone_removal: ZoneRemoval;
 }

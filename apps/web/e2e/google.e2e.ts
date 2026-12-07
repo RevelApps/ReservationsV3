@@ -98,12 +98,13 @@ test('the admin finds the tagged link and records that it is on Google', async (
   await page.context().close();
 });
 
-test('at 390 px the Google page fits', async ({ browser }) => {
-  const page = await admin(browser, { width: 390, height: 844 });
+// FEAT-017 (DR-142): Settings is not offered on a phone (≤ 560 px); the narrowest window that shows it is 600 px.
+test('at 600 px the Google page fits', async ({ browser }) => {
+  const page = await admin(browser, { width: 600, height: 844 });
   await expect(status(page)).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await shot(page, '02-google-page.390.nl');
+  await shot(page, '02-google-page.600.nl');
   await page.context().close();
 });
 

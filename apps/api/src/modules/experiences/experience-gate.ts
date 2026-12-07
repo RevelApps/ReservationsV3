@@ -67,6 +67,8 @@ export interface CommitInput {
   date: string;
   time: string;
   partySize: number;
+  /** FEAT-019: the reservation's language; the agreement keeps the texts in it. */
+  language: string;
   groupRequest: boolean;
   startsAt: Date;
   durationMinutes: number;
@@ -105,6 +107,7 @@ export async function commitExperience(
     input.reservationId,
     experience,
     { date: input.date, time: input.time, originalTime: input.choice.originalTime },
+    input.language,
     now,
   );
   return experience;

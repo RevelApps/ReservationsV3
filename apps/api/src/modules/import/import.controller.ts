@@ -182,7 +182,7 @@ export class ImportController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ImportReport | StreamableFile> {
     if (query.format !== 'csv') return this.commits.report(ctx.scope, idOf(importId));
-    const { filename, body } = await this.commits.reportCsv(ctx.scope, idOf(importId));
+    const { filename, body } = await this.commits.reportCsv(ctx.scope, idOf(importId), ctx.userId);
     response.setHeader('Cache-Control', 'no-store');
     return new StreamableFile(body, {
       type: 'text/csv; charset=utf-8',

@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { InviteRequest, Membership } from '@guestit/contracts';
+import type { Locale } from '@guestit/contracts';
 import { sql } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -52,15 +53,17 @@ export class MembershipService {
     const now = this.clock.now();
 
     return withTenantContext(this.db, { organisationId }, async (trx) => {
+      let defaultLanguage: Locale = 'nl';
       if (locationId !== null) {
         const location = await trx
           .selectFrom('location')
-          .select('id')
+          .select(['id', 'default_language'])
           .where('id', '=', locationId)
           .where('organisation_id', '=', organisationId)
           .where('archived_at', 'is', null)
           .executeTakeFirst();
         if (!location) throw ApiError.notFound();
+        defaultLanguage = location.default_language as Locale;
       }
       const role = await this.writer.findRole(trx, organisationId, request.roleKey);
       if (!role) throw AuthorizationErrors.unknownRole();
@@ -74,7 +77,8 @@ export class MembershipService {
           role,
           email: request.email,
           name: request.name,
-          locale: request.locale ?? 'nl',
+          // FEAT-019 item 1: a new person starts in the location's default language unless the inviter chose one.
+          locale: request.locale ?? defaultLanguage,
           invitedBy: ctx.userId,
         },
         now,

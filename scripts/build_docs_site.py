@@ -48,6 +48,8 @@ def page_list():
             rel = os.path.normpath(os.path.join(rel_dir, name))
             if rel.startswith("prototype/") and rel != "prototype/README-EN.md":
                 continue   # the prototype's own documents are Dutch reference material
+            if "/reference-demo/" in rel:
+                continue   # a handover's prototype (handover-003) is reference material, like prototype/
             if rel.startswith("archive/") and rel != "archive/README.md":
                 continue   # superseded material is not part of the active documentation
             pages.append(rel)

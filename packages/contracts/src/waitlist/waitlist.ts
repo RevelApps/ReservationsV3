@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Locale } from '../common/locale.ts';
 import { OverrideRequest, Reservation, SeatChoice } from '../reservations/reservation.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 
@@ -34,7 +35,7 @@ export const WaitlistEntry = z.object({
   /** For the "table free" e-mail (block B22b; DR-74 i). */
   email: z.string().nullable(),
   /** The language of the guest's messages. */
-  language: z.enum(['nl', 'en']),
+  language: Locale,
   partySize: z.int(),
   wantedTime: LocalTimeOfDay.nullable(),
   /** The wait time quoted when the guest was added (the location's setting then); null = not mentioned. */
@@ -68,7 +69,7 @@ export type WaitlistQuery = z.infer<typeof WaitlistQuery>;
 const Name = z.string().trim().min(1).max(200);
 const Phone = z.string().trim().min(6).max(32);
 const WaitlistEmail = z.email().max(254);
-const WaitlistLanguage = z.enum(['nl', 'en']);
+const WaitlistLanguage = Locale;
 const Note = z.string().trim().min(1).max(1000);
 
 export const CreateWaitlistEntryRequest = z.strictObject({

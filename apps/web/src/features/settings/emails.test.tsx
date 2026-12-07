@@ -1,7 +1,7 @@
 import type { LocationSettings, NotificationLogEntry, NotificationTemplate } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation } from '../../test/reservation-fixtures';
 
 // Block B22b component tests: the e-mail screen (message settings and texts),
@@ -53,6 +53,9 @@ function settings(overrides: Partial<LocationSettings> = {}): LocationSettings {
     reminderMinDays: 2,
     cancellationEmailEnabled: true,
     waitlistOfferEmailEnabled: true,
+    changeEmailEnabled: true,
+    reviewRequestEnabled: false,
+    reviewLink: null,
     version: 3,
     ...overrides,
   };
@@ -130,6 +133,32 @@ describe('messages to guests', () => {
       cancellationEmailEnabled: false,
       waitlistOfferEmailEnabled: true,
       smsEnabled: false,
+    });
+  });
+
+  it('FEAT-019: the change e-mail is on; the review request needs a link and sends it with the switch', async () => {
+    const api = setup({
+      [`PUT ${BASE}/settings`]: (body) =>
+        (body as { reviewLink: string | null }).reviewLink
+          ? ok({ ...settings(), version: 4, ...(body as object) })
+          : error(422, 'VALIDATION_FAILED', [{ field: 'reviewLink', code: 'review_link_needed' }]),
+    });
+    renderApp(`/l/${LOC_A}/settings/emails`);
+    expect(await screen.findByRole('switch', { name: 'Wijzigingsmail' })).toHaveAttribute('aria-checked', 'true');
+    const review = screen.getByRole('switch', { name: 'Reviewverzoek versturen' });
+    expect(review).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(review);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
+    expect(await screen.findByText('Vul eerst een link in die met https:// begint.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText(/^Link naar je reviewpagina/), {
+      target: { value: 'https://g.page/r/abc/review' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
+    await screen.findByText('Instelling opgeslagen');
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/settings`).at(-1)!.body).toMatchObject({
+      changeEmailEnabled: true,
+      reviewRequestEnabled: true,
+      reviewLink: 'https://g.page/r/abc/review',
     });
   });
 

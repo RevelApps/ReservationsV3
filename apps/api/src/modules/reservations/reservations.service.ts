@@ -19,7 +19,7 @@ import type { Database } from '../../database/database';
 import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { AssignmentService } from '../assignments/assignment.service';
-import { type AuditActor, AuditWriter } from '../audit/audit-writer';
+import { type AuditActor, AuditWriter, GUEST_ACTOR } from '../audit/audit-writer';
 import {
   type CapacityRequest,
   CapacityService,
@@ -28,7 +28,7 @@ import {
   type RankedSeat,
 } from '../capacity/capacity.service';
 import type { CandidateReason } from '../constraints/constraint-engine';
-import { OVERRIDABLE } from '../constraints/capacity-rules';
+import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
 import { addDays, type NotificationIntent, NotificationPlanner, syncDecisionOutcome } from '@guestit/backend';
@@ -182,7 +182,7 @@ export interface ConfirmRequestInput extends StatusOptions {
 }
 
 export type CreatedReservation = Reservation & {
-  overridden: CandidateReason[];
+  overridden: OverridableCode[];
   /** How the contact was linked (block B15): `given` when the caller named the guest. */
   guestLink?: LinkOutcome | 'given';
 };
@@ -359,7 +359,12 @@ export class ReservationsService extends ScopedRepository {
     }
     if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
     const { seatId: _seat, zoneId: _zone, ...request } = this.requestFor(current, { version: current.version });
-    const { set, ranked } = await this.capacity.feasible(scope, request, { reservationId: id });
+    // FEAT-020: the seats offered respect the type's zones; its day and time rules judge moves, not this list.
+    const { set, ranked } = await this.capacity.feasible(
+      scope,
+      { ...request, typeRules: { days: false, zones: true } },
+      { reservationId: id },
+    );
     return { ranked, reasons: set.candidateReasons, partySize: current.partySize };
   }
 
@@ -577,6 +582,7 @@ export class ReservationsService extends ScopedRepository {
             date: input.date,
             time: input.time,
             partySize: checked.candidate.partySize,
+            language: input.language ?? 'nl',
             groupRequest,
             startsAt: checked.candidate.startsAt,
             durationMinutes: checked.candidate.durationMinutes,
@@ -840,13 +846,32 @@ export class ReservationsService extends ScopedRepository {
 
   // ---- change (RES-003) ----
 
+  /**
+   * FEAT-022 (DR-147, DR-159): the guest moves their own booking — date, time
+   * and party size only — through the same change as staff, checked like a new
+   * online booking: the booking window, the online party limit, the type's
+   * rules, and a table the engine chooses (the old one may not fit). The
+   * public route decides whom (manage token) and when (cancellation window).
+   */
+  guestChange(
+    scope: TenantContext,
+    id: string,
+    change: Pick<UpdateReservationInput, 'version' | 'date' | 'time' | 'occurrence' | 'partySize'>,
+  ): Promise<CreatedReservation> {
+    const { version, date, time, occurrence, partySize } = change;
+    return this.update(scope, id, { version, date, time, occurrence, partySize }, GUEST_ACTOR, { guest: true });
+  }
+
   async update(
     scope: TenantContext,
     id: string,
     patch: UpdateReservationInput,
     actor: AuditActor,
+    options: { guest?: boolean } = {},
   ): Promise<CreatedReservation> {
-    await this.authorise(scope, actor, 'reservation.modify');
+    // A guest changes only through guestChange (date, time, party size).
+    const guest = options.guest === true && actor.actorType === 'guest';
+    if (!guest) await this.authorise(scope, actor, 'reservation.modify');
     checkDetails(patch);
     const location = locationOf(scope);
     const current = await this.get(scope, id);
@@ -854,6 +879,7 @@ export class ReservationsService extends ScopedRepository {
     if (current.version !== patch.version) {
       throw ApiError.conflict('STALE_VERSION', 'The reservation was changed by someone else; reload and try again.');
     }
+    if (guest && !guestMayChange(current)) throw changeNotAllowed();
     const decision = experienceDecisionFor(current, patch);
     const seatChanges = this.seatChange(current, patch);
     if (seatChanges) await this.authorise(scope, actor, 'table.assign');
@@ -866,7 +892,7 @@ export class ReservationsService extends ScopedRepository {
       let arrival = { date: '', time: '' };
       if (touchesCapacity) {
         if (current.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
-        const request = this.requestFor(current, patch);
+        const request = this.requestFor(current, patch, guest);
         arrival = { date: request.date, time: request.time };
         const settings = await loadReservationSettings(trx, location);
         const groupRequest =
@@ -879,6 +905,8 @@ export class ReservationsService extends ScopedRepository {
           reservationId: id,
           overrides: patch.override?.codes,
           groupRequest,
+          // FEAT-022: a guest's move is a new online booking for the engine: its window, its table choice.
+          ...(guest ? { bookingWindow: settings, autoSeat: true } : {}),
         });
       }
       const before = await this.locked(trx, scope, id, patch.version);
@@ -886,6 +914,7 @@ export class ReservationsService extends ScopedRepository {
         throw ApiError.invalidTransition('bookingStatus', `${before.bookingStatus}->changed`);
       }
       if (touchesCapacity && before.assignment?.locked) throw assignmentLocked();
+      if (guest && !guestMayChange(before)) throw changeNotAllowed();
       // Block B32: the agreement may have changed while this request waited for the locks.
       if (decision && experienceDecisionFor(before, patch) !== decision) throw staleReservation();
       // The offer is checked when the change gives one, or moves a booking that keeps one (block B22a).
@@ -901,8 +930,19 @@ export class ReservationsService extends ScopedRepository {
       }
       // A new type must be an active one of the location; keeping the current one needs no check (block B29).
       const typeChanges = patch.reservationTypeId !== undefined && patch.reservationTypeId !== before.reservationTypeId;
+      let typeOverridden: OverridableCode[] = [];
       if (typeChanges && patch.reservationTypeId) {
         await checkReservationType(trx, location, patch.reservationTypeId, { allowInactive: false });
+        // FEAT-020: a new type with the time and seat unchanged meets its rules here; a move met them in the check.
+        if (!touchesCapacity) {
+          typeOverridden = await this.capacity.checkTypeRules(
+            trx,
+            location,
+            patch.reservationTypeId,
+            { date: before.date, time: before.time, zoneId: before.zoneId },
+            patch.override?.codes,
+          );
+        }
       }
       if (patch.guestId) await this.checkGuest(trx, scope, patch.guestId);
       const contact =
@@ -922,8 +962,8 @@ export class ReservationsService extends ScopedRepository {
                 party_size: checked.candidate.partySize,
                 zone_id: checked.zoneId,
                 // The manage link follows the planned end of the visit.
-                manage_token_expires_at: sql<Date | null>`CASE WHEN manage_token_hash IS NULL THEN NULL ELSE ${new Date(
-                  checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE,
+                manage_token_expires_at: sql<Date | null>`CASE WHEN manage_token_hash IS NULL THEN NULL ELSE ${plannedEnd(
+                  checked,
                 )}::timestamptz END`,
               }
             : {}),
@@ -969,6 +1009,13 @@ export class ReservationsService extends ScopedRepository {
           .execute();
       }
       if (checked) {
+        // FEAT-022: the links of earlier messages follow the planned end too (they open the change and cancel).
+        await trx
+          .updateTable('reservation_manage_token')
+          .set({ expires_at: plannedEnd(checked) })
+          .where('location_id', '=', location)
+          .where('reservation_id', '=', id)
+          .execute();
         // A new party size or arrival gets a new advisory prediction (block B21b); otherwise none is recorded.
         await this.predictions.record(trx, scope, predictionInput(id, checked, arrival.date, arrival.time), now);
         // The table moves only through the assignment service, in this transaction (acceptance 4).
@@ -1018,8 +1065,17 @@ export class ReservationsService extends ScopedRepository {
         );
       }
       if (checked) await this.recordOverride(trx, scope, actor, id, checked, patch.override);
-      if (after.startAt !== before.startAt) await this.notify(trx, scope, { kind: 'moved', reservationId: id });
-      return { ...after, overridden: checked?.overridden ?? [] };
+      if (typeOverridden.length > 0) {
+        await this.recordOverride(trx, scope, actor, id, { overridden: typeOverridden }, patch.override);
+      }
+      // FEAT-019 item 7: a staff move tells the guest ("change"); otherwise only the reminder follows.
+      // FEAT-022: the guest's own change is confirmed with the change e-mail too (also for a new party size).
+      if (guest && (after.startAt !== before.startAt || after.partySize !== before.partySize)) {
+        await this.notify(trx, scope, { kind: 'changed', reservationId: id });
+      } else if (after.startAt !== before.startAt) {
+        await this.notify(trx, scope, { kind: actor.actorType === 'staff' ? 'changed' : 'moved', reservationId: id });
+      }
+      return { ...after, overridden: [...(checked?.overridden ?? []), ...typeOverridden] };
     });
   }
 
@@ -1029,7 +1085,7 @@ export class ReservationsService extends ScopedRepository {
     return false;
   }
 
-  private requestFor(current: Reservation, patch: UpdateReservationInput): CapacityRequest {
+  private requestFor(current: Reservation, patch: UpdateReservationInput, guest = false): CapacityRequest {
     const keepsTime = patch.date === undefined && patch.time === undefined;
     const date = patch.date ?? current.date;
     const time = patch.time ?? current.time;
@@ -1043,18 +1099,119 @@ export class ReservationsService extends ScopedRepository {
           : current.seatId
             ? { seatId: current.seatId }
             : { zoneId: current.zoneId };
+    const typeChanges = patch.reservationTypeId !== undefined && patch.reservationTypeId !== current.reservationTypeId;
+    const moves = date !== current.date || time !== current.time || patch.occurrence !== undefined;
     return {
       date,
       time,
       occurrence:
         patch.occurrence ?? (keepsTime ? occurrenceOf(new Date(current.startAt), current.timeZone) : undefined),
+      // FEAT-020: the type after the change; its rules apply to what the change moves (CapacityRequest.typeRules).
+      reservationTypeId: patch.reservationTypeId !== undefined ? patch.reservationTypeId : current.reservationTypeId,
+      typeRules: { days: typeChanges || moves, zones: typeChanges || this.seatChange(current, patch) },
       partySize: patch.partySize ?? current.partySize,
       durationMinutes: patch.durationMinutes ?? (patch.partySize === undefined ? current.durationMinutes : undefined),
       channel: current.channel,
       // The stored requirement holds for every move unless the change replaces it (block B19).
       requiredAttributes: patch.requiredAttributes ?? current.requiredAttributes,
-      ...seat,
+      // FEAT-022: for a guest the engine chooses the table, and the type's days and zones apply as for a booking.
+      ...(guest ? { typeRules: { days: true, zones: true } } : seat),
     };
+  }
+
+  // ---- FEAT-013: relocation when a zone is removed (register DR-137, DR-153) ----
+
+  /**
+   * Moves one upcoming reservation out of a removed zone, in the caller's
+   * transaction (the zone and its tables are already archived, so the engine
+   * never picks them). With a table it gets the engine's best table elsewhere
+   * (`chooseSeat`: capacity, overlaps, attributes and the type's zone rule);
+   * without one, or when none fits, it keeps its time and party size and goes
+   * to "To assign" in `fallbackZoneId`. `seatId` asks for one seat (the undo):
+   * when it is no longer free nothing changes and null is returned. The
+   * reservation's time, day and service limits are not checked again — the
+   * time does not change — and a locked table is relocated too (DR-137). The
+   * table moves only through the assignment service; one audit entry
+   * `reservation.relocated` per reservation (FEAT-016 shows it).
+   */
+  async relocate(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    target: { seatId: string; zoneId: string } | { fallbackZoneId: string; autoSeat: boolean },
+    actor: AuditActor,
+    basis: 'zone_removed' | 'zone_restored',
+    /** The undo: the table was locked before the removal and is locked again. */
+    relock = false,
+  ): Promise<{ seatId: string | null; zoneId: string } | null> {
+    const location = locationOf(scope);
+    const now = this.clock.now();
+    const before = (await loadReservation(trx, location, id))!;
+    const request: CapacityRequest = {
+      date: before.date,
+      time: before.time,
+      occurrence: occurrenceOf(new Date(before.startAt), before.timeZone),
+      partySize: before.partySize,
+      durationMinutes: before.durationMinutes,
+      channel: before.channel,
+      requiredAttributes: before.requiredAttributes,
+      reservationTypeId: before.reservationTypeId,
+      typeRules: { days: false, zones: true },
+    };
+    // The arrival stays as it is: only the seat is checked again (never the type's zone rule away).
+    const overrides: OverridableCode[] = ['outside-service', 'arrival-cap', 'service-cap', 'type-day', 'type-time'];
+    let checked: Checked | null = null;
+    try {
+      if ('seatId' in target) {
+        checked = await this.capacity.lockAndCheck(
+          trx,
+          scope,
+          { ...request, seatId: target.seatId },
+          { reservationId: id, overrides },
+        );
+      } else if (target.autoSeat) {
+        checked = await this.capacity.lockAndCheck(trx, scope, request, {
+          reservationId: id,
+          overrides,
+          autoSeat: true,
+        });
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      checked = null;
+    }
+    if ('seatId' in target && !checked) return null;
+    await this.assignments.release(trx, withLocation(scope), id, now);
+    if (checked?.seat) await this.seat(trx, scope, id, checked, actor, 'manual', null);
+    if (relock && checked?.seat) {
+      const assignment = await trx
+        .selectFrom('table_assignment')
+        .select('id')
+        .where('location_id', '=', location)
+        .where('reservation_id', '=', id)
+        .where('active', '=', true)
+        .executeTakeFirst();
+      if (assignment)
+        await this.assignments.setLock(trx, withLocation(scope), assignment.id, { by: actor.actorId, at: now });
+    }
+    const zoneId = checked?.seat?.zoneId ?? ('seatId' in target ? target.zoneId : target.fallbackZoneId);
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({ zone_id: zoneId, version: eb('version', '+', 1) }))
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .execute();
+    const after = { seatId: checked?.seat?.seatId ?? null, zoneId };
+    await this.record(
+      trx,
+      scope,
+      actor,
+      'reservation.relocated',
+      id,
+      { seatId: before.seatId, zoneId: before.zoneId, ...(before.assignment?.locked ? { locked: true } : {}) },
+      { ...after, basis },
+    );
+    return after;
   }
 
   // ---- booking status (RES-004, RES-005, RES-014) ----
@@ -1310,6 +1467,9 @@ export class ReservationsService extends ScopedRepository {
         await this.capacity.occupy(() => this.assignments.restoreStay(trx, withLocation(scope), id));
       }
       if (to === 'done') await this.assignments.endStay(trx, withLocation(scope), id, now);
+      // FEAT-019 item 7: the review request after the visit; a reopened visit drops it.
+      if (to === 'done') await this.notify(trx, scope, { kind: 'visited', reservationId: id });
+      else if (before.visitStatus === 'done') await this.notify(trx, scope, { kind: 'reopened', reservationId: id });
       // The guest is here: a provisional table becomes final (block B18; DR-71 a, interpretation 2).
       if (to !== 'expected') await this.assignments.finalise(trx, withLocation(scope), id);
       // The real outcome in the decision log, in this transaction (block B20; DR-86 d).
@@ -1628,7 +1788,7 @@ export class ReservationsService extends ScopedRepository {
     scope: TenantContext,
     actor: AuditActor,
     id: string,
-    checked: Checked,
+    checked: Pick<Checked, 'overridden'>,
     override: Override | undefined,
   ): Promise<void> {
     if (checked.overridden.length === 0) return Promise.resolve();
@@ -1786,6 +1946,28 @@ function predictionInput(reservationId: string, checked: Checked, date: string, 
     date,
     time,
   };
+}
+
+/**
+ * FEAT-022 (DR-159): what a guest may change themselves — a confirmed booking
+ * that has not started, without a locked table or an agreed Booking
+ * Experience (both are staff decisions). The cancellation window is the
+ * public route's rule.
+ */
+export function guestMayChange(
+  r: Pick<Reservation, 'bookingStatus' | 'visitStatus' | 'experience' | 'assignment'>,
+): boolean {
+  return r.bookingStatus === 'confirmed' && r.visitStatus === 'expected' && !r.experience && !r.assignment?.locked;
+}
+
+/** 409 CHANGE_NOT_ALLOWED: the guest contacts the restaurant. */
+function changeNotAllowed(): ApiError {
+  return ApiError.conflict('CHANGE_NOT_ALLOWED', 'This reservation cannot be changed online; contact the restaurant.');
+}
+
+/** The planned end of the checked stay: the manage links expire then. */
+function plannedEnd(checked: Checked): Date {
+  return new Date(checked.candidate.startsAt.getTime() + checked.candidate.durationMinutes * MINUTE);
 }
 
 function staleReservation(): ApiError {

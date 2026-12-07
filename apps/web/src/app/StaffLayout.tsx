@@ -2,16 +2,25 @@ import type { Locale } from '@guestit/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { periodRange } from '../features/assignments/model';
 import { useWorkList } from '../features/assignments/queries';
+import { useConversations } from '../features/messages/queries';
 import { GettingStarted } from '../features/signup/GettingStarted';
 import { TrialBanner } from '../features/signup/TrialBanner';
 import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
+import {
+  layoutMode,
+  overlayNavigation,
+  useLayoutMode,
+  useOverlayNavigation,
+  usePhoneLayout,
+} from '../lib/layout/layout-mode';
+import { useCan } from '../lib/session/permissions';
 import { ME_KEY } from '../lib/session/session';
-import { Icon } from '../ui/Icon';
-import { LanguageSwitch } from '../ui/LanguageSwitch';
+import { Icon, type IconName } from '../ui/Icon';
+import { LanguageMenuItems } from '../ui/LanguageSwitch';
 import { Menu } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
 import { Wordmark } from '../ui/Wordmark';
@@ -31,9 +40,6 @@ export function useSaveLocale() {
   });
 }
 
-// Below 1280 px the page menu is an overlay (styles/responsive.css): it starts closed and closes after a choice.
-const compactNavigation = () => window.matchMedia?.('(max-width: 1279px)').matches ?? false;
-
 /** CMS navigation: a persistent module rail, its page menu, and a full-width top bar (B16). */
 export function StaffLayout() {
   const { t } = useTranslation();
@@ -41,14 +47,47 @@ export function StaffLayout() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const saveLocale = useSaveLocale();
-  const [panelOpen, setPanelOpen] = useState(() => !compactNavigation());
+  // An overlay page menu (narrow window, or the adapted tablet view) starts closed (FEAT-018).
+  const overlay = useOverlayNavigation();
+  const layout = useLayoutMode();
+  const [panelOpen, setPanelOpen] = useState(() => !overlayNavigation());
+  const [wasOverlay, setWasOverlay] = useState(overlay);
+  if (wasOverlay !== overlay) {
+    setWasOverlay(overlay);
+    setPanelOpen(!overlay);
+  }
   const base = `/l/${location.id}`;
   const pathname = useLocation().pathname;
-  const atHome = pathname === `${base}/reservations`;
+  const atHome = pathname === `${base}/reservations` || pathname === `${base}/today`;
   const today = businessDate(new Date(), location.timezone);
   const workList = useWorkList(periodRange('today', today));
-  const groups = useWorkspaceNavigation(workList.data?.items.length ?? 0);
+  const conversations = useConversations();
+  const groups = useWorkspaceNavigation(workList.data?.items.length ?? 0, conversations.data?.unread ?? 0);
   const current = currentNavigation(groups, pathname);
+  // FEAT-017 (DR-142): a phone offers Today, Bookings, Messages and Reports only; another deep link opens Today.
+  const phone = usePhoneLayout();
+  const can = useCan();
+  const reports = groups.find((g) => g.id === 'reports');
+  const phoneItems: { to: string; area: string; label: string; icon: IconName; count?: number }[] = [
+    { to: `${base}/today`, area: `${base}/today`, label: t('shell.nav.today'), icon: 'cal' },
+    { to: `${base}/reservations`, area: `${base}/reservations`, label: t('phone.bookings'), icon: 'calendar' },
+  ];
+  if (can('guest.read'))
+    phoneItems.push({
+      to: `${base}/messages`,
+      area: `${base}/messages`,
+      label: t('shell.nav.messages'),
+      icon: 'chat',
+      count: conversations.data?.unread ?? 0,
+    });
+  if (reports)
+    phoneItems.push({
+      to: groupItems(reports)[0]!.to,
+      area: `${base}/reports`,
+      label: t('shell.nav.reportsModule'),
+      icon: 'chart',
+    });
+  const offeredOnPhone = phoneItems.some((i) => pathname === i.area || pathname.startsWith(`${i.area}/`));
   const group = current?.group ?? groups[0]!;
   // A section with one page has no page menu: its rail entry opens that page (My account, Reports).
   const single = (g: NavigationGroup) => groupItems(g).length === 1;
@@ -77,7 +116,7 @@ export function StaffLayout() {
   }, [pathname, panelOpen]);
 
   const pageChosen = () => {
-    if (compactNavigation()) {
+    if (overlayNavigation()) {
       main.current?.focus();
       focusContent.current = true;
       setPanelOpen(false);
@@ -103,7 +142,12 @@ export function StaffLayout() {
     .join('');
 
   return (
-    <div className="shell cms-shell">
+    <div className={`shell cms-shell${phone ? ' phone-shell' : ''}`}>
+      {/* FEAT-017 item 4: a phone held sideways asks to be held upright; the screen underneath keeps its state. */}
+      <div className="upright" role="status">
+        <Icon name="mobile" />
+        <p>{t('phone.upright')}</p>
+      </div>
       <a className="skip-link" href="#main">
         {t('app.skipToContent')}
       </a>
@@ -149,62 +193,95 @@ export function StaffLayout() {
               <br />
               {me.session.authMethod === 'pin' ? t('shell.user.pinSession') : me.user.email}
             </div>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                pageChosen();
-                void navigate(`${base}/account`);
-              }}
-            >
-              {t('shell.user.account')}
-            </button>
+            {phone ? null : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  pageChosen();
+                  void navigate(`${base}/account`);
+                }}
+              >
+                {t('shell.user.account')}
+              </button>
+            )}
             <button type="button" role="menuitem" onClick={() => void navigate('/pin')}>
               {t('shell.user.switchUser')}
             </button>
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              className="layout-choice"
+              aria-checked={layout === 'touch'}
+              onClick={() => layoutMode.set(layout === 'touch' ? 'desktop' : 'touch')}
+            >
+              {t('shell.user.touchLayout')}
+            </button>
+            <LanguageMenuItems onChange={(locale) => saveLocale.mutate(locale)} />
             <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
               {t('shell.user.signOut')}
             </button>
           </Menu>
-          <LanguageSwitch onChange={(locale) => saveLocale.mutate(locale)} />
         </div>
       </header>
       <div className="cms-body">
-        <nav className="cms-rail" aria-label={t('shell.nav.label')}>
-          {groups.map((g) => {
-            const active = group.id === g.id;
-            if (single(g))
+        {phone ? (
+          <nav className="phone-nav" aria-label={t('shell.nav.label')}>
+            {phoneItems.map((i) => (
+              <NavLink key={i.to} className="phone-tab" to={i.to}>
+                <Icon name={i.icon} />
+                <span>{i.label}</span>
+                {i.count ? (
+                  <span className="cms-module-count" aria-label={t('messages.unread', { count: i.count })}>
+                    {i.count}
+                  </span>
+                ) : null}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
+        {phone ? null : (
+          <nav className="cms-rail" aria-label={t('shell.nav.label')}>
+            {groups.map((g) => {
+              const active = group.id === g.id;
+              if (single(g))
+                return (
+                  <NavLink key={g.id} className="cms-module" to={groupItems(g)[0]!.to} onClick={pageChosen}>
+                    <Icon name={g.icon} />
+                    <span>{g.label}</span>
+                    {g.count ? (
+                      <span className="cms-module-count" aria-label={g.countLabel}>
+                        {g.count}
+                      </span>
+                    ) : null}
+                  </NavLink>
+                );
               return (
-                <NavLink key={g.id} className="cms-module" to={groupItems(g)[0]!.to} onClick={pageChosen}>
+                <button
+                  key={g.id}
+                  type="button"
+                  className="cms-module"
+                  aria-current={active ? 'true' : undefined}
+                  aria-expanded={active && showPanel}
+                  aria-controls={active && showPanel ? 'workspace-pages' : undefined}
+                  onClick={() => {
+                    if (active) setPanelOpen((open) => !open);
+                    else {
+                      setPanelOpen(true);
+                      const remembered = lastPages.current.get(`${base}/${g.id}`);
+                      const items = groupItems(g);
+                      void navigate(items.find((i) => i.to === remembered)?.to ?? items[0]!.to);
+                    }
+                  }}
+                >
                   <Icon name={g.icon} />
                   <span>{g.label}</span>
-                </NavLink>
+                </button>
               );
-            return (
-              <button
-                key={g.id}
-                type="button"
-                className="cms-module"
-                aria-current={active ? 'true' : undefined}
-                aria-expanded={active && showPanel}
-                aria-controls={active && showPanel ? 'workspace-pages' : undefined}
-                onClick={() => {
-                  if (active) setPanelOpen((open) => !open);
-                  else {
-                    setPanelOpen(true);
-                    const remembered = lastPages.current.get(`${base}/${g.id}`);
-                    const items = groupItems(g);
-                    void navigate(items.find((i) => i.to === remembered)?.to ?? items[0]!.to);
-                  }
-                }}
-              >
-                <Icon name={g.icon} />
-                <span>{g.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-        {showPanel ? (
+            })}
+          </nav>
+        )}
+        {!phone && showPanel ? (
           <nav
             className="cms-panel"
             id="workspace-pages"
@@ -254,29 +331,31 @@ export function StaffLayout() {
           </nav>
         ) : null}
         <div className="workspace">
-          <div className="cms-page-context">
-            <button
-              ref={panelButton}
-              type="button"
-              className="cms-panel-toggle"
-              aria-expanded={showPanel}
-              aria-controls={showPanel ? 'workspace-pages' : undefined}
-              disabled={single(group)}
-              onClick={() => setPanelOpen((open) => !open)}
-            >
-              <Icon name="menu" />
-              <span>{t('shell.nav.pages')}</span>
-            </button>
-            <span>
-              {group.label}
-              {current && current.item.label !== group.label ? ` / ${current.item.label}` : ''}
-            </span>
-          </div>
+          {phone ? null : (
+            <div className="cms-page-context">
+              <button
+                ref={panelButton}
+                type="button"
+                className="cms-panel-toggle"
+                aria-expanded={showPanel}
+                aria-controls={showPanel ? 'workspace-pages' : undefined}
+                disabled={single(group)}
+                onClick={() => setPanelOpen((open) => !open)}
+              >
+                <Icon name="menu" />
+                <span>{t('shell.nav.pages')}</span>
+              </button>
+              <span>
+                {group.label}
+                {current && current.item.label !== group.label ? ` / ${current.item.label}` : ''}
+              </span>
+            </div>
+          )}
           <div className="work">
             <main ref={main} className="work-main" id="main" tabIndex={-1}>
               <TrialBanner />
-              {atHome ? <GettingStarted /> : null}
-              <Outlet />
+              {atHome && !phone ? <GettingStarted /> : null}
+              {phone && !offeredOnPhone ? <Navigate to={`${base}/today`} replace /> : <Outlet />}
             </main>
           </div>
         </div>

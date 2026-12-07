@@ -17,8 +17,9 @@ import {
   type RollbackImportRequest,
   type RollbackRowResult,
   type TargetField,
+  pickLocale,
 } from '@guestit/contracts';
-import { JobQueue, type RowPlan, type RowValues } from '@guestit/backend';
+import { JobQueue, type RowPlan, type RowValues, exportHeaders } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -457,7 +458,7 @@ export class ImportCommitService extends ScopedRepository {
       name: values.name,
       email: values.email,
       phone: values.phone,
-      language: values.language === 'nl' || values.language === 'en' ? values.language : null,
+      language: pickLocale(values.language ? [values.language] : []),
       tags: values.tags,
       notes: values.notes,
       blocked: values.blocked ?? false,
@@ -570,7 +571,7 @@ export class ImportCommitService extends ScopedRepository {
       zoneId: r.zoneId,
       guestId,
       contact: values.name ? { name: values.name, email: values.email, phone: values.phone } : null,
-      language: values.language === 'en' ? ('en' as const) : ('nl' as const),
+      language: pickLocale(values.language ? [values.language] : []) ?? 'nl',
       note: values.note,
       tags: values.reservationTags,
       cancelledAt:
@@ -923,9 +924,12 @@ export class ImportCommitService extends ScopedRepository {
    * The report as CSV: every row of the run with its plan and its outcome —
    * codes only, never the guests' data; formula injection guarded (csv()).
    */
-  async reportCsv(scope: TenantContext, id: string): Promise<{ filename: string; body: Buffer }> {
+  async reportCsv(scope: TenantContext, id: string, userId: string): Promise<{ filename: string; body: Buffer }> {
     return this.inScope(scope, async (trx) => {
       const job = await this.jobForReport(trx, scope, id);
+      // FEAT-019 item 8: the headers in the language of the staff member who downloads it.
+      const user = await trx.selectFrom('user_').select('locale').where('id', '=', userId).executeTakeFirst();
+      const locale = pickLocale(user ? [user.locale] : []) ?? 'nl';
       const rows = await trx
         .selectFrom('import_record')
         .select([
@@ -953,6 +957,7 @@ export class ImportCommitService extends ScopedRepository {
           rollback: r.rollback_result,
           rollback_code: r.rollback_code,
         })),
+        exportHeaders(locale, 'importReport', columns),
       );
       return { filename: `import-report-${id}.csv`, body };
     });

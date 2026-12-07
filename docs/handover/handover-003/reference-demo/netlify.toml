@@ -1,0 +1,19 @@
+# Guestit Book — demo (prototype + aanmelden en inloggen)
+# Statische site: geen build-stap; deze map is de publicatiemap.
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "SAMEORIGIN"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    # demo met gesimuleerde server en mailbox: niet in zoekmachines
+    X-Robots-Tag = "noindex, nofollow"
+
+# publieke reserveringspagina per vestiging (FEAT-009): /boek/<slug> toont de widget van die vestiging
+[[redirects]]
+  from = "/boek/*"
+  to = "/reserveringen.html"
+  status = 200

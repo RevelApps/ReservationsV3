@@ -1,15 +1,17 @@
 import type { Locale, LocationReport, ReservationTypeCounts } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate } from '../../lib/i18n';
+import { useCan } from '../../lib/session/permissions';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { usePredictions } from '../predictions/queries';
 import { ExperienceReportCard } from '../experiences/ExperienceReportCard';
 import { GoogleChannelCard } from '../integrations/GoogleChannelCard';
+import { ActivityLog } from './ActivityLog';
 import { FigureTiles } from './FigureTiles';
 import { DemandCard, OptimizerCard } from './OptimizerCard';
 import { number, PERIODS, type Period, percent } from './format';
@@ -24,7 +26,50 @@ const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
  * the server from the location's own reservations. Every figure shows what
  * it counts; revenue figures are never shown or estimated (no till data).
  */
-export function ReportsPage() {
+export function ReportsPage({ tab = 'overview' }: { tab?: 'overview' | 'log' }) {
+  return tab === 'log' ? <LogPage /> : <OverviewPage />;
+}
+
+/** Overview and Log (FEAT-016), each shown to whoever may read it; links, so the address names the tab. */
+function ReportTabs({ current }: { current: 'overview' | 'log' }) {
+  const { t } = useTranslation();
+  const { location } = useCurrent();
+  const can = useCan();
+  const tabs = [
+    ...(can('report.read') ? [['overview', 'reports'] as const] : []),
+    ...(can('audit.activity_read') ? [['log', 'reports/log'] as const] : []),
+  ];
+  if (tabs.length < 2) return null;
+  return (
+    <nav className="seg rep-tab" aria-label={t('activity.tabsLabel')}>
+      {tabs.map(([key, path]) => (
+        <Link key={key} to={`/l/${location.id}/${path}`} aria-current={current === key ? 'page' : undefined}>
+          {t(`activity.tab.${key}`)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Reports → Log (FEAT-016; register DR-141, DR-150). */
+function LogPage() {
+  const { t } = useTranslation();
+  const { location } = useCurrent();
+  return (
+    <div className="resscreen logscreen">
+      <div className="screenhead">
+        <div>
+          <h1>{t('reports.title')}</h1>
+          <p className="sub">{t('activity.sub', { location: location.name })}</p>
+        </div>
+        <ReportTabs current="log" />
+      </div>
+      <ActivityLog />
+    </div>
+  );
+}
+
+function OverviewPage() {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const { location } = useCurrent();
@@ -64,18 +109,21 @@ export function ReportsPage() {
             })}
           </p>
         </div>
-        <div className="rowflex reportperiods" role="group" aria-label={t('reports.periodLabel')}>
-          {PERIODS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={`chip${days === p ? ' on' : ''}`}
-              aria-pressed={days === p}
-              onClick={() => setParams(p === 7 ? {} : { days: String(p) })}
-            >
-              {t('reports.period', { count: p })}
-            </button>
-          ))}
+        <div className="rowflex reporthead">
+          <ReportTabs current="overview" />
+          <div className="rowflex reportperiods" role="group" aria-label={t('reports.periodLabel')}>
+            {PERIODS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`chip${days === p ? ' on' : ''}`}
+                aria-pressed={days === p}
+                onClick={() => setParams(p === 7 ? {} : { days: String(p) })}
+              >
+                {t('reports.period', { count: p })}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       {report.isPending ? (

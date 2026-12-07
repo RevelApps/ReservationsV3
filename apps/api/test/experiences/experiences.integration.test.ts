@@ -224,6 +224,7 @@ describe('the booking page (P3, P18; acceptance 2, 3, 10, 11)', () => {
         text: 'Kies {alternative} in plaats van {chosen} en krijg {reward}.',
         reward: { label: 'een gratis welkomstdrankje', basis: 'per_person', quantity: 1 },
         conditions: 'Bij aankomst vóór 18:00.',
+        translations: {},
       },
     ]);
     // The internal name, description and cost never reach the guest (P14).
@@ -372,6 +373,29 @@ describe('booking an offer (P2, P4, P5, P8, P14; acceptance 4, 6, 7)', () => {
       rewardLabel: 'een gratis welkomstdrankje',
       rewardUnitCost: '4.50',
     });
+  });
+
+  it('FEAT-019: a guest booking in German gets the texts the restaurant wrote in German, frozen in the agreement', async () => {
+    const send = staffApi(r);
+    const res = await send('put', r.path(`/booking-experiences/${x.id}`), {
+      ...experienceBody({ rewardLabel: 'een bitterbal', rewardUnitCost: '1.00' }),
+      translations: { de: { guestTitle: 'Etwas früher kommen', rewardLabel: 'ein Bitterbal', guestConditions: ' ' } },
+      version: x.version,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    x = BookingExperience.parse(res.body);
+    expect(x.translations).toEqual({ de: { guestTitle: 'Etwas früher kommen', rewardLabel: 'ein Bitterbal' } });
+    const offered = await offers('exp-book', '2026-10-02', '19:30');
+    expect(offered[0]!.translations).toEqual(x.translations);
+    const german = await booked('exp-book', x.id, { language: 'de', partySize: 2 });
+    expect(german.experience).toMatchObject({
+      title: 'Etwas früher kommen',
+      rewardLabel: 'ein Bitterbal',
+      // No German conditions: the restaurant's own text.
+      conditions: 'Bij aankomst vóór 18:00.',
+    });
+    const dutch = await booked('exp-book', x.id, { partySize: 2 });
+    expect(dutch.experience).toMatchObject({ title: 'Kom iets eerder', rewardLabel: 'een bitterbal' });
   });
 
   it('the confirmation e-mail names the agreed reward for the party, never the internal name or cost', async () => {

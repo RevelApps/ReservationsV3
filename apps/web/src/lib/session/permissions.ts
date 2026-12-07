@@ -36,6 +36,7 @@ const READ_ONLY_KEEPS: ReadonlySet<PermissionKey> = new Set<PermissionKey>([
   'prediction.read',
   'report.read',
   'audit.read',
+  'audit.activity_read',
   'organisation.read',
 ]);
 

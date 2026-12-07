@@ -151,7 +151,7 @@ export class AuthService {
             .execute();
           await this.outbox.enqueue(
             trx,
-            { userId: user.id, template: 'account_locked', locale: user.locale as 'nl' | 'en' },
+            { userId: user.id, template: 'account_locked', locale: user.locale as Locale },
             now,
           );
         } else {
@@ -395,7 +395,7 @@ export class AuthService {
       if (recent >= AUTH_LIMITS.forgotPerAccount) return;
       await this.outbox.enqueue(
         trx,
-        { userId: user.id, template: 'password_reset', locale: user.locale as 'nl' | 'en' },
+        { userId: user.id, template: 'password_reset', locale: user.locale as Locale },
         now,
       );
       await this.audit.platform(
@@ -500,7 +500,7 @@ export class AuthService {
       ),
     ]);
     return {
-      user: { id: user.id, email: user.email, name: user.name, locale: user.locale as 'nl' | 'en' },
+      user: { id: user.id, email: user.email, name: user.name, locale: user.locale as Locale },
       session: sessionInfo(auth.session, this.clock.now()),
       // Effective permissions per membership (block B06); the server still decides every action.
       memberships: grants.map((grant) => ({

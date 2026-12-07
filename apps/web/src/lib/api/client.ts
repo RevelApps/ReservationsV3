@@ -69,7 +69,22 @@ export function readCookie(name: string, source: string = typeof document === 'u
 }
 
 export function newIdempotencyKey(): string {
-  return crypto.randomUUID();
+  return randomId();
+}
+
+/**
+ * A random UUID (version 4). `crypto.randomUUID` exists only in a secure
+ * context; the booking widget framed by a restaurant site on plain http is
+ * not one (FEAT-021 part (b)), so the same id is then built from
+ * `crypto.getRandomValues`, which every context has.
+ */
+export function randomId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6]! & 0x0f) | 0x40;
+  b[8] = (b[8]! & 0x3f) | 0x80;
+  const hex = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export interface RequestOptions<T> {
@@ -92,6 +107,11 @@ export interface RequestOptions<T> {
    * generic "someone changed this" message (block B26, DR-111 e).
    */
   answers?: readonly string[];
+  /**
+   * Lets the request finish after the page is closed or reloaded (a small
+   * body only), for a save made while the user leaves.
+   */
+  keepalive?: boolean;
 }
 
 /** 409 answers the screen explains itself (blocks B27a, B27b): not "someone changed this", no refresh. */
@@ -130,6 +150,7 @@ export async function apiRequest<T = void>(method: Method, path: string, options
       headers,
       credentials: 'same-origin',
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      ...(options.keepalive ? { keepalive: true } : {}),
     });
   } catch {
     throw new NetworkError();

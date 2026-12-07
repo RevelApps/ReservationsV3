@@ -221,7 +221,8 @@ describe('own language, PUT /auth/locale (block B16; decision B7; register DR-50
     const browser = new Browser(app);
     await browser.login(user.email, PASSWORD);
     expect((await browser.send('get', '/me')).body.user.locale).toBe('nl');
-    for (const locale of ['de', 'EN', '']) {
+    // FEAT-019: de and fr are staff languages now; es is not.
+    for (const locale of ['es', 'EN', '']) {
       const res = await browser.send('put', '/auth/locale', { locale });
       expect(res.status, locale).toBe(422);
     }

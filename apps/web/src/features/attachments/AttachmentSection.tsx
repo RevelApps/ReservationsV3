@@ -1,4 +1,4 @@
-import { ATTACHMENT_LIMITS, type Attachment, type AttachmentLink, type Locale } from '@guestit/contracts';
+import { ATTACHMENT_LIMITS, type Attachment, type AttachmentLink, type Locale, localeTag } from '@guestit/contracts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
@@ -276,7 +276,7 @@ export function AttachmentSection({ reservationId }: { reservationId: string }) 
 
 function size(bytes: number, locale: Locale): string {
   const format = (value: number, digits: number) =>
-    new Intl.NumberFormat(locale === 'nl' ? 'nl-NL' : 'en-GB', { maximumFractionDigits: digits }).format(value);
+    new Intl.NumberFormat(localeTag(locale), { maximumFractionDigits: digits }).format(value);
   if (bytes < 1024 * 1024) return `${format(Math.max(1, Math.round(bytes / 1024)), 0)} kB`;
   return `${format(bytes / (1024 * 1024), 1)} MB`;
 }

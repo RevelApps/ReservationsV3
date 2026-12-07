@@ -4,6 +4,7 @@ import type { AutoCheckoutLocation, CheckOutDue } from '../services/auto-checkou
 import type { Database } from '../database/database.ts';
 import { syncDecisionOutcome } from '../decisions/outcome.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
+import { NotificationPlanner } from '../notifications/intents.ts';
 
 /**
  * Checks out the due seated reservations of one location (block B13; RES-007;
@@ -64,5 +65,10 @@ export const checkOutDueReservations: CheckOutDue = async (
         })),
       )
       .execute();
+    // FEAT-019 item 7: the review request after the visit, when the location asks for one. It is
+    // always due later, so it waits as a row for the dispatch sweep and needs no queue here.
+    const planner = new NotificationPlanner(null);
+    const scope = { organisationId: location.organisationId, locationId: location.locationId };
+    for (const row of rows) await planner.plan(trx, scope, { kind: 'visited', reservationId: row.id }, now);
     return rows.length;
   });

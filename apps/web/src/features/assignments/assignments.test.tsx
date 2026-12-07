@@ -219,7 +219,8 @@ describe('the floor overview', () => {
     const k2 = within(tiles).getByRole('button', { name: 'K2, vrij' });
     expect(k2).toHaveTextContent('Volgende 17:30');
     expect(k2).toHaveTextContent('over 30 min');
-    expect(screen.getByText(/1 van 2 tafels bezet/)).toBeInTheDocument();
+    // FEAT-014 item 1: the toolbar carries no counters any more.
+    expect(screen.queryByText(/tafels bezet/)).toBeNull();
     // Another day: no walk-in.
     expect(screen.queryByRole('button', { name: /Walk-in/ })).toBeNull();
   });

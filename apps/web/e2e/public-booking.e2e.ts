@@ -1,6 +1,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { readEnvironment, sql, startWorker, stopWorker, WEB_BASE_URL } from './support/environment';
 import { confirmationTo } from './support/mail';
+import { chooseLanguage } from './support/actions';
 
 // Block B37 end to end, against the real api, worker and database: the public
 // booking page /book/<slug> and the guest's manage page /manage/<token>
@@ -83,7 +84,7 @@ async function lifecycle(browser: Browser, language: 'nl' | 'en', ip: string) {
   await expect(page.getByRole('heading', { name: 'Reserveer een tafel', level: 1 })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
   if (language === 'en') {
-    await page.getByRole('button', { name: 'English' }).click();
+    await chooseLanguage(page, 'English');
     await expect(page.getByRole('heading', { name: 'Book a table', level: 1 })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }

@@ -63,6 +63,11 @@ export function attachmentKey(ids: {
   return `org/${ids.organisationId}/loc/${ids.locationId}/res/${ids.reservationId}/${ids.attachmentId}`;
 }
 
+/** FEAT-021 part (b): a widget image (`org/<o>/loc/<l>/widget/<asset>`). */
+export function widgetAssetKey(ids: { organisationId: string; locationId: string; assetId: string }): string {
+  return `org/${ids.organisationId}/loc/${ids.locationId}/widget/${ids.assetId}`;
+}
+
 /** An S3-compatible store (path-style addressing, so emulators and EU providers work alike). */
 export function s3ObjectStore(config: ObjectStoreConfig): ObjectStore {
   const client = new S3Client({

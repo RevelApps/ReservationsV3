@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Locale } from '../common/locale.ts';
 import { InvoiceDetails } from '../reservations/invoice-details.ts';
 
 /**
@@ -29,7 +30,7 @@ const trimmed = (max: number) =>
     .max(max)
     .refine((value) => value === value.trim(), 'no leading or trailing spaces');
 
-export const GuestLanguage = z.enum(['nl', 'en']);
+export const GuestLanguage = Locale;
 export const ConsentKind = z.enum(['marketing', 'sms']);
 export type ConsentKind = z.infer<typeof ConsentKind>;
 export const ConsentSource = z.enum(['staff', 'booking', 'import', 'guest']);

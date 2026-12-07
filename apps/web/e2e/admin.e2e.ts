@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { type Person, readEnvironment, ROOT, sql } from './support/environment';
 
 // Block B27a end to end, against the real api and database: the Guestit Admin
@@ -189,7 +189,7 @@ test('at 390 px the console fits; in English too', async ({ browser }) => {
   await shot(page, '07-support.phone.nl');
   // Wait for the choice to be saved before reloading (block B26, DR-111 k): a reload during the save came back Dutch.
   const saved = page.waitForResponse((res) => res.url().endsWith('/auth/locale') && res.request().method() === 'PUT');
-  await page.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(page, 'English');
   expect((await saved).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Support access', level: 1 })).toBeVisible();
   await shot(page, '08-support.phone.en');

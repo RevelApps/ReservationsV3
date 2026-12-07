@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { Email } from '@guestit/contracts';
+import { Email, type Locale } from '@guestit/contracts';
 import { Clock } from '../../common/clock';
 import type { Database } from '../../database/database';
 import { DATABASE } from '../../database/database.module';
@@ -10,7 +10,7 @@ import { SecretHasher } from './secrets';
 export interface NewUser {
   email: string;
   name: string;
-  locale?: 'nl' | 'en';
+  locale?: Locale;
   password: string;
   /** Seed and test users are created verified; real addresses are confirmed by link. */
   emailVerified: boolean;

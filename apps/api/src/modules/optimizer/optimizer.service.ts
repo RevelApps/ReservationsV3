@@ -46,6 +46,7 @@ import {
 } from '../services/service-rules';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import { typeAvailabilities } from '../reservation-types/reservation-type-records';
 import { analyse } from './explanation';
 import { effectiveConfig, type EffectiveOptimizerConfig } from './optimizer-config.service';
 import { OPTIMIZER_VERSION, OptimizerTimeout, type PlannerResult, plan as runPlanner, scorer } from './planner';
@@ -73,6 +74,8 @@ interface ServiceSnapshot {
   cutoffPassed: boolean;
   config: EffectiveOptimizerConfig;
   reservations: Reservation[];
+  /** FEAT-020: the zones each restricted reservation type may sit in. */
+  typeZones: TypeZones;
 }
 
 /**
@@ -400,11 +403,11 @@ export class OptimizerService extends ScopedRepository {
       }
       const reservation = await loadReservation(trx, location, assignment.reservation_id);
       if (!reservation) throw ApiError.notFound();
-      const { world } = await this.liveWorld(trx, scope, reservation.date);
+      const { world, typeZones } = await this.liveWorld(trx, scope, reservation.date);
       const seatId = assignment.table_id ?? assignment.combination_id!;
       const analysis = analyse(
         world,
-        candidateOf(reservation),
+        candidateOf(reservation, typeZones),
         seatId,
         [...new Set([...reservation.preferredAttributes, ...reservation.requiredAttributes])],
         config.weights,
@@ -534,7 +537,7 @@ export class OptimizerService extends ScopedRepository {
       const world = arranged(snapshot, current, target);
       body.moves.forEach((move, index) => {
         const reservation = current.get(move.reservationId)!;
-        const verdict = validateSeat(world, candidateOf(reservation), move.toSeatId);
+        const verdict = validateSeat(world, candidateOf(reservation, snapshot.typeZones), move.toSeatId);
         if (!verdict.ok) {
           for (const code of [...verdict.candidateReasons, ...verdict.reasons]) {
             details.push({ field: `moves.${index}`, code });
@@ -572,7 +575,7 @@ export class OptimizerService extends ScopedRepository {
               seatLabel: seat.name,
               analysis: analyse(
                 world,
-                candidateOf(reservation),
+                candidateOf(reservation, snapshot.typeZones),
                 seat.seatId,
                 [...new Set([...reservation.preferredAttributes, ...reservation.requiredAttributes])],
                 snapshot.config.weights,
@@ -626,7 +629,7 @@ export class OptimizerService extends ScopedRepository {
     const from = instantOf(body.date, day.from, loaded.timeZone);
     const to = instantOf(body.date, day.to, loaded.timeZone);
     const now = this.clock.now();
-    const { live, world, config } = await this.liveAround(trx, scope, loaded, body.date);
+    const { live, world, config, typeZones } = await this.liveAround(trx, scope, loaded, body.date);
     const key = `${body.date}|${body.serviceId}`;
     const ids = live.bookings.filter((booking) => booking.serviceKey === key).map((booking) => booking.id);
     const reservations = await loadReservations(trx, location, ids);
@@ -642,11 +645,16 @@ export class OptimizerService extends ScopedRepository {
       cutoffPassed: now.getTime() >= cutoffAt.getTime(),
       config,
       reservations,
+      typeZones,
     };
   }
 
   /** The live world of a date (every booking of the surrounding days), for an explanation computed now. */
-  private async liveWorld(trx: Transaction<DB>, scope: TenantContext, date: string): Promise<{ world: World }> {
+  private async liveWorld(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    date: string,
+  ): Promise<{ world: World; typeZones: TypeZones }> {
     const loaded = await loadWorld(trx, scope, date, []);
     return this.liveAround(trx, scope, loaded, date);
   }
@@ -655,7 +663,7 @@ export class OptimizerService extends ScopedRepository {
     const location = locationOf(scope);
     const { services, exceptions } = loaded.world;
     const now = this.clock.now();
-    const [settings, live, config] = await Promise.all([
+    const [settings, live, config, types] = await Promise.all([
       loadCapacitySettings(trx, location),
       loadLiveBookings(
         trx,
@@ -670,13 +678,17 @@ export class OptimizerService extends ScopedRepository {
         now,
       ),
       effectiveConfig(trx, scope.organisationId, location),
+      typeAvailabilities(trx, location),
     ]);
+    const typeZones: TypeZones = new Map(
+      [...types].filter(([, rule]) => rule.zoneIds.length > 0).map(([id, rule]) => [id, rule.zoneIds]),
+    );
     const world: World = {
       ...loaded.world,
       occupancies: live.occupancies,
       capacity: { settings: toRuleSettings(settings), bookings: live.bookings },
     };
-    return { live, world, config };
+    return { live, world, config, typeZones };
   }
 
   /** Moves staff ignored under this plan (DR-86 c), as `reservationId|toSeatId`. */
@@ -829,7 +841,7 @@ function classify(snapshot: ServiceSnapshot): {
       assignmentId: assignment?.id ?? null,
       currentSeatId: reservation.seatId,
       zoneId: reservation.zoneId,
-      candidate: candidateOf(reservation),
+      candidate: candidateOf(reservation, snapshot.typeZones),
       wanted: [...new Set([...reservation.preferredAttributes, ...reservation.requiredAttributes])],
     };
     if (movable) {
@@ -889,7 +901,9 @@ function groupsOf(snapshot: ServiceSnapshot, current: Map<string, Reservation>, 
   const tablesOf = (seatId: string) => snapshot.seats.get(seatId)?.tableIds ?? [];
   const valid = (group: PlanMove[]) => {
     const world = arranged(snapshot, current, new Map(group.map((move) => [move.reservationId, move.to.id])));
-    return group.filter((move) => !validateSeat(world, candidateOf(current.get(move.reservationId)!), move.to.id).ok);
+    return group.filter(
+      (move) => !validateSeat(world, candidateOf(current.get(move.reservationId)!, snapshot.typeZones), move.to.id).ok,
+    );
   };
   const remaining = [...moves];
   const groups: PlanMove[][] = [];
@@ -985,8 +999,19 @@ function decisionOf(row: DecisionRow): OptimizerDecision {
   };
 }
 
-function candidateOf(reservation: Reservation): PlanItem['candidate'] {
+/** FEAT-020: by reservation type, the zones it may sit in; a type without a zone rule has no entry. */
+type TypeZones = Map<string, string[]>;
+
+/**
+ * A reservation as the engine's candidate. FEAT-020: only its type's zone
+ * rule applies — the optimizer moves tables, never the arrival, so the day and
+ * time rules judge new bookings and moves by staff, not a booking already made
+ * (PRODUCT-DECISIONS § 6).
+ */
+function candidateOf(reservation: Reservation, typeZones: TypeZones): PlanItem['candidate'] {
+  const zoneIds = reservation.reservationTypeId ? typeZones.get(reservation.reservationTypeId) : undefined;
   return {
+    ...(zoneIds ? { typeRule: { zoneIds, days: [] } } : {}),
     reservationId: reservation.id,
     date: reservation.date,
     time: reservation.time,

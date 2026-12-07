@@ -1,10 +1,20 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { type LocationReport, type OptimizerKpis, type OrganisationReport, ReportQuery } from '@guestit/contracts';
+import {
+  type DayStrip,
+  DayStripQuery,
+  type LocationReport,
+  type OptimizerKpis,
+  type OrganisationReport,
+  ReportQuery,
+  type TodayOverview,
+  TodayQuery,
+} from '@guestit/contracts';
 import { ZodBody } from '../../common/zod-body';
 import { RequirePermission } from '../tenancy/access';
 import { Ctx, type RequestContext } from '../tenancy/request-context';
 import { OptimizerKpiService } from './optimizer-kpis.service';
 import { ReportingService } from './reporting.service';
+import { TodayService } from './today.service';
 
 /**
  * Reporting (block B21a; REP-001..004; register DR-88). The location report
@@ -18,7 +28,22 @@ export class ReportingController {
   constructor(
     @Inject(ReportingService) private readonly reports: ReportingService,
     @Inject(OptimizerKpiService) private readonly kpis: OptimizerKpiService,
+    @Inject(TodayService) private readonly today: TodayService,
   ) {}
+
+  /** The Today screen (FEAT-014 item 4, FEAT-017; DR-144, DR-154): every staff member who sees reservations. */
+  @Get('locations/:locationId/today')
+  @RequirePermission('reservation.read')
+  todayOverview(@Ctx() ctx: RequestContext, @Query(new ZodBody(TodayQuery)) query: TodayQuery): Promise<TodayOverview> {
+    return this.today.overview(ctx.scope, query.date);
+  }
+
+  /** The phone Bookings day strip (FEAT-017 item 3): fourteen days with counts or closed. */
+  @Get('locations/:locationId/day-strip')
+  @RequirePermission('reservation.read')
+  dayStrip(@Ctx() ctx: RequestContext, @Query(new ZodBody(DayStripQuery)) query: DayStripQuery): Promise<DayStrip> {
+    return this.today.strip(ctx.scope, query.from);
+  }
 
   @Get('locations/:locationId/reports/summary')
   @RequirePermission('report.read')

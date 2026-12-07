@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translationsOf } from '../common/translations.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 
 /**
@@ -104,6 +105,24 @@ const LocalFields = {
   waitlistOfferEmailEnabled: z.boolean(),
 };
 
+/** An https address of at most 500 characters (the review page of the restaurant). */
+export const ReviewLink = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^https:\/\/\S+$/, 'reviewLink: an https address');
+
+/**
+ * FEAT-019 item 7 (DR-148): the "change" message (on by default) and the review
+ * request three hours after the visit (off by default; switching it on needs a
+ * review link: 422 `review_link_needed`). Left out of an update: unchanged.
+ */
+const MessageFields = {
+  changeEmailEnabled: z.boolean(),
+  reviewRequestEnabled: z.boolean(),
+  reviewLink: ReviewLink.nullable(),
+};
+
 export const LocationSettings = z.object({
   locationId: z.uuid(),
   inherited: z.object({
@@ -117,6 +136,7 @@ export const LocationSettings = z.object({
     widgetCorners: inherited(WidgetCorners),
   }),
   ...LocalFields,
+  ...MessageFields,
   version: Version,
 });
 export type LocationSettings = z.infer<typeof LocationSettings>;
@@ -134,6 +154,9 @@ export const UpdateLocationSettingsRequest = z.strictObject({
     widgetCorners: WidgetCorners.nullable(),
   }),
   ...LocalFields,
+  changeEmailEnabled: MessageFields.changeEmailEnabled.optional(),
+  reviewRequestEnabled: MessageFields.reviewRequestEnabled.optional(),
+  reviewLink: MessageFields.reviewLink.optional(),
   version: Version,
 });
 export type UpdateLocationSettingsRequest = z.infer<typeof UpdateLocationSettingsRequest>;
@@ -144,6 +167,13 @@ const Weekdays = z
   .array(z.int().min(1).max(7))
   .max(7)
   .refine((days) => new Set(days).size === days.length, 'weekdays: each once');
+
+/** FEAT-019 item 4: the offer as guests read it in another language; empty = the stored text. */
+export const OfferTranslations = translationsOf({
+  name: z.string().trim().max(100),
+  description: z.string().trim().max(500),
+});
+export type OfferTranslations = z.infer<typeof OfferTranslations>;
 
 const OfferFields = {
   name: z.string().trim().min(1).max(100),
@@ -188,10 +218,17 @@ const offerRules = <
       path: ['validTo'],
     });
 
-export const CreateOfferRequest = offerRules(z.strictObject(OfferFields));
+export const CreateOfferRequest = offerRules(
+  z.strictObject({ ...OfferFields, translations: OfferTranslations.optional() }),
+);
 export type CreateOfferRequest = z.infer<typeof CreateOfferRequest>;
 export const UpdateOfferRequest = offerRules(
-  z.strictObject({ ...OfferFields, archived: z.boolean(), version: z.int().min(1) }),
+  z.strictObject({
+    ...OfferFields,
+    translations: OfferTranslations.optional(),
+    archived: z.boolean(),
+    version: z.int().min(1),
+  }),
 );
 export type UpdateOfferRequest = z.infer<typeof UpdateOfferRequest>;
 
@@ -201,6 +238,7 @@ export const Offer = z.object({
   scope: z.enum(['organisation', 'location']),
   locationId: z.uuid().nullable(),
   ...OfferFields,
+  translations: OfferTranslations,
   archived: z.boolean(),
   /** At a location: whether an HQ offer applies here (always true for the location's own). */
   enabledHere: z.boolean(),

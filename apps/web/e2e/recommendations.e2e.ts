@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
 // Block B20 end to end, against the real api and database: a booking without
@@ -71,11 +71,11 @@ test.describe('suggestions and why this table', () => {
 
     // The editor is a slide-over above the screen (DR-116): close it, switch the language, open it again.
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'English' }).first().click();
+    await chooseLanguage(page, 'English');
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
     await expect(page.getByRole('tab', { name: 'Why this table' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Nederlands' }).first().click();
+    await chooseLanguage(page, 'Nederlands');
   });
 });
 

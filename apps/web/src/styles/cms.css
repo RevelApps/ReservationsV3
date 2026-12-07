@@ -426,10 +426,14 @@
     gap: 10px;
   }
 }
-@media (max-width: 820px) {
+/* The page menu stays beside the screen from 761 px (FEAT-018, DR-143); only a
+   phone wraps the shell (its module bar moves to the bottom). */
+@media (max-width: 760px) {
   .cms-body {
     flex-wrap: wrap;
   }
+}
+@media (max-width: 820px) {
   .cms-module {
     font-size: 10px;
   }

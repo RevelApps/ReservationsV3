@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guestit Book — handover-003</title>
+<style>
+:root{--bg:#FAFAF8;--surface:#fff;--ink:#1F1F1E;--ink2:#5F5F59;--line:#E4E2DA;--brand:#7C7A55;--accent:#E0544B;--soft:#F1F0E8;--code:#F4F3EC}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--surface:#1F1F1E;--ink:#F2F1EC;--ink2:#B4B2A8;--line:#34332F;--brand:#B9B68A;--accent:#F07A72;--soft:#262623;--code:#262623}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit;text-decoration-color:var(--brand);text-underline-offset:3px}a:focus-visible,summary:focus-visible,button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.top{background:#1F1F1E;color:#fff;padding:14px 20px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.top b{font-size:20px;letter-spacing:-.02em}.top b i{color:var(--accent);font-style:normal}.top span{color:#C9C7BC;font-size:14px}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;margin:44px 0 12px;letter-spacing:-.01em}h3{font-size:18px;margin:0}h4{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);margin:14px 0 6px}
+.lead{font-size:18px;color:var(--ink2);max-width:70ch;margin:0 0 18px}
+.note{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);border-radius:8px;padding:12px 16px;max-width:80ch}
+nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 0}nav.toc a{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;text-decoration:none;font-size:14px;min-height:44px;display:inline-flex;align-items:center}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2)}
+code{background:var(--code);border-radius:4px;padding:1px 5px;font:13.5px ui-monospace,SFMono-Regular,Menlo,monospace}
+.feat{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:18px 20px;margin:14px 0}
+.feat header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.id{font:600 13px ui-monospace,Menlo,monospace;color:var(--brand)}.size{margin-left:auto;border:1px solid var(--line);border-radius:6px;padding:0 8px;font-size:12px;color:var(--ink2)}
+.why{color:var(--ink2);margin:8px 0 0;max-width:75ch}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}@media (min-width:860px){.cols:has(.shot){grid-template-columns:minmax(0,1fr) 300px}}
+.shot img{width:100%;max-height:340px;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:8px;display:block;margin-top:14px}
+ol,ul{padding-left:22px;margin:6px 0}li{margin:4px 0}details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}.ac{font-size:15px}.src{font-size:14px;color:var(--ink2)}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:16px;overflow:auto;white-space:pre-wrap;font:13.5px/1.5 ui-monospace,Menlo,monospace;max-height:520px}
+button.copy{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--ink);color:var(--bg);font:600 15px system-ui;cursor:pointer}
+.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.box{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:14px 16px}.box h3{font-size:16px;margin-bottom:6px}
+footer{color:var(--ink2);font-size:14px;margin-top:48px}
+</style></head><body>
+<div class="top"><b>guestit<i>.</i> book</b><span>handover-003 · 3 December 2026 · update on the existing application</span></div>
+<main>
+<h1>Guestit Book — update of 3 December 2026</h1>
+<p class="lead">Ten feature specifications and six changed decisions, to be built <strong>on top of the existing, fully developed application</strong>. For the development team and Claude Code.</p>
+<p class="note"><strong>This is not a new build.</strong> The application from handover-002 (FEAT-001 to FEAT-009) stays as it is. Start with a gap analysis: some items may already exist. The prototype in <code>reference-demo/</code> shows behaviour only; its code is never copied.</p>
+<nav class="toc" aria-label="Sections"><a href="#features">Features</a><a href="#decisions">Changed decisions</a><a href="#order">Order</a><a href="#rules">Rules</a><a href="#verified">What was verified</a><a href="#prompt">Prompt for Claude Code</a><a href="#files">Files</a></nav>
+
+<h2 id="overview">The update at a glance</h2>
+<div class="tw"><table><thead><tr><th>ID</th><th>Feature</th><th>Size</th></tr></thead><tbody><tr><td><a href="#FEAT-010">FEAT-010</a></td><td>Reservation type availability: zones, weekdays and arrival times</td><td>M</td></tr><tr><td><a href="#FEAT-011">FEAT-011</a></td><td>Booking widget editor with draft and publish</td><td>L</td></tr><tr><td><a href="#FEAT-012">FEAT-012</a></td><td>Confirmation e-mail designed independently of the widget</td><td>M</td></tr><tr><td><a href="#FEAT-013">FEAT-013</a></td><td>Zone management: reorder, rename, add, remove with relocation</td><td>M</td></tr><tr><td><a href="#FEAT-014">FEAT-014</a></td><td>Workspace refinements (planning toolbar, filters, panel, Today)</td><td>S</td></tr><tr><td><a href="#FEAT-015">FEAT-015</a></td><td>Permissions per staff member</td><td>M</td></tr><tr><td><a href="#FEAT-016">FEAT-016</a></td><td>Activity log in Reports</td><td>M</td></tr><tr><td><a href="#FEAT-017">FEAT-017</a></td><td>Phone version of the staff workspace</td><td>L</td></tr><tr><td><a href="#FEAT-018">FEAT-018</a></td><td>Tablet shows the desktop layout; supported screen sizes</td><td>M</td></tr><tr><td><a href="#FEAT-019">FEAT-019</a></td><td>Four languages; the guest chooses</td><td>L</td></tr></tbody></table></div>
+
+<h2 id="decisions">Changed decisions</h2>
+<div class="tw"><table><thead><tr><th>ID</th><th>Change</th><th>Was</th></tr></thead><tbody>
+<tr><td>CHG-001</td><td>Product name <strong>Guestit Book</strong>; technical keys keep <code>reservations</code></td><td>Guestit Reservations</td></tr>
+<tr><td>CHG-002</td><td><strong>Four languages</strong> — Dutch, English, German, French — and the guest chooses</td><td>Dutch and English (B18, T15, T17)</td></tr>
+<tr><td>CHG-003</td><td>Public domain <code>book.guestit.nl</code></td><td><code>reserve.guestit.com</code> (DR-05, B37)</td></tr>
+<tr><td>CHG-004</td><td>Reserve with Google: <strong>level 1 (reservation link) first</strong>, then apply to Google</td><td>level not decided</td></tr>
+<tr><td>CHG-005</td><td>Phone scope: Today, Bookings, <strong>Messages</strong>, Reports</td><td>—</td></tr>
+<tr><td>CHG-006</td><td>Tablets show the <strong>desktop layout</strong> by default</td><td>—</td></tr>
+</tbody></table></div>
+<p class="src">Details and new open items (DR-NEW-1 … 6): <a href="docs/decisions/DECISION-REGISTER-additions.md">docs/decisions/DECISION-REGISTER-additions.md</a></p>
+
+<h2 id="features">Features</h2>
+<article class="feat" id="FEAT-010">
+<header><span class="id">FEAT-010</span><h3>Reservation type availability: zones, weekdays and arrival times</h3><span class="size" title="Rough size">M</span></header>
+<p class="why">Restaurants offer a type (for example Shared Dining) only on some days, only in some rooms, and with a different last arrival time on weekdays than in the weekend (&quot;kitchen open longer in the weekend: bookable until 20:00, on weekdays until 19:30&quot;).</p>
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li>Per reservation type, per location, three optional restrictions:</li><li>The restrictions apply to <strong>every channel</strong>: guest widget, staff desk, Google link, API.</li><li>The availability engine treats them as hard rules:</li><li>Staff creating or changing a reservation that breaks a rule get a blocking validation message that names the rule (day / time / zone) and, where possible, the nearest valid alternative. Staff with the existing &quot;override rules&quot; permission may override; the override is written to the audit log.</li><li>Existing reservations are never changed when a restriction is edited; the settings screen says so.</li><li>Editor conveniences shown in the prototype: quick picks (weekdays, weekend, all days), &quot;copy Monday&#x27;s times to Tue–Fri&quot;, &quot;copy Saturday&#x27;s times to Sunday&quot;, and a one-line summary (&quot;Mon to Fri until 19:30 · Sat and Sun until 20:00&quot;).</li></ol>
+<details><summary>7 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> A type limited to Sat/Sun is absent from the widget and from the staff type picker on a Wednesday; present on Saturday.</li><li><b>AC-2</b> With weekday until 19:30 and weekend until 20:00, 19:45 is offered for that type on Saturday and not on Tuesday.</li><li><b>AC-3</b> A type limited to zone A never receives a table suggestion in zone B; choosing one manually is blocked with a message naming the zone rule.</li><li><b>AC-4</b> Override by a permitted user succeeds and creates an audit entry with the rule that was overridden.</li><li><b>AC-5</b> Editing a restriction leaves existing reservations untouched.</li><li><b>AC-6</b> The public availability API returns the same result as the staff validation for the same input (one engine, no duplicate logic).</li><li><b>AC-7</b> Unit tests for the engine rules, integration tests for the API, one E2E test through the widget.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-010-reservation-type-availability.md">docs/features/FEAT-010-reservation-type-availability.md</a></p></div><a class="shot" href="reference-demo/screenshots/13-reserveringstype-dagen-tijden.png"><img loading="lazy" src="reference-demo/screenshots/13-reserveringstype-dagen-tijden.png" alt="Prototype screenshot for FEAT-010"></a></div>
+</article>
+<article class="feat" id="FEAT-011">
+<header><span class="id">FEAT-011</span><h3>Booking widget editor with draft and publish</h3><span class="size" title="Rough size">L</span></header>
+
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li><strong>Layout</strong>: editor on the left, a large live preview on the right. From tablet width up they scroll independently; the preview is always visible.</li><li><strong>Tabs</strong> in the editor: Layout, Branding, Texts. Layout choices are visual thumbnails, not drop-downs.</li><li><strong>Preview device switch</strong>: mobile, tablet, desktop. The preview is the real widget component rendered with the draft design, fully clickable; nothing is booked or sent from it.</li><li><strong>Design fields</strong> (per location):</li><li><strong>Direct editing</strong>: clicking a photo slot or the logo in the preview opens upload / replace / remove for that element; the logo also offers its background colour.</li><li><strong>Draft and publish</strong>: every change is saved automatically as a draft (&quot;Draft saved · not published yet&quot;). Guests see the design only after <strong>Publish</strong>. &quot;Restore&quot; discards the draft and returns to the published version. The widget settings page shows the published version.</li><li><strong>Embed code</strong> per placement, using the public domain <code>book.guestit.nl</code> (see CHG-003).</li><li>The guest form marks required fields with a red border until they are valid, plus a text message (colour is not the only signal).</li><li>No invented content: packages come from the location&#x27;s active reservation types; photos are uploaded by the restaurant.</li></ol>
+<details><summary>8 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> A change in the editor is visible in the preview within one frame and survives a reload as draft.</li><li><b>AC-2</b> The public widget does not change until Publish; after Publish it shows the new design.</li><li><b>AC-3</b> Restore returns the draft to the published design.</li><li><b>AC-4</b> Clicking the top photo or logo in the preview lets the user upload a file; type and size limits follow the attachment rules of the existing spec; a rejected file gives a clear message.</li><li><b>AC-5</b> Button text &quot;automatic&quot; picks white or black with a contrast ratio of at least 4.5:1.</li><li><b>AC-6</b> Editor and preview scroll independently at ≥ 761 px; on a phone the editor is not offered (FEAT-017).</li><li><b>AC-7</b> The embed snippet for each placement loads the published widget on a test page.</li><li><b>AC-8</b> Publishing and restoring are written to the audit log.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-011-widget-editor.md">docs/features/FEAT-011-widget-editor.md</a></p></div><a class="shot" href="reference-demo/screenshots/10-widgeteditor-1440.png"><img loading="lazy" src="reference-demo/screenshots/10-widgeteditor-1440.png" alt="Prototype screenshot for FEAT-011"></a></div>
+</article>
+<article class="feat" id="FEAT-012">
+<header><span class="id">FEAT-012</span><h3>Confirmation e-mail designed independently of the widget</h3><span class="size" title="Rough size">M</span></header>
+
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li>The widget editor has a target switch: <strong>Widget</strong> / <strong>Confirmation e-mail</strong>. Settings shown in the editor apply only to the selected target.</li><li>The e-mail has its <strong>own</strong> logo, logo height, logo background, header bar and centring. Changing the widget logo size must not change the e-mail and vice versa. Colours and font are shared with the widget design.</li><li>E-mail content: optional custom heading and body text (empty = default text), the reservation details (date, time, party size, type, note), and an optional promotion card (photo, title, text, button with link).</li><li><strong>Always present, cannot be switched off:</strong> the buttons <strong>Change reservation</strong> and <strong>Cancel</strong>. Cancel is red with white text. They link to the existing guest self-service pages.</li><li>The e-mail is sent in the guest&#x27;s language (FEAT-019).</li><li>Draft / publish works as in FEAT-011 (one publish action covers widget and e-mail design).</li></ol>
+<details><summary>5 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> Setting the e-mail logo height to a different value than the widget&#x27;s keeps both values after reload.</li><li><b>AC-2</b> A sent confirmation e-mail (staging mail catcher) contains both self-service buttons with working signed links, whatever the configuration.</li><li><b>AC-3</b> Empty custom texts fall back to the default texts in the guest&#x27;s language.</li><li><b>AC-4</b> The promotion card appears only when switched on and complete.</li><li><b>AC-5</b> The rendered e-mail passes a check in at least Gmail web, Apple Mail and Outlook web (manual check recorded in the pull request).</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-012-confirmation-email-design.md">docs/features/FEAT-012-confirmation-email-design.md</a></p></div><a class="shot" href="reference-demo/screenshots/24-widget-deutsch-mail.png"><img loading="lazy" src="reference-demo/screenshots/24-widget-deutsch-mail.png" alt="Prototype screenshot for FEAT-012"></a></div>
+</article>
+<article class="feat" id="FEAT-013">
+<header><span class="id">FEAT-013</span><h3>Zone management: reorder, rename, add, remove with relocation</h3><span class="size" title="Rough size">M</span></header>
+
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li>Zones of a location can be <strong>reordered</strong> (drag, plus up/down buttons as the non-drag alternative), <strong>renamed</strong> inline, <strong>added</strong> (&quot;+ zone&quot;) and <strong>removed</strong>.</li><li>The order is used everywhere zones are listed (planning filter, tables view, widget zone choice).</li><li><strong>Removing a zone</strong> shows an inline confirmation (no pop-up) stating how many tables, combinations and upcoming reservations are affected.</li><li>On confirm, every upcoming reservation seated in that zone is <strong>relocated automatically</strong> by the existing table-suggestion logic to a suitable table in another zone, respecting capacity, type–zone rules (FEAT-010) and overlaps. A reservation that fits nowhere keeps its time and party size and moves to <strong>&quot;To assign&quot; without a table</strong>.</li><li>The result is reported (&quot;12 moved, 2 to assign&quot;) and can be <strong>undone</strong> for a short period (the prototype offers Undo in the toast); undo restores the zone, its tables, combinations and the original seating.</li><li>Past reservations keep a readable zone name in history and reports.</li><li>Each relocation is an audit entry on the reservation (FEAT-016) with reason &quot;zone removed&quot;.</li></ol>
+<details><summary>6 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> Reordering persists and is reflected in the planning filter and tables view.</li><li><b>AC-2</b> Removing a zone with reservations never deletes or cancels a reservation.</li><li><b>AC-3</b> Relocated reservations satisfy all engine rules; the others appear under &quot;To assign&quot;.</li><li><b>AC-4</b> Undo restores the exact previous state.</li><li><b>AC-5</b> The operation is transactional: a failure half-way leaves nothing changed.</li><li><b>AC-6</b> The last remaining zone of a location cannot be removed.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-013-zone-management.md">docs/features/FEAT-013-zone-management.md</a></p></div></div>
+</article>
+<article class="feat" id="FEAT-014">
+<header><span class="id">FEAT-014</span><h3>Workspace refinements (planning toolbar, filters, panel, Today)</h3><span class="size" title="Rough size">S</span></header>
+
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li><strong>One toolbar</strong> on Bookings and Tables: same buttons, same order, 44 px high, same place. The counters (&quot;53 res · 211 guests&quot;) are removed from the toolbar.</li><li><strong>All filters in one Filters menu</strong> under the filter button (status, zone, type, &quot;no table yet&quot;, with invoice details, …). The separate row of reservation-type chips is removed so the grid moves up one row. The menu is a non-modal layer that closes on Escape and returns focus.</li><li><strong>Reservation panel</strong>: the tabs General / Guest / History stay sticky at the top while the panel content scrolls underneath.</li><li><strong>Today</strong>: the comparison under each figure is with <strong>the same weekday last week</strong> (&quot;vs. last Thursday&quot;), not with yesterday.</li><li><strong>Today</strong>: the <strong>Reservation</strong> button is always to the <strong>right of the date picker, never below it</strong>, at every width and in every language. On a phone it shows only the plus icon (with an accessible name); the date label may truncate.</li><li><strong>Guests</strong>: &quot;New guest&quot; creates a guest profile without a reservation.</li><li><strong>Messages</strong>: staff can <strong>reply</strong> to a guest message from the conversation; the reply goes out over the channel the guest used (e-mail or text) according to the existing messaging rules.</li><li><strong>Lists in settings</strong> scroll on every screen size (several settings lists could not be scrolled on screens wider than 1240 px in the prototype; verify the same class of bug does not exist).</li></ol>
+<details><summary>6 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> Visual regression screenshots of Bookings and Tables show an identical toolbar position and size.</li><li><b>AC-2</b> Every filter that existed before is reachable in the Filters menu; active filters are indicated on the button.</li><li><b>AC-3</b> Panel tabs remain visible at any scroll position.</li><li><b>AC-4</b> The comparison uses date − 7 days; with no data for that day the comparison line is hidden.</li><li><b>AC-5</b> E2E check at 320, 393, 744, 1024, 1280 and 1920 px in all four languages: the Reservation button is on the same row as the date picker and inside the viewport.</li><li><b>AC-6</b> A reply sent from Messages appears in the conversation and in the outbound queue.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-014-workspace-refinements.md">docs/features/FEAT-014-workspace-refinements.md</a></p></div><a class="shot" href="reference-demo/screenshots/01-planning-1440x900.png"><img loading="lazy" src="reference-demo/screenshots/01-planning-1440x900.png" alt="Prototype screenshot for FEAT-014"></a></div>
+</article>
+<article class="feat" id="FEAT-015">
+<header><span class="id">FEAT-015</span><h3>Permissions per staff member</h3><span class="size" title="Rough size">M</span></header>
+
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li>The role still defines the <strong>default</strong> set of permissions.</li><li>For each staff member, each permission can be <strong>overridden</strong>: granted although the role does not have it, or removed although the role has it.</li><li>The staff editor shows per permission: the effective value, and whether it &quot;follows the role&quot; or is &quot;different&quot;; a counter (&quot;2 different from the role&quot;); and &quot;Back to the default of &lt;role&gt;&quot; to clear all overrides.</li><li>Changing the role keeps the overrides (they remain relative to the new role) and shows which ones are now redundant.</li><li>Overrides can never exceed what the editing user is allowed to grant; platform-only and owner-only permissions cannot be granted through an override. Floor Staff restrictions from decision B3 remain: an override may grant &quot;change/cancel bookings&quot; only if the product owner confirms this in the decision register (DR-NEW-2); until then that permission is not overridable.</li><li>Every change is audited (who, when, permission, old and new value).</li><li>Permission checks in the API use the effective permission (role ± overrides); the frontend only reflects it.</li></ol>
+<details><summary>5 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> A hostess with an added &quot;view reports&quot; override can open Reports; another hostess cannot.</li><li><b>AC-2</b> Removing a permission by override blocks the API call (403) as well as the UI.</li><li><b>AC-3</b> &quot;Back to the default&quot; removes all overrides for that person.</li><li><b>AC-4</b> A manager cannot grant a permission the manager does not hold.</li><li><b>AC-5</b> Audit entries exist for each change.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-015-staff-permission-overrides.md">docs/features/FEAT-015-staff-permission-overrides.md</a></p></div></div>
+</article>
+<article class="feat" id="FEAT-016">
+<header><span class="id">FEAT-016</span><h3>Activity log in Reports</h3><span class="size" title="Rough size">M</span></header>
+<p class="why">&quot;In case of a misunderstanding the user must be able to trace what went wrong.&quot;</p>
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li>Reports gets a second tab <strong>Log</strong> next to Overview.</li><li>The log lists every change to a reservation at the location: created, time changed, table changed, party size changed, status changed, cancelled (by staff or by the guest via self-service), no-show, relocated (FEAT-013), note/tags changed, override of a rule.</li><li>Each entry shows: date and time, who (staff member, or &quot;Guest via website / confirmation e-mail / Google&quot;), the reservation (guest name, date, time, party size), the action, old value → new value.</li><li>Filters: period, kind of activity, staff member; free-text search on guest name, table and staff member. Clicking an entry opens the reservation.</li><li>Export as CSV of the filtered result.</li><li>Entries are <strong>immutable</strong>: no edit, no delete, also not through the API.</li><li>Access through a permission &quot;view activity log&quot; (default: owner and manager).</li><li>Retention follows the audit retention of the existing spec; guest names are anonymised together with the guest record (decision B9).</li><li>The same entries appear per reservation under the panel&#x27;s History tab.</li></ol>
+<details><summary>6 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> Each of the listed actions produces exactly one log entry with correct old and new values.</li><li><b>AC-2</b> Moving a reservation to another table by drag shows &quot;Table changed T4 → T7&quot; with the acting user.</li><li><b>AC-3</b> Filters and search combine; the CSV contains exactly the filtered rows.</li><li><b>AC-4</b> No endpoint allows changing or deleting an entry (tested).</li><li><b>AC-5</b> A user without the permission gets 403 and does not see the tab.</li><li><b>AC-6</b> The list stays fast with 100,000 entries (server-side paging; p95 &lt; 300 ms on staging data).</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-016-activity-log.md">docs/features/FEAT-016-activity-log.md</a></p></div><a class="shot" href="reference-demo/screenshots/12-logboek-1440.png"><img loading="lazy" src="reference-demo/screenshots/12-logboek-1440.png" alt="Prototype screenshot for FEAT-016"></a></div>
+</article>
+<article class="feat" id="FEAT-017">
+<header><span class="id">FEAT-017</span><h3>Phone version of the staff workspace</h3><span class="size" title="Rough size">L</span></header>
+<p class="why">On a phone (viewport ≤ 560 px wide) the workspace offers only: <strong>Today, Bookings (light), Messages, Reports</strong>. Not offered: settings, guests, POS, waiting list management, filters, the time grid. Opening a deep link to a screen that is not offered leads to Today.</p>
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li><strong>Navigation</strong>: four destinations — Today, Bookings, Messages, Reports — plus a breadcrumb in the content.</li><li><strong>Bookings</strong>: previous day / date picker / next day, a <strong>+</strong> button to add a reservation, a horizontally scrolling strip with the next 14 days (day, date, number of reservations or &quot;closed&quot;), and a switch <strong>Calendar / Tables</strong>.</li><li><strong>Scrolling on Bookings</strong>: the whole page scrolls. When the user scrolls down, everything above the list (breadcrumb, date row, day strip, Calendar/Tables switch, totals) <strong>scrolls out of view up to the navigation buttons</strong>, so the list or the tables use the full screen. Scrolling up brings it back.</li><li>Tapping a reservation opens the reservation panel full-screen; saving and closing return to the same scroll position.</li><li><strong>Landscape on a phone is not supported</strong>: a short message asks to hold the phone upright.</li><li>All touch targets ≥ 44 × 44 px; no horizontal page scroll; text ≥ 12 px.</li></ol>
+<details><summary>6 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> At 320, 360, 390 and 430 px: only the four destinations are reachable; no horizontal scroll; all targets ≥ 44 px.</li><li><b>AC-2</b> In iPhone Safari and Chrome (real devices, current iOS) all four destinations are visible and tappable without scrolling; recorded with screenshots in the pull request.</li><li><b>AC-3</b> Installed to the home screen, the tab bar is at the bottom and clear of the home indicator.</li><li><b>AC-4</b> On Bookings, after scrolling down, the first visible content under the navigation is the list; the last row can be scrolled fully into view above any browser toolbar.</li><li><b>AC-5</b> Calendar and Tables show the same reservations for the chosen day.</li><li><b>AC-6</b> Rotating to landscape shows the upright message; rotating back restores the screen and state.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-017-phone-version.md">docs/features/FEAT-017-phone-version.md</a></p></div><a class="shot" href="reference-demo/screenshots/08-telefoon-boekingen-tafels.png"><img loading="lazy" src="reference-demo/screenshots/08-telefoon-boekingen-tafels.png" alt="Prototype screenshot for FEAT-017"></a></div>
+</article>
+<article class="feat" id="FEAT-018">
+<header><span class="id">FEAT-018</span><h3>Tablet shows the desktop layout; supported screen sizes</h3><span class="size" title="Rough size">M</span></header>
+
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li><strong>&quot;On my iPad I want the same view as on a laptop.&quot;</strong> On tablets (iPad mini, iPad, iPad Air, Android tablets), in landscape and portrait, the workspace shows the <strong>same layout as on a laptop</strong>: full navigation rail, time grid, side panel.</li><li>A user setting <strong>&quot;Adapted tablet view&quot;</strong> (user menu) switches that device to a touch-optimised variant: larger controls (all ≥ 44 px, time-grid rows ≥ 48 px), same functions. The choice is stored per device.</li><li>Implement this as a layout decision in the app (breakpoints / a layout mode), <strong>not</strong> by forcing a wide viewport meta tag as the prototype does.</li><li>Supported and to be tested:</li><li>On every size: no script errors, no horizontal page scroll, no content that cannot be reached, no table wider than its container without its own scroll, no clipped button labels — in all four languages (German and French labels are longer).</li><li>On very wide screens content does not stretch without limit; the time grid may end before the right edge.</li></ol>
+<details><summary>3 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> An automated screen audit (Playwright) over the sizes in point 4 × all screens × 4 languages runs in CI and reports zero findings. The prototype&#x27;s <code>tests/audit.js</code> shows the checks; write the product&#x27;s own version.</li><li><b>AC-2</b> On a real iPad the layout matches the laptop layout in both orientations (manual check, DR-25).</li><li><b>AC-3</b> Switching to the adapted tablet view and back keeps the current screen and its state.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-018-tablet-and-screen-sizes.md">docs/features/FEAT-018-tablet-and-screen-sizes.md</a></p></div><a class="shot" href="reference-demo/screenshots/05-ipad-mini-liggend-computerweergave.png"><img loading="lazy" src="reference-demo/screenshots/05-ipad-mini-liggend-computerweergave.png" alt="Prototype screenshot for FEAT-018"></a></div>
+</article>
+<article class="feat" id="FEAT-019">
+<header><span class="id">FEAT-019</span><h3>Four languages; the guest chooses</h3><span class="size" title="Rough size">L</span></header>
+<p class="why">Guestit Book supports <strong>Dutch, English, German and French</strong>, and <strong>the guest chooses the language</strong>.</p>
+<div class="cols"><div>
+<h4>Behaviour</h4><ol><li><strong>Staff app</strong>: language switch in the user menu with the four languages, each written in its own language. Stored per user; default = the location&#x27;s default language. Changing it re-renders without losing the current screen or unsaved form input.</li><li><strong>Guest widget and guest pages</strong> (booking, change, cancel, waiting list): a visible language choice NL · EN · DE · FR. Initial language: <code>lang</code> parameter of the embed → browser language if supported → location default.</li><li><strong>Messages to the guest</strong> (confirmation, reminder, change, cancellation, waiting list, review request; e-mail and text) are sent in the language the guest chose; it is stored on the reservation and on the guest profile.</li><li><strong>Restaurant-authored texts</strong> (package names and descriptions, custom widget and e-mail texts, offers, menus): the restaurant can enter a translation per language; a missing translation falls back to the location&#x27;s default language. Nothing is machine-translated silently.</li><li>Dates, times, numbers and currency are formatted with the locale of the active language (for example German &quot;6. Dezember&quot;, French &quot;6 décembre&quot;).</li><li>Sign-in and account pages are available in the same four languages.</li><li>Exports (CSV) use the staff member&#x27;s language for headers.</li></ol>
+<details><summary>5 acceptance criteria</summary><ul class="ac"><li><b>AC-1</b> Every staff screen and every guest page renders in the four languages with no untranslated key (automated check).</li><li><b>AC-2</b> A guest who books in French receives the confirmation and the reminder in French; staff see the language on the reservation.</li><li><b>AC-3</b> A package without a German description shows the default-language description in the German widget.</li><li><b>AC-4</b> Switching the staff language keeps the current screen and open panel.</li><li><b>AC-5</b> The decision register and block B16 are updated to four languages.</li></ul></details>
+<p class="src">Full specification: <a href="docs/features/FEAT-019-languages.md">docs/features/FEAT-019-languages.md</a></p></div><a class="shot" href="reference-demo/screenshots/19-francais-planning-1440.png"><img loading="lazy" src="reference-demo/screenshots/19-francais-planning-1440.png" alt="Prototype screenshot for FEAT-019"></a></div>
+</article>
+
+<h2 id="order">Suggested order</h2>
+<ol>
+<li><a href="#FEAT-019">FEAT-019</a> languages — cross-cutting, so every later screen is built with four catalogues.</li>
+<li><a href="#FEAT-018">FEAT-018</a> screen sizes and tablet layout, with the screen audit in CI.</li>
+<li><a href="#FEAT-017">FEAT-017</a> phone version.</li>
+<li><a href="#FEAT-010">FEAT-010</a> type availability (engine).</li>
+<li><a href="#FEAT-013">FEAT-013</a> zone management with <a href="#FEAT-016">FEAT-016</a> activity log.</li>
+<li><a href="#FEAT-015">FEAT-015</a> permissions per staff member.</li>
+<li><a href="#FEAT-014">FEAT-014</a> workspace refinements.</li>
+<li><a href="#FEAT-011">FEAT-011</a> widget editor, then <a href="#FEAT-012">FEAT-012</a> confirmation e-mail; CHG-003 and CHG-004 alongside.</li>
+</ol>
+<p class="src">The gap analysis may change this order.</p>
+
+<h2 id="rules">Rules for the whole update</h2>
+<div class="grid2">
+<div class="box"><h3>Specification, not prototype</h3>The FEAT files are binding. Never copy prototype code — not its translation layer, not its tablet viewport trick, not its simulated services.</div>
+<div class="box"><h3>Nothing breaks</h3>Forward-only migrations. Existing reservations, guests, settings and permissions stay valid. New restrictions default to “none”.</div>
+<div class="box"><h3>One engine</h3>Availability and validation live in the existing reservation engine and serve every channel.</div>
+<div class="box"><h3>Security and audit</h3>Permission checks and tenant isolation in the API for everything new; audit entries where the FEAT files name them.</div>
+<div class="box"><h3>Interface</h3>No pop-ups, touch targets ≥ 44 px, visible focus, status never by colour alone, four languages for every string.</div>
+<div class="box"><h3>Evidence</h3>Nothing is “done” or “tested” without proof. Headless tests are not device tests.</div>
+</div>
+
+<h2 id="verified">What was and was not verified</h2>
+<div class="grid2">
+<div class="box"><h3>Verified in the prototype (headless Chromium)</h3>Every screen on 25 device contexts in four languages, no findings; navigation test; Today button rule at six widths; phone scroll behaviour. <a href="reference-demo/tests/RESULTS.md">Results</a></div>
+<div class="box"><h3>Verified on a device</h3>Only what the product owner saw on one iPhone on 3 December (Safari, Chrome, home-screen app). That produced the navigation rule in FEAT-017.</div>
+<div class="box"><h3>Not verified</h3>Real iPads and Android devices, screen readers, slow hardware, e-mail clients, the German and French texts by a native speaker, and anything in the real application.</div>
+</div>
+
+<h2 id="prompt">Prompt for Claude Code</h2>
+<p>Place this folder in the repository at <code>docs/handover/handover-003/</code>, start Claude Code in the repository root and paste:</p>
+<p><button class="copy" type="button" id="cp">Copy prompt</button> <span id="cpok" role="status" aria-live="polite"></span></p>
+<pre id="pr">You are working on **Guestit Book** (repository name and technical keys: Guestit Reservations). **The application already exists and is fully developed** from the earlier handovers (documentation package v2.0, handover-002, FEAT-001 to FEAT-009). This task is **an update on top of that application — not a new build and not a rewrite.**
+
+The update is described in `docs/handover/handover-003/`:
+
+- `HANDOVER-003.md` — what this update contains, the order to build it in, and the rules.
+- `docs/features/FEAT-010` … `FEAT-019` — ten feature specifications with acceptance criteria.
+- `docs/decisions/DECISION-REGISTER-additions.md` — decisions that changed (four languages, domain `book.guestit.nl`, Google level 1 first, product name) and new open items.
+- `docs/handover/HANDOVER-REGISTER-additions.md` — register rows to add.
+- `reference-demo/` — a clickable prototype (v48) and screenshots that show the intended behaviour.
+- `index.html` — the same overview as a web page for humans.
+
+## How to work
+
+1. **Read first, change nothing yet.** Read `CLAUDE.md`, `DEVELOPMENT-STATUS.md`, the decision register and the handover register in this repository, then `HANDOVER-003.md` and all ten FEAT files. Check the real state of the repository (git log, open branches, CI, migrations, tests).
+2. **Produce a gap analysis and plan before any code.** For every FEAT and every numbered behaviour item, state: *already implemented* (with the file or test that proves it), *partly implemented*, or *missing*. Name the modules, tables, endpoints and components each change touches, the migrations you propose, and the risks. List anything in the handover that conflicts with existing code or with an approved decision. Write this to `docs/handover/handover-003/PLAN.md` and **stop for my approval**.
+3. **Then build one FEAT per branch and pull request**, in the order given in `HANDOVER-003.md`, following the conventions already in this repository (structure, naming, lint, types, test layout, commit style, migrations tool). Extend existing modules; do not create parallel ones. Do not refactor unrelated code.
+4. **Each pull request** lists every acceptance criterion with the test that proves it, includes migrations that are forward-only and safe on existing data, updates the message catalogues in all four languages, updates `DEVELOPMENT-STATUS.md`, and keeps all existing tests green.
+5. **Copy the specifications into the repository&#x27;s own documentation**: FEAT files to `docs/features/`, register rows to `docs/handover/HANDOVER-REGISTER.md`, decisions to `docs/decisions/DECISION-REGISTER.md`, and correct the master where a decision changed (languages, domain, Google).
+
+## Rules
+
+- **The FEAT files are the specification. The prototype is only a reference for behaviour.** Never copy code from `reference-demo/`. In particular do not copy: its translation layer (use keyed catalogues), its forced wide viewport for tablets (use a layout mode), its simulated data, sign-in, e-mail, text messages or payments.
+- **Existing behaviour and data must keep working.** No destructive migrations. Existing reservations, guests, settings and permissions stay valid; new restrictions default to &quot;no restriction&quot;.
+- **One engine.** Availability and validation rules (FEAT-010, FEAT-013) live in the existing reservation engine and are used by every channel; no second implementation in the frontend.
+- **Security and audit as in the existing application**: permission checks in the API, tenant isolation on every new table and query, audit entries for every change the FEAT files name.
+- **User interface**: no pop-up dialogs (inline panels and sheets), touch targets at least 44 px, visible focus, status never by colour alone, no layout shift.
+- **Do not claim anything is implemented or tested without evidence.** Say explicitly what was not checked. Headless browser tests are not device tests: anything FEAT-017 and FEAT-018 require on real phones and tablets stays an open item for me until checked on a device.
+- **If something is unclear or contradicts an approved decision, ask me** instead of guessing. Open questions already known are in the decision-register additions (DR-NEW-1 to DR-NEW-6); do not decide those yourself.
+- Out of scope for this update: the image library for the widget editor, new widget steps for occasion / offers / Booking Experiences, Google integration beyond level 1, and anything not in FEAT-010 to FEAT-019.
+
+Start now with step 1 and step 2, and stop after writing `PLAN.md`.</pre>
+
+<h2 id="files">Files in this handover</h2>
+<div class="tw"><table><tbody>
+<tr><td><a href="HANDOVER-003.md">HANDOVER-003.md</a></td><td>This overview as Markdown</td></tr>
+<tr><td><a href="CLAUDE-CODE-PROMPT.md">CLAUDE-CODE-PROMPT.md</a></td><td>The prompt</td></tr>
+<tr><td><code>docs/features/</code></td><td>FEAT-010 … FEAT-019</td></tr>
+<tr><td><a href="docs/decisions/DECISION-REGISTER-additions.md">docs/decisions/DECISION-REGISTER-additions.md</a></td><td>Changed decisions and open items</td></tr>
+<tr><td><a href="docs/handover/HANDOVER-REGISTER-additions.md">docs/handover/HANDOVER-REGISTER-additions.md</a></td><td>Register rows; next free ID FEAT-020</td></tr>
+<tr><td><a href="reference-demo/index.html">reference-demo/</a></td><td>Prototype v48 (sign-in page first), screenshots, glossary, screen audit</td></tr>
+</tbody></table></div>
+<footer>Guestit Book · handover-003 · prepared 3 December 2026 · contains no production code.</footer>
+</main>
+<script>
+document.getElementById('cp').addEventListener('click',function(){var t=document.getElementById('pr').textContent,ok=document.getElementById('cpok');
+ (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ok.textContent='Copied';},function(){var r=document.createRange();r.selectNodeContents(document.getElementById('pr'));var s=getSelection();s.removeAllRanges();s.addRange(r);ok.textContent='Selected — press Ctrl/Cmd+C';});});
+</script>
+</body></html>

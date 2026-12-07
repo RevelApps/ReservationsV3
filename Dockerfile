@@ -104,7 +104,10 @@ CMD ["node", "apps/worker/dist/main.js"]
 FROM ${NGINX_IMAGE} AS web
 ARG COMMIT_SHA
 LABEL org.opencontainers.image.title="guestit-web" org.opencontainers.image.revision="${COMMIT_SHA}"
-COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+# A template (FEAT-021 part (b)): the entrypoint writes conf.d/default.conf with ${API_UPSTREAM} filled in.
+COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY apps/web/security-headers.conf /etc/nginx/guestit/security-headers.conf
+COPY apps/web/embed-headers.conf /etc/nginx/guestit/embed-headers.conf
+ENV API_UPSTREAM=http://api:3000 NGINX_RESOLVER=127.0.0.11
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

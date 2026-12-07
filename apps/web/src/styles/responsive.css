@@ -12,8 +12,14 @@
  *   their first column stays in view.
  */
 
-/* ---- Tables as cards on a narrow screen (src/ui/stackTable.ts) ---------- */
-@media (max-width: 640px) {
+/* ---- Tables as cards in a narrow space (src/ui/stackTable.ts) ----------- */
+/* The space the list has decides, not the screen (FEAT-018): a tablet in the
+   desktop layout keeps the page menu beside the list, so the list may be
+   narrow on a wide screen. The element holding the table is the container. */
+:has(> .tbl.rowcards) {
+  container: tablelist / inline-size;
+}
+@container tablelist (max-width: 560px) {
   .tbl.rowcards,
   .tbl.rowcards tbody,
   .tbl.rowcards tr,
@@ -91,8 +97,8 @@
   }
 }
 
-/* ---- Phone: a reservation is a card of two lines (DR-129) ----------------- */
-@media (max-width: 640px) {
+/* ---- Narrow list: a reservation is a card of two lines (DR-129) ----------- */
+@container tablelist (max-width: 560px) {
   .tbl.rescards tbody tr:not(:has(> td[colspan])) {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr) auto auto;
@@ -340,8 +346,8 @@
   }
 }
 
-/* Tablet upright: the same lists stay tables, with tighter cells so every column fits. */
-@media (min-width: 641px) and (max-width: 820px) {
+/* A list of tablet-upright width stays a table, with tighter cells so every column fits. */
+@container tablelist (min-width: 561px) and (max-width: 700px) {
   .tbl.rowcards th,
   .tbl.rowcards td {
     padding-left: 8px;
@@ -359,11 +365,12 @@
 }
 
 /* ---- Screen headers: the date bar and its buttons wrap ----------------- */
+/* Whenever the room runs out, also beside the page menu on an upright tablet (FEAT-018). */
+.screenhead .datenav {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 @media (max-width: 640px) {
-  .screenhead .datenav {
-    flex-wrap: wrap;
-    max-width: 100%;
-  }
   .screenhead .datenav .datebox {
     flex: 1 1 140px;
     min-width: 0;
@@ -408,28 +415,31 @@
 }
 
 /* ---- Staff shell ---------------------------------------------------------- */
-/* Tablet and small laptop: the page menu opens over the screen next to the
-   rail instead of narrowing it; it starts closed (StaffLayout compactNavigation). */
-@media (min-width: 561px) and (max-width: 1279px) {
+/* Overlay page menu (FEAT-018, DR-143): from 561 to 760 px, and up to 1279 px
+   in the adapted tablet view, the page menu opens over the screen next to the
+   rail instead of narrowing it; it starts closed. `data-nav` is set by
+   lib/layout/layout-mode.ts, which StaffLayout reads too. A tablet in the
+   default desktop layout gets the laptop's rail and page menu. */
+@media (min-width: 561px) {
   /* No wrapping (cms.css wraps at ≤ 820 px): a wrapped flex line grows to its
      content, so the workspace outgrew the screen and focusing the page after
      navigation scrolled the whole shell, top bar included, out of view. */
-  .cms-body {
+  :root[data-nav='overlay'] .cms-body {
     position: relative;
     flex-wrap: nowrap;
   }
-  .cms-shell .workspace {
+  :root[data-nav='overlay'] .cms-shell .workspace {
     min-height: 0;
   }
   /* A narrower rail than on a desktop (120 px); labels stay on one line (DR-124). */
-  .cms-shell .cms-rail {
+  :root[data-nav='overlay'] .cms-shell .cms-rail {
     width: 104px;
   }
-  .cms-shell .cms-module {
+  :root[data-nav='overlay'] .cms-shell .cms-module {
     padding-left: 6px;
     padding-right: 6px;
   }
-  .cms-shell .cms-panel {
+  :root[data-nav='overlay'] .cms-shell .cms-panel {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -438,8 +448,8 @@
     width: 260px;
     box-shadow: 8px 0 24px rgba(0, 0, 0, 0.12);
   }
-  .cms-shell .cms-page-context,
-  .cms-shell:has(.cms-panel) .cms-page-context {
+  :root[data-nav='overlay'] .cms-shell .cms-page-context,
+  :root[data-nav='overlay'] .cms-shell:has(.cms-panel) .cms-page-context {
     display: flex;
     padding: 0 16px;
   }
@@ -487,6 +497,10 @@
   .planbody > .listscroll {
     overflow: auto;
   }
+  /* Card rows have fractional heights; a pixel of room lets the last one scroll fully into view. */
+  .planbody > .listscroll:has(> .tbl.rowcards) {
+    padding-bottom: 1px;
+  }
   /* With the suggestions above it, the list may have no height left: they scroll together. */
   .modegrid > .planbody:has(> .suggestions) {
     overflow-y: auto;
@@ -511,9 +525,9 @@
 }
 
 /* ---- Slide-over panels ---------------------------------------------------- */
-/* Tablet: a roomier panel (it lies over the screen, so it takes nothing away). */
+/* Adapted tablet view: a roomier panel (it lies over the screen, so it takes nothing away). */
 @media (min-width: 821px) and (max-width: 1279px) {
-  .slideover {
+  :root[data-layout='touch'] .slideover {
     width: min(560px, 100vw);
   }
 }
@@ -581,4 +595,55 @@
     flex-wrap: wrap;
     max-width: 100%;
   }
+}
+
+/* ---- Adapted tablet view (FEAT-018 item 2) -------------------------------- */
+/* Same functions, larger controls: every control at least 44 px, time-grid
+   rows 48 px. Chosen per device in the user menu; phones keep their own layout. */
+@media (min-width: 561px) {
+  :root[data-layout='touch'] {
+    --btn-h: 44px;
+    --ctl-h2: 48px;
+  }
+  :root[data-layout='touch']
+    .cms-shell
+    :is(
+      button:not(.mx-blk),
+      a.cms-page,
+      a.cms-module,
+      a.cms-back,
+      [role='button'],
+      input:not([type='checkbox'], [type='radio'], [type='range']),
+      select
+    ) {
+    min-height: 44px;
+  }
+  :root[data-layout='touch'] .cms-shell :is(.iconbtn, .icbtn, .cms-panel-close, .cms-avatar) {
+    min-width: 44px;
+  }
+  :root[data-layout='touch'] .cms-shell [role='menu'] > :is(button, a) {
+    display: flex;
+    align-items: center;
+  }
+  :root[data-layout='touch'] .cms-shell :is(input[type='checkbox'], input[type='radio']) {
+    width: 22px;
+    height: 22px;
+  }
+  :root[data-layout='touch'] .mx-row {
+    height: 48px;
+  }
+}
+/* The choice concerns tablets and laptops; a phone has its own layout. */
+@media (max-width: 560px) {
+  .layout-choice {
+    display: none;
+  }
+}
+
+/* ---- Very wide screens (FEAT-018 item 6) ---------------------------------- */
+/* Content does not stretch without limit: the workspace stops at 1680 px next to
+   the menus, so on a 24" or 27" screen the time grid and the lists may end
+   before the right edge. Settings keep their narrower cap (settings.css). */
+.cms-shell .work-main {
+  max-width: 1680px;
 }

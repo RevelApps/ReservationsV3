@@ -138,6 +138,52 @@ export class FloorRepository extends ScopedRepository {
     });
   }
 
+  /**
+   * FEAT-013 item 2: a new order of the location's live zones; the list names
+   * each live zone exactly once (422 `ids` `every_zone_once`). Every screen
+   * lists zones by `sort_order`. Archived zones keep their place behind.
+   */
+  reorderZones(scope: TenantContext, ids: string[], actor: AuditActor): Promise<Zone[]> {
+    return this.inScope(scope, async (trx) => {
+      await this.location(trx, scope);
+      const location = locationOf(scope);
+      const live = await trx
+        .selectFrom('zone')
+        .select(['id', 'sort_order'])
+        .where('location_id', '=', location)
+        .where('archived_at', 'is', null)
+        .orderBy('sort_order')
+        .orderBy('id')
+        .forUpdate()
+        .execute();
+      const known = new Set(live.map((zone) => zone.id));
+      if (ids.length !== known.size || new Set(ids).size !== ids.length || ids.some((id) => !known.has(id))) {
+        throw ApiError.validation([{ field: 'ids', code: 'every_zone_once' }]);
+      }
+      for (const [position, id] of ids.entries()) {
+        const current = live.find((zone) => zone.id === id)!;
+        if (current.sort_order === position) continue;
+        await trx
+          .updateTable('zone')
+          .set((eb) => ({ sort_order: position, version: eb('version', '+', 1) }))
+          .where('location_id', '=', location)
+          .where('id', '=', id)
+          .execute();
+      }
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'floor.zones_reordered',
+        'location',
+        location,
+        { order: live.map((zone) => zone.id) },
+        { order: ids },
+      );
+      return loadZones(trx, location, { includeArchived: false });
+    });
+  }
+
   deleteZone(scope: TenantContext, id: string, actor: AuditActor): Promise<void> {
     return this.inScope(scope, async (trx) => {
       await this.location(trx, scope);

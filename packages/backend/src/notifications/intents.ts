@@ -1,4 +1,5 @@
 import type { NotificationTemplateKey } from '@guestit/contracts';
+import type { Locale } from '@guestit/contracts';
 import type { Transaction } from 'kysely';
 import type { DB } from '../database/db.generated.ts';
 import type { JobQueue } from '../jobs/queue.ts';
@@ -24,6 +25,12 @@ export type NotificationIntent =
   | { kind: 'request_confirmed'; reservationId: string }
   /** The arrival moved: the planned reminder is replaced. */
   | { kind: 'moved'; reservationId: string }
+  /** FEAT-019 item 7: staff moved a confirmed reservation; as `moved`, plus the "change" message. */
+  | { kind: 'changed'; reservationId: string }
+  /** FEAT-019 item 7: the visit ended; the review request three hours later, when the location asks for one. */
+  | { kind: 'visited'; reservationId: string }
+  /** FEAT-019 item 7: a finished visit reopened; a planned review request is dropped. */
+  | { kind: 'reopened'; reservationId: string }
   /** Cancelled by the guest or staff: planned messages are dropped and the cancellation is sent. */
   | { kind: 'cancelled'; reservationId: string }
   /** Marked as a no-show: planned messages are dropped. */
@@ -45,7 +52,12 @@ interface Messaging {
   reminderMinDays: number;
   cancellation: boolean;
   waitlistOffer: boolean;
+  change: boolean;
+  review: boolean;
 }
+
+/** FEAT-019 item 7 (DR-148): the review request goes three hours after the guest left. */
+export const REVIEW_REQUEST_DELAY_MS = 3 * 60 * 60 * 1000;
 
 async function messaging(trx: Transaction<DB>, locationId: string): Promise<Messaging> {
   const row = await trx
@@ -57,6 +69,9 @@ async function messaging(trx: Transaction<DB>, locationId: string): Promise<Mess
       's.reminder_min_days',
       's.cancellation_email_enabled',
       's.waitlist_offer_email_enabled',
+      's.change_email_enabled',
+      's.review_request_enabled',
+      's.review_link',
     ])
     .where('l.id', '=', locationId)
     .executeTakeFirstOrThrow();
@@ -66,6 +81,8 @@ async function messaging(trx: Transaction<DB>, locationId: string): Promise<Mess
     reminderMinDays: row.reminder_min_days ?? 2,
     cancellation: row.cancellation_email_enabled ?? true,
     waitlistOffer: row.waitlist_offer_email_enabled ?? true,
+    change: row.change_email_enabled ?? true,
+    review: Boolean(row.review_request_enabled && row.review_link),
   };
 }
 
@@ -79,7 +96,7 @@ export function reminderDue(startAt: Date, bookedAt: Date, minDays: number): Dat
 interface Subject {
   reservationId?: string;
   waitlistEntryId?: string;
-  language: 'nl' | 'en';
+  language: Locale;
   email: string | null;
   phone: string | null;
 }
@@ -90,6 +107,32 @@ export class NotificationPlanner {
     /** Block B36: an SMS provider is configured (MESSAGING_PROVIDER). */
     private readonly options: { sms: boolean } = { sms: false },
   ) {}
+
+  /**
+   * FEAT-017, FEAT-014 item 7 (DR-155): a staff reply to a guest's text, sent
+   * by the one sender as notification `staff_reply`, queued in the caller's
+   * transaction. The text lives in `guest_message` (the caller writes it with
+   * the returned id). Without an SMS provider it is recorded as skipped.
+   */
+  async reply(
+    trx: Transaction<DB>,
+    scope: IntentScope,
+    subject: { reservationId: string; language: Locale; phone: string },
+    now: Date,
+  ): Promise<{ notificationId: string; skipped: boolean }> {
+    const skip = this.options.sms ? null : 'sms_unavailable';
+    const id = await this.row(
+      trx,
+      scope,
+      { reservationId: subject.reservationId, language: subject.language, email: null, phone: subject.phone },
+      'staff_reply',
+      'sms',
+      now,
+      now,
+      { toMasked: maskPhone(subject.phone), skip },
+    );
+    return { notificationId: id, skipped: skip !== null };
+  }
 
   async plan(trx: Transaction<DB>, scope: IntentScope, intent: NotificationIntent, now: Date): Promise<void> {
     const settings = await messaging(trx, scope.locationId);
@@ -102,7 +145,7 @@ export class NotificationPlanner {
         .executeTakeFirstOrThrow();
       const subject: Subject = {
         waitlistEntryId: intent.waitlistEntryId,
-        language: entry.language as 'nl' | 'en',
+        language: entry.language as Locale,
         email: entry.email,
         phone: entry.phone,
       };
@@ -117,6 +160,7 @@ export class NotificationPlanner {
         'r.booking_status',
         'r.visit_status',
         'r.start_at',
+        'r.left_at',
         'r.language',
         'r.guest_email',
         'r.guest_phone',
@@ -128,7 +172,7 @@ export class NotificationPlanner {
       .executeTakeFirstOrThrow();
     const subject: Subject = {
       reservationId: intent.reservationId,
-      language: reservation.language as 'nl' | 'en',
+      language: reservation.language as Locale,
       email: reservation.guest_email ?? reservation.profile_email ?? null,
       phone: reservation.guest_phone ?? reservation.profile_phone ?? null,
     };
@@ -157,10 +201,27 @@ export class NotificationPlanner {
         await this.reminder(trx, scope, subject, startAt, now, settings);
         return;
       case 'moved':
-        await this.drop(trx, scope, intent.reservationId, 'replaced', ['reminder']);
-        if (reservation.booking_status === 'confirmed' && reservation.visit_status === 'expected') {
-          await this.reminder(trx, scope, subject, startAt, now, settings);
+      case 'changed': {
+        await this.drop(trx, scope, intent.reservationId, 'replaced', ['reminder', 'change']);
+        const live = reservation.booking_status === 'confirmed' && reservation.visit_status === 'expected';
+        if (live && intent.kind === 'changed') {
+          await this.message(trx, scope, subject, 'change', now, now, settings.change, settings.sms);
         }
+        if (live) await this.reminder(trx, scope, subject, startAt, now, settings);
+        return;
+      }
+      case 'visited': {
+        if (reservation.booking_status !== 'confirmed' || reservation.visit_status !== 'done') return;
+        // Not asked for: no row at all, so nothing is logged for every visit.
+        if (!settings.review) return;
+        const left = reservation.left_at ? new Date(reservation.left_at) : now;
+        // At least a minute ahead: the dispatch sweep sends it, also after a late check-out.
+        const due = new Date(Math.max(left.getTime() + REVIEW_REQUEST_DELAY_MS, now.getTime() + 60_000));
+        await this.message(trx, scope, subject, 'review_request', due, now, true, false);
+        return;
+      }
+      case 'reopened':
+        await this.drop(trx, scope, intent.reservationId, 'replaced', ['review_request']);
         return;
       case 'cancelled':
         await this.drop(trx, scope, intent.reservationId, 'cancelled');
@@ -233,12 +294,12 @@ export class NotificationPlanner {
     trx: Transaction<DB>,
     scope: IntentScope,
     subject: Subject,
-    template: NotificationTemplateKey,
+    template: NotificationTemplateKey | 'staff_reply',
     channel: 'email' | 'sms',
     dueAt: Date,
     now: Date,
     outcome: { toMasked: string | null; skip: string | null },
-  ): Promise<void> {
+  ): Promise<string> {
     const dueNow = dueAt.getTime() <= now.getTime();
     const queued = outcome.skip === null;
     const row = await trx
@@ -260,12 +321,13 @@ export class NotificationPlanner {
       })
       .returning('id')
       .executeTakeFirstOrThrow();
-    if (!queued || !dueNow) return;
+    if (!queued || !dueNow) return row.id;
     if (!this.queue) throw new Error('the job queue is not configured (DATABASE_URL)');
     await this.queue.enqueue(trx, 'notificationSend', {
       payload: { notificationId: row.id },
       scope: { organisationId: scope.organisationId, locationId: scope.locationId },
       singletonKey: row.id,
     });
+    return row.id;
   }
 }

@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { WidgetDesign } from '../widget/widget-design.ts';
+import { ReservationTypeTranslations } from '../reservations/reservation-types.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
-import { WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
+import { OfferTranslations, WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
 import { PublicSibling } from '../hq/hq.ts';
 import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
 
@@ -76,6 +78,8 @@ export const PublicLocation = z.object({
   /** Guests cancel free of charge up to and including exactly this many hours before arrival. */
   cancelHours: z.int(),
   languages: z.array(ReservationLanguage),
+  /** FEAT-019: the language the guest pages start in when neither the link nor the browser names one. */
+  defaultLanguage: ReservationLanguage,
   /** Block B22a (SET-003): the widget's styling and requested fields; a required phone is enforced on booking. */
   widget: z.object({
     style: WidgetStyle,
@@ -89,6 +93,12 @@ export const PublicLocation = z.object({
     fullerTimesHint: z.boolean(),
     showOffers: z.boolean(),
   }),
+  /**
+   * FEAT-021: the published widget design (or the default derived from the
+   * look settings above until the first Publish); package entries only for
+   * the reservation types offered here.
+   */
+  design: WidgetDesign,
   /** Block B22a (SET-007): shown to the guest, never charged in V1 (decision B19); null = no deposit. */
   deposit: z.object({ fromParty: z.int(), perGuest: z.string(), currency: z.string() }).nullable(),
   /** Block B22a (SET-004): the offers a guest can book online from today on (empty when the widget hides them). */
@@ -97,6 +107,7 @@ export const PublicLocation = z.object({
       id: z.uuid(),
       name: z.string(),
       description: z.string(),
+      translations: OfferTranslations,
       weekdays: z.array(z.int()),
       fromTime: LocalTimeOfDay.nullable(),
       toTime: LocalTimeOfDay.nullable(),
@@ -118,7 +129,17 @@ export const PublicLocation = z.object({
    * (C6). Present only while the location asks for a type and has an active
    * one; otherwise the key is absent and the page is unchanged (C7; acceptance 5).
    */
-  reservationTypes: z.array(z.object({ id: z.uuid(), name: z.string() })).optional(),
+  reservationTypes: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        name: z.string(),
+        translations: ReservationTypeTranslations,
+        /** FEAT-020: the weekdays (ISO 1–7) the type is offered on; empty = every day. */
+        weekdays: z.array(z.int().min(1).max(7)),
+      }),
+    )
+    .optional(),
   /**
    * Block B32 (FEAT-007 P18; DR-95 d): true while the master switch is on and
    * the location has a published experience. Only then does the page ask for
@@ -139,12 +160,18 @@ export const PublicLocation = z.object({
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
 
-export const PublicAvailabilityQuery = z.strictObject({ date: LocalDateString, pax: PartySize });
+/** FEAT-020: `type` is the reservation type the guest chose; its days, times and zones then apply. */
+export const PublicAvailabilityQuery = z.strictObject({
+  date: LocalDateString,
+  pax: PartySize,
+  type: z.uuid().optional(),
+});
 export type PublicAvailabilityQuery = z.infer<typeof PublicAvailabilityQuery>;
 
 export const PublicAvailabilityMonthQuery = z.strictObject({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM'),
   pax: PartySize,
+  type: z.uuid().optional(),
 });
 export type PublicAvailabilityMonthQuery = z.infer<typeof PublicAvailabilityMonthQuery>;
 
@@ -159,6 +186,8 @@ export const PublicHoldRequest = z.strictObject({
    * experience's table duration (FEAT-007 P8). The offer itself is checked when booking.
    */
   experienceId: z.uuid().optional(),
+  /** FEAT-020: the reservation type the guest chose; the server then picks a table its zones allow. */
+  reservationTypeId: z.uuid().optional(),
 });
 export type PublicHoldRequest = z.infer<typeof PublicHoldRequest>;
 
@@ -276,8 +305,33 @@ export const ManageView = z.object({
   /** The last instant a free cancellation is possible (inclusive). */
   cancelUntil: Instant,
   canCancel: z.boolean(),
+  /**
+   * FEAT-022 (DR-147, DR-159): the guest may change date, time and party size
+   * themselves — a confirmed booking, inside the cancellation window, without a
+   * locked table or an agreed Booking Experience. `maxPartySize` is the online
+   * limit of the location.
+   */
+  canChange: z.boolean(),
+  maxPartySize: z.int().min(1),
 });
 export type ManageView = z.infer<typeof ManageView>;
 
 export const ManageCancelRequest = z.strictObject({});
 export type ManageCancelRequest = z.infer<typeof ManageCancelRequest>;
+
+/** FEAT-022: the times the guest may change to; the reservation's own type applies. */
+export const ManageAvailabilityQuery = z.strictObject({ date: LocalDateString, pax: PartySize });
+export type ManageAvailabilityQuery = z.infer<typeof ManageAvailabilityQuery>;
+export const ManageAvailabilityMonthQuery = z.strictObject({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM'),
+  pax: PartySize,
+});
+export type ManageAvailabilityMonthQuery = z.infer<typeof ManageAvailabilityMonthQuery>;
+/** FEAT-022: the new date, time and party size; the server checks them like a new online booking. */
+export const ManageChangeRequest = z.strictObject({
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  occurrence: z.enum(['first', 'second']).nullable().optional(),
+  partySize: PartySize,
+});
+export type ManageChangeRequest = z.infer<typeof ManageChangeRequest>;

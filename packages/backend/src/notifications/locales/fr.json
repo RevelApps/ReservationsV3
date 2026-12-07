@@ -1,0 +1,52 @@
+{
+  "templates": {
+    "confirmation": {
+      "subject": "Votre réservation chez {restaurant} le {date}",
+      "body": "Bonjour {name},\n\nNous avons bien noté votre réservation pour {party} personnes le {date} à {time}.\nMotif : {type}\nBooking Experience : {experience}\n\nVous souhaitez la modifier ou l'annuler ? Utilisez ce lien :\n{link}\n\nÀ bientôt !\n{restaurant}"
+    },
+    "request_received": {
+      "subject": "Votre demande chez {restaurant} a bien été reçue",
+      "body": "Bonjour {name},\n\nNous avons bien reçu votre demande pour {party} personnes le {date} à {time}. Nous vous dirons dès que possible si c'est possible.\nMotif : {type}\nBooking Experience : {experience}\n\nPour consulter ou retirer votre demande, utilisez ce lien :\n{link}\n\n{restaurant}"
+    },
+    "request_confirmed": {
+      "subject": "Votre réservation chez {restaurant} est confirmée",
+      "body": "Bonjour {name},\n\nBonne nouvelle : votre demande pour {party} personnes le {date} à {time} est confirmée.\nMotif : {type}\nBooking Experience : {experience}\n\nVous souhaitez la modifier ou l'annuler ? Utilisez ce lien :\n{link}\n\nÀ bientôt !\n{restaurant}"
+    },
+    "reminder": {
+      "subject": "Rappel : votre réservation le {date} à {time}",
+      "body": "Bonjour {name},\n\nDemain à {time}, votre table chez {restaurant} vous attend pour {party} personnes.\nMotif : {type}\nBooking Experience : {experience}\n\nVous ne pouvez pas venir ? Prévenez-nous via ce lien :\n{link}\n\nÀ demain !\n{restaurant}"
+    },
+    "cancellation": {
+      "subject": "Votre réservation chez {restaurant} a été annulée",
+      "body": "Bonjour {name},\n\nVotre réservation pour {party} personnes le {date} à {time} a été annulée.\n\nNous espérons vous accueillir une prochaine fois.\n{restaurant}"
+    },
+    "waitlist_offer": {
+      "subject": "Une table s'est libérée chez {restaurant}",
+      "body": "Bonne nouvelle, {name} : une table est libre pour {party} personnes à {time}.\n\nVous la souhaitez ? Répondez dans les {minutes} minutes en appelant le restaurant ou en répondant à cet e-mail.\n\n{restaurant}"
+    },
+    "change": {
+      "subject": "Votre réservation chez {restaurant} a été modifiée",
+      "body": "Bonjour {name},\n\nNous avons modifié votre réservation. Nous vous attendons désormais le {date} à {time} pour {party} personnes.\nMotif : {type}\nBooking Experience : {experience}\n\nCela ne vous convient pas ? Vous pouvez modifier ou annuler via {link}\n\nÀ bientôt !\n{restaurant}"
+    },
+    "review_request": {
+      "subject": "Merci de votre visite chez {restaurant}",
+      "body": "Bonjour {name},\n\nMerci d'être venu chez nous. Nous aimerions savoir comment cela s'est passé.\n\n{review}\n\nCordialement,\n{restaurant}"
+    }
+  },
+  "layout": {
+    "from": "{restaurant} via Guestit",
+    "footer": "Vous recevez ce message car vous avez été en contact avec {restaurant}. Envoyé via Guestit.",
+    "change": "Modifier la réservation",
+    "cancel": "Annuler",
+    "confirmationHeading": "Votre réservation est confirmée"
+  },
+  "sms": {
+    "confirmation": "{restaurant} : votre réservation pour {party} personnes le {date} à {time} est enregistrée. Modifier ou annuler : {link}",
+    "request_received": "{restaurant} : votre demande pour {party} personnes le {date} à {time} a bien été reçue. Nous revenons vers vous rapidement. {link}",
+    "request_confirmed": "{restaurant} : votre réservation pour {party} personnes le {date} à {time} est confirmée. Modifier ou annuler : {link}",
+    "reminder": "{restaurant} : à demain à {time} pour {party} personnes ! Un empêchement ? {link}",
+    "waitlist_offer": "{restaurant} : une table est libre pour {party} personnes à {time}. Appelez dans les {minutes} minutes pour la réserver.",
+    "change": "{restaurant} : votre réservation a été déplacée au {date} à {time} pour {party} personnes. Modifier ou annuler : {link}",
+    "optOut": "Plus de SMS ? Répondez STOP."
+  }
+}

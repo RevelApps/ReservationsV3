@@ -87,7 +87,10 @@ describe('contracts smoke', () => {
       '/integrations/messaging/{provider}/webhook',
       '/integrations/pos/{posConnectionId}/events',
       '/manage/{token}',
+      '/manage/{token}/availability',
+      '/manage/{token}/availability/month',
       '/manage/{token}/cancel',
+      '/manage/{token}/change',
       '/me',
       '/memberships/{membershipId}',
       '/monitoring/envelope',
@@ -107,6 +110,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/guests/{guestId}/merge',
       '/orgs/{orgId}/locations',
       '/orgs/{orgId}/locations/{locationId}',
+      '/orgs/{orgId}/locations/{locationId}/activity',
+      '/orgs/{orgId}/locations/{locationId}/activity/people',
       '/orgs/{orgId}/locations/{locationId}/assignments/feasible',
       '/orgs/{orgId}/locations/{locationId}/assignments/plan',
       '/orgs/{orgId}/locations/{locationId}/assignments/plan/apply',
@@ -125,6 +130,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/booking-experiences/{experienceId}/activate',
       '/orgs/{orgId}/locations/{locationId}/booking-experiences/{experienceId}/pause',
       '/orgs/{orgId}/locations/{locationId}/capacity-settings',
+      '/orgs/{orgId}/locations/{locationId}/day-strip',
       '/orgs/{orgId}/locations/{locationId}/floor',
       '/orgs/{orgId}/locations/{locationId}/holds',
       '/orgs/{orgId}/locations/{locationId}/holds/{holdId}',
@@ -141,6 +147,10 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/rollback',
       '/orgs/{orgId}/locations/{locationId}/integrations/google',
       '/orgs/{orgId}/locations/{locationId}/integrations/google/reachability',
+      '/orgs/{orgId}/locations/{locationId}/messages',
+      '/orgs/{orgId}/locations/{locationId}/messages/{guestId}',
+      '/orgs/{orgId}/locations/{locationId}/messages/{guestId}/read',
+      '/orgs/{orgId}/locations/{locationId}/messages/{guestId}/reply',
       '/orgs/{orgId}/locations/{locationId}/notification-templates',
       '/orgs/{orgId}/locations/{locationId}/notification-templates/{key}/{locale}',
       '/orgs/{orgId}/locations/{locationId}/notifications',
@@ -183,6 +193,9 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/services',
       '/orgs/{orgId}/locations/{locationId}/services/{serviceId}',
       '/orgs/{orgId}/locations/{locationId}/settings',
+      '/orgs/{orgId}/locations/{locationId}/staff',
+      '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/permissions',
+      '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/role',
       '/orgs/{orgId}/locations/{locationId}/table-blocks',
       '/orgs/{orgId}/locations/{locationId}/table-blocks/{blockId}',
       '/orgs/{orgId}/locations/{locationId}/table-combinations',
@@ -191,6 +204,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/tables/{tableId}',
       '/orgs/{orgId}/locations/{locationId}/tags',
       '/orgs/{orgId}/locations/{locationId}/tags/{tagId}',
+      '/orgs/{orgId}/locations/{locationId}/today',
       '/orgs/{orgId}/locations/{locationId}/waitlist',
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}',
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}/answer',
@@ -199,9 +213,21 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/waitlist/{entryId}/remove',
       '/orgs/{orgId}/locations/{locationId}/walk-ins',
       '/orgs/{orgId}/locations/{locationId}/walk-ins/options',
+      '/orgs/{orgId}/locations/{locationId}/widget-assets',
+      '/orgs/{orgId}/locations/{locationId}/widget-assets/{assetId}/content',
+      '/orgs/{orgId}/locations/{locationId}/widget-design',
+      '/orgs/{orgId}/locations/{locationId}/widget-design/draft',
+      '/orgs/{orgId}/locations/{locationId}/widget-design/email-preview',
+      '/orgs/{orgId}/locations/{locationId}/widget-design/email-preview/page',
+      '/orgs/{orgId}/locations/{locationId}/widget-design/publish',
+      '/orgs/{orgId}/locations/{locationId}/widget-design/restore',
+      '/orgs/{orgId}/locations/{locationId}/widget-embed',
+      '/orgs/{orgId}/locations/{locationId}/zone-removals/{removalId}/undo',
       '/orgs/{orgId}/locations/{locationId}/zones',
+      '/orgs/{orgId}/locations/{locationId}/zones/order',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}',
       '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking',
+      '/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/removal',
       '/orgs/{orgId}/notification-templates',
       '/orgs/{orgId}/notification-templates/{key}/{locale}',
       '/orgs/{orgId}/offers',
@@ -219,7 +245,9 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/experience-events',
       '/public/book/{slug}/experiences',
       '/public/book/{slug}/holds',
+      '/public/book/{slug}/images/{assetId}',
       '/public/book/{slug}/reservations',
+      '/public/frame-policy/{slug}',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
   });
@@ -284,6 +312,7 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/reservations',
       '/public/book/{slug}/experience-events',
       '/manage/{token}/cancel',
+      '/manage/{token}/change',
       '/auth/login',
       '/auth/email-code/request',
       '/auth/email-code/verify',
@@ -425,7 +454,8 @@ describe('contracts smoke', () => {
   });
   it('guest payloads carry the name of a type and never its colour (block B29; FEAT-003 C6, decision B13)', () => {
     const offered = PublicLocation.shape.reservationTypes.unwrap().element;
-    expect(Object.keys(offered.shape).sort()).toEqual(['id', 'name']);
+    // FEAT-019 item 4: plus the name per language; FEAT-020: plus the weekdays it is offered on; still no colour.
+    expect(Object.keys(offered.shape).sort()).toEqual(['id', 'name', 'translations', 'weekdays']);
     expect(PublicLocation.shape.reservationTypes.isOptional()).toBe(true);
     expect(Object.keys(ManageView.shape.reservation.shape)).toContain('reservationType');
     expect(JSON.stringify(buildOpenApiDocument('0.0.0-test').components?.schemas?.PublicLocation)).not.toMatch(

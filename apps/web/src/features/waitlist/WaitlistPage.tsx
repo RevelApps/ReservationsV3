@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from '@guestit/contracts';
 import type { Locale, WaitlistEntry, WaitlistResult } from '@guestit/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
@@ -219,7 +220,7 @@ interface Form {
   phone: string;
   /** Block B22b (DR-74 i): the "table free" e-mail goes here, in this language. */
   email: string;
-  language: 'nl' | 'en';
+  language: Locale;
   partySize: number;
   wantedTime: string;
   priority: 'normal' | 'high';
@@ -481,7 +482,7 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
                   {t('res.field.language')}
                 </span>
                 <div className="statusrow" role="group" aria-labelledby={`${id}-language`}>
-                  {(['nl', 'en'] as const).map((l) => (
+                  {SUPPORTED_LOCALES.map((l) => (
                     <button
                       key={l}
                       type="button"

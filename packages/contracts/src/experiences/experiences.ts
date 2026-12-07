@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { translationsOf } from '../common/translations.ts';
 import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 
 /**
@@ -61,6 +62,18 @@ const Shifts = z
   .max(2)
   .refine((list) => new Set(list).size === list.length, { message: 'each shift once' });
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/**
+ * FEAT-019 item 4: what the guest reads, per language; empty = the stored text.
+ * The agreement freezes the texts in the language the guest booked in.
+ */
+export const ExperienceTranslations = translationsOf({
+  guestTitle: z.string().trim().max(60),
+  guestText: z.string().trim().max(400),
+  rewardLabel: z.string().trim().max(60),
+  guestConditions: z.string().trim().max(300),
+});
+export type ExperienceTranslations = z.infer<typeof ExperienceTranslations>;
 
 const ExperienceFields = {
   /** For the team; never reaches a guest (P14). */
@@ -142,10 +155,12 @@ function checkFields(value: FieldValues, ctx: z.RefinementCtx): void {
   }
 }
 
-export const CreateBookingExperienceRequest = z.strictObject(ExperienceFields).superRefine(checkFields);
+export const CreateBookingExperienceRequest = z
+  .strictObject({ ...ExperienceFields, translations: ExperienceTranslations.optional() })
+  .superRefine(checkFields);
 export type CreateBookingExperienceRequest = z.infer<typeof CreateBookingExperienceRequest>;
 export const UpdateBookingExperienceRequest = z
-  .strictObject({ ...ExperienceFields, version: z.int().min(1) })
+  .strictObject({ ...ExperienceFields, translations: ExperienceTranslations.optional(), version: z.int().min(1) })
   .superRefine(checkFields);
 export type UpdateBookingExperienceRequest = z.infer<typeof UpdateBookingExperienceRequest>;
 /** POST …/activate · …/pause. */
@@ -155,6 +170,7 @@ export type ExperienceStatusRequest = z.infer<typeof ExperienceStatusRequest>;
 export const BookingExperience = z.object({
   id: z.uuid(),
   ...ExperienceFields,
+  translations: ExperienceTranslations,
   status: ExperienceStatus,
   usage: z.object({
     /** Live agreements booked for the location's today, against `dailyCap`. */
@@ -208,6 +224,8 @@ export const ExperienceOffer = z.object({
   text: z.string(),
   reward: ExperienceReward,
   conditions: z.string().nullable(),
+  /** FEAT-019: the page shows these in the guest's language (`translated`). */
+  translations: ExperienceTranslations,
 });
 export type ExperienceOffer = z.infer<typeof ExperienceOffer>;
 

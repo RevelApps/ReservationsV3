@@ -23,11 +23,22 @@
     "waitlist_offer": {
       "subject": "A table is free at {restaurant}",
       "body": "Good news, {name}: a table is free for {party} guests at {time}.\n\nWould you like it? Reply within {minutes} minutes by calling the restaurant or answering this e-mail.\n\n{restaurant}"
+    },
+    "change": {
+      "subject": "Your reservation at {restaurant} has changed",
+      "body": "Dear {name},\n\nWe have changed your reservation. We now expect you on {date} at {time} with {party} guests.\nBooked for: {type}\nBooking Experience: {experience}\n\nDoesn't this suit you? You can change or cancel at {link}\n\nSee you then!\n{restaurant}"
+    },
+    "review_request": {
+      "subject": "Thank you for visiting {restaurant}",
+      "body": "Dear {name},\n\nThank you for joining us. We would love to hear how it was.\n\n{review}\n\nKind regards,\n{restaurant}"
     }
   },
   "layout": {
     "from": "{restaurant} via Guestit",
-    "footer": "You receive this message because you were in contact with {restaurant}. Sent via Guestit."
+    "footer": "You receive this message because you were in contact with {restaurant}. Sent via Guestit.",
+    "change": "Change reservation",
+    "cancel": "Cancel",
+    "confirmationHeading": "Your reservation is confirmed"
   },
   "sms": {
     "confirmation": "{restaurant}: your reservation for {party} guests on {date} at {time} is booked. Change or cancel: {link}",
@@ -35,6 +46,7 @@
     "request_confirmed": "{restaurant}: your reservation for {party} guests on {date} at {time} is confirmed. Change or cancel: {link}",
     "reminder": "{restaurant}: see you tomorrow at {time} with {party} guests! Can't make it? {link}",
     "waitlist_offer": "{restaurant}: a table is free for {party} guests at {time}. Call within {minutes} minutes to take it.",
+    "change": "{restaurant}: your reservation has changed to {date} at {time} for {party} guests. Change or cancel: {link}",
     "optOut": "No more texts? Reply STOP."
   }
 }

@@ -42,7 +42,7 @@ export function AuthLayout({
             </div>
             {children}
             <div className="auth-languages">
-              <LanguageSwitch />
+              <LanguageSwitch codes />
             </div>
           </div>
         </div>

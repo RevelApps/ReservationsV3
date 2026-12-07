@@ -74,6 +74,7 @@ mandatory)
 | `support.access` | ○ | ○ | ○ | ○ | ○ | ○ | ● | ○ |
 | `support.manage` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `import.dietary` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ○ |
+| `audit.activity_read` | ○ | ○ | ● | ● | ● | ○ | ● | ● |
 
 `reservation.service` covers the floor work of decision B3: visit status
 (arrived, seated, finished) and recording a reward as a redemption. Changing
@@ -107,6 +108,26 @@ of an import need `import.execute`; a commit that carries out a merge planned
 in the dry run needs `guest.merge` as well (otherwise `403`, nothing starts).
 The rollback needs a reason and reverts only what no person changed since the
 import (ADR 0006).
+*Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
+opens Reports → Log and the History tab of the reservation panel: every change
+to a reservation at the location with who did it and the old → new values
+(`GET /orgs/:o/locations/:l/activity`, also as CSV). The owner and the managers
+hold it, the Reservation Manager included, who has no `audit.read`; the Guestit
+roles that read the audit hold it too. Without it the route answers `403` and
+the tab is not shown. No route changes or deletes an entry.
+*Since FEAT-015 (register DR-133, DR-152):* the role is the default; per
+location membership a permission may be granted although the role lacks it, or
+removed although the role has it (Settings → Staff, `user.manage` at the
+location, step-up). The API checks the effective permission (role ± overrides,
+`app_user_grants`) on the next request. A caller changes only someone whose
+role they hold themselves, only permissions they hold themselves, and never
+their own membership; head office (organisation-wide memberships) is not
+changed per location. Never overridable: `location.read`, the owner's
+organisation-wide permissions (`location.manage`, `reservation.group_manage`,
+`import.dietary`), the Guestit permissions, and — until DR-133 is decided —
+granting `reservation.modify` or `reservation.cancel` to Floor Staff. Every
+changed permission writes `auth.permission_changed` with the old and new value;
+a role change writes `auth.role_changed`.
 *Since block B24 (register DR-102 b):* `import.dietary` lets an import bring
 in allergy and dietary data (special-category data, decision B12): it is given
 per dry run with a lawful basis and recorded on the job with who gave it and

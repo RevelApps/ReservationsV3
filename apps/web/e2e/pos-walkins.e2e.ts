@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, sql } from './support/environment';
 
 // Block B35 end to end, against the real api and database with the simulated
@@ -152,18 +152,18 @@ test('the organisation admin connects a POS; signed walk-ins arrive, the log exp
   await page.context().close();
 });
 
-test('phone width and English: the POS screen fits 390 px', async ({ browser }) => {
+// FEAT-017 (DR-142): Settings is not offered on a phone (≤ 560 px); the narrowest window that shows it is 600 px.
+test('narrow window and English: the POS screen fits 600 px', async ({ browser }) => {
   test.skip(!secret, 'needs the connection of the first test');
-  const page = await open(browser, { width: 390, height: 844 }, 'en-GB');
+  const page = await open(browser, { width: 600, height: 844 }, 'en-GB');
   await page.goto(`/l/${AMERSFOORT}/settings/pos`);
-  const english = page.getByRole('button', { name: 'English' }).first();
-  if ((await english.getAttribute('aria-pressed')) !== 'true') await english.click();
+  await chooseLanguage(page, 'English');
   await expect(page.getByRole('heading', { name: 'POS walk-ins', level: 1 })).toBeVisible();
   await expect(page.getByRole('table', { name: 'Event log' })).toBeVisible();
   await expect(page.getByTestId('pos-connection').filter({ hasText: PROVIDER })).toContainText('Active');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await shot(page, '05-phone-english');
   // Back to Dutch for the other suites that sign in as this person.
-  await page.getByRole('button', { name: 'Nederlands' }).first().click();
+  await chooseLanguage(page, 'Nederlands');
   await page.context().close();
 });

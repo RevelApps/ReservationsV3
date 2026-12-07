@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import { type Person, readEnvironment, sql } from './support/environment';
 
 // Block B21b end to end, against the real api and database: a booking records
@@ -83,10 +83,10 @@ test.describe('predictions and the table planner’s figures', () => {
     await expect(planner.getByRole('listitem')).toHaveCount(9);
     await expect(planner).toContainText('Voorstellen toegepast');
     await expect(page.getByRole('heading', { name: 'Verwachte gasten vandaag' })).toBeVisible();
-    await page.getByRole('button', { name: 'English' }).first().click();
+    await chooseLanguage(page, 'English');
     await expect(page.getByRole('list', { name: 'Table planner' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Expected guests today' })).toBeVisible();
-    await page.getByRole('button', { name: 'Nederlands' }).first().click();
+    await chooseLanguage(page, 'Nederlands');
   });
 
   test('Floor Staff never ask for predictions, and the server refuses them', async ({ page }) => {

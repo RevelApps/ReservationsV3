@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hash } from '@node-rs/argon2';
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
-import { signIn } from './support/actions';
+import { signIn, chooseLanguage } from './support/actions';
 import {
   MESSAGING_WEBHOOK_SECRET,
   type Person,
@@ -211,12 +211,12 @@ test.describe('messaging providers (block B36)', () => {
     await expect(page.getByRole('row').filter({ hasText: 'Gast heeft zich afgemeld voor sms' }).first()).toBeVisible();
     await shot(page, 'b36-02-message-log-opted-out');
 
-    // 390 px.
-    const phone = await open(browser, env.people.admin, { width: 390, height: 844 });
+    // 600 px: Settings is not offered on a phone (≤ 560 px; FEAT-017, DR-142).
+    const phone = await open(browser, env.people.admin, { width: 600, height: 844 });
     await phone.goto(`/l/${AMERSFOORT}/settings/messages`);
     await expect(phone.getByRole('row').filter({ hasText: 'Gast heeft zich afgemeld voor sms' }).first()).toBeVisible();
     expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await shot(phone, 'b36-03-message-log-390');
+    await shot(phone, 'b36-03-message-log-600');
   });
 
   test('a Guestit admin sees the month’s SMS usage per restaurant in the console', async ({ browser }) => {
@@ -242,8 +242,7 @@ test.describe('messaging providers (block B36)', () => {
     // English (this Guestit admin exists for this file only).
     const english = await open(browser, platform, { width: 1280, height: 900 }, 'en-GB');
     await english.goto('/admin/sms-usage');
-    const button = english.getByRole('button', { name: 'English' }).first();
-    if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+    await chooseLanguage(english, 'English');
     await expect(english.getByRole('heading', { name: 'SMS usage', level: 1 })).toBeVisible();
     await expect(english.getByRole('table', { name: 'SMS usage' })).toContainText('Segments');
     await shot(english, 'b36-06-console-sms-usage-en');

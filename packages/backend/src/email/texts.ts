@@ -1,15 +1,18 @@
+import type { Locale } from '@guestit/contracts';
+import de from './locales/de.json';
 import en from './locales/en.json';
+import fr from './locales/fr.json';
 import nl from './locales/nl.json';
 
 /**
- * Email texts come from the locale files, Dutch and English (CLAUDE.md § 7;
+ * Email texts come from the locale files, in the four languages (CLAUDE.md § 7; FEAT-019;
  * decision T17). Placeholders are `{name}`; emails are plain text, so no
  * value can inject markup.
  */
-export type EmailLocale = 'nl' | 'en';
+export type EmailLocale = Locale;
 export type EmailTemplate = keyof typeof nl;
 
-const LOCALES = { nl, en } as const;
+const LOCALES = { nl, en, de, fr } as const;
 
 export function emailText(locale: EmailLocale, template: EmailTemplate, key: string, values: Record<string, string>) {
   const entry = LOCALES[locale][template] as Record<string, string>;

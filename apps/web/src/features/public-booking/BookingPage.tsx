@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../../lib/api/client';
+import { guestLanguage } from '../../public/language';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
 import { BookingFlow, type FlowStart } from './BookingFlow';
 import { PublicShell } from './PublicShell';
+import { publicImageUrl, WidgetImages } from './widget-images';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const REF = /^[a-z0-9_.-]{1,50}$/;
@@ -28,10 +30,23 @@ export function startFrom(search: URLSearchParams): FlowStart {
  * RES-014, HQ-007, CAP-009; decisions B7, B10, B17, T11). An unknown slug
  * shows a neutral page and never another restaurant; a location closed for
  * online booking shows a closed message and offers nothing to book.
+ *
+ * FEAT-021 part (b): the same page at /embed/<slug> (`embed`) is what the
+ * restaurant's own site frames — only its allowed hosts may (DR-158); the
+ * widget images come from the public image route (DR-146).
  */
-export function BookingPage() {
-  const { t } = useTranslation();
+export function BookingPage({ embed = false }: { embed?: boolean }) {
   const { slug = '' } = useParams();
+  const images = useMemo(() => ({ url: publicImageUrl(slug) }), [slug]);
+  return (
+    <WidgetImages value={images}>
+      <BookingPageBody slug={slug} embed={embed} />
+    </WidgetImages>
+  );
+}
+
+function BookingPageBody({ slug, embed }: { slug: string; embed: boolean }) {
+  const { t, i18n } = useTranslation();
   const [search] = useSearchParams();
   const location = useQuery({
     queryKey: ['pub', 'location', slug],
@@ -39,6 +54,14 @@ export function BookingPage() {
     retry: false,
   });
   const name = location.data?.name;
+  const defaultLanguage = location.data?.defaultLanguage;
+  // FEAT-019 item 2: with no language from the link, this browser or the browser settings, use the location's.
+  // Applied once: after that the guest's own choice in the language switch stands.
+  useEffect(() => {
+    if (!defaultLanguage || guestLanguage.source() !== 'location') return;
+    guestLanguage.set('memory');
+    if (i18n.resolvedLanguage !== defaultLanguage) void i18n.changeLanguage(defaultLanguage);
+  }, [defaultLanguage, i18n]);
 
   useEffect(() => {
     document.title = name ? t('pub.documentTitle', { name }) : t('app.documentTitle');
@@ -46,7 +69,7 @@ export function BookingPage() {
 
   if (location.isPending) {
     return (
-      <PublicShell>
+      <PublicShell embed={embed}>
         <LoadingState label={t('pub.loading')} />
       </PublicShell>
     );
@@ -54,7 +77,7 @@ export function BookingPage() {
   if (location.isError) {
     if (location.error instanceof ApiError && location.error.status === 404) return <PublicNotFound />;
     return (
-      <PublicShell>
+      <PublicShell embed={embed}>
         <div role="alert" className="pub-state">
           <h1>{t('pub.loadFailed')}</h1>
           <button type="button" className="pub-cta" onClick={() => void location.refetch()}>
@@ -68,7 +91,7 @@ export function BookingPage() {
   // Block B28b (DR-83 a): a restaurant whose trial ended takes no online bookings; the same closed page.
   if (loc.publicBooking === 'closed' || loc.bookingClosed) {
     return (
-      <PublicShell location={loc}>
+      <PublicShell location={loc} embed={embed}>
         <div className="pub-state">
           <h1>{t('pub.closed.title')}</h1>
           <p>{t('pub.closed.body', { name: loc.name })}</p>
@@ -81,7 +104,7 @@ export function BookingPage() {
   // Block B33 (FEAT-009 P4): Google paused or off — a visitor from Google gets the phone number; the plain link books.
   if (start.ref === 'google' && loc.google === 'paused') {
     return (
-      <PublicShell location={loc}>
+      <PublicShell location={loc} embed={embed}>
         <div className="pub-state">
           <h1>{t('pub.googlePaused.title')}</h1>
           <p>{t('pub.googlePaused.body', { name: loc.name })}</p>
@@ -91,7 +114,7 @@ export function BookingPage() {
     );
   }
   return (
-    <PublicShell location={loc}>
+    <PublicShell location={loc} embed={embed}>
       <BookingFlow slug={slug} location={loc} start={start} />
     </PublicShell>
   );

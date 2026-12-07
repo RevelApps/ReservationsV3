@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { deliverSignInCode } from './support/actions';
+import { deliverSignInCode, chooseLanguage } from './support/actions';
 import { readEnvironment, ROOT, sql, startWorker, stopWorker } from './support/environment';
 import { confirmationTo } from './support/mail';
 
@@ -112,7 +112,7 @@ test('after the trial the workspace is read-only, the data downloads after an em
   // A guest finds the booking page closed (English, 390 px).
   const guest = await visitor(browser, 'en-GB', { width: 390, height: 844 });
   await guest.goto(`/book/${org.public_slug}`);
-  await guest.getByRole('button', { name: 'English' }).click();
+  await chooseLanguage(guest, 'English');
   await expect(guest.getByRole('heading', { name: 'Online booking is closed' })).toBeVisible();
   await shot(guest, '03-booking-closed.mobile.en');
 });

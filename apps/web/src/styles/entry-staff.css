@@ -9,9 +9,15 @@
 @import './reservations.css';
 @import './settings.css';
 @import './reports.css';
+@import './today.css';
+@import './guests.css';
+@import './messages.css';
 @import './attachments.css';
 @import './admin.css';
 @import './cms.css';
+/* FEAT-021: the widget editor's preview draws the real booking page. */
+@import './public.css';
 @import './theme-tokens.css';
 @import './staff-theme.css';
 @import './responsive.css';
+@import './phone.css';

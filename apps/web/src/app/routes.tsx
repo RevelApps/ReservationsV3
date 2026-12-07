@@ -1,3 +1,6 @@
+import { TodayPage } from '../features/today/TodayPage';
+import { GuestsPage } from '../features/guests/GuestsPage';
+import { MessagesPage } from '../features/messages/MessagesPage';
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AccountPage } from '../features/account/AccountPage';
 import { AdminLayout } from '../features/admin/AdminLayout';
@@ -21,7 +24,7 @@ import { PinSwitchPage } from '../features/auth/PinSwitchPage';
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { SignInPage } from '../features/auth/SignInPage';
 import { LocationSelectPage } from '../features/locations/LocationSelectPage';
-import { ReservationsPage } from '../features/reservations/ReservationsPage';
+import { BookingsRoute } from '../features/reservations/BookingsRoute';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { AreaPlaceholder, NotFoundPage } from '../features/system/NotFoundPage';
 import { WaitlistPage } from '../features/waitlist/WaitlistPage';
@@ -64,12 +67,17 @@ export const routes: RouteObject[] = [
         ),
         children: [
           { index: true, element: <Navigate to="reservations" replace /> },
-          { path: 'reservations', element: <ReservationsPage /> },
+          { path: 'today', element: <TodayPage /> },
+          { path: 'guests', element: <GuestsPage /> },
+          { path: 'messages', element: <MessagesPage /> },
+          { path: 'reservations', element: <BookingsRoute /> },
           { path: 'assign', element: <AssignPage /> },
           { path: 'floor', element: <FloorPage /> },
           { path: 'waitlist', element: <WaitlistPage /> },
           // Block B21a: reports (register DR-88); the server decides who may read them.
           { path: 'reports', element: <ReportsPage /> },
+          // FEAT-016: Reports → Log, the activity log (audit.activity_read).
+          { path: 'reports/log', element: <ReportsPage tab="log" /> },
           { path: 'settings', element: <SettingsPage /> },
           { path: 'settings/:section', element: <SettingsPage /> },
           { path: 'account', element: <AccountPage /> },

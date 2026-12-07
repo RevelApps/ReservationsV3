@@ -10,6 +10,7 @@ import {
   K1,
   operationalDay,
   reservation,
+  ZONE_SERRE,
   ZONE_KAMER,
 } from '../../test/reservation-fixtures';
 
@@ -68,7 +69,8 @@ describe('the day and the service (acceptances 4 and 6)', () => {
       '00:30+1',
     ]);
     expect(within(lines[1]!).getByText('Verjaardag')).toBeInTheDocument();
-    expect(screen.getByText(/3 reserveringen · 6 gasten/)).toBeInTheDocument();
+    // FEAT-014 item 1: the counters left the toolbar.
+    expect(screen.queryByText(/3 reserveringen · 6 gasten/)).toBeNull();
     expect(screen.getByRole('button', { name: '2 zonder tafel' })).toBeInTheDocument();
   });
 
@@ -364,44 +366,48 @@ describe('status actions in the editor', () => {
     await screen.findByText('Aanvraag bevestigd.');
   });
 
-  it('the history tab lists what happened, who did it and which fields changed (AUDIT-003)', async () => {
+  it('the history tab lists what happened with old → new values and who did it, by name (FEAT-016 item 9)', async () => {
     const r = reservation(1);
-    setup({
+    const api = setup({
       rows: [r],
+      permissions: [...ALL_PERMISSIONS, 'audit.activity_read'],
       handlers: {
-        [`GET /orgs/${ORG}/audit`]: () =>
+        [`GET /orgs/${ORG}/locations/${LOC_A}/activity`]: () =>
           ok({
             items: [
               {
                 id: '0192f0a0-0000-7000-8000-000000000a01',
                 occurredAt: '2026-09-21T10:00:00.000Z',
                 action: 'reservation.update',
-                actorType: 'staff',
-                actorId: '0192f0a0-0000-7000-8000-0000000000d1',
-                locationId: LOC_A,
-                entityType: 'reservation',
-                entityId: r.id,
-                before: { partySize: 2 },
-                after: { partySize: 4, hasNote: true },
-                reason: null,
-                correlationId: null,
-                actorScope: 'location',
+                kinds: ['time', 'other'],
+                actor: {
+                  type: 'staff',
+                  id: '0192f0a0-0000-7000-8000-0000000000d1',
+                  name: 'Mila Manager',
+                  via: null,
+                  viaHq: false,
+                },
+                reservation: null,
+                changes: [
+                  { field: 'partySize', from: 2, to: 4 },
+                  { field: 'note', from: null, to: null },
+                ],
               },
               {
                 id: '0192f0a0-0000-7000-8000-000000000a02',
                 occurredAt: '2026-09-21T09:00:00.000Z',
                 action: 'reservation.create',
-                actorType: 'staff',
-                actorId: '0192f0a0-0000-7000-8000-0000000000d2',
-                locationId: LOC_A,
-                entityType: 'reservation',
-                entityId: r.id,
-                before: null,
-                after: { partySize: 2 },
-                reason: null,
-                correlationId: null,
+                kinds: ['new'],
                 // Block B22c (register DR-75 b): made by HQ.
-                actorScope: 'organisation',
+                actor: {
+                  type: 'staff',
+                  id: '0192f0a0-0000-7000-8000-0000000000d2',
+                  name: 'Marco de Vries',
+                  via: null,
+                  viaHq: true,
+                },
+                reservation: null,
+                changes: [{ field: 'source', from: null, to: 'phone' }],
               },
             ],
             nextCursor: null,
@@ -410,9 +416,15 @@ describe('status actions in the editor', () => {
     });
     renderApp(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('tab', { name: 'Historie' }));
-    expect(await screen.findByText('Gewijzigd')).toBeInTheDocument();
-    expect(screen.getByText('personen, notitie · jij')).toBeInTheDocument();
-    expect(screen.getByText('een medewerker · via het hoofdkantoor')).toBeInTheDocument();
+    expect(await screen.findByText('Groepsgrootte gewijzigd')).toBeInTheDocument();
+    expect(screen.getByText('personen 2 → 4 · notitie gewijzigd · jij')).toBeInTheDocument();
+    expect(screen.getByText('via Telefoon · Marco de Vries · via het hoofdkantoor')).toBeInTheDocument();
+    const call = vi
+      .mocked(fetch)
+      .mock.calls.map(([input]) => String(input))
+      .find((url) => url.includes('/activity'))!;
+    expect(new URL(call, 'http://localhost').searchParams.get('reservation')).toBe(r.id);
+    expect(api.count(`GET /orgs/${ORG}/audit`)).toBe(0);
   });
 });
 
@@ -508,6 +520,8 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     position,
     usage: 1,
     version: 1,
+    translations: {},
+    availability: { zoneIds: [], days: [] },
   });
   const types = [
     type(LUNCH, 'Lunch', '#A8761F'),
@@ -528,7 +542,10 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     withTypes();
     renderApp(page());
     const table = await screen.findByRole('table', { name: 'Reserveringen' });
-    const bar = await screen.findByRole('group', { name: 'Reserveringen per type' });
+    // FEAT-014 item 2: the counts per type are in the Filters menu, no longer a row above the list.
+    expect(screen.queryByRole('group', { name: 'Reserveringen per type' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const bar = screen.getByRole('group', { name: 'Filters' });
     // Cancelled bookings are not counted, as in the period report; a switched-off type without bookings is hidden.
     expect(within(bar).getByRole('button', { name: /Lunch 2/ })).toBeVisible();
     expect(within(bar).getByRole('button', { name: /Borrel 1/ })).toBeVisible();
@@ -544,7 +561,7 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('19:00');
     fireEvent.click(within(bar).getByRole('button', { name: /Geen type 1/ }));
     await waitFor(() => expect(within(table).getAllByRole('row')[1]).toHaveTextContent('19:30'));
-    fireEvent.click(within(bar).getByRole('button', { name: 'Alle types' }));
+    fireEvent.click(within(bar).getByRole('button', { name: /Geen type 1/ }));
     await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(6));
   });
 
@@ -552,7 +569,8 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     setup({ rows: [reservation(1)] });
     renderApp(page(`&r=${reservation(1).id}`));
     await screen.findByRole('table', { name: 'Reserveringen' });
-    expect(screen.queryByRole('group', { name: 'Reserveringen per type' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(within(screen.getByRole('group', { name: 'Filters' })).queryByText('Type')).toBeNull();
     expect(await screen.findByText(/Nog geen reserveringstypes/)).toBeVisible();
   });
 
@@ -574,6 +592,48 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
       version: 1,
       patch: { reservationTypeId: BORREL },
     });
+  });
+
+  it('FEAT-020: a type is not offered on a day it leaves out; a refused rule is named and can be overridden', async () => {
+    const BRUNCH = '0192f0a0-0000-7000-8000-00000000c004';
+    const SERRE = '0192f0a0-0000-7000-8000-00000000c005';
+    const limited = [
+      ...types,
+      {
+        ...type(BRUNCH, 'Brunch', '#5B7290', true, 3),
+        availability: { zoneIds: [], days: [6, 7].map((weekday) => ({ weekday, from: null, until: null })) },
+      },
+      { ...type(SERRE, 'Serre-diner', '#3E8E5A', true, 4), availability: { zoneIds: [ZONE_SERRE], days: [] } },
+    ];
+    const target = rows[3]!;
+    let call = 0;
+    const api = setup({
+      rows,
+      handlers: {
+        [`GET ${BASE}/reservation-types`]: () => ok({ items: limited }),
+        [`PATCH ${BASE}/reservations/${target.id}`]: () => {
+          call += 1;
+          return call === 1
+            ? error(422, 'VALIDATION_FAILED', [{ field: 'zoneId', code: 'type-zone' }])
+            : result({ ...target, reservationTypeId: SERRE, version: 2 });
+        },
+      },
+    });
+    renderApp(page(`&r=${target.id}`));
+    const group = await screen.findByRole('group', { name: 'Type' });
+    // DATE is a Tuesday: the weekend brunch is not offered (AC-1).
+    expect(within(group).queryByRole('button', { name: /Brunch/ })).toBeNull();
+    fireEvent.click(within(group).getByRole('button', { name: /Serre-diner/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
+    expect(await screen.findByText('Dit reserveringstype is in deze zone niet te reserveren.')).toBeVisible();
+    expect(screen.getByText('Serre-diner is te reserveren: in Serre.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Reden om toch te boeken'), { target: { value: 'Gast wil binnen zitten' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Toch boeken' }));
+    await screen.findByText('Wijzigingen opgeslagen.');
+    const sent = api.calls.filter((c) => c.key.startsWith('PATCH')).at(-1)!.body as {
+      patch: { override?: { codes: string[] } };
+    };
+    expect(sent.patch.override?.codes).toEqual(['type-zone']);
   });
 
   it('a reservation keeps a switched-off type, marked as off', async () => {

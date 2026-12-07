@@ -3,6 +3,7 @@ import {
   type TrialNotice,
   type TrialStateName,
   TRIAL_ENDING_NOTICE_DAYS,
+  pickLocale,
 } from '@guestit/contracts';
 import { currentCorrelationId, type Logger } from '@guestit/observability/node';
 import { sql, type Transaction } from 'kysely';
@@ -299,7 +300,7 @@ async function advance(
           user_id: admin.id,
           organisation_id: organisationId,
           template: EMAIL_OF[step.notice],
-          locale: admin.locale === 'en' ? 'en' : 'nl',
+          locale: pickLocale([admin.locale]) ?? 'nl',
           created_at: now,
           correlation_id: currentCorrelationId() ?? null,
         })

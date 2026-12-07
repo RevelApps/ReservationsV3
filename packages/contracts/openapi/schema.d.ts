@@ -483,6 +483,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The staff of a location and head office (read only), each with role, role defaults, overrides and the effective permissions; the roles and permissions the caller may give (user.manage; FEAT-015). */
+        get: operations["listStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a staff member’s permission overrides (user.manage, step-up; FEAT-015). An empty list is “back to the default of the role”; a value equal to the role is no override. Never overridable: location.read, the owner’s and Guestit permissions, and change or cancel for Floor Staff (DR-133). One audit entry auth.permission_changed per changed permission; takes effect on the person’s next request. */
+        put: operations["setStaffPermissions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a staff member’s role at the location (user.manage, step-up; FEAT-015). The overrides stay; those equal to the new role are marked redundant, and Floor Staff lose a granted change or cancel. Audited as auth.role_changed. */
+        put: operations["setStaffRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/invitations/accept": {
         parameters: {
             query?: never;
@@ -509,6 +560,40 @@ export interface paths {
         };
         /** Search the audit log (permission audit.read), newest first. Organisation-wide audit.read sees every event; audit.read at some locations sees only the events of those locations. The window defaults to the last 30 days and spans at most 366 days. */
         get: operations["searchAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The activity log (audit.activity_read; FEAT-016): every change to a reservation at the location, newest first, with who did it, the reservation and the old → new values, names resolved when read. Filters: local dates from–to, kind, actor (a user id, guest or system), text q (guest, table, staff member), one reservation. format=csv downloads every filtered row (headers in the staff language, formula-safe). There is no route that changes or deletes an entry. */
+        get: operations["listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/activity/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The staff members who changed a reservation at the location between the local dates from and to (FEAT-016). */
+        get: operations["listActivityPeople"];
         put?: never;
         post?: never;
         delete?: never;
@@ -904,6 +989,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/zones/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put every live zone of the location in a new order (settings.modify); every screen follows it. */
+        put: operations["reorderZones"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What removing the zone would touch (settings.modify): its tables, combinations and upcoming reservations, whether it is the last zone, and the undo period. */
+        get: operations["getZoneRemovalImpact"];
+        put?: never;
+        /** Remove a zone (settings.modify; version required), in one transaction: the zone, its tables and combinations are archived; every upcoming reservation in it moves to the best table elsewhere, or keeps its time and party size in "To assign" without a table. Nothing is cancelled. Undo within the period. */
+        post: operations["removeZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/zone-removals/{removalId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo a zone removal within its period (settings.modify): the zone, tables and combinations come back; each reservation returns to its own table when that is still free and it was not changed since. */
+        post: operations["undoZoneRemoval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/zones/{zoneId}/overbooking": {
         parameters: {
             query?: never;
@@ -1258,6 +1395,57 @@ export interface paths {
         put?: never;
         /** The guest cancels free of charge up to and including exactly cancelHours before arrival; later the answer is 409 CANCEL_WINDOW_CLOSED and the guest contacts the restaurant. Cancelling twice is one cancellation. */
         post: operations["cancelManagedReservation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/{token}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** INDICATIVE online times of one date for the guest’s change, with the reservation’s own type (as the booking page). The guest’s own table still counts as taken here; the change itself does not count it. */
+        get: operations["getManagedAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/{token}/availability/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** INDICATIVE online day status of every date of a month for the guest’s change. */
+        get: operations["getManagedAvailabilityMonth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/manage/{token}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The guest moves their confirmed booking to another date, time or party size, checked like a new online booking (booking window, online party limit, capacity; the server chooses the table). Allowed while a free cancellation is; the guest gets the change e-mail. */
+        post: operations["changeManagedReservation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2238,6 +2426,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Today screen (reservation.read; FEAT-014 item 4, FEAT-017; DR-144, DR-154): live reservations, guests, planned occupancy and no-shows of one business date (default: the location’s today), the same figures of the same weekday a week earlier (null without reservations), seats, and guests at the table per half hour. */
+        get: operations["getToday"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/day-strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The phone Bookings day strip (reservation.read; FEAT-017 item 3): fourteen business dates from `from` (default: the location’s today), each with live reservations and guests, and closed when no service is open. */
+        get: operations["getDayStrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reports/summary": {
         parameters: {
             query?: never;
@@ -2298,6 +2520,263 @@ export interface paths {
         };
         /** Advisory predictions for one business date (prediction.read; PRED-001..004, DR-21, DR-89): expected stay, no-show and cancellation probability per live reservation, and expected guests per 30-minute slot. Historical baselines of the location; without history the configured duration. Never changes a booking. */
         get: operations["getPredictions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The guest conversations of the location, newest first, with unread counts (guest.read). */
+        get: operations["listConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/messages/{guestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One conversation with a guest, oldest first, and whether a reply can go out now (guest.read). */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/messages/{guestId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marks the guest’s messages read (guest.read); audited guest.messages_read. */
+        post: operations["markConversationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/messages/{guestId}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A reply over the channel the guest used, sent by the one notification sender, queued in this transaction (guest.modify); audited guest.message_sent without the text. */
+        post: operations["replyToGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The widget design: the draft, what guests see now, and whether they differ (settings.modify). */
+        get: operations["getWidgetDesign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves the draft; guests see nothing of it until Publish (settings.modify); audited widget.draft_saved. */
+        put: operations["saveWidgetDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Makes the draft what guests see (settings.modify); audited widget.published with before and after. */
+        post: operations["publishWidgetDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts the published design back into the draft (settings.modify); audited widget.restored. */
+        post: operations["restoreWidgetDesign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/email-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FEAT-022: the confirmation e-mail of the saved draft in one language, made by the real renderer with sample booking details; images through the staff content route (clean ones only). Nothing is sent. */
+        get: operations["previewWidgetEmail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-design/email-preview/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FEAT-022: the same e-mail as an HTML page for the editor’s preview frame: CSP sandbox (no script), only inline styles and images, framed by this origin only; no-store. */
+        get: operations["previewWidgetEmailPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The widget images of the location with their scan status, newest first (settings.modify). */
+        get: operations["listWidgetAssets"];
+        put?: never;
+        /** Upload a widget image (settings.modify; FEAT-021 AC-4): the raw bytes of a JPEG, PNG or WebP of at most 10 MB, detected by content, metadata removed, quarantined until the malware scan. The same bytes again answer 200 with `duplicate`. Audited widget.image_uploaded. */
+        post: operations["uploadWidgetAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-assets/{assetId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A clean widget image for the editor’s preview, also before it is published (settings.modify); private, no-store, nosniff, sandboxed. */
+        get: operations["getWidgetAssetContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/widget-embed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The hosts that may embed the booking widget, and the slug for the embed code (settings.modify). */
+        get: operations["getWidgetEmbed"];
+        /** Replaces the allowed-domain list (settings.modify; DR-146): at most 20 host names such as restaurant.nl or *.restaurant.nl. Applies at once (not part of the draft). Audited widget.embed_domains_changed. */
+        put: operations["saveWidgetEmbed"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/book/{slug}/images/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A widget image for guests (DR-146): only a clean image that the location’s published design uses; anything else is 404. Cacheable, nosniff, sandboxed. No session. */
+        get: operations["getPublicWidgetImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/frame-policy/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** For the web server of /embed/<slug> (DR-158): 204 with X-Frame-Ancestors — the location’s allowed hosts, or 'none' (also for an unknown slug). No session. */
+        get: operations["getPublicFramePolicy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3090,6 +3569,8 @@ export interface components {
             };
             phone: string | null;
             email: string | null;
+            /** @enum {string} */
+            defaultLanguage: "nl" | "en" | "de" | "fr";
             vatNumber: string | null;
             cocNumber: string | null;
             externallyOwned: boolean;
@@ -3118,6 +3599,8 @@ export interface components {
                 };
                 phone: string | null;
                 email: string | null;
+                /** @enum {string} */
+                defaultLanguage: "nl" | "en" | "de" | "fr";
                 vatNumber: string | null;
                 cocNumber: string | null;
                 externallyOwned: boolean;
@@ -3142,6 +3625,8 @@ export interface components {
             };
             phone?: string | null;
             email?: string | null;
+            /** @enum {string} */
+            defaultLanguage?: "nl" | "en" | "de" | "fr";
         };
         UpdateLocationRequest: {
             name: string;
@@ -3156,6 +3641,8 @@ export interface components {
             };
             phone?: string | null;
             email?: string | null;
+            /** @enum {string} */
+            defaultLanguage?: "nl" | "en" | "de" | "fr";
             version: number;
         };
         EmailCodeRequest: {
@@ -3198,7 +3685,7 @@ export interface components {
         };
         SetLocaleRequest: {
             /** @enum {string} */
-            locale: "nl" | "en";
+            locale: "nl" | "en" | "de" | "fr";
         };
         SetPinRequest: {
             pin: string;
@@ -3277,7 +3764,7 @@ export interface components {
                 email: string;
                 name: string;
                 /** @enum {string} */
-                locale: "nl" | "en";
+                locale: "nl" | "en" | "de" | "fr";
             };
             session: {
                 /** Format: uuid */
@@ -3304,7 +3791,7 @@ export interface components {
                     key: string;
                     name: string;
                 };
-                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary")[];
+                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
             }[];
             trials?: {
                 /** Format: uuid */
@@ -3325,7 +3812,7 @@ export interface components {
             /** Format: uuid */
             locationId?: string;
             /** @enum {string} */
-            locale?: "nl" | "en";
+            locale?: "nl" | "en" | "de" | "fr";
         };
         Membership: {
             /** Format: uuid */
@@ -3360,7 +3847,81 @@ export interface components {
                 key: string;
                 name: string;
             };
-            permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary")[];
+            permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+        };
+        StaffList: {
+            items: {
+                /** Format: uuid */
+                membershipId: string;
+                /** Format: uuid */
+                userId: string;
+                name: string;
+                email: string;
+                /** @enum {string} */
+                status: "invited" | "active";
+                /** @enum {string} */
+                scope: "location" | "organisation";
+                role: {
+                    key: string;
+                    name: string;
+                };
+                roleDefaults: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+                overrides: {
+                    /** @enum {string} */
+                    permission: "reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read";
+                    granted: boolean;
+                    redundant: boolean;
+                }[];
+                different: number;
+                editable: boolean;
+                version: number;
+            }[];
+            roles: {
+                key: string;
+                name: string;
+                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+            }[];
+            grantable: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+        };
+        StaffMember: {
+            /** Format: uuid */
+            membershipId: string;
+            /** Format: uuid */
+            userId: string;
+            name: string;
+            email: string;
+            /** @enum {string} */
+            status: "invited" | "active";
+            /** @enum {string} */
+            scope: "location" | "organisation";
+            role: {
+                key: string;
+                name: string;
+            };
+            roleDefaults: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+            permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+            overrides: {
+                /** @enum {string} */
+                permission: "reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read";
+                granted: boolean;
+                redundant: boolean;
+            }[];
+            different: number;
+            editable: boolean;
+            version: number;
+        };
+        StaffPermissionsRequest: {
+            version: number;
+            overrides: {
+                /** @enum {string} */
+                permission: "reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read";
+                granted: boolean;
+            }[];
+        };
+        StaffRoleRequest: {
+            version: number;
+            roleKey: string;
         };
         AuditEvent: {
             /** Format: uuid */
@@ -3409,6 +3970,47 @@ export interface components {
             }[];
             nextCursor: string | null;
         };
+        ActivityPage: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                occurredAt: string;
+                action: string;
+                kinds: ("new" | "table" | "time" | "status" | "other")[];
+                actor: {
+                    /** @enum {string} */
+                    type: "staff" | "guest" | "system" | "import";
+                    id: string | null;
+                    name: string | null;
+                    via: ("website" | "google" | "email") | null;
+                    viaHq: boolean;
+                };
+                reservation: {
+                    /** Format: uuid */
+                    id: string;
+                    guestName: string | null;
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    partySize: number;
+                    table: string | null;
+                } | null;
+                changes: {
+                    field: string;
+                    from: string | number | boolean | string[] | null;
+                    to: string | number | boolean | string[] | null;
+                }[];
+            }[];
+            nextCursor: string | null;
+        };
+        ActivityPeople: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            }[];
+        };
         Guest: {
             /** Format: uuid */
             id: string;
@@ -3420,7 +4022,7 @@ export interface components {
             tags: string[];
             /** Format: uuid */
             organisationId: string;
-            language: ("nl" | "en") | null;
+            language: ("nl" | "en" | "de" | "fr") | null;
             notes: string | null;
             invoiceDetails: {
                 name: string | null;
@@ -3473,7 +4075,7 @@ export interface components {
             name: string;
             email?: string | null;
             phone?: string | null;
-            language?: ("nl" | "en") | null;
+            language?: ("nl" | "en" | "de" | "fr") | null;
             tags?: string[];
             notes?: string | null;
             blocked?: boolean;
@@ -3482,7 +4084,7 @@ export interface components {
             name: string;
             email?: string | null;
             phone?: string | null;
-            language?: ("nl" | "en") | null;
+            language?: ("nl" | "en" | "de" | "fr") | null;
             tags?: string[];
             notes?: string | null;
             blocked?: boolean;
@@ -3516,7 +4118,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3568,7 +4170,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3615,7 +4217,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3666,7 +4268,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -3713,7 +4315,7 @@ export interface components {
                 tags: string[];
                 /** Format: uuid */
                 organisationId: string;
-                language: ("nl" | "en") | null;
+                language: ("nl" | "en" | "de" | "fr") | null;
                 notes: string | null;
                 invoiceDetails: {
                     name: string | null;
@@ -4293,6 +4895,37 @@ export interface components {
             overbookPct: number;
             version: number;
         };
+        ReorderZonesRequest: {
+            ids: string[];
+        };
+        ZoneRemovalImpact: {
+            /** Format: uuid */
+            zoneId: string;
+            tables: number;
+            combinations: number;
+            reservations: number;
+            lastZone: boolean;
+            undoMinutes: number;
+        };
+        RemoveZoneRequest: {
+            version: number;
+        };
+        ZoneRemovalResult: {
+            /** Format: uuid */
+            removalId: string;
+            /** Format: uuid */
+            zoneId: string;
+            moved: number;
+            toAssign: number;
+            /** Format: date-time */
+            undoUntil: string;
+        };
+        ZoneRemovalUndoResult: {
+            /** Format: uuid */
+            zoneId: string;
+            restored: number;
+            notRestored: number;
+        };
         Table: {
             /** Format: uuid */
             id: string;
@@ -4813,7 +5446,7 @@ export interface components {
                 phone: string | null;
             } | null;
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             occasion: string | null;
             note: string | null;
             tags: string[];
@@ -4941,7 +5574,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -5070,7 +5703,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -5149,7 +5782,7 @@ export interface components {
                 updatedAt: string;
                 cancelledAt: string | null;
             };
-            overridden: ("outside-service" | "arrival-cap" | "service-cap")[];
+            overridden: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
             /** @enum {string} */
             guestLink?: "given" | "matched" | "created" | "unlinked" | "none";
         };
@@ -5197,7 +5830,7 @@ export interface components {
                 marketingConsent?: boolean;
             };
             /** @enum {string} */
-            language?: "nl" | "en";
+            language?: "nl" | "en" | "de" | "fr";
             occasion?: string | null;
             note?: string | null;
             tags?: string[];
@@ -5213,7 +5846,7 @@ export interface components {
                 currency: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
             invoiceDetails?: {
@@ -5263,7 +5896,7 @@ export interface components {
                     phone?: string;
                 } | null;
                 /** @enum {string} */
-                language?: "nl" | "en";
+                language?: "nl" | "en" | "de" | "fr";
                 occasion?: string | null;
                 note?: string | null;
                 tags?: string[];
@@ -5280,7 +5913,7 @@ export interface components {
                     currency: string;
                 };
                 override?: {
-                    codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                    codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                     reason: string;
                 };
                 invoiceDetails?: {
@@ -5324,7 +5957,7 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -5346,7 +5979,9 @@ export interface components {
             leadMinutes: number;
             horizonDays: number;
             cancelHours: number;
-            languages: ("nl" | "en")[];
+            languages: ("nl" | "en" | "de" | "fr")[];
+            /** @enum {string} */
+            defaultLanguage: "nl" | "en" | "de" | "fr";
             widget: {
                 /** @enum {string} */
                 style: "classic" | "warm" | "modern" | "fresh";
@@ -5361,6 +5996,122 @@ export interface components {
                 fullerTimesHint: boolean;
                 showOffers: boolean;
             };
+            design: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
+            };
             deposit: {
                 fromParty: number;
                 perGuest: string;
@@ -5371,6 +6122,12 @@ export interface components {
                 id: string;
                 name: string;
                 description: string;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                        description?: string;
+                    };
+                };
                 weekdays: number[];
                 fromTime: string | null;
                 toTime: string | null;
@@ -5388,6 +6145,12 @@ export interface components {
                 /** Format: uuid */
                 id: string;
                 name: string;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                    };
+                };
+                weekdays: number[];
             }[];
             bookingExperiences: boolean;
             /** @enum {string} */
@@ -5407,6 +6170,8 @@ export interface components {
             partySize: number;
             /** Format: uuid */
             experienceId?: string;
+            /** Format: uuid */
+            reservationTypeId?: string;
         };
         PublicHold: {
             /** Format: uuid */
@@ -5429,7 +6194,7 @@ export interface components {
             occurrence?: ("first" | "second") | null;
             partySize: number;
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             guest: {
                 name: string;
                 /** Format: email */
@@ -5463,7 +6228,7 @@ export interface components {
                 /** @enum {string} */
                 bookingStatus: "confirmed" | "request" | "cancelled" | "no_show";
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 manageUrl: string;
                 experience: {
                     title: string;
@@ -5492,7 +6257,7 @@ export interface components {
                 /** @enum {string} */
                 visitStatus: "expected" | "arrived" | "seated" | "done";
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 guestName: string | null;
                 reservationType: string | null;
                 experience: {
@@ -5516,8 +6281,17 @@ export interface components {
             /** Format: date-time */
             cancelUntil: string;
             canCancel: boolean;
+            canChange: boolean;
+            maxPartySize: number;
         };
         ManageCancelRequest: Record<string, never>;
+        ManageChangeRequest: {
+            /** Format: date */
+            date: string;
+            time: string;
+            occurrence?: ("first" | "second") | null;
+            partySize: number;
+        };
         WaitlistEntry: {
             /** Format: uuid */
             id: string;
@@ -5529,7 +6303,7 @@ export interface components {
             phone: string | null;
             email: string | null;
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             partySize: number;
             wantedTime: string | null;
             quotedMinutes: number | null;
@@ -5565,7 +6339,7 @@ export interface components {
                 phone: string | null;
                 email: string | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 partySize: number;
                 wantedTime: string | null;
                 quotedMinutes: number | null;
@@ -5602,7 +6376,7 @@ export interface components {
                 phone: string | null;
                 email: string | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 partySize: number;
                 wantedTime: string | null;
                 quotedMinutes: number | null;
@@ -5676,7 +6450,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -5764,7 +6538,7 @@ export interface components {
             /** Format: email */
             email?: string;
             /** @enum {string} */
-            language?: "nl" | "en";
+            language?: "nl" | "en" | "de" | "fr";
             partySize: number;
             wantedTime?: string;
             /** @enum {string} */
@@ -5778,7 +6552,7 @@ export interface components {
                 phone?: string | null;
                 email?: string | null;
                 /** @enum {string} */
-                language?: "nl" | "en";
+                language?: "nl" | "en" | "de" | "fr";
                 partySize?: number;
                 wantedTime?: string | null;
                 /** @enum {string} */
@@ -5810,7 +6584,7 @@ export interface components {
             answer: "accepted" | "declined" | "expired";
             version?: number;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -5836,7 +6610,7 @@ export interface components {
                 id: string;
             };
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -5922,10 +6696,10 @@ export interface components {
                 phone?: string;
             };
             /** @enum {string} */
-            language?: "nl" | "en";
+            language?: "nl" | "en" | "de" | "fr";
             note?: string;
             override?: {
-                codes: ("outside-service" | "arrival-cap" | "service-cap")[];
+                codes: ("outside-service" | "arrival-cap" | "service-cap" | "type-day" | "type-time" | "type-zone")[];
                 reason: string;
             };
         };
@@ -6218,7 +6992,7 @@ export interface components {
                     phone: string | null;
                 } | null;
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 occasion: string | null;
                 note: string | null;
                 tags: string[];
@@ -6790,6 +7564,9 @@ export interface components {
             reminderMinDays: 1 | 2 | 3 | 7;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
+            changeEmailEnabled: boolean;
+            reviewRequestEnabled: boolean;
+            reviewLink: string | null;
             version: number;
         };
         UpdateLocationSettingsRequest: {
@@ -6830,6 +7607,9 @@ export interface components {
             reminderMinDays: 1 | 2 | 3 | 7;
             cancellationEmailEnabled: boolean;
             waitlistOfferEmailEnabled: boolean;
+            changeEmailEnabled?: boolean;
+            reviewRequestEnabled?: boolean;
+            reviewLink?: string | null;
             version: number;
         };
         Offer: {
@@ -6849,6 +7629,12 @@ export interface components {
             validTo: string | null;
             active: boolean;
             online: boolean;
+            translations: {
+                [key: string]: {
+                    name?: string;
+                    description?: string;
+                };
+            };
             archived: boolean;
             enabledHere: boolean;
             usage: {
@@ -6875,6 +7661,12 @@ export interface components {
                 validTo: string | null;
                 active: boolean;
                 online: boolean;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                        description?: string;
+                    };
+                };
                 archived: boolean;
                 enabledHere: boolean;
                 usage: {
@@ -6896,6 +7688,12 @@ export interface components {
             validTo: string | null;
             active: boolean;
             online: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                    description?: string;
+                };
+            };
         };
         UpdateOfferRequest: {
             name: string;
@@ -6909,6 +7707,12 @@ export interface components {
             validTo: string | null;
             active: boolean;
             online: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                    description?: string;
+                };
+            };
             archived: boolean;
             version: number;
         };
@@ -7014,9 +7818,9 @@ export interface components {
         };
         NotificationTemplate: {
             /** @enum {string} */
-            key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+            key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
             /** @enum {string} */
-            locale: "nl" | "en";
+            locale: "nl" | "en" | "de" | "fr";
             subject: string;
             body: string;
             /** @enum {string} */
@@ -7025,15 +7829,15 @@ export interface components {
                 subject: string;
                 body: string;
             };
-            placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience")[];
+            placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience" | "review")[];
             version: number;
         };
         NotificationTemplateList: {
             items: {
                 /** @enum {string} */
-                key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+                key: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
                 /** @enum {string} */
-                locale: "nl" | "en";
+                locale: "nl" | "en" | "de" | "fr";
                 subject: string;
                 body: string;
                 /** @enum {string} */
@@ -7042,7 +7846,7 @@ export interface components {
                     subject: string;
                     body: string;
                 };
-                placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience")[];
+                placeholders: ("name" | "party" | "date" | "time" | "restaurant" | "link" | "minutes" | "type" | "experience" | "review")[];
                 version: number;
             }[];
         };
@@ -7061,9 +7865,9 @@ export interface components {
             /** @enum {string} */
             channel: "email" | "sms";
             /** @enum {string} */
-            template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+            template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "staff_reply";
             /** @enum {string} */
-            language: "nl" | "en";
+            language: "nl" | "en" | "de" | "fr";
             toMasked: string | null;
             /** @enum {string} */
             status: "queued" | "sent" | "delivered" | "undelivered" | "failed" | "skipped";
@@ -7087,9 +7891,9 @@ export interface components {
                 /** @enum {string} */
                 channel: "email" | "sms";
                 /** @enum {string} */
-                template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
+                template: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request" | "staff_reply";
                 /** @enum {string} */
-                language: "nl" | "en";
+                language: "nl" | "en" | "de" | "fr";
                 toMasked: string | null;
                 /** @enum {string} */
                 status: "queued" | "sent" | "delivered" | "undelivered" | "failed" | "skipped";
@@ -7181,6 +7985,19 @@ export interface components {
             name: string;
             colour: string;
             active: boolean;
+            translations: {
+                [key: string]: {
+                    name?: string;
+                };
+            };
+            availability: {
+                zoneIds: string[];
+                days: {
+                    weekday: number;
+                    from: string | null;
+                    until: string | null;
+                }[];
+            };
             position: number;
             usage: number;
             version: number;
@@ -7192,6 +8009,19 @@ export interface components {
                 name: string;
                 colour: string;
                 active: boolean;
+                translations: {
+                    [key: string]: {
+                        name?: string;
+                    };
+                };
+                availability: {
+                    zoneIds: string[];
+                    days: {
+                        weekday: number;
+                        from: string | null;
+                        until: string | null;
+                    }[];
+                };
                 position: number;
                 usage: number;
                 version: number;
@@ -7201,11 +8031,37 @@ export interface components {
             name: string;
             colour: string;
             active: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                };
+            };
+            availability?: {
+                zoneIds: string[];
+                days: {
+                    weekday: number;
+                    from: string | null;
+                    until: string | null;
+                }[];
+            };
         };
         UpdateReservationTypeRequest: {
             name: string;
             colour: string;
             active: boolean;
+            translations?: {
+                [key: string]: {
+                    name?: string;
+                };
+            };
+            availability?: {
+                zoneIds: string[];
+                days: {
+                    weekday: number;
+                    from: string | null;
+                    until: string | null;
+                }[];
+            };
             version: number;
         };
         ReorderReservationTypesRequest: {
@@ -7259,6 +8115,14 @@ export interface components {
             rewardQuantity: number;
             rewardUnitCost: string;
             guestConditions: string | null;
+            translations: {
+                [key: string]: {
+                    guestTitle?: string;
+                    guestText?: string;
+                    rewardLabel?: string;
+                    guestConditions?: string;
+                };
+            };
             /** @enum {string} */
             status: "active" | "paused";
             usage: {
@@ -7314,6 +8178,14 @@ export interface components {
                 rewardQuantity: number;
                 rewardUnitCost: string;
                 guestConditions: string | null;
+                translations: {
+                    [key: string]: {
+                        guestTitle?: string;
+                        guestText?: string;
+                        rewardLabel?: string;
+                        guestConditions?: string;
+                    };
+                };
                 /** @enum {string} */
                 status: "active" | "paused";
                 usage: {
@@ -7364,6 +8236,14 @@ export interface components {
             rewardQuantity: number;
             rewardUnitCost: string;
             guestConditions: string | null;
+            translations?: {
+                [key: string]: {
+                    guestTitle?: string;
+                    guestText?: string;
+                    rewardLabel?: string;
+                    guestConditions?: string;
+                };
+            };
         };
         UpdateBookingExperienceRequest: {
             name: string;
@@ -7397,6 +8277,14 @@ export interface components {
             rewardQuantity: number;
             rewardUnitCost: string;
             guestConditions: string | null;
+            translations?: {
+                [key: string]: {
+                    guestTitle?: string;
+                    guestText?: string;
+                    rewardLabel?: string;
+                    guestConditions?: string;
+                };
+            };
             version: number;
         };
         ExperienceStatusRequest: {
@@ -7419,6 +8307,14 @@ export interface components {
                     quantity: number;
                 };
                 conditions: string | null;
+                translations: {
+                    [key: string]: {
+                        guestTitle?: string;
+                        guestText?: string;
+                        rewardLabel?: string;
+                        guestConditions?: string;
+                    };
+                };
             }[];
         };
         ExperienceEventRequest: {
@@ -7822,6 +8718,627 @@ export interface components {
                     samples: number;
                 }[];
             };
+        };
+        TodayOverview: {
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            comparedWith: string;
+            figures: {
+                reservations: number;
+                guests: number;
+                occupancy: number | null;
+                noShows: number;
+            };
+            previous: {
+                reservations: number;
+                guests: number;
+                occupancy: number | null;
+                noShows: number;
+            } | null;
+            seats: number;
+            byTime: {
+                time: string;
+                guests: number;
+            }[];
+        };
+        DayStrip: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            today: string;
+            days: {
+                /** Format: date */
+                date: string;
+                reservations: number;
+                guests: number;
+                closed: boolean;
+            }[];
+        };
+        ConversationList: {
+            items: {
+                /** Format: uuid */
+                guestId: string;
+                name: string;
+                address: string;
+                /** @enum {string} */
+                channel: "sms" | "email";
+                last: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    direction: "in" | "out";
+                    /** @enum {string} */
+                    channel: "sms" | "email";
+                    body: string;
+                    /** Format: date-time */
+                    occurredAt: string;
+                    readAt: string | null;
+                    sentBy: string | null;
+                    /** @enum {string} */
+                    status: "received" | "queued" | "sent" | "delivered" | "failed" | "skipped";
+                };
+                unread: number;
+            }[];
+            unread: number;
+        };
+        ConversationThread: {
+            /** Format: uuid */
+            guestId: string;
+            name: string;
+            address: string;
+            /** @enum {string} */
+            channel: "sms" | "email";
+            canReply: boolean;
+            replyBlocked: ("sms_off" | "opted_out") | null;
+            messages: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                direction: "in" | "out";
+                /** @enum {string} */
+                channel: "sms" | "email";
+                body: string;
+                /** Format: date-time */
+                occurredAt: string;
+                readAt: string | null;
+                sentBy: string | null;
+                /** @enum {string} */
+                status: "received" | "queued" | "sent" | "delivered" | "failed" | "skipped";
+            }[];
+        };
+        ReplyRequest: {
+            body: string;
+        };
+        WidgetDesign: {
+            /** @enum {string} */
+            layout: "compact" | "cards" | "banner";
+            logo: {
+                height: number;
+                background: string | null;
+                bar: boolean;
+                centred: boolean;
+                /** @default null */
+                image: string | null;
+            };
+            /**
+             * @default {
+             *       "variant": "logo",
+             *       "photo": null,
+             *       "height": 160,
+             *       "zoom": 100,
+             *       "x": 50,
+             *       "y": 50
+             *     }
+             */
+            top: {
+                /** @enum {string} */
+                variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                photo: string | null;
+                height: number;
+                zoom: number;
+                x: number;
+                y: number;
+            };
+            packages: {
+                columns: 1 | 2;
+                /** @enum {string} */
+                photo: "left" | "top" | "none";
+                items: {
+                    [key: string]: {
+                        description: {
+                            [key: string]: string;
+                        };
+                        priceCents: number | null;
+                        /** @default null */
+                        photo: string | null;
+                    };
+                };
+            };
+            palette: {
+                button: string;
+                accent: string;
+                page: string | null;
+                card: string | null;
+                text: string | null;
+                heading: string | null;
+            };
+            /** @enum {string} */
+            buttonText: "white" | "black" | "auto";
+            corners: number;
+            /** @enum {string} */
+            font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+            texts: {
+                [key: string]: {
+                    title?: string;
+                    packageQuestion?: string;
+                    timesHeading?: string;
+                    button?: string;
+                    floatingButton?: string;
+                };
+            };
+            /** @enum {string} */
+            placement: "floating" | "own_button" | "embedded";
+            /**
+             * @default {
+             *       "logo": {
+             *         "height": 36,
+             *         "background": null,
+             *         "bar": false,
+             *         "centred": false,
+             *         "image": null
+             *       },
+             *       "heading": {},
+             *       "promotion": {
+             *         "enabled": false,
+             *         "photo": null,
+             *         "title": {},
+             *         "text": {},
+             *         "button": {},
+             *         "url": null
+             *       }
+             *     }
+             */
+            email: {
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                    image: string | null;
+                };
+                heading: {
+                    [key: string]: string;
+                };
+                promotion: {
+                    enabled: boolean;
+                    photo: string | null;
+                    title: {
+                        [key: string]: string;
+                    };
+                    text: {
+                        [key: string]: string;
+                    };
+                    button: {
+                        [key: string]: string;
+                    };
+                    url: string | null;
+                };
+            };
+        };
+        WidgetDesignState: {
+            draft: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
+            };
+            published: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
+            };
+            everPublished: boolean;
+            changed: boolean;
+            version: number;
+            draftSavedAt: string | null;
+            publishedAt: string | null;
+            publishedBy: string | null;
+        };
+        SaveWidgetDraftRequest: {
+            version: number;
+            design: {
+                /** @enum {string} */
+                layout: "compact" | "cards" | "banner";
+                logo: {
+                    height: number;
+                    background: string | null;
+                    bar: boolean;
+                    centred: boolean;
+                    /** @default null */
+                    image: string | null;
+                };
+                /**
+                 * @default {
+                 *       "variant": "logo",
+                 *       "photo": null,
+                 *       "height": 160,
+                 *       "zoom": 100,
+                 *       "x": 50,
+                 *       "y": 50
+                 *     }
+                 */
+                top: {
+                    /** @enum {string} */
+                    variant: "logo" | "logo_above_photo" | "photo" | "photo_above_logo" | "logo_on_edge";
+                    photo: string | null;
+                    height: number;
+                    zoom: number;
+                    x: number;
+                    y: number;
+                };
+                packages: {
+                    columns: 1 | 2;
+                    /** @enum {string} */
+                    photo: "left" | "top" | "none";
+                    items: {
+                        [key: string]: {
+                            description: {
+                                [key: string]: string;
+                            };
+                            priceCents: number | null;
+                            /** @default null */
+                            photo: string | null;
+                        };
+                    };
+                };
+                palette: {
+                    button: string;
+                    accent: string;
+                    page: string | null;
+                    card: string | null;
+                    text: string | null;
+                    heading: string | null;
+                };
+                /** @enum {string} */
+                buttonText: "white" | "black" | "auto";
+                corners: number;
+                /** @enum {string} */
+                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                texts: {
+                    [key: string]: {
+                        title?: string;
+                        packageQuestion?: string;
+                        timesHeading?: string;
+                        button?: string;
+                        floatingButton?: string;
+                    };
+                };
+                /** @enum {string} */
+                placement: "floating" | "own_button" | "embedded";
+                /**
+                 * @default {
+                 *       "logo": {
+                 *         "height": 36,
+                 *         "background": null,
+                 *         "bar": false,
+                 *         "centred": false,
+                 *         "image": null
+                 *       },
+                 *       "heading": {},
+                 *       "promotion": {
+                 *         "enabled": false,
+                 *         "photo": null,
+                 *         "title": {},
+                 *         "text": {},
+                 *         "button": {},
+                 *         "url": null
+                 *       }
+                 *     }
+                 */
+                email: {
+                    logo: {
+                        height: number;
+                        background: string | null;
+                        bar: boolean;
+                        centred: boolean;
+                        image: string | null;
+                    };
+                    heading: {
+                        [key: string]: string;
+                    };
+                    promotion: {
+                        enabled: boolean;
+                        photo: string | null;
+                        title: {
+                            [key: string]: string;
+                        };
+                        text: {
+                            [key: string]: string;
+                        };
+                        button: {
+                            [key: string]: string;
+                        };
+                        url: string | null;
+                    };
+                };
+            };
+        };
+        WidgetDesignActionRequest: {
+            version: number;
+        };
+        WidgetAsset: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            contentType: "image/jpeg" | "image/png" | "image/webp";
+            sizeBytes: number;
+            /** @enum {string} */
+            scanStatus: "quarantined" | "clean" | "infected" | "failed";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WidgetAssetList: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                contentType: "image/jpeg" | "image/png" | "image/webp";
+                sizeBytes: number;
+                /** @enum {string} */
+                scanStatus: "quarantined" | "clean" | "infected" | "failed";
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+        };
+        WidgetAssetUploadResult: {
+            asset: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                contentType: "image/jpeg" | "image/png" | "image/webp";
+                sizeBytes: number;
+                /** @enum {string} */
+                scanStatus: "quarantined" | "clean" | "infected" | "failed";
+                /** Format: date-time */
+                createdAt: string;
+            };
+            duplicate: boolean;
+        };
+        WidgetEmbed: {
+            domains: string[];
+            version: number;
+            slug: string;
+            baseUrl: string;
+        };
+        SaveWidgetEmbedRequest: {
+            version: number;
+            domains: string[];
+        };
+        WidgetEmailPreview: {
+            subject: string;
+            html: string;
         };
         Attachment: {
             /** Format: uuid */
@@ -8458,6 +9975,8 @@ export interface components {
                 };
                 phone?: string | null;
                 email?: string | null;
+                /** @enum {string} */
+                defaultLanguage?: "nl" | "en" | "de" | "fr";
             };
             /** Format: email */
             ownerEmail: string;
@@ -8914,7 +10433,7 @@ export interface components {
             eventId: string;
             /** @enum {string} */
             outcome: "applied" | "duplicate" | "ignored";
-            reason: ("unknown_message" | "not_newer" | "not_opt_out" | "no_guest" | "already_opted_out") | null;
+            reason: ("unknown_message" | "not_newer" | "not_opt_out" | "no_guest" | "already_opted_out" | "no_reservation") | null;
         };
         SmsUsageReport: {
             month: string;
@@ -8996,7 +10515,7 @@ export interface components {
             email: string;
             password?: string;
             /** @enum {string} */
-            locale: "nl" | "en";
+            locale: "nl" | "en" | "de" | "fr";
         };
         RegistrationAccepted: {
             /** @constant */
@@ -9099,6 +10618,7 @@ export interface components {
         TableId: string;
         CombinationId: string;
         BlockId: string;
+        RemovalId: string;
         HoldId: string;
         ReservationId: string;
         PublicSlug: string;
@@ -9111,11 +10631,13 @@ export interface components {
         OfferId: string;
         PhaseId: string;
         TagId: string;
-        TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer";
-        TemplateLocale: "nl" | "en";
+        TemplateKey: "confirmation" | "request_received" | "request_confirmed" | "reminder" | "cancellation" | "waitlist_offer" | "change" | "review_request";
+        TemplateLocale: "nl" | "en" | "de" | "fr";
         ReservationTypeId: string;
         ExperienceId: string;
         RedemptionId: string;
+        GuestIdPath: string;
+        WidgetAssetId: string;
         AttachmentId: string;
         ImportId: string;
         SupportAccessId: string;
@@ -10841,6 +12363,258 @@ export interface operations {
             };
         };
     };
+    listStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The staff */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffList"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without user.manage, or the role exceeds your own: ROLE_NOT_GRANTABLE), CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setStaffPermissions: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPermissionsRequest"];
+            };
+        };
+        responses: {
+            /** @description The staff member as now */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The staff member was changed meanwhile (STALE_VERSION) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED (not_overridable) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setStaffRole: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description The staff member as now */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The staff member was changed meanwhile (STALE_VERSION) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     acceptInvitation: {
         parameters: {
             query?: never;
@@ -10966,6 +12740,148 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED (also a window longer than 366 days, from after to, or a bad cursor) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listActivity: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                kind?: "new" | "table" | "time" | "status" | "other";
+                actor?: string | ("guest" | "system");
+                q?: string;
+                reservation?: string;
+                limit?: number;
+                cursor?: string;
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of entries, or the CSV */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                    "text/csv": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without audit.activity_read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: no period, from after to, more than 366 days, a bad cursor, or export_too_large */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listActivityPeople: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The people */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPeople"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without audit.activity_read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: no period, from after to, more than 366 days, a bad cursor, or export_too_large */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -13810,6 +15726,328 @@ export interface operations {
             };
         };
     };
+    reorderZones: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderZonesRequest"];
+            };
+        };
+        responses: {
+            /** @description The live zones in their new order */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneList"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getZoneRemovalImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                zoneId: components["parameters"]["ZoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The impact */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneRemovalImpact"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    removeZone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                zoneId: components["parameters"]["ZoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Removed; how many moved and how many wait in "To assign" */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneRemovalResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, LAST_ZONE (a location keeps one zone) or CAPACITY_CHANGED */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    undoZoneRemoval: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                removalId: components["parameters"]["RemovalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone; how many came back and how many stayed */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ZoneRemovalUndoResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description ALREADY_UNDONE or UNDO_EXPIRED */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED, with details */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     updateZoneOverbooking: {
         parameters: {
             query?: never;
@@ -14305,6 +16543,7 @@ export interface operations {
                 date: string;
                 pax: number;
                 channel: "online" | "counter";
+                type?: string;
             };
             header?: never;
             path: {
@@ -14373,6 +16612,7 @@ export interface operations {
                 month: string;
                 pax: number;
                 channel: "online" | "counter";
+                type?: string;
             };
             header?: never;
             path: {
@@ -15280,6 +17520,7 @@ export interface operations {
             query: {
                 date: string;
                 pax: number;
+                type?: string;
             };
             header?: never;
             path: {
@@ -15336,6 +17577,7 @@ export interface operations {
             query: {
                 month: string;
                 pax: number;
+                type?: string;
             };
             header?: never;
             path: {
@@ -15695,6 +17937,231 @@ export interface operations {
                 };
             };
             /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP or per location); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getManagedAvailability: {
+        parameters: {
+            query: {
+                date: string;
+                pax: number;
+            };
+            header?: never;
+            path: {
+                /** @description The 128-bit token of the guest’s manage link (base64url, 22 characters). */
+                token: components["parameters"]["ManageToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The availability */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayAvailability"];
+                };
+            };
+            /** @description Unknown token (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MANAGE_LINK_EXPIRED: the visit is over */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP or per location); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getManagedAvailabilityMonth: {
+        parameters: {
+            query: {
+                month: string;
+                pax: number;
+            };
+            header?: never;
+            path: {
+                /** @description The 128-bit token of the guest’s manage link (base64url, 22 characters). */
+                token: components["parameters"]["ManageToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day status of the month */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthAvailability"];
+                };
+            };
+            /** @description Unknown token (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MANAGE_LINK_EXPIRED: the visit is over */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP or per location); Retry-After says when to try again */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    changeManagedReservation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The 128-bit token of the guest’s manage link (base64url, 22 characters). */
+                token: components["parameters"]["ManageToken"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManageChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManageView"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unknown token (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description CHANGE_NOT_ALLOWED (not confirmed, a locked table or an agreed Booking Experience), CANCEL_WINDOW_CLOSED, CAPACITY_CHANGED / VALIDATION_FAILED details (no table, outside service), IDEMPOTENCY_MISMATCH */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description MANAGE_LINK_EXPIRED: the visit is over */
+            410: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED with details (lead, horizon, maxpax, outside-service); time errors */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -22001,6 +24468,138 @@ export interface operations {
             };
         };
     };
+    getToday: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayOverview"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without reservation.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: date */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getDayStrip: {
+        parameters: {
+            query?: {
+                from?: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fourteen days */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DayStrip"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without reservation.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     getLocationReport: {
         parameters: {
             query: {
@@ -22265,6 +24864,1196 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
+            };
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or conversation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                guestId: components["parameters"]["GuestIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationThread"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or conversation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    markConversationRead: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                guestId: components["parameters"]["GuestIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversation */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationThread"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or conversation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    replyToGuest: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                guestId: components["parameters"]["GuestIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description The conversation with the reply */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationThread"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or conversation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description SMS_OFF, GUEST_OPTED_OUT or NO_RESERVATION */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: body 1–1000 characters */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getWidgetDesign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveWidgetDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWidgetDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION: the draft was changed meanwhile */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    publishWidgetDesign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetDesignActionRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION: the draft was changed meanwhile */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    restoreWidgetDesign: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetDesignActionRequest"];
+            };
+        };
+        responses: {
+            /** @description The draft and the published design */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetDesignState"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION: the draft was changed meanwhile */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    previewWidgetEmail: {
+        parameters: {
+            query: {
+                language: "nl" | "en" | "de" | "fr";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The e-mail */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetEmailPreview"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    previewWidgetEmailPage: {
+        parameters: {
+            query: {
+                language: "nl" | "en" | "de" | "fr";
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The e-mail as a page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listWidgetAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The images */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetList"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    uploadWidgetAsset: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description The location already has this image (duplicate) */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetUploadResult"];
+                };
+            };
+            /** @description Uploaded; quarantined until the scan */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetAssetUploadResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Over 10 MB (ATTACHMENT_TOO_LARGE) */
+            413: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not a JPEG, PNG or WebP (WIDGET_IMAGE_TYPE) */
+            415: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED, WIDGET_IMAGE_LIMIT (200 images) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Storage is not configured (ATTACHMENTS_UNAVAILABLE) */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getWidgetAssetContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                assetId: components["parameters"]["WidgetAssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getWidgetEmbed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allowed hosts */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetEmbed"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without settings.modify (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    saveWidgetEmbed: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWidgetEmbedRequest"];
+            };
+        };
+        responses: {
+            /** @description The allowed hosts */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetEmbed"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without settings.modify) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Location or image outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: not a host name, a host twice, or more than 20 */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicWidgetImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+                assetId: components["parameters"]["WidgetAssetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Unknown slug or image, or not used by the published design (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicFramePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["PublicSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy, in the X-Frame-Ancestors header */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "X-Frame-Ancestors"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

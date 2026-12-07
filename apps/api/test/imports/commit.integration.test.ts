@@ -488,7 +488,8 @@ describe('the report (block B25; IMPORT-PIPELINE § Import report)', () => {
     expect(csv.headers['content-disposition']).toBe(`attachment; filename="import-report-${job.id}.csv"`);
     const text = csv.text.replace(/^\uFEFF/, '');
     const lines = text.trim().split('\r\n');
-    expect(lines[0]).toBe('row,guest_action,reservation_action,result,code,rollback,rollback_code');
+    // FEAT-019 item 8: the headers in the language of the staff member (Dutch here); the cells stay codes.
+    expect(lines[0]).toBe('Rij,Gast,Reservering,Resultaat,Code,Terugdraaien,Code terugdraaien');
     expect(lines).toHaveLength(17);
     // No personal data in the report: no name, email or phone of the file.
     expect(text).not.toMatch(/Anna|example\.test|\+316/);

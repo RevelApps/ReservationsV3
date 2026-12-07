@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { LocalDateString } from '../services/service.ts';
+import { translationsOf } from '../common/translations.ts';
+import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { HexColour } from '../settings/settings.ts';
 
 /**
@@ -12,10 +13,52 @@ import { HexColour } from '../settings/settings.ts';
  *   PUT  /…/reservation-types/order                                          (settings.modify)
  *   GET  /…/reports/reservation-types?from&to                                (report.read)
  *
+ * Since FEAT-020 (register DR-139, DR-151) a type may limit the zones it sits
+ * in and the weekdays and arrival times it is booked on (`availability`); the
+ * one constraint engine applies them on every channel. Editing them never
+ * changes a reservation.
+ *
  * A type that was never used may be deleted; a used one answers 409
  * RESERVATION_TYPE_IN_USE and is switched off instead (DR-78 c). The guest's
  * payloads (public-booking.ts) carry names only, never a colour (C6).
  */
+
+/** FEAT-019 item 4: the name the guest sees, per language; empty = the stored name. */
+export const ReservationTypeTranslations = translationsOf({ name: z.string().trim().max(60) });
+export type ReservationTypeTranslations = z.infer<typeof ReservationTypeTranslations>;
+
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** One weekday a type may be booked on (ISO 1–7, Monday = 1), with an optional arrival window, both ends inclusive. */
+export const ReservationTypeDay = z
+  .strictObject({
+    weekday: z.int().min(1).max(7),
+    /** Null: from the day's first arrival. */
+    from: LocalTimeOfDay.nullable(),
+    /** Null: until the day's last arrival. */
+    until: LocalTimeOfDay.nullable(),
+  })
+  .refine((day) => day.from === null || day.until === null || minutesOf(day.from) < minutesOf(day.until), {
+    message: 'from before until',
+    path: ['until'],
+  });
+export type ReservationTypeDay = z.infer<typeof ReservationTypeDay>;
+
+/**
+ * FEAT-020: where and when the type can be booked. An empty list is no
+ * restriction: no zones = every zone, no days = every day.
+ */
+export const ReservationTypeAvailability = z
+  .strictObject({
+    zoneIds: z.array(z.uuid()).max(100),
+    days: z.array(ReservationTypeDay).max(7),
+  })
+  .refine((a) => new Set(a.zoneIds).size === a.zoneIds.length, { message: 'each zone once', path: ['zoneIds'] })
+  .refine((a) => new Set(a.days.map((d) => d.weekday)).size === a.days.length, {
+    message: 'each weekday once',
+    path: ['days'],
+  });
+export type ReservationTypeAvailability = z.infer<typeof ReservationTypeAvailability>;
 
 const TypeFields = {
   name: z.string().trim().min(1).max(60),
@@ -25,9 +68,15 @@ const TypeFields = {
   active: z.boolean(),
 };
 
-export const CreateReservationTypeRequest = z.strictObject(TypeFields);
+const RequestFields = {
+  ...TypeFields,
+  translations: ReservationTypeTranslations.optional(),
+  /** FEAT-020: left out = unchanged (a new type: no restriction). */
+  availability: ReservationTypeAvailability.optional(),
+};
+export const CreateReservationTypeRequest = z.strictObject(RequestFields);
 export type CreateReservationTypeRequest = z.infer<typeof CreateReservationTypeRequest>;
-export const UpdateReservationTypeRequest = z.strictObject({ ...TypeFields, version: z.int().min(1) });
+export const UpdateReservationTypeRequest = z.strictObject({ ...RequestFields, version: z.int().min(1) });
 export type UpdateReservationTypeRequest = z.infer<typeof UpdateReservationTypeRequest>;
 /** Every type of the location, in the new order. */
 export const ReorderReservationTypesRequest = z.strictObject({ ids: z.array(z.uuid()).min(1).max(100) });
@@ -36,6 +85,8 @@ export type ReorderReservationTypesRequest = z.infer<typeof ReorderReservationTy
 export const ReservationType = z.object({
   id: z.uuid(),
   ...TypeFields,
+  translations: ReservationTypeTranslations,
+  availability: ReservationTypeAvailability,
   position: z.int(),
   /** How many reservations carry the type (any status); above 0 it can no longer be deleted. */
   usage: z.int(),

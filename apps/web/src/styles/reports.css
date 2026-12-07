@@ -145,3 +145,170 @@
 .reportperiods .chip {
   white-space: nowrap;
 }
+
+/* FEAT-016: Overview | Log tabs (links) and the activity log (the reference's Logboek). */
+.reporthead {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.rep-tab {
+  flex: none;
+}
+.rep-tab a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  min-height: var(--btn-h);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.rep-tab a + a {
+  border-left: 1px solid var(--hairline);
+}
+.rep-tab a[aria-current='page'] {
+  background: var(--color-brand-primary);
+  color: #fff;
+}
+.logb {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.logintro {
+  margin: 0;
+  max-width: 72ch;
+}
+.lg-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.lg-per button {
+  height: var(--btn-h);
+}
+.lg-search {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.lg-who {
+  height: var(--btn-h);
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  background: var(--surface-1);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13.5px;
+}
+.lg-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lg-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--btn-h);
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.lg-list {
+  min-width: 0;
+}
+.lg-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--surface-2, #f3f1ec);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--divider);
+}
+.lg-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--divider);
+  border-left: 3px solid transparent;
+  text-align: left;
+  background: var(--surface-1);
+}
+.lg-row:hover:not([disabled]) {
+  background: var(--surface-0);
+}
+.lg-row[disabled] {
+  cursor: default;
+}
+.lg-row.k-new {
+  border-left-color: #3e7d52;
+}
+.lg-row.k-table {
+  border-left-color: #4d6f96;
+}
+.lg-row.k-time {
+  border-left-color: #a8761f;
+}
+.lg-row.k-status {
+  border-left-color: #b3383a;
+}
+.lg-tm {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.lg-what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.lg-what b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.lg-change,
+.lg-who-cell {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.lg-res {
+  font-size: 13.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.lg-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+/* A narrow list (phone, upright tablet with the page menu): time and what on top, the rest below. */
+@container loglist (max-width: 640px) {
+  .lg-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  .lg-res,
+  .lg-who-cell {
+    grid-column: 2;
+  }
+}
+.lg-list {
+  container: loglist / inline-size;
+}

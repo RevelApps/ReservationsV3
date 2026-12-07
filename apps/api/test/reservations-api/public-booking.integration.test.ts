@@ -126,7 +126,8 @@ describe('the public address', () => {
       leadMinutes: 60,
       horizonDays: 90,
       cancelHours: 24,
-      languages: ['nl', 'en'],
+      languages: ['nl', 'en', 'de', 'fr'],
+      defaultLanguage: 'nl',
       // Block B37 (register DR-77): open until block B28; no captcha provider is configured here.
       publicBooking: 'open',
       captcha: { provider: 'unconfigured' },

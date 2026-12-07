@@ -1,8 +1,8 @@
-import type { LocationSettings, Offer, Phase } from '@guestit/contracts';
+import { defaultWidgetDesign, type LocationSettings, type Offer, type Phase } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
-import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation } from '../../test/reservation-fixtures';
+import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation, ZONE_SERRE } from '../../test/reservation-fixtures';
 
 // Block B22a component tests: the settings screens (SET-001 … SET-004,
 // HQ-003; register DR-72, DR-73). The server decides every value; these
@@ -51,6 +51,9 @@ function settings(overrides: Partial<LocationSettings> = {}): LocationSettings {
     reminderMinDays: 2,
     cancellationEmailEnabled: true,
     waitlistOfferEmailEnabled: true,
+    changeEmailEnabled: true,
+    reviewRequestEnabled: false,
+    reviewLink: null,
     version: 3,
     ...overrides,
   };
@@ -88,6 +91,7 @@ function offer(n: number, overrides: Partial<Offer> = {}): Offer {
     active: true,
     online: true,
     archived: false,
+    translations: {},
     enabledHere: true,
     usage: { upcoming: 0, total: 0 },
     version: 1,
@@ -246,6 +250,73 @@ describe('group headings that fold (register DR-126)', () => {
     expect(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' })).toBeInTheDocument();
   });
 
+  // FEAT-013 (register DR-137, DR-140, DR-153): order, removal with relocation, undo.
+  it('the arrows put the zones in a new order; the first cannot go up', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      [`PUT ${BASE}/zones/order`]: () => ok({ items: [zone(2, 'Serre'), zone(1, 'Restaurant')] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    expect(await screen.findByRole('button', { name: 'Restaurant omhoog' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Serre omlaag' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Serre omhoog' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/order`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/order`)!.body).toEqual({ ids: [id(2), id(1)] });
+  });
+
+  it('removing a zone shows what it touches first, then reports the relocation with Undo', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
+        ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 14, lastZone: false, undoMinutes: 15 }),
+      [`POST ${BASE}/zones/${id(2)}/removal`]: () =>
+        ok({ removalId: id(90), zoneId: id(2), moved: 12, toAssign: 2, undoUntil: '2026-09-24T10:15:00.000Z' }),
+      [`POST ${BASE}/zone-removals/${id(90)}/undo`]: () => ok({ zoneId: id(2), restored: 14, notRestored: 0 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zone Serre wijzigen' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zone verwijderen' }));
+    const check = await within(dialog).findByRole('region', { name: 'Serre verwijderen?' });
+    expect(await within(check).findByText('14 komende reserveringen verplaatst')).toBeInTheDocument();
+    expect(within(check).getByText('1 tafel gearchiveerd')).toBeInTheDocument();
+    expect(within(check).getByText(/Je kunt dit 15 minuten ongedaan maken/)).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/zones/${id(2)}/removal`)).toBe(0);
+
+    fireEvent.click(within(check).getByRole('button', { name: 'Verwijderen en reserveringen verplaatsen' }));
+    expect(await screen.findByText('Serre verwijderd: 12 verplaatst, 2 toe te wijzen')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/zones/${id(2)}/removal`)!.body).toEqual({ version: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Ongedaan maken' }));
+    expect(await screen.findByText('Serre is terug, met de reserveringen')).toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/zone-removals/${id(90)}/undo`)).toBe(1);
+  });
+
+  it('cancel leaves the zone alone; the last zone cannot be removed (AC-6)', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
+        ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 0, lastZone: false, undoMinutes: 15 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zone Serre wijzigen' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Zone verwijderen' }));
+    const check = await within(dialog).findByRole('region', { name: 'Serre verwijderen?' });
+    expect(await within(check).findByText('Er staan geen komende reserveringen in deze zone.')).toBeInTheDocument();
+    fireEvent.click(within(check).getByRole('button', { name: 'Annuleren' }));
+    expect(within(dialog).queryByRole('region', { name: 'Serre verwijderen?' })).not.toBeInTheDocument();
+    expect(api.count(`POST ${BASE}/zones/${id(2)}/removal`)).toBe(0);
+  });
+
+  it('with one zone the remove button is off', async () => {
+    setup(floorOf([zone(1, 'Restaurant')]));
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zone Restaurant wijzigen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Zone verwijderen' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Restaurant omhoog' })).not.toBeInTheDocument();
+  });
+
   it('a stage of the phases folds its phases', async () => {
     setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1), phase(2, { stage: 'seated' })] }) });
     renderApp(`/l/${LOC_A}/settings/phases`);
@@ -291,8 +362,10 @@ describe('phases and offers', () => {
     });
     renderApp(`/l/${LOC_A}/settings/offers`);
     fireEvent.click(await screen.findByRole('button', { name: 'Aanbieding' }));
-    fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'Vroeg diner' } });
-    fireEvent.change(screen.getByLabelText(/^Omschrijving/), { target: { value: 'Twee gangen voor 18:30' } });
+    fireEvent.change(screen.getByLabelText(/^Naam\b(?! ·)/), { target: { value: 'Vroeg diner' } });
+    fireEvent.change(screen.getByLabelText(/^Omschrijving\b(?! ·)/), { target: { value: 'Twee gangen voor 18:30' } });
+    // FEAT-019 item 4: the offer as English guests read it.
+    fireEvent.change(screen.getByLabelText('Naam · English'), { target: { value: 'Early dinner' } });
     fireEvent.click(screen.getByRole('button', { name: 'vr' }));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     await screen.findByText('Instelling opgeslagen');
@@ -303,6 +376,7 @@ describe('phases and offers', () => {
       minParty: 1,
       active: true,
       online: true,
+      translations: { en: { name: 'Early dinner' } },
     });
   });
 });
@@ -365,9 +439,33 @@ describe('the reservation editor (block B22a)', () => {
 describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)', () => {
   const T1 = '0192f0a0-0000-7000-8000-00000000c021';
   const T2 = '0192f0a0-0000-7000-8000-00000000c022';
+  const NONE = {
+    zoneIds: [] as string[],
+    days: [] as { weekday: number; from: string | null; until: string | null }[],
+  };
   const types = [
-    { id: T1, name: 'Lunch', colour: '#A8761F', active: true, position: 0, usage: 3, version: 1 },
-    { id: T2, name: 'Borrel', colour: '#4D8A8C', active: true, position: 1, usage: 0, version: 2 },
+    {
+      id: T1,
+      name: 'Lunch',
+      colour: '#A8761F',
+      active: true,
+      position: 0,
+      usage: 3,
+      version: 1,
+      translations: {},
+      availability: NONE,
+    },
+    {
+      id: T2,
+      name: 'Borrel',
+      colour: '#4D8A8C',
+      active: true,
+      position: 1,
+      usage: 0,
+      version: 2,
+      translations: {},
+      availability: NONE,
+    },
   ];
   const typesApi = (extra: Record<string, Handler> = {}, permissions?: string[]) =>
     setup({ [`GET ${BASE}/reservation-types`]: () => ok({ items: types }), ...extra }, { permissions });
@@ -391,7 +489,10 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     });
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
-    fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'lunch' } });
+    fireEvent.change(screen.getByLabelText(/^Naam\b(?! ·)/), { target: { value: 'lunch' } });
+    // FEAT-019 item 4: the name for guests booking in another language (Dutch is the location's own).
+    expect(screen.queryByLabelText('Naam · Nederlands')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Naam · Deutsch'), { target: { value: 'Mittagessen' } });
     fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     expect(await screen.findByText(/bestaat al|al in gebruik/)).toBeVisible();
@@ -399,6 +500,60 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       name: 'lunch',
       colour: '#5B7290',
       active: true,
+      translations: { de: { name: 'Mittagessen' } },
+      // FEAT-020: a new type starts without restrictions.
+      availability: { zoneIds: [], days: [] },
+    });
+  });
+
+  it('FEAT-020: zones, days and arrival times with quick picks, copies and a summary', async () => {
+    const api = typesApi({
+      [`GET ${BASE}/floor`]: () => ok(floor()),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...types[0], version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch' }));
+    const zones = await screen.findByRole('group', { name: 'Zones voor dit type' });
+    fireEvent.click(await within(zones).findByRole('button', { name: /^Serre/ }));
+    expect(screen.getByText('Alleen te reserveren in Serre.')).toBeInTheDocument();
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Snelkeuze dagen' })).getByRole('button', { name: 'Doordeweeks' }),
+    );
+    expect(screen.getByRole('switch', { name: 'zaterdag te reserveren' })).toHaveAttribute('aria-checked', 'false');
+    fireEvent.change(screen.getByRole('combobox', { name: 'maandag: laatste aankomst' }), {
+      target: { value: '19:30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Tijden van maandag voor di t/m vr' }));
+    expect(screen.getByRole('combobox', { name: 'vrijdag: laatste aankomst' })).toHaveValue('19:30');
+    fireEvent.click(screen.getByRole('switch', { name: 'zaterdag te reserveren' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'zaterdag: laatste aankomst' }), {
+      target: { value: '20:00' },
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'zondag te reserveren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tijden van zaterdag ook op zondag' }));
+    expect(screen.getByText(/Te reserveren: ma t\/m vr tot 19:30 · za en zo tot 20:00\./)).toBeInTheDocument();
+    expect(screen.getByText(/Bestaande reserveringen blijven staan\./)).toBeInTheDocument();
+
+    // A window that ends before it starts cannot be saved.
+    fireEvent.change(screen.getByRole('combobox', { name: 'maandag: eerste aankomst' }), {
+      target: { value: '20:00' },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent('De eerste aankomst moet vóór de laatste liggen.');
+    expect(screen.getByRole('button', { name: 'Opslaan' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('combobox', { name: 'maandag: eerste aankomst' }), { target: { value: '' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBe(1));
+    const body = api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)!.body as {
+      availability: unknown;
+    };
+    expect(body.availability).toEqual({
+      zoneIds: [ZONE_SERRE],
+      days: [
+        ...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, from: null, until: '19:30' })),
+        ...[6, 7].map((weekday) => ({ weekday, from: null, until: '20:00' })),
+      ],
     });
   });
 
@@ -414,6 +569,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         name: 'Lunch',
         colour: '#A8761F',
         active: false,
+        translations: {},
         version: 1,
       }),
     );
@@ -435,8 +591,23 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     setup({
       [`PUT ${BASE}/settings`]: () =>
         error(422, 'VALIDATION_FAILED', [{ field: 'widgetAskReservationType', code: 'reservation_type_needed' }]),
+      [`GET ${BASE}/widget-design`]: () => {
+        const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'serif', corners: 12 });
+        return ok({
+          draft: design,
+          published: design,
+          everPublished: false,
+          changed: false,
+          version: 0,
+          draftSavedAt: null,
+          publishedAt: null,
+          publishedBy: null,
+        });
+      },
     });
     renderApp(`/l/${LOC_A}/settings/widget`);
+    // FEAT-021: the questions moved to their own tab of the widget editor.
+    fireEvent.click(await screen.findByRole('tab', { name: 'Vragen' }));
     fireEvent.click(await screen.findByRole('switch', { name: 'Vraag naar het reserveringstype' }));
     fireEvent.click(screen.getByRole('button', { name: /Opslaan/ }));
     expect(await screen.findByText('Zet eerst minstens één reserveringstype aan.')).toBeVisible();
@@ -475,6 +646,7 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
     rewardQuantity: 1,
     rewardUnitCost: '2.50',
     guestConditions: null,
+    translations: {},
     status: 'active',
     usage: { today: 3, total: 12, ever: 12 },
     smart: { available: true, limitation: null },
@@ -622,5 +794,143 @@ describe('restaurant details linked to the restaurant system (block B34; DR-98 b
     expect(await screen.findByLabelText(/^Naam/)).toBeEnabled();
     expect(screen.queryByTestId('externally-owned')).not.toBeInTheDocument();
     expect(screen.queryByText('Btw-nummer')).not.toBeInTheDocument();
+  });
+});
+
+describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
+  const HOST_ROLE = [
+    'reservation.read',
+    'reservation.create',
+    'reservation.modify',
+    'reservation.cancel',
+    'reservation.service',
+    'table.assign',
+    'table.lock',
+    'guest.read',
+    'guest.modify',
+    'prediction.read',
+    'report.read',
+  ];
+  const FLOOR_ROLE = ['reservation.read', 'reservation.service', 'guest.read'];
+  const id = (n: number) => `0192f0a0-0000-7000-8000-0000000015${String(n).padStart(2, '0')}`;
+  const member = (
+    n: number,
+    name: string,
+    role: { key: string; name: string },
+    defaults: string[],
+    extra: object = {},
+  ) => ({
+    membershipId: id(n),
+    userId: id(n + 50),
+    name,
+    email: `${name.split(' ')[0]!.toLowerCase()}@example.nl`,
+    status: 'active',
+    scope: 'location',
+    role,
+    roleDefaults: defaults,
+    permissions: defaults,
+    overrides: [],
+    different: 0,
+    editable: true,
+    version: 1,
+    ...extra,
+  });
+  const host = member(1, 'Hanna Host', { key: 'host', name: 'Host' }, HOST_ROLE);
+  const floorStaff = member(2, 'Femke Floor', { key: 'floor_staff', name: 'Floor staff' }, FLOOR_ROLE, {
+    overrides: [{ permission: 'report.read', granted: true, redundant: false }],
+    permissions: [...FLOOR_ROLE, 'report.read'],
+    different: 1,
+  });
+  const owner = member(3, 'Olaf Owner', { key: 'organisation_admin', name: 'Organisation admin' }, HOST_ROLE, {
+    scope: 'organisation',
+    editable: false,
+  });
+  const list = {
+    items: [owner, host, floorStaff],
+    roles: [
+      { key: 'floor_staff', name: 'Floor staff', permissions: FLOOR_ROLE },
+      { key: 'host', name: 'Host', permissions: HOST_ROLE },
+    ],
+    grantable: [...HOST_ROLE, 'guest.export', 'settings.modify'],
+  };
+  const staffApi = (extra: Record<string, Handler> = {}, permissions = [...MANAGER, 'user.manage']) =>
+    setup({ [`GET ${BASE}/staff`]: () => ok(list), ...extra }, { permissions });
+
+  it('lists the staff with role and permissions; only with user.manage', async () => {
+    staffApi();
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Medewerkers' })).toBeInTheDocument();
+    const rows = screen.getAllByRole('row');
+    expect(rows[1]).toHaveTextContent('Olaf Owner');
+    expect(rows[1]).toHaveTextContent('Hoofdkantoor');
+    expect(rows[2]).toHaveTextContent('Gastvrouw/-heer');
+    expect(rows[3]).toHaveTextContent('Bediening');
+    expect(rows[3]).toHaveTextContent('1 afwijkend van de functie');
+  });
+
+  it('without user.manage there is no staff screen', async () => {
+    staffApi({}, MANAGER);
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    expect((await screen.findAllByText(/niet gevonden|bestaat niet/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { level: 1, name: 'Medewerkers' })).toBeNull();
+  });
+
+  it('switches a permission away from the role, counts it, saves it after step-up; back to the default', async () => {
+    let calls = 0;
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${host.membershipId}/permissions`]: () => {
+        calls += 1;
+        return calls === 1 ? error(403, 'STEP_UP_REQUIRED') : ok({ ...host, version: 2 });
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hanna Host' }));
+    expect(await screen.findByText('volgt de functie')).toBeInTheDocument();
+    const exportSwitch = screen.getByRole('switch', { name: 'Gastgegevens exporteren' });
+    expect(exportSwitch).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(exportSwitch);
+    fireEvent.click(screen.getByRole('switch', { name: 'Annuleren en no-show' }));
+    expect(screen.getByText('2 afwijkend van de functie')).toBeInTheDocument();
+    // A permission the manager does not hold cannot be switched.
+    expect(screen.getByRole('switch', { name: 'Medewerkers beheren' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Terug naar de standaard van Gastvrouw/-heer' }));
+    expect(screen.getByText('volgt de functie')).toBeInTheDocument();
+    fireEvent.click(exportSwitch);
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    // The step-up panel asks for fresh proof before the change goes through.
+    expect(await screen.findByRole('region', { name: /bevestig/i })).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/staff/${host.membershipId}/permissions`)!.body).toEqual({
+      version: 1,
+      overrides: [{ permission: 'guest.export', granted: true }],
+    });
+  });
+
+  it('floor staff never get change or cancel; head office is read only', async () => {
+    staffApi();
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
+    const change = await screen.findByRole('switch', { name: 'Boekingen wijzigen' });
+    expect(change).toBeDisabled();
+    expect(screen.getAllByText(/Nooit voor bediening/).length).toBe(2);
+    expect(screen.getByRole('switch', { name: 'Rapportage' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Olaf Owner' }));
+    expect(await screen.findByText(/Het hoofdkantoor beheert de eigenaar/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Functie' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+  });
+
+  it('a role change keeps the overrides and names the ones that now equal the role', async () => {
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${floorStaff.membershipId}/role`]: () =>
+        ok({ ...floorStaff, role: { key: 'host', name: 'Host' }, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Functie' }), { target: { value: 'host' } });
+    expect(screen.getByText(/Nu gelijk aan de functie: Rapportage\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/role`)).toBe(1));
+    expect(api.calls.find((c) => c.key.endsWith('/role'))!.body).toEqual({ version: 1, roleKey: 'host' });
+    expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/permissions`)).toBe(0);
   });
 });

@@ -18,19 +18,29 @@ const Instant = z.iso.datetime({ offset: true });
 const Channel = z.enum(['online', 'counter']);
 const PartySize = z.coerce.number().int().min(1).max(1000);
 
-export const AvailabilityQuery = z.strictObject({ date: LocalDateString, pax: PartySize, channel: Channel });
+/** FEAT-020: the reservation type asked for; its days, times and zones then apply (one engine, every channel). */
+const Type = z.uuid().optional();
+
+export const AvailabilityQuery = z.strictObject({
+  date: LocalDateString,
+  pax: PartySize,
+  channel: Channel,
+  type: Type,
+});
 export type AvailabilityQuery = z.infer<typeof AvailabilityQuery>;
 
 export const AvailabilityMonthQuery = z.strictObject({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'YYYY-MM'),
   pax: PartySize,
   channel: Channel,
+  type: Type,
 });
 export type AvailabilityMonthQuery = z.infer<typeof AvailabilityMonthQuery>;
 
 /**
  * outside  before the location's today, or (online) after the horizon;
- * closed   no service open for the channel on that calendar date;
+ * closed   no service open for the channel on that calendar date, or (FEAT-020)
+ *          the asked reservation type is not offered on its weekday;
  * full     open, but no bookable time for this party;
  * bookable at least one bookable time.
  */

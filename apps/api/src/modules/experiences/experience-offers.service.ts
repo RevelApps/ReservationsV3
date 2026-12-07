@@ -132,6 +132,7 @@ export class ExperienceOffersService extends ScopedRepository {
                 quantity: experience.rewardQuantity,
               },
               conditions: experience.guestConditions,
+              translations: experience.translations,
             },
           });
         }

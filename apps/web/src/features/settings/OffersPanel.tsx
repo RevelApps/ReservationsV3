@@ -1,4 +1,4 @@
-import type { CreateOfferRequest, Offer } from '@guestit/contracts';
+import type { CreateOfferRequest, Offer, OfferTranslations } from '@guestit/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
@@ -8,8 +8,14 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, Switch, TextInput, WEEKDAYS } from './controls';
 import { useOffers, useSettingsMutation } from './queries';
+import { TranslationFields } from './TranslationFields';
 
-type Draft = CreateOfferRequest & { id?: string; version?: number; archived?: boolean };
+type Draft = CreateOfferRequest & {
+  id?: string;
+  version?: number;
+  archived?: boolean;
+  translations?: OfferTranslations;
+};
 
 const BLANK: Draft = {
   name: '',
@@ -242,6 +248,7 @@ export function OfferEditor({
     validTo: d.validTo || null,
     active: d.active,
     online: d.online,
+    translations: d.translations ?? {},
   });
   const save = useSettingsMutation((d: Draft) => {
     const update = { ...body(d), archived: d.archived ?? false, version: d.version! };
@@ -299,6 +306,15 @@ export function OfferEditor({
             onChange={(v) => set({ description: v })}
           />
         </div>
+        <TranslationFields
+          fields={[
+            { key: 'name', label: t('settings.offers.name'), maxLength: 100 },
+            { key: 'description', label: t('settings.offers.description'), maxLength: 500 },
+          ]}
+          value={draft.translations ?? {}}
+          readOnly={readOnly}
+          onChange={(translations) => set({ translations })}
+        />
         <div className="edsec">
           <h3>{t('settings.offers.whenTitle')}</h3>
           <p className="sub">{t('settings.offers.whenSub')}</p>

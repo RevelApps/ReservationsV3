@@ -1,3 +1,4 @@
+import { localeTag } from '@guestit/contracts';
 import { sql, type Transaction } from 'kysely';
 import { randomInt } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
@@ -213,7 +214,7 @@ export class EmailDelivery {
       .orderBy('created_at')
       .orderBy('id')
       .executeTakeFirst();
-    const format = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'nl-NL', {
+    const format = new Intl.DateTimeFormat(localeTag(locale), {
       dateStyle: 'long',
       timeZone: zone?.timezone ?? 'Europe/Amsterdam',
     });

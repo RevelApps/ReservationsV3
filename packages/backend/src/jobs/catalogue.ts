@@ -187,6 +187,18 @@ export const JOBS = {
     policy: 'stately',
   }),
   /**
+   * The malware scan of one widget image (FEAT-021 part (b); DR-146, DR-158),
+   * enqueued in the upload's transaction; the same rules as an attachment: an
+   * image is shown only after a clean verdict.
+   */
+  widgetAssetScan: define({
+    name: 'widget_asset.scan',
+    scope: 'tenant',
+    payload: z.strictObject({ assetId: z.uuid() }),
+    retry: ATTACHMENT_SCAN_RETRY,
+    policy: 'stately',
+  }),
+  /**
    * Stored objects of deleted and infected attachments (block B30; DR-91 d):
    * reports them, and removes them only with ATTACHMENT_PURGE=on (a
    * data-deleting job: the product owner's written approval switches it on).
