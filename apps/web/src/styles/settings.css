@@ -1560,7 +1560,8 @@ tr[draggable='true'] .grouprow {
 
 /* FEAT-022: the widget / confirmation e-mail switch and the e-mail preview. */
 .wde-target {
-  margin: 0 0 12px;
+  /* Lined up with the note above and the tabs below (16px each side). */
+  margin: 8px 16px 12px;
 }
 .wde-email-note {
   margin: 0 0 12px;
