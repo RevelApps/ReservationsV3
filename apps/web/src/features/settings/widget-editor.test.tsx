@@ -108,6 +108,58 @@ describe('the widget editor (FEAT-021)', () => {
     });
   });
 
+  it('leaving right after a change saves it at once, and coming back shows the saved draft', async () => {
+    let saved = stateOf();
+    const api = setup({
+      [`GET ${BASE}/widget-design`]: () => ok(saved),
+      [`PUT ${BASE}/widget-design/draft`]: (body) => {
+        const { version, design } = body as { version: number; design: WidgetDesign };
+        saved = stateOf({
+          draft: design,
+          changed: true,
+          version: version + 1,
+          draftSavedAt: '2026-11-20T09:00:00.000Z',
+        });
+        return ok(saved);
+      },
+    });
+    const { router } = renderApp(`/l/${LOC_A}/settings/widget`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('button', { name: 'Fotokaarten' }));
+    expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(0);
+
+    // Away before the autosave timer: the change is sent now, not dropped.
+    await router.navigate(`/l/${LOC_A}/reservations`);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(1), { timeout: 300 });
+    const sent = api.calls.find((c) => c.key === `PUT ${BASE}/widget-design/draft`)!;
+    expect(sent.body).toMatchObject({ version: 0, design: { layout: 'cards' } });
+
+    // Back again: the editor reads the saved state, so the next save has the new version.
+    const reads = api.count(`GET ${BASE}/widget-design`);
+    await router.navigate(`/l/${LOC_A}/settings/widget`);
+    await screen.findByText('Concept opgeslagen · nog niet gepubliceerd');
+    expect(api.count(`GET ${BASE}/widget-design`)).toBeGreaterThan(reads);
+    expect(screen.getByRole('button', { name: 'Fotokaarten' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(2), { timeout: 2000 });
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`)[1]!.body).toMatchObject({
+      version: 1,
+      design: { layout: 'compact' },
+    });
+  });
+
+  it('closing or reloading the tab right after a change still sends it', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/widget`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('button', { name: 'Sfeerbanner' }));
+    window.dispatchEvent(new Event('pagehide'));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(1), { timeout: 300 });
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/widget-design/draft`)!.body).toMatchObject({
+      design: { layout: 'banner' },
+    });
+  });
+
   it('Publish and Restore send the version they show; Restore asks first (AC-2, AC-3)', async () => {
     const changed = { ...start, layout: 'banner' as const };
     const api = setup({

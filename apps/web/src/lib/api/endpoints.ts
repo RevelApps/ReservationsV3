@@ -448,8 +448,8 @@ export const api = {
     apiRequest('PUT', at(scope, '/settings'), { body, schema: LocationSettings }),
   // FEAT-021: the widget editor's draft, Publish and Restore.
   widgetDesign: (scope: Scope) => apiRequest('GET', at(scope, '/widget-design'), { schema: WidgetDesignState }),
-  saveWidgetDraft: (scope: Scope, body: SaveWidgetDraftRequest) =>
-    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignState }),
+  saveWidgetDraft: (scope: Scope, body: SaveWidgetDraftRequest, keepalive = false) =>
+    apiRequest('PUT', at(scope, '/widget-design/draft'), { body, schema: WidgetDesignState, keepalive }),
   publishWidgetDesign: (scope: Scope, version: number) =>
     apiRequest('POST', at(scope, '/widget-design/publish'), { body: { version }, schema: WidgetDesignState }),
   restoreWidgetDesign: (scope: Scope, version: number) =>

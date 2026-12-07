@@ -107,6 +107,11 @@ export interface RequestOptions<T> {
    * generic "someone changed this" message (block B26, DR-111 e).
    */
   answers?: readonly string[];
+  /**
+   * Lets the request finish after the page is closed or reloaded (a small
+   * body only), for a save made while the user leaves.
+   */
+  keepalive?: boolean;
 }
 
 /** 409 answers the screen explains itself (blocks B27a, B27b): not "someone changed this", no refresh. */
@@ -145,6 +150,7 @@ export async function apiRequest<T = void>(method: Method, path: string, options
       headers,
       credentials: 'same-origin',
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      ...(options.keepalive ? { keepalive: true } : {}),
     });
   } catch {
     throw new NetworkError();
