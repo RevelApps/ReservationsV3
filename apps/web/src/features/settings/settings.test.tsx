@@ -218,58 +218,166 @@ describe('group headings that fold (register DR-126)', () => {
     [`GET ${BASE}/tables`]: () =>
       ok({ items: [table(11, id(1), 'R1'), table(12, id(1), 'R2'), table(13, id(2), 'S1')] }),
   });
+  const noCombos = { [`GET ${BASE}/table-combinations`]: () => ok({ items: [] }) };
 
-  it('a click on a zone hides only its tables; another click shows them', async () => {
-    setup(floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]));
-    renderApp(`/l/${LOC_A}/settings/zones`);
-    const heading = await screen.findByRole('button', { name: 'Restaurant' });
-    expect(heading).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(heading);
-    expect(heading).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'R1' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'R2' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'S1' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(heading);
-    expect(screen.getByRole('button', { name: 'R1' })).toBeInTheDocument();
+  const combination = (n: number, zoneId: string, name: string, tableIds: string[]) => ({
+    ...common,
+    ...stamps,
+    id: id(n),
+    zoneId,
+    name,
+    tableIds,
+    seats: 8,
+    minParty: 5,
+    sortOrder: n,
   });
 
-  it('the pencil opens the zone and adding a table unfolds its zone', async () => {
-    setup(floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]));
+  // FEAT-024 P8: Tables & zones as in the prototype v48 — three tabs, inline
+  // Online switches, autosaving editors and the combinations editor.
+  it('shows the zones, tables and combinations as three tabs, the tables per zone', async () => {
+    setup({ ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]), ...noCombos });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Restaurant' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'R1' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tafel toevoegen in Restaurant', hidden: true }));
-    expect(screen.getByRole('button', { name: 'R1', hidden: true })).toBeInTheDocument();
+    expect(await screen.findByText('12 plaatsen · 3 tafels · grootste groep 4 gasten')).toBeInTheDocument();
+    const zones = screen.getByRole('table', { name: 'Zones' });
+    expect(within(zones).getByText('Restaurant')).toBeInTheDocument();
+    expect(within(zones).getByText('· 8 pl.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hoe grote groepen bij je terechtkunnen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tafels' }));
+    const tables = screen.getByRole('table', { name: 'Tafels' });
+    expect(within(tables).getByRole('button', { name: 'R1' })).toBeInTheDocument();
+    expect(within(tables).queryByRole('button', { name: 'S1' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Serre/ }));
+    expect(
+      within(screen.getByRole('table', { name: 'Tafels' })).getByRole('button', { name: 'S1' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Combinaties' }));
+    expect(screen.getByText('Geen combinaties in Serre')).toBeInTheDocument();
+    expect(screen.getByText('Zonder combinatie past hier geen groep groter dan 4.')).toBeInTheDocument();
   });
 
-  it('a single zone has a plain title: nothing to fold', async () => {
-    setup(floorOf([zone(1, 'Restaurant')]));
+  it('switches a zone online or off in the list, with its version and a key', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
+      [`PUT ${BASE}/zones/${id(2)}`]: (body) => ok({ ...zone(2, 'Serre'), ...(body as object), version: 2 }),
+    });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    expect(await screen.findByRole('button', { name: 'R1' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Restaurant' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Zone Serre online boekbaar' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/${id(2)}`)).toBe(1));
+    const put = api.calls.find((c) => c.key === `PUT ${BASE}/zones/${id(2)}`)!;
+    expect(put.body).toMatchObject({ name: 'Serre', onlineBookable: false, version: 1, archived: false });
+    expect(put.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('saves each change of a table on its own and refuses a minimum above the maximum', async () => {
+    let version = 1;
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant')]),
+      ...noCombos,
+      [`PUT ${BASE}/tables/${id(11)}`]: (body) =>
+        ok({ ...table(11, id(1), 'R1'), ...(body as object), version: ++version }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=tables`);
+    fireEvent.click(await screen.findByRole('button', { name: 'R1' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Tafel R1' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Soort' }), { target: { value: 'round' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tables/${id(11)}`)).toBe(1));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Maximaal hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tables/${id(11)}`)).toBe(2));
+    const puts = api.calls.filter((c) => c.key === `PUT ${BASE}/tables/${id(11)}`);
+    expect(puts[0]!.body).toMatchObject({ shape: 'round', version: 1 });
+    // The second change carries the version the first one returned.
+    expect(puts[1]!.body).toMatchObject({ seats: 5, shape: 'round', version: 2 });
+    expect(puts[0]!.headers['Idempotency-Key']).not.toBe(puts[1]!.headers['Idempotency-Key']);
+    // Minimum 2 → 6 passes the maximum of 5: shown, not sent.
+    for (let i = 0; i < 4; i++) fireEvent.click(within(dialog).getByRole('button', { name: 'Minimaal hoger' }));
+    expect(await within(dialog).findByText('Het minimum kan niet boven het maximum liggen.')).toBeInTheDocument();
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tables/${id(11)}`)).toBe(5));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/tables/${id(11)}`).at(-1)!.body).toMatchObject({
+      minParty: 5,
+    });
+  });
+
+  it('makes a combination once it has a name and two tables, and lists it on its tables', async () => {
+    const made = combination(30, id(1), 'Lange tafel', [id(11), id(12)]);
+    let saved: unknown[] = [];
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant')]),
+      [`GET ${BASE}/table-combinations`]: () => ok({ items: saved }),
+      [`POST ${BASE}/table-combinations`]: () => {
+        saved = [made];
+        return ok(made);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=combos`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Combinatie' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Naam/), { target: { value: 'Lange tafel' } });
+    fireEvent.blur(within(dialog).getByLabelText(/^Naam/));
+    expect(within(dialog).getByText('Kies minstens twee tafels')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tafel R1 toevoegen' }));
+    expect(api.count(`POST ${BASE}/table-combinations`)).toBe(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tafel R2 toevoegen' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/table-combinations`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/table-combinations`)!.body).toMatchObject({
+      zoneId: id(1),
+      name: 'Lange tafel',
+      tableIds: [id(11), id(12)],
+    });
+    // The editor goes on with the saved combination, and the list shows it.
+    expect(await screen.findByRole('heading', { name: 'Lange tafel' })).toBeInTheDocument();
+    expect(screen.getByText('Samen goed voor 8 plaatsen als je alle stoelen gebruikt.')).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: 'Combinaties' })).getByText('R1, R2')).toBeInTheDocument();
+  });
+
+  it('a table shows its combinations and a combination still in use is not deleted', async () => {
+    const used = combination(30, id(1), 'Lange tafel', [id(11), id(12)]);
+    setup({
+      ...floorOf([zone(1, 'Restaurant')]),
+      [`GET ${BASE}/table-combinations`]: () => ok({ items: [used] }),
+      [`DELETE ${BASE}/table-combinations/${id(30)}`]: () => error(409, 'COMBINATION_IN_USE'),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=tables`);
+    fireEvent.click(await screen.findByRole('button', { name: 'R1' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Lange tafel')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Openen' }));
+    expect(await screen.findByRole('heading', { name: 'Lange tafel' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Verwijderen' }));
+    expect(await screen.findByText('Deze combinatie is in gebruik.')).toBeInTheDocument();
+  });
+
+  it('a single zone cannot be dragged or removed', async () => {
+    setup({ ...floorOf([zone(1, 'Restaurant')]), ...noCombos });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    expect(await screen.findByRole('button', { name: 'Zone Restaurant wijzigen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Restaurant verplaatsen/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restaurant verwijderen' })).not.toBeInTheDocument();
   });
 
   // FEAT-013 (register DR-137, DR-140, DR-153): order, removal with relocation, undo.
-  it('the arrows put the zones in a new order; the first cannot go up', async () => {
+  it('the grip puts the zones in a new order with the arrow keys; the first cannot go up', async () => {
     const api = setup({
       ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
       [`PUT ${BASE}/zones/order`]: () => ok({ items: [zone(2, 'Serre'), zone(1, 'Restaurant')] }),
     });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    expect(await screen.findByRole('button', { name: 'Restaurant omhoog' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Serre omlaag' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Serre omhoog' }));
+    const first = await screen.findByRole('button', { name: /^Restaurant verplaatsen, positie 1 van 2/ });
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expect(api.count(`PUT ${BASE}/zones/order`)).toBe(0);
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Serre verplaatsen, positie 2 van 2/ }), { key: 'ArrowUp' });
     await waitFor(() => expect(api.count(`PUT ${BASE}/zones/order`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/order`)!.body).toEqual({ ids: [id(2), id(1)] });
+    expect(await screen.findByText('Serre staat nu op plaats 1 van 2')).toBeInTheDocument();
   });
 
   it('removing a zone shows what it touches first, then reports the relocation with Undo', async () => {
     const api = setup({
       ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
       [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
         ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 14, lastZone: false, undoMinutes: 15 }),
       [`POST ${BASE}/zones/${id(2)}/removal`]: () =>
@@ -277,9 +385,9 @@ describe('group headings that fold (register DR-126)', () => {
       [`POST ${BASE}/zone-removals/${id(90)}/undo`]: () => ok({ zoneId: id(2), restored: 14, notRestored: 0 }),
     });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Zone Serre wijzigen' }));
+    // The trash in the list opens the zone with the check already shown.
+    fireEvent.click(await screen.findByRole('button', { name: 'Serre verwijderen' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Zone verwijderen' }));
     const check = await within(dialog).findByRole('region', { name: 'Serre verwijderen?' });
     expect(await within(check).findByText('14 komende reserveringen verplaatst')).toBeInTheDocument();
     expect(within(check).getByText('1 tafel gearchiveerd')).toBeInTheDocument();
@@ -297,6 +405,7 @@ describe('group headings that fold (register DR-126)', () => {
   it('cancel leaves the zone alone; the last zone cannot be removed (AC-6)', async () => {
     const api = setup({
       ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
       [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
         ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 0, lastZone: false, undoMinutes: 15 }),
     });
@@ -312,12 +421,11 @@ describe('group headings that fold (register DR-126)', () => {
   });
 
   it('with one zone the remove button is off', async () => {
-    setup(floorOf([zone(1, 'Restaurant')]));
+    setup({ ...floorOf([zone(1, 'Restaurant')]), ...noCombos });
     renderApp(`/l/${LOC_A}/settings/zones`);
     fireEvent.click(await screen.findByRole('button', { name: 'Zone Restaurant wijzigen' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Zone verwijderen' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Restaurant omhoog' })).not.toBeInTheDocument();
   });
 
   it('a stage of the phases folds its phases', async () => {

@@ -130,6 +130,10 @@ import {
   SwapTablesResult,
   Reservation,
   ReservationList,
+  Combination,
+  CombinationList,
+  type CreateCombinationRequest,
+  type UpdateCombinationRequest,
   ReservationResult,
   ReservationReminder,
   type UpdateGuestRequest,
@@ -795,6 +799,14 @@ export const api = {
   updateTable: (scope: Scope, id: string, body: UpdateTableRequest) =>
     apiRequest('PUT', at(scope, `/tables/${encodeURIComponent(id)}`), { body, schema: Table }),
   deleteTable: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/tables/${encodeURIComponent(id)}`)),
+  // ---- FEAT-024 P8: table combinations (API of block B11) ----
+  combinations: (scope: Scope) => apiRequest('GET', at(scope, '/table-combinations'), { schema: CombinationList }),
+  createCombination: (scope: Scope, body: CreateCombinationRequest) =>
+    apiRequest('POST', at(scope, '/table-combinations'), { body, schema: Combination }),
+  updateCombination: (scope: Scope, id: string, body: UpdateCombinationRequest) =>
+    apiRequest('PUT', at(scope, `/table-combinations/${encodeURIComponent(id)}`), { body, schema: Combination }),
+  deleteCombination: (scope: Scope, id: string) =>
+    apiRequest('DELETE', at(scope, `/table-combinations/${encodeURIComponent(id)}`)),
 
   waitlist: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/waitlist${query({ businessDate })}`), { schema: WaitlistList }),

@@ -1611,3 +1611,100 @@ tr[draggable='true'] .grouprow {
   background: var(--signal);
   color: var(--action-text, #fff);
 }
+
+/* FEAT-024 P8: Tables & zones as in the prototype v48 (zone grip, table tiles, combination chips). */
+.zgrip {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  border-radius: var(--r-btn);
+  cursor: grab;
+  color: var(--ink-3);
+}
+.zgrip:hover {
+  color: var(--ink-1);
+  background: var(--surface-0);
+}
+.zgrip:active {
+  cursor: grabbing;
+}
+.zgrip svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.tbl tr.dragging {
+  opacity: 0.5;
+}
+.zacts {
+  display: inline-flex;
+  gap: 4px;
+}
+.zonechips {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.tbtile {
+  width: 64px;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  color: var(--ink-1);
+}
+.tbtile:hover {
+  border-color: var(--ink-3);
+}
+.tbtile b {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.tbtile small {
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+}
+.tpick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--input-bg);
+  padding: 8px;
+  min-height: var(--ctl-h2);
+  align-items: center;
+}
+.tchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.tchip button {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  cursor: pointer;
+  color: var(--ink-3);
+  min-width: 24px;
+  min-height: 24px;
+}
+.tchip button:hover {
+  color: var(--critical);
+}
