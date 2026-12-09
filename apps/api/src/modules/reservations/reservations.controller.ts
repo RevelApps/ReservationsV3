@@ -307,6 +307,7 @@ export function toDto(r: Reservation): ReservationDto {
     tags: r.tags,
     reservationTypeId: r.reservationTypeId,
     offerId: r.offerId,
+    offerName: r.offerName,
     phaseId: r.phaseId,
     deposit: r.deposit,
     noShowAt: r.noShowAt,

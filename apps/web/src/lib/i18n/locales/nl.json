@@ -246,7 +246,13 @@
     "today": "Vandaag",
     "dateLabel": "Datum",
     "emptyTitle": "Geen reserveringen",
-    "reservations": "{count, plural, one {# reservering} other {# reserveringen}}"
+    "reservations": "{count, plural, one {# reservering} other {# reserveringen}}",
+    "rel": {
+      "today": "vandaag",
+      "tomorrow": "morgen",
+      "yesterday": "gisteren"
+    },
+    "pick": "Kies een datum"
   },
   "account": {
     "title": "Mijn account",
@@ -399,8 +405,8 @@
     },
     "mode": {
       "label": "Weergave",
-      "day": "Dag",
-      "service": "Dienst"
+      "day": "Hele dag",
+      "service": "Per dienst"
     },
     "view": {
       "label": "Lijst of tijdmatrix",
@@ -414,7 +420,8 @@
     },
     "search": {
       "label": "Zoek een gast of tafel",
-      "placeholder": "Zoek gast of tafel"
+      "placeholder": "Zoek gast of tafel",
+      "close": "Zoeken sluiten"
     },
     "filter": {
       "label": "Filters",
@@ -424,7 +431,9 @@
       "clear": "Filters wissen",
       "invoice": "Met factuurgegevens",
       "labelActive": "{count, plural, one {Filters, # actief} other {Filters, # actief}}",
-      "more": "Verder"
+      "more": "Verder",
+      "view": "Weergave",
+      "all": "Alle"
     },
     "service": {
       "label": "Dienst kiezen",
@@ -461,7 +470,9 @@
       "zoneInfo": "{tables} tafels · {seats} plaatsen",
       "lane": "Tafel {table}, {seats} plaatsen",
       "unassigned": "Zonder tafel",
-      "hint": "Sleep een blok om te verzetten · sleep de rand om de duur te wijzigen."
+      "hint": "Sleep een blok om te verzetten · sleep de rand om de duur te wijzigen.",
+      "turn": "Omdekken {minutes} min — tafel weer vrij om {time}",
+      "inUse": "{count} in gebruik"
     },
     "editor": {
       "new": "Nieuwe reservering",
@@ -688,7 +699,21 @@
       "mrs": "Mevr.",
       "family": "Fam.",
       "company": "Bedrijf"
-    }
+    },
+    "legend": {
+      "type": "Kleur = type",
+      "seated": "Aan tafel",
+      "request": "Aanvraag",
+      "turn": "Omdekken",
+      "note": "Opmerking"
+    },
+    "focus": {
+      "enter": "Volledig scherm plannen",
+      "leave": "Volledig scherm verlaten (Esc)"
+    },
+    "moved": "Verzet naar {time}.",
+    "undo": "Ongedaan maken",
+    "undone": "Teruggezet."
   },
   "wait": {
     "title": "Wachtlijst",

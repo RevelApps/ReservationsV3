@@ -410,6 +410,8 @@ describe('offers (SET-004)', () => {
     // Tuesday 29 September.
     const ok = await booked({ date: '2026-09-29', time: '18:00', offerId: early.id });
     expect(ok.offerId).toBe(early.id);
+    // FEAT-024 P2: the booking carries the offer's name for the matrix.
+    expect(ok.offerName).toBe(early.name);
     for (const [change, code] of [
       [{ time: '19:00' }, 'time'],
       [{ date: '2026-10-03' }, 'weekday'],
@@ -435,6 +437,7 @@ describe('offers (SET-004)', () => {
     });
     expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
     expect(ReservationResult.parse(cleared.body).reservation.offerId).toBeNull();
+    expect(ReservationResult.parse(cleared.body).reservation.offerName).toBeNull();
   });
 
   it('an offer not for online booking is refused online and allowed for staff', async () => {

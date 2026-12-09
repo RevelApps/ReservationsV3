@@ -347,6 +347,8 @@ export const Reservation = z.object({
   reservationTypeId: z.uuid().nullable(),
   /** Block B22a: the offer booked (SET-004) and the phase staff set (SET-006; a label, DR-73 b). */
   offerId: z.uuid().nullable(),
+  /** FEAT-024 P2: the offer's name for the time-matrix block (optional for older readers). */
+  offerName: z.string().nullable().optional(),
   phaseId: z.uuid().nullable(),
   deposit: z.object({
     status: z.enum(['none', 'required', 'waived']),

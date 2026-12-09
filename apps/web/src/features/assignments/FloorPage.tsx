@@ -140,7 +140,7 @@ export function FloorPage() {
         <div className="ph-right">
           {canWalkIn ? (
             <button type="button" className="btn-secondary walkinbtn" onClick={() => setWalkIn(true)}>
-              <span className="btn-label">{t('walkin.button')}</span> <Icon name="walkin" />
+              {t('walkin.button')}
             </button>
           ) : null}
           {can('reservation.create') ? (

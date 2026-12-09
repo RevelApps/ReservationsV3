@@ -512,6 +512,8 @@ describe('the time matrix', () => {
     setup({ rows: [reservation(1, { time: '19:00' })] });
     renderApp(page('&view=matrix'));
     fireEvent.click(await screen.findByRole('button', { name: 'Kamer', expanded: true }));
+    // FEAT-024 P2: the search opens from its icon.
+    fireEvent.click(screen.getByRole('button', { name: /gast of/i }));
     const search = screen.getByRole('searchbox', { name: /gast of/i });
     fireEvent.change(search, { target: { value: 'Gast 1' } });
     expect(await screen.findByRole('button', { name: 'Gast 1, 19:00, 2 gasten' })).toBeInTheDocument();

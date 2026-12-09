@@ -246,7 +246,13 @@
     "today": "Aujourd'hui",
     "dateLabel": "Date",
     "emptyTitle": "Aucune réservation",
-    "reservations": "{count, plural, one {# réservation} other {# réservations}}"
+    "reservations": "{count, plural, one {# réservation} other {# réservations}}",
+    "rel": {
+      "today": "aujourd'hui",
+      "tomorrow": "demain",
+      "yesterday": "hier"
+    },
+    "pick": "Choisir une date"
   },
   "account": {
     "title": "Mon compte",
@@ -399,8 +405,8 @@
     },
     "mode": {
       "label": "Affichage",
-      "day": "Jour",
-      "service": "Service"
+      "day": "Toute la journée",
+      "service": "Par service"
     },
     "view": {
       "label": "Liste ou grille horaire",
@@ -414,7 +420,8 @@
     },
     "search": {
       "label": "Rechercher un client ou une table",
-      "placeholder": "Rechercher un client ou une table"
+      "placeholder": "Rechercher un client ou une table",
+      "close": "Fermer la recherche"
     },
     "filter": {
       "label": "Filtres",
@@ -424,7 +431,9 @@
       "clear": "Effacer les filtres",
       "invoice": "Avec coordonnées de facturation",
       "labelActive": "{count, plural, one {Filtres, # actif} other {Filtres, # actifs}}",
-      "more": "Autres"
+      "more": "Autres",
+      "view": "Affichage",
+      "all": "Tous"
     },
     "service": {
       "label": "Choisir un service",
@@ -461,7 +470,9 @@
       "zoneInfo": "{tables} tables · {seats} places",
       "lane": "Table {table}, {seats} places",
       "unassigned": "Sans table",
-      "hint": "Faites glisser un bloc pour le déplacer · tirez le bord pour modifier la durée."
+      "hint": "Faites glisser un bloc pour le déplacer · tirez le bord pour modifier la durée.",
+      "turn": "Remise en place {minutes} min — table libre à {time}",
+      "inUse": "{count} occupées"
     },
     "editor": {
       "new": "Nouvelle réservation",
@@ -688,7 +699,21 @@
       "mrs": "Mme",
       "family": "Fam.",
       "company": "Entreprise"
-    }
+    },
+    "legend": {
+      "type": "Couleur = type",
+      "seated": "À table",
+      "request": "Demande",
+      "turn": "Remise en place",
+      "note": "Remarque"
+    },
+    "focus": {
+      "enter": "Planification plein écran",
+      "leave": "Quitter le plein écran (Échap)"
+    },
+    "moved": "Déplacée à {time}.",
+    "undo": "Annuler",
+    "undone": "Rétablie."
   },
   "wait": {
     "title": "Liste d'attente",

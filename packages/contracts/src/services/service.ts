@@ -247,5 +247,12 @@ export const OperationalDay = z.object({
   today: LocalDateString,
   /** Ordered by start (earliest start, shortest, id). Archived services are left out; inactive ones are closed. */
   services: z.array(OperationalService),
+  /**
+   * FEAT-024 P2: what the time matrix draws — the turn time after each live
+   * stay (the hatched stripe) and the arrival slot step (its column width).
+   * Optional for older answers; the screen falls back to 0 and 15.
+   */
+  turnMinutes: z.int().min(0).max(240).optional(),
+  slotMinutes: z.int().min(1).max(60).optional(),
 });
 export type OperationalDay = z.infer<typeof OperationalDay>;

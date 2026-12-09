@@ -1,5 +1,5 @@
 import type { OptimizerKpis, Predictions } from '@guestit/contracts';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, operationalDay, reservation } from '../../test/reservation-fixtures';
@@ -193,6 +193,8 @@ describe('prediction indicators in the day view and the editor (advisory; DR-89)
   it('the day shows the expected no-shows and cancellations', async () => {
     setup({ permissions: [...ALL_PERMISSIONS, 'prediction.read'] });
     renderApp(page());
+    // FEAT-024 P2: the forecast sits in the Filters popover, so the toolbar keeps the prototype's look.
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }));
     expect(await screen.findByTestId('day-forecast')).toHaveTextContent('Verwacht: ~0,6 no-shows · ~1,2 annuleringen');
   });
 
@@ -206,6 +208,7 @@ describe('prediction indicators in the day view and the editor (advisory; DR-89)
     });
     const api = calls;
     renderApp(page());
+    fireEvent.click(await screen.findByRole('button', { name: 'Filters' }));
     await waitFor(() => expect(api.count(`GET ${BASE}/predictions`)).toBeGreaterThan(0));
     await screen.findAllByText('Gast 1');
     expect(screen.queryByTestId('day-forecast')).not.toBeInTheDocument();

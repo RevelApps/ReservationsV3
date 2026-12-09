@@ -22,6 +22,7 @@ import type { Database } from '../../database/database';
 import type { DB } from '../../database/db.generated';
 import type { TenantContext } from '../../database/tenant-context';
 import { type AuditActor, AuditWriter } from '../audit/audit-writer';
+import { DEFAULT_CAPACITY } from '../capacity/capacity-records';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import {
   currentBusinessDate,
@@ -320,9 +321,15 @@ export class ServicesRepository extends ScopedRepository {
       const today = await currentBusinessDate(trx, locationId, zone, this.clock.now());
       const date = businessDate ?? today;
       const weekday = weekdayOf(date);
-      const [services, exceptions] = await Promise.all([
+      const [services, exceptions, settings, slot] = await Promise.all([
         loadServices(trx, locationId, { weekday, includeArchived: false }),
         loadExceptions(trx, locationId, { from: date, to: date, includeArchived: false }),
+        loadSettings(trx, locationId),
+        trx
+          .selectFrom('location_capacity_settings')
+          .select('arrival_slot_minutes')
+          .where('location_id', '=', locationId)
+          .executeTakeFirst(),
       ]);
       const days = servicesOfDay(date, services.map(toWeekService), exceptions.map(toDateException));
       const at = (minutes: number) => {
@@ -358,6 +365,9 @@ export class ServicesRepository extends ScopedRepository {
           closed: day.closed,
           exceptionIds: day.exceptionIds,
         })),
+        // FEAT-024 P2: the matrix's turn-time stripe and column step (capacity default: 15 minutes).
+        turnMinutes: settings.turnMinutes,
+        slotMinutes: slot?.arrival_slot_minutes ?? DEFAULT_CAPACITY.arrivalSlotMinutes,
       };
     });
   }

@@ -563,6 +563,20 @@ describe('service settings: stay duration, turn time, auto-checkout (SVC-007; DR
     });
   });
 
+  it('the operational day carries the turn time and the slot step for the matrix (FEAT-024 P2)', async () => {
+    // Defaults until saved: turn time 15 and the capacity's 15-minute slot.
+    expect(await day(undefined, london)).toMatchObject({ turnMinutes: 15, slotMinutes: 15 });
+    const res = await admin.send(
+      'put',
+      `${at(london)}/service-settings`,
+      // Auto-checkout stays off: the auto-checkout job test below counts the locations that use it.
+      { ...settings, autoCheckoutMinutes: 0, version: 0 },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await day(undefined, london)).toMatchObject({ turnMinutes: 10, slotMinutes: 15 });
+  });
+
   it('saves everything with version 0, keeps the rule order, and refuses a second first save', async () => {
     const res = await admin.send(
       'put',

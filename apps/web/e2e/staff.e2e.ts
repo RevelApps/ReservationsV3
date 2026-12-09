@@ -69,8 +69,8 @@ test('keyboard only: sign in with Tab and Enter', async ({ page }) => {
   await page.getByRole('button', { name: 'Volgende dag' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\?date=\d{4}-\d{2}-\d{2}$/);
-  await expect(page.getByRole('button', { name: 'Vandaag' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Vandaag' }).focus();
+  // FEAT-024 P2: no Today button; the previous day brings back today (and drops the date from the address).
+  await page.getByRole('button', { name: 'Vorige dag' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).not.toHaveURL(/date=/);
 });

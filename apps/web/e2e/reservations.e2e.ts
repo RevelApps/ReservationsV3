@@ -2,6 +2,13 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { chooseLanguage, inLanguage, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
+/** FEAT-024 P2: Whole day / Per service sit in the Filters popover, as in the prototype. */
+async function chooseView(page: Page, filters: string, view: string) {
+  await page.getByRole('button', { name: filters, exact: true }).click();
+  await page.getByRole('group', { name: filters }).getByRole('button', { name: view, exact: true }).click();
+  await page.keyboard.press('Escape');
+}
+
 // Block B17 end to end, against the real api and database: the reservation
 // workflow of the staff workspace (translated from the prototype's acc,
 // e2e_flows and e2e_dienst), a Floor Staff flow, both languages, the waitlist
@@ -190,7 +197,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(row(page, 'E2E Nacht').getByRole('cell').first()).toHaveText('00:30+1');
 
     await closePanel(page);
-    await page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: 'Dienst' }).click();
+    await chooseView(page, 'Filters', 'Per dienst');
     await page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ }).click();
     await expect(row(page, 'E2E Nacht')).toContainText('00:30+1');
     await expect(row(page, 'E2E Nacht')).toContainText('Afscheid');
@@ -315,7 +322,7 @@ test('Floor Staff see the day and service views with visit actions only; the API
   await expect(editor(page).getByRole('button', { name: 'Gezeten' })).toBeVisible();
 
   await closePanel(page);
-  await page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: 'Dienst' }).click();
+  await chooseView(page, 'Filters', 'Per dienst');
   await page.getByRole('button', { name: /^Diner · 17:00–21:45/ }).click();
   await expect(row(page, 'E2E Vloer')).toHaveCount(1);
 
@@ -411,12 +418,12 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await expect(row(page, 'E2E English')).toContainText('Anniversary');
   await expect(row(page, 'E2E English')).toContainText('Confirmed');
   await closePanel(page);
-  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Service' }).click();
+  await chooseView(page, 'Filters', 'Per service');
   await expect(page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ })).toBeVisible();
   // The time matrix shows one day: in the service view its button is disabled.
   const views = page.getByRole('group', { name: 'List or time matrix' });
   await expect(views.getByRole('button', { name: 'Time matrix' })).toBeDisabled();
-  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Day' }).click();
+  await chooseView(page, 'Filters', 'All day');
   await views.getByRole('button', { name: 'Time matrix' }).click();
   await expect(page.getByRole('button', { name: /^E2E English, 21:00/ })).toBeVisible();
   await page.goto(`/l/${UTRECHT}/waitlist`);
@@ -541,12 +548,12 @@ test('at 1024 px with the forecast and "zonder tafel" pills the header wraps ins
   if ((await row(page, name).count()) === 0) await create(page, { name, time: '19:00', request: true });
   else await row(page, name).getByRole('button', { name, exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(page.getByTestId('day-forecast')).toBeVisible();
-  // FEAT-014 item 1: the pills sit on the line under the toolbar.
-  await expect(page.locator('.dayinfo .pill.cau')).toBeVisible();
-  // Nothing of the reservations screen sticks out sideways, and both pills stay readable.
+  // FEAT-024 P2: "N without table" sits in the toolbar, the forecast in the Filters popover (prototype layout).
+  await expect(page.locator('.planhead .pill.cau')).toBeVisible();
+  // Nothing of the reservations screen sticks out sideways, and the pill and the forecast stay readable.
   expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  for (const pill of [page.getByTestId('day-forecast'), page.locator('.dayinfo .pill.cau')]) {
-    await expect(pill).toBeInViewport({ ratio: 1 });
-  }
+  await expect(page.locator('.planhead .pill.cau')).toBeInViewport({ ratio: 1 });
+  await closePanel(page);
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await expect(page.getByTestId('day-forecast')).toBeInViewport({ ratio: 1 });
 });

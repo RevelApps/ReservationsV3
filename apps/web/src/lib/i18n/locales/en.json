@@ -246,7 +246,13 @@
     "today": "Today",
     "dateLabel": "Date",
     "emptyTitle": "No reservations",
-    "reservations": "{count, plural, one {# reservation} other {# reservations}}"
+    "reservations": "{count, plural, one {# reservation} other {# reservations}}",
+    "rel": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "yesterday": "yesterday"
+    },
+    "pick": "Choose a date"
   },
   "account": {
     "title": "My account",
@@ -399,8 +405,8 @@
     },
     "mode": {
       "label": "View",
-      "day": "Day",
-      "service": "Service"
+      "day": "All day",
+      "service": "Per service"
     },
     "view": {
       "label": "List or time matrix",
@@ -414,7 +420,8 @@
     },
     "search": {
       "label": "Search a guest or table",
-      "placeholder": "Search guest or table"
+      "placeholder": "Search guest or table",
+      "close": "Close search"
     },
     "filter": {
       "label": "Filters",
@@ -424,7 +431,9 @@
       "clear": "Clear filters",
       "invoice": "With invoice details",
       "labelActive": "{count, plural, one {Filters, # active} other {Filters, # active}}",
-      "more": "More"
+      "more": "More",
+      "view": "View",
+      "all": "All"
     },
     "service": {
       "label": "Choose a service",
@@ -461,7 +470,9 @@
       "zoneInfo": "{tables} tables · {seats} seats",
       "lane": "Table {table}, {seats} seats",
       "unassigned": "Without a table",
-      "hint": "Drag a block to move it · drag its edge to change the length."
+      "hint": "Drag a block to move it · drag its edge to change the length.",
+      "turn": "Turnaround {minutes} min — table free again at {time}",
+      "inUse": "{count} in use"
     },
     "editor": {
       "new": "New reservation",
@@ -688,7 +699,21 @@
       "mrs": "Mrs",
       "family": "Fam.",
       "company": "Company"
-    }
+    },
+    "legend": {
+      "type": "Colour = type",
+      "seated": "At the table",
+      "request": "Request",
+      "turn": "Turnaround",
+      "note": "Note"
+    },
+    "focus": {
+      "enter": "Full-screen planning",
+      "leave": "Leave full screen (Esc)"
+    },
+    "moved": "Moved to {time}.",
+    "undo": "Undo",
+    "undone": "Put back."
   },
   "wait": {
     "title": "Waiting list",

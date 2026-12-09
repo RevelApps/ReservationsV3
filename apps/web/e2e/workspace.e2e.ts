@@ -165,7 +165,8 @@ test('every filter is in the Filters menu; the button shows what is active; Esca
   await expect(menu.getByRole('button', { name: 'Zonder tafel' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Met factuurgegevens' })).toBeVisible();
   // Non-modal: the screen behind stays usable while the menu is open.
-  await expect(page.locator('.planhead .ph-right input[type="search"]')).toBeEditable();
+  // FEAT-024 P2: the search is an icon button that opens the field, as in the prototype.
+  await expect(page.locator('.planhead .ph-right').getByRole('button', { name: 'Zoek een gast of tafel' })).toBeEnabled();
   await shot(page, 'filters-menu-1440');
 
   await menu.getByRole('button', { name: 'Zonder tafel' }).click();

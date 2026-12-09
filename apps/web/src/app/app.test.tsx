@@ -199,13 +199,16 @@ describe('the day view', () => {
         [`GET /orgs/${ORG}/locations`]: () => locations(location(LOC_A, 'Noord Utrecht')),
       });
       const { router } = renderApp(`/l/${LOC_A}/reservations`);
+      // FEAT-024 P2: the date shows as "vandaag"/"morgen" over the browser's date picker; no Today button.
       expect(await screen.findByText('zaterdag 14 november 2026')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Vandaag' })).toBeDisabled();
+      expect(screen.getByText('vandaag')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Volgende dag' }));
       expect(await screen.findByText('zondag 15 november 2026')).toBeInTheDocument();
+      expect(screen.getByText('morgen')).toBeInTheDocument();
       expect(router.state.location.search).toBe('?date=2026-11-15');
-      fireEvent.click(screen.getByRole('button', { name: 'Vandaag' }));
+      fireEvent.change(screen.getByLabelText('Kies een datum'), { target: { value: '2026-11-14' } });
       expect(await screen.findByText('zaterdag 14 november 2026')).toBeInTheDocument();
+      expect(router.state.location.search).toBe('');
     } finally {
       vi.useRealTimers();
     }

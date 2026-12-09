@@ -96,10 +96,12 @@ test.describe('invoice details and the paperclip', () => {
 
     await page.goto(list());
     const table = page.getByRole('table', { name: 'Reserveringen' });
-    await page.getByLabel('Zoek een gast of tafel').fill('haton');
+    // FEAT-024 P2: the search opens from its icon.
+    await page.getByRole('button', { name: 'Zoek een gast of tafel' }).click();
+    await page.getByRole('searchbox', { name: 'Zoek een gast of tafel' }).fill('haton');
     await expect(table.getByRole('row')).toHaveCount(2);
     await expect(table).toContainText('Factuur Femke');
-    await page.getByLabel('Zoek een gast of tafel').fill('');
+    await page.getByRole('searchbox', { name: 'Zoek een gast of tafel' }).fill('');
 
     await book(page, { name: 'Zonder Factuur' }, '18:00');
     await page.reload();

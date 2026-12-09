@@ -88,6 +88,8 @@ export interface Reservation {
   /** Block B31 (FEAT-006): the invoice details, or null; never shown on public pages or in e-mails. */
   invoiceDetails: InvoiceDetails | null;
   hasInvoiceDetails: boolean;
+  /** FEAT-024 P2: the booked offer's name, or null. */
+  offerName: string | null;
   /** Block B31 (FEAT-004): the attachments that are neither deleted nor purged. */
   attachmentCount: number;
   /** Block B32 (FEAT-007 P2): the frozen Booking Experience agreement with its redemptions, or null. */
@@ -161,6 +163,11 @@ function reservationRows(trx: Transaction<DB>, locationId: string) {
         WHERE a.reservation_id = r.id AND a.location_id = r.location_id
           AND a.deleted_at IS NULL AND a.purged_at IS NULL)`.as('attachment_count'),
       )
+      // FEAT-024 P2: the booked offer's name for the matrix block (offers themselves need settings.modify).
+      .select(
+        sql<string | null>`(SELECT o.name FROM offer o
+        WHERE o.id = r.offer_id AND o.organisation_id = r.organisation_id)`.as('offer_name'),
+      )
       // Block B32: the frozen agreement and its redemptions.
       .select(agreementJson.as('agreement'))
       .where('r.location_id', '=', locationId)
@@ -231,6 +238,7 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     tags: row.tags,
     reservationTypeId: row.reservation_type_id,
     offerId: row.offer_id,
+    offerName: row.offer_name ?? null,
     phaseId: row.phase_id,
     deposit: {
       status: row.deposit_status as Deposit['status'],
