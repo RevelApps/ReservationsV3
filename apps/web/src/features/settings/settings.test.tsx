@@ -454,6 +454,14 @@ describe('group headings that fold (register DR-126)', () => {
   });
 
   // FEAT-024 P9: v48's two groups are fixed headings, not folds (the fold of block B22a is gone).
+  it('the kitchen-screen row in the phases explanation leads to More from Guestit (FEAT-024 P10)', async () => {
+    setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1)] }) });
+    renderApp(`/l/${LOC_A}/settings/phases`);
+    const row = (await screen.findByText('De keuken laten meelezen')).closest('.linkrow') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Bekijken' }));
+    expect(await screen.findByRole('heading', { name: 'Meer uit Guestit', level: 1 })).toBeInTheDocument();
+  });
+
   it('the phases stand in two fixed groups, before seating and at the table', async () => {
     setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1), phase(2, { stage: 'seated' })] }) });
     renderApp(`/l/${LOC_A}/settings/phases`);

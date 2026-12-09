@@ -272,8 +272,8 @@ function PhaseIntro({ phases }: { phases: Phase[] }) {
           {(
             [
               ['gain1', 'waitlist', 'settings.phases.toWaitlist'],
-              // "More from Guestit" arrives with P10; until then this row has no button.
-              ['gain2', null, 'settings.rtags.view'],
+              // As in the prototype: the kitchen screen is a Guestit product, shown in More from Guestit (P10).
+              ['gain2', 'settings/more', 'settings.rtags.view'],
               ['gain3', 'settings/rules', 'settings.phases.toRules'],
             ] as const
           ).map(([key, path, label], i) => (
