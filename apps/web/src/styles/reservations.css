@@ -3654,7 +3654,8 @@ body:has(.toast) .planbody .mx-wrap {
 .dockfold {
   position: absolute;
   top: 10px;
-  right: 56px;
+  /* Just before the editor's last button (Close), as the prototype inserts it. */
+  right: calc(16px + var(--btn-h) + 9px);
   z-index: 3;
   width: 36px;
   height: 36px;
@@ -3762,4 +3763,40 @@ body:has(.toast) .planbody .mx-wrap {
 }
 .vd-add {
   margin-top: 10px;
+}
+
+/* The slot for the fold button: the docked editor's last button (Close) keeps
+   room before it, so the fold never covers another action (FEAT-024 P6). */
+.edwrap.dock:has(> .dockfold) .edbar > button:last-child {
+  margin-left: 45px;
+}
+
+/* FEAT-024 P6: the guest table and profile (prototype gasttbl, guestEditor). */
+.gasttbl .rowlink {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+.gasttbl td .pill + .pill {
+  margin-left: 4px;
+}
+.guesthist-when {
+  flex: none;
+  min-width: 44px;
+  font-weight: 600;
+}
+.guestinvoice-row {
+  padding: 6px 0;
+  border-top: 1px solid var(--divider);
+}
+.guestinvoice-row b {
+  text-align: right;
+  white-space: pre-line;
+}
+.guestdelete {
+  border: 1px solid var(--critical);
+  border-radius: 10px;
+  padding: 12px;
 }

@@ -15,10 +15,12 @@ const summary = (id: string, name: string, extra: object = {}) => ({
   phoneShared: false,
   blocked: false,
   tags: [],
+  here: null,
   ...extra,
 });
+const { here: _here, ...createdSummary } = summary('09', 'Noor Nieuw', { email: 'noor@example.invalid' });
 const created = {
-  ...summary('09', 'Noor Nieuw', { email: 'noor@example.invalid' }),
+  ...createdSummary,
   organisationId: ORG,
   language: 'en',
   notes: null,
@@ -46,10 +48,15 @@ function setup(routes: Record<string, (body: unknown) => unknown> = {}, permissi
     [`GET /orgs/${ORG}/guests`]: () =>
       ok({
         items: [
-          summary('01', 'Tessa de Vries', { phone: '+31612345678', tags: ['VIP'] }),
+          summary('01', 'Tessa de Vries', {
+            phone: '+31612345678',
+            tags: ['VIP'],
+            here: { visits: 7, noShows: 0, lastVisit: '2026-11-28' },
+          }),
           summary('02', 'Bram Bakker', { blocked: true }),
         ],
         nextCursor: null,
+        total: 2,
       }),
     ...routes,
   } as never);
@@ -59,8 +66,17 @@ describe('Guests', () => {
   it('lists the guest profiles, with Guests in the navigation', async () => {
     setup();
     renderApp(`/l/${LOC_A}/guests`);
-    const list = await screen.findByRole('list', { name: 'Gasten' });
+    // FEAT-024 P6: the prototype's table — guest and phone, visits, spent (no till data: —), last, tags.
+    const list = await screen.findByRole('table', { name: 'Gasten' });
+    expect(screen.getByText('2 gasten · opgebouwd uit je eigen reserveringen')).toBeInTheDocument();
+    expect(
+      within(list)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual(['Gast', 'Bezoeken', 'Besteed', 'Laatst', 'Kenmerken']);
     expect(within(list).getByText('Tessa de Vries')).toBeInTheDocument();
+    expect(within(list).getByText('7')).toBeInTheDocument();
+    expect(within(list).getByText('28 nov', { exact: false })).toBeInTheDocument();
     expect(within(list).getByText('+31612345678')).toBeInTheDocument();
     expect(within(list).getByText('VIP')).toBeInTheDocument();
     expect(within(list).getByText('Geblokkeerd')).toBeInTheDocument();
@@ -71,8 +87,8 @@ describe('Guests', () => {
   it('New guest asks for a name, then creates the profile once, with an Idempotency-Key', async () => {
     const api = setup({ [`POST /orgs/${ORG}/guests`]: () => ok(created) });
     renderApp(`/l/${LOC_A}/guests`);
-    await screen.findByRole('list', { name: 'Gasten' });
-    fireEvent.click(screen.getByRole('button', { name: 'Nieuwe gast' }));
+    await screen.findByRole('table', { name: 'Gasten' });
+    fireEvent.click(screen.getByRole('button', { name: 'Gast' }));
     const save = await screen.findByRole('button', { name: 'Gast aanmaken' });
     fireEvent.click(save);
     expect(await screen.findByRole('alert')).toHaveTextContent('Vul de naam van de gast in.');
@@ -109,8 +125,8 @@ describe('Guests', () => {
   it('without guest.modify there is no New guest', async () => {
     setup({}, [...ALL_PERMISSIONS, 'guest.read']);
     renderApp(`/l/${LOC_A}/guests`);
-    await screen.findByRole('list', { name: 'Gasten' });
-    expect(screen.queryByRole('button', { name: 'Nieuwe gast' })).toBeNull();
+    await screen.findByRole('table', { name: 'Gasten' });
+    expect(screen.queryByRole('button', { name: 'Gast' })).toBeNull();
   });
 
   it('without guest.read the navigation has no Guests', async () => {
@@ -118,5 +134,98 @@ describe('Guests', () => {
     renderApp(`/l/${LOC_A}/reservations`);
     await screen.findByRole('navigation', { name: /hoofd/i });
     expect(screen.queryByRole('link', { name: 'Gasten' })).toBeNull();
+  });
+
+  it('a row opens the profile; a typed change is saved when the field is left, with the version (FEAT-024 P6)', async () => {
+    const guest = {
+      ...created,
+      id: summary('01', '').id,
+      name: 'Tessa de Vries',
+      phone: '+31612345678',
+      tags: ['VIP'],
+      version: 3,
+    };
+    const id = guest.id;
+    const api = setup({
+      [`GET /orgs/${ORG}/guests/${id}`]: () => ok(guest),
+      [`PUT /orgs/${ORG}/guests/${id}`]: (body) => ok({ ...guest, ...(body as object), version: 4 }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/tags`]: () =>
+        ok({
+          items: [
+            {
+              id: '0190a000-0000-7000-8000-0000000000a1',
+              kind: 'guest',
+              name: 'Allergie',
+              colour: '#C2453A',
+              description: 'Let op allergenen',
+              active: true,
+              usage: 0,
+              version: 1,
+            },
+          ],
+        }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/guests`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Tessa de Vries' }));
+    await waitFor(() => expect(router.state.location.search).toContain('g='));
+    const region = await screen.findByRole('region', { name: 'Tessa de Vries' });
+    expect(within(region).getByText('Alle wijzigingen opgeslagen')).toBeInTheDocument();
+    expect(within(region).getByRole('heading', { name: '1. Contactgegevens Verplicht' })).toBeInTheDocument();
+    const note = within(region).getByLabelText('Notitie voor het team');
+    fireEvent.change(note, { target: { value: 'Graag bij het raam' } });
+    fireEvent.blur(note);
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key.startsWith('PUT'))!.body).toMatchObject({
+      name: 'Tessa de Vries',
+      notes: 'Graag bij het raam',
+      tags: ['VIP'],
+      version: 3,
+    });
+    // A tag is switched with one click, saved with the version the first save returned.
+    fireEvent.click(within(region).getByRole('button', { name: 'Allergie' }));
+    await waitFor(() => expect(api.count(`PUT /orgs/${ORG}/guests/${id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key.startsWith('PUT'))[1]!.body).toMatchObject({
+      tags: ['VIP', 'Allergie'],
+      version: 4,
+    });
+  });
+
+  it('Delete anonymises with a reason, for guest.merge only (FEAT-024 P6, DR-161 e)', async () => {
+    const guest = { ...created, name: 'Wis Wendy', version: 2 };
+    const id = guest.id;
+    const api = setup(
+      {
+        [`GET /orgs/${ORG}/guests/${id}`]: () => ok(guest),
+        [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+        [`POST /orgs/${ORG}/guests/${id}/anonymise`]: () => ok(),
+      },
+      [...STAFF, 'guest.merge'],
+    );
+    const { router } = renderApp(`/l/${LOC_A}/guests?g=${id}`);
+    const region = await screen.findByRole('region', { name: 'Wis Wendy' });
+    fireEvent.click(within(region).getByRole('button', { name: 'Gast verwijderen' }));
+    const confirm = within(region).getByRole('button', { name: 'Anonimiseren' });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(region).getByLabelText('Reden'), { target: { value: 'Verzoek van de gast' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(api.count(`POST /orgs/${ORG}/guests/${id}/anonymise`)).toBe(1));
+    expect(api.calls.find((c) => c.key.endsWith('/anonymise'))!.body).toEqual({
+      version: 2,
+      reason: 'Verzoek van de gast',
+    });
+    expect(await screen.findByText('Wis Wendy verwijderd (geanonimiseerd).')).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).not.toContain('g='));
+  });
+
+  it('without guest.merge there is no Delete in the profile', async () => {
+    const id = created.id;
+    setup({
+      [`GET /orgs/${ORG}/guests/${id}`]: () => ok(created),
+      [`GET /orgs/${ORG}/locations/${LOC_A}/reservations/guest/${id}`]: () => ok({ items: [] }),
+    });
+    renderApp(`/l/${LOC_A}/guests?g=${id}`);
+    const region = await screen.findByRole('region', { name: 'Noor Nieuw' });
+    expect(within(region).queryByRole('button', { name: 'Gast verwijderen' })).toBeNull();
   });
 });

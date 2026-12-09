@@ -3833,7 +3833,7 @@
     "newHint": "Een gastprofiel zonder reservering.",
     "search": {
       "label": "Gasten zoeken",
-      "placeholder": "Naam, e-mail of telefoon"
+      "placeholder": "Zoek op naam of telefoon"
     },
     "empty": {
       "title": "Nog geen gasten",
@@ -3853,6 +3853,62 @@
     "dock": {
       "title": "Geen gast geopend",
       "body": "Kies iemand uit de lijst om voorkeuren, notities en bezoekhistorie te zien."
+    },
+    "count": "{count, plural, one {# gast · opgebouwd uit je eigen reserveringen} other {# gasten · opgebouwd uit je eigen reserveringen}}",
+    "add": "Gast",
+    "export": "Exporteren",
+    "col": {
+      "guest": "Gast",
+      "visits": "Bezoeken",
+      "spent": "Besteed",
+      "last": "Laatst",
+      "tags": "Kenmerken"
+    },
+    "spentUnknown": "Bestedingen zijn pas te zien met kassagegevens.",
+    "newGuest": "Nieuwe gast",
+    "editor": {
+      "saved": "Alle wijzigingen opgeslagen",
+      "saving": "Opslaan…",
+      "nameMissing": "Vul een naam in",
+      "delete": "Gast verwijderen",
+      "close": "Sluiten",
+      "meta": "{visits, plural, one {# bezoek} other {# bezoeken}} · laatst {last}",
+      "noVisits": "Nog geen bezoeken",
+      "noShows": "{count}× no-show",
+      "contact": "1. Contactgegevens",
+      "contactSub": "Waar bevestigingen en herinneringen naartoe gaan.",
+      "required": "Verplicht",
+      "tags": "Kenmerken",
+      "tagsHint": "Beheer de lijst bij",
+      "tagsLink": "Gastkenmerken",
+      "note": "2. Notitie voor het team",
+      "noteSub": "Verschijnt bij elke nieuwe reservering van deze gast.",
+      "noteLabel": "Notitie voor het team",
+      "history": "3. Bezoekhistorie",
+      "historySub": "Reserveringen van deze gast bij deze locatie, de nieuwste eerst.",
+      "historyNone": "Nog geen reservering bij deze locatie.",
+      "historyRow": "{party, plural, one {# gast} other {# gasten}} · tafel {table}",
+      "open": "Openen",
+      "invoice": "Factuurgegevens",
+      "invoiceSaved": "Bewaard",
+      "invoiceSub": "In één tik over te nemen bij een nieuwe reservering van deze gast.",
+      "invoiceRemove": "Weghalen uit het profiel",
+      "invoiceRemoved": "Factuurgegevens uit het profiel gehaald.",
+      "bx": "Booking Experiences",
+      "bxSub": "Gekozen bij het reserveren.",
+      "bxGiven": "verstrekt",
+      "bxNotGiven": "nog niet verstrekt",
+      "message": "Bericht sturen",
+      "lastChanged": "Laatst gewijzigd — {at}",
+      "conflict": "Iemand anders heeft deze gast intussen gewijzigd; je ziet nu de nieuwste versie."
+    },
+    "delete": {
+      "title": "Gast verwijderen",
+      "body": "Het profiel wordt geanonimiseerd: naam, contactgegevens, notities, factuurgegevens, berichten en bijlagen verdwijnen, ook op de reserveringen. Tellingen blijven. Dit kan niet ongedaan worden gemaakt.",
+      "reason": "Reden",
+      "reasonPlaceholder": "bijvoorbeeld: verzoek van de gast",
+      "confirm": "Anonimiseren",
+      "done": "{name} verwijderd (geanonimiseerd)."
     }
   },
   "dock": {

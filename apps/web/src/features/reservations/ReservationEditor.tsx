@@ -1329,7 +1329,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           </div>
           <span className="hint">
             {t('res.field.characteristicsHint')}{' '}
-            <Link className="btn-text inline" to={`/l/${location.id}/settings/tags`}>
+            <Link className="btn-text inline" to={`/l/${location.id}/settings/rtags`}>
               {t('res.field.tagsLink')}
             </Link>
             .

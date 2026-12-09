@@ -1,4 +1,5 @@
-import { sql } from 'kysely';
+import { type ExpressionBuilder, sql, type Transaction } from 'kysely';
+import type { DB } from '../database/db.generated.ts';
 import type { Logger } from '@guestit/observability/node';
 import { retentionCutoff } from '../audit/maintenance.ts';
 import type { Database } from '../database/database.ts';
@@ -100,107 +101,150 @@ async function anonymise(
   return withTenantContext(db, { organisationId }, async (trx) => {
     const done = await trx
       .updateTable('guest')
-      .set((eb) => ({
-        name: null,
-        // FEAT-023: the name parts are personal data too.
-        salutation: null,
-        first_name: null,
-        last_name: null,
-        company_name: null,
-        email: null,
-        phone: null,
-        notes: null,
-        tags: [],
-        // Saved invoice details are personal data too (block B31; FEAT-006 P7).
-        invoice_details: null,
-        external_system: null,
-        external_id: null,
-        anonymised_at: now,
-        version: eb('version', '+', 1),
-      }))
+      .set(erasedGuest(now))
       .where('organisation_id', '=', organisationId)
       .where('anonymised_at', 'is', null)
       .where(start === 'created' ? 'created_at' : 'last_activity_at', '<', cutoff)
       .returning('id')
       .execute();
     const ids = done.map((guest) => guest.id);
-    if (ids.length > 0) {
-      await trx
-        .updateTable('guest_location_data')
-        .set((eb) => ({ notes: null, tags: [], version: eb('version', '+', 1) }))
-        .where('organisation_id', '=', organisationId)
-        .where('guest_id', 'in', ids)
-        .execute();
-      // The contact a booking carried is the guest's personal data too (block B15).
-      await trx
-        .updateTable('reservation')
-        .set((eb) => ({
-          guest_name: null,
-          guest_salutation: null,
-          guest_first_name: null,
-          guest_last_name: null,
-          guest_company_name: null,
-          guest_email: null,
-          guest_phone: null,
-          note: null,
-          version: eb('version', '+', 1),
-        }))
-        .where('organisation_id', '=', organisationId)
-        .where('guest_id', 'in', ids)
-        .execute();
-      // FEAT-024 P5 part 3: the free text of agreements on those bookings is cleared like the note.
-      await trx
-        .updateTable('reservation_agreement')
-        .set((eb) => ({
-          text: null,
-          conditions: null,
-          product_name: null,
-          redacted_at: now,
-          version: eb('version', '+', 1),
-        }))
-        .where('organisation_id', '=', organisationId)
-        .where('redacted_at', 'is', null)
-        .where('reservation_id', 'in', (eb) =>
-          eb
-            .selectFrom('reservation')
-            .select('id')
-            .where('organisation_id', '=', organisationId)
-            .where('guest_id', 'in', ids),
-        )
-        .execute();
-      // Invoice details on those bookings are deleted with the anonymisation (block B31; FEAT-006 P7).
-      await trx
-        .deleteFrom('reservation_invoice_details')
-        .where('organisation_id', '=', organisationId)
-        .where('reservation_id', 'in', (eb) =>
-          eb
-            .selectFrom('reservation')
-            .select('id')
-            .where('organisation_id', '=', organisationId)
-            .where('guest_id', 'in', ids),
-        )
-        .execute();
-      // The guest's text messages and the staff replies are deleted, never kept anonymised (FEAT-017; DR-155 f).
-      await trx
-        .deleteFrom('guest_message')
-        .where('organisation_id', '=', organisationId)
-        .where('guest_id', 'in', ids)
-        .execute();
-      // Screenshots and documents on those bookings are deleted, never kept anonymised (FEAT-005 P10).
-      await trx
-        .updateTable('reservation_attachment')
-        .set({ deleted_at: now })
-        .where('organisation_id', '=', organisationId)
-        .where('deleted_at', 'is', null)
-        .where('reservation_id', 'in', (eb) =>
-          eb
-            .selectFrom('reservation')
-            .select('id')
-            .where('organisation_id', '=', organisationId)
-            .where('guest_id', 'in', ids),
-        )
-        .execute();
-    }
+    await eraseGuestTraces(trx, organisationId, ids, now);
     return ids.length;
   });
+}
+
+/** The profile fields an anonymisation clears (decision B9); shared by retention and staff "Delete" (FEAT-024 P6). */
+function erasedGuest(now: Date) {
+  return (eb: ExpressionBuilder<DB, 'guest'>) => ({
+    name: null,
+    // FEAT-023: the name parts are personal data too.
+    salutation: null,
+    first_name: null,
+    last_name: null,
+    company_name: null,
+    email: null,
+    phone: null,
+    notes: null,
+    tags: [],
+    // Saved invoice details are personal data too (block B31; FEAT-006 P7).
+    invoice_details: null,
+    external_system: null,
+    external_id: null,
+    anonymised_at: now,
+    version: eb('version', '+', 1),
+  });
+}
+
+/**
+ * Everything personal around anonymised guests: location notes and tags, the
+ * contact on their bookings, invoice details, text messages, attachments and
+ * agreement texts. Shared by retention and staff "Delete" (FEAT-024 P6).
+ */
+export async function eraseGuestTraces(
+  trx: Transaction<DB>,
+  organisationId: string,
+  ids: string[],
+  now: Date,
+): Promise<void> {
+  if (ids.length === 0) return;
+  await trx
+    .updateTable('guest_location_data')
+    .set((eb) => ({ notes: null, tags: [], version: eb('version', '+', 1) }))
+    .where('organisation_id', '=', organisationId)
+    .where('guest_id', 'in', ids)
+    .execute();
+  // The contact a booking carried is the guest's personal data too (block B15).
+  await trx
+    .updateTable('reservation')
+    .set((eb) => ({
+      guest_name: null,
+      guest_salutation: null,
+      guest_first_name: null,
+      guest_last_name: null,
+      guest_company_name: null,
+      guest_email: null,
+      guest_phone: null,
+      note: null,
+      version: eb('version', '+', 1),
+    }))
+    .where('organisation_id', '=', organisationId)
+    .where('guest_id', 'in', ids)
+    .execute();
+  // FEAT-024 P5 part 3: the free text of agreements on those bookings is cleared like the note.
+  await trx
+    .updateTable('reservation_agreement')
+    .set((eb) => ({
+      text: null,
+      conditions: null,
+      product_name: null,
+      redacted_at: now,
+      version: eb('version', '+', 1),
+    }))
+    .where('organisation_id', '=', organisationId)
+    .where('redacted_at', 'is', null)
+    .where('reservation_id', 'in', (eb) =>
+      eb
+        .selectFrom('reservation')
+        .select('id')
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', 'in', ids),
+    )
+    .execute();
+  // Invoice details on those bookings are deleted with the anonymisation (block B31; FEAT-006 P7).
+  await trx
+    .deleteFrom('reservation_invoice_details')
+    .where('organisation_id', '=', organisationId)
+    .where('reservation_id', 'in', (eb) =>
+      eb
+        .selectFrom('reservation')
+        .select('id')
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', 'in', ids),
+    )
+    .execute();
+  // The guest's text messages and the staff replies are deleted, never kept anonymised (FEAT-017; DR-155 f).
+  await trx
+    .deleteFrom('guest_message')
+    .where('organisation_id', '=', organisationId)
+    .where('guest_id', 'in', ids)
+    .execute();
+  // Screenshots and documents on those bookings are deleted, never kept anonymised (FEAT-005 P10).
+  await trx
+    .updateTable('reservation_attachment')
+    .set({ deleted_at: now })
+    .where('organisation_id', '=', organisationId)
+    .where('deleted_at', 'is', null)
+    .where('reservation_id', 'in', (eb) =>
+      eb
+        .selectFrom('reservation')
+        .select('id')
+        .where('organisation_id', '=', organisationId)
+        .where('guest_id', 'in', ids),
+    )
+    .execute();
+}
+
+/**
+ * FEAT-024 P6 (register DR-161 e; decision B9): staff "Delete" of one guest —
+ * the profile is anonymised exactly as retention does, never deleted, in the
+ * caller's transaction. False when the guest is not live (merged, anonymised).
+ */
+export async function anonymiseGuest(
+  trx: Transaction<DB>,
+  organisationId: string,
+  guestId: string,
+  now: Date,
+): Promise<boolean> {
+  const done = await trx
+    .updateTable('guest')
+    .set(erasedGuest(now))
+    .where('organisation_id', '=', organisationId)
+    .where('id', '=', guestId)
+    .where('anonymised_at', 'is', null)
+    .where('merged_into_id', 'is', null)
+    .returning('id')
+    .execute();
+  if (done.length === 0) return false;
+  await eraseGuestTraces(trx, organisationId, [guestId], now);
+  return true;
 }

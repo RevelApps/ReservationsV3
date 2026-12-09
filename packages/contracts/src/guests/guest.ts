@@ -136,12 +136,31 @@ export const GuestQuery = z.strictObject({
   q: z.string().trim().min(2).max(100).optional(),
   limit: z.coerce.number().int().min(1).max(GUEST_PAGE_MAX).optional(),
   cursor: z.string().min(1).max(400).optional(),
+  /**
+   * FEAT-024 P6: a location in the caller's reach; each item then carries
+   * `here` (visits, no-shows and the last visit there). Out of reach: 404.
+   */
+  locationId: z.uuid().optional(),
 });
 export type GuestQuery = z.infer<typeof GuestQuery>;
 
+/** FEAT-024 P6: a guest's figures at one location (the prototype's Visits and Last columns). */
+export const GuestHere = z.object({
+  visits: z.int(),
+  noShows: z.int(),
+  /** The business date of the last finished visit there; null = none. */
+  lastVisit: z.iso.date().nullable(),
+});
+export type GuestHere = z.infer<typeof GuestHere>;
+
+export const GuestListItem = GuestSummary.extend({ here: GuestHere.nullable() });
+export type GuestListItem = z.infer<typeof GuestListItem>;
+
 export const GuestPage = z.object({
-  items: z.array(GuestSummary),
+  items: z.array(GuestListItem),
   nextCursor: z.string().nullable(),
+  /** FEAT-024 P6: how many live guests match (the prototype's "N guests"). */
+  total: z.int(),
 });
 export type GuestPage = z.infer<typeof GuestPage>;
 
@@ -169,6 +188,14 @@ export const MergeResult = z.object({
 export type MergeResult = z.infer<typeof MergeResult>;
 
 export const ReasonRequest = z.strictObject({ reason: AuditReason });
+
+/**
+ * FEAT-024 P6 (register DR-161 e; decision B9): POST /guests/{id}/anonymise —
+ * staff "Delete" of a guest anonymises the profile as retention does; it is
+ * never deleted. `guest.merge` (managers), with the version and a reason.
+ */
+export const AnonymiseGuestRequest = z.strictObject({ reason: AuditReason, version: z.int().min(1) });
+export type AnonymiseGuestRequest = z.infer<typeof AnonymiseGuestRequest>;
 export type ReasonRequest = z.infer<typeof ReasonRequest>;
 
 export const UndoMergeResult = z.object({

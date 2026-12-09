@@ -1824,6 +1824,34 @@ export class ReservationsService extends ScopedRepository {
    * EXPERIENCE_ALREADY_ISSUED; never on a cancelled or no-show reservation
    * (409 RESERVATION_NOT_LIVE) or a dropped agreement (409 EXPERIENCE_DROPPED).
    */
+  /**
+   * FEAT-024 P6: the visit history of one guest at this location (the guest
+   * profile's "Visit history"), newest first, at most 50; hidden (deleted)
+   * reservations are left out. A guest id with no reservations here is an
+   * empty list (the guest itself is checked by the guest routes).
+   */
+  forGuest(scope: TenantContext, guestId: string): Promise<Reservation[]> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const rows = await trx
+        .selectFrom('reservation')
+        .select('id')
+        .where('location_id', '=', location)
+        .where('guest_id', '=', guestId)
+        .where('hidden_at', 'is', null)
+        .orderBy('start_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(50)
+        .execute();
+      const found = await loadReservations(
+        trx,
+        location,
+        rows.map((row) => row.id),
+      );
+      return found.sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
+    });
+  }
+
   // ---- agreements and benefits (FEAT-024 P5 part 3; register DR-161 o) ----
 
   /** The agreements of one reservation that are not removed, oldest first (reservation.read on the route). */

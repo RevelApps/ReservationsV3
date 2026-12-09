@@ -3833,7 +3833,7 @@
     "newHint": "A guest profile without a reservation.",
     "search": {
       "label": "Search guests",
-      "placeholder": "Name, email or phone"
+      "placeholder": "Search by name or phone"
     },
     "empty": {
       "title": "No guests yet",
@@ -3853,6 +3853,62 @@
     "dock": {
       "title": "No guest opened",
       "body": "Choose someone from the list to see preferences, notes and visit history."
+    },
+    "count": "{count, plural, one {# guest · built from your own reservations} other {# guests · built from your own reservations}}",
+    "add": "Guest",
+    "export": "Export",
+    "col": {
+      "guest": "Guest",
+      "visits": "Visits",
+      "spent": "Spent",
+      "last": "Last",
+      "tags": "Tags"
+    },
+    "spentUnknown": "Spending is only shown with till data.",
+    "newGuest": "New guest",
+    "editor": {
+      "saved": "All changes saved",
+      "saving": "Saving…",
+      "nameMissing": "Fill in a name",
+      "delete": "Delete guest",
+      "close": "Close",
+      "meta": "{visits, plural, one {# visit} other {# visits}} · last {last}",
+      "noVisits": "No visits yet",
+      "noShows": "{count}× no-show",
+      "contact": "1. Contact details",
+      "contactSub": "Where confirmations and reminders go.",
+      "required": "Required",
+      "tags": "Tags",
+      "tagsHint": "Manage the list at",
+      "tagsLink": "Guest tags",
+      "note": "2. Note for the team",
+      "noteSub": "Shown with every new reservation of this guest.",
+      "noteLabel": "Note for the team",
+      "history": "3. Visit history",
+      "historySub": "This guest’s reservations at this location, newest first.",
+      "historyNone": "No reservation at this location yet.",
+      "historyRow": "{party, plural, one {# guest} other {# guests}} · table {table}",
+      "open": "Open",
+      "invoice": "Invoice details",
+      "invoiceSaved": "Saved",
+      "invoiceSub": "Copied in one tap to a new reservation of this guest.",
+      "invoiceRemove": "Remove from the profile",
+      "invoiceRemoved": "Invoice details removed from the profile.",
+      "bx": "Booking Experiences",
+      "bxSub": "Chosen when booking.",
+      "bxGiven": "given",
+      "bxNotGiven": "not given yet",
+      "message": "Send message",
+      "lastChanged": "Last changed — {at}",
+      "conflict": "Someone else changed this guest in the meantime; you now see the newest version."
+    },
+    "delete": {
+      "title": "Delete guest",
+      "body": "The profile is anonymised: name, contact details, notes, invoice details, messages and attachments are removed, also on the reservations. Counts stay. This cannot be undone.",
+      "reason": "Reason",
+      "reasonPlaceholder": "for example: the guest’s request",
+      "confirm": "Anonymise",
+      "done": "{name} deleted (anonymised)."
     }
   },
   "dock": {

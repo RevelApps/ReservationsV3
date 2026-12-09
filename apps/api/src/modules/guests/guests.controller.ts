@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import {
+  AnonymiseGuestRequest,
   CreateGuestRequest,
   type Guest,
   type GuestExport,
@@ -69,6 +70,18 @@ export class GuestsController {
     @Body(new ZodBody(UpdateGuestRequest)) body: UpdateGuestRequest,
   ): Promise<Guest> {
     return this.guests.update(ctx, idOf(guestId), body);
+  }
+
+  /** FEAT-024 P6 (DR-161 e; decision B9): "Delete" anonymises the guest; managers only. */
+  @Post('guests/:guestId/anonymise')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('guest.merge', { perLocation: true })
+  async anonymise(
+    @Ctx() ctx: RequestContext,
+    @Param('guestId') guestId: string,
+    @Body(new ZodBody(AnonymiseGuestRequest)) body: AnonymiseGuestRequest,
+  ): Promise<void> {
+    await this.guests.anonymise(ctx, idOf(guestId), body);
   }
 
   /** Block B31 (FEAT-006 P4; DR-93): *Save to guest profile*, or null to remove the saved details. */

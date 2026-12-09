@@ -297,6 +297,9 @@ import {
   RecordConsentRequest,
   UndoMergeResult,
   UpdateGuestRequest,
+  AnonymiseGuestRequest,
+  GuestListItem,
+  GuestHere,
 } from '../guests/guest.ts';
 import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
 import {
@@ -682,6 +685,9 @@ function registerGuests(registry: OpenAPIRegistry): void {
     GuestPage,
     CreateGuestRequest,
     UpdateGuestRequest,
+    AnonymiseGuestRequest,
+    GuestListItem,
+    GuestHere,
     RecordConsentRequest,
     MergeGuestRequest,
     MergeResult,
@@ -778,6 +784,24 @@ function registerGuests(registry: OpenAPIRegistry): void {
       200: withRequestId('Updated', 'Guest'),
       ...write,
       409: err('STALE_VERSION, GUEST_EMAIL_EXISTS or GUEST_NOT_LIVE (merged or anonymised)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/guests/{guestId}/anonymise',
+    operationId: 'anonymiseGuest',
+    tags: ['guests'],
+    summary:
+      'FEAT-024 P6 (register DR-161 e; decision B9): staff "Delete" — the guest is anonymised exactly as retention ' +
+      'does (profile, booking contacts, invoice details, messages, attachments, agreement texts), never deleted ' +
+      '(permission guest.merge; version and reason required). Audited guest.anonymised.',
+    security,
+    parameters: change('GuestId'),
+    request: { body: body('AnonymiseGuestRequest') },
+    responses: {
+      204: { description: 'Anonymised', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+      409: err('STALE_VERSION or GUEST_NOT_LIVE (merged or anonymised)'),
     },
   });
   registry.registerPath({
@@ -2100,6 +2124,18 @@ function registerReservations(registry: OpenAPIRegistry): void {
     security,
     parameters: params('OrgId', 'LocationId', 'ReservationId'),
     responses: { 200: withRequestId('The reminder', 'ReservationReminder'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/guest/{guestId}`,
+    operationId: 'listGuestReservations',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P6: one guest’s visit history at this location (reservation.read), newest first, at most 50; ' +
+      'deleted (hidden) reservations are left out.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GuestId'),
+    responses: { 200: withRequestId('The reservations', 'ReservationList'), ...read },
   });
   registry.registerPath({
     method: 'get',

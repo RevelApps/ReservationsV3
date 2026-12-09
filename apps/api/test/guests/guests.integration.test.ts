@@ -441,6 +441,128 @@ describe('search (GUEST-003)', () => {
   });
 });
 
+describe('the guest list and profile as in the prototype (FEAT-024 P6)', () => {
+  let zoneId: string;
+  const book = async (guestId: string, date: string, visit: 'expected' | 'done', name = 'Profiel Gast') =>
+    (
+      await owner.query<{ id: string }>(
+        `INSERT INTO reservation (organisation_id, location_id, guest_id, start_at, business_date, time_zone,
+           duration_min, party_size, zone_id, booking_status, visit_status, channel, source, guest_name,
+           arrived_at, seated_at, left_at)
+         VALUES ($1, $2, $3, ($4 || 'T17:00:00Z')::timestamptz, $4::date, 'Europe/Amsterdam', 90, 2, $5, 'confirmed',
+           $6, 'counter', 'phone', $7,
+           CASE WHEN $6 = 'done' THEN ($4 || 'T17:00:00Z')::timestamptz END,
+           CASE WHEN $6 = 'done' THEN ($4 || 'T17:05:00Z')::timestamptz END,
+           CASE WHEN $6 = 'done' THEN ($4 || 'T18:30:00Z')::timestamptz END)
+         RETURNING id`,
+        [org.organisationId, org.locationId, guestId, date, zoneId, visit, name],
+      )
+    ).rows[0]!.id;
+
+  beforeAll(async () => {
+    zoneId = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO zone (organisation_id, location_id, name) VALUES ($1, $2, 'Profielzaal') RETURNING id`,
+        [org.organisationId, org.locationId],
+      )
+    ).rows[0]!.id;
+  });
+
+  it('the list carries visits, no-shows and the last visit at the location, and the total', async () => {
+    const guest = await create({ name: 'Zwaluw Profiel', email: nextEmail('zwaluw') });
+    await book(guest.id, '2026-10-02', 'done');
+    await book(guest.id, '2026-10-20', 'done');
+    await book(guest.id, '2026-12-01', 'expected');
+    await owner.query(
+      `INSERT INTO guest_location_data (organisation_id, location_id, guest_id, visits, no_shows)
+       VALUES ($1, $2, $3, 2, 1)
+       ON CONFLICT (guest_id, location_id) DO UPDATE SET visits = 2, no_shows = 1`,
+      [org.organisationId, org.locationId, guest.id],
+    );
+    const res = await admin.send('get', `${base()}/guests?q=zwaluw&locationId=${org.locationId}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const page = GuestPage.parse(res.body);
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({ id: guest.id, here: { visits: 2, noShows: 1, lastVisit: '2026-10-20' } });
+    // Without a location: no figures; the total still counts.
+    const plain = GuestPage.parse((await admin.send('get', `${base()}/guests?q=zwaluw`)).body);
+    expect(plain.items[0]!.here).toBeNull();
+    expect(plain.total).toBe(1);
+    // A location outside the organisation is out of reach.
+    const foreign = await admin.send('get', `${base()}/guests?locationId=0192f0a0-0000-7000-8000-00000000beef`);
+    expect(foreign.status).toBe(404);
+  });
+
+  it('the visit history lists the guest’s reservations here, newest first', async () => {
+    const guest = await create({ name: 'Historie Henk', email: nextEmail('historie') });
+    const first = await book(guest.id, '2026-09-01', 'done');
+    const second = await book(guest.id, '2026-11-01', 'done');
+    const res = await admin.send('get', `${base()}/locations/${org.locationId}/reservations/guest/${guest.id}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((res.body as { items: { id: string }[] }).items.map((r) => r.id)).toEqual([second, first]);
+  });
+
+  it('"Delete" anonymises the profile and its bookings’ contact; needs the version and a reason; managers only', async () => {
+    const guest = await create({
+      name: 'Wis Wendy',
+      email: nextEmail('wis'),
+      phone: '+31612340077',
+      notes: 'Rolstoel',
+    });
+    const booking = await book(guest.id, '2026-10-05', 'done', 'Wis Wendy');
+    const url = `${base()}/guests/${guest.id}/anonymise`;
+    expect((await admin.send('post', url, { version: guest.version }, { headers: idempotency() })).status).toBe(422);
+    const stale = await admin.send(
+      'post',
+      url,
+      { version: guest.version + 1, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    // Floor staff may not.
+    const user = await createStaff(app);
+    await grant(app, user.id, { organisationId: org.organisationId, locationId: org.locationId }, 'floor_staff');
+    const floor = await signIn(app, user.email);
+    expect(
+      (
+        await floor.send(
+          'post',
+          url,
+          { version: guest.version, reason: 'Verzoek van de gast' },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(403);
+    const done = await admin.send(
+      'post',
+      url,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(done.status, JSON.stringify(done.body)).toBe(204);
+    const after = await fetchGuest(guest.id);
+    expect(after).toMatchObject({ status: 'anonymised', name: null, email: null, phone: null, notes: null });
+    expect(
+      (await owner.query('SELECT guest_name, guest_email, guest_phone FROM reservation WHERE id = $1', [booking]))
+        .rows[0],
+    ).toEqual({ guest_name: null, guest_email: null, guest_phone: null });
+    const audit = await owner.query<{ after_json: { reason: string } }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.anonymised'",
+      [guest.id],
+    );
+    expect(audit.rows.map((row) => row.after_json.reason)).toEqual(['Verzoek van de gast']);
+    // Gone from the list; a second time is refused.
+    expect(GuestPage.parse((await admin.send('get', `${base()}/guests?q=wis wendy`)).body).total).toBe(0);
+    const again = await admin.send(
+      'post',
+      url,
+      { version: after.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(errorOf(again).code).toBe('GUEST_NOT_LIVE');
+  });
+});
+
 describe('export (product owner 2026-11-13, DR-52)', () => {
   it('exports one guest with its merged profiles and consent history, audited with the reason', async () => {
     const target = await create({ name: 'Mila Mertens', email: nextEmail() });

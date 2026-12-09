@@ -3833,7 +3833,7 @@
     "newHint": "Ein Gästeprofil ohne Reservierung.",
     "search": {
       "label": "Gäste suchen",
-      "placeholder": "Name, E-Mail oder Telefon"
+      "placeholder": "Nach Name oder Telefon suchen"
     },
     "empty": {
       "title": "Noch keine Gäste",
@@ -3853,6 +3853,62 @@
     "dock": {
       "title": "Kein Gast geöffnet",
       "body": "Wählen Sie jemanden aus der Liste, um Vorlieben, Notizen und Besuchsverlauf zu sehen."
+    },
+    "count": "{count, plural, one {# Gast · aus Ihren eigenen Reservierungen aufgebaut} other {# Gäste · aus Ihren eigenen Reservierungen aufgebaut}}",
+    "add": "Gast",
+    "export": "Exportieren",
+    "col": {
+      "guest": "Gast",
+      "visits": "Besuche",
+      "spent": "Ausgegeben",
+      "last": "Zuletzt",
+      "tags": "Merkmale"
+    },
+    "spentUnknown": "Ausgaben sind erst mit Kassendaten sichtbar.",
+    "newGuest": "Neuer Gast",
+    "editor": {
+      "saved": "Alle Änderungen gespeichert",
+      "saving": "Speichern…",
+      "nameMissing": "Namen eingeben",
+      "delete": "Gast löschen",
+      "close": "Schließen",
+      "meta": "{visits, plural, one {# Besuch} other {# Besuche}} · zuletzt {last}",
+      "noVisits": "Noch keine Besuche",
+      "noShows": "{count}× No-Show",
+      "contact": "1. Kontaktdaten",
+      "contactSub": "Wohin Bestätigungen und Erinnerungen gehen.",
+      "required": "Pflicht",
+      "tags": "Merkmale",
+      "tagsHint": "Liste verwalten unter",
+      "tagsLink": "Gastmerkmale",
+      "note": "2. Notiz für das Team",
+      "noteSub": "Erscheint bei jeder neuen Reservierung dieses Gastes.",
+      "noteLabel": "Notiz für das Team",
+      "history": "3. Besuchshistorie",
+      "historySub": "Reservierungen dieses Gastes an diesem Standort, die neuesten zuerst.",
+      "historyNone": "Noch keine Reservierung an diesem Standort.",
+      "historyRow": "{party, plural, one {# Gast} other {# Gäste}} · Tisch {table}",
+      "open": "Öffnen",
+      "invoice": "Rechnungsdaten",
+      "invoiceSaved": "Gespeichert",
+      "invoiceSub": "Mit einem Tipp in eine neue Reservierung dieses Gastes übernehmen.",
+      "invoiceRemove": "Aus dem Profil entfernen",
+      "invoiceRemoved": "Rechnungsdaten aus dem Profil entfernt.",
+      "bx": "Booking Experiences",
+      "bxSub": "Bei der Reservierung gewählt.",
+      "bxGiven": "ausgegeben",
+      "bxNotGiven": "noch nicht ausgegeben",
+      "message": "Nachricht senden",
+      "lastChanged": "Zuletzt geändert — {at}",
+      "conflict": "Jemand anderes hat diesen Gast inzwischen geändert; Sie sehen jetzt die neueste Version."
+    },
+    "delete": {
+      "title": "Gast löschen",
+      "body": "Das Profil wird anonymisiert: Name, Kontaktdaten, Notizen, Rechnungsdaten, Nachrichten und Anhänge werden entfernt, auch bei den Reservierungen. Zählungen bleiben. Dies kann nicht rückgängig gemacht werden.",
+      "reason": "Grund",
+      "reasonPlaceholder": "zum Beispiel: Wunsch des Gastes",
+      "confirm": "Anonymisieren",
+      "done": "{name} gelöscht (anonymisiert)."
     }
   },
   "dock": {

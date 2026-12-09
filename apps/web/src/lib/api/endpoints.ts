@@ -132,6 +132,8 @@ import {
   ReservationList,
   ReservationResult,
   ReservationReminder,
+  type UpdateGuestRequest,
+  type AnonymiseGuestRequest,
   ReservationAgreement,
   ReservationAgreementList,
   type CreateAgreementRequest,
@@ -705,10 +707,24 @@ export const api = {
   deleteAttachment: (scope: Scope, attachmentId: string) =>
     apiRequest('DELETE', at(scope, `/attachments/${encodeURIComponent(attachmentId)}`)),
   // ---- FEAT-014 item 6: Guests, with New guest (DR-145) ----
-  guests: (organisationId: string, filter: { q?: string; cursor?: string }) =>
-    apiRequest('GET', `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor })}`, {
-      schema: GuestPage,
+  guests: (organisationId: string, filter: { q?: string; cursor?: string; locationId?: string }) =>
+    apiRequest(
+      'GET',
+      `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor, locationId: filter.locationId })}`,
+      { schema: GuestPage },
+    ),
+  /** FEAT-024 P6: the profile editor saves the full set of editable fields with the version. */
+  updateGuest: (organisationId: string, guestId: string, body: UpdateGuestRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}`, {
+      body,
+      schema: Guest,
+      ...keyed,
     }),
+  /** FEAT-024 P6 (DR-161 e): "Delete" anonymises. */
+  anonymiseGuest: (organisationId: string, guestId: string, body: AnonymiseGuestRequest) =>
+    apiRequest('POST', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}/anonymise`, { body }),
+  guestReservations: (scope: Scope, guestId: string) =>
+    apiRequest('GET', at(scope, `/reservations/guest/${encodeURIComponent(guestId)}`), { schema: ReservationList }),
   createGuest: (organisationId: string, body: CreateGuestRequest, keyed: Keyed = {}) =>
     apiRequest('POST', `${org(organisationId)}/guests`, { body, schema: Guest, ...keyed }),
   // ---- block B31: invoice details saved on the guest (FEAT-006 P4; register DR-93) ----

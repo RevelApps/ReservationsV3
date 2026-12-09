@@ -3833,7 +3833,7 @@
     "newHint": "Un profil client sans réservation.",
     "search": {
       "label": "Rechercher des clients",
-      "placeholder": "Nom, e-mail ou téléphone"
+      "placeholder": "Rechercher par nom ou téléphone"
     },
     "empty": {
       "title": "Pas encore de clients",
@@ -3853,6 +3853,62 @@
     "dock": {
       "title": "Aucun client ouvert",
       "body": "Choisissez quelqu'un dans la liste pour voir préférences, notes et historique des visites."
+    },
+    "count": "{count, plural, one {# client · construit à partir de vos propres réservations} other {# clients · construits à partir de vos propres réservations}}",
+    "add": "Client",
+    "export": "Exporter",
+    "col": {
+      "guest": "Client",
+      "visits": "Visites",
+      "spent": "Dépensé",
+      "last": "Dernière",
+      "tags": "Caractéristiques"
+    },
+    "spentUnknown": "Les dépenses ne s’affichent qu’avec les données de caisse.",
+    "newGuest": "Nouveau client",
+    "editor": {
+      "saved": "Toutes les modifications enregistrées",
+      "saving": "Enregistrement…",
+      "nameMissing": "Saisissez un nom",
+      "delete": "Supprimer le client",
+      "close": "Fermer",
+      "meta": "{visits, plural, one {# visite} other {# visites}} · dernière {last}",
+      "noVisits": "Pas encore de visites",
+      "noShows": "{count}× no-show",
+      "contact": "1. Coordonnées",
+      "contactSub": "Où vont les confirmations et les rappels.",
+      "required": "Obligatoire",
+      "tags": "Caractéristiques",
+      "tagsHint": "Gérez la liste dans",
+      "tagsLink": "Caractéristiques des clients",
+      "note": "2. Note pour l’équipe",
+      "noteSub": "Apparaît à chaque nouvelle réservation de ce client.",
+      "noteLabel": "Note pour l’équipe",
+      "history": "3. Historique des visites",
+      "historySub": "Réservations de ce client dans cet établissement, les plus récentes d’abord.",
+      "historyNone": "Pas encore de réservation dans cet établissement.",
+      "historyRow": "{party, plural, one {# client} other {# clients}} · table {table}",
+      "open": "Ouvrir",
+      "invoice": "Données de facturation",
+      "invoiceSaved": "Enregistrées",
+      "invoiceSub": "Reprises en un geste dans une nouvelle réservation de ce client.",
+      "invoiceRemove": "Retirer du profil",
+      "invoiceRemoved": "Données de facturation retirées du profil.",
+      "bx": "Booking Experiences",
+      "bxSub": "Choisies lors de la réservation.",
+      "bxGiven": "remis",
+      "bxNotGiven": "pas encore remis",
+      "message": "Envoyer un message",
+      "lastChanged": "Dernière modification — {at}",
+      "conflict": "Quelqu’un d’autre a modifié ce client entre-temps ; vous voyez la version la plus récente."
+    },
+    "delete": {
+      "title": "Supprimer le client",
+      "body": "Le profil est anonymisé : nom, coordonnées, notes, données de facturation, messages et pièces jointes sont supprimés, y compris sur les réservations. Les comptages restent. Action irréversible.",
+      "reason": "Motif",
+      "reasonPlaceholder": "par exemple : demande du client",
+      "confirm": "Anonymiser",
+      "done": "{name} supprimé (anonymisé)."
     }
   },
   "dock": {

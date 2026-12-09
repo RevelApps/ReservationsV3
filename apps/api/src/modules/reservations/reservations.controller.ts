@@ -128,6 +128,13 @@ export class ReservationsController {
     return toResult(await this.reservations.create(ctx.scope, input, staff(ctx)));
   }
 
+  /** FEAT-024 P6: one guest's visit history here (declared before :reservationId). */
+  @Get('guest/:guestId')
+  @RequirePermission('reservation.read')
+  async forGuest(@Ctx() ctx: RequestContext, @Param('guestId') guestId: string): Promise<ReservationList> {
+    return { items: (await this.reservations.forGuest(ctx.scope, idOf(guestId))).map(toDto) };
+  }
+
   @Get(':reservationId')
   @RequirePermission('reservation.read')
   async get(@Ctx() ctx: RequestContext, @Param('reservationId') id: string): Promise<ReservationDto> {

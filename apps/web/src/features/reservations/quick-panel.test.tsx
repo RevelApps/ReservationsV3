@@ -134,9 +134,11 @@ describe('the quick panel (FEAT-023)', () => {
                 phoneShared: false,
                 blocked: false,
                 tags: ['VIP'],
+                here: null,
               },
             ],
             nextCursor: null,
+            total: 1,
           }),
         [`GET /orgs/${ORG}/guests/${GUEST_ID}`]: () =>
           ok({
