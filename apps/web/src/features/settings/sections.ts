@@ -34,6 +34,8 @@ export type SectionKey =
   | 'messages'
   | 'google'
   | 'pos'
+  | 'intg'
+  | 'more'
   | 'import'
   | 'staff'
   | 'setup'
@@ -97,8 +99,11 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
   {
     group: 'integrations',
     sections: [
+      // FEAT-024 P10: the prototype's Integrations overview and More from Guestit lead this group.
+      { key: 'intg', icon: 'plug', read: 'settings.modify', write: 'settings.modify' },
       { key: 'google', icon: 'location', read: 'settings.modify', write: 'settings.modify' },
       { key: 'pos', icon: 'receipt', read: 'integration.manage', write: 'integration.manage' },
+      { key: 'more', icon: 'spark', read: 'settings.modify', write: 'settings.modify' },
     ],
   },
   {

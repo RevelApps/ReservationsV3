@@ -1063,7 +1063,9 @@
       "staff": "Medewerkers",
       "wed": "Widgeteditor",
       "menus": "Menu's",
-      "setup": "Instapstappen"
+      "setup": "Instapstappen",
+      "intg": "Integraties",
+      "more": "Meer uit Guestit"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -3750,6 +3752,88 @@
           "title": "Medewerkers toegang geven",
           "body": "Wie reserveringen mag aannemen, wijzigen en afzeggen.",
           "button": "Naar medewerkers"
+        }
+      }
+    },
+    "intg": {
+      "title": "Integraties",
+      "sub": "Word gevonden buiten je eigen site — zonder twee agenda's bij te houden.",
+      "guide": "Alles wat hier binnenkomt landt in dezelfde agenda. Je eigen widget en Google kosten geen commissie; portalen rekenen per gast af.",
+      "setUp": "Instellen",
+      "manage": "Beheren",
+      "connect": "Koppelen",
+      "connected": "Verbonden",
+      "moreInfo": "Meer informatie",
+      "free": "Gratis",
+      "commission": "Commissie",
+      "guestit": "Guestit",
+      "ownProvider": "Eigen provider",
+      "google": {
+        "name": "Google Reservations",
+        "desc": "Ontvang rechtstreeks reserveringen via Google Search en Google Maps."
+      },
+      "widget": {
+        "name": "Website-widget",
+        "desc": "De reserveerknop op je eigen site."
+      },
+      "social": {
+        "name": "Instagram & Facebook",
+        "desc": "Een reserveerknop op je profiel en in je posts."
+      },
+      "thefork": {
+        "name": "TheFork",
+        "desc": "Boekingen uit het portaal komen binnen in dezelfde agenda."
+      },
+      "pos": {
+        "name": "Guestit Kassa",
+        "desc": "Koppel de kassa aan je reserveringen: walk-ins van de kassa komen binnen in dezelfde agenda."
+      },
+      "payments": {
+        "name": "Mollie · Pay.nl · Adyen",
+        "desc": "Aanbetalingen en no-showgarantie via je eigen provider."
+      },
+      "googleSide": "Gasten zien een reserveerknop bij je bedrijfsprofiel in Zoeken en Maps en boeken rechtstreeks bij jou, in dezelfde agenda.",
+      "viaGoogle": "Boekingen via Google deze maand",
+      "viaLink": "Waarvan via je Google-link",
+      "posCardTitle": "Koppel je kassa",
+      "posCard": "Met Guestit Kassa opent de reservering de tafel automatisch, ziet de keuken de allergie en weet je per gast wat er besteed is."
+    },
+    "more": {
+      "title": "Meer uit Guestit",
+      "sub": "De rest van je zaak kan op hetzelfde platform draaien.",
+      "advice": "Advies aanvragen",
+      "heroTitle": "Eén gast, één dossier",
+      "hero1": "Je reserveringen weten wie er komt. Je kassa weet wat er besteed is. Zolang die twee los staan, blijft je gastenbestand een namenlijst.",
+      "hero2": "Koppel je ze, dan opent de reservering de tafel, ziet de keuken de allergie en weet je per gast wat een bezoek waard is.",
+      "toIntegrations": "Naar integraties",
+      "payTitle": "Wat je nu betaalt",
+      "thisMonth": "Reserveringen deze maand",
+      "costs": "Kosten",
+      "payNote": "Je abonnement en de kosten per maand staan hier zodra ze in Guestit beschikbaar zijn.",
+      "products": {
+        "pos": {
+          "name": "Kassa",
+          "desc": "Rekening op de reservering, besteding per gast."
+        },
+        "tablet": {
+          "name": "Tablet Menu",
+          "desc": "Je kaart op tafel, altijd actueel."
+        },
+        "qr": {
+          "name": "QR Ordering",
+          "desc": "Gasten bestellen zelf vanaf hun plek."
+        },
+        "kds": {
+          "name": "Keukenscherm",
+          "desc": "Bonnen en allergieën direct in de keuken."
+        },
+        "handheld": {
+          "name": "Handheld",
+          "desc": "Bestellen aan tafel zonder heen en weer."
+        },
+        "ai": {
+          "name": "AI Insights",
+          "desc": "Voorspelde drukte, inkoop en bezetting."
         }
       }
     }

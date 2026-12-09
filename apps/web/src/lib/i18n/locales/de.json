@@ -1063,7 +1063,9 @@
       "staff": "Mitarbeitende",
       "wed": "Widget-Editor",
       "menus": "Speisekarten",
-      "setup": "Einrichtungsschritte"
+      "setup": "Einrichtungsschritte",
+      "intg": "Integrationen",
+      "more": "Mehr von Guestit"
     },
     "sub": {
       "general": "Daten, Warteliste, Walk-ins und Geld.",
@@ -3750,6 +3752,88 @@
           "title": "Mitarbeitern Zugang geben",
           "body": "Wer Reservierungen annehmen, ändern und absagen darf.",
           "button": "Zu den Mitarbeitern"
+        }
+      }
+    },
+    "intg": {
+      "title": "Integrationen",
+      "sub": "Werden Sie außerhalb Ihrer eigenen Website gefunden — ohne zwei Kalender zu führen.",
+      "guide": "Alles, was hier hereinkommt, landet im selben Kalender. Ihr eigenes Widget und Google kosten keine Provision; Portale rechnen pro Gast ab.",
+      "setUp": "Einrichten",
+      "manage": "Verwalten",
+      "connect": "Verbinden",
+      "connected": "Verbunden",
+      "moreInfo": "Mehr Informationen",
+      "free": "Kostenlos",
+      "commission": "Provision",
+      "guestit": "Guestit",
+      "ownProvider": "Eigener Anbieter",
+      "google": {
+        "name": "Google Reservations",
+        "desc": "Erhalten Sie Reservierungen direkt über Google Suche und Google Maps."
+      },
+      "widget": {
+        "name": "Website-Widget",
+        "desc": "Der Reservierungsknopf auf Ihrer eigenen Website."
+      },
+      "social": {
+        "name": "Instagram & Facebook",
+        "desc": "Ein Reservierungsknopf in Ihrem Profil und in Ihren Beiträgen."
+      },
+      "thefork": {
+        "name": "TheFork",
+        "desc": "Buchungen aus dem Portal kommen im selben Kalender an."
+      },
+      "pos": {
+        "name": "Guestit Kasse",
+        "desc": "Verbinden Sie die Kasse mit Ihren Reservierungen: Walk-ins von der Kasse kommen im selben Kalender an."
+      },
+      "payments": {
+        "name": "Mollie · Pay.nl · Adyen",
+        "desc": "Anzahlungen und No-Show-Garantie über Ihren eigenen Anbieter."
+      },
+      "googleSide": "Gäste sehen einen Reservierungsknopf in Ihrem Unternehmensprofil in der Suche und in Maps und buchen direkt bei Ihnen, im selben Kalender.",
+      "viaGoogle": "Buchungen über Google diesen Monat",
+      "viaLink": "Davon über Ihren Google-Link",
+      "posCardTitle": "Verbinden Sie Ihre Kasse",
+      "posCard": "Mit der Guestit Kasse öffnet die Reservierung den Tisch automatisch, die Küche sieht die Allergie und Sie wissen, was jeder Gast ausgegeben hat."
+    },
+    "more": {
+      "title": "Mehr von Guestit",
+      "sub": "Der Rest Ihres Betriebs kann auf derselben Plattform laufen.",
+      "advice": "Beratung anfragen",
+      "heroTitle": "Ein Gast, eine Akte",
+      "hero1": "Ihre Reservierungen wissen, wer kommt. Ihre Kasse weiß, was ausgegeben wurde. Solange beides getrennt ist, bleibt Ihre Gästedatei eine Namensliste.",
+      "hero2": "Verbinden Sie beides, dann öffnet die Reservierung den Tisch, die Küche sieht die Allergie und Sie wissen, was ein Besuch pro Gast wert ist.",
+      "toIntegrations": "Zu den Integrationen",
+      "payTitle": "Was Sie jetzt zahlen",
+      "thisMonth": "Reservierungen diesen Monat",
+      "costs": "Kosten",
+      "payNote": "Ihr Abonnement und die monatlichen Kosten erscheinen hier, sobald sie in Guestit verfügbar sind.",
+      "products": {
+        "pos": {
+          "name": "Kasse",
+          "desc": "Die Rechnung an der Reservierung, Ausgaben pro Gast."
+        },
+        "tablet": {
+          "name": "Tablet Menu",
+          "desc": "Ihre Karte auf dem Tisch, immer aktuell."
+        },
+        "qr": {
+          "name": "QR Ordering",
+          "desc": "Gäste bestellen selbst von ihrem Platz aus."
+        },
+        "kds": {
+          "name": "Küchenbildschirm",
+          "desc": "Bons und Allergien direkt in der Küche."
+        },
+        "handheld": {
+          "name": "Handheld",
+          "desc": "Bestellen am Tisch ohne Hin und Her."
+        },
+        "ai": {
+          "name": "AI Insights",
+          "desc": "Vorhergesagter Andrang, Einkauf und Auslastung."
         }
       }
     }

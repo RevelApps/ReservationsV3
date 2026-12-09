@@ -1063,7 +1063,9 @@
       "staff": "Staff",
       "wed": "Widget editor",
       "menus": "Menus",
-      "setup": "Setup steps"
+      "setup": "Setup steps",
+      "intg": "Integrations",
+      "more": "More from Guestit"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -3750,6 +3752,88 @@
           "title": "Give staff access",
           "body": "Who may take, change and cancel reservations.",
           "button": "To staff"
+        }
+      }
+    },
+    "intg": {
+      "title": "Integrations",
+      "sub": "Be found outside your own site — without keeping two agendas.",
+      "guide": "Everything that comes in here lands in the same agenda. Your own widget and Google cost no commission; portals charge per guest.",
+      "setUp": "Set up",
+      "manage": "Manage",
+      "connect": "Connect",
+      "connected": "Connected",
+      "moreInfo": "More information",
+      "free": "Free",
+      "commission": "Commission",
+      "guestit": "Guestit",
+      "ownProvider": "Own provider",
+      "google": {
+        "name": "Google Reservations",
+        "desc": "Receive reservations directly through Google Search and Google Maps."
+      },
+      "widget": {
+        "name": "Website widget",
+        "desc": "The booking button on your own site."
+      },
+      "social": {
+        "name": "Instagram & Facebook",
+        "desc": "A booking button on your profile and in your posts."
+      },
+      "thefork": {
+        "name": "TheFork",
+        "desc": "Bookings from the portal arrive in the same agenda."
+      },
+      "pos": {
+        "name": "Guestit POS",
+        "desc": "Link the till to your reservations: walk-ins from the till arrive in the same agenda."
+      },
+      "payments": {
+        "name": "Mollie · Pay.nl · Adyen",
+        "desc": "Deposits and no-show guarantee through your own provider."
+      },
+      "googleSide": "Guests see a booking button on your business profile in Search and Maps and book directly with you, in the same agenda.",
+      "viaGoogle": "Bookings via Google this month",
+      "viaLink": "Of which via your Google link",
+      "posCardTitle": "Connect your till",
+      "posCard": "With Guestit POS the reservation opens the table automatically, the kitchen sees the allergy and you know what each guest spent."
+    },
+    "more": {
+      "title": "More from Guestit",
+      "sub": "The rest of your business can run on the same platform.",
+      "advice": "Ask for advice",
+      "heroTitle": "One guest, one file",
+      "hero1": "Your reservations know who is coming. Your till knows what was spent. As long as the two are apart, your guest file stays a list of names.",
+      "hero2": "Link them, and the reservation opens the table, the kitchen sees the allergy and you know what a visit is worth per guest.",
+      "toIntegrations": "To integrations",
+      "payTitle": "What you pay now",
+      "thisMonth": "Reservations this month",
+      "costs": "Costs",
+      "payNote": "Your subscription and the monthly costs appear here once they are available in Guestit.",
+      "products": {
+        "pos": {
+          "name": "POS",
+          "desc": "The bill on the reservation, spend per guest."
+        },
+        "tablet": {
+          "name": "Tablet Menu",
+          "desc": "Your menu on the table, always up to date."
+        },
+        "qr": {
+          "name": "QR Ordering",
+          "desc": "Guests order themselves from their seat."
+        },
+        "kds": {
+          "name": "Kitchen screen",
+          "desc": "Tickets and allergies straight into the kitchen."
+        },
+        "handheld": {
+          "name": "Handheld",
+          "desc": "Ordering at the table without walking back and forth."
+        },
+        "ai": {
+          "name": "AI Insights",
+          "desc": "Predicted busyness, purchasing and occupancy."
         }
       }
     }

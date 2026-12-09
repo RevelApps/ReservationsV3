@@ -10,6 +10,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { api } from '../../lib/api/endpoints';
 import { formatBusinessDate } from '../../lib/i18n';
 import { Icon } from '../../ui/Icon';
@@ -60,6 +61,13 @@ export function GooglePanel({ readOnly }: { readOnly: boolean }) {
     <div className="setstack gpage">
       <div className="screenhead">
         <div>
+          {/* FEAT-024 P10: the prototype's crumb back to the Integrations overview. */}
+          <p className="g-kruim">
+            <Link className="btn-text" to="../intg">
+              {t('settings.intg.title')}
+            </Link>{' '}
+            <span aria-hidden="true">›</span> {t('settings.google.title')}
+          </p>
           <h1>{t('settings.google.title')}</h1>
           <p className="sub">{t('settings.google.sub')}</p>
         </div>

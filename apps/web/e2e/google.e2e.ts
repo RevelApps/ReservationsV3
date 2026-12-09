@@ -98,6 +98,23 @@ test('the admin finds the tagged link and records that it is on Google', async (
   await page.context().close();
 });
 
+// FEAT-024 P10 (DR-161 ae): the Integrations overview leads to Google and back; unbuilt connectors say so.
+test('the Integrations overview shows Google with its status and leads to its page and back', async ({ browser }) => {
+  const page = await admin(browser);
+  await page.getByRole('link', { name: 'Integraties' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Integraties', level: 1 })).toBeVisible();
+  const google = page.locator('#intg-google');
+  await expect(google.locator('.pill')).not.toHaveText('');
+  for (const name of ['Instagram & Facebook', 'TheFork', 'Mollie · Pay.nl · Adyen']) {
+    await expect(page.locator('.intg').filter({ hasText: name })).toContainText('Nog niet beschikbaar');
+  }
+  await google.getByRole('button').click();
+  await expect(page.getByRole('heading', { name: 'Google Reservations', level: 1 })).toBeVisible();
+  await page.getByRole('navigation').getByRole('link', { name: 'Meer uit Guestit' }).click();
+  await expect(page.getByRole('heading', { name: 'Meer uit Guestit', level: 1 })).toBeVisible();
+  await page.context().close();
+});
+
 // FEAT-017 (DR-142): Settings is not offered on a phone (≤ 560 px); the narrowest window that shows it is 600 px.
 test('at 600 px the Google page fits', async ({ browser }) => {
   const page = await admin(browser, { width: 600, height: 844 });

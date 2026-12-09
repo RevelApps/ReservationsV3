@@ -1063,7 +1063,9 @@
       "staff": "Personnel",
       "wed": "Éditeur du widget",
       "menus": "Menus",
-      "setup": "Étapes de configuration"
+      "setup": "Étapes de configuration",
+      "intg": "Intégrations",
+      "more": "Plus avec Guestit"
     },
     "sub": {
       "general": "Informations, liste d'attente, clients sans réservation et argent.",
@@ -3750,6 +3752,88 @@
           "title": "Donner accès à l'équipe",
           "body": "Qui peut prendre, modifier et annuler des réservations.",
           "button": "Vers l'équipe"
+        }
+      }
+    },
+    "intg": {
+      "title": "Intégrations",
+      "sub": "Soyez trouvé en dehors de votre site — sans tenir deux agendas.",
+      "guide": "Tout ce qui arrive ici atterrit dans le même agenda. Votre propre widget et Google ne coûtent aucune commission ; les portails facturent par client.",
+      "setUp": "Configurer",
+      "manage": "Gérer",
+      "connect": "Connecter",
+      "connected": "Connecté",
+      "moreInfo": "Plus d'informations",
+      "free": "Gratuit",
+      "commission": "Commission",
+      "guestit": "Guestit",
+      "ownProvider": "Votre prestataire",
+      "google": {
+        "name": "Google Reservations",
+        "desc": "Recevez des réservations directement via Google Search et Google Maps."
+      },
+      "widget": {
+        "name": "Widget du site",
+        "desc": "Le bouton de réservation sur votre propre site."
+      },
+      "social": {
+        "name": "Instagram & Facebook",
+        "desc": "Un bouton de réservation sur votre profil et dans vos publications."
+      },
+      "thefork": {
+        "name": "TheFork",
+        "desc": "Les réservations du portail arrivent dans le même agenda."
+      },
+      "pos": {
+        "name": "Caisse Guestit",
+        "desc": "Reliez la caisse à vos réservations : les clients sans réservation arrivent dans le même agenda."
+      },
+      "payments": {
+        "name": "Mollie · Pay.nl · Adyen",
+        "desc": "Acomptes et garantie no-show via votre propre prestataire."
+      },
+      "googleSide": "Les clients voient un bouton de réservation sur votre fiche dans Search et Maps et réservent directement chez vous, dans le même agenda.",
+      "viaGoogle": "Réservations via Google ce mois-ci",
+      "viaLink": "Dont via votre lien Google",
+      "posCardTitle": "Connectez votre caisse",
+      "posCard": "Avec la caisse Guestit, la réservation ouvre la table automatiquement, la cuisine voit l'allergie et vous savez ce que chaque client a dépensé."
+    },
+    "more": {
+      "title": "Plus avec Guestit",
+      "sub": "Le reste de votre établissement peut tourner sur la même plateforme.",
+      "advice": "Demander conseil",
+      "heroTitle": "Un client, un dossier",
+      "hero1": "Vos réservations savent qui vient. Votre caisse sait ce qui a été dépensé. Tant que les deux sont séparés, votre fichier clients reste une liste de noms.",
+      "hero2": "Reliez-les : la réservation ouvre la table, la cuisine voit l'allergie et vous savez ce que vaut une visite par client.",
+      "toIntegrations": "Vers les intégrations",
+      "payTitle": "Ce que vous payez maintenant",
+      "thisMonth": "Réservations ce mois-ci",
+      "costs": "Coûts",
+      "payNote": "Votre abonnement et les coûts mensuels apparaîtront ici dès qu'ils seront disponibles dans Guestit.",
+      "products": {
+        "pos": {
+          "name": "Caisse",
+          "desc": "L'addition sur la réservation, la dépense par client."
+        },
+        "tablet": {
+          "name": "Tablet Menu",
+          "desc": "Votre carte sur la table, toujours à jour."
+        },
+        "qr": {
+          "name": "QR Ordering",
+          "desc": "Les clients commandent eux-mêmes depuis leur place."
+        },
+        "kds": {
+          "name": "Écran cuisine",
+          "desc": "Bons et allergies directement en cuisine."
+        },
+        "handheld": {
+          "name": "Terminal mobile",
+          "desc": "Commander à table sans allers-retours."
+        },
+        "ai": {
+          "name": "AI Insights",
+          "desc": "Affluence, achats et occupation prévus."
         }
       }
     }
