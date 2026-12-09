@@ -243,7 +243,15 @@ export const Offer = z.object({
   /** At a location: whether an HQ offer applies here (always true for the location's own). */
   enabledHere: z.boolean(),
   /** Live reservations linked to it: from today on, and in total. */
-  usage: z.object({ upcoming: z.int(), total: z.int() }),
+  usage: z.object({
+    upcoming: z.int(),
+    total: z.int(),
+    /**
+     * FEAT-024 P9: live reservations whose business date falls in the current
+     * month at their location (the prototype's "Month" column). Optional for older readers.
+     */
+    month: z.int().optional(),
+  }),
   version: z.int().min(1),
 });
 export type Offer = z.infer<typeof Offer>;

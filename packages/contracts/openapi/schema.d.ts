@@ -8336,6 +8336,7 @@ export interface components {
             usage: {
                 upcoming: number;
                 total: number;
+                month?: number;
             };
             version: number;
         };
@@ -8368,6 +8369,7 @@ export interface components {
                 usage: {
                     upcoming: number;
                     total: number;
+                    month?: number;
                 };
                 version: number;
             }[];

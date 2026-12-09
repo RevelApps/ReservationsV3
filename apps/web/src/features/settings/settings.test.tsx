@@ -1063,10 +1063,46 @@ describe('phases and offers', () => {
     });
     renderApp(`/l/${LOC_A}/settings/offers`);
     fireEvent.click(await screen.findByRole('switch', { name: 'Vroege vogel aan voor deze vestiging' }));
-    await screen.findByText('Instelling opgeslagen');
+    // FEAT-024 P9: saved at once with a toast, as v48.
+    await screen.findByText('Vroege vogel staat uit.');
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/offers/${hq.id}/state`)!.body).toEqual({ enabled: false });
-    // Only HQ offers have the switch; the location's own offer is changed in its editor.
-    expect(screen.queryByRole('switch', { name: /Aanbieding 2/ })).not.toBeInTheDocument();
+    // FEAT-024 P9: as in v48 the location's own offer has its active switch in the list too.
+    expect(screen.getByRole('switch', { name: 'Aanbieding Aanbieding 2 actief' })).toBeInTheDocument();
+  });
+
+  it('the offer editor saves each change with the version, holds what is not in order, and archives a booked offer (FEAT-024 P9)', async () => {
+    const own = offer(2, { usage: { upcoming: 1, total: 3, month: 2 } });
+    const api = setup({
+      [`GET ${BASE}/offers`]: () => ok({ items: [own] }),
+      [`PUT ${BASE}/offers/${own.id}`]: (body) => ok({ ...own, ...(body as object), version: own.version + 1 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/offers`);
+    const list = await screen.findByRole('table', { name: 'Aanbiedingen' });
+    expect(within(list).getByText('2')).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: 'Aanbieding 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Minimaal aantal gasten hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/offers/${own.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/offers/${own.id}`)!.body).toMatchObject({
+      minParty: own.minParty + 1,
+      archived: false,
+      version: own.version,
+    });
+    // Only one arrival time: shown as not in order, nothing sent.
+    const from = screen.getByLabelText('Aankomst vanaf');
+    fireEvent.change(from, { target: { value: '17:00' } });
+    fireEvent.blur(from);
+    expect(await screen.findByText('Nog niet in orde.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/offers/${own.id}`)).toBe(1);
+    fireEvent.change(from, { target: { value: '' } });
+    fireEvent.blur(from);
+    // Booked, so it is archived rather than deleted.
+    expect(screen.queryByRole('button', { name: /Verwijderen/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /Archiveren/ }).at(-1)!);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/offers/${own.id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/offers/${own.id}`)[1]!.body).toMatchObject({
+      archived: true,
+      version: own.version + 1,
+    });
   });
 
   it('creates an offer with what the form says', async () => {
@@ -1080,9 +1116,11 @@ describe('phases and offers', () => {
     fireEvent.change(screen.getByLabelText(/^Omschrijving\b(?! ·)/), { target: { value: 'Twee gangen voor 18:30' } });
     // FEAT-019 item 4: the offer as English guests read it.
     fireEvent.change(screen.getByLabelText('Naam · English'), { target: { value: 'Early dinner' } });
-    fireEvent.click(screen.getByRole('button', { name: 'vr' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await screen.findByText('Instelling opgeslagen');
+    fireEvent.click(screen.getByRole('button', { name: 'Vrijdag' }));
+    // FEAT-024 P9: no Save button; the offer is made once name and description are in order.
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.blur(screen.getByLabelText(/^Omschrijving\b(?! ·)/));
+    await waitFor(() => expect(api.count(`POST ${BASE}/offers`)).toBe(1));
     expect(api.calls.find((c) => c.key === `POST ${BASE}/offers`)!.body).toMatchObject({
       name: 'Vroeg diner',
       description: 'Twee gangen voor 18:30',

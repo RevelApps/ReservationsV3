@@ -202,11 +202,11 @@ function HqOffersCard() {
       {selected !== null ? (
         <SlideOver label={t('settings.hq.offers')} onClose={() => setSelected(null)}>
           <OfferEditor
-            key={selected}
+            key={selected === 'new' ? 'new' : selected}
             offer={current}
             readOnly={false}
             target="hq"
-            onDone={() => setSelected(null)}
+            onCreated={(id) => setSelected(id)}
             onClose={() => setSelected(null)}
           />
         </SlideOver>

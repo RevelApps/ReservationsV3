@@ -31,6 +31,8 @@ export function useAutosave<T extends { version: number }>(item: T | null) {
       queryClient.invalidateQueries({ queryKey: ['settings', scope.locationId] }),
       queryClient.invalidateQueries({ queryKey: ['reservations', scope.locationId] }),
       queryClient.invalidateQueries({ queryKey: ['floor'] }),
+      // FEAT-024 P9: head office's own catalogues (HQ offers) autosave too.
+      queryClient.invalidateQueries({ queryKey: ['settings', 'org'] }),
     ]);
 
   /** Queues one change built on the newest copy; resolves with the saved copy, or null when refused. */

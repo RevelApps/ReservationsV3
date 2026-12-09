@@ -408,21 +408,26 @@ export class CatalogueService extends ScopedRepository {
     trx: Transaction<DB>,
     ids: string[],
     location: string | null,
-  ): Promise<Map<string, { upcoming: number; total: number }>> {
+  ): Promise<Map<string, { upcoming: number; total: number; month: number }>> {
     if (ids.length === 0) return new Map();
+    const now = this.clock.now();
     let query = trx
       .selectFrom('reservation')
       .select([
         'offer_id',
         sql<number>`count(*)::int`.as('total'),
-        sql<number>`count(*) FILTER (WHERE start_at >= ${this.clock.now()})::int`.as('upcoming'),
+        sql<number>`count(*) FILTER (WHERE start_at >= ${now})::int`.as('upcoming'),
+        // FEAT-024 P9: this month on each reservation's own wall clock (ADR 0016), never the server's.
+        sql<number>`count(*) FILTER (WHERE date_trunc('month', business_date) = date_trunc('month', (${now}::timestamptz AT TIME ZONE time_zone)::date))::int`.as(
+          'month',
+        ),
       ])
       .where('offer_id', 'in', ids)
       .where('booking_status', 'in', ['confirmed', 'request'])
       .groupBy('offer_id');
     if (location) query = query.where('location_id', '=', location);
     const rows = await query.execute();
-    return new Map(rows.map((r) => [r.offer_id!, { upcoming: r.upcoming, total: r.total }]));
+    return new Map(rows.map((r) => [r.offer_id!, { upcoming: r.upcoming, total: r.total, month: r.month }]));
   }
 
   private async phases(trx: Transaction<DB>, scope: TenantContext): Promise<Phase[]> {
@@ -556,7 +561,11 @@ function offerColumns(body: CreateOfferRequest) {
   };
 }
 
-function offerDto(row: OfferRow, enabledHere: boolean, usage: { upcoming: number; total: number } | undefined): Offer {
+function offerDto(
+  row: OfferRow,
+  enabledHere: boolean,
+  usage: { upcoming: number; total: number; month: number } | undefined,
+): Offer {
   return {
     id: row.id,
     scope: row.locationId === null ? 'organisation' : 'location',
@@ -575,7 +584,7 @@ function offerDto(row: OfferRow, enabledHere: boolean, usage: { upcoming: number
     online: row.online,
     archived: row.archived,
     enabledHere,
-    usage: usage ?? { upcoming: 0, total: 0 },
+    usage: usage ?? { upcoming: 0, total: 0, month: 0 },
     version: row.version,
   };
 }

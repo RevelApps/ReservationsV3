@@ -25837,6 +25837,11 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "month": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -26035,6 +26040,11 @@
                       "maximum": 9007199254740991
                     },
                     "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "month": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
