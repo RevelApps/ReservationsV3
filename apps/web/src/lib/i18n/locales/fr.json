@@ -4707,7 +4707,7 @@
   "reports": {
     "title": "Rapports",
     "hqTitle": "Rapports multi-établissements",
-    "sub": "{count, plural, one {Dernier # jour jusqu'au {to} · calculé à partir de vos propres réservations} other {# derniers jours, du {from} au {to} · calculé à partir de vos propres réservations}}",
+    "sub": "{count, plural, one {Dernier # jour jusqu’au {to} inclus · calculé à partir de vos propres réservations} other {Derniers # jours jusqu’au {to} inclus · calculé à partir de vos propres réservations}}",
     "hqSub": "{count, plural, one {Tous les établissements, dernier # jour jusqu'au {to}} other {Tous les établissements, du {from} au {to}}}",
     "periodLabel": "Période",
     "period": "{count, plural, one {# jour} other {# jours}}",
@@ -4746,7 +4746,7 @@
       "sat": "Sam",
       "sun": "Dim"
     },
-    "arrivalsTitle": "Arrivées au fil de la journée",
+    "arrivalsTitle": "Répartition sur la soirée",
     "peak": "Le pic se situe vers {time} : {share} % des arrivées.",
     "noArrivals": "Pas encore d'arrivées sur cette période.",
     "sourcesTitle": "D'où viennent vos réservations",
@@ -4838,6 +4838,36 @@
       },
       "peakHour": "La plupart des clients venant de Google arrivent vers {hour}.",
       "note": "Les clients comptent les réservations confirmées et demandées. Le chiffre d'affaires suit dès que la caisse le transmet ; aucune commission ni conversion n'est estimée."
+    },
+    "export": "Exporter",
+    "typeOff": "{name} (désactivé)",
+    "pane": {
+      "title": "Ce que cela vous rapporte",
+      "meta": "{count, plural, one {D’après vos propres réservations sur # jour} other {D’après vos propres réservations sur # jours}}",
+      "s1": "1. Rendement",
+      "s1sub": "Tout ce qui est arrivé par vos propres canaux.",
+      "own": "Clients via vos propres canaux",
+      "portals": "Clients via les portails",
+      "noShow": "Ne se sont pas présentés",
+      "guests": "{count, plural, one {# client} other {# clients}}",
+      "noTable": "Pas encore de table attribuée",
+      "s2": "2. Ce que vous pouvez faire",
+      "s2sub": "Deux leviers qui font bouger ce chiffre le plus vite.",
+      "deposit": "Acompte pour les groupes à partir de 8",
+      "noShowNow": "Actuellement {pct} de no-show sur cette période.",
+      "noShowNone": "Pas encore de réservations passées sur cette période.",
+      "google": "Google Reservations",
+      "googleNow": "Actuellement {pct} de vos réservations.",
+      "set": "Configurer",
+      "view": "Voir",
+      "s3": "3. Période",
+      "s3sub": "Sur quoi portent ces chiffres."
+    },
+    "csv": {
+      "period": "Période",
+      "arrivedGuests": "Clients venus",
+      "expectedGuests": "Clients attendus",
+      "file": "rapport"
     }
   },
   "predict": {

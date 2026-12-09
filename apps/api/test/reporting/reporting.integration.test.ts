@@ -115,7 +115,9 @@ describe('today: arrivals, a no-show, stay and repeat visits (REP-001, REP-003)'
       stay: { minutes: 90, source: 'measured', measuredVisits: 1 },
       averagePartySize: 2,
     });
-    expect(today.sources).toEqual([{ source: 'phone', reservations: 1 }]);
+    // FEAT-024 P12: with the arrived guests per source and the no-show guests.
+    expect(today.sources).toEqual([{ source: 'phone', reservations: 1, guests: 2 }]);
+    expect(today.noShowGuests).toBe(3); // the missed party of 3
     expect(today.arrivals.map((slot) => slot.time)).toEqual(['18:00', '21:00']);
     expect(today.guestsPerWeekday[3]).toBe(4); // Thursday: the live parties of 2 and 2
   });

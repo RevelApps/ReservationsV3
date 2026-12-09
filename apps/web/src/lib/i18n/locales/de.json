@@ -4707,7 +4707,7 @@
   "reports": {
     "title": "Berichte",
     "hqTitle": "Berichte über alle Standorte",
-    "sub": "{count, plural, one {Letzter # Tag bis {to} · berechnet aus Ihren eigenen Reservierungen} other {Letzte # Tage, {from} bis {to} · berechnet aus Ihren eigenen Reservierungen}}",
+    "sub": "{count, plural, one {Letzter # Tag bis einschließlich {to} · berechnet aus Ihren eigenen Reservierungen} other {Letzte # Tage bis einschließlich {to} · berechnet aus Ihren eigenen Reservierungen}}",
     "hqSub": "{count, plural, one {Alle Standorte, letzter # Tag bis {to}} other {Alle Standorte, {from} bis {to}}}",
     "periodLabel": "Zeitraum",
     "period": "{count, plural, one {# Tag} other {# Tage}}",
@@ -4746,7 +4746,7 @@
       "sat": "Sa",
       "sun": "So"
     },
-    "arrivalsTitle": "Ankünfte im Tagesverlauf",
+    "arrivalsTitle": "Verteilung über den Abend",
     "peak": "Die Spitze liegt um {time}: {share} % der Ankünfte.",
     "noArrivals": "Noch keine Ankünfte in diesem Zeitraum.",
     "sourcesTitle": "Woher Ihre Buchungen kommen",
@@ -4838,6 +4838,36 @@
       },
       "peakHour": "Die meisten Gäste über Google kommen gegen {hour} an.",
       "note": "Gäste umfassen bestätigte und angefragte Reservierungen. Der Umsatz folgt, sobald die Kasse ihn meldet; Provision oder Konversion werden nicht geschätzt."
+    },
+    "export": "Exportieren",
+    "typeOff": "{name} (aus)",
+    "pane": {
+      "title": "Was Ihnen das bringt",
+      "meta": "{count, plural, one {Aus Ihren eigenen Reservierungen über # Tag} other {Aus Ihren eigenen Reservierungen über # Tage}}",
+      "s1": "1. Ertrag",
+      "s1sub": "Alles, was über Ihre eigenen Kanäle hereinkam.",
+      "own": "Gäste über Ihre eigenen Kanäle",
+      "portals": "Gäste über Portale",
+      "noShow": "Nicht erschienen",
+      "guests": "{count, plural, one {# Gast} other {# Gäste}}",
+      "noTable": "Noch kein Tisch zugewiesen",
+      "s2": "2. Was Sie dagegen tun können",
+      "s2sub": "Zwei Hebel, die diese Zahl am schnellsten bewegen.",
+      "deposit": "Anzahlung für Gruppen ab 8",
+      "noShowNow": "Derzeit {pct} No-Show in diesem Zeitraum.",
+      "noShowNone": "Noch keine abgeschlossenen Buchungen in diesem Zeitraum.",
+      "google": "Google Reservations",
+      "googleNow": "Derzeit {pct} Ihrer Buchungen.",
+      "set": "Einrichten",
+      "view": "Ansehen",
+      "s3": "3. Zeitraum",
+      "s3sub": "Worauf sich diese Zahlen beziehen."
+    },
+    "csv": {
+      "period": "Zeitraum",
+      "arrivedGuests": "Gekommene Gäste",
+      "expectedGuests": "Erwartete Gäste",
+      "file": "bericht"
     }
   },
   "predict": {

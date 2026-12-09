@@ -4707,7 +4707,7 @@
   "reports": {
     "title": "Rapportage",
     "hqTitle": "Rapportage over vestigingen",
-    "sub": "{count, plural, one {Laatste # dag tot en met {to} · berekend uit je eigen reserveringen} other {Laatste # dagen, {from} tot en met {to} · berekend uit je eigen reserveringen}}",
+    "sub": "{count, plural, one {Laatste # dag tot en met {to} · berekend uit je eigen reserveringen} other {Laatste # dagen tot en met {to} · berekend uit je eigen reserveringen}}",
     "hqSub": "{count, plural, one {Alle vestigingen, laatste # dag tot en met {to}} other {Alle vestigingen, {from} tot en met {to}}}",
     "periodLabel": "Periode",
     "period": "{count, plural, one {# dag} other {# dagen}}",
@@ -4746,7 +4746,7 @@
       "sat": "za",
       "sun": "zo"
     },
-    "arrivalsTitle": "Spreiding over de dag",
+    "arrivalsTitle": "Spreiding over de avond",
     "peak": "De piek ligt rond {time}: {share}% van de aankomsten.",
     "noArrivals": "Nog geen aankomsten in deze periode.",
     "sourcesTitle": "Waar je boekingen vandaan komen",
@@ -4838,6 +4838,36 @@
       },
       "peakHour": "De meeste gasten via Google komen rond {hour}.",
       "note": "Gasten tellen bevestigde en aangevraagde reserveringen. Omzet volgt zodra de kassa die doorgeeft; er worden geen commissies of conversies geschat."
+    },
+    "export": "Exporteren",
+    "typeOff": "{name} (uit)",
+    "pane": {
+      "title": "Wat dit je oplevert",
+      "meta": "{count, plural, one {Uit je eigen reserveringen over # dag} other {Uit je eigen reserveringen over # dagen}}",
+      "s1": "1. Opbrengst",
+      "s1sub": "Alles wat via je eigen kanalen binnenkwam.",
+      "own": "Gasten via je eigen kanalen",
+      "portals": "Gasten via portalen",
+      "noShow": "Niet komen opdagen",
+      "guests": "{count, plural, one {# gast} other {# gasten}}",
+      "noTable": "Nog geen tafel toegewezen",
+      "s2": "2. Wat je hieraan kunt doen",
+      "s2sub": "Twee knoppen die dit getal het snelst bewegen.",
+      "deposit": "Aanbetaling bij groepen vanaf 8",
+      "noShowNow": "Nu {pct} no-show over deze periode.",
+      "noShowNone": "Nog geen afgeronde boekingen in deze periode.",
+      "google": "Google Reservations",
+      "googleNow": "Nu {pct} van je boekingen.",
+      "set": "Instellen",
+      "view": "Bekijken",
+      "s3": "3. Periode",
+      "s3sub": "Waarover deze cijfers gaan."
+    },
+    "csv": {
+      "period": "Periode",
+      "arrivedGuests": "Gekomen gasten",
+      "expectedGuests": "Verwachte gasten",
+      "file": "rapportage"
     }
   },
   "predict": {

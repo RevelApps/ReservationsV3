@@ -9432,6 +9432,7 @@ export interface components {
                 /** @enum {string} */
                 source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
                 reservations: number;
+                guests: number;
             }[];
             days: {
                 /** Format: date */
@@ -9460,6 +9461,7 @@ export interface components {
                     turns: number | null;
                 }[];
             }[];
+            noShowGuests: number;
         };
         OrganisationReport: {
             /** Format: uuid */

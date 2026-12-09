@@ -125,10 +125,12 @@ describe('the report definitions (DR-88 b)', () => {
       { time: '20:00', guests: 4 },
       { time: '21:00', guests: 3 },
     ]);
+    // FEAT-024 P12: with the guests of those arrivals (phone 4 + 2, widget 2) and the no-show party of 2.
     expect(computed.sources).toEqual([
-      { source: 'phone', reservations: 2 },
-      { source: 'widget', reservations: 1 },
+      { source: 'phone', reservations: 2, guests: 6 },
+      { source: 'widget', reservations: 1, guests: 2 },
     ]);
+    expect(computed.noShowGuests).toBe(2);
   });
 
   it('an empty period has no rates rather than zero', () => {

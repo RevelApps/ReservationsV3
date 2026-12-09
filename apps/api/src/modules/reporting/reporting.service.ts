@@ -64,6 +64,7 @@ export class ReportingService extends ScopedRepository {
           source: entry.source as LocationReport['sources'][number]['source'],
         })),
         days: computed.days,
+        noShowGuests: computed.noShowGuests,
       };
     });
   }

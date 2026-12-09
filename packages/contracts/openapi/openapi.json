@@ -31245,11 +31245,17 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "guests": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
                 "source",
-                "reservations"
+                "reservations",
+                "guests"
               ],
               "additionalProperties": false
             }
@@ -31389,6 +31395,11 @@
               ],
               "additionalProperties": false
             }
+          },
+          "noShowGuests": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -31399,7 +31410,8 @@
           "guestsPerWeekday",
           "arrivals",
           "sources",
-          "days"
+          "days",
+          "noShowGuests"
         ],
         "additionalProperties": false
       },

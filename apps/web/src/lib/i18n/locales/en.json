@@ -4707,7 +4707,7 @@
   "reports": {
     "title": "Reports",
     "hqTitle": "Reports across locations",
-    "sub": "{count, plural, one {Last # day up to {to} · computed from your own reservations} other {Last # days, {from} to {to} · computed from your own reservations}}",
+    "sub": "{count, plural, one {Last # day up to and including {to} · calculated from your own reservations} other {Last # days up to and including {to} · calculated from your own reservations}}",
     "hqSub": "{count, plural, one {Every location, last # day up to {to}} other {Every location, {from} to {to}}}",
     "periodLabel": "Period",
     "period": "{count, plural, one {# day} other {# days}}",
@@ -4746,7 +4746,7 @@
       "sat": "Sat",
       "sun": "Sun"
     },
-    "arrivalsTitle": "Arrivals through the day",
+    "arrivalsTitle": "Spread over the evening",
     "peak": "The peak is around {time}: {share}% of arrivals.",
     "noArrivals": "No arrivals in this period yet.",
     "sourcesTitle": "Where your bookings come from",
@@ -4838,6 +4838,36 @@
       },
       "peakHour": "Most guests from Google arrive around {hour}.",
       "note": "Guests count confirmed and requested reservations. Revenue follows once the till reports it; no commission or conversion is estimated."
+    },
+    "export": "Export",
+    "typeOff": "{name} (off)",
+    "pane": {
+      "title": "What this gives you",
+      "meta": "{count, plural, one {From your own reservations over # day} other {From your own reservations over # days}}",
+      "s1": "1. Yield",
+      "s1sub": "Everything that came in through your own channels.",
+      "own": "Guests via your own channels",
+      "portals": "Guests via portals",
+      "noShow": "Did not show up",
+      "guests": "{count, plural, one {# guest} other {# guests}}",
+      "noTable": "No table assigned yet",
+      "s2": "2. What you can do about this",
+      "s2sub": "Two levers that move this figure fastest.",
+      "deposit": "Deposit for groups from 8",
+      "noShowNow": "Now {pct} no-show over this period.",
+      "noShowNone": "No settled bookings in this period yet.",
+      "google": "Google Reservations",
+      "googleNow": "Now {pct} of your bookings.",
+      "set": "Set up",
+      "view": "View",
+      "s3": "3. Period",
+      "s3sub": "What these figures cover."
+    },
+    "csv": {
+      "period": "Period",
+      "arrivedGuests": "Guests who came",
+      "expectedGuests": "Expected guests",
+      "file": "report"
     }
   },
   "predict": {

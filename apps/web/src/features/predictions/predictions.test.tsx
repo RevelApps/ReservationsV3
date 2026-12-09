@@ -107,6 +107,7 @@ function setup(options: { permissions?: string[]; locale?: 'nl' | 'en'; handlers
         arrivals: [],
         sources: [],
         days: [],
+        noShowGuests: 0,
       }),
     [`GET ${BASE}/reports/optimizer`]: () => ok(kpis()),
     [`GET ${BASE}/predictions`]: () => ok(predictions()),

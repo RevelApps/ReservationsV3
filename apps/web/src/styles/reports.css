@@ -126,7 +126,7 @@
 .reporttable {
   overflow-x: auto;
 }
-.reporttable .svc td:first-child {
+.reporttable .svcrow td:first-child {
   padding-left: 28px;
   color: var(--ink-3);
 }
@@ -311,4 +311,63 @@
 }
 .lg-list {
   container: loglist / inline-size;
+}
+
+/* FEAT-024 P12 (DR-161 ai): the prototype's Reports layout — the figures on the
+   left (tiles three across) and the docked pane "What this gives you" on the right. */
+.repgrid {
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 28vw, 420px);
+  height: 100%;
+  /* The pane's shadow must not widen the page (a horizontal scrollbar). */
+  overflow-x: clip;
+}
+.repgrid > .edwrap {
+  min-width: 0;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.08)) drop-shadow(0 5px 16px rgba(0, 0, 0, 0.06));
+}
+.repgrid .reportgrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.repyield {
+  padding: 7px 0;
+  border-top: 1px solid var(--divider);
+}
+.typedot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+.repexport svg {
+  width: 15px;
+  height: 15px;
+}
+/* Narrower than the docked layout: everything stacked, the pane under the figures. */
+@media (max-width: 1240px) {
+  .resscreen > .modegrid.repgrid {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    flex: none;
+  }
+  .resscreen > .modegrid.repgrid > * {
+    overflow: visible;
+  }
+  .resscreen > .modegrid.repgrid > .edwrap {
+    display: block;
+    height: auto;
+  }
+  .repgrid .edwrap > .edcard {
+    height: auto;
+  }
+}
+@media (max-width: 700px) {
+  .repgrid .reportgrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .repexport,
+  .repgrid .edbar .btn-primary {
+    display: none;
+  }
 }
