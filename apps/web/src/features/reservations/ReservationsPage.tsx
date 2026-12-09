@@ -773,7 +773,9 @@ export function ReservationsPage() {
               </button>
             </span>
           ) : null}
-          {inDay && view === 'matrix' ? (
+          {/* Full screen in the time grid and in the list (the prototype only offers it in the grid; owner
+              2026-12-10: it must not disappear, or full screen in the list has no visible way out). */}
+          {inDay ? (
             <button
               type="button"
               className="iconbtn planfocus"

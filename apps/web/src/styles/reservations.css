@@ -2492,18 +2492,9 @@ body:has(.toast) .planbody .mx-wrap {
   .ph-mid .date-short {
     display: inline;
   }
+  /* Walk-in keeps its word on a narrow toolbar (it has no icon to shrink to); only its padding tightens. */
   .ph-right .walkinbtn {
-    width: var(--btn-h);
-    padding: 0;
-    justify-content: center;
-  }
-  .ph-right .walkinbtn .btn-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+    padding: 0 12px;
   }
   .ph-right .srch.klein {
     width: 150px;

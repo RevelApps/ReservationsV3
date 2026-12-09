@@ -222,6 +222,16 @@ describe('the vertical matrix and the list rows', () => {
     expect(document.querySelector('.mx.v')).toBeNull();
   });
 
+  it('full screen is offered in the list too, so it can be left there (owner 2026-12-10)', async () => {
+    setup([reservation(1, { time: '19:00' })]);
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
+    await screen.findByText('Gast 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Volledig scherm plannen' }));
+    expect(document.documentElement.dataset.planfocus).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Volledig scherm verlaten (Esc)' }));
+    await waitFor(() => expect(document.documentElement.dataset.planfocus).toBeUndefined());
+  });
+
   it('a list row shows one tag icon after the name and the note underneath', async () => {
     setup([reservation(1, { time: '19:00', note: 'Bij het raam', tags: ['Allergie', 'VIP'] })]);
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
