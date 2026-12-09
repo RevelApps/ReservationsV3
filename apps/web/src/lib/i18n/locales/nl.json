@@ -713,7 +713,36 @@
     },
     "moved": "Verzet naar {time}.",
     "undo": "Ongedaan maken",
-    "undone": "Teruggezet."
+    "undone": "Teruggezet.",
+    "period": {
+      "label": "Periode",
+      "day": "Dag",
+      "week": "Week",
+      "month": "Maand",
+      "other": "Overig",
+      "aria": "{reservations}, {guests}",
+      "reservations": "{count, plural, one {# reservering} other {# reserveringen}}",
+      "guests": "{count, plural, one {# gast} other {# gasten}}",
+      "guestsWord": "{count, plural, one {gast} other {gasten}}",
+      "guestsShort": "{count, plural, one {# g} other {# g}}",
+      "resShort": "{count, plural, one {# res} other {# res}}",
+      "closed": "Gesloten",
+      "closedFor": "Gesloten: {reason}",
+      "openDay": "Open de dag.",
+      "peak": "Piekbezetting {pct}%",
+      "pick": {
+        "week": "Week kiezen",
+        "month": "Maand kiezen"
+      },
+      "previous": {
+        "week": "Vorige week",
+        "month": "Vorige maand"
+      },
+      "next": {
+        "week": "Volgende week",
+        "month": "Volgende maand"
+      }
+    }
   },
   "wait": {
     "title": "Wachtlijst",

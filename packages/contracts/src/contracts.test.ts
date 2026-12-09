@@ -132,6 +132,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/booking-experiences/{experienceId}/pause',
       '/orgs/{orgId}/locations/{locationId}/capacity-settings',
       '/orgs/{orgId}/locations/{locationId}/day-strip',
+      '/orgs/{orgId}/locations/{locationId}/day-summary',
       '/orgs/{orgId}/locations/{locationId}/floor',
       '/orgs/{orgId}/locations/{locationId}/holds',
       '/orgs/{orgId}/locations/{locationId}/holds/{holdId}',

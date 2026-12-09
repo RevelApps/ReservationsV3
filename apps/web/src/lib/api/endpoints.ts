@@ -125,6 +125,7 @@ import {
   RecommendationList,
   Floor,
   OperationalDay,
+  DaySummaryList,
   Reservation,
   ReservationList,
   ReservationResult,
@@ -363,6 +364,9 @@ export const api = {
   // ---- block B17: the reservation workflow (contracts of blocks B11, B13, B15, B17) ----
   operationalDay: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/operational-day${query({ businessDate })}`), { schema: OperationalDay }),
+  /** FEAT-024 P3: the figures per day of the Week and Month views. */
+  daySummary: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/day-summary${query({ from, to })}`), { schema: DaySummaryList }),
   floor: (scope: Scope, date: string) => apiRequest('GET', at(scope, `/floor${query({ date })}`), { schema: Floor }),
   reservations: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/reservations${query({ businessDate })}`), { schema: ReservationList }),

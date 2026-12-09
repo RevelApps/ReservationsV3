@@ -38,7 +38,7 @@ would break one, the screen is built and the unsafe part is done the safe way:
 |---|---|---|
 | P1 | Shell: olive accent, top bar (location left, trial badge, Help, bell, name + role), flat rail with badges (Today, Bookings, Assign, Tables, POS, Waiting list, Guests, Messages, Reports, Settings), no second-level panel or breadcrumb bar outside Settings, labels; small bugs (report empty text twice, POS card clipped, widget tab overflow, e-mail texts `change` and `review_request` not editable) | done (2026-12-09) |
 | P2 | Bookings toolbar and matrix: Day/Week/Month switch, date picker with relative label, expanding search, Filters popover (view, orientation, counts), full-screen planning, "N without table" pill; blocks in the type colour, icons (offer, note, tag, seated), turnaround stripe, legend, zone in-use count, undo after a move, table swap, vertical matrix, slot step | part 1 done (toolbar, block colours and icons, turnaround, legend, in-use count, undo, slot step); part 2 open (table swap, vertical matrix, list tint) |
-| P3 | Week and Month views with a per-day summary endpoint | open |
+| P3 | Week and Month views with a per-day summary endpoint | done (2026-12-09) |
 | P4 | Docked right pane with empty state and fold rail; autosave pattern; used on Assign, Tables, Waiting list, Guests, Messages, Staff and every settings list | open |
 | P5 | Reservation editor: tabs General / Guest / History, chips for table/status/visit/phase/source/tags, ± steppers, autosave, Message / Resend confirmation / To waiting list / Delete, reminder line, guest history, agreements and benefits | open |
 | P6 | Guests: table with visits, last visit, tags; profile editor with tags, team note, visit history, invoice details, delete (anonymise) | open |

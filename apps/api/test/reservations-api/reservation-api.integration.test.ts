@@ -1,5 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
-import { IDEMPOTENT_REPLAYED_HEADER, Reservation, ReservationList, ReservationResult } from '@guestit/contracts';
+import {
+  DaySummaryList,
+  IDEMPOTENT_REPLAYED_HEADER,
+  Reservation,
+  ReservationList,
+  ReservationResult,
+} from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createStaff, errorOf } from '../support/auth-client';
@@ -314,6 +320,40 @@ describe('read, list and change', () => {
         made.id,
       ]),
     ).toBe(1);
+  });
+});
+
+describe('the day summary of the Week and Month views (FEAT-024 P3)', () => {
+  it('counts live bookings and guests per day and service, with the peak against the seats', async () => {
+    const day = '2026-10-08'; // Thursday, used by no other test
+    await create({ date: day, seat: table(r.k1.id), time: '19:00', partySize: 2 });
+    await create({ date: day, seat: table(r.k2.id), time: '19:30', partySize: 4 });
+    const gone = ReservationResult.parse(
+      (await create({ date: day, seat: table(r.s1.id), time: '19:00', partySize: 2 })).body,
+    ).reservation;
+    await r.admin.send('post', r.path(`/reservations/${gone.id}/cancel`), {}, { headers: idempotency() });
+    const res = await r.admin.send('get', r.path('/day-summary?from=2026-10-05&to=2026-10-11'));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const list = DaySummaryList.parse(res.body);
+    expect(list.items.map((d) => d.businessDate)).toEqual([
+      '2026-10-05',
+      '2026-10-06',
+      '2026-10-07',
+      '2026-10-08',
+      '2026-10-09',
+      '2026-10-10',
+      '2026-10-11',
+    ]);
+    const thursday = list.items[3]!;
+    // The cancelled booking does not count; dinner runs every day.
+    expect(thursday).toMatchObject({ open: true, reservations: 2, guests: 6, notice: null });
+    expect(thursday.services).toEqual([{ name: expect.any(String), reservations: 2, guests: 6 }]);
+    // 6 guests at once against K1, K2, S1 and S2 (12 seats).
+    expect(thursday.peakPct).toBe(50);
+    expect(list.items[0]).toMatchObject({ open: true, reservations: 0, guests: 0, peakPct: 0 });
+    // At most six weeks; from after to is refused.
+    expect((await r.admin.send('get', r.path('/day-summary?from=2026-10-01&to=2026-11-30'))).status).toBe(422);
+    expect((await r.admin.send('get', r.path('/day-summary?from=2026-10-09&to=2026-10-08'))).status).toBe(422);
   });
 });
 

@@ -3,6 +3,8 @@ import type {
   ChannelPolicy,
   CreateServiceExceptionRequest,
   CreateServiceRequest,
+  DaySummary,
+  DaySummaryList,
   ExceptionShift,
   OperationalDay,
   Service,
@@ -13,8 +15,8 @@ import type {
   UpdateServiceRequest,
   UpdateServiceSettingsRequest,
 } from '@guestit/contracts';
-import { boundaryInstant, daysBetween, isTimeZone, toLocal, weekdayOf } from '@guestit/backend';
-import type { Transaction } from 'kysely';
+import { addDays, boundaryInstant, daysBetween, isTimeZone, toLocal, weekdayOf } from '@guestit/backend';
+import { sql, type Transaction } from 'kysely';
 import { ApiError, type ErrorDetail } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -369,6 +371,100 @@ export class ServicesRepository extends ScopedRepository {
         turnMinutes: settings.turnMinutes,
         slotMinutes: slot?.arrival_slot_minutes ?? DEFAULT_CAPACITY.arrivalSlotMinutes,
       };
+    });
+  }
+
+  /**
+   * FEAT-024 P3: per business date of [from, to] the figures of the Week and
+   * Month views — live reservations, guests, peak occupancy, per service and
+   * a closure notice — from the same services and exceptions as the
+   * operational day.
+   */
+  daySummary(scope: TenantContext, from: string, to: string): Promise<DaySummaryList> {
+    if (daysBetween(from, to) > 41)
+      throw new ApiError(422, 'validation', 'VALIDATION_FAILED', 'At most 42 days.', [{ field: 'to', code: 'range' }]);
+    return this.inScope(scope, async (trx) => {
+      const location = await this.location(trx, scope);
+      const zone = location.timezone;
+      const locationId = locationOf(scope);
+      const today = await currentBusinessDate(trx, locationId, zone, this.clock.now());
+      const [exceptions, rows, tables] = await Promise.all([
+        loadExceptions(trx, locationId, { from, to, includeArchived: false }),
+        trx
+          .selectFrom('reservation')
+          .select([
+            sql<string>`to_char(business_date, 'YYYY-MM-DD')`.as('business_day'),
+            'start_at',
+            'duration_min',
+            'party_size',
+          ])
+          .where('location_id', '=', locationId)
+          .where('business_date', '>=', from as never)
+          .where('business_date', '<=', to as never)
+          .where('booking_status', 'in', ['confirmed', 'request'])
+          .execute(),
+        trx
+          .selectFrom('floor_table')
+          .select((eb) => eb.fn.coalesce(eb.fn.sum<number>('seats'), eb.lit(0)).as('seats'))
+          .where('location_id', '=', locationId)
+          .where('archived_at', 'is', null)
+          .where('excluded', '=', false)
+          .executeTakeFirst(),
+      ]);
+      const seats = Number(tables?.seats ?? 0) || 1;
+      const byWeekday = new Map<number, Awaited<ReturnType<typeof loadServices>>>();
+      const items: DaySummary[] = [];
+      for (let date = from; daysBetween(date, to) >= 0; date = addDays(date, 1)) {
+        const weekday = weekdayOf(date);
+        if (!byWeekday.has(weekday))
+          byWeekday.set(weekday, await loadServices(trx, locationId, { weekday, includeArchived: false }));
+        const days = servicesOfDay(date, byWeekday.get(weekday)!.map(toWeekService), exceptions.map(toDateException));
+        const at = (minutes: number) => {
+          const wall = wallClock(date, minutes);
+          return boundaryInstant(wall.date, wall.time, zone).getTime();
+        };
+        const windows = days.map((d) => ({ name: d.service.name, from: at(d.from), to: at(d.to), closed: d.closed }));
+        const live = rows
+          .filter((r) => String(r.business_day).slice(0, 10) === date)
+          .map((r) => {
+            const start = new Date(r.start_at).getTime();
+            return { start, end: start + r.duration_min * 60_000, guests: r.party_size };
+          });
+        const perService = new Map<string | null, { reservations: number; guests: number }>();
+        for (const w of windows) if (!w.closed) perService.set(w.name, { reservations: 0, guests: 0 });
+        for (const r of live) {
+          const name = windows.find((w) => r.start >= w.from && r.start < w.to)?.name ?? null;
+          const entry = perService.get(name) ?? { reservations: 0, guests: 0 };
+          entry.reservations += 1;
+          entry.guests += r.guests;
+          perService.set(name, entry);
+        }
+        let peak = 0;
+        if (live.length) {
+          const first = Math.min(...live.map((r) => r.start));
+          const last = Math.max(...live.map((r) => r.end));
+          for (let t = first; t < last; t += 30 * 60_000)
+            peak = Math.max(
+              peak,
+              live.filter((r) => r.start <= t && r.end > t).reduce((sum, r) => sum + r.guests, 0),
+            );
+        }
+        const closing = exceptions.find(
+          (e) => e.kind === 'close' && e.dateFrom <= date && date <= e.dateTo && (e.online || e.counter),
+        );
+        items.push({
+          businessDate: date,
+          open: windows.some((w) => !w.closed) || live.length > 0,
+          reservations: live.length,
+          guests: live.reduce((sum, r) => sum + r.guests, 0),
+          peakPct: Math.min(100, Math.round((peak / seats) * 100)),
+          services: [...perService.entries()]
+            .filter(([name, v]) => name !== null || v.reservations > 0)
+            .map(([name, v]) => ({ name, ...v })),
+          notice: closing ? (closing.reason ?? null) : null,
+        });
+      }
+      return { items, today };
     });
   }
 

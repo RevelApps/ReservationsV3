@@ -7440,6 +7440,16 @@
               ],
               "additionalProperties": false
             }
+          },
+          "turnMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 240
+          },
+          "slotMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60
           }
         },
         "required": [
@@ -7449,6 +7459,98 @@
           "weekday",
           "today",
           "services"
+        ],
+        "additionalProperties": false
+      },
+      "DaySummaryList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "businessDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "open": {
+                  "type": "boolean"
+                },
+                "reservations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "guests": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "peakPct": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "reservations": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "guests": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "reservations",
+                      "guests"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "notice": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "businessDate",
+                "open",
+                "reservations",
+                "guests",
+                "peakPct",
+                "services",
+                "notice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "items",
+          "today"
         ],
         "additionalProperties": false
       },
@@ -10397,6 +10499,12 @@
               }
             ]
           },
+          "offerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "phaseId": {
             "anyOf": [
               {
@@ -11192,6 +11300,12 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "offerName": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "phaseId": {
@@ -11994,6 +12108,12 @@
                   {
                     "type": "null"
                   }
+                ]
+              },
+              "offerName": {
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "phaseId": {
@@ -16161,6 +16281,12 @@
                       }
                     ]
                   },
+                  "offerName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "phaseId": {
                     "anyOf": [
                       {
@@ -19150,6 +19276,12 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "offerName": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "phaseId": {
@@ -45797,6 +45929,123 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OperationalDay"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "In scope, but without the permission (FORBIDDEN)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/day-summary": {
+      "get": {
+        "operationId": "getDaySummary",
+        "tags": [
+          "services"
+        ],
+        "summary": "FEAT-024 P3: per business date of from..to (at most 42 days) the live reservations, guests, peak occupancy against the seats, the counts per service and a closure notice, for the Week and Month views (reservation.read).",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "required": true,
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The days",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DaySummaryList"
                 }
               }
             }

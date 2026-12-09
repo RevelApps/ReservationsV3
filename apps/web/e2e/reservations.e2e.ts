@@ -557,3 +557,31 @@ test('at 1024 px with the forecast and "zonder tafel" pills the header wraps ins
   await page.getByRole('button', { name: 'Filters' }).click();
   await expect(page.getByTestId('day-forecast')).toBeInViewport({ ratio: 1 });
 });
+
+test('Week and Month show the figures per day from the server; a day opens the day (FEAT-024 P3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedIn(page, env.people.manager);
+  await page.goto(day(UTRECHT, DATE));
+  await expect(page.locator('#day-title')).toBeVisible();
+  const period = page.getByRole('group', { name: 'Periode' });
+  await period.getByRole('button', { name: 'Week' }).click();
+  const week = page.getByTestId('period-week');
+  await expect(week.locator('.pw-dag')).toHaveCount(7);
+  // The flow date has bookings from the other tests: its card counts them.
+  const card = week
+    .getByRole('button', { name: /reservering/ })
+    .filter({ hasText: /[1-9]\d* gast/ })
+    .first();
+  await expect(card).toBeVisible();
+  // The day-only controls leave the toolbar.
+  await expect(page.getByRole('button', { name: 'Zoek een gast of tafel' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Volgende week' }).click();
+  await page.getByRole('button', { name: 'Vorige week' }).click();
+  await period.getByRole('button', { name: 'Maand' }).click();
+  const month = page.getByTestId('period-month');
+  await expect(month.locator('.pw-cel').first()).toBeVisible();
+  expect((await month.locator('.pw-cel').count()) % 7).toBe(0);
+  await month.locator('.pw-cel:not(.buiten)').first().click();
+  await expect(period.getByRole('button', { name: 'Dag' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('period-month')).toHaveCount(0);
+});

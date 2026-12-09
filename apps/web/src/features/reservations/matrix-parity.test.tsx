@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, K1, operationalDay, reservation } from '../../test/reservation-fixtures';
 import { textOn, topTag, TYPE_NONE, TYPE_WALKIN, vividColour } from './block-colour';
+import { mondayOf, periodLabel, periodRange, shiftMonth } from './PeriodOverview';
 import { relativeDay } from './toolbar';
 
 // FEAT-024 P2 (register DR-161): the Bookings toolbar and the time matrix as in the prototype v48.
@@ -155,3 +156,47 @@ describe('the Bookings toolbar as in the prototype', () => {
 });
 
 void K1;
+
+// FEAT-024 P3: the Week and Month views with the day summary from the server.
+describe('the Week and Month views', () => {
+  it('computes the visible days, the label and the month step', () => {
+    expect(mondayOf('2026-10-08')).toBe('2026-10-05');
+    expect(mondayOf('2026-10-05')).toBe('2026-10-05');
+    expect(periodRange('week', '2026-10-08')).toMatchObject({ from: '2026-10-05', to: '2026-10-11' });
+    // October 2026 starts on a Thursday: five whole weeks from 28 September.
+    const month = periodRange('month', '2026-10-20');
+    expect(month.from).toBe('2026-09-28');
+    expect(month.days).toHaveLength(35);
+    expect(month.to).toBe('2026-11-01');
+    expect(shiftMonth('2026-01-31', 1)).toBe('2026-02-01');
+    expect(shiftMonth('2026-01-15', -1)).toBe('2025-12-01');
+    expect(periodLabel('month', '2026-10-20', 'en')).toBe('October 2026');
+    expect(periodLabel('week', '2026-10-08', 'nl')).toBe('5 okt – 11 okt');
+  });
+
+  it('shows a card per day from the server and opens the day on a click', async () => {
+    const days = periodRange('week', DATE).days.map((businessDate, i) => ({
+      businessDate,
+      open: i !== 0,
+      reservations: i === 3 ? 2 : 0,
+      guests: i === 3 ? 6 : 0,
+      peakPct: i === 3 ? 95 : 0,
+      services: i === 3 ? [{ name: 'Diner', reservations: 2, guests: 6 }] : [],
+      notice: i === 0 ? 'Verbouwing' : null,
+    }));
+    const api = setup([], { [`GET ${BASE}/day-summary`]: () => ok({ items: days, today: DATE }) });
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&period=week`);
+    const week = await screen.findByTestId('period-week');
+    expect(api.count(`GET ${BASE}/day-summary`)).toBe(1);
+    const busy = within(week).getByRole('button', { name: /2 reserveringen, 6 gasten/ });
+    expect(busy.querySelector('.pw-bar i')).toHaveClass('vol');
+    expect(within(busy).getByText('Diner')).toBeInTheDocument();
+    expect(within(week).getByText('Gesloten: Verbouwing')).toBeInTheDocument();
+    // Day-only controls are hidden in the week.
+    expect(screen.queryByRole('button', { name: 'Zoek een gast of tafel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Week', pressed: true })).toBeInTheDocument();
+    fireEvent.click(busy);
+    await waitFor(() => expect(screen.queryByTestId('period-week')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Dag', pressed: true })).toBeInTheDocument();
+  });
+});

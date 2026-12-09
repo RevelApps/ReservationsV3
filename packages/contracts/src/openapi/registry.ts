@@ -261,6 +261,8 @@ import {
 import {
   CreateServiceExceptionRequest,
   CreateServiceRequest,
+  DaySummaryList,
+  DaySummaryQuery,
   OperationalDay,
   OperationalDayQuery,
   Service,
@@ -1345,6 +1347,7 @@ function registerServices(registry: OpenAPIRegistry): void {
     ServiceSettings,
     UpdateServiceSettingsRequest,
     OperationalDay,
+    DaySummaryList,
   };
   for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
   for (const [component_, name] of [
@@ -1486,6 +1489,19 @@ function registerServices(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: OperationalDayQuery },
     responses: { 200: withRequestId('The operational day', 'OperationalDay'), ...read, 422: err('VALIDATION_FAILED') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/day-summary`,
+    operationId: 'getDaySummary',
+    tags: ['services'],
+    summary:
+      'FEAT-024 P3: per business date of from..to (at most 42 days) the live reservations, guests, peak occupancy ' +
+      'against the seats, the counts per service and a closure notice, for the Week and Month views (reservation.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: DaySummaryQuery },
+    responses: { 200: withRequestId('The days', 'DaySummaryList'), ...read, 422: err('VALIDATION_FAILED') },
   });
 }
 

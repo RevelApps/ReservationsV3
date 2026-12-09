@@ -845,6 +845,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/day-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** FEAT-024 P3: per business date of from..to (at most 42 days) the live reservations, guests, peak occupancy against the seats, the counts per service and a closure notice, for the Week and Month views (reservation.read). */
+        get: operations["getDaySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/zones": {
         parameters: {
             query?: never;
@@ -4855,6 +4872,26 @@ export interface components {
                 closed: boolean;
                 exceptionIds: string[];
             }[];
+            turnMinutes?: number;
+            slotMinutes?: number;
+        };
+        DaySummaryList: {
+            items: {
+                /** Format: date */
+                businessDate: string;
+                open: boolean;
+                reservations: number;
+                guests: number;
+                peakPct: number;
+                services: {
+                    name: string | null;
+                    reservations: number;
+                    guests: number;
+                }[];
+                notice: string | null;
+            }[];
+            /** Format: date */
+            today: string;
         };
         Zone: {
             /** Format: uuid */
@@ -5473,6 +5510,7 @@ export interface components {
             tags: string[];
             reservationTypeId: string | null;
             offerId: string | null;
+            offerName?: string | null;
             phaseId: string | null;
             deposit: {
                 /** @enum {string} */
@@ -5605,6 +5643,7 @@ export interface components {
                 tags: string[];
                 reservationTypeId: string | null;
                 offerId: string | null;
+                offerName?: string | null;
                 phaseId: string | null;
                 deposit: {
                     /** @enum {string} */
@@ -5738,6 +5777,7 @@ export interface components {
                 tags: string[];
                 reservationTypeId: string | null;
                 offerId: string | null;
+                offerName?: string | null;
                 phaseId: string | null;
                 deposit: {
                     /** @enum {string} */
@@ -6500,6 +6540,7 @@ export interface components {
                 tags: string[];
                 reservationTypeId: string | null;
                 offerId: string | null;
+                offerName?: string | null;
                 phaseId: string | null;
                 deposit: {
                     /** @enum {string} */
@@ -7074,6 +7115,7 @@ export interface components {
                 tags: string[];
                 reservationTypeId: string | null;
                 offerId: string | null;
+                offerName?: string | null;
                 phaseId: string | null;
                 deposit: {
                     /** @enum {string} */
@@ -14430,6 +14472,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperationalDay"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or record outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getDaySummary: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaySummaryList"];
                 };
             };
             /** @description No valid session (UNAUTHENTICATED) */

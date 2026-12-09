@@ -713,7 +713,36 @@
     },
     "moved": "Verschoben auf {time}.",
     "undo": "Rückgängig",
-    "undone": "Zurückgesetzt."
+    "undone": "Zurückgesetzt.",
+    "period": {
+      "label": "Zeitraum",
+      "day": "Tag",
+      "week": "Woche",
+      "month": "Monat",
+      "other": "Sonstige",
+      "aria": "{reservations}, {guests}",
+      "reservations": "{count, plural, one {# Reservierung} other {# Reservierungen}}",
+      "guests": "{count, plural, one {# Gast} other {# Gäste}}",
+      "guestsWord": "{count, plural, one {Gast} other {Gäste}}",
+      "guestsShort": "{count, plural, one {# G} other {# G}}",
+      "resShort": "{count, plural, one {# Res.} other {# Res.}}",
+      "closed": "Geschlossen",
+      "closedFor": "Geschlossen: {reason}",
+      "openDay": "Tag öffnen.",
+      "peak": "Spitzenauslastung {pct} %",
+      "pick": {
+        "week": "Woche wählen",
+        "month": "Monat wählen"
+      },
+      "previous": {
+        "week": "Vorherige Woche",
+        "month": "Vorheriger Monat"
+      },
+      "next": {
+        "week": "Nächste Woche",
+        "month": "Nächster Monat"
+      }
+    }
   },
   "wait": {
     "title": "Warteliste",

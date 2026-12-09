@@ -713,7 +713,36 @@
     },
     "moved": "Déplacée à {time}.",
     "undo": "Annuler",
-    "undone": "Rétablie."
+    "undone": "Rétablie.",
+    "period": {
+      "label": "Période",
+      "day": "Jour",
+      "week": "Semaine",
+      "month": "Mois",
+      "other": "Autre",
+      "aria": "{reservations}, {guests}",
+      "reservations": "{count, plural, one {# réservation} other {# réservations}}",
+      "guests": "{count, plural, one {# client} other {# clients}}",
+      "guestsWord": "{count, plural, one {client} other {clients}}",
+      "guestsShort": "{count, plural, one {# c} other {# c}}",
+      "resShort": "{count, plural, one {# rés.} other {# rés.}}",
+      "closed": "Fermé",
+      "closedFor": "Fermé : {reason}",
+      "openDay": "Ouvrir la journée.",
+      "peak": "Occupation de pointe {pct} %",
+      "pick": {
+        "week": "Choisir une semaine",
+        "month": "Choisir un mois"
+      },
+      "previous": {
+        "week": "Semaine précédente",
+        "month": "Mois précédent"
+      },
+      "next": {
+        "week": "Semaine suivante",
+        "month": "Mois suivant"
+      }
+    }
   },
   "wait": {
     "title": "Liste d'attente",

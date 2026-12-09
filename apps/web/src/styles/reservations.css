@@ -3163,3 +3163,175 @@ body:has(.toast) .planbody .mx-wrap {
 :root[data-planfocus='1'] .phone-nav {
   display: none;
 }
+
+/* FEAT-024 P3: Week and Month views of Bookings (prototype v48 GB-V20). */
+.periodseg button {
+  min-height: 40px;
+  padding: 0 14px;
+  width: auto;
+  font-weight: 600;
+}
+.pw {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 16px;
+}
+.pw-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(132px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.pw-dag {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  background: var(--surface-1, #fff);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  padding: 12px;
+  min-height: 150px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pw-dag:hover,
+.pw-cel:hover {
+  border-color: var(--ink-3);
+}
+.pw-dag.vandaag,
+.pw-cel.vandaag {
+  border-color: var(--gb-coral, #f0726a);
+  box-shadow: inset 0 0 0 1px var(--gb-coral, #f0726a);
+}
+.pw-dag.dicht,
+.pw-cel.dicht {
+  background: var(--surface-0, #fafaf8);
+  color: var(--ink-3);
+}
+.pw-dag .k {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+.pw-dag .k b {
+  font-size: 15px;
+  text-transform: capitalize;
+}
+.pw-dag .k span {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.pw-dag .g {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.pw-dag .g small,
+.pw-cel .g small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.pw-dag .r {
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pw-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-0, #f0f0ec);
+  overflow: hidden;
+}
+.pw-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #4a5568;
+}
+.pw-bar i.vol {
+  background: var(--gb-coral, #f0726a);
+}
+.pw-dag .d {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.pw-dag .mel {
+  font-size: 12px;
+  color: #7a5a00;
+  background: #fff4d6;
+  border-radius: 6px;
+  padding: 3px 6px;
+  align-self: flex-start;
+}
+.pw-maand {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.pw-maand .kop {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 2px 6px;
+}
+.pw-cel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  min-height: 92px;
+  padding: 8px;
+  background: var(--surface-1, #fff);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.pw-cel.buiten {
+  opacity: 0.45;
+}
+.pw-cel .n {
+  font-weight: 700;
+  font-size: 14px;
+}
+.pw-cel .g {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.pw-cel .g small {
+  font-size: 11.5px;
+}
+.pw-cel .r {
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pw-cel .pw-bar {
+  height: 5px;
+  margin-top: auto;
+}
+@media (max-width: 1100px) {
+  .pw-week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

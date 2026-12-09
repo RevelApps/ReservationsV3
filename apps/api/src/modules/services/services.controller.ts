@@ -2,6 +2,8 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Put, 
 import {
   CreateServiceExceptionRequest,
   CreateServiceRequest,
+  type DaySummaryList,
+  DaySummaryQuery,
   type OperationalDay,
   OperationalDayQuery,
   type Service,
@@ -113,6 +115,16 @@ export class ServicesController {
     @Body(new ZodBody(UpdateServiceSettingsRequest)) body: UpdateServiceSettingsRequest,
   ): Promise<ServiceSettings> {
     return this.services.updateSettings(ctx.scope, body, staff(ctx));
+  }
+
+  /** FEAT-024 P3: the figures per day of the Week and Month views (reservation.read, as the operational day). */
+  @Get('day-summary')
+  @RequirePermission('reservation.read')
+  daySummary(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(DaySummaryQuery)) query: DaySummaryQuery,
+  ): Promise<DaySummaryList> {
+    return this.services.daySummary(ctx.scope, query.from, query.to);
   }
 
   @Get('operational-day')

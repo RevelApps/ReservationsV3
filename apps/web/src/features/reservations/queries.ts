@@ -24,6 +24,17 @@ export function useReservations(date: string) {
   return useQuery({ queryKey: reservationKeys.day(scope, date), queryFn: () => api.reservations(scope, date) });
 }
 
+/** FEAT-024 P3: the Week and Month views (one request per visible period). */
+export function useDaySummary(from: string, to: string, enabled: boolean) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: ['day-summary', scope.locationId, from, to],
+    queryFn: () => api.daySummary(scope, from, to),
+    staleTime: 30_000,
+    enabled,
+  });
+}
+
 export function useOperationalDay(date: string) {
   const scope = useScope();
   return useQuery({

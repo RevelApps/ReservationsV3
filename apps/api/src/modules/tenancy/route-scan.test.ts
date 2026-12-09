@@ -100,6 +100,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId',
       'GET /orgs/:orgId/locations/:locationId/capacity-settings',
       'GET /orgs/:orgId/locations/:locationId/day-strip',
+      'GET /orgs/:orgId/locations/:locationId/day-summary',
       'GET /orgs/:orgId/locations/:locationId/floor',
       'GET /orgs/:orgId/locations/:locationId/imports',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId',

@@ -37,6 +37,7 @@ import { TypeBar } from './TypeBar';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
 import { useNow } from './useNow';
+import { type Period, PeriodOverview, periodLabel, shiftMonth } from './PeriodOverview';
 import { countBy, relativeDay, usePlanFocus } from './toolbar';
 
 const STATUSES: BookingStatus[] = ['confirmed', 'request', 'cancelled', 'no_show'];
@@ -68,6 +69,10 @@ export function ReservationsPage() {
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const mode = params.get('mode') === 'service' ? 'service' : 'day';
+  // FEAT-024 P3: Day, Week or Month (prototype `resPeriode`); Week and Month show one card per day.
+  const periodParam = params.get('period');
+  const period: Period = periodParam === 'week' || periodParam === 'month' ? periodParam : 'day';
+  const inDay = period === 'day';
   // The time matrix is the default of the day view (approved UI: resView 'matrix'), on a phone the list is;
   // a view in the address wins. The service view is a list.
   const listFirst = useMedia(LIST_FIRST);
@@ -384,8 +389,24 @@ export function ReservationsPage() {
           <h1 id="day-title" className="sr-only">
             {t('day.title')}
           </h1>
+          <span className="iconseg periodseg" role="group" aria-label={t('res.period.label')}>
+            {(['day', 'week', 'month'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={period === p ? 'on' : undefined}
+                aria-pressed={period === p}
+                onClick={() => {
+                  setFiltersOpen(false);
+                  update({ period: p === 'day' ? null : p, r: null });
+                }}
+              >
+                {t(`res.period.${p}`)}
+              </button>
+            ))}
+          </span>
           {/* FEAT-024 P2: "N without table" sits in the toolbar, as in the prototype. */}
-          {count.unassigned ? (
+          {inDay && count.unassigned ? (
             <button
               type="button"
               className="pill cau notable"
@@ -400,44 +421,88 @@ export function ReservationsPage() {
           ) : null}
         </div>
         <div className="ph-mid">
-          <div className="datenav" role="group" aria-label={t('day.dateLabel')}>
-            <button
-              type="button"
-              className="iconbtn"
-              aria-label={t('day.previous')}
-              onClick={() =>
-                update({ date: addDays(date, -1) === today ? null : addDays(date, -1), svc: null, r: null })
-              }
-            >
-              <Icon name="left" />
-            </button>
-            {/* FEAT-024 P2: a relative label (today, tomorrow, yesterday) that opens the browser's date picker. */}
-            <label className="datebox datepick" title={label}>
-              <Icon name="calendar" />
-              <time dateTime={date} aria-live="polite">
-                {relativeDay(t, date, today, locale)}
-              </time>
-              <span className="sr-only">{label}</span>
-              <input
-                type="date"
-                aria-label={t('day.pick')}
-                value={date}
-                onChange={(e) => {
-                  if (isBusinessDate(e.target.value))
-                    update({ date: e.target.value === today ? null : e.target.value, svc: null, r: null });
+          {!inDay ? (
+            <div className="datenav" role="group" aria-label={t(`res.period.pick.${period}`)}>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t(`res.period.previous.${period}`)}
+                title={t(`res.period.previous.${period}`)}
+                onClick={() => {
+                  const next = period === 'week' ? addDays(date, -7) : shiftMonth(date, -1);
+                  update({ date: next === today ? null : next });
                 }}
-              />
-            </label>
-            <button
-              type="button"
-              className="iconbtn"
-              aria-label={t('day.next')}
-              onClick={() => update({ date: addDays(date, 1) === today ? null : addDays(date, 1), svc: null, r: null })}
-            >
-              <Icon name="right" />
-            </button>
-          </div>
-          {zones.length > 1 ? (
+              >
+                <Icon name="left" />
+              </button>
+              <label className="datebox datepick">
+                <Icon name="calendar" />
+                <span aria-live="polite">{periodLabel(period, date, locale)}</span>
+                <input
+                  type="date"
+                  aria-label={t('day.pick')}
+                  value={date}
+                  onChange={(e) => {
+                    if (isBusinessDate(e.target.value))
+                      update({ date: e.target.value === today ? null : e.target.value });
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t(`res.period.next.${period}`)}
+                title={t(`res.period.next.${period}`)}
+                onClick={() => {
+                  const next = period === 'week' ? addDays(date, 7) : shiftMonth(date, 1);
+                  update({ date: next === today ? null : next });
+                }}
+              >
+                <Icon name="right" />
+              </button>
+            </div>
+          ) : (
+            <div className="datenav" role="group" aria-label={t('day.dateLabel')}>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t('day.previous')}
+                onClick={() =>
+                  update({ date: addDays(date, -1) === today ? null : addDays(date, -1), svc: null, r: null })
+                }
+              >
+                <Icon name="left" />
+              </button>
+              {/* FEAT-024 P2: a relative label (today, tomorrow, yesterday) that opens the browser's date picker. */}
+              <label className="datebox datepick" title={label}>
+                <Icon name="calendar" />
+                <time dateTime={date} aria-live="polite">
+                  {relativeDay(t, date, today, locale)}
+                </time>
+                <span className="sr-only">{label}</span>
+                <input
+                  type="date"
+                  aria-label={t('day.pick')}
+                  value={date}
+                  onChange={(e) => {
+                    if (isBusinessDate(e.target.value))
+                      update({ date: e.target.value === today ? null : e.target.value, svc: null, r: null });
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t('day.next')}
+                onClick={() =>
+                  update({ date: addDays(date, 1) === today ? null : addDays(date, 1), svc: null, r: null })
+                }
+              >
+                <Icon name="right" />
+              </button>
+            </div>
+          )}
+          {inDay && zones.length > 1 ? (
             <span className="zonewrap">
               <span className="zoneseg" role="group" aria-label={t('res.zone.label')}>
                 <button
@@ -560,7 +625,7 @@ export function ReservationsPage() {
           </FiltersMenu>
         </div>
         <div className="ph-right">
-          {searchOpen || q ? (
+          {!inDay ? null : searchOpen || q ? (
             <div className="srch klein open">
               <Icon name="search" />
               <input
@@ -600,39 +665,43 @@ export function ReservationsPage() {
               <Icon name="search" />
             </button>
           )}
-          <span className="iconseg" role="group" aria-label={t('res.view.label')}>
+          {inDay ? (
+            <span className="iconseg" role="group" aria-label={t('res.view.label')}>
+              <button
+                type="button"
+                className={view === 'matrix' ? 'on' : undefined}
+                aria-pressed={view === 'matrix'}
+                aria-label={t('res.view.matrix')}
+                title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
+                disabled={mode === 'service'}
+                onClick={() => update({ view: listFirst ? 'matrix' : null })}
+              >
+                <Icon name="matrix" />
+              </button>
+              <button
+                type="button"
+                className={view === 'list' ? 'on' : undefined}
+                aria-pressed={view === 'list'}
+                aria-label={t('res.view.list')}
+                title={t('res.view.list')}
+                onClick={() => update({ view: 'list' })}
+              >
+                <Icon name="list" />
+              </button>
+            </span>
+          ) : null}
+          {inDay && view === 'matrix' ? (
             <button
               type="button"
-              className={view === 'matrix' ? 'on' : undefined}
-              aria-pressed={view === 'matrix'}
-              aria-label={t('res.view.matrix')}
-              title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
-              disabled={mode === 'service'}
-              onClick={() => update({ view: listFirst ? 'matrix' : null })}
+              className="iconbtn planfocus"
+              aria-pressed={focus}
+              aria-label={focus ? t('res.focus.leave') : t('res.focus.enter')}
+              title={focus ? t('res.focus.leave') : t('res.focus.enter')}
+              onClick={() => setFocus(!focus)}
             >
-              <Icon name="matrix" />
+              <Icon name={focus ? 'shrink' : 'expand'} />
             </button>
-            <button
-              type="button"
-              className={view === 'list' ? 'on' : undefined}
-              aria-pressed={view === 'list'}
-              aria-label={t('res.view.list')}
-              title={t('res.view.list')}
-              onClick={() => update({ view: 'list' })}
-            >
-              <Icon name="list" />
-            </button>
-          </span>
-          <button
-            type="button"
-            className="iconbtn planfocus"
-            aria-pressed={focus}
-            aria-label={focus ? t('res.focus.leave') : t('res.focus.enter')}
-            title={focus ? t('res.focus.leave') : t('res.focus.enter')}
-            onClick={() => setFocus(!focus)}
-          >
-            <Icon name={focus ? 'shrink' : 'expand'} />
-          </button>
+          ) : null}
           {date === today && can('reservation.create') && can('table.assign') ? (
             <button type="button" className="btn-secondary walkinbtn" onClick={() => setWalkIn(true)}>
               {t('walkin.button')}
@@ -646,7 +715,7 @@ export function ReservationsPage() {
         </div>
       </div>
 
-      {mode === 'service' ? (
+      {inDay && mode === 'service' ? (
         <div
           className="calbar dienstbar"
           role="group"
@@ -695,7 +764,15 @@ export function ReservationsPage() {
       ) : null}
 
       <div className="modegrid">
-        <div className="planbody desk">{body}</div>
+        {inDay ? (
+          <div className="planbody desk">{body}</div>
+        ) : (
+          <PeriodOverview
+            period={period}
+            date={date}
+            onOpenDay={(d) => update({ period: null, date: d === today ? null : d })}
+          />
+        )}
       </div>
       {selected === 'new' && can('reservation.create') && !fullEditor ? (
         <QuickReservationPanel
