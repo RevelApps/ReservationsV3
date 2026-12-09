@@ -5,6 +5,7 @@ import { type BookingWindow, bookingWindowReasons, horizonEnd } from '../service
 import {
   type ChannelKey,
   type DateException,
+  closedAt,
   servicesOfDay,
   type StaySettings,
   stayRule,
@@ -69,7 +70,7 @@ export function arrivalTimes(
       if (!window.open || window.from === null || window.to === null) continue;
       for (let at = window.from; at <= window.to; at += step) {
         const minute = at + offset;
-        if (minute >= 0 && minute < 1440) minutes.add(minute);
+        if (minute >= 0 && minute < 1440 && !closedAt(date, minute, exceptions, channel)) minutes.add(minute);
       }
     }
   }

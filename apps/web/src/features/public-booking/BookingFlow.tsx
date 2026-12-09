@@ -393,6 +393,7 @@ export function BookingFlow({
           {own('title', t('pub.party.title'))}
         </h1>
         <p className="pub-intro">{t('pub.party.intro')}</p>
+        <Notices location={location} locale={locale} />
         <PartyField
           pax={pax}
           max={location.groupRequestsEnabled ? 1000 : location.onlineMaxParty}
@@ -735,6 +736,38 @@ export function PartyField({ pax, max, onChange }: { pax: number; max: number; o
 }
 
 /** HQ-007 (DR-75 d): the group's other suggested locations, when the chosen date is full; no unified search (DR-01). */
+/**
+ * FEAT-024 P8 (DR-161 s; prototype `gMeldingen`): the restaurant's coming
+ * closures that ask for a notice, with its own text.
+ */
+function Notices({ location, locale }: { location: PublicLocation; locale: Locale }) {
+  const { t } = useTranslation();
+  if (!location.notices.length) return null;
+  return (
+    <div className="pub-notices">
+      {location.notices.map((notice) => {
+        const when =
+          notice.dateTo !== notice.dateFrom
+            ? t('pub.notice.period', {
+                from: formatBusinessDate(notice.dateFrom, locale),
+                to: formatBusinessDate(notice.dateTo, locale),
+              })
+            : t('pub.notice.day', { date: formatBusinessDate(notice.dateFrom, locale) });
+        return (
+          <div className="closvb" role="note" key={`${notice.dateFrom}-${notice.closedFrom ?? ''}`}>
+            <b>
+              {notice.closedFrom && notice.closedTo
+                ? t('pub.notice.partDay', { when, from: notice.closedFrom, to: notice.closedTo })
+                : t('pub.notice.wholeDay', { when })}
+            </b>
+            {notice.text ? <span>{notice.text}</span> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Siblings({ location, date, pax }: { location: PublicLocation; date: string; pax: number }) {
   const { t } = useTranslation();
   if (!location.siblings.length) return null;

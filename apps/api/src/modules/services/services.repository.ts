@@ -461,7 +461,7 @@ export class ServicesRepository extends ScopedRepository {
           services: [...perService.entries()]
             .filter(([name, v]) => name !== null || v.reservations > 0)
             .map(([name, v]) => ({ name, ...v })),
-          notice: closing ? (closing.reason ?? null) : null,
+          notice: closing ? (closing.name ?? closing.reason ?? null) : null,
         });
       }
       return { items, today };
@@ -558,6 +558,13 @@ function validateException(body: CreateServiceExceptionRequest): void {
   if (!body.online && !body.counter) details.push({ field: 'online', code: 'no_channel' });
   const shifts = body.shifts ?? [];
   if (body.kind === 'close' && shifts.length > 0) details.push({ field: 'shifts', code: 'not_allowed_for_close' });
+  const from = body.closedFrom ?? null;
+  const to = body.closedTo ?? null;
+  if (from !== null || to !== null) {
+    if (body.kind !== 'close') details.push({ field: 'closedFrom', code: 'only_for_close' });
+    else if (from === null || to === null) details.push({ field: 'closedTo', code: 'window_incomplete' });
+    else if (to <= from) details.push({ field: 'closedTo', code: 'before_from' });
+  }
   const seen = new Set<string>();
   shifts.forEach((shift, index) => {
     if (seen.has(shift.serviceId)) details.push({ field: `shifts.${index}.serviceId`, code: 'duplicate' });
@@ -632,6 +639,12 @@ function exceptionColumns(body: CreateServiceExceptionRequest) {
     applies_online: body.online,
     applies_counter: body.counter,
     reason: body.reason?.trim() ? body.reason.trim() : null,
+    name: body.name?.trim() ? body.name.trim() : null,
+    closed_from: body.kind === 'close' ? (body.closedFrom ?? null) : null,
+    closed_to: body.kind === 'close' ? (body.closedTo ?? null) : null,
+    widget_notice: body.widgetNotice ?? false,
+    guest_text: body.guestText?.trim() ? body.guestText.trim() : null,
+    note: body.note?.trim() ? body.note.trim() : null,
   };
 }
 

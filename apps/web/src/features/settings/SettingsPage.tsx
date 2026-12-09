@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
 import { useCan } from '../../lib/session/permissions';
 import { NotFoundPage } from '../system/NotFoundPage';
-import { AvailabilityPanel } from './AvailabilityPanel';
+import { BookabilityPanel } from './BookabilityPanel';
 import { BookingExperiencesPanel } from './BookingExperiencesPanel';
 import { ArrivalPanel, RulesPanel, StayPanel } from './CapacityPanels';
 import { EmailsPanel, MessagesPanel } from './EmailsPanel';
@@ -83,7 +83,7 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
     case 'hours':
       return <HoursPanel readOnly={readOnly} />;
     case 'avail':
-      return <AvailabilityPanel readOnly={readOnly} />;
+      return <BookabilityPanel readOnly={readOnly} />;
     case 'zones':
       return <ZonesPanel readOnly={readOnly} />;
     case 'stay':

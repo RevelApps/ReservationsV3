@@ -114,6 +114,9 @@ function setup(
       ),
     [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
     [`GET ${BASE}/settings`]: () => ok(settings()),
+    // FEAT-024 P8: Bookability also shows the exceptions and the calendar of the services.
+    [`GET ${BASE}/services`]: () => ok({ items: [] }),
+    [`GET ${BASE}/service-exceptions`]: () => ok({ items: [] }),
     ...handlers,
   });
 }
@@ -434,6 +437,178 @@ describe('group headings that fold (register DR-126)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Voor aankomst' }));
     expect(screen.queryByRole('button', { name: 'Fase 1' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Fase 2' })).toBeInTheDocument();
+  });
+});
+
+// FEAT-024 P8 part 2: Opening hours and Bookability as in the prototype v48.
+describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
+  const sid = (n: number) => `0192f0a0-0000-7000-8000-0000000007${String(n).padStart(2, '0')}`;
+  const stamps = { createdAt: '2026-09-20T10:00:00Z', updatedAt: '2026-09-20T10:00:00Z' };
+  const svc = (n: number, weekday: number, name: string, startTime: string, endTime: string, extra = {}) => ({
+    ...stamps,
+    id: sid(n),
+    locationId: LOC_A,
+    weekday,
+    name,
+    startTime,
+    endTime,
+    crossesMidnight: endTime <= startTime,
+    channels: { online: { mode: 'inherit' }, counter: { mode: 'inherit' } },
+    capacity: { mode: 'inherit' },
+    sortOrder: 0,
+    active: true,
+    archived: false,
+    archivedAt: null,
+    version: 1,
+    ...extra,
+  });
+  const exc = (n: number, extra = {}) => ({
+    ...stamps,
+    id: sid(50 + n),
+    locationId: LOC_A,
+    kind: 'close',
+    dateFrom: '2026-12-24',
+    dateTo: '2026-12-24',
+    online: true,
+    counter: true,
+    reason: null,
+    shifts: [],
+    name: 'Kerstavond',
+    closedFrom: null,
+    closedTo: null,
+    widgetNotice: true,
+    guestText: null,
+    note: null,
+    archived: false,
+    version: 1,
+    ...extra,
+  });
+  const week = [
+    svc(1, 2, 'Diner', '17:00', '22:00'),
+    svc(2, 2, 'Lunch', '12:00', '14:30'),
+    svc(3, 5, 'Nacht', '22:00', '01:00'),
+  ];
+
+  it('shows the services per day with (+1) past midnight, closes a day and copies a service', async () => {
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`GET ${BASE}/service-exceptions`]: () => ok({ items: [exc(1)] }),
+      [`GET ${BASE}/capacity-settings`]: () =>
+        ok({
+          locationId: LOC_A,
+          serviceCap: 80,
+          arrivalSlotMinutes: 15,
+          arrivalMaxPerSlot: null,
+          overbookingEnabled: false,
+          holdMinutes: 10,
+          arrivalWindows: [],
+          version: 1,
+        }),
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) => ok({ ...week[0], ...(body as object), version: 2 }),
+      [`PUT ${BASE}/services/${sid(2)}`]: (body) => ok({ ...week[1], ...(body as object), version: 2 }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    const friday = await screen.findByRole('group', { name: 'Vrijdag' });
+    expect(within(friday).getByRole('button', { name: 'Nacht · 22:00–01:00 (+1)' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Maandag' })).getByText('Gesloten')).toBeInTheDocument();
+    expect(screen.getByText('Kerstavond')).toBeInTheDocument();
+    // Close Tuesday: both services switched off, each with its own version.
+    fireEvent.click(screen.getByRole('button', { name: 'Dinsdag sluiten' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)!.body).toMatchObject({
+      active: false,
+      version: 1,
+    });
+    // The service editor: an own online window is saved at once; Copy creates the service on Thursday.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Dinsdag' })).getByRole('button', { name: /Diner/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Diner · Dinsdag' })).toBeInTheDocument();
+    expect(
+      await within(dialog).findByRole('option', { name: 'Volgt de algemene bovengrens (80 gasten)' }),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Online'), { target: { value: 'own' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)[1]!.body).toMatchObject({
+      channels: { online: { mode: 'own', from: '17:00', to: '22:00' } },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/services`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/services`)!.body).toMatchObject({
+      weekday: 4,
+      name: 'Diner',
+      startTime: '17:00',
+      endTime: '22:00',
+    });
+    expect(await screen.findByText('Diner gekopieerd naar donderdag.')).toBeInTheDocument();
+  });
+
+  it('refuses a time that is not hh:mm instead of correcting it', async () => {
+    const api = setup({ [`GET ${BASE}/services`]: () => ok({ items: week }) });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch · 12:00–14:30' }));
+    const dialog = await screen.findByRole('dialog');
+    const first = within(dialog).getByLabelText(/^Eerste aankomst/);
+    fireEvent.change(first, { target: { value: '25:00' } });
+    fireEvent.blur(first);
+    expect(await screen.findByText(/Tijden schrijf je als uu:mm/)).toBeInTheDocument();
+    expect(first).toHaveValue('12:00');
+    expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(0);
+  });
+
+  it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
+    let current = exc(1);
+    const api = setup({
+      [`GET ${BASE}/service-exceptions`]: () => ok({ items: [current] }),
+      [`PUT ${BASE}/service-exceptions/${sid(51)}`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: /Kerstavond/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('We zijn op donderdag 24 december gesloten.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Hele dag gesloten' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-exceptions/${sid(51)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-exceptions/${sid(51)}`)!.body).toMatchObject({
+      closedFrom: '14:00',
+      closedTo: '17:00',
+      version: 1,
+    });
+    // An end before the start is shown, not sent.
+    fireEvent.change(within(dialog).getByLabelText('Tot'), { target: { value: '13:00' } });
+    expect(within(dialog).getByText('De eindtijd moet na de begintijd liggen.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/service-exceptions/${sid(51)}`)).toBe(1);
+  });
+
+  it('bookability lists the exceptions, draws the calendar and refuses an exception without a channel', async () => {
+    const amend = exc(2, {
+      kind: 'amend',
+      dateFrom: '2026-12-29',
+      dateTo: '2026-12-29',
+      name: null,
+      reason: 'Personeelsuitje',
+      counter: false,
+      shifts: [{ serviceId: sid(1), mode: 'override', from: '18:00', to: '21:00' }],
+    });
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`GET ${BASE}/service-exceptions`]: () => ok({ items: [exc(1), amend] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/avail`);
+    const table = await screen.findByRole('table', { name: 'Uitzonderingen' });
+    expect(within(table).getByText('Andere tijden')).toBeInTheDocument();
+    expect(within(table).getByText('Personeelsuitje')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Beschikbaarheidskalender' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Beschikbaarheid' })).toBeInTheDocument();
+    fireEvent.click(within(table).getByText('Personeelsuitje'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('tab', { name: 'Tijden aanpassen' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByLabelText('Diner eerste aankomst')).toHaveValue('18:00');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Online' }));
+    expect(within(dialog).getByText('Kies minstens één kanaal')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/service-exceptions/${sid(52)}`)).toBe(0);
   });
 });
 

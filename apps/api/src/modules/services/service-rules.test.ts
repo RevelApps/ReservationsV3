@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   businessDateOf,
   clampWindow,
+  closedAt,
   type DateException,
   interval,
   serviceAt,
@@ -224,6 +225,48 @@ describe('§7 archive instead of delete', () => {
   it('existing arrivals keep their service', () => {
     expect(serviceAt(TUE, '19:00', [svc], [])?.day.service.id).toBe(svc.id);
     expect(servicesOfDay(TUE, [svc], [], { includeArchived: true })).toHaveLength(1);
+  });
+});
+
+// FEAT-024 P8 (register DR-161 s): a closing day for part of the day.
+describe('a part-day closure (prototype closureEditor, heleDag off)', () => {
+  const lunch = service({ weekday: 2, startTime: '12:00', endTime: '15:00' });
+  const diner = service({ weekday: 2, startTime: '17:00', endTime: '22:00' });
+  const party: DateException = {
+    id: 'p',
+    kind: 'close',
+    dateFrom: TUE,
+    dateTo: TUE,
+    online: true,
+    counter: true,
+    shifts: [],
+    closedFrom: '13:00',
+    closedTo: '17:30',
+  };
+
+  it('closes arrivals inside the window only; the end is free again', () => {
+    expect(serviceAt(TUE, '12:30', [lunch, diner], [party], 'online')?.day.service.id).toBe(lunch.id);
+    expect(serviceAt(TUE, '13:00', [lunch, diner], [party], 'online')).toBeNull();
+    expect(serviceAt(TUE, '17:15', [lunch, diner], [party], 'counter')).toBeNull();
+    expect(serviceAt(TUE, '17:30', [lunch, diner], [party], 'counter')?.day.service.id).toBe(diner.id);
+  });
+
+  it('keeps the services open as a whole and still classifies existing arrivals', () => {
+    const day = servicesOfDay(TUE, [lunch, diner], [party]);
+    expect(day.map((d) => d.closed)).toEqual([false, false]);
+    expect(serviceAt(TUE, '14:00', [lunch, diner], [party])?.day.service.id).toBe(lunch.id);
+  });
+
+  it('applies only to its channels and its dates', () => {
+    const onlineOnly = { ...party, counter: false };
+    expect(closedAt(TUE, 14 * 60, [onlineOnly], 'online')).toBe(true);
+    expect(closedAt(TUE, 14 * 60, [onlineOnly], 'counter')).toBe(false);
+    expect(closedAt('2026-09-29', 14 * 60, [onlineOnly], 'online')).toBe(false);
+  });
+
+  it('a whole-day closure still closes every service of the day', () => {
+    const whole = { ...party, closedFrom: null, closedTo: null };
+    expect(servicesOfDay(TUE, [lunch, diner], [whole]).every((d) => d.closed)).toBe(true);
   });
 });
 

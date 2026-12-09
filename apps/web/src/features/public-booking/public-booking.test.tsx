@@ -49,6 +49,31 @@ beforeEach(() => {
 });
 
 describe('the booking page', () => {
+  // FEAT-024 P8 (register DR-161 s): the restaurant's coming closures, as in the prototype.
+  it('shows a coming closure with its own text; a part-day closure names its hours', async () => {
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            notices: [
+              {
+                dateFrom: '2026-12-24',
+                dateTo: '2026-12-24',
+                closedFrom: null,
+                closedTo: null,
+                text: 'Fijne feestdagen!',
+              },
+              { dateFrom: '2026-11-28', dateTo: '2026-11-28', closedFrom: '14:00', closedTo: '17:00', text: null },
+            ],
+          }),
+        ),
+    });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByText('We zijn op donderdag 24 december 2026 gesloten.')).toBeVisible();
+    expect(screen.getByText('Fijne feestdagen!')).toBeVisible();
+    expect(screen.getByText('We zijn op zaterdag 28 november 2026 gesloten van 14:00 tot 17:00 uur.')).toBeVisible();
+  });
+
   it('renders Dutch by default and English after switching; the page language follows', async () => {
     api();
     renderPublic(`/book/${SLUG}`);

@@ -1708,3 +1708,244 @@ tr[draggable='true'] .grouprow {
 .tchip button:hover {
   color: var(--critical);
 }
+
+/* FEAT-024 P8: Opening hours as in the prototype v48 (services per day). */
+.wk {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 8px 14px;
+  align-items: center;
+}
+.wk .wkrow {
+  display: contents;
+}
+.wk .d {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.svc {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-1);
+  cursor: pointer;
+}
+button.svc:hover {
+  border-color: var(--ink-3);
+}
+.svc.on {
+  border-color: var(--signal);
+  background: var(--signal-soft);
+  color: var(--signal);
+}
+.svc.closed {
+  color: var(--ink-3);
+  font-weight: 500;
+  cursor: default;
+}
+
+/* FEAT-024 P8: Bookability as in the prototype v48 (availability calendar, exception editor). */
+.avcal {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  overflow: auto;
+  box-shadow: var(--shadow-card);
+}
+.avhead {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--hairline);
+}
+.avcorner,
+.avaxis {
+  width: 52px;
+  flex: none;
+  position: sticky;
+  left: 0;
+  background: var(--surface-1);
+  border-right: 1px solid var(--hairline);
+}
+.avcorner {
+  z-index: 4;
+}
+.avaxis {
+  z-index: 2;
+}
+.avdh {
+  flex: 1;
+  min-width: 74px;
+  padding: 8px 4px;
+  text-align: center;
+  border-right: 1px solid var(--divider);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.avdh small {
+  display: block;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.avdh.today {
+  background: var(--color-brand-tint);
+  color: #5e5c40;
+}
+.avbody {
+  display: flex;
+  position: relative;
+}
+.avaxis i {
+  display: block;
+  height: 34px;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  font-style: normal;
+  text-align: right;
+  padding: 0 6px;
+  transform: translateY(-6px);
+}
+.avcol {
+  flex: 1;
+  min-width: 74px;
+  position: relative;
+  border-right: 1px solid var(--divider);
+}
+.avcol .hr {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--divider);
+}
+.avblk {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  border-radius: 6px;
+  padding: 4px 5px;
+  font-size: var(--fs-cap);
+  font-weight: 600;
+  overflow: hidden;
+  border: 1px solid transparent;
+  text-align: left;
+}
+.avblk.res {
+  background: #e4f1e3;
+  border-color: #a3cba1;
+  color: #234f27;
+}
+.avblk.dicht {
+  background: #f2f2ee;
+  border-color: #e2e2db;
+  color: #7a7a72;
+}
+.avblk.spopen,
+.avblk.spclose {
+  left: auto;
+  right: 3px;
+  width: 46%;
+  cursor: pointer;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.avblk.spopen {
+  background: rgba(217, 164, 65, 0.18);
+  border-color: rgba(217, 164, 65, 0.55);
+  color: #8a6013;
+}
+.avblk.spclose {
+  background: rgba(200, 75, 75, 0.12);
+  border-color: rgba(200, 75, 75, 0.42);
+  color: #93393b;
+}
+.avlegend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-top: 1px solid var(--divider);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  position: sticky;
+  left: 0;
+}
+.avlegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.avlegend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: block;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.chkrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  margin-right: 22px;
+}
+.chk {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1.5px solid var(--hairline);
+  background: var(--surface-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex: none;
+  cursor: pointer;
+}
+.chk.on {
+  border-color: var(--signal);
+  background: var(--signal);
+}
+.chk.on::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #fff;
+}
+.shiftcard {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.shiftcard .sh-h {
+  padding: 9px 12px;
+  background: var(--surface-0);
+  border-bottom: 1px solid var(--divider);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.shiftcard .sh-b {
+  padding: 10px 12px;
+}
+.shiftcard input {
+  min-height: 36px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--input-bg);
+  padding: 0 9px;
+  font-size: 13.5px;
+  width: 100%;
+}

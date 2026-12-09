@@ -4851,6 +4851,12 @@ export interface components {
                 from: string;
                 to: string;
             })[];
+            name: string | null;
+            closedFrom: string | null;
+            closedTo: string | null;
+            widgetNotice: boolean;
+            guestText: string | null;
+            note: string | null;
             archived: boolean;
             version: number;
             /** Format: date-time */
@@ -4891,6 +4897,12 @@ export interface components {
                     from: string;
                     to: string;
                 })[];
+                name: string | null;
+                closedFrom: string | null;
+                closedTo: string | null;
+                widgetNotice: boolean;
+                guestText: string | null;
+                note: string | null;
                 archived: boolean;
                 version: number;
                 /** Format: date-time */
@@ -4927,6 +4939,12 @@ export interface components {
                 from: string;
                 to: string;
             })[];
+            name?: string | null;
+            closedFrom?: string | null;
+            closedTo?: string | null;
+            widgetNotice?: boolean;
+            guestText?: string | null;
+            note?: string | null;
         };
         UpdateServiceExceptionRequest: {
             /** @enum {string} */
@@ -4956,6 +4974,12 @@ export interface components {
                 from: string;
                 to: string;
             })[];
+            name?: string | null;
+            closedFrom?: string | null;
+            closedTo?: string | null;
+            widgetNotice?: boolean;
+            guestText?: string | null;
+            note?: string | null;
             archived: boolean;
             version: number;
         };
@@ -6786,6 +6810,15 @@ export interface components {
                 /** @enum {string} */
                 provider: "unconfigured" | "test";
             };
+            notices: {
+                /** Format: date */
+                dateFrom: string;
+                /** Format: date */
+                dateTo: string;
+                closedFrom: string | null;
+                closedTo: string | null;
+                text: string | null;
+            }[];
         };
         PublicHoldRequest: {
             /** Format: date */

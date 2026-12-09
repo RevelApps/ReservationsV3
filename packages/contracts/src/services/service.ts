@@ -121,6 +121,19 @@ const ExceptionFields = {
   reason: z.string().max(500).nullable().optional(),
   /** Only for `amend`. */
   shifts: z.array(ExceptionShift).max(50).optional(),
+  /**
+   * FEAT-024 P8 (DR-161 s): a closure as in the prototype — its description,
+   * an optional part of the day it closes (closed from–to on each day of the
+   * period; null = the whole day; only for `close`, the end after the start),
+   * a notice on the booking widget with its own text, and a team note. Left
+   * out of a request: none, whole day, no notice.
+   */
+  name: z.string().trim().min(1).max(100).nullable().optional(),
+  closedFrom: LocalTimeOfDay.nullable().optional(),
+  closedTo: LocalTimeOfDay.nullable().optional(),
+  widgetNotice: z.boolean().optional(),
+  guestText: z.string().max(500).nullable().optional(),
+  note: z.string().max(1000).nullable().optional(),
 };
 
 export const CreateServiceExceptionRequest = z.strictObject(ExceptionFields);
@@ -144,6 +157,12 @@ export const ServiceException = z.object({
   counter: z.boolean(),
   reason: z.string().nullable(),
   shifts: z.array(ExceptionShift),
+  name: z.string().nullable(),
+  closedFrom: LocalTimeOfDay.nullable(),
+  closedTo: LocalTimeOfDay.nullable(),
+  widgetNotice: z.boolean(),
+  guestText: z.string().nullable(),
+  note: z.string().nullable(),
   archived: z.boolean(),
   version: z.int(),
   createdAt: Instant,

@@ -124,6 +124,12 @@ export async function loadExceptions(
       'applies_online',
       'applies_counter',
       'reason',
+      'name',
+      'closed_from',
+      'closed_to',
+      'widget_notice',
+      'guest_text',
+      'note',
       'version',
       'created_at',
       'updated_at',
@@ -168,6 +174,12 @@ export async function loadExceptions(
         }
         return { serviceId: shift.service_id, mode: shift.mode as 'inherit' | 'closed' };
       }),
+    name: row.name,
+    closedFrom: hhmm(row.closed_from),
+    closedTo: hhmm(row.closed_to),
+    widgetNotice: row.widget_notice,
+    guestText: row.guest_text,
+    note: row.note,
     archived: row.archived_at !== null,
     version: row.version,
     createdAt: iso(row.created_at),
@@ -183,6 +195,8 @@ export const toDateException = (exception: ServiceException): DateException => (
   online: exception.online,
   counter: exception.counter,
   shifts: exception.shifts,
+  closedFrom: exception.closedFrom,
+  closedTo: exception.closedTo,
 });
 
 export async function loadSettings(trx: Transaction<DB>, locationId: string): Promise<ServiceSettings> {

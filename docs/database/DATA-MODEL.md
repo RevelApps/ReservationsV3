@@ -328,6 +328,11 @@ location_id, mode (inherit|override|closed), start_time, end_time)` (times
 exactly when `mode = override`; a service not listed in an amend is closed).
 Takes precedence over the week policy (PRODUCT-DECISIONS §2). CHECKs: ordered
 dates, at most 366 days, at least one channel. Archived, never deleted.
+FEAT-024 P8 (register DR-161 s; migration `20261231150000`): a closing day as
+in the prototype — `name` (1–100), `closed_from`/`closed_to` (both or neither,
+only for `close`, end after start: no arrivals in that part of each day of the
+period; null = the whole day), `widget_notice` (default false), `guest_text`
+(≤ 500, shown on the booking page) and `note` (≤ 1000, team only).
 
 ### LocationServiceSettings, StayPartyRule, StayCustomRule (block B09; SVC-007)
 `location_service_settings`: one row per location — `default_stay_minutes`

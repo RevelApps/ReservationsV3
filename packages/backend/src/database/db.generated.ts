@@ -1467,16 +1467,22 @@ export interface ServiceException {
   applies_counter: boolean;
   applies_online: boolean;
   archived_at: Timestamp | null;
+  closed_from: string | null;
+  closed_to: string | null;
   created_at: Generated<Timestamp>;
   date_from: Timestamp;
   date_to: Timestamp;
+  guest_text: string | null;
   id: Generated<string>;
   kind: string;
   location_id: string;
+  name: string | null;
+  note: string | null;
   organisation_id: string;
   reason: string | null;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+  widget_notice: Generated<boolean>;
 }
 
 export interface ServiceExceptionShift {

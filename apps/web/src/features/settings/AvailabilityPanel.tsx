@@ -11,7 +11,7 @@ import { useLocationDraft } from './useLocationDraft';
  * larger party may send a request. The lead time is the minimum notice only
  * (register DR-73 d 1).
  */
-export function AvailabilityPanel({ readOnly }: { readOnly: boolean }) {
+export function OnlineDefaultsCard({ readOnly }: { readOnly: boolean }) {
   const { t } = useTranslation();
   const d = useLocationDraft();
   if (d.query.isPending) return <LoadingState />;

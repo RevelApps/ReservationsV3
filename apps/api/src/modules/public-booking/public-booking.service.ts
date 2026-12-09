@@ -20,7 +20,7 @@ import type {
   PublicReservationResult,
 } from '@guestit/contracts';
 import { SUPPORTED_LOCALES, type Locale } from '@guestit/contracts';
-import { localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
+import { addDays, localDateAt, resolveLocal, sha256, toLocal } from '@guestit/backend';
 import { randomBytes } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
@@ -35,6 +35,7 @@ import { chosenExperience } from '../experiences/experience-gate';
 import { ExperienceOffersService } from '../experiences/experience-offers.service';
 import { type IdempotencyCaller, type IdempotencyReplayer, IdempotencyReplayers } from '../idempotency/idempotency';
 import { loadReservation, loadReservationSettings, type Reservation } from '../reservations/reservation-records';
+import { loadExceptions } from '../services/service-records';
 import { type CreateReservationInput, guestMayChange, ReservationsService } from '../reservations/reservations.service';
 import { currentOnlineOffers } from '../settings/offer-records';
 import { askedReservationTypes, reservationTypeName } from '../reservation-types/reservation-type-records';
@@ -150,6 +151,22 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
         // Block B28b (DR-83 a): the trial ended its grace period; the page says so, holds and bookings are refused.
         bookingClosed: await bookingClosed(trx, scope.organisationId),
         captcha: { provider: this.captchaProvider },
+        // FEAT-024 P8 (DR-161 s): coming closures with a widget notice; no reason or note.
+        notices: (
+          await loadExceptions(trx, scope.locationId, {
+            from: today,
+            to: addDays(today, settings.horizonDays),
+            includeArchived: false,
+          })
+        )
+          .filter((e) => e.kind === 'close' && e.online && e.widgetNotice)
+          .map((e) => ({
+            dateFrom: e.dateFrom,
+            dateTo: e.dateTo,
+            closedFrom: e.closedFrom,
+            closedTo: e.closedTo,
+            text: e.guestText,
+          })),
       };
     });
   }

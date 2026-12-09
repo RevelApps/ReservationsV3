@@ -893,3 +893,23 @@
   align-items: center;
   margin: 12px 0 4px;
 }
+
+/* FEAT-024 P8 (DR-161 s): closure notices as in the prototype (`.closvb`). */
+.pub-notices {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.closvb {
+  background: #fff4d6;
+  border: 1px solid #e0a100;
+  border-left-width: 5px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13.5px;
+  color: #3d3000;
+  line-height: 1.45;
+}
+.closvb b {
+  display: block;
+}
