@@ -92,21 +92,24 @@ test('the admin creates an experience and publishes it', async ({ page }) => {
   await expect(page).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
   await page.goto(`/l/${UTRECHT}/settings/bx`);
   await expect(page.getByRole('heading', { name: 'Booking Experiences', level: 1 })).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Booking Experiences op de boekingspagina' })).toHaveAttribute(
+  // FEAT-024 P9: as in v48 the master switch is in the header and the editor saves by itself.
+  await expect(page.getByRole('switch', { name: 'Booking Experiences in de widget aan' })).toHaveAttribute(
     'aria-checked',
     'true',
   );
-  await page.getByRole('button', { name: /Nieuwe experience/ }).click();
-  await page.getByLabel(/^Naam/).fill('Vroege vogels');
+  await page.getByRole('button', { name: 'Experience', exact: true }).click();
   await page.getByRole('group', { name: 'Vaste tijden' }).getByRole('button', { name: '17:30' }).click();
   await page.getByLabel('Voorwaarden voor de gast', { exact: true }).fill('Bij aankomst vóór 18:00.');
   await expect(page.getByLabel('Voorbeeld op de boekingspagina')).toContainText('Kies 17:30 in plaats van');
+  // The name last: leaving it creates the experience, paused, with everything above.
+  await page.getByLabel(/^Naam/).fill('Vroege vogels');
   await shot(page, '01-settings-editor.desktop.nl');
-  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await page.getByLabel(/^Naam/).press('Tab');
   const row = page.getByRole('row').filter({ hasText: 'Vroege vogels' });
-  await expect(row).toContainText('Gepauzeerd');
-  await row.getByRole('switch', { name: 'Vroege vogels publiceren' }).click();
-  await expect(row).toContainText('Gepubliceerd');
+  const toggle = row.getByRole('switch', { name: 'Experience Vroege vogels actief' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(row).toContainText('0 / 10');
   await shot(page, '02-settings-list.desktop.nl');
 });
@@ -222,10 +225,10 @@ test('with the master switch off the booking page asks for no offers (P18)', asy
   await signIn(admin, env.people.admin);
   await expect(admin).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
   await admin.goto(`/l/${UTRECHT}/settings/bx`);
-  const master = admin.getByRole('switch', { name: 'Booking Experiences op de boekingspagina' });
+  const master = admin.locator('.screenhead').getByRole('switch');
   await master.click();
   await expect(master).toHaveAttribute('aria-checked', 'false');
-  await expect(admin.getByText(/Uit: de boekingspagina toont geen aanbod/)).toBeVisible();
+  await expect(admin.getByText(/Booking Experiences staan uit/)).toBeVisible();
   await admin.context().close();
   const guest = await guestPage(browser, '10.32.0.3', { width: 1280, height: 900 });
   const asked: string[] = [];

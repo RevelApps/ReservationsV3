@@ -1427,14 +1427,15 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
     bxApi();
     renderApp(`/l/${LOC_A}/settings/bx`);
     expect(await screen.findByRole('heading', { name: 'Booking Experiences', level: 1 })).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Booking Experiences op de boekingspagina' })).toHaveAttribute(
+    // FEAT-024 P9: as in v48 the master switch sits in the header ("In de widget").
+    expect(screen.getByRole('switch', { name: 'Booking Experiences in de widget aan' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
     const row = screen.getByRole('button', { name: /Vroege vogels/ }).closest('tr')!;
-    expect(within(row).getByText('3 / 10')).toBeVisible();
+    expect(row.textContent).toContain('3 / 10');
     expect(within(row).getByText('vr za · 17:00–18:00')).toBeVisible();
-    expect(within(row).getByRole('switch', { name: 'Vroege vogels publiceren' })).toHaveAttribute(
+    expect(within(row).getByRole('switch', { name: 'Experience Vroege vogels actief' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -1445,7 +1446,7 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
       [`PUT ${BASE}/settings`]: () => ok(settings({ widgetBookingExperiences: false, version: 4 })),
     });
     renderApp(`/l/${LOC_A}/settings/bx`);
-    fireEvent.click(await screen.findByRole('switch', { name: 'Booking Experiences op de boekingspagina' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Booking Experiences in de widget aan' }));
     await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
       widgetBookingExperiences: false,
@@ -1459,13 +1460,16 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
         error(422, 'VALIDATION_FAILED', [{ field: 'fixedTimes.0', code: 'invalid' }]),
     });
     renderApp(`/l/${LOC_A}/settings/bx`);
-    fireEvent.click(await screen.findByRole('button', { name: /Nieuwe experience/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Experience/ }));
     expect(screen.getByText('Een nieuwe experience start gepauzeerd.')).toBeVisible();
     expect(screen.getByText('Kies minstens één tijd of verschuiving om te kunnen publiceren.')).toBeVisible();
     fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'Vroeg op vrijdag' } });
     fireEvent.click(within(screen.getByRole('group', { name: 'Vaste tijden' })).getByRole('button', { name: '17:30' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    // FEAT-024 P9: no Save button; it is created when a field is left, and a refusal is shown in the editor.
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.blur(screen.getByLabelText(/^Naam/));
     await waitFor(() => expect(api.count(`POST ${BASE}/booking-experiences`)).toBe(1));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     const body = api.calls.find((c) => c.key === `POST ${BASE}/booking-experiences`)!.body as Record<string, unknown>;
     expect(body).toMatchObject({ name: 'Vroeg op vrijdag', fixedTimes: ['17:30'], dailyCap: 10, mode: 'manual' });
     expect(body).not.toHaveProperty('status');

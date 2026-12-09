@@ -10,18 +10,24 @@ import {
   type RewardKind,
   type RewardBasis,
 } from '@guestit/contracts';
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
+import { businessDate } from '../../lib/i18n/format';
+import { useCan } from '../../lib/session/permissions';
+import { useToast } from '../../ui/Toast';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { stackTable } from '../../ui/stackTable';
 import { useScope } from '../reservations/queries';
-import { invalidFields, NumberInput, Switch, TextInput, WEEKDAYS } from './controls';
-import { useLocationSettings, useSettingsKey, useSettingsMutation } from './queries';
+import { useAutosave } from './autosave';
+import { NumberInput, Problems, SavedState, settingsProblem, Switch, TextInput, WEEKDAYS } from './controls';
+import { useLocationSettings, useSettingsKey } from './queries';
 import { TranslationFields } from './TranslationFields';
 import { draftOf } from './useLocationDraft';
 
@@ -98,12 +104,16 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
   });
   const settings = useLocationSettings();
   const [selected, setSelected] = useState<string | 'new' | null>(null);
-  const master = useSettingsMutation((on: boolean) =>
-    api.updateLocationSettings(scope, { ...draftOf(settings.data!), widgetBookingExperiences: on }),
-  );
-  const status = useSettingsMutation((x: BookingExperience) =>
-    api.setBookingExperienceStatus(scope, x.id, x.status === 'active' ? 'pause' : 'activate', x.version),
-  );
+  const { location } = useCurrent();
+  const masterSave = useAutosave(settings.data ?? null);
+  const setMaster = (on: boolean) =>
+    void masterSave.save((current) =>
+      api.updateLocationSettings(scope, {
+        ...draftOf(current),
+        widgetBookingExperiences: on,
+        version: current.version,
+      }),
+    );
   if (query.isPending) return <LoadingState />;
   if (query.error || !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const { items, enabled } = query.data;
@@ -113,31 +123,40 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
       <div className="screenhead">
         <div>
           <h1>{t('settings.bx.title')}</h1>
-          <p className="sub">{t('settings.bx.sub')}</p>
+          <p className="sub">
+            {t('settings.bx.subCount', {
+              count: items.filter((x) => x.status === 'active').length,
+              venue: location.name,
+            })}
+          </p>
         </div>
-        {readOnly ? (
-          <span className="pill neu">{t('settings.readOnly')}</span>
-        ) : (
-          <button type="button" className="btn-primary" onClick={() => setSelected('new')}>
-            {t('settings.bx.add')} <Icon name="plus" />
-          </button>
-        )}
-      </div>
-      <DockedLayout id="set-bx" empty={{ title: t('dock.bx.title'), body: t('dock.bx.body') }}>
-        <div className="card bx-master">
-          <div className="linkrow" style={{ borderTop: 'none' }}>
-            <span className="tx">
-              <b>{t('settings.bx.master')}</b>
-              <span>{enabled ? t('settings.bx.masterOn') : t('settings.bx.masterOff')}</span>
-            </span>
+        <div className="rowflex">
+          {/* FEAT-024 P9: v48 has the master switch in the header ("In the widget"). */}
+          <span className="rowflex t-sm" style={{ gap: 8 }}>
+            {t('settings.bx.inWidget')}
             <Switch
-              label={t('settings.bx.master')}
+              label={t(enabled ? 'settings.bx.inWidgetOn' : 'settings.bx.inWidgetOff')}
               checked={enabled}
-              disabled={readOnly || !settings.data || master.isPending}
-              onChange={(on) => master.mutate(on)}
+              disabled={readOnly || !settings.data || masterSave.saving}
+              onChange={setMaster}
             />
-          </div>
+          </span>
+          {readOnly ? (
+            <span className="pill neu">{t('settings.readOnly')}</span>
+          ) : (
+            <button type="button" className="btn-primary" onClick={() => setSelected('new')}>
+              {t('settings.bx.add')} <Icon name="plus" />
+            </button>
+          )}
         </div>
+      </div>
+      {enabled ? null : (
+        <div className="vmsg waar" style={{ margin: '0 0 12px' }}>
+          <Icon name="help" />
+          <span>{t('settings.bx.offWarning')}</span>
+        </div>
+      )}
+      <DockedLayout id="set-bx" empty={{ title: t('dock.bx.title'), body: t('dock.bx.body') }}>
         <div className="modegrid">
           <div className="card flush listscroll">
             {items.length === 0 ? (
@@ -149,22 +168,33 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
               <table className="tbl rowcards" ref={stackTable}>
                 <thead>
                   <tr>
-                    <th>{t('settings.bx.name')}</th>
+                    <th>{t('settings.bx.experience')}</th>
                     <th>{t('settings.bx.when')}</th>
                     <th>{t('settings.bx.today')}</th>
-                    <th>{t('settings.bx.published')}</th>
+                    <th>{t('settings.bx.activeCol')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((x) => (
-                    <tr key={x.id} className={selected === x.id ? 'on' : undefined}>
+                    <tr key={x.id} className={selected === x.id ? 'on' : undefined} onClick={() => setSelected(x.id)}>
                       <td>
-                        <button type="button" className="btn-link rowname" onClick={() => setSelected(x.id)}>
-                          <Icon name="gift" /> {x.name}
+                        <button
+                          type="button"
+                          className="rowlink"
+                          aria-current={selected === x.id ? 'true' : undefined}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelected(x.id);
+                          }}
+                        >
+                          <b>{x.name || t('settings.bx.unnamed')}</b>
                         </button>
-                        <span className={`pill ${x.status === 'active' ? 'pos' : 'neu'}`}>
-                          {t(`settings.bx.status.${x.status}`)}
-                        </span>
+                        <div className="t-sm ink3">
+                          {rewardPhrase(
+                            { label: x.rewardLabel, basis: x.rewardBasis, quantity: x.rewardQuantity },
+                            { perPerson: t('pub.experience.perPerson') },
+                          )}
+                        </div>
                       </td>
                       <td className="t-sm">
                         {x.weekdays.length
@@ -172,16 +202,12 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
                           : t('settings.bx.everyDay')}{' '}
                         · {x.windowStart}–{x.windowEnd}
                       </td>
-                      <td className="mono">{t('settings.bx.usage', { used: x.usage.today, cap: x.dailyCap })}</td>
-                      <td style={{ width: 66 }}>
-                        <Switch
-                          label={t('settings.bx.publishLabel', { name: x.name })}
-                          checked={x.status === 'active'}
-                          disabled={
-                            readOnly || status.isPending || (x.status === 'paused' && activationGaps(x).length > 0)
-                          }
-                          onChange={() => status.mutate(x)}
-                        />
+                      <td className="mono">
+                        {x.usage.today}
+                        <span className="ink3"> / {x.dailyCap}</span>
+                      </td>
+                      <td style={{ width: 66 }} onClick={(e) => e.stopPropagation()}>
+                        <StatusSwitch experience={x} readOnly={readOnly} />
                       </td>
                     </tr>
                   ))}
@@ -191,17 +217,17 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
           </div>
           {selected === null ? (
             <div className="introwrap">
-              <Intro />
+              <Intro smartPossible={items.every((x) => x.smart.available)} />
             </div>
           ) : null}
         </div>
         {selected !== null ? (
           <SlideOver label={t('settings.bx.title')} onClose={() => setSelected(null)}>
             <Editor
-              key={selected}
+              key={selected === 'new' ? 'new' : selected}
               experience={current}
               readOnly={readOnly}
-              onDone={() => setSelected(null)}
+              onCreated={(id) => setSelected(id)}
               onClose={() => setSelected(null)}
             />
           </SlideOver>
@@ -211,20 +237,92 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
   );
 }
 
-function Intro() {
+/** The row's switch: publish or pause at once, with a toast (prototype `bxStatus`). */
+function StatusSwitch({ experience, readOnly }: { experience: BookingExperience; readOnly: boolean }) {
   const { t } = useTranslation();
+  const scope = useScope();
+  const toast = useToast();
+  const auto = useAutosave(experience);
+  const active = experience.status === 'active';
+  return (
+    <Switch
+      label={t('settings.bx.activeLabel', { name: experience.name || t('settings.bx.unnamed') })}
+      checked={active}
+      disabled={readOnly || auto.saving || (!active && activationGaps(experience).length > 0)}
+      onChange={() =>
+        void auto
+          .save((current) =>
+            api.setBookingExperienceStatus(
+              scope,
+              current.id,
+              current.status === 'active' ? 'pause' : 'activate',
+              current.version,
+            ),
+          )
+          .then((saved) => {
+            if (saved)
+              toast.show(
+                t(saved.status === 'active' ? 'settings.tags.nowOn' : 'settings.tags.nowOff', { name: saved.name }),
+              );
+          })
+      }
+    />
+  );
+}
+
+/** The explanation when no experience is open (prototype `bxIntro`). */
+function Intro({ smartPossible }: { smartPossible: boolean }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { location } = useCurrent();
   return (
     <div className="edcard">
+      <div className="edbar">
+        <span className="saved">{t('settings.rtags.introBar')}</span>
+        <button type="button" className="btn-secondary" onClick={() => navigate(`/l/${location.id}/settings/widget`)}>
+          <Icon name="monitor" /> {t('settings.offers.viewInWidget')}
+        </button>
+      </div>
       <div className="edtitle">
         <h2>{t('settings.bx.introTitle')}</h2>
+        <p className="meta">{t('settings.bx.introMeta')}</p>
       </div>
       <div className="pbody">
-        {(['how', 'caps', 'smart', 'agreement'] as const).map((key) => (
+        {(['i1', 'i2', 'i3'] as const).map((key) => (
           <div className="edsec" key={key}>
-            <h3>{t(`settings.bx.intro.${key}Title`)}</h3>
-            <p className="t-sm ink2">{t(`settings.bx.intro.${key}`)}</p>
+            <h3>{t(`settings.bx.${key}`)}</h3>
+            <p className="sub">{t(`settings.bx.${key}Sub`)}</p>
+            <p className="t-sm ink2" style={{ lineHeight: 1.6 }}>
+              {t(`settings.bx.${key}Body`)}
+            </p>
+            {key === 'i3' && !smartPossible ? (
+              <div className="vmsg waar" style={{ marginTop: 10 }}>
+                <Icon name="help" />
+                <span>{t('settings.bx.smartNoTables')}</span>
+              </div>
+            ) : null}
           </div>
         ))}
+        <div className="edsec">
+          <h3>{t('settings.bx.i4')}</h3>
+          <p className="sub">{t('settings.bx.i4Sub')}</p>
+          <div className="linkrow" style={{ borderTop: 'none' }}>
+            <span className="tx">
+              <b>{t('settings.nav.rtypes')}</b>
+              <span>{t('settings.bx.i4Hint')}</span>
+            </span>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => navigate(`/l/${location.id}/settings/rtypes`)}
+            >
+              {t('settings.bx.types')}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div className="pfoot">
+        <span className="mtd">{t('settings.bx.introFoot')}</span>
       </div>
     </div>
   );
@@ -233,12 +331,12 @@ function Intro() {
 function Editor({
   experience,
   readOnly,
-  onDone,
+  onCreated,
   onClose,
 }: {
   experience: BookingExperience | null;
   readOnly: boolean;
-  onDone: (id: string | null) => void;
+  onCreated: (id: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -246,17 +344,51 @@ function Editor({
   const services = useQuery({ queryKey: useSettingsKey('services'), queryFn: () => api.services(scope) });
   const [draft, setDraft] = useState<Draft>(() => (experience ? draftFrom(experience) : newDraft(t)));
   const [excluded, setExcluded] = useState('');
-  const save = useSettingsMutation((d: Draft) =>
-    experience
-      ? api.updateBookingExperience(scope, experience.id, { ...d, version: experience.version })
-      : api.createBookingExperience(scope, d),
-  );
-  const status = useSettingsMutation((x: BookingExperience) =>
-    api.setBookingExperienceStatus(scope, x.id, x.status === 'active' ? 'pause' : 'activate', x.version),
-  );
-  const remove = useSettingsMutation((id: string) => api.deleteBookingExperience(scope, id));
-  const bad = new Set([...invalidFields(save.error)].map((field) => field.split('.')[0]!));
+  const toast = useToast();
+  const auto = useAutosave(experience);
+  const [refused, setRefused] = useState<string[]>([]);
+  const create = useMutation({
+    mutationFn: (d: Draft) => api.createBookingExperience(scope, d),
+    onSuccess: async (created) => {
+      await auto.refresh();
+      onCreated(created.id);
+    },
+    onError: (error) => setRefused(settingsProblem(error, t)),
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteBookingExperience(scope, id),
+    onSuccess: async () => {
+      await auto.refresh();
+      toast.show(t('settings.bx.deleted'));
+      onClose();
+    },
+    onError: (error) => setRefused(settingsProblem(error, t)),
+  });
+  // Server refusals name no field any more (autosave shows them in the bar); kept for the inputs' marks.
+  const bad = new Set<string>();
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
+  const required = draft.name.trim() !== '' && draft.guestTitle.trim() !== '' && draft.guestText.trim() !== '';
+  /** FEAT-024 P9 (DR-161 b): saves the draft when it differs from what is stored; a new one once it has its names. */
+  const flush = useLatest((fromTimer = false) => {
+    if (readOnly || !required) return;
+    if (!experience) {
+      // A new one is made when a field is left, never mid-typing (the editor reopens on it).
+      if (fromTimer) return;
+      if (!create.isPending && !create.isSuccess) create.mutate(draft);
+      return;
+    }
+    const stored = auto.latest.current ?? experience;
+    if (JSON.stringify(draftFrom(stored)) === JSON.stringify(draft)) return;
+    setRefused([]);
+    const body = draft;
+    void auto.save((current) => api.updateBookingExperience(scope, current.id, { ...body, version: current.version }));
+  });
+  // A change saves itself shortly after the last edit, and at once when a field is left or the editor closes.
+  useEffect(() => {
+    const timer = setTimeout(() => flush.current(true), 700);
+    return () => clearTimeout(timer);
+  }, [draft, flush]);
+  useEffect(() => () => flush.current(), [flush]);
   const toggle = <T,>(list: T[], value: T) =>
     list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
   const gaps = activationGaps(draft);
@@ -270,12 +402,31 @@ function Editor({
   );
   const exampleChosen = `${String(Math.min(23, Math.floor(minutesOf(draft.windowEnd) / 60) + 1)).padStart(2, '0')}:00`;
   const exampleAlt = draft.fixedTimes[0] ?? draft.windowStart;
-  const dirty = experience ? JSON.stringify(draftFrom(experience)) !== JSON.stringify(draft) : true;
-  const used = (experience?.usage.ever ?? 0) > 0;
+  const latest = auto.latest.current ?? experience;
+  const used = (latest?.usage.ever ?? 0) > 0;
+  const statusSave = () =>
+    void auto.save((current) =>
+      api.setBookingExperienceStatus(
+        scope,
+        current.id,
+        current.status === 'active' ? 'pause' : 'activate',
+        current.version,
+      ),
+    );
   return (
     <div className="edcard">
       <div className="edbar">
-        <span className="saved">{experience ? t('settings.bx.edit') : t('settings.bx.new')}</span>
+        <SavedState
+          saving={auto.saving || create.isPending}
+          creating={!experience}
+          error={
+            draft.name.trim() === ''
+              ? t('settings.tags.nameRequired')
+              : gaps.length
+                ? t('settings.bx.needAlternative')
+                : null
+          }
+        />
         <button type="button" className="icbtn" aria-label={t('common.close')} onClick={onClose}>
           <Icon name="x" />
         </button>
@@ -293,7 +444,8 @@ function Editor({
           <p className="meta">{t('settings.bx.startsPaused')}</p>
         )}
       </div>
-      <div className="pbody">
+      <div className="pbody" onBlur={() => flush.current()}>
+        <Problems messages={[...refused, ...auto.problem]} />
         <div className="edsec">
           <h3>{t('settings.bx.names')}</h3>
           <TextInput
@@ -732,6 +884,7 @@ function Editor({
           onChange={(translations) => set({ translations })}
         />
 
+        {experience ? <Results experienceId={experience.id} /> : null}
         <div className="edsec">
           <h3>{t('settings.bx.preview')}</h3>
           <div className="bx-preview" aria-label={t('settings.bx.preview')}>
@@ -755,47 +908,98 @@ function Editor({
       </div>
       {readOnly ? null : (
         <div className="pfoot">
-          {experience && !used ? (
+          {latest ? (
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={auto.saving || (latest.status === 'paused' && gaps.length > 0)}
+              onClick={statusSave}
+            >
+              {latest.status === 'active' ? t('settings.bx.pause') : t('settings.bx.publish')}
+            </button>
+          ) : null}
+          {latest && !used ? (
             <button
               type="button"
               className="btn-danger"
               disabled={remove.isPending}
-              onClick={() => remove.mutate(experience.id, { onSuccess: () => onDone(null) })}
+              onClick={() => remove.mutate(latest.id)}
             >
               <Icon name="trash" /> {t('settings.delete')}
             </button>
-          ) : experience ? (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={status.isPending || dirty || (experience.status === 'paused' && gaps.length > 0)}
-              onClick={() => status.mutate(experience)}
-            >
-              {experience.status === 'active' ? t('settings.bx.pause') : t('settings.bx.publish')}
-            </button>
-          ) : (
-            <span />
-          )}
-          {experience && !used ? (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={status.isPending || dirty || (experience.status === 'paused' && gaps.length > 0)}
-              onClick={() => status.mutate(experience)}
-            >
-              {experience.status === 'active' ? t('settings.bx.pause') : t('settings.bx.publish')}
-            </button>
           ) : null}
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={save.isPending || !dirty || draft.name.trim() === ''}
-            onClick={() => save.mutate(draft, { onSuccess: (saved) => onDone(saved.id) })}
-          >
-            {t('settings.save')}
-          </button>
+          {latest ? (
+            <span className="mtd">
+              {used ? t('settings.bx.onReservations', { count: latest.usage.ever }) : t('settings.bx.neverBooked')}
+            </span>
+          ) : null}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A ref that always holds the newest function (for timers and unmount). */
+function useLatest<T>(fn: T) {
+  const ref = useRef(fn);
+  useLayoutEffect(() => {
+    ref.current = fn;
+  });
+  return ref;
+}
+
+/**
+ * The results of the last 30 days (prototype `bxEditor` § 7): shown, chosen,
+ * booked and given, from the Booking Experiences report (report.read).
+ */
+function Results({ experienceId }: { experienceId: string }) {
+  const { t } = useTranslation();
+  const scope = useScope();
+  const can = useCan();
+  const navigate = useNavigate();
+  const { location } = useCurrent();
+  const allowed = can('report.read');
+  const to = businessDate(new Date(), location.timezone);
+  const from = (() => {
+    const d = new Date(`${to}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 29);
+    return d.toISOString().slice(0, 10);
+  })();
+  const report = useQuery({
+    queryKey: [...useSettingsKey('bx-results'), from, to],
+    queryFn: () => api.bookingExperienceReport(scope, from, to),
+    enabled: allowed,
+  });
+  if (!allowed) return null;
+  const row = report.data?.items.find((x) => x.experienceId === experienceId);
+  return (
+    <div className="edsec">
+      <h3>{t('settings.bx.results')}</h3>
+      <p className="sub">{t('settings.bx.resultsSub')}</p>
+      <div className="kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+        {(
+          [
+            ['shown', row?.shown],
+            ['chosen', row?.selected],
+            ['booked', row?.booked],
+            ['given', row?.issued],
+          ] as const
+        ).map(([key, n]) => (
+          <div key={key} className="card" style={{ padding: '10px 12px' }}>
+            <div className="t-sm ink3">{t(`settings.bx.r.${key}`)}</div>
+            <b className="mono">{report.isPending ? '…' : (n ?? 0)}</b>
+          </div>
+        ))}
+      </div>
+      <div className="linkrow">
+        <span className="tx">
+          <b>{t('settings.bx.toReports')}</b>
+          <span>{t('settings.bx.toReportsHint')}</span>
+        </span>
+        <button type="button" className="btn-secondary" onClick={() => navigate(`/l/${location.id}/reports`)}>
+          {t('settings.rtags.view')}
+        </button>
+      </div>
     </div>
   );
 }
