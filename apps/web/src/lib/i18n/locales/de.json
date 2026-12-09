@@ -3712,7 +3712,10 @@
       "details": "Angaben geändert",
       "other": "Geändert",
       "hidden": "Gelöscht (storniert und ausgeblendet)",
-      "resent": "Bestätigung erneut gesendet"
+      "resent": "Bestätigung erneut gesendet",
+      "agreementAdded": "Vereinbarung hinzugefügt",
+      "agreementUsed": "Vereinbarung eingelöst",
+      "agreementRemoved": "Vereinbarung entfernt"
     },
     "via": "über {source}",
     "changed": "{field} geändert",
@@ -3890,5 +3893,65 @@
       "title": "Kein Bereich oder Tisch geöffnet",
       "body": "Wählen Sie einen Bereich, Tisch oder eine Kombination, um die Angaben zu ändern."
     }
+  },
+  "agreement": {
+    "title": "Vereinbarungen und Vorteile",
+    "sub": "Vereinbarter Rabatt, Gratisprodukt oder eine andere Absprache mit dem Gast. Erfassen Sie die Einlösung hier; es wird nichts abgerechnet.",
+    "none": "Kein vereinbarter Rabatt, kein Gratisprodukt und keine andere Absprache.",
+    "add": "Vereinbarung hinzufügen",
+    "kind": "Art",
+    "kindProduct": "Gratisprodukt",
+    "kindDiscount": "Rabatt",
+    "kindOther": "Andere Absprache",
+    "groupLabel": "Produktgruppe",
+    "product": "Produkt",
+    "productPlaceholder": "Jedes Produkt der Gruppe",
+    "quantity": "Anzahl",
+    "less": "Weniger",
+    "more": "Mehr",
+    "applies": "Gilt",
+    "perPerson": "Pro Person",
+    "perReservation": "Pro Reservierung",
+    "percentage": "Prozentsatz",
+    "amount": "Betrag (€)",
+    "text": "Absprache",
+    "textPlaceholder": "zum Beispiel: eigene Torte, Tisch am Fenster",
+    "conditions": "Bedingungen",
+    "optional": "optional",
+    "becomes": "Wird:",
+    "save": "Vereinbarung festhalten",
+    "use": "Eingelöst",
+    "remove": "Vereinbarung {label} entfernen",
+    "statusOther": "Absprache",
+    "notApplied": "Noch nicht angewendet",
+    "applied": "Angewendet",
+    "usedAll": "Eingelöst",
+    "available": "{count} verfügbar",
+    "partly": "{used} von {total} eingelöst",
+    "freeLabel": "gratis {name}",
+    "perPersonSuffix": "{count} pro Person",
+    "label": {
+      "pct_bill": "{value}% auf die Rechnung",
+      "eur_bill": "{value} € auf die Rechnung",
+      "pct_group": "{value}% auf {group}"
+    },
+    "group": {
+      "welcome": "Begrüßungsgetränke",
+      "soft_drinks": "Softdrinks",
+      "beer": "Bier",
+      "wine": "Wein",
+      "coffee": "Kaffee & Tee",
+      "starters": "Vorspeisen",
+      "mains": "Hauptgerichte",
+      "desserts": "Desserts"
+    },
+    "dk": {
+      "pct_bill": "% auf die Rechnung",
+      "eur_bill": "€ auf die Rechnung",
+      "pct_group": "% auf eine Produktgruppe"
+    },
+    "added": "Vereinbarung festgehalten.",
+    "registered": "Erfasst: {label}.",
+    "removed": "Vereinbarung entfernt."
   }
 }

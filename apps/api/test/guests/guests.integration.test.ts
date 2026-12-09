@@ -585,6 +585,21 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       );
     }
     await owner.query(`UPDATE guest SET invoice_details = '{"name": "Panningenevents"}' WHERE id = $1`, [old]);
+    // FEAT-024 P5 part 3: an agreement with free text on each booking; only the old guest's is cleared.
+    for (const reservationId of [booking.rows[0]!.id, other.rows[0]!.id]) {
+      await owner.query(
+        `INSERT INTO reservation_agreement (organisation_id, location_id, reservation_id, kind, text, conditions, created_at)
+         VALUES ($1, $2, $3, 'other', 'Taart voor Jan', 'Alleen zaterdag', now())`,
+        [own.organisationId, own.locationId, reservationId],
+      );
+    }
+    const agreementText = async (reservationId: string) =>
+      (
+        await owner.query<{ text: string | null; conditions: string | null; redacted: boolean }>(
+          'SELECT text, conditions, redacted_at IS NOT NULL AS redacted FROM reservation_agreement WHERE reservation_id = $1',
+          [reservationId],
+        )
+      ).rows[0];
     // FEAT-017 (DR-155 f): the old guest's text message is deleted with the anonymisation.
     await owner.query(
       `INSERT INTO guest_message (organisation_id, location_id, guest_id, reservation_id, direction, channel, body,
@@ -681,6 +696,12 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       expect(await hasInvoice(booking.rows[0]!.id)).toBe(false);
       expect(await hasInvoice(other.rows[0]!.id)).toBe(true);
       expect(await messages()).toBe(0);
+      expect(await agreementText(booking.rows[0]!.id)).toEqual({ text: null, conditions: null, redacted: true });
+      expect(await agreementText(other.rows[0]!.id)).toEqual({
+        text: 'Taart voor Jan',
+        conditions: 'Alleen zaterdag',
+        redacted: false,
+      });
       expect((await owner.query('SELECT invoice_details FROM guest WHERE id = $1', [old])).rows[0]).toEqual({
         invoice_details: null,
       });

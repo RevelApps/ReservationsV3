@@ -16,6 +16,7 @@ import { type FocusEvent, useEffect, useId, useLayoutEffect, useMemo, useRef, us
 import { Link, useNavigate } from 'react-router';
 import { WhyThisTable } from '../assignments/WhyThisTable';
 import { AttachmentSection } from '../attachments/AttachmentSection';
+import { AgreementsSection } from './AgreementsSection';
 import { RewardPanel } from '../experiences/RewardPanel';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -930,6 +931,8 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           onDecision={(decision) => change('experienceDecision', decision)}
         />
       ) : null}
+      {/* FEAT-024 P5 part 3: agreements and benefits (prototype voordelenSectie). */}
+      {r ? <AgreementsSection reservation={r} /> : null}
       <div className="edsec">
         <h3>
           {t('res.editor.section.booking')} <span className="pill sig">{t('res.editor.required')}</span>
@@ -1401,6 +1404,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           onDecision={(decision) => type('experienceDecision', decision)}
         />
       ) : null}
+      <AgreementsSection reservation={r} />
     </>
   ) : null;
 

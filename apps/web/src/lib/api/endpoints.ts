@@ -132,6 +132,9 @@ import {
   ReservationList,
   ReservationResult,
   ReservationReminder,
+  ReservationAgreement,
+  ReservationAgreementList,
+  type CreateAgreementRequest,
   type UpdateReservationRequest,
   type UpdateWaitlistEntryRequest,
   type VisitRequest,
@@ -398,6 +401,28 @@ export const api = {
       body: {},
       schema: Reservation,
     }),
+  agreements: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(id)}/agreements`), {
+      schema: ReservationAgreementList,
+    }),
+  addAgreement: (scope: Scope, id: string, body: CreateAgreementRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/agreements`), {
+      body,
+      schema: ReservationAgreement,
+      ...keyed,
+    }),
+  useAgreement: (scope: Scope, id: string, agreementId: string, version: number) =>
+    apiRequest(
+      'POST',
+      at(scope, `/reservations/${encodeURIComponent(id)}/agreements/${encodeURIComponent(agreementId)}/use`),
+      { body: { version }, schema: ReservationAgreement },
+    ),
+  removeAgreement: (scope: Scope, id: string, agreementId: string, version: number) =>
+    apiRequest(
+      'POST',
+      at(scope, `/reservations/${encodeURIComponent(id)}/agreements/${encodeURIComponent(agreementId)}/remove`),
+      { body: { version } },
+    ),
   reservationReminder: (scope: Scope, id: string) =>
     apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(id)}/reminder`), { schema: ReservationReminder }),
   noShow: (scope: Scope, id: string, body: CancelReservationRequest) =>

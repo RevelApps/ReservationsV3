@@ -3712,7 +3712,10 @@
       "details": "Details changed",
       "other": "Changed",
       "hidden": "Deleted (cancelled and hidden)",
-      "resent": "Confirmation sent again"
+      "resent": "Confirmation sent again",
+      "agreementAdded": "Agreement added",
+      "agreementUsed": "Agreement used",
+      "agreementRemoved": "Agreement removed"
     },
     "via": "via {source}",
     "changed": "{field} changed",
@@ -3890,5 +3893,65 @@
       "title": "No zone or table opened",
       "body": "Choose a zone, table or combination to change its details."
     }
+  },
+  "agreement": {
+    "title": "Agreements and benefits",
+    "sub": "An agreed discount, free product or other agreement with the guest. Register the use here; nothing is charged.",
+    "none": "No agreed discount, free product or other agreement.",
+    "add": "Add agreement",
+    "kind": "Kind",
+    "kindProduct": "Free product",
+    "kindDiscount": "Discount",
+    "kindOther": "Other agreement",
+    "groupLabel": "Product group",
+    "product": "Product",
+    "productPlaceholder": "Any product from the group",
+    "quantity": "Quantity",
+    "less": "Fewer",
+    "more": "More",
+    "applies": "Applies",
+    "perPerson": "Per person",
+    "perReservation": "Per reservation",
+    "percentage": "Percentage",
+    "amount": "Amount (€)",
+    "text": "Agreement",
+    "textPlaceholder": "for example: own cake, table by the window",
+    "conditions": "Conditions",
+    "optional": "optional",
+    "becomes": "Becomes:",
+    "save": "Record agreement",
+    "use": "Used",
+    "remove": "Remove agreement {label}",
+    "statusOther": "Agreement",
+    "notApplied": "Not applied yet",
+    "applied": "Applied",
+    "usedAll": "Used",
+    "available": "{count} available",
+    "partly": "{used} of {total} used",
+    "freeLabel": "free {name}",
+    "perPersonSuffix": "{count} per person",
+    "label": {
+      "pct_bill": "{value}% off the bill",
+      "eur_bill": "€{value} off the bill",
+      "pct_group": "{value}% off {group}"
+    },
+    "group": {
+      "welcome": "Welcome drinks",
+      "soft_drinks": "Soft drinks",
+      "beer": "Beer",
+      "wine": "Wine",
+      "coffee": "Coffee & tea",
+      "starters": "Starters",
+      "mains": "Mains",
+      "desserts": "Desserts"
+    },
+    "dk": {
+      "pct_bill": "% off the bill",
+      "eur_bill": "€ off the bill",
+      "pct_group": "% off a product group"
+    },
+    "added": "Agreement recorded.",
+    "registered": "Registered: {label}.",
+    "removed": "Agreement removed."
   }
 }

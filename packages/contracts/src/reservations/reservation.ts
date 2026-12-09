@@ -257,6 +257,93 @@ export const ReservationReminder = z.strictObject({
 });
 export type ReservationReminder = z.infer<typeof ReservationReminder>;
 
+// ---- agreements and benefits (FEAT-024 P5 part 3; register DR-161 o) ----
+
+/** The prototype's product groups (POS_GROEPEN); the system holds no POS catalogue, so the product itself is free text. */
+export const AgreementProductGroup = z.enum([
+  'welcome',
+  'soft_drinks',
+  'beer',
+  'wine',
+  'coffee',
+  'starters',
+  'mains',
+  'desserts',
+]);
+export type AgreementProductGroup = z.infer<typeof AgreementProductGroup>;
+export const AgreementDiscountKind = z.enum(['pct_bill', 'eur_bill', 'pct_group']);
+export type AgreementDiscountKind = z.infer<typeof AgreementDiscountKind>;
+
+const agreementConditions = z.string().trim().min(1).max(160).nullable().optional();
+
+/**
+ * POST /reservations/{id}/agreements (reservation.modify): a free product
+ * (group, optional name, quantity per person or per reservation), a discount
+ * (% or € off the bill, or % off a product group) or another agreement (text).
+ * Nothing is charged or sent to a POS; staff register the use.
+ */
+export const CreateAgreementRequest = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('product'),
+    productGroup: AgreementProductGroup,
+    productName: z.string().trim().min(1).max(80).nullable().optional(),
+    quantity: z.int().min(1).max(20),
+    per: z.enum(['person', 'reservation']),
+    conditions: agreementConditions,
+  }),
+  z
+    .strictObject({
+      kind: z.literal('discount'),
+      discountKind: AgreementDiscountKind,
+      value: z.number().positive().max(500),
+      discountGroup: AgreementProductGroup.nullable().optional(),
+      conditions: agreementConditions,
+    })
+    .refine((d) => d.discountKind === 'eur_bill' || d.value <= 100, { path: ['value'], message: 'max 100%' })
+    .refine((d) => (d.discountKind === 'pct_group') === (d.discountGroup != null), {
+      path: ['discountGroup'],
+      message: 'a group exactly for % off a product group',
+    }),
+  z.strictObject({
+    kind: z.literal('other'),
+    text: z.string().trim().min(1).max(80),
+    conditions: agreementConditions,
+  }),
+]);
+export type CreateAgreementRequest = z.infer<typeof CreateAgreementRequest>;
+
+/**
+ * One agreement. `total`: what may be used — a product's quantity (× the
+ * party size per person), 1 for a discount, 0 for another agreement (nothing
+ * to register). `used`: registered so far.
+ */
+export const ReservationAgreement = z.object({
+  id: z.uuid(),
+  kind: z.enum(['product', 'discount', 'other']),
+  productGroup: AgreementProductGroup.nullable(),
+  productName: z.string().nullable(),
+  quantity: z.int().nullable(),
+  per: z.enum(['person', 'reservation']).nullable(),
+  discountKind: AgreementDiscountKind.nullable(),
+  value: z.number().nullable(),
+  discountGroup: AgreementProductGroup.nullable(),
+  text: z.string().nullable(),
+  conditions: z.string().nullable(),
+  total: z.int(),
+  used: z.int(),
+  usedAt: z.iso.datetime({ offset: true }).nullable(),
+  usedBy: z.string().nullable(),
+  createdBy: z.string().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  version: z.int(),
+});
+export type ReservationAgreement = z.infer<typeof ReservationAgreement>;
+export const ReservationAgreementList = z.object({ items: z.array(ReservationAgreement) });
+export type ReservationAgreementList = z.infer<typeof ReservationAgreementList>;
+/** POST …/agreements/{agreementId}/use (reservation.service) and …/remove (reservation.modify; only while unused). */
+export const AgreementVersionRequest = z.strictObject({ version: z.int().min(1) });
+export type AgreementVersionRequest = z.infer<typeof AgreementVersionRequest>;
+
 /** POST /reservations/{id}/no-show — frees the table and records the fee, if any; nothing is charged (RES-005). */
 export const NoShowRequest = z.strictObject({ version: z.int().min(1).optional() });
 export type NoShowRequest = z.infer<typeof NoShowRequest>;

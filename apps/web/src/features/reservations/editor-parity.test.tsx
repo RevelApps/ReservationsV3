@@ -234,4 +234,65 @@ describe('the reservation editor as in the prototype', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
     expect(await screen.findByText('Geen herinnering: 1 dag vooruit geboekt, de drempel is 2.')).toBeInTheDocument();
   });
+
+  it('agreements: one quiet line, then the form; a discount is recorded, used and listed', async () => {
+    const r = reservation(1, { partySize: 4 });
+    const AG = '0192f0a0-0000-7000-8000-00000000a001';
+    let items: unknown[] = [];
+    const agreement = (used: number) => ({
+      id: AG,
+      kind: 'discount',
+      productGroup: null,
+      productName: null,
+      quantity: null,
+      per: null,
+      discountKind: 'pct_bill',
+      value: 15,
+      discountGroup: null,
+      text: null,
+      conditions: 'Niet met andere acties',
+      total: 1,
+      used,
+      usedAt: used ? '2026-09-24T18:00:00.000Z' : null,
+      usedBy: used ? 'Sanne' : null,
+      createdBy: 'Sanne',
+      createdAt: '2026-09-24T17:00:00.000Z',
+      version: used ? 2 : 1,
+    });
+    const api = setup([r], {
+      [`GET ${BASE}/reservations/${r.id}/agreements`]: () => ok({ items }),
+      [`POST ${BASE}/reservations/${r.id}/agreements`]: () => {
+        items = [agreement(0)];
+        return ok(agreement(0));
+      },
+      [`POST ${BASE}/reservations/${r.id}/agreements/${AG}/use`]: () => {
+        items = [agreement(1)];
+        return ok(agreement(1));
+      },
+    });
+    renderApp(page(`&r=${r.id}`));
+    expect(await screen.findByText('Geen afgesproken korting, gratis product of andere afspraak.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Afspraak toevoegen' }));
+    expect(screen.getByText('gratis desserts')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Korting' }));
+    fireEvent.change(screen.getByLabelText('Percentage'), { target: { value: '15' } });
+    fireEvent.change(screen.getByLabelText('Voorwaarden'), { target: { value: 'Niet met andere acties' } });
+    expect(screen.getByText('15% op de rekening')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Afspraak vastleggen' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/agreements`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/reservations/${r.id}/agreements`)!.body).toEqual({
+      kind: 'discount',
+      discountKind: 'pct_bill',
+      value: 15,
+      discountGroup: null,
+      conditions: 'Niet met andere acties',
+    });
+    expect(await screen.findByText('Nog niet toegepast · Niet met andere acties')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Gebruikt' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/agreements/${AG}/use`)).toBe(1));
+    expect(api.calls.find((c) => c.key.endsWith('/use'))!.body).toEqual({ version: 1 });
+    expect(await screen.findByText('Toegepast · Niet met andere acties · Sanne')).toBeInTheDocument();
+    // Used: no removal any more.
+    expect(screen.queryByRole('button', { name: 'Afspraak 15% op de rekening verwijderen' })).toBeNull();
+  });
 });

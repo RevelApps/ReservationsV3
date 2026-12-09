@@ -3725,3 +3725,41 @@ body:has(.toast) .planbody .mx-wrap {
 .edcard .rowflex.wrap .chip .pill {
   margin-left: 6px;
 }
+
+/* FEAT-024 P5 part 3: agreements and benefits (prototype .vd-leeg). */
+.edsec.vd-leeg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+}
+.vd-leeg .tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+.vd-leeg .tx b {
+  font-size: 15px;
+}
+.vd-leeg .tx span {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.vd-form {
+  margin-top: 10px;
+  box-shadow: none;
+}
+.vd-form .chips {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vd-becomes {
+  margin: 0 0 10px;
+}
+.vd-add {
+  margin-top: 10px;
+}

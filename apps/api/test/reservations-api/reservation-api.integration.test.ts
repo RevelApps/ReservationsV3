@@ -6,6 +6,8 @@ import {
   Reservation,
   ReservationList,
   ReservationReminder,
+  ReservationAgreement,
+  ReservationAgreementList,
   ReservationResult,
 } from '@guestit/contracts';
 import { Client } from 'pg';
@@ -485,6 +487,137 @@ describe('Delete and Resend confirmation in the editor (FEAT-024 P5)', () => {
     expect(none.status).toBe(422);
     expect((await post(a.id, 'cancel', {})).status).toBe(200);
     expect((await post(a.id, 'resend-confirmation')).status).toBe(409);
+  });
+});
+
+describe('agreements and benefits on a reservation (FEAT-024 P5 part 3)', () => {
+  const day = '2026-11-05'; // Thursday, used by no other test
+  const make = async (seat: string, partySize = 2) =>
+    ReservationResult.parse((await create({ date: day, seat: table(seat), time: '19:00', partySize })).body)
+      .reservation;
+  const path = (id: string, rest = '') => r.path(`/reservations/${id}/agreements${rest}`);
+  const add = (id: string, payload: Record<string, unknown>) =>
+    r.admin.send('post', path(id), payload, { headers: idempotency() });
+  const list = async (id: string) => ReservationAgreementList.parse((await r.admin.send('get', path(id))).body).items;
+
+  it('adds a free product per person, a discount and another agreement; totals follow the party', async () => {
+    const res = await make(r.k1.id, 4);
+    const product = await add(res.id, { kind: 'product', productGroup: 'desserts', quantity: 1, per: 'person' });
+    expect(product.status, JSON.stringify(product.body)).toBe(201);
+    expect(ReservationAgreement.parse(product.body)).toMatchObject({ kind: 'product', total: 4, used: 0 });
+    const discount = await add(res.id, {
+      kind: 'discount',
+      discountKind: 'pct_bill',
+      value: 10,
+      conditions: 'Niet met andere acties',
+    });
+    expect(ReservationAgreement.parse(discount.body)).toMatchObject({
+      total: 1,
+      value: 10,
+      conditions: 'Niet met andere acties',
+    });
+    const other = await add(res.id, { kind: 'other', text: 'Eigen taart' });
+    expect(ReservationAgreement.parse(other.body)).toMatchObject({ total: 0, text: 'Eigen taart' });
+    expect((await list(res.id)).map((a) => a.kind)).toEqual(['product', 'discount', 'other']);
+    // The reservation's own version is untouched (the editor keeps saving with it).
+    expect(Reservation.parse((await r.admin.send('get', r.path(`/reservations/${res.id}`))).body).version).toBe(
+      res.version,
+    );
+    // Free text stays out of the audit trail.
+    const { rows } = await owner.query<{ after_json: Record<string, unknown> }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.agreement_added'",
+      [res.id],
+    );
+    expect(rows).toHaveLength(3);
+    expect(JSON.stringify(rows)).not.toContain('taart');
+  });
+
+  it('refuses invalid agreements and a cancelled reservation', async () => {
+    const res = await make(r.k2.id);
+    expect((await add(res.id, { kind: 'discount', discountKind: 'pct_bill', value: 150 })).status).toBe(422);
+    expect((await add(res.id, { kind: 'discount', discountKind: 'pct_group', value: 10 })).status).toBe(422);
+    expect((await add(res.id, { kind: 'product', productGroup: 'cigars', quantity: 1, per: 'person' })).status).toBe(
+      422,
+    );
+    expect((await add(res.id, { kind: 'other', text: '' })).status).toBe(422);
+    expect(
+      (await r.admin.send('post', r.path(`/reservations/${res.id}/cancel`), {}, { headers: idempotency() })).status,
+    ).toBe(200);
+    const refused = await add(res.id, { kind: 'other', text: 'Raamtafel' });
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('RESERVATION_NOT_LIVE');
+  });
+
+  it('use registers everything open once; a used agreement cannot be removed; an unused one can', async () => {
+    const res = await make(r.s1.id, 2);
+    const a = ReservationAgreement.parse(
+      (await add(res.id, { kind: 'product', productGroup: 'welcome', productName: 'Cava', quantity: 1, per: 'person' }))
+        .body,
+    );
+    const stale = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/use`),
+      { version: a.version + 1 },
+      { headers: idempotency() },
+    );
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    const used = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/use`),
+      { version: a.version },
+      { headers: idempotency() },
+    );
+    expect(used.status, JSON.stringify(used.body)).toBe(200);
+    const after = ReservationAgreement.parse(used.body);
+    expect(after).toMatchObject({ used: 2, total: 2, version: a.version + 1 });
+    expect(after.usedAt).not.toBeNull();
+    const again = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/use`),
+      { version: after.version },
+      { headers: idempotency() },
+    );
+    expect(errorOf(again).code).toBe('AGREEMENT_USED');
+    const keep = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/remove`),
+      { version: after.version },
+      { headers: idempotency() },
+    );
+    expect(errorOf(keep).code).toBe('AGREEMENT_USED');
+    const b = ReservationAgreement.parse((await add(res.id, { kind: 'other', text: 'Raamtafel' })).body);
+    const removed = await r.admin.send(
+      'post',
+      path(res.id, `/${b.id}/remove`),
+      { version: b.version },
+      { headers: idempotency() },
+    );
+    expect(removed.status).toBe(204);
+    expect((await list(res.id)).map((x) => x.id)).toEqual([a.id]);
+    // Kept as removed, never deleted.
+    expect(
+      await count('SELECT count(*) AS n FROM reservation_agreement WHERE id = $1 AND removed_at IS NOT NULL', [b.id]),
+    ).toBe(1);
+  });
+
+  it('floor staff may register the use but not add; another organisation sees nothing', async () => {
+    const res = await make(r.s2.id);
+    const a = ReservationAgreement.parse(
+      (await add(res.id, { kind: 'discount', discountKind: 'eur_bill', value: 25 })).body,
+    );
+    const user = await createStaff(app);
+    await grant(app, user.id, r.scope, 'floor_staff');
+    const floor = await signIn(app, user.email);
+    expect(
+      (await floor.send('post', path(res.id), { kind: 'other', text: 'x' }, { headers: idempotency() })).status,
+    ).toBe(403);
+    expect(
+      (await floor.send('post', path(res.id, `/${a.id}/use`), { version: a.version }, { headers: idempotency() }))
+        .status,
+    ).toBe(200);
+    const other = await restaurant(app, 'res-api-agreements');
+    expect((await other.admin.send('get', other.path(`/reservations/${res.id}/agreements`))).status).toBe(404);
   });
 });
 

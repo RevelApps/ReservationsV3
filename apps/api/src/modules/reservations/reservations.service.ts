@@ -7,7 +7,9 @@ import {
   type ExperienceChoice,
   type ExperienceDecision,
   type InvoiceDetailsInput,
+  type CreateAgreementRequest,
   type PermissionKey,
+  type ReservationAgreement,
   type TableAttribute,
 } from '@guestit/contracts';
 import { NO_RESERVATION_TYPE } from '@guestit/contracts';
@@ -1822,6 +1824,158 @@ export class ReservationsService extends ScopedRepository {
    * EXPERIENCE_ALREADY_ISSUED; never on a cancelled or no-show reservation
    * (409 RESERVATION_NOT_LIVE) or a dropped agreement (409 EXPERIENCE_DROPPED).
    */
+  // ---- agreements and benefits (FEAT-024 P5 part 3; register DR-161 o) ----
+
+  /** The agreements of one reservation that are not removed, oldest first (reservation.read on the route). */
+  agreements(scope: TenantContext, id: string): Promise<AgreementRow[]> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      return loadAgreements(trx, location, id, found.partySize);
+    });
+  }
+
+  /**
+   * A discount, a free product or another agreement for this reservation;
+   * audited `reservation.agreement_added`. Not on a cancelled or no-show one.
+   * The reservation's own version is not raised (the editor keeps saving).
+   */
+  async addAgreement(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    input: CreateAgreementRequest,
+  ): Promise<AgreementRow> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      if (found.bookingStatus === 'cancelled' || found.bookingStatus === 'no_show') {
+        throw ApiError.conflict('RESERVATION_NOT_LIVE', 'No agreements on a cancelled or no-show reservation.');
+      }
+      const now = this.clock.now();
+      const row = await trx
+        .insertInto('reservation_agreement')
+        .values({
+          organisation_id: scope.organisationId,
+          location_id: location,
+          reservation_id: id,
+          kind: input.kind,
+          product_group: input.kind === 'product' ? input.productGroup : null,
+          product_name: input.kind === 'product' ? (input.productName ?? null) : null,
+          quantity: input.kind === 'product' ? input.quantity : null,
+          per: input.kind === 'product' ? input.per : null,
+          discount_kind: input.kind === 'discount' ? input.discountKind : null,
+          discount_value: input.kind === 'discount' ? String(input.value) : null,
+          discount_group: input.kind === 'discount' ? (input.discountGroup ?? null) : null,
+          text: input.kind === 'other' ? input.text : null,
+          conditions: input.conditions ?? null,
+          created_by_user_id: staffId(actor),
+          created_at: now,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      // Free text (the agreement, the conditions) is not copied into the audit record.
+      await this.record(trx, scope, actor, 'reservation.agreement_added', id, undefined, {
+        agreementId: row.id,
+        kind: input.kind,
+      });
+      return (await loadAgreements(trx, location, id, found.partySize, row.id))[0]!;
+    });
+  }
+
+  /** Staff register the use: everything still open at once (prototype "Gebruikt"); `reservation.service`. */
+  async useAgreement(
+    scope: TenantContext,
+    id: string,
+    agreementId: string,
+    actor: AuditActor,
+    version: number,
+  ): Promise<AgreementRow> {
+    await this.authorise(scope, actor, 'reservation.service');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      const current = (await loadAgreements(trx, location, id, found.partySize, agreementId, true))[0];
+      if (!current) throw ApiError.notFound();
+      if (current.version !== version)
+        throw ApiError.conflict('STALE_VERSION', 'The agreement was changed by someone else; reload and try again.');
+      if (found.bookingStatus === 'cancelled' || found.bookingStatus === 'no_show') {
+        throw ApiError.conflict('RESERVATION_NOT_LIVE', 'Nothing is used on a cancelled or no-show reservation.');
+      }
+      if (current.total === 0 || current.used >= current.total) {
+        throw ApiError.conflict('AGREEMENT_USED', 'Nothing is left to register on this agreement.');
+      }
+      await trx
+        .updateTable('reservation_agreement')
+        .set((eb) => ({
+          used_quantity: current.total,
+          used_at: this.clock.now(),
+          used_by_user_id: staffId(actor),
+          version: eb('version', '+', 1),
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', agreementId)
+        .execute();
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.agreement_used',
+        id,
+        { agreementId, used: current.used },
+        { agreementId, used: current.total },
+      );
+      return (await loadAgreements(trx, location, id, found.partySize, agreementId))[0]!;
+    });
+  }
+
+  /** Removed while nothing was used (`reservation.modify`); kept as removed, audited. */
+  async removeAgreement(
+    scope: TenantContext,
+    id: string,
+    agreementId: string,
+    actor: AuditActor,
+    version: number,
+  ): Promise<void> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    await this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      const current = (await loadAgreements(trx, location, id, found.partySize, agreementId, true))[0];
+      if (!current) throw ApiError.notFound();
+      if (current.version !== version)
+        throw ApiError.conflict('STALE_VERSION', 'The agreement was changed by someone else; reload and try again.');
+      if (current.used > 0) throw ApiError.conflict('AGREEMENT_USED', 'A used agreement stays.');
+      await trx
+        .updateTable('reservation_agreement')
+        .set((eb) => ({
+          removed_at: this.clock.now(),
+          removed_by_user_id: staffId(actor),
+          version: eb('version', '+', 1),
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', agreementId)
+        .execute();
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.agreement_removed',
+        id,
+        { agreementId, kind: current.kind },
+        {
+          agreementId,
+          removed: true,
+        },
+      );
+    });
+  }
+
   async redeem(
     scope: TenantContext,
     id: string,
@@ -2276,4 +2430,78 @@ function experienceDecisionFor(current: Reservation, patch: UpdateReservationInp
     );
   }
   return patch.experienceDecision;
+}
+
+export type AgreementRow = ReservationAgreement;
+
+/** The agreements of a reservation (FEAT-024 P5 part 3); `forUpdate` locks the one row asked for. */
+async function loadAgreements(
+  trx: Transaction<DB>,
+  location: string,
+  reservationId: string,
+  partySize: number,
+  agreementId?: string,
+  forUpdate = false,
+): Promise<AgreementRow[]> {
+  let query = trx
+    .selectFrom('reservation_agreement as a')
+    .leftJoin('user_ as c', 'c.id', 'a.created_by_user_id')
+    .leftJoin('user_ as u', 'u.id', 'a.used_by_user_id')
+    .select([
+      'a.id',
+      'a.kind',
+      'a.product_group',
+      'a.product_name',
+      'a.quantity',
+      'a.per',
+      'a.discount_kind',
+      'a.discount_value',
+      'a.discount_group',
+      'a.text',
+      'a.conditions',
+      'a.used_quantity',
+      'a.used_at',
+      'a.created_at',
+      'a.version',
+      'c.name as created_by',
+      'u.name as used_by',
+    ])
+    .where('a.location_id', '=', location)
+    .where('a.reservation_id', '=', reservationId)
+    .where('a.removed_at', 'is', null)
+    .orderBy('a.created_at')
+    .orderBy('a.id');
+  if (agreementId) query = query.where('a.id', '=', agreementId);
+  if (forUpdate) query = query.forUpdate('a');
+  const rows = await query.execute();
+  return rows.map((row) => {
+    const quantity = row.quantity ?? null;
+    const total =
+      row.kind === 'product'
+        ? (quantity ?? 1) * (row.per === 'person' ? partySize : 1)
+        : row.kind === 'discount'
+          ? 1
+          : 0;
+    return {
+      id: row.id,
+      kind: row.kind as AgreementRow['kind'],
+      productGroup: (row.product_group ?? null) as AgreementRow['productGroup'],
+      productName: row.product_name ?? null,
+      quantity,
+      per: (row.per ?? null) as AgreementRow['per'],
+      discountKind: (row.discount_kind ?? null) as AgreementRow['discountKind'],
+      value: row.discount_value === null ? null : Number(row.discount_value),
+      discountGroup: (row.discount_group ?? null) as AgreementRow['discountGroup'],
+      text: row.text ?? null,
+      conditions: row.conditions ?? null,
+      total,
+      // Never above the total: a party that shrank after the use still shows it used in full.
+      used: Math.min(row.used_quantity, total),
+      usedAt: row.used_at ? new Date(row.used_at).toISOString() : null,
+      usedBy: row.used_by ?? null,
+      createdBy: row.created_by ?? null,
+      createdAt: new Date(row.created_at).toISOString(),
+      version: row.version,
+    };
+  });
 }

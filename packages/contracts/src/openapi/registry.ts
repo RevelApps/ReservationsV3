@@ -173,6 +173,10 @@ import {
   DeleteReservationRequest,
   ResendConfirmationRequest,
   ReservationReminder,
+  CreateAgreementRequest,
+  ReservationAgreement,
+  ReservationAgreementList,
+  AgreementVersionRequest,
   SwapTablesRequest,
   SwapTablesResult,
   ConfirmRequestRequest,
@@ -1944,6 +1948,10 @@ function registerReservations(registry: OpenAPIRegistry): void {
     DeleteReservationRequest,
     ResendConfirmationRequest,
     ReservationReminder,
+    CreateAgreementRequest,
+    ReservationAgreement,
+    ReservationAgreementList,
+    AgreementVersionRequest,
     SwapTablesRequest,
     SwapTablesResult,
     NoShowRequest,
@@ -2092,6 +2100,63 @@ function registerReservations(registry: OpenAPIRegistry): void {
     security,
     parameters: params('OrgId', 'LocationId', 'ReservationId'),
     responses: { 200: withRequestId('The reminder', 'ReservationReminder'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{reservationId}/agreements`,
+    operationId: 'listReservationAgreements',
+    tags: ['reservations'],
+    summary: 'FEAT-024 P5 part 3: the agreements and benefits of a reservation (reservation.read), oldest first.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The agreements', 'ReservationAgreementList'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/agreements`,
+    operationId: 'addReservationAgreement',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5 part 3: add a free product, a discount or another agreement (reservation.modify). Nothing is ' +
+      'charged or sent to a POS. Refused on a cancelled or no-show reservation (409 RESERVATION_NOT_LIVE).',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('CreateAgreementRequest') },
+    responses: {
+      201: withRequestId('Added', 'ReservationAgreement'),
+      ...write,
+      409: err('RESERVATION_NOT_LIVE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/agreements/{agreementId}/use`,
+    operationId: 'useReservationAgreement',
+    tags: ['reservations'],
+    summary: 'FEAT-024 P5 part 3: register the use of everything still open (reservation.service; version required).',
+    security,
+    parameters: change('ReservationId', 'AgreementId'),
+    request: { body: body('AgreementVersionRequest') },
+    responses: {
+      200: withRequestId('Used', 'ReservationAgreement'),
+      ...write,
+      409: err('STALE_VERSION, AGREEMENT_USED, RESERVATION_NOT_LIVE, IDEMPOTENCY_MISMATCH'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/agreements/{agreementId}/remove`,
+    operationId: 'removeReservationAgreement',
+    tags: ['reservations'],
+    summary: 'FEAT-024 P5 part 3: remove an unused agreement (reservation.modify; kept as removed, audited).',
+    security,
+    parameters: change('ReservationId', 'AgreementId'),
+    request: { body: body('AgreementVersionRequest') },
+    responses: {
+      204: { description: 'Removed', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+      409: err('STALE_VERSION, AGREEMENT_USED'),
+    },
   });
   registry.registerPath({
     method: 'post',
@@ -3576,6 +3641,7 @@ function registerExperiences(registry: OpenAPIRegistry): void {
   for (const [name, param] of [
     ['ExperienceId', 'experienceId'],
     ['RedemptionId', 'redemptionId'],
+    ['AgreementId', 'agreementId'],
   ] as const) {
     registry.registerComponent('parameters', name, {
       name: param,

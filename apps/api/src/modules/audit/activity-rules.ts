@@ -68,6 +68,9 @@ export const ACTION_KIND: Record<string, ActivityKind> = {
   // FEAT-024 P5: "Delete" hid a cancelled reservation from the day lists.
   'reservation.hidden': 'status',
   'reservation.confirmation_resent': 'other',
+  'reservation.agreement_added': 'other',
+  'reservation.agreement_used': 'other',
+  'reservation.agreement_removed': 'other',
 };
 
 const KIND_ORDER: ActivityKind[] = ['new', 'table', 'time', 'status', 'other'];

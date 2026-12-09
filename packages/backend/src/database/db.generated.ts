@@ -1253,6 +1253,32 @@ export interface Reservation {
   zone_id: string;
 }
 
+export interface ReservationAgreement {
+  conditions: string | null;
+  created_at: Timestamp;
+  created_by_user_id: string | null;
+  discount_group: string | null;
+  discount_kind: string | null;
+  discount_value: Numeric | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+  per: string | null;
+  product_group: string | null;
+  product_name: string | null;
+  quantity: number | null;
+  redacted_at: Timestamp | null;
+  removed_at: Timestamp | null;
+  removed_by_user_id: string | null;
+  reservation_id: string;
+  text: string | null;
+  used_at: Timestamp | null;
+  used_by_user_id: string | null;
+  used_quantity: Generated<number>;
+  version: Generated<number>;
+}
+
 export interface ReservationAttachment {
   content_type: string;
   created_at: Timestamp;
@@ -1831,6 +1857,7 @@ export interface DB {
   public_request: PublicRequest;
   registration: Registration;
   reservation: Reservation;
+  reservation_agreement: ReservationAgreement;
   reservation_attachment: ReservationAttachment;
   reservation_experience: ReservationExperience;
   reservation_invoice_details: ReservationInvoiceDetails;

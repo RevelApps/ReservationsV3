@@ -192,7 +192,7 @@ test.describe('invoice details and the paperclip', () => {
       await description.scrollIntoViewIfNeeded();
       await description.fill('Teamuitje voorjaar');
       // FEAT-024 P5: the footer stays on screen at the bottom; leaving the section saves the set.
-      await expect(page.getByRole('button', { name: 'Toevoegen' })).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Toevoegen', exact: true })).toBeInViewport();
       await page.getByRole('tab', { name: 'Algemeen' }).click();
       await expect(card.getByText('Alle wijzigingen opgeslagen')).toBeVisible();
       const overflow = await card.evaluate((el) => el.scrollWidth - el.clientWidth);

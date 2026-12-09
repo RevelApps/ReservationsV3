@@ -3712,7 +3712,10 @@
       "details": "Informations modifiées",
       "other": "Modifiée",
       "hidden": "Supprimée (annulée et masquée)",
-      "resent": "Confirmation renvoyée"
+      "resent": "Confirmation renvoyée",
+      "agreementAdded": "Accord ajouté",
+      "agreementUsed": "Accord utilisé",
+      "agreementRemoved": "Accord supprimé"
     },
     "via": "via {source}",
     "changed": "{field} modifié(e)",
@@ -3890,5 +3893,65 @@
       "title": "Aucune zone ou table ouverte",
       "body": "Choisissez une zone, une table ou une combinaison pour modifier ses données."
     }
+  },
+  "agreement": {
+    "title": "Accords et avantages",
+    "sub": "Remise convenue, produit offert ou autre accord avec le client. Enregistrez l’utilisation ici ; rien n’est facturé.",
+    "none": "Aucune remise, aucun produit offert ni autre accord convenu.",
+    "add": "Ajouter un accord",
+    "kind": "Type",
+    "kindProduct": "Produit offert",
+    "kindDiscount": "Remise",
+    "kindOther": "Autre accord",
+    "groupLabel": "Groupe de produits",
+    "product": "Produit",
+    "productPlaceholder": "Tout produit du groupe",
+    "quantity": "Quantité",
+    "less": "Moins",
+    "more": "Plus",
+    "applies": "S’applique",
+    "perPerson": "Par personne",
+    "perReservation": "Par réservation",
+    "percentage": "Pourcentage",
+    "amount": "Montant (€)",
+    "text": "Accord",
+    "textPlaceholder": "par exemple : gâteau apporté, table près de la fenêtre",
+    "conditions": "Conditions",
+    "optional": "facultatif",
+    "becomes": "Devient :",
+    "save": "Enregistrer l’accord",
+    "use": "Utilisé",
+    "remove": "Supprimer l’accord {label}",
+    "statusOther": "Accord",
+    "notApplied": "Pas encore appliquée",
+    "applied": "Appliquée",
+    "usedAll": "Utilisé",
+    "available": "{count} disponible(s)",
+    "partly": "{used} sur {total} utilisé(s)",
+    "freeLabel": "{name} offert",
+    "perPersonSuffix": "{count} par personne",
+    "label": {
+      "pct_bill": "{value} % sur l’addition",
+      "eur_bill": "{value} € sur l’addition",
+      "pct_group": "{value} % sur {group}"
+    },
+    "group": {
+      "welcome": "Boissons d’accueil",
+      "soft_drinks": "Boissons fraîches",
+      "beer": "Bière",
+      "wine": "Vin",
+      "coffee": "Café & thé",
+      "starters": "Entrées",
+      "mains": "Plats",
+      "desserts": "Desserts"
+    },
+    "dk": {
+      "pct_bill": "% sur l’addition",
+      "eur_bill": "€ sur l’addition",
+      "pct_group": "% sur un groupe de produits"
+    },
+    "added": "Accord enregistré.",
+    "registered": "Enregistré : {label}.",
+    "removed": "Accord supprimé."
   }
 }

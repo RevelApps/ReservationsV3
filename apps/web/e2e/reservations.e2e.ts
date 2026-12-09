@@ -538,7 +538,7 @@ for (const viewport of WIDTHS) {
       await expect(note).toBeInViewport({ timeout: 1000 });
     }).toPass({ timeout: 10_000 });
     // FEAT-024 P5: no Save button any more; the footer ("+ Add") must be reachable.
-    await expect(editor(page).getByRole('button', { name: 'Toevoegen' })).toBeInViewport();
+    await expect(editor(page).getByRole('button', { name: 'Toevoegen', exact: true })).toBeInViewport();
     const heading = editor(page).getByRole('heading', { level: 2, name });
     await expect(heading).toBeInViewport();
     // The whole name is readable: nothing of it is cut off.

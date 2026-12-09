@@ -3712,7 +3712,10 @@
       "details": "Gegevens gewijzigd",
       "other": "Gewijzigd",
       "hidden": "Verwijderd (geannuleerd en verborgen)",
-      "resent": "Bevestiging opnieuw verstuurd"
+      "resent": "Bevestiging opnieuw verstuurd",
+      "agreementAdded": "Afspraak toegevoegd",
+      "agreementUsed": "Afspraak gebruikt",
+      "agreementRemoved": "Afspraak verwijderd"
     },
     "via": "via {source}",
     "changed": "{field} gewijzigd",
@@ -3890,5 +3893,65 @@
       "title": "Geen zone of tafel geopend",
       "body": "Kies een zone, tafel of combinatie om de gegevens aan te passen."
     }
+  },
+  "agreement": {
+    "title": "Afspraken en voordelen",
+    "sub": "Afgesproken korting, gratis product of een andere afspraak met de gast. Registreer het gebruik hier; er wordt niets afgerekend.",
+    "none": "Geen afgesproken korting, gratis product of andere afspraak.",
+    "add": "Afspraak toevoegen",
+    "kind": "Soort",
+    "kindProduct": "Gratis product",
+    "kindDiscount": "Korting",
+    "kindOther": "Andere afspraak",
+    "groupLabel": "Productgroep",
+    "product": "Product",
+    "productPlaceholder": "Elk product uit de groep",
+    "quantity": "Aantal",
+    "less": "Minder",
+    "more": "Meer",
+    "applies": "Geldt",
+    "perPerson": "Per persoon",
+    "perReservation": "Per reservering",
+    "percentage": "Percentage",
+    "amount": "Bedrag (€)",
+    "text": "Afspraak",
+    "textPlaceholder": "bijvoorbeeld: eigen taart, tafel bij het raam",
+    "conditions": "Voorwaarden",
+    "optional": "optioneel",
+    "becomes": "Wordt:",
+    "save": "Afspraak vastleggen",
+    "use": "Gebruikt",
+    "remove": "Afspraak {label} verwijderen",
+    "statusOther": "Afspraak",
+    "notApplied": "Nog niet toegepast",
+    "applied": "Toegepast",
+    "usedAll": "Gebruikt",
+    "available": "{count} beschikbaar",
+    "partly": "{used} van {total} gebruikt",
+    "freeLabel": "gratis {name}",
+    "perPersonSuffix": "{count} per persoon",
+    "label": {
+      "pct_bill": "{value}% op de rekening",
+      "eur_bill": "€ {value} op de rekening",
+      "pct_group": "{value}% op {group}"
+    },
+    "group": {
+      "welcome": "Welkomstdrankjes",
+      "soft_drinks": "Frisdrank",
+      "beer": "Bier",
+      "wine": "Wijn",
+      "coffee": "Koffie & thee",
+      "starters": "Voorgerechten",
+      "mains": "Hoofdgerechten",
+      "desserts": "Desserts"
+    },
+    "dk": {
+      "pct_bill": "% op de rekening",
+      "eur_bill": "€ op de rekening",
+      "pct_group": "% op een productgroep"
+    },
+    "added": "Afspraak vastgelegd.",
+    "registered": "Geregistreerd: {label}.",
+    "removed": "Afspraak verwijderd."
   }
 }

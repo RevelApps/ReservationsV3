@@ -3,6 +3,10 @@ import {
   CancelReservationRequest,
   DeleteReservationRequest,
   ResendConfirmationRequest,
+  AgreementVersionRequest,
+  CreateAgreementRequest,
+  type ReservationAgreement,
+  type ReservationAgreementList,
   type ReservationReminder,
   SwapTablesRequest,
   type SwapTablesResult,
@@ -268,6 +272,48 @@ export class ReservationsController {
     return toDto(
       await this.reservations.setPhase(ctx.scope, idOf(id), body.phaseId, staff(ctx), { version: body.version }),
     );
+  }
+
+  /** FEAT-024 P5 part 3 (DR-161 o): the reservation's agreements and benefits. */
+  @Get(':reservationId/agreements')
+  @RequirePermission('reservation.read')
+  async agreements(@Ctx() ctx: RequestContext, @Param('reservationId') id: string): Promise<ReservationAgreementList> {
+    return { items: await this.reservations.agreements(ctx.scope, idOf(id)) };
+  }
+
+  @Post(':reservationId/agreements')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission('reservation.modify')
+  addAgreement(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(CreateAgreementRequest)) body: CreateAgreementRequest,
+  ): Promise<ReservationAgreement> {
+    return this.reservations.addAgreement(ctx.scope, idOf(id), staff(ctx), body);
+  }
+
+  @Post(':reservationId/agreements/:agreementId/use')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.service')
+  useAgreement(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Param('agreementId') agreementId: string,
+    @Body(new ZodBody(AgreementVersionRequest)) body: AgreementVersionRequest,
+  ): Promise<ReservationAgreement> {
+    return this.reservations.useAgreement(ctx.scope, idOf(id), idOf(agreementId), staff(ctx), body.version);
+  }
+
+  @Post(':reservationId/agreements/:agreementId/remove')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('reservation.modify')
+  async removeAgreement(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Param('agreementId') agreementId: string,
+    @Body(new ZodBody(AgreementVersionRequest)) body: AgreementVersionRequest,
+  ): Promise<void> {
+    await this.reservations.removeAgreement(ctx.scope, idOf(id), idOf(agreementId), staff(ctx), body.version);
   }
 
   /**

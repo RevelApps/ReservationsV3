@@ -148,6 +148,26 @@ async function anonymise(
         .where('organisation_id', '=', organisationId)
         .where('guest_id', 'in', ids)
         .execute();
+      // FEAT-024 P5 part 3: the free text of agreements on those bookings is cleared like the note.
+      await trx
+        .updateTable('reservation_agreement')
+        .set((eb) => ({
+          text: null,
+          conditions: null,
+          product_name: null,
+          redacted_at: now,
+          version: eb('version', '+', 1),
+        }))
+        .where('organisation_id', '=', organisationId)
+        .where('redacted_at', 'is', null)
+        .where('reservation_id', 'in', (eb) =>
+          eb
+            .selectFrom('reservation')
+            .select('id')
+            .where('organisation_id', '=', organisationId)
+            .where('guest_id', 'in', ids),
+        )
+        .execute();
       // Invoice details on those bookings are deleted with the anonymisation (block B31; FEAT-006 P7).
       await trx
         .deleteFrom('reservation_invoice_details')

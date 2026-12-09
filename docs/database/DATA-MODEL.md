@@ -738,6 +738,20 @@ security like every tenant table; every row carries `organisation_id` and
   deleted; only the reversal columns can be updated. Used = the sum of the
   applied quantities; the reward's total is derived (`rewardTotal`: per person
   × the current party, never below what was used; decision B16).
+- `reservation_agreement` (FEAT-024 P5 part 3; register DR-161 o) — the
+  agreements and benefits staff make for one reservation, beside the frozen
+  experience agreement: `kind` (`product`, `discount`, `other`); for a product
+  `product_group` (welcome, soft_drinks, beer, wine, coffee, starters, mains,
+  desserts), `product_name` (optional free text; there is no POS catalogue),
+  `quantity` 1–20 and `per` (`person`, `reservation`); for a discount
+  `discount_kind` (`pct_bill`, `eur_bill`, `pct_group`), `discount_value`
+  (≤ 100 %, ≤ € 500) and `discount_group` (exactly for `pct_group`); for
+  another agreement `text` (≤ 80); `conditions` (≤ 160); `used_quantity`,
+  `used_at`, `used_by_user_id`; `created_by_user_id`, `created_at`;
+  `removed_at`, `removed_by_user_id` (only while unused); `redacted_at`;
+  `version`. Never deleted by the application (only with its reservation);
+  guest retention clears `text`, `conditions` and `product_name`. Nothing is
+  charged or sent to a POS.
 - `booking_experience_event` — the booking page's `shown` and `selected`
   signals (P13; DR-19): `experience_id`, `session_id` (random, per widget
   session), `stat_date`, `chosen_time`, `alternative_time`, `party_size`,
