@@ -118,6 +118,8 @@ import {
 } from '../waitlist/waitlist.ts';
 import {
   AssignmentLockRequest,
+  FeasibleDraftList,
+  FeasibleDraftRequest,
   FeasibleList,
   FeasibleRequest,
   FeasibleSeat,
@@ -2675,6 +2677,8 @@ function registerAssignments(registry: OpenAPIRegistry): void {
     FeasibleSeat,
     FeasibleRequest,
     FeasibleList,
+    FeasibleDraftRequest,
+    FeasibleDraftList,
     AssignmentLockRequest,
     WalkInOptions,
     WalkInRequest,
@@ -2718,6 +2722,20 @@ function registerAssignments(registry: OpenAPIRegistry): void {
     parameters: change(),
     request: { body: body('FeasibleRequest') },
     responses: { 200: withRequestId('The valid seats', 'FeasibleList'), ...read, 400: write[400] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/feasible-draft`,
+    operationId: 'listFeasibleSeatsForDraft',
+    tags: ['assignments'],
+    summary:
+      'FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; ' +
+      'read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and ' +
+      'times are judged on save. Create with `seat: {type: "auto"}` to take the best one.',
+    security,
+    parameters: change(),
+    request: { body: body('FeasibleDraftRequest') },
+    responses: { 200: withRequestId('The valid seats', 'FeasibleDraftList'), ...read, 400: write[400] },
   });
   registry.registerPath({
     method: 'post',

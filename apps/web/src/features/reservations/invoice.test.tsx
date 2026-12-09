@@ -11,6 +11,9 @@ import {
   reservation,
 } from '../../test/reservation-fixtures';
 
+// FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
+const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+
 // Block B31 component tests: invoice details in the reservation editor
 // (FEAT-006 P1–P5, P8) and the paperclip (FEAT-004 P2–P6) against a fake API.
 // The end-to-end flows against the real API are in e2e/invoice-details.e2e.ts.
@@ -181,6 +184,7 @@ describe('invoice details in the editor (FEAT-006)', () => {
     const created = withInvoice(7, { ...EMPTY, name: 'Bakker', email: 'bakker@example.test', vatNumber: 'BE0123' });
     const api = setup({ handlers: { [`POST ${BASE}/reservations`]: () => result(created) } });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'bakker@example.test' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 17:00`));
@@ -205,6 +209,7 @@ describe('invoice details in the editor (FEAT-006)', () => {
   it('a new reservation without invoice details sends none', async () => {
     const api = setup({ handlers: { [`POST ${BASE}/reservations`]: () => result(reservation(7)) } });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 17:00`));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));

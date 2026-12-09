@@ -67,6 +67,9 @@ async function create(
 ) {
   await closePanel(page);
   await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
+  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+  await page.locator('.qp-adv summary').click();
+  await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await expect(editor(page).getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Tijd/), values.time);
   if (values.party)
@@ -87,6 +90,9 @@ test.describe('the reservation workflow (Dutch)', () => {
     await signedIn(page, env.people.manager);
     await page.goto(day(UTRECHT, DATE));
     await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
+    // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+    await page.locator('.qp-adv summary').click();
+    await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
     await choose(editor(page).getByLabel(/^Tijd/), '19:00');
     await choose(editor(page).getByLabel('Tafel'), 'K1 ');
     await editor(page).getByLabel(/^Naam/).fill('E2E Bakker');
@@ -261,6 +267,9 @@ test('an ambiguous autumn time shows both occurrences inline; the chosen one is 
     return d.toISOString().slice(0, 10);
   })();
   await page.goto(day(AMERSFOORT, lastSunday, '&r=new'));
+  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+  await page.locator('.qp-adv summary').click();
+  await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await choose(editor(page).getByLabel(/^Tijd/), '02:30');
   await editor(page).getByLabel(/^Naam/).fill('E2E Klokwissel');
   await editor(page).getByRole('button', { name: 'Opslaan als reservering' }).click();
@@ -390,6 +399,9 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1, name: 'Reservations' })).toBeVisible();
   await expect(list(page).getByRole('columnheader', { name: 'Guest', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reservation', exact: true }).first().click();
+  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+  await page.locator('.qp-adv summary').click();
+  await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await expect(editor(page).getByRole('heading', { name: 'New reservation' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Time/), '21:00');
   await editor(page).getByLabel(/^Name/).fill('E2E English');

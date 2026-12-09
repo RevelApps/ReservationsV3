@@ -44,9 +44,34 @@ export const SeatChoice = z.discriminatedUnion('type', [
 ]);
 export type SeatChoice = z.infer<typeof SeatChoice>;
 
+/**
+ * FEAT-023 (register DR-160 b): the seat of a new staff booking may be left to
+ * the server — the table an online booking would get, or no table (assigned
+ * later) when none is free.
+ */
+export const CreateSeatChoice = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('table'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('combination'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('zone'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('auto') }),
+]);
+export type CreateSeatChoice = z.infer<typeof CreateSeatChoice>;
+
+/** FEAT-023 (DR-160 b): Mr, Mrs, Fam., Company — display only. */
+export const Salutation = z.enum(['mr', 'mrs', 'family', 'company']);
+export type Salutation = z.infer<typeof Salutation>;
+
 /** The contact as the booker gives it; matched to a guest profile on email or phone, never on the name. */
 export const GuestContact = z.strictObject({
   name: z.string().trim().min(1).max(200),
+  /**
+   * FEAT-023: the name in parts. With a last name the server stores
+   * `first last` as the name; the company counts only with salutation company.
+   */
+  salutation: Salutation.nullable().optional(),
+  firstName: z.string().trim().max(100).nullable().optional(),
+  lastName: z.string().trim().max(200).nullable().optional(),
+  companyName: z.string().trim().max(200).nullable().optional(),
   email: z.email().max(254).optional(),
   phone: z.string().trim().min(6).max(32).optional(),
   /** Recorded as a consent event of the guest profile it links to (GUEST-004). */
@@ -98,7 +123,7 @@ export const CreateReservationRequest = z.strictObject({
   partySize: z.int().min(1).max(1000),
   /** Default: the stay the location's rules assign. */
   durationMinutes: z.int().min(1).max(1440).optional(),
-  seat: SeatChoice,
+  seat: CreateSeatChoice,
   requiredAttributes: z.array(TableAttribute).max(3).optional(),
   /** Block B19: attributes the guest would like (a preference in the optimizer score, never a restriction). */
   preferredAttributes: z.array(TableAttribute).max(3).optional(),
@@ -303,7 +328,18 @@ export const Reservation = z.object({
   source: ReservationSource,
   sourceDetail: z.string().nullable(),
   guestId: z.uuid().nullable(),
-  guest: z.object({ name: z.string(), email: z.string().nullable(), phone: z.string().nullable() }).nullable(),
+  guest: z
+    .object({
+      name: z.string(),
+      email: z.string().nullable(),
+      phone: z.string().nullable(),
+      /** FEAT-023 (DR-160 b): the name in parts, when it was given so (always sent; optional for older readers). */
+      salutation: Salutation.nullable().optional(),
+      firstName: z.string().nullable().optional(),
+      lastName: z.string().nullable().optional(),
+      companyName: z.string().nullable().optional(),
+    })
+    .nullable(),
   language: ReservationLanguage,
   occasion: z.string().nullable(),
   note: z.string().nullable(),

@@ -87,3 +87,16 @@ export function describeProblem(error: unknown, t: TFunction): Problem {
       : [];
   return { messages, ambiguous: [], overridable, codes };
 }
+
+/**
+ * FEAT-023 (register DR-160 b): the name as the team sees it — `Mrs Bakker`,
+ * `Fam. de Vries`, `Aegon (Jan Jansen)` for a company; without a salutation
+ * the name as it is. Null when the booking has no contact.
+ */
+export function guestLabel(t: TFunction, guest: Reservation['guest'] | undefined): string | null {
+  if (!guest) return null;
+  const { salutation, companyName, lastName, name } = guest;
+  if (salutation === 'company') return companyName ? `${companyName} (${name})` : name;
+  if (salutation) return `${t(`res.salutation.${salutation}`)} ${lastName ?? name}`;
+  return name;
+}

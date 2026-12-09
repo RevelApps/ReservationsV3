@@ -512,6 +512,11 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
             {
               organisation_id: own.organisationId,
               name: 'Oud Gast',
+              // FEAT-023: the name in parts is personal data too.
+              salutation: 'company',
+              first_name: 'Oud',
+              last_name: 'Gast',
+              company_name: 'Oud Bedrijf',
               email: 'oud@example.test',
               phone: '+31612345640',
               notes: 'Allergie noten',
@@ -543,9 +548,11 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
     );
     const booking = await owner.query<{ id: string }>(
       `INSERT INTO reservation (organisation_id, location_id, guest_id, start_at, business_date, time_zone, duration_min,
-         party_size, zone_id, booking_status, channel, source, guest_name, guest_email, guest_phone, note)
+         party_size, zone_id, booking_status, channel, source, guest_name, guest_email, guest_phone, note,
+         guest_salutation, guest_first_name, guest_last_name, guest_company_name)
        VALUES ($1, $2, $3, '2021-10-01T17:00:00Z', '2021-10-01', 'Europe/Amsterdam', 90, 2, $4, 'confirmed',
-         'online', 'widget', 'Oud Gast', 'oud@example.test', '+31612345640', 'Allergie noten')
+         'online', 'widget', 'Oud Gast', 'oud@example.test', '+31612345640', 'Allergie noten',
+         'company', 'Oud', 'Gast', 'Oud Bedrijf')
        RETURNING id`,
       [own.organisationId, own.locationId, old, zone.rows[0]!.id],
     );
@@ -653,6 +660,20 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       expect(kept.rows).toEqual([
         { guest_name: null, guest_email: null, guest_phone: null, note: null, party_size: 2, guest_id: old },
       ]);
+      // FEAT-023: the name parts go with the name, on the profile and on the booking.
+      expect(
+        (await owner.query('SELECT salutation, first_name, last_name, company_name FROM guest WHERE id = $1', [old]))
+          .rows[0],
+      ).toEqual({ salutation: null, first_name: null, last_name: null, company_name: null });
+      expect(
+        (
+          await owner.query(
+            `SELECT guest_salutation, guest_first_name, guest_last_name, guest_company_name
+               FROM reservation WHERE id = $1`,
+            [booking.rows[0]!.id],
+          )
+        ).rows[0],
+      ).toEqual({ guest_salutation: null, guest_first_name: null, guest_last_name: null, guest_company_name: null });
       // The attachment is deleted, not anonymised; its file goes with the attachment purge job.
       expect(await attachmentDeleted(booking.rows[0]!.id)).toBe(true);
       expect(await attachmentDeleted(other.rows[0]!.id)).toBe(false);

@@ -7,7 +7,7 @@ import { formatTime } from '../../lib/i18n';
 import type { useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import type { TypeInfo } from './ReservationList';
-import { blockClass } from './labels';
+import { blockClass, guestLabel } from './labels';
 import { isLive, type MatrixWindow, packLanes, SLOT_MINUTES, snap, type SeatInfo } from './model';
 
 /** Pixels per 15 minutes and the width of the table column, as in the prototype (MXW, .mx-tab). */
@@ -18,8 +18,11 @@ const DRAG_THRESHOLD = 6;
 
 export interface MatrixActions {
   open: (id: string) => void;
-  /** An empty spot on a table lane was clicked: start a new reservation there. */
-  create: (at: number, tableId: string | null, zoneId: string) => void;
+  /**
+   * An empty spot on a table lane was clicked: start a new reservation there.
+   * FEAT-023: a time in the header starts one at that time without a table (zoneId null).
+   */
+  create: (at: number, tableId: string | null, zoneId: string | null) => void;
   /** A block was dropped on another time and/or table. */
   move: (r: Reservation, at: number, tableId: string | null) => void;
   /** A block's right edge was dragged to a new length. */
@@ -252,7 +255,7 @@ export function TimeMatrix(props: Props) {
     const left = leftOf(window, Date.parse(r.startAt));
     const w = (r.durationMinutes / SLOT_MINUTES) * COL;
     const seat = r.seatId ? seats.get(r.seatId) : undefined;
-    const name = r.guest?.name ?? t('res.noName');
+    const name = guestLabel(t, r.guest) ?? t('res.noName');
     const dragging = drag?.id === r.id && drag.active;
     const type = r.reservationTypeId ? types.get(r.reservationTypeId) : undefined;
     const title = [
@@ -325,11 +328,24 @@ export function TimeMatrix(props: Props) {
     const label = formatTime(new Date(at), locale, timeZone);
     const minute = label.slice(3);
     const hour = minute === '00';
+    const className = `mx-th${hour ? ' uur' : ''}${inService(at) ? '' : ' dicht'}${at + SLOT_MINUTES * MINUTE <= now ? ' weg' : ''}`;
+    // FEAT-023: a time inside a service, not past, starts a new reservation at that time (prototype GB-QUICK).
+    if (canCreate && inService(at) && at + SLOT_MINUTES * MINUTE > now) {
+      return (
+        <button
+          key={at}
+          type="button"
+          className={`${className} mx-th-new`}
+          title={t('res.quick.newAt', { time: label })}
+          aria-label={t('res.quick.newAt', { time: label })}
+          onClick={() => actions.create(at, null, null)}
+        >
+          <b>{hour ? label : minute === '30' ? minute : ''}</b>
+        </button>
+      );
+    }
     return (
-      <div
-        key={at}
-        className={`mx-th${hour ? ' uur' : ''}${inService(at) ? '' : ' dicht'}${at + SLOT_MINUTES * MINUTE <= now ? ' weg' : ''}`}
-      >
+      <div key={at} className={className}>
         <b>{hour ? label : minute === '30' ? minute : ''}</b>
       </div>
     );

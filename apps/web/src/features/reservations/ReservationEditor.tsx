@@ -26,7 +26,7 @@ import { Icon } from '../../ui/Icon';
 import { Menu } from '../../ui/Menu';
 import { useToast } from '../../ui/Toast';
 import { InvoiceSection, invoiceDetailsOf, type InvoiceForm, invoiceFormOf } from './InvoiceSection';
-import { BOOKING_PILL, describeProblem, originLabel, type Problem } from './labels';
+import { BOOKING_PILL, describeProblem, guestLabel, originLabel, type Problem } from './labels';
 import { infoFacts } from './Paperclip';
 import { useFeasible } from '../assignments/queries';
 import { NotificationList } from '../notifications/NotificationList';
@@ -70,6 +70,8 @@ export interface EditorDefaults {
   date: string;
   slot?: TimeOption;
   seat?: SeatChoice;
+  /** FEAT-023: what the quick panel had when "Open all options" was chosen. */
+  draft?: { partySize: number; name: string; phone: string; email: string; note: string; reservationTypeId: string };
 }
 
 interface Props {
@@ -154,20 +156,20 @@ function formOf(r: Reservation | null, defaults: EditorDefaults, floor: Floor | 
     businessDate: defaults.date,
     slot: defaults.slot ? optionKey(defaults.slot) : '',
     occurrence: null,
-    partySize: 2,
+    partySize: defaults.draft?.partySize ?? 2,
     durationMinutes: null,
     seat: defaults.seat ? seatKey(defaults.seat) : zone ? `zone:${zone}` : '',
     bookingStatus: 'confirmed',
     source: 'phone',
-    name: '',
-    phone: '',
-    email: '',
+    name: defaults.draft?.name ?? '',
+    phone: defaults.draft?.phone ?? '',
+    email: defaults.draft?.email ?? '',
     language: locale,
     occasion: '',
-    note: '',
+    note: defaults.draft?.note ?? '',
     tags: '',
     offerId: '',
-    reservationTypeId: '',
+    reservationTypeId: defaults.draft?.reservationTypeId ?? '',
     invoice: invoiceFormOf(null),
     experienceDecision: null,
   };
@@ -528,7 +530,7 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   // ---- rendering ----
 
   const r = reservation;
-  const title = (isNew ? form.name.trim() : r?.guest?.name) || (isNew ? t('res.editor.new') : t('res.noName'));
+  const title = (isNew ? form.name.trim() : guestLabel(t, r?.guest)) || (isNew ? t('res.editor.new') : t('res.noName'));
   const seatLabel = r?.seatId ? (seats.get(r.seatId)?.label ?? '') : null;
   const next = r ? nextVisit(r) : null;
   const previous = r && r.bookingStatus === 'confirmed' ? PREVIOUS_VISIT[r.visitStatus] : null;

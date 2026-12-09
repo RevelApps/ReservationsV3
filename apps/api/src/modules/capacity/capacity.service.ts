@@ -75,6 +75,8 @@ export interface CheckExtras {
    * register DR-67): the request names neither a seat nor a zone.
    */
   autoSeat?: boolean;
+  /** FEAT-023 (DR-160 d), with `autoSeat`: no proposable table keeps the booking without one. */
+  autoSeatOrZone?: boolean;
 }
 
 /** The outcome of a successful check under the lock. */
@@ -226,6 +228,14 @@ export class CapacityService extends ScopedRepository {
       if (extra.groupRequest) {
         const zoneId = chooseZone(world, candidate);
         return { ...base, seat: null, zoneId, overridden: [] };
+      }
+      if (extra.autoSeatOrZone) {
+        // FEAT-023 (DR-160 d): nothing may be proposed — kept without a table, still checked per zone.
+        const set = feasibleSet(world, candidate);
+        const proposable = rankSeats(set.feasible, candidate.partySize).some((seat) => seat.proposable);
+        if (set.candidateReasons.length === 0 && !proposable) {
+          return { ...base, seat: null, zoneId: chooseZone(world, candidate), overridden: [] };
+        }
       }
       const seat = chooseSeat(world, candidate);
       return { ...base, seat, zoneId: seat.zoneId, overridden: [] };

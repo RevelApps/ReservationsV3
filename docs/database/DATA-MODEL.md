@@ -493,6 +493,11 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   token and the import and external ids arrive with the blocks that use them.
   A visit given free before its planned end frees the table from `left_at`
   plus turn time; the capacity check counts it until then.
+- **Added in FEAT-023 (register DR-160 b):** `guest_salutation` (mr, mrs,
+  family, company), `guest_first_name`, `guest_last_name`,
+  `guest_company_name` — the name in parts beside `guest_name`, which stays
+  the full name; the same four on `guest` as `salutation`, `first_name`,
+  `last_name`, `company_name`. Nullable; retention anonymisation clears them.
 - **Added in block B15 (register DR-64, DR-67):** `guest_name`, `guest_email`
   (citext) and `guest_phone` (E.164) — the contact the booker gave, kept even
   when no guest profile is linked; `note` (up to 1000 characters); `tags`

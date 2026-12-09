@@ -6,6 +6,7 @@ import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
  * Table assignment and walk-ins of one location (block B18; TABLE-004..007,
  * RES-008; ADR 0004; register DR-71). Routes under /orgs/{orgId}/locations/{locationId}:
  *   POST /assignments/feasible        table.assign       the seats the constraint engine accepts (read only)
+ *   POST /assignments/feasible-draft  table.assign       the same for a booking not saved yet (FEAT-023, read only)
  *   POST /assignments/{id}/lock       table.lock         fix an assignment (final, locked)
  *   POST /assignments/{id}/unlock     table.lock         release the lock
  *   GET  /walk-ins/options?partySize  reservation.read   the free seats now for a walk-in (read only)
@@ -42,6 +43,31 @@ export const FeasibleList = z.object({
   reasons: z.array(z.string()),
 });
 export type FeasibleList = z.infer<typeof FeasibleList>;
+
+/**
+ * POST /assignments/feasible-draft — FEAT-023 (register DR-160 d): the seats
+ * for a new booking before it is saved (the quick panel's "Automatic" and its
+ * table list), with the stay the location's rules give it. The type's zones
+ * limit the list; its day and time rules are judged on save.
+ */
+export const FeasibleDraftRequest = z.strictObject({
+  date: LocalDateString,
+  time: LocalTimeOfDay,
+  occurrence: z.enum(['first', 'second']).optional(),
+  partySize: z.int().min(1).max(1000),
+  durationMinutes: z.int().min(1).max(1440).optional(),
+  reservationTypeId: z.uuid().nullable().optional(),
+});
+export type FeasibleDraftRequest = z.infer<typeof FeasibleDraftRequest>;
+
+export const FeasibleDraftList = z.object({
+  items: z.array(FeasibleSeat),
+  /** Why no seat is valid at that moment, whatever the table (for example outside-service). */
+  reasons: z.array(z.string()),
+  /** The stay this booking gets (the location's rules unless given). */
+  durationMinutes: z.int(),
+});
+export type FeasibleDraftList = z.infer<typeof FeasibleDraftList>;
 
 /** POST /assignments/{id}/lock and /unlock — `version` is the reservation's, as last read. */
 export const AssignmentLockRequest = z.strictObject({ version: z.int().min(1) });

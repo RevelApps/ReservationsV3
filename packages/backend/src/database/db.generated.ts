@@ -400,6 +400,10 @@ export interface Guest {
    */
   archived_at: Timestamp | null;
   blocked: Generated<boolean>;
+  /**
+   * FEAT-023: the company of a business guest (salutation company).
+   */
+  company_name: string | null;
   created_at: Generated<Timestamp>;
   email: string | null;
   /**
@@ -408,6 +412,10 @@ export interface Guest {
   email_key: Generated<string | null>;
   external_id: string | null;
   external_system: string | null;
+  /**
+   * FEAT-023: the first name when given apart; name holds the full name.
+   */
+  first_name: string | null;
   id: Generated<string>;
   /**
    * Invoice details saved on the profile with *Save to guest profile* (FEAT-006 P4; block B31; DR-93): the seven fields, organisation-wide; removed on anonymisation.
@@ -418,6 +426,10 @@ export interface Guest {
    * Start of the retention period (decision B9; DR-09).
    */
   last_activity_at: Generated<Timestamp>;
+  /**
+   * FEAT-023: the last name when given apart; name holds the full name.
+   */
+  last_name: string | null;
   /**
    * Set when this profile was merged into another; cleared by an undo.
    */
@@ -430,6 +442,10 @@ export interface Guest {
    * E.164, normalised by the API with the organisation country as default region; not unique (DR-26).
    */
   phone: string | null;
+  /**
+   * FEAT-023: mr, mrs, family or company; null = none. Display only.
+   */
+  salutation: string | null;
   tags: Generated<string[]>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
@@ -1144,10 +1160,22 @@ export interface Reservation {
   deposit_status: Generated<string>;
   duration_min: number;
   /**
+   * FEAT-023: the company on this booking (salutation company).
+   */
+  guest_company_name: string | null;
+  /**
    * Contact as the booker gave it (block B15); personal data.
    */
   guest_email: string | null;
+  /**
+   * FEAT-023: the contact's first name on this booking; guest_name holds the full name.
+   */
+  guest_first_name: string | null;
   guest_id: string | null;
+  /**
+   * FEAT-023: the contact's last name on this booking; guest_name holds the full name.
+   */
+  guest_last_name: string | null;
   /**
    * Contact as the booker gave it (block B15); personal data, anonymised with the guest.
    */
@@ -1156,6 +1184,10 @@ export interface Reservation {
    * E.164 (block B15); personal data.
    */
   guest_phone: string | null;
+  /**
+   * FEAT-023: the contact's salutation on this booking (mr, mrs, family, company).
+   */
+  guest_salutation: string | null;
   id: Generated<string>;
   language: Generated<string>;
   /**

@@ -13,6 +13,7 @@ import {
   ReservationQuery,
   type ReservationResult,
   RestoreReservationRequest,
+  type CreateSeatChoice,
   type SeatChoice,
   UpdateReservationRequest,
   PhaseRequest,
@@ -94,7 +95,7 @@ export class ReservationsController {
       ...(body.occurrence ? { occurrence: body.occurrence } : {}),
       partySize: body.partySize,
       channel: body.channel,
-      ...seatOf(body.seat),
+      ...createSeatOf(body.seat),
       ...(body.durationMinutes !== undefined ? { durationMinutes: body.durationMinutes } : {}),
       ...(body.requiredAttributes ? { requiredAttributes: body.requiredAttributes } : {}),
       ...(body.preferredAttributes ? { preferredAttributes: body.preferredAttributes } : {}),
@@ -255,6 +256,14 @@ export class ReservationsController {
 }
 
 function seatOf(seat: SeatChoice): { seatId: string } | { zoneId: string } {
+  return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
+}
+
+function createSeatOf(
+  seat: CreateSeatChoice,
+): { seatId: string } | { zoneId: string } | { autoSeat: true; autoSeatOrZone: true } {
+  // FEAT-023 (DR-160 d): the best table, or no table when none is free.
+  if (seat.type === 'auto') return { autoSeat: true, autoSeatOrZone: true };
   return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
 }
 

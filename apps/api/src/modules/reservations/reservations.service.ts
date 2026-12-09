@@ -108,6 +108,12 @@ export interface CreateReservationInput extends CapacityRequest {
   /** The server chooses the seat or zone under the capacity lock (public booking, block B15). */
   autoSeat?: boolean;
   /**
+   * FEAT-023 (DR-160 d), with `autoSeat`: when no table may be proposed, the
+   * booking is kept without a table in the first zone that accepts it
+   * (staff quick panel), instead of being refused.
+   */
+  autoSeatOrZone?: boolean;
+  /**
    * The guest is at the table already (block B17: an accepted waitlist offer):
    * the visit starts as seated, arrived and seated now. Needs a confirmed
    * booking at a table.
@@ -369,6 +375,44 @@ export class ReservationsService extends ScopedRepository {
   }
 
   /**
+   * FEAT-023 (register DR-160 d): the seats for a new staff booking before it
+   * is saved, best first, with the stay it gets — the quick panel's
+   * "Automatic" and its table list. Read only; the save checks again under
+   * the lock. The type's zones limit the list; its days and times are judged
+   * on save, as for a move.
+   */
+  async feasibleDraft(
+    scope: TenantContext,
+    draft: {
+      date: string;
+      time: string;
+      occurrence?: 'first' | 'second';
+      partySize: number;
+      durationMinutes?: number;
+      reservationTypeId?: string | null;
+    },
+    actor: AuditActor,
+  ): Promise<{ ranked: RankedSeat[]; reasons: CandidateReason[]; partySize: number; durationMinutes: number }> {
+    await this.authorise(scope, actor, 'table.assign');
+    const { set, ranked, candidate } = await this.capacity.feasible(scope, {
+      date: draft.date,
+      time: draft.time,
+      ...(draft.occurrence ? { occurrence: draft.occurrence } : {}),
+      partySize: draft.partySize,
+      channel: 'counter',
+      ...(draft.durationMinutes !== undefined ? { durationMinutes: draft.durationMinutes } : {}),
+      reservationTypeId: draft.reservationTypeId ?? null,
+      typeRules: { days: false, zones: true },
+    });
+    return {
+      ranked,
+      reasons: set.candidateReasons,
+      partySize: draft.partySize,
+      durationMinutes: candidate.durationMinutes,
+    };
+  }
+
+  /**
    * Locks or unlocks the active assignment (DR-71 b; `table.lock`, audited).
    * Locked is final; a locked table is not moved until it is unlocked.
    * `version` is the reservation's: the lock is part of what staff see.
@@ -510,6 +554,7 @@ export class ReservationsService extends ScopedRepository {
         groupRequest,
         bookingWindow: input.channel === 'online' ? settings : undefined,
         autoSeat: input.autoSeat,
+        autoSeatOrZone: input.autoSeatOrZone,
       });
     } catch (error) {
       // The same request committed while this one waited for the capacity lock: it is that reservation.
@@ -554,6 +599,10 @@ export class ReservationsService extends ScopedRepository {
         request_id: input.requestId ?? null,
         guest_id: guestId,
         guest_name: contact?.name ?? null,
+        guest_salutation: contact?.salutation ?? null,
+        guest_first_name: contact?.firstName ?? null,
+        guest_last_name: contact?.lastName ?? null,
+        guest_company_name: contact?.companyName ?? null,
         guest_email: contact?.email ?? null,
         guest_phone: contact?.phone ?? null,
         language: input.language ?? 'nl',
@@ -721,6 +770,10 @@ export class ReservationsService extends ScopedRepository {
         source_detail: null,
         guest_id: input.guestId,
         guest_name: contact?.name ?? null,
+        guest_salutation: contact?.salutation ?? null,
+        guest_first_name: contact?.firstName ?? null,
+        guest_last_name: contact?.lastName ?? null,
+        guest_company_name: contact?.companyName ?? null,
         guest_email: contact?.email ?? null,
         guest_phone: contact?.phone ?? null,
         language: input.language,
@@ -971,6 +1024,10 @@ export class ReservationsService extends ScopedRepository {
           ...(contact !== undefined
             ? {
                 guest_name: contact?.name ?? null,
+                guest_salutation: contact?.salutation ?? null,
+                guest_first_name: contact?.firstName ?? null,
+                guest_last_name: contact?.lastName ?? null,
+                guest_company_name: contact?.companyName ?? null,
                 guest_email: contact?.email ?? null,
                 guest_phone: contact?.phone ?? null,
               }

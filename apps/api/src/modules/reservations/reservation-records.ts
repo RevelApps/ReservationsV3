@@ -63,7 +63,16 @@ export interface Reservation {
   sourceDetail: string | null;
   guestId: string | null;
   /** The contact as the booker gave it (block B15). */
-  guest: { name: string; email: string | null; phone: string | null } | null;
+  guest: {
+    name: string;
+    email: string | null;
+    phone: string | null;
+    /** FEAT-023 (DR-160 b): the name in parts, when it was given so. */
+    salutation: 'mr' | 'mrs' | 'family' | 'company' | null;
+    firstName: string | null;
+    lastName: string | null;
+    companyName: string | null;
+  } | null;
   language: Language;
   occasion: string | null;
   note: string | null;
@@ -204,7 +213,18 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     source: row.source as StoredSource,
     sourceDetail: row.source_detail,
     guestId: row.guest_id,
-    guest: row.guest_name === null ? null : { name: row.guest_name, email: row.guest_email, phone: row.guest_phone },
+    guest:
+      row.guest_name === null
+        ? null
+        : {
+            name: row.guest_name,
+            email: row.guest_email,
+            phone: row.guest_phone,
+            salutation: (row.guest_salutation as 'mr' | 'mrs' | 'family' | 'company' | null) ?? null,
+            firstName: row.guest_first_name ?? null,
+            lastName: row.guest_last_name ?? null,
+            companyName: row.guest_company_name ?? null,
+          },
     language: row.language as Language,
     occasion: row.occasion,
     note: row.note,

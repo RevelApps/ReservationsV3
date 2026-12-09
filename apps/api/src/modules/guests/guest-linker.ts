@@ -7,8 +7,18 @@ import { type AuditActor, AuditWriter } from '../audit/audit-writer';
 import { GuestMatcher } from './guest-matcher';
 import { emailKey, normalisePhone } from './identity-keys';
 
+export type Salutation = 'mr' | 'mrs' | 'family' | 'company';
+
+/** FEAT-023 (DR-160 b): the name in parts, beside the full name. */
+export interface NameParts {
+  salutation?: Salutation | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  companyName?: string | null;
+}
+
 /** The contact a booking carries (block B15). */
-export interface BookingContact {
+export interface BookingContact extends NameParts {
   name: string;
   email?: string | null;
   phone?: string | null;
@@ -20,6 +30,35 @@ export interface NormalisedContact {
   name: string;
   email: string | null;
   phone: string | null;
+  salutation: Salutation | null;
+  firstName: string | null;
+  lastName: string | null;
+  companyName: string | null;
+}
+
+const part = (value: string | null | undefined): string | null => {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+};
+
+/**
+ * FEAT-023: the parts as stored. With a last name the full name is
+ * `first last`, so everything that reads, searches or sends the name keeps
+ * working; without one the full name is kept as given and no parts are stored
+ * but the salutation and company.
+ */
+export function nameParts(contact: BookingContact): Omit<NormalisedContact, 'email' | 'phone'> {
+  const firstName = part(contact.firstName);
+  const lastName = part(contact.lastName);
+  const salutation = contact.salutation ?? null;
+  const companyName = salutation === 'company' ? part(contact.companyName) : null;
+  return {
+    name: lastName ? [firstName, lastName].filter(Boolean).join(' ') : contact.name.trim(),
+    salutation,
+    firstName: lastName ? firstName : null,
+    lastName,
+    companyName,
+  };
 }
 
 /**
@@ -65,7 +104,7 @@ export class GuestLinker {
       if (!result.ok) throw ApiError.validation([{ field: 'guest.phone', code: 'invalid_phone' }]);
       phone = result.e164;
     }
-    return { name: contact.name.trim(), email: contact.email ? contact.email.trim() : null, phone };
+    return { ...nameParts(contact), email: contact.email ? contact.email.trim() : null, phone };
   }
 
   async link(
@@ -98,6 +137,10 @@ export class GuestLinker {
         .values({
           organisation_id: organisationId,
           name: normalised.name,
+          salutation: normalised.salutation,
+          first_name: normalised.firstName,
+          last_name: normalised.lastName,
+          company_name: normalised.companyName,
           email: normalised.email,
           phone: normalised.phone,
           language: options.language,

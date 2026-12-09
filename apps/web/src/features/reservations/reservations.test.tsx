@@ -14,6 +14,9 @@ import {
   ZONE_KAMER,
 } from '../../test/reservation-fixtures';
 
+// FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
+const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+
 // Block B17 component tests: the reservations screen against a fake API.
 // The end-to-end flows against the real API are in e2e/reservations.e2e.ts.
 
@@ -173,6 +176,7 @@ describe('a new reservation', () => {
     });
     const { router } = renderApp(page());
     fireEvent.click((await screen.findAllByRole('button', { name: 'Reservering' }))[0]!);
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 17:00`));
     const save = screen.getByRole('button', { name: 'Opslaan als reservering' });
@@ -201,6 +205,7 @@ describe('a new reservation', () => {
   it('needs a name before anything is sent', async () => {
     const api = setup();
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.click(await screen.findByRole('button', { name: 'Opslaan als reservering' }));
     expect(await screen.findByText('Vul de naam van de gast in.')).toBeInTheDocument();
     expect(api.count(`POST ${BASE}/reservations`)).toBe(0);
@@ -234,6 +239,7 @@ describe('a new reservation', () => {
       },
     });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Nacht' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
@@ -260,6 +266,7 @@ describe('a new reservation', () => {
       },
     });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Groot' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));

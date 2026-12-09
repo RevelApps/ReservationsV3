@@ -102,6 +102,11 @@ async function anonymise(
       .updateTable('guest')
       .set((eb) => ({
         name: null,
+        // FEAT-023: the name parts are personal data too.
+        salutation: null,
+        first_name: null,
+        last_name: null,
+        company_name: null,
         email: null,
         phone: null,
         notes: null,
@@ -131,6 +136,10 @@ async function anonymise(
         .updateTable('reservation')
         .set((eb) => ({
           guest_name: null,
+          guest_salutation: null,
+          guest_first_name: null,
+          guest_last_name: null,
+          guest_company_name: null,
           guest_email: null,
           guest_phone: null,
           note: null,

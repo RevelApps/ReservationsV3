@@ -12,7 +12,7 @@ import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
-import { describeProblem } from '../reservations/labels';
+import { describeProblem, guestLabel } from '../reservations/labels';
 import { isNextDay } from '../reservations/model';
 import { useFloor, useOperationalDay, useRefreshReservations, useScope } from '../reservations/queries';
 import { type Period, PERIODS, periodRange, sortWorkList, WORK_LIST_MAX, WORK_SORTS, type WorkSort } from './model';
@@ -240,7 +240,7 @@ export function AssignPage() {
                     </tr>
                   ) : (
                     rows.map((r) => {
-                      const name = r.guest?.name ?? t('res.noName');
+                      const name = guestLabel(t, r.guest) ?? t('res.noName');
                       return (
                         <tr
                           key={r.id}
@@ -293,7 +293,7 @@ export function AssignPage() {
         </div>
       </div>
       {chosen ? (
-        <SlideOver label={chosen.guest?.name ?? t('assign.title')} onClose={() => go({ sel: null })} light>
+        <SlideOver label={guestLabel(t, chosen.guest) ?? t('assign.title')} onClose={() => go({ sel: null })} light>
           <AssignPanel
             r={chosen}
             zones={zones}
@@ -347,7 +347,7 @@ function AssignPanel({
   const feasible = useFeasible(r, canAssign);
   const items = feasible.data?.items ?? [];
   const best = suggestion(items, r.zoneId);
-  const name = r.guest?.name ?? t('res.noName');
+  const name = guestLabel(t, r.guest) ?? t('res.noName');
   return (
     <div className="edcard" role="region" aria-labelledby="assign-panel-title">
       <div className="edbar">

@@ -205,6 +205,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/assignments/:assignmentId/lock',
       'POST /orgs/:orgId/locations/:locationId/assignments/:assignmentId/unlock',
       'POST /orgs/:orgId/locations/:locationId/assignments/feasible',
+      'POST /orgs/:orgId/locations/:locationId/assignments/feasible-draft',
       'POST /orgs/:orgId/locations/:locationId/assignments/plan',
       'POST /orgs/:orgId/locations/:locationId/assignments/plan/apply',
       'POST /orgs/:orgId/locations/:locationId/assignments/recommendations/ignore',

@@ -12,6 +12,9 @@ import {
   ZONE_KAMER,
 } from '../../test/reservation-fixtures';
 
+// FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
+const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+
 // Block B32 — the staff side of Booking Experiences (FEAT-007 P2, P7, O2,
 // § 2 item 12; DR-95 b): the gift marker, the reward block with
 // *Beloning verstrekt* and *Corrigeren*, the keep-or-drop choice on a move,
@@ -291,6 +294,7 @@ describe('register DR-94: a new reservation typed before the floor has loaded', 
       },
     });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Vroeg getypt' } });
     release();
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));

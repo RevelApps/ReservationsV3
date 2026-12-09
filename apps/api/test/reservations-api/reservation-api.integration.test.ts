@@ -113,7 +113,16 @@ describe('create and guest matching', () => {
     const mixed = ReservationResult.parse(res.body);
     expect(mixed.guestLink).toBe('unlinked');
     expect(mixed.reservation.guestId).toBeNull();
-    expect(mixed.reservation.guest).toEqual({ name: 'Cas?', email: 'cas@example.nl', phone: '+31687654321' });
+    // FEAT-023: no name parts were given, so they are null.
+    expect(mixed.reservation.guest).toEqual({
+      name: 'Cas?',
+      email: 'cas@example.nl',
+      phone: '+31687654321',
+      salutation: null,
+      firstName: null,
+      lastName: null,
+      companyName: null,
+    });
     for (const id of [a, b, mixed].map((x) => x.reservation.id)) {
       await r.admin.send('post', r.path(`/reservations/${id}/cancel`), {}, { headers: idempotency() });
     }

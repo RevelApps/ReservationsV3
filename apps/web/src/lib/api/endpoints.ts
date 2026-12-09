@@ -108,6 +108,8 @@ import {
   ApplyPlanResult,
   type IgnoreRecommendationRequest,
   Explanation,
+  FeasibleDraftList,
+  type FeasibleDraftRequest,
   FeasibleList,
   LocationReport,
   TodayOverview,
@@ -397,6 +399,9 @@ export const api = {
   /** The seats the engine accepts for one reservation, best first (read only). */
   feasible: (scope: Scope, reservationId: string) =>
     apiRequest('POST', at(scope, '/assignments/feasible'), { body: { reservationId }, schema: FeasibleList }),
+  /** FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with its stay (read only). */
+  feasibleDraft: (scope: Scope, body: FeasibleDraftRequest) =>
+    apiRequest('POST', at(scope, '/assignments/feasible-draft'), { body, schema: FeasibleDraftList }),
   lockAssignment: (scope: Scope, assignmentId: string, version: number) =>
     apiRequest('POST', at(scope, `/assignments/${encodeURIComponent(assignmentId)}/lock`), {
       body: { version },

@@ -5,7 +5,7 @@ import { infoFacts, Paperclip, usePhone } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import type { Can } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
-import { BOOKING_PILL, originLabel } from './labels';
+import { BOOKING_PILL, guestLabel, originLabel } from './labels';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
 import { stackTable } from '../../ui/stackTable';
 
@@ -129,7 +129,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
   ) : null;
   const next = nextVisit(r);
   const live = isLive(r);
-  const name = r.guest?.name ?? t('res.noName');
+  const name = guestLabel(t, r.guest) ?? t('res.noName');
   const stop = (event: React.MouseEvent) => event.stopPropagation();
   return (
     <tr

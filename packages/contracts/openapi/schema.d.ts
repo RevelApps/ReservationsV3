@@ -1572,6 +1572,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/assignments/feasible-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and times are judged on save. Create with `seat: {type: "auto"}` to take the best one. */
+        post: operations["listFeasibleSeatsForDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/assignments/{assignmentId}/lock": {
         parameters: {
             query?: never;
@@ -5444,6 +5461,10 @@ export interface components {
                 name: string;
                 email: string | null;
                 phone: string | null;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
             } | null;
             /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
@@ -5572,6 +5593,10 @@ export interface components {
                     name: string;
                     email: string | null;
                     phone: string | null;
+                    salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    companyName?: string | null;
                 } | null;
                 /** @enum {string} */
                 language: "nl" | "en" | "de" | "fr";
@@ -5701,6 +5726,10 @@ export interface components {
                     name: string;
                     email: string | null;
                     phone: string | null;
+                    salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    companyName?: string | null;
                 } | null;
                 /** @enum {string} */
                 language: "nl" | "en" | "de" | "fr";
@@ -5809,6 +5838,9 @@ export interface components {
                 type: "zone";
                 /** Format: uuid */
                 id: string;
+            } | {
+                /** @constant */
+                type: "auto";
             };
             requiredAttributes?: ("window" | "wheelchair" | "quiet")[];
             preferredAttributes?: ("window" | "wheelchair" | "quiet")[];
@@ -5824,6 +5856,10 @@ export interface components {
             guestId?: string;
             guest?: {
                 name: string;
+                salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                firstName?: string | null;
+                lastName?: string | null;
+                companyName?: string | null;
                 /** Format: email */
                 email?: string;
                 phone?: string;
@@ -5891,6 +5927,10 @@ export interface components {
                 guestId?: string | null;
                 guest?: {
                     name: string;
+                    salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    companyName?: string | null;
                     /** Format: email */
                     email?: string;
                     phone?: string;
@@ -6448,6 +6488,10 @@ export interface components {
                     name: string;
                     email: string | null;
                     phone: string | null;
+                    salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    companyName?: string | null;
                 } | null;
                 /** @enum {string} */
                 language: "nl" | "en" | "de" | "fr";
@@ -6653,6 +6697,34 @@ export interface components {
                 best: boolean;
             }[];
             reasons: string[];
+        };
+        FeasibleDraftRequest: {
+            /** Format: date */
+            date: string;
+            time: string;
+            /** @enum {string} */
+            occurrence?: "first" | "second";
+            partySize: number;
+            durationMinutes?: number;
+            reservationTypeId?: string | null;
+        };
+        FeasibleDraftList: {
+            items: {
+                /** @enum {string} */
+                type: "table" | "combination";
+                /** Format: uuid */
+                id: string;
+                label: string;
+                /** Format: uuid */
+                zoneId: string;
+                seats: number;
+                spare: number;
+                excluded: boolean;
+                belowMinimum: boolean;
+                best: boolean;
+            }[];
+            reasons: string[];
+            durationMinutes: number;
         };
         AssignmentLockRequest: {
             version: number;
@@ -6990,6 +7062,10 @@ export interface components {
                     name: string;
                     email: string | null;
                     phone: string | null;
+                    salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    companyName?: string | null;
                 } | null;
                 /** @enum {string} */
                 language: "nl" | "en" | "de" | "fr";
@@ -18841,6 +18917,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeasibleList"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without the permission (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location, reservation or assignment outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listFeasibleSeatsForDraft: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeasibleDraftRequest"];
+            };
+        };
+        responses: {
+            /** @description The valid seats */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeasibleDraftList"];
                 };
             };
             /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */

@@ -16,6 +16,7 @@ import { Icon } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { isLive, seatIndex } from '../reservations/model';
 import { useFloor, useOperationalDay, useReservations } from '../reservations/queries';
+import { guestLabel } from '../reservations/labels';
 import { useNow } from '../reservations/useNow';
 import { SOON_MINUTES, tableStates } from './model';
 import { WalkInPanel } from './WalkInPanel';
@@ -212,7 +213,7 @@ export function FloorPage() {
                       {current ? (
                         <>
                           <span className="ft-gast">
-                            {current.guest?.name ?? t('walkin.name')} · {current.partySize}p
+                            {guestLabel(t, current.guest) ?? t('walkin.name')} · {current.partySize}p
                           </span>
                           <span className="ft-sub">
                             {t('floor.since', {

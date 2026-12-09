@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Query } from '@nestjs/common';
 import {
   AssignmentLockRequest,
+  type FeasibleDraftList,
+  FeasibleDraftRequest,
   type FeasibleList,
   FeasibleRequest,
   type Reservation as ReservationDto,
@@ -52,6 +54,22 @@ export class AssignmentWorkflowController {
       reservationId: body.reservationId,
       items: found.ranked.map((seat, index) => toFeasibleSeat(seat, found.partySize, index)),
       reasons: found.reasons,
+    };
+  }
+
+  /** FEAT-023 (DR-160 d): the seats for a booking not saved yet (read only). */
+  @Post('assignments/feasible-draft')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('table.assign')
+  async feasibleDraft(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(FeasibleDraftRequest)) body: FeasibleDraftRequest,
+  ): Promise<FeasibleDraftList> {
+    const found = await this.reservations.feasibleDraft(ctx.scope, body, staff(ctx));
+    return {
+      items: found.ranked.map((seat, index) => toFeasibleSeat(seat, found.partySize, index)),
+      reasons: found.reasons,
+      durationMinutes: found.durationMinutes,
     };
   }
 

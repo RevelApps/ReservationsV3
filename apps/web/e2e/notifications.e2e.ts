@@ -67,6 +67,9 @@ test('a booking with an e-mail address queues its confirmation and plans its rem
   await signedIn(page, env.people.manager);
   await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}`);
   await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
+  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+  await page.locator('.qp-adv summary').click();
+  await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await expect(editor(page).getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Tijd/), '21:30');
   await editor(page).getByLabel(/^Naam/).fill('E2E Bericht');

@@ -13,7 +13,7 @@ import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useMedia } from '../../ui/useMedia';
-import { describeProblem } from './labels';
+import { describeProblem, guestLabel } from './labels';
 import {
   activeFilterCount,
   type Filters,
@@ -26,6 +26,7 @@ import {
   typeCounts,
   wallClock,
 } from './model';
+import { QuickReservationPanel } from './QuickReservationPanel';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
 import { WalkInPanel } from '../assignments/WalkInPanel';
 import { DayForecast } from '../predictions/PredictionHints';
@@ -207,8 +208,13 @@ export function ReservationsPage() {
     [open, openInfo, scope],
   );
 
+  // FEAT-023: a new reservation starts in the quick panel; "Open all options" switches to the full editor.
+  const [fullEditor, setFullEditor] = useState(false);
+  const [tap, setTap] = useState(0);
   const startNew = (next: Partial<EditorDefaults> = {}) => {
     setDefaults({ date, ...next });
+    setTap((n) => n + 1);
+    if (selected !== 'new') setFullEditor(false);
     update({ r: 'new' });
   };
 
@@ -219,8 +225,12 @@ export function ReservationsPage() {
     open,
     create: (at, tableId, zoneId) => {
       const clock = wallClock(at, location.timezone);
-      const seat: SeatChoice = tableId ? { type: 'table', id: tableId } : { type: 'zone', id: zoneId };
-      startNew({ slot: { date: clock.date, time: clock.time, nextDay: clock.date > date }, seat });
+      const seat: SeatChoice | undefined = tableId
+        ? { type: 'table', id: tableId }
+        : zoneId
+          ? { type: 'zone', id: zoneId }
+          : undefined;
+      startNew({ slot: { date: clock.date, time: clock.time, nextDay: clock.date > date }, ...(seat ? { seat } : {}) });
     },
     move: (r: Reservation, at, tableId) => {
       const clock = wallClock(at, location.timezone);
@@ -593,7 +603,29 @@ export function ReservationsPage() {
       <div className="modegrid">
         <div className="planbody desk">{body}</div>
       </div>
-      {selected === 'new' && can('reservation.create') ? (
+      {selected === 'new' && can('reservation.create') && !fullEditor ? (
+        <QuickReservationPanel
+          date={date}
+          slot={defaults.slot}
+          seat={defaults.seat}
+          tap={tap}
+          floor={floor.data}
+          onClose={closePanel}
+          onCreated={(r) => update({ r: null, date: r.businessDate === today ? null : r.businessDate })}
+          onFull={(draft) => {
+            setDefaults({ date: draft.date, slot: draft.slot, seat: draft.seat, draft });
+            setFullEditor(true);
+          }}
+          onWalkIn={
+            date === today && can('table.assign')
+              ? () => {
+                  closePanel();
+                  setWalkIn(true);
+                }
+              : undefined
+          }
+        />
+      ) : selected === 'new' && can('reservation.create') ? (
         <SlideOver label={t('res.editor.new')} onClose={closePanel}>
           <ReservationEditor
             reservation={null}
@@ -604,7 +636,7 @@ export function ReservationsPage() {
           />
         </SlideOver>
       ) : selectedReservation ? (
-        <SlideOver label={selectedReservation.guest?.name ?? t('day.title')} onClose={closePanel} light>
+        <SlideOver label={guestLabel(t, selectedReservation.guest) ?? t('day.title')} onClose={closePanel} light>
           <ReservationEditor
             reservation={selectedReservation}
             jump={jump?.id === selectedReservation.id ? jump.n : undefined}
