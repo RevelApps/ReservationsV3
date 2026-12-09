@@ -72,7 +72,7 @@ test('a weekend type with a last arrival: set in the settings, followed by the b
   await page.getByRole('combobox', { name: 'zaterdag: laatste aankomst' }).selectOption('20:00');
   await page.getByRole('button', { name: 'Tijden van zaterdag ook op zondag' }).click();
   await expect(page.getByText(/Te reserveren: za en zo tot 20:00\./)).toBeVisible();
-  await page.getByRole('button', { name: 'Opslaan' }).click();
+  // FEAT-024 P9: every change is saved on its own (DR-161 b); no Save button.
   const row = page.getByRole('row').filter({ hasText: TYPE });
   await expect(row).toContainText('za en zo tot 20:00');
 

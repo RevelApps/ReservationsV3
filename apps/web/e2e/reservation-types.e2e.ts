@@ -105,12 +105,13 @@ test('the admin adds types and switches the widget question on', async ({ page }
     ['Lunch', '#A8761F'],
   ] as const) {
     await page.getByRole('button', { name: /^Type/ }).click();
-    await page.getByLabel(/^Naam\b(?! ·)/).fill(name);
+    // FEAT-024 P9: the editor saves on its own (DR-161 b); the type is created once it has a name.
     await page.getByRole('button', { name: colour }).click();
-    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await page.getByLabel(/^Naam\b(?! ·)/).fill(name);
+    await page.getByLabel(/^Naam\b(?! ·)/).press('Enter');
     await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
   }
-  await expect(page.getByText('2 types · 2 actief')).toBeVisible();
+  await expect(page.getByText(/^2 types · 2 actief/)).toBeVisible();
   await shot(page, '01-settings-types.desktop.nl');
 
   await page.goto(`/l/${AMERSFOORT}/settings/wed`);

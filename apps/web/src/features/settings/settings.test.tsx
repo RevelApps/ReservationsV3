@@ -1342,7 +1342,9 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     const api = typesApi({ [`DELETE ${BASE}/reservation-types/${T2}`]: () => ok() });
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringstypes' })).toBeInTheDocument();
-    expect(screen.getByText('2 types · 2 actief')).toBeInTheDocument();
+    // FEAT-024 P9: the venue in the summary and today's count per type, as in the prototype.
+    expect(screen.getByText('2 types · 2 actief · Noord Utrecht')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Vandaag' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lunch' }));
     expect(await screen.findByText(/dus het kan niet weg/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Verwijderen' })).toBeNull();
@@ -1351,21 +1353,28 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     await waitFor(() => expect(api.count(`DELETE ${BASE}/reservation-types/${T2}`)).toBe(1));
   });
 
+  // FEAT-024 P9 (DR-161 b): the editor saves on its own; a name in use is shown as you type and nothing is sent.
   it('adds a type with a name and a colour; a name in use is shown at the field', async () => {
     const api = typesApi({
-      [`POST ${BASE}/reservation-types`]: () => error(422, 'VALIDATION_FAILED', [{ field: 'name', code: 'taken' }]),
+      [`POST ${BASE}/reservation-types`]: (body) =>
+        ok({ ...types[1], ...(body as object), id: '0192f0a0-0000-7000-8000-00000000c023', usage: 0, version: 1 }),
     });
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
-    fireEvent.change(screen.getByLabelText(/^Naam\b(?! ·)/), { target: { value: 'lunch' } });
     // FEAT-019 item 4: the name for guests booking in another language (Dutch is the location's own).
     expect(screen.queryByLabelText('Naam · Nederlands')).toBeNull();
     fireEvent.change(screen.getByLabelText('Naam · Deutsch'), { target: { value: 'Mittagessen' } });
     fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    expect(await screen.findByText(/bestaat al|al in gebruik/)).toBeVisible();
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'lunch' } });
+    fireEvent.blur(name);
+    expect(screen.getByText('Deze naam bestaat al')).toBeVisible();
+    expect(api.count(`POST ${BASE}/reservation-types`)).toBe(0);
+    fireEvent.change(name, { target: { value: 'High Wine' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservation-types`)).toBe(1));
     expect(api.calls.find((c) => c.key === `POST ${BASE}/reservation-types`)!.body).toEqual({
-      name: 'lunch',
+      name: 'High Wine',
       colour: '#5B7290',
       active: true,
       translations: { de: { name: 'Mittagessen' } },
@@ -1408,12 +1417,17 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       target: { value: '20:00' },
     });
     expect(screen.getByRole('alert')).toHaveTextContent('De eerste aankomst moet vóór de laatste liggen.');
-    expect(screen.getByRole('button', { name: 'Opslaan' })).toBeDisabled();
+    // FEAT-024 P9: each valid change saved on its own; the invalid one is not sent.
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBeGreaterThan(0));
+    const sent = api.count(`PUT ${BASE}/reservation-types/${T1}`);
+    expect(
+      api.calls
+        .filter((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)
+        .some((c) => JSON.stringify(c.body).includes('"from":"20:00"')),
+    ).toBe(false);
     fireEvent.change(screen.getByRole('combobox', { name: 'maandag: eerste aankomst' }), { target: { value: '' } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBe(1));
-    const body = api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)!.body as {
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBeGreaterThan(sent));
+    const body = api.calls.filter((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`).at(-1)!.body as {
       availability: unknown;
     };
     expect(body.availability).toEqual({
@@ -1438,6 +1452,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         colour: '#A8761F',
         active: false,
         translations: {},
+        availability: NONE,
         version: 1,
       }),
     );
@@ -1445,6 +1460,30 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     await waitFor(() =>
       expect(api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/order`)!.body).toEqual({ ids: [T2, T1] }),
     );
+  });
+
+  it('FEAT-024 P9: today’s count and list per type; the last type off tells that the question goes away', async () => {
+    const lunch = reservation(1, { reservationTypeId: T1, time: '12:30', partySize: 4 });
+    const gone = reservation(2, { reservationTypeId: T1, bookingStatus: 'cancelled' });
+    const one = [
+      { ...types[0]!, active: true },
+      { ...types[1]!, active: false },
+    ];
+    typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: one }),
+      [`GET ${BASE}/reservations`]: () => ok({ items: [lunch, gone] }),
+      [`GET ${BASE}/settings`]: () => ok(settings({ widgetAskReservationType: true })),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...one[0], active: false, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    const row = (await screen.findByRole('button', { name: 'Lunch' })).closest('tr')!;
+    // The cancelled reservation does not count.
+    await waitFor(() => expect(within(row).getAllByRole('cell')[2]).toHaveTextContent('1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lunch' }));
+    expect(await screen.findByText('1 reservering op vandaag')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${lunch.guest!.name} openen` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Reserveringstype Lunch actief' }));
+    expect(await screen.findByText('Geen type staat meer aan; de widget stelt de vraag niet meer.')).toBeVisible();
   });
 
   it('floor staff see the list read only', async () => {
