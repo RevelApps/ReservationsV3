@@ -246,7 +246,8 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
   })();
 
   // ---- guest suggestions (organisation guests, from 2 characters) ----
-  const query = lastName.trim();
+  // Typed in the first-name field, the last-name field or both: the search is the whole name (owner 2026-12-10).
+  const query = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
   const [typed, setTyped] = useState('');
   useEffect(() => {
     const timer = setTimeout(() => setTyped(query), 200);
@@ -263,7 +264,10 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
     try {
       const full = await api.guest(scope.organisationId, summary.id);
       setGuest(full);
-      setLastName(full.name ?? '');
+      // A profile keeps one name: the first word fills First name, the rest Last name ("Lucas Jansen").
+      const [first, ...rest] = (full.name ?? '').trim().split(/\s+/);
+      setFirstName(rest.length ? (first ?? '') : '');
+      setLastName(rest.length ? rest.join(' ') : (first ?? ''));
       setPhone(full.phone ?? '');
       setEmail(full.email ?? '');
       setMissing(null);
@@ -548,7 +552,13 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
             autoComplete="off"
             autoCapitalize="words"
             maxLength={100}
-            onChange={(e) => setFirstName(e.target.value)}
+            aria-autocomplete="list"
+            aria-controls={`${id}-suggest`}
+            onChange={(e) => {
+              setFirstName(e.target.value);
+              // Changing the name after choosing a guest makes it a new guest again.
+              if (guest) setGuest(null);
+            }}
           />
           <input
             ref={lastNameField}
@@ -567,7 +577,7 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
             maxLength={200}
             onChange={(e) => {
               setLastName(e.target.value);
-              if (guest && e.target.value !== (guest.name ?? '')) setGuest(null);
+              if (guest) setGuest(null);
             }}
           />
         </div>

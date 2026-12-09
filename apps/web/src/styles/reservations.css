@@ -2915,6 +2915,16 @@ body:has(.toast) .planbody .mx-wrap {
   cursor: pointer;
   color: var(--ink-2);
 }
+.qp-file svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .qp-file:focus-within {
   outline: 3px solid var(--color-brand-primary);
   outline-offset: 2px;

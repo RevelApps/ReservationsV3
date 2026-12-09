@@ -414,3 +414,16 @@ button[disabled] {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* Every ui/Icon is a line drawing. Zero specificity (:where), so any screen's own icon
+   rule wins; without one, an icon is 18 px and outlined instead of a large black blob. */
+:where(svg[viewBox='0 0 24 24'][aria-hidden='true']) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

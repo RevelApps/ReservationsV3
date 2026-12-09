@@ -176,6 +176,50 @@ describe('the quick panel (FEAT-023)', () => {
     expect(api.count(`GET /orgs/${ORG}/guests/${GUEST_ID}`)).toBe(1);
   });
 
+  it('typing the first name suggests guests; a choice fills first and last name, phone and e-mail (owner 2026-12-10)', async () => {
+    const lucas = {
+      id: GUEST_ID,
+      name: 'Lucas Jansen',
+      email: 'lucas@example.invalid',
+      phone: '+31612341023',
+      phoneShared: false,
+      blocked: false,
+      tags: [],
+    };
+    const api = setup(
+      {
+        [`GET /orgs/${ORG}/guests`]: () => ok({ items: [{ ...lucas, here: null }], nextCursor: null, total: 1 }),
+        [`GET /orgs/${ORG}/guests/${GUEST_ID}`]: () =>
+          ok({
+            ...lucas,
+            organisationId: ORG,
+            language: 'nl',
+            status: 'live',
+            mergedIntoId: null,
+            invoiceDetails: null,
+            consent: [],
+            lastActivityAt: '2026-01-01T00:00:00.000Z',
+            notes: null,
+            locations: [],
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+            version: 1,
+          }),
+      },
+      [...ALL_PERMISSIONS, 'guest.read'],
+    );
+    renderApp(page('&r=new'));
+    const dlg = await panel();
+    fireEvent.change(within(dlg).getByLabelText('Voornaam'), { target: { value: 'Luc' } });
+    fireEvent.click(await within(dlg).findByRole('option', { name: /Lucas Jansen/ }));
+    expect(await within(dlg).findByText('Bestaande gast')).toBeInTheDocument();
+    expect(within(dlg).getByLabelText('Voornaam')).toHaveValue('Lucas');
+    expect(within(dlg).getByLabelText('Achternaam, verplicht')).toHaveValue('Jansen');
+    expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('+31612341023');
+    expect(within(dlg).getByLabelText(/^E-mail/)).toHaveValue('lucas@example.invalid');
+    expect(api.count(`GET /orgs/${ORG}/guests`)).toBeGreaterThan(0);
+  });
+
   it('without guest.read no guest is looked up', async () => {
     const api = setup();
     renderApp(page('&r=new'));
