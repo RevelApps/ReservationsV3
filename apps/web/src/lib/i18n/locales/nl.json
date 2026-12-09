@@ -433,7 +433,10 @@
       "labelActive": "{count, plural, one {Filters, # actief} other {Filters, # actief}}",
       "more": "Verder",
       "view": "Weergave",
-      "all": "Alle"
+      "all": "Alle",
+      "orientation": "Oriëntatie",
+      "horizontal": "Horizontaal",
+      "vertical": "Verticaal"
     },
     "service": {
       "label": "Dienst kiezen",
@@ -472,7 +475,9 @@
       "unassigned": "Zonder tafel",
       "hint": "Sleep een blok om te verzetten · sleep de rand om de duur te wijzigen.",
       "turn": "Omdekken {minutes} min — tafel weer vrij om {time}",
-      "inUse": "{count} in gebruik"
+      "inUse": "{count} in gebruik",
+      "time": "Tijd",
+      "seatsShort": "{count} p"
     },
     "editor": {
       "new": "Nieuwe reservering",
@@ -742,6 +747,16 @@
         "week": "Volgende week",
         "month": "Volgende maand"
       }
+    },
+    "swap": {
+      "busy": "{table} is om {time} bezet",
+      "by": "door {name} ({party} p, {time}).",
+      "byMany": "door {names}.",
+      "explain": "Wisselen zet {a} op {to} en {b} op {from}.",
+      "onlyOne": "Wisselen kan alleen als er één reservering op die tafel staat.",
+      "do": "Wissel van tafel",
+      "keep": "Niet verplaatsen",
+      "done": "{a} zit nu op {to}, {b} op {from}."
     }
   },
   "wait": {

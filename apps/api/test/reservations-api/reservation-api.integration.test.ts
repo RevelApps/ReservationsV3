@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import {
   DaySummaryList,
+  SwapTablesResult,
   IDEMPOTENT_REPLAYED_HEADER,
   Reservation,
   ReservationList,
@@ -320,6 +321,47 @@ describe('read, list and change', () => {
         made.id,
       ]),
     ).toBe(1);
+  });
+});
+
+describe('swapping tables (FEAT-024 P2, prototype wisselDoe)', () => {
+  const day = '2026-10-15'; // Thursday, used by no other test
+  const make = async (seat: string, partySize: number, date = day) =>
+    ReservationResult.parse((await create({ date, seat: table(seat), time: '19:00', partySize })).body).reservation;
+  const read = async (id: string) => Reservation.parse((await r.admin.send('get', r.path(`/reservations/${id}`))).body);
+  const swap = (id: string, payload: Record<string, unknown>) =>
+    r.admin.send('post', r.path(`/reservations/${id}/swap`), payload, { headers: idempotency() });
+
+  it('moves each booking onto the other one’s table in one change, audited with the partner', async () => {
+    const a = await make(r.k1.id, 2);
+    const b = await make(r.k2.id, 4);
+    const res = await swap(a.id, { version: a.version, otherId: b.id, otherVersion: b.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const result = SwapTablesResult.parse(res.body);
+    expect(result.moved).toMatchObject({ id: a.id, seatId: r.k2.id, version: a.version + 1, time: '19:00' });
+    expect(result.other).toMatchObject({ id: b.id, seatId: r.k1.id, version: b.version + 1 });
+    expect((await read(a.id)).seatId).toBe(r.k2.id);
+    expect((await read(b.id)).seatId).toBe(r.k1.id);
+    const { rows } = await owner.query<{ after_json: { swappedWith?: string } }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.update'",
+      [a.id],
+    );
+    expect(rows.map((row) => row.after_json.swappedWith)).toContain(b.id);
+  });
+
+  it('a stale version or a swap the capacity refuses changes nothing', async () => {
+    const a = await make(r.s1.id, 2, '2026-10-22');
+    const b = await make(r.k1.id, 4, '2026-10-22');
+    const stale = await swap(a.id, { version: a.version + 5, otherId: b.id, otherVersion: b.version });
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    // Four guests do not fit at S1 (two seats): the whole swap is refused, A stays on S1.
+    const refused = await swap(a.id, { version: a.version, otherId: b.id, otherVersion: b.version });
+    expect([409, 422]).toContain(refused.status);
+    expect(await read(a.id)).toMatchObject({ seatId: r.s1.id, version: a.version });
+    expect(await read(b.id)).toMatchObject({ seatId: r.k1.id, version: b.version });
+    // Itself is not a partner.
+    expect((await swap(a.id, { version: a.version, otherId: a.id, otherVersion: a.version })).status).toBe(422);
   });
 });
 

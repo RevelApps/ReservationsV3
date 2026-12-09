@@ -170,6 +170,8 @@ import {
 } from '../settings/settings.ts';
 import {
   CancelReservationRequest,
+  SwapTablesRequest,
+  SwapTablesResult,
   ConfirmRequestRequest,
   CreateReservationRequest,
   NoShowRequest,
@@ -1936,6 +1938,8 @@ function registerReservations(registry: OpenAPIRegistry): void {
     CreateReservationRequest,
     UpdateReservationRequest,
     CancelReservationRequest,
+    SwapTablesRequest,
+    SwapTablesResult,
     NoShowRequest,
     RestoreReservationRequest,
     ConfirmRequestRequest,
@@ -2033,6 +2037,24 @@ function registerReservations(registry: OpenAPIRegistry): void {
       200: withRequestId('Changed', 'ReservationResult'),
       ...write,
       409: err('STALE_VERSION, CAPACITY_CHANGED, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/swap`,
+    operationId: 'swapTables',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P2: swap tables (reservation.modify and table.assign). The booking takes the table of otherId ' +
+      '(at date and time, when given) and the other booking takes its table, in one transaction; each move is ' +
+      'checked by the capacity engine and a refusal changes nothing.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('SwapTablesRequest') },
+    responses: {
+      200: withRequestId('Swapped', 'SwapTablesResult'),
+      ...write,
+      409: err('STALE_VERSION, ASSIGNMENT_LOCKED, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
     },
   });
   registry.registerPath({

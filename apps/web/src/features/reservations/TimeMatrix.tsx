@@ -14,6 +14,8 @@ import { isLive, type MatrixWindow, packLanes, snap, type SeatInfo } from './mod
 /** Pixels per 15 minutes and the width of the table column, as in the prototype (MXW, .mx-tab). */
 const COL = 64;
 const TAB = 132;
+/** FEAT-024 P2: pixels per slot in the vertical matrix (prototype MXH). */
+const ROW = 44;
 const MINUTE = 60_000;
 const DRAG_THRESHOLD = 6;
 
@@ -45,6 +47,8 @@ interface Props {
   types: Map<string, TypeInfo>;
   /** FEAT-024 P2: the turn time after a live stay, drawn as a hatched stripe (0 = none). */
   turnMinutes?: number;
+  /** FEAT-024 P2: time runs down and the tables are columns (prototype matrixV). */
+  vertical?: boolean;
   selectedId: string | null;
   now: number;
   canCreate: boolean;
@@ -66,8 +70,6 @@ interface Drag {
   laneKey: string;
 }
 
-const leftOf = (window: MatrixWindow, at: number) => ((at - window.start) / (window.step * MINUTE)) * COL;
-
 /**
  * The time matrix (the prototype's matrix()): one lane per table, grouped by
  * zone, with a "without table" lane per zone; columns of 15 minutes. Blocks
@@ -88,6 +90,7 @@ export function TimeMatrix(props: Props) {
     seats,
     types,
     turnMinutes = 0,
+    vertical = false,
     selectedId,
     now,
     canCreate,
@@ -98,7 +101,12 @@ export function TimeMatrix(props: Props) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const timeZone = floor.timeZone;
-  const width = window.columns.length * COL;
+  // One axis model for both orientations: along time a slot is COL wide, or ROW high when vertical.
+  const UNIT = vertical ? ROW : COL;
+  const width = window.columns.length * UNIT;
+  const leftOf = (w: MatrixWindow, at: number) => ((at - w.start) / (w.step * MINUTE)) * UNIT;
+  const span = (start: number, size: number): React.CSSProperties =>
+    vertical ? { top: start, height: size } : { left: start, width: size };
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -168,10 +176,10 @@ export function TimeMatrix(props: Props) {
   const background = (
     <>
       {now > window.start ? (
-        <span className="mx-weg" style={{ width: Math.min(width, leftOf(window, now)) }} aria-hidden="true" />
+        <span className="mx-weg" style={span(0, Math.min(width, leftOf(window, now)))} aria-hidden="true" />
       ) : null}
       {closedSpans.map(([a, b]) => (
-        <span key={a} className="mx-dicht" style={{ left: a * COL, width: (b - a) * COL }} aria-hidden="true" />
+        <span key={a} className="mx-dicht" style={span(a * UNIT, (b - a) * UNIT)} aria-hidden="true" />
       ))}
     </>
   );
@@ -207,7 +215,7 @@ export function TimeMatrix(props: Props) {
     const dx = event.clientX - current.startX;
     const dy = event.clientY - current.startY;
     if (!current.active && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-    const steps = Math.round(dx / COL);
+    const steps = Math.round((vertical ? dy : dx) / UNIT);
     let next: Drag;
     if (current.mode === 'resize') {
       next = { ...current, active: true, minutes: Math.max(window.step, r.durationMinutes + steps * window.step) };
@@ -249,7 +257,8 @@ export function TimeMatrix(props: Props) {
     }
     if (!canCreate || (event.target as HTMLElement).closest('.mx-blk')) return;
     const box = event.currentTarget.getBoundingClientRect();
-    const at = snap(window, window.start + Math.floor((event.clientX - box.left) / COL) * window.step * MINUTE);
+    const offset = vertical ? event.clientY - box.top : event.clientX - box.left;
+    const at = snap(window, window.start + Math.floor(offset / UNIT) * window.step * MINUTE);
     actions.create(at, tableId, zoneId);
   };
 
@@ -257,7 +266,7 @@ export function TimeMatrix(props: Props) {
 
   const block = (r: Reservation, laneKey: string, tableId: string | null, first: boolean) => {
     const left = leftOf(window, Date.parse(r.startAt));
-    const w = (r.durationMinutes / window.step) * COL;
+    const w = (r.durationMinutes / window.step) * UNIT;
     const seat = r.seatId ? seats.get(r.seatId) : undefined;
     const name = guestLabel(t, r.guest) ?? t('res.noName');
     const dragging = drag?.id === r.id && drag.active;
@@ -280,9 +289,25 @@ export function TimeMatrix(props: Props) {
     const vivid = ['bev', 'arr', 'aanv', 'walk'].includes(kind);
     const fill = type ? vividColour(type.colour) : kind === 'walk' ? TYPE_WALKIN : TYPE_NONE;
     const colours = vivid ? ({ '--tc': fill, '--tt': textOn(fill) } as React.CSSProperties) : {};
-    const short = w < 96;
+    const short = w < (vertical ? 70 : 96);
     const tag = first ? topTag(r.tags) : null;
-    const buffer = (turnMinutes / window.step) * COL;
+    const buffer = (turnMinutes / window.step) * UNIT;
+    const icons = (
+      <>
+        {first && r.note?.trim() ? (
+          <span className="mx-opm" title={r.note}>
+            <Icon name="bubble" />
+          </span>
+        ) : null}
+        {first ? <GiftMark r={r} /> : null}
+        {first ? <Paperclip facts={infoFacts(r)} /> : null}
+        {tag ? (
+          <span className="btag" title={tag.name}>
+            {tag.icon}
+          </span>
+        ) : null}
+      </>
+    );
     const freeAt = formatTime(
       new Date(Date.parse(r.startAt) + (r.durationMinutes + turnMinutes) * MINUTE),
       locale,
@@ -293,7 +318,7 @@ export function TimeMatrix(props: Props) {
         {buffer > 2 && isLive(r) && !dragging ? (
           <span
             className="mx-buf"
-            style={{ left: left + w - 1, width: buffer }}
+            style={span(left + w - 1, buffer)}
             title={t('res.matrix.turn', { minutes: turnMinutes, time: freeAt })}
             aria-hidden="true"
           />
@@ -303,8 +328,13 @@ export function TimeMatrix(props: Props) {
           className={`mx-blk ${kind}${vivid ? ' fel' : ''}${short ? ' kort' : ''}${r.id === selectedId ? ' sel' : ''}${seat?.kind === 'combination' ? ' combo' : ''}${dragging && drag?.mode === 'move' ? ' dragging' : ''}${dragging && drag?.mode === 'resize' ? ' resizing' : ''}${movable ? '' : ' still'}${r.assignment?.state === 'provisional' ? ' prov' : ''}${r.assignment?.locked ? ' locked' : ''}`}
           style={{
             ...colours,
-            left,
-            width: Math.max(26, (dragging && drag?.mode === 'resize' ? (drag.minutes / window.step) * COL : w) - 2),
+            ...span(
+              left,
+              Math.max(
+                vertical ? 30 : 26,
+                (dragging && drag?.mode === 'resize' ? (drag.minutes / window.step) * UNIT : w) - 2,
+              ),
+            ),
           }}
           title={title}
           aria-description={`${t(`res.booking.${r.bookingStatus}`)} · ${t(`res.visit.${r.visitStatus}`)}`}
@@ -328,18 +358,7 @@ export function TimeMatrix(props: Props) {
           <span className="pax">{r.partySize}</span>
           <span className="nm">{first ? name : `↔ ${name}`}</span>
           {first && !short && r.offerName ? <span className="bar-arr">{r.offerName.split('·')[0]!.trim()}</span> : null}
-          {first && r.note?.trim() ? (
-            <span className="mx-opm" title={r.note}>
-              <Icon name="bubble" />
-            </span>
-          ) : null}
-          {first ? <GiftMark r={r} /> : null}
-          {first ? <Paperclip facts={infoFacts(r)} /> : null}
-          {tag ? (
-            <span className="btag" title={tag.name}>
-              {tag.icon}
-            </span>
-          ) : null}
+          {vertical ? <span className="mxv-ic">{icons}</span> : icons}
           {r.assignment?.locked ? <Icon name="lock" /> : null}
           {movable ? <span className="mx-grip" data-grip="1" aria-hidden="true" /> : null}
         </button>
@@ -354,7 +373,7 @@ export function TimeMatrix(props: Props) {
     return (
       <span
         className="mx-ghost"
-        style={{ left: leftOf(window, drag.at), width: (r.durationMinutes / window.step) * COL - 2 }}
+        style={span(leftOf(window, drag.at), (r.durationMinutes / window.step) * UNIT - 2)}
         aria-hidden="true"
       >
         {formatTime(new Date(drag.at), locale, timeZone)}
@@ -391,6 +410,119 @@ export function TimeMatrix(props: Props) {
 
   const nowLeft = TAB + leftOf(window, now);
   const showNow = now >= window.start && now <= window.end;
+
+  const legend = (
+    <div className="mx-legend">
+      <span>
+        <i className="lg fel" /> {t('res.legend.type')}
+      </span>
+      <span>
+        <b>✓</b> {t('res.legend.seated')}
+      </span>
+      <span>
+        <i className="lg streep" /> {t('res.legend.request')}
+      </span>
+      <span>
+        <i className="lg fel" style={{ background: TYPE_WALKIN }} /> {t('res.source.walkin')}
+      </span>
+      <span>
+        <i className="lg no" /> {t('res.booking.no_show')}
+      </span>
+      <span>
+        <i className="lg gean" /> {t('res.booking.cancelled')}
+      </span>
+      {turnMinutes > 0 ? (
+        <span>
+          <i className="lg buf" /> {t('res.legend.turn')}
+        </span>
+      ) : null}
+      <span>
+        <span className="mx-opm" aria-hidden="true">
+          <Icon name="bubble" />
+        </span>{' '}
+        {t('res.legend.note')}
+      </span>
+      {canMove ? <span className="ink3">{t('res.matrix.hint')}</span> : null}
+    </div>
+  );
+
+  if (vertical) {
+    // FEAT-024 P2 (prototype matrixV): one column per table, zone names over the first table of a zone.
+    const columns = zones.flatMap((zone) =>
+      floor.tables
+        .filter((tb) => tb.zoneId === zone.id && !tb.archived)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label, undefined, { numeric: true }))
+        .map((table, index) => ({ zone, table, zstart: index === 0 })),
+    );
+    const viewport = typeof globalThis.innerWidth === 'number' ? globalThis.innerWidth : 1024;
+    const colW = Math.max(76, Math.min(132, Math.floor((viewport - 260) / Math.max(1, columns.length))));
+    return (
+      <>
+        <div className="mx-wrap" ref={wrap} aria-label={t('res.matrix.label')} role="region" tabIndex={0}>
+          <div className="mx v" style={{ '--mxv-col': `${colW}px`, '--mxv-row': `${ROW}px` } as React.CSSProperties}>
+            <div className="mxv-head">
+              <div className="mxv-corner">{t('res.matrix.time')}</div>
+              {columns.map(({ zone, table, zstart }) => (
+                <div
+                  key={table.id}
+                  className={`mxv-th${zstart ? ' zstart' : ''}${selectedTables?.includes(table.id) ? ' mark' : ''}`}
+                >
+                  <small title={zstart ? zone.name : undefined} aria-hidden={zstart ? undefined : true}>
+                    {zstart ? zone.name : '\u00a0'}
+                  </small>
+                  <b>{table.label}</b>
+                  <span className="cap">{t('res.matrix.seatsShort', { count: table.seats })}</span>
+                </div>
+              ))}
+            </div>
+            <div className="mxv-body">
+              <div className="mxv-times">
+                {window.columns.map((at) => {
+                  const label = formatTime(new Date(at), locale, timeZone);
+                  const minute = label.slice(3);
+                  return (
+                    <div
+                      key={at}
+                      className={`mxv-t${minute === '00' ? ' uur' : ''}${inService(at) ? '' : ' dicht'}${at + window.step * MINUTE <= now ? ' weg' : ''}`}
+                    >
+                      {minute === '00' || minute === '30' ? label : ''}
+                    </div>
+                  );
+                })}
+              </div>
+              {columns.map(({ zone, table, zstart }) => {
+                const laneKey = `t:${table.id}`;
+                return (
+                  <div
+                    key={table.id}
+                    className={`mx-lane${canCreate ? ' free' : ''}${zstart ? ' zstart' : ''}${selectedTables?.includes(table.id) ? ' markrow' : ''}`}
+                    style={{ height: width }}
+                    data-lane={laneKey}
+                    data-table={table.id}
+                    aria-label={t('res.matrix.lane', { table: table.label, seats: table.seats })}
+                    onClick={(event) => onLaneClick(event, table.id, zone.id)}
+                  >
+                    {background}
+                    {(byTable.get(table.id) ?? []).map((r) => {
+                      const seat = seats.get(r.seatId!);
+                      return block(r, laneKey, table.id, !seat || seat.tableIds[0] === table.id);
+                    })}
+                    {ghost(laneKey)}
+                  </div>
+                );
+              })}
+              {showNow ? (
+                <div className="mx-now" style={{ top: leftOf(window, now) }}>
+                  <b>{formatTime(new Date(now), locale, timeZone)}</b>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        {legend}
+      </>
+    );
+  }
 
   return (
     <>
@@ -515,38 +647,7 @@ export function TimeMatrix(props: Props) {
           </div>
         </div>
       </div>
-      <div className="mx-legend">
-        <span>
-          <i className="lg fel" /> {t('res.legend.type')}
-        </span>
-        <span>
-          <b>✓</b> {t('res.legend.seated')}
-        </span>
-        <span>
-          <i className="lg streep" /> {t('res.legend.request')}
-        </span>
-        <span>
-          <i className="lg fel" style={{ background: TYPE_WALKIN }} /> {t('res.source.walkin')}
-        </span>
-        <span>
-          <i className="lg no" /> {t('res.booking.no_show')}
-        </span>
-        <span>
-          <i className="lg gean" /> {t('res.booking.cancelled')}
-        </span>
-        {turnMinutes > 0 ? (
-          <span>
-            <i className="lg buf" /> {t('res.legend.turn')}
-          </span>
-        ) : null}
-        <span>
-          <span className="mx-opm" aria-hidden="true">
-            <Icon name="bubble" />
-          </span>{' '}
-          {t('res.legend.note')}
-        </span>
-        {canMove ? <span className="ink3">{t('res.matrix.hint')}</span> : null}
-      </div>
+      {legend}
     </>
   );
 }

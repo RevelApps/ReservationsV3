@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   CancelReservationRequest,
+  SwapTablesRequest,
+  type SwapTablesResult,
   GOOGLE_SOURCE_DETAILS,
   POS_SOURCE_DETAIL,
   ConfirmRequestRequest,
@@ -141,6 +143,19 @@ export class ReservationsController {
       ...(guest !== undefined ? { contact: guest } : {}),
     };
     return toResult(await this.reservations.update(ctx.scope, idOf(id), patch, staff(ctx)));
+  }
+
+  /** FEAT-024 P2: swap the tables of two bookings in one transaction (prototype `wisselDoe`). */
+  @Post(':reservationId/swap')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async swap(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(SwapTablesRequest)) body: SwapTablesRequest,
+  ): Promise<SwapTablesResult> {
+    const result = await this.reservations.swap(ctx.scope, idOf(id), body, staff(ctx));
+    return { moved: toDto(result.moved), other: toDto(result.other) };
   }
 
   @Post(':reservationId/cancel')

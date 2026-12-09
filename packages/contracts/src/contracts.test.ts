@@ -188,6 +188,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/redemptions/{redemptionId}/reverse',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/restore',
+      '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/swap',
       '/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/visit',
       '/orgs/{orgId}/locations/{locationId}/service-exceptions',
       '/orgs/{orgId}/locations/{locationId}/service-exceptions/{exceptionId}',

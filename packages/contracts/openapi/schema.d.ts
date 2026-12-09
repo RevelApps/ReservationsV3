@@ -1214,6 +1214,23 @@ export interface paths {
         patch: operations["updateReservation"];
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** FEAT-024 P2: swap tables (reservation.modify and table.assign). The booking takes the table of otherId (at date and time, when given) and the other booking takes its table, in one transaction; each move is checked by the capacity engine and a refusal changes nothing. */
+        post: operations["swapTables"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reservations/{reservationId}/cancel": {
         parameters: {
             query?: never;
@@ -6011,6 +6028,281 @@ export interface components {
         };
         CancelReservationRequest: {
             version?: number;
+        };
+        SwapTablesRequest: {
+            version: number;
+            /** Format: uuid */
+            otherId: string;
+            otherVersion: number;
+            /** Format: date */
+            date?: string;
+            time?: string;
+        };
+        SwapTablesResult: {
+            moved: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                locationId: string;
+                /** Format: date */
+                date: string;
+                time: string;
+                /** Format: date-time */
+                startAt: string;
+                /** Format: date */
+                businessDate: string;
+                timeZone: string;
+                durationMinutes: number;
+                partySize: number;
+                /** Format: uuid */
+                zoneId: string;
+                seatId: string | null;
+                assignment: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    state: "provisional" | "final";
+                    locked: boolean;
+                    /** @enum {string} */
+                    origin: "staff" | "engine" | "optimizer" | "import" | "pos";
+                } | null;
+                requiredAttributes: ("window" | "wheelchair" | "quiet")[];
+                preferredAttributes: ("window" | "wheelchair" | "quiet")[];
+                /** @enum {string} */
+                bookingStatus: "confirmed" | "request" | "cancelled" | "no_show";
+                /** @enum {string} */
+                visitStatus: "expected" | "arrived" | "seated" | "done";
+                arrivedAt: string | null;
+                seatedAt: string | null;
+                leftAt: string | null;
+                /** @enum {string} */
+                channel: "online" | "counter";
+                /** @enum {string} */
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
+                sourceDetail: string | null;
+                guestId: string | null;
+                guest: {
+                    name: string;
+                    email: string | null;
+                    phone: string | null;
+                    salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    companyName?: string | null;
+                } | null;
+                /** @enum {string} */
+                language: "nl" | "en" | "de" | "fr";
+                occasion: string | null;
+                note: string | null;
+                tags: string[];
+                reservationTypeId: string | null;
+                offerId: string | null;
+                offerName?: string | null;
+                phaseId: string | null;
+                deposit: {
+                    /** @enum {string} */
+                    status: "none" | "required" | "waived";
+                    amount: string | null;
+                    currency: string | null;
+                };
+                noShowAt: string | null;
+                noShowFee: {
+                    amount: string;
+                    currency: string;
+                } | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
+                hasInvoiceDetails: boolean;
+                attachmentCount: number;
+                experience: {
+                    /** Format: uuid */
+                    experienceId: string;
+                    experienceName: string;
+                    guestTitle: string;
+                    /** Format: date */
+                    bookedDate: string;
+                    bookedTime: string;
+                    originalTime: string;
+                    /** @enum {string} */
+                    rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    rewardUnitCost: string;
+                    guestConditions: string | null;
+                    /** Format: date-time */
+                    committedAt: string;
+                    /** @enum {string} */
+                    status: "active" | "dropped";
+                    droppedAt: string | null;
+                    total: number;
+                    used: number;
+                    open: number;
+                    redemptions: {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        /** @enum {string} */
+                        source: "back_office";
+                        appliedBy: string | null;
+                        /** Format: date-time */
+                        appliedAt: string;
+                        /** @enum {string} */
+                        status: "applied" | "reversed";
+                        reversedBy: string | null;
+                        reversedAt: string | null;
+                        reversalReason: string | null;
+                    }[];
+                } | null;
+                hasExperience: boolean;
+                experienceIssued: boolean;
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+                cancelledAt: string | null;
+            };
+            other: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                locationId: string;
+                /** Format: date */
+                date: string;
+                time: string;
+                /** Format: date-time */
+                startAt: string;
+                /** Format: date */
+                businessDate: string;
+                timeZone: string;
+                durationMinutes: number;
+                partySize: number;
+                /** Format: uuid */
+                zoneId: string;
+                seatId: string | null;
+                assignment: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    state: "provisional" | "final";
+                    locked: boolean;
+                    /** @enum {string} */
+                    origin: "staff" | "engine" | "optimizer" | "import" | "pos";
+                } | null;
+                requiredAttributes: ("window" | "wheelchair" | "quiet")[];
+                preferredAttributes: ("window" | "wheelchair" | "quiet")[];
+                /** @enum {string} */
+                bookingStatus: "confirmed" | "request" | "cancelled" | "no_show";
+                /** @enum {string} */
+                visitStatus: "expected" | "arrived" | "seated" | "done";
+                arrivedAt: string | null;
+                seatedAt: string | null;
+                leftAt: string | null;
+                /** @enum {string} */
+                channel: "online" | "counter";
+                /** @enum {string} */
+                source: "widget" | "google" | "thefork" | "phone" | "walkin" | "manual" | "import";
+                sourceDetail: string | null;
+                guestId: string | null;
+                guest: {
+                    name: string;
+                    email: string | null;
+                    phone: string | null;
+                    salutation?: ("mr" | "mrs" | "family" | "company") | null;
+                    firstName?: string | null;
+                    lastName?: string | null;
+                    companyName?: string | null;
+                } | null;
+                /** @enum {string} */
+                language: "nl" | "en" | "de" | "fr";
+                occasion: string | null;
+                note: string | null;
+                tags: string[];
+                reservationTypeId: string | null;
+                offerId: string | null;
+                offerName?: string | null;
+                phaseId: string | null;
+                deposit: {
+                    /** @enum {string} */
+                    status: "none" | "required" | "waived";
+                    amount: string | null;
+                    currency: string | null;
+                };
+                noShowAt: string | null;
+                noShowFee: {
+                    amount: string;
+                    currency: string;
+                } | null;
+                invoiceDetails: {
+                    name: string | null;
+                    address: string | null;
+                    email: string | null;
+                    attn: string | null;
+                    vatNumber: string | null;
+                    kvkNumber: string | null;
+                    description: string | null;
+                } | null;
+                hasInvoiceDetails: boolean;
+                attachmentCount: number;
+                experience: {
+                    /** Format: uuid */
+                    experienceId: string;
+                    experienceName: string;
+                    guestTitle: string;
+                    /** Format: date */
+                    bookedDate: string;
+                    bookedTime: string;
+                    originalTime: string;
+                    /** @enum {string} */
+                    rewardKind: "first_soft_drink" | "welcome_drink" | "dessert" | "coffee" | "aperitif" | "side_dish" | "custom";
+                    rewardLabel: string;
+                    /** @enum {string} */
+                    rewardBasis: "per_person" | "per_reservation";
+                    rewardQuantity: number;
+                    rewardUnitCost: string;
+                    guestConditions: string | null;
+                    /** Format: date-time */
+                    committedAt: string;
+                    /** @enum {string} */
+                    status: "active" | "dropped";
+                    droppedAt: string | null;
+                    total: number;
+                    used: number;
+                    open: number;
+                    redemptions: {
+                        /** Format: uuid */
+                        id: string;
+                        quantity: number;
+                        /** @enum {string} */
+                        source: "back_office";
+                        appliedBy: string | null;
+                        /** Format: date-time */
+                        appliedAt: string;
+                        /** @enum {string} */
+                        status: "applied" | "reversed";
+                        reversedBy: string | null;
+                        reversedAt: string | null;
+                        reversalReason: string | null;
+                    }[];
+                } | null;
+                hasExperience: boolean;
+                experienceIssued: boolean;
+                version: number;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+                cancelledAt: string | null;
+            };
         };
         NoShowRequest: {
             version?: number;
@@ -17166,6 +17458,100 @@ export interface operations {
                 };
             };
             /** @description STALE_VERSION, CAPACITY_CHANGED, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED with details (validation codes such as too-small, outside-service, no-table, lead, horizon, maxpax); nonexistent-local-time; ambiguous-local-time (with options) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    swapTables: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                reservationId: components["parameters"]["ReservationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapTablesRequest"];
+            };
+        };
+        responses: {
+            /** @description Swapped */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapTablesResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN (without the permission, also table.assign or reservation.overbook) or CSRF_INVALID */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or reservation outside the caller’s scope, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, ASSIGNMENT_LOCKED, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

@@ -1136,6 +1136,105 @@ export class ReservationsService extends ScopedRepository {
     });
   }
 
+  /**
+   * FEAT-024 P2 (prototype `wisselDoe`): dropping a booking on a table that
+   * another booking holds swaps the two, atomically. In one transaction both
+   * are locked and version-checked; the other booking's table is freed, the
+   * moved booking is checked by the capacity engine on that table (at its new
+   * time, when given) and seated there, then the other booking is checked and
+   * seated on the moved booking's old table at its own time. Any refusal rolls
+   * the whole swap back. Tables move only through the assignment service; each
+   * booking gets its own `reservation.update` audit entry with `swappedWith`.
+   */
+  async swap(
+    scope: TenantContext,
+    id: string,
+    move: { version: number; date?: string; time?: string; otherId: string; otherVersion: number },
+    actor: AuditActor,
+  ): Promise<{ moved: Reservation; other: Reservation }> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    await this.authorise(scope, actor, 'table.assign');
+    if (move.otherId === id) throw ApiError.validation([{ field: 'otherId', code: 'same' }]);
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      // Lock in id order so two opposite swaps cannot deadlock.
+      const [first, second] = [id, move.otherId].sort();
+      const rows = new Map<string, Reservation>();
+      for (const key of [first!, second!])
+        rows.set(key, await this.locked(trx, scope, key, key === id ? move.version : move.otherVersion));
+      const a = rows.get(id)!;
+      const b = rows.get(move.otherId)!;
+      for (const r of [a, b]) {
+        if (r.bookingStatus === 'cancelled' || r.bookingStatus === 'no_show')
+          throw ApiError.invalidTransition('bookingStatus', `${r.bookingStatus}->changed`);
+        if (r.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
+        if (r.assignment?.locked) throw assignmentLocked();
+      }
+      if (!a.seatId || !b.seatId) throw ApiError.validation([{ field: 'otherId', code: 'no_table' }]);
+      const now = this.clock.now();
+      // Free the other booking's table, so the moved one can take it.
+      await this.assignments.release(trx, withLocation(scope), b.id, now);
+      const checkedA = await this.capacity.lockAndCheck(
+        trx,
+        scope,
+        this.requestFor(a, { version: a.version, seatId: b.seatId, date: move.date, time: move.time }),
+        { reservationId: a.id },
+      );
+      await this.writeStay(trx, location, a.id, checkedA);
+      await this.assignments.release(trx, withLocation(scope), a.id, now);
+      if (checkedA.seat) await this.seat(trx, scope, a.id, checkedA, actor, 'manual');
+      const checkedB = await this.capacity.lockAndCheck(
+        trx,
+        scope,
+        this.requestFor(b, { version: b.version, seatId: a.seatId }),
+        { reservationId: b.id },
+      );
+      await this.writeStay(trx, location, b.id, checkedB);
+      if (checkedB.seat) await this.seat(trx, scope, b.id, checkedB, actor, 'manual');
+      const moved = (await loadReservation(trx, location, a.id))!;
+      const other = (await loadReservation(trx, location, b.id))!;
+      for (const [before, after, partner] of [
+        [a, moved, b.id],
+        [b, other, a.id],
+      ] as const) {
+        const changes = diff(snapshot(before), snapshot(after));
+        await this.record(trx, scope, actor, 'reservation.update', after.id, changes.before, {
+          ...changes.after,
+          swappedWith: partner,
+        });
+        if (after.startAt !== before.startAt)
+          await this.notify(trx, scope, { kind: 'changed', reservationId: after.id });
+      }
+      return { moved, other };
+    });
+  }
+
+  /** The checked stay of a move (swap): time, day, length, party, zone and the version. */
+  private async writeStay(trx: Transaction<DB>, location: string, id: string, checked: Checked): Promise<void> {
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({
+        version: eb('version', '+', 1),
+        start_at: checked.candidate.startsAt,
+        business_date: checked.businessDate as never,
+        duration_min: checked.candidate.durationMinutes,
+        party_size: checked.candidate.partySize,
+        zone_id: checked.zoneId,
+        manage_token_expires_at: sql<Date | null>`CASE WHEN manage_token_hash IS NULL THEN NULL ELSE ${plannedEnd(
+          checked,
+        )}::timestamptz END`,
+      }))
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .execute();
+    await trx
+      .updateTable('reservation_manage_token')
+      .set({ expires_at: plannedEnd(checked) })
+      .where('location_id', '=', location)
+      .where('reservation_id', '=', id)
+      .execute();
+  }
+
   private seatChange(current: Reservation, patch: UpdateReservationInput): boolean {
     if (patch.seatId !== undefined) return patch.seatId !== current.seatId;
     if (patch.zoneId !== undefined) return current.seatId !== null || patch.zoneId !== current.zoneId;

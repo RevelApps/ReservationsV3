@@ -433,7 +433,10 @@
       "labelActive": "{count, plural, one {Filter, # aktiv} other {Filter, # aktiv}}",
       "more": "Weitere",
       "view": "Ansicht",
-      "all": "Alle"
+      "all": "Alle",
+      "orientation": "Ausrichtung",
+      "horizontal": "Horizontal",
+      "vertical": "Vertikal"
     },
     "service": {
       "label": "Service wählen",
@@ -472,7 +475,9 @@
       "unassigned": "Ohne Tisch",
       "hint": "Ziehen Sie einen Block, um ihn zu verschieben · ziehen Sie den Rand, um die Dauer zu ändern.",
       "turn": "Umdecken {minutes} Min. — Tisch wieder frei um {time}",
-      "inUse": "{count} belegt"
+      "inUse": "{count} belegt",
+      "time": "Zeit",
+      "seatsShort": "{count} P."
     },
     "editor": {
       "new": "Neue Reservierung",
@@ -742,6 +747,16 @@
         "week": "Nächste Woche",
         "month": "Nächster Monat"
       }
+    },
+    "swap": {
+      "busy": "{table} ist um {time} belegt",
+      "by": "von {name} ({party} P., {time}).",
+      "byMany": "von {names}.",
+      "explain": "Tauschen setzt {a} an {to} und {b} an {from}.",
+      "onlyOne": "Tauschen geht nur, wenn genau eine Reservierung an diesem Tisch steht.",
+      "do": "Tische tauschen",
+      "keep": "Nicht verschieben",
+      "done": "{a} sitzt jetzt an {to}, {b} an {from}."
     }
   },
   "wait": {

@@ -207,6 +207,20 @@ export const UpdateReservationRequest = z.strictObject({
 export type UpdateReservationRequest = z.infer<typeof UpdateReservationRequest>;
 
 /** POST /reservations/{id}/cancel — cancelling twice is one cancellation (RES-004). */
+/**
+ * FEAT-024 P2: POST /reservations/{id}/swap — the booking takes the table of
+ * `otherId` (at a new date and time, when given) and the other booking takes
+ * this one's table, in one transaction; both versions are checked.
+ */
+export const SwapTablesRequest = z.strictObject({
+  version: z.int().min(1),
+  otherId: z.uuid(),
+  otherVersion: z.int().min(1),
+  date: LocalDateString.optional(),
+  time: LocalTimeOfDay.optional(),
+});
+export type SwapTablesRequest = z.infer<typeof SwapTablesRequest>;
+
 export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
 export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
 
@@ -386,6 +400,9 @@ export const ReservationResult = z.object({
   guestLink: z.enum(['given', 'matched', 'created', 'unlinked', 'none']).optional(),
 });
 export type ReservationResult = z.infer<typeof ReservationResult>;
+
+export const SwapTablesResult = z.object({ moved: Reservation, other: Reservation });
+export type SwapTablesResult = z.infer<typeof SwapTablesResult>;
 
 export const ReservationList = z.object({ items: z.array(Reservation) });
 export type ReservationList = z.infer<typeof ReservationList>;

@@ -126,6 +126,8 @@ import {
   Floor,
   OperationalDay,
   DaySummaryList,
+  type SwapTablesRequest,
+  SwapTablesResult,
   Reservation,
   ReservationList,
   ReservationResult,
@@ -372,6 +374,13 @@ export const api = {
     apiRequest('GET', at(scope, `/reservations${query({ businessDate })}`), { schema: ReservationList }),
   createReservation: (scope: Scope, body: CreateReservationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, '/reservations'), { body, schema: ReservationResult, ...keyed }),
+  /** FEAT-024 P2: swap the tables of two bookings in one change. */
+  swapTables: (scope: Scope, id: string, body: SwapTablesRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/swap`), {
+      body,
+      schema: SwapTablesResult,
+      ...keyed,
+    }),
   updateReservation: (scope: Scope, id: string, body: UpdateReservationRequest, keyed: Keyed = {}) =>
     apiRequest('PATCH', at(scope, `/reservations/${encodeURIComponent(id)}`), {
       body,

@@ -217,7 +217,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(editor(page).getByRole('heading', { level: 2, name: 'E2E Bakker' })).toBeVisible();
   });
 
-  test('dragging in the time matrix respects capacity: onto a taken table refused, a shorter stay saved (block B26; RES-011)', async ({
+  test('dragging in the time matrix: onto a taken table offers a swap, a shorter stay saved (block B26; RES-011; FEAT-024 P2)', async ({
     page,
   }) => {
     await signedIn(page, env.people.manager);
@@ -230,23 +230,34 @@ test.describe('the reservation workflow (Dutch)', () => {
     const sleep = () => page.getByRole('button', { name: /^E2E Sleep, 17:00/ });
     await expect(k1).toContainText('E2E Sleep');
 
-    // Move onto K2, where E2E Bezet sits at the same time: the server refuses, the block stays on K1.
-    const from = (await sleep().boundingBox())!;
-    const lane = (await k2.boundingBox())!;
-    await page.mouse.move(from.x + 10, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(from.x + 14, from.y + from.height / 2 + 4);
-    await page.mouse.move(from.x + 10, lane.y + lane.height / 2, { steps: 5 });
-    await page.mouse.up();
-    // The refusal names the reason, and only that: not "someone else changed this" (DR-111 e); nothing is reported saved.
-    await expect(page.locator('.toast', { hasText: 'Deze tafel is op dit tijdstip al bezet.' })).toBeVisible();
-    await expect(page.locator('.toast', { hasText: 'Iemand anders heeft dit intussen gewijzigd' })).toHaveCount(0);
+    // Move onto K2, where E2E Bezet sits at the same time: FEAT-024 P2 (prototype wisselBalk) asks to swap.
+    const drop = async () => {
+      const from = (await sleep().boundingBox())!;
+      const lane = (await k2.boundingBox())!;
+      await page.mouse.move(from.x + 10, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 14, from.y + from.height / 2 + 4);
+      await page.mouse.move(from.x + 10, lane.y + lane.height / 2, { steps: 5 });
+      await page.mouse.up();
+    };
+    await drop();
+    const bar = page.locator('.wisselbalk');
+    await expect(bar).toContainText('K2 is om 17:00 bezet');
+    await expect(bar).toContainText('E2E Bezet');
+    // "Do not move" changes nothing; nothing is reported saved.
+    await bar.getByRole('button', { name: 'Niet verplaatsen' }).click();
+    await expect(bar).toHaveCount(0);
     await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
     await expect(k1).toContainText('E2E Sleep');
     await expect(k2).not.toContainText('E2E Sleep');
+    // "Swap tables" moves both in one change on the server.
+    await drop();
+    await bar.getByRole('button', { name: 'Wissel van tafel' }).click();
+    await expect(page.locator('.toast', { hasText: 'E2E Sleep zit nu op K2' })).toBeVisible();
     await page.reload();
-    await expect(k1).toContainText('E2E Sleep');
-    await expect(k2).not.toContainText('E2E Sleep');
+    await expect(k2).toContainText('E2E Sleep');
+    await expect(k1).toContainText('E2E Bezet');
+    await expect(k1).not.toContainText('E2E Sleep');
 
     // Drag the right edge two columns back: a shorter stay fits and is saved.
     const grip = sleep().locator('[data-grip]');

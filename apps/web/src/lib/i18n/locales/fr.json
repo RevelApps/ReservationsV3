@@ -433,7 +433,10 @@
       "labelActive": "{count, plural, one {Filtres, # actif} other {Filtres, # actifs}}",
       "more": "Autres",
       "view": "Affichage",
-      "all": "Tous"
+      "all": "Tous",
+      "orientation": "Orientation",
+      "horizontal": "Horizontale",
+      "vertical": "Verticale"
     },
     "service": {
       "label": "Choisir un service",
@@ -472,7 +475,9 @@
       "unassigned": "Sans table",
       "hint": "Faites glisser un bloc pour le déplacer · tirez le bord pour modifier la durée.",
       "turn": "Remise en place {minutes} min — table libre à {time}",
-      "inUse": "{count} occupées"
+      "inUse": "{count} occupées",
+      "time": "Heure",
+      "seatsShort": "{count} p."
     },
     "editor": {
       "new": "Nouvelle réservation",
@@ -742,6 +747,16 @@
         "week": "Semaine suivante",
         "month": "Mois suivant"
       }
+    },
+    "swap": {
+      "busy": "{table} est occupée à {time}",
+      "by": "par {name} ({party} p., {time}).",
+      "byMany": "par {names}.",
+      "explain": "L’échange place {a} à {to} et {b} à {from}.",
+      "onlyOne": "L’échange n’est possible que si une seule réservation occupe cette table.",
+      "do": "Échanger les tables",
+      "keep": "Ne pas déplacer",
+      "done": "{a} est maintenant à {to}, {b} à {from}."
     }
   },
   "wait": {

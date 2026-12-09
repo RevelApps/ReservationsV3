@@ -200,3 +200,34 @@ describe('the Week and Month views', () => {
     expect(screen.getByRole('button', { name: 'Dag', pressed: true })).toBeInTheDocument();
   });
 });
+
+// FEAT-024 P2 part 2: the vertical matrix and the list rows as in the prototype.
+describe('the vertical matrix and the list rows', () => {
+  it('draws tables as columns with time running down when vertical is chosen in Filters', async () => {
+    setup([reservation(1, { time: '19:00', note: 'Bij het raam', tags: ['VIP'] })]);
+    renderApp(matrix);
+    await screen.findByRole('button', { name: /^Gast 1, 19:00/ });
+    expect(document.querySelector('.mx.v')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Verticaal' }));
+    expect(document.querySelector('.mx.v')).not.toBeNull();
+    expect(localStorage.getItem('guestit.mxOrientation')).toBe('v');
+    const block = screen.getByRole('button', { name: /^Gast 1, 19:00/ });
+    // Positioned along the time axis by top and height, not left and width.
+    expect(block.style.top).not.toBe('');
+    expect(block.style.left).toBe('');
+    expect(screen.getByText('Tijd')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Tafel K1,/)).toContainElement(block);
+    fireEvent.click(screen.getByRole('button', { name: 'Horizontaal' }));
+    expect(document.querySelector('.mx.v')).toBeNull();
+  });
+
+  it('a list row shows one tag icon after the name and the note underneath', async () => {
+    setup([reservation(1, { time: '19:00', note: 'Bij het raam', tags: ['Allergie', 'VIP'] })]);
+    renderApp(`/l/${LOC_A}/reservations?date=${DATE}&view=list`);
+    const tag = await screen.findByTitle('Allergie, VIP');
+    expect(tag).toHaveClass('btag');
+    expect(tag).toHaveTextContent('⚠');
+    expect(screen.getByText('Bij het raam')).toHaveClass('rsub');
+  });
+});

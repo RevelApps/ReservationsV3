@@ -433,7 +433,10 @@
       "labelActive": "{count, plural, one {Filters, # active} other {Filters, # active}}",
       "more": "More",
       "view": "View",
-      "all": "All"
+      "all": "All",
+      "orientation": "Orientation",
+      "horizontal": "Horizontal",
+      "vertical": "Vertical"
     },
     "service": {
       "label": "Choose a service",
@@ -472,7 +475,9 @@
       "unassigned": "Without a table",
       "hint": "Drag a block to move it · drag its edge to change the length.",
       "turn": "Turnaround {minutes} min — table free again at {time}",
-      "inUse": "{count} in use"
+      "inUse": "{count} in use",
+      "time": "Time",
+      "seatsShort": "{count} p"
     },
     "editor": {
       "new": "New reservation",
@@ -742,6 +747,16 @@
         "week": "Next week",
         "month": "Next month"
       }
+    },
+    "swap": {
+      "busy": "{table} is taken at {time}",
+      "by": "by {name} ({party} p, {time}).",
+      "byMany": "by {names}.",
+      "explain": "Swapping puts {a} on {to} and {b} on {from}.",
+      "onlyOne": "You can only swap when one booking holds that table.",
+      "do": "Swap tables",
+      "keep": "Do not move",
+      "done": "{a} is now on {to}, {b} on {from}."
     }
   },
   "wait": {

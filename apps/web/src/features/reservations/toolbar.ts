@@ -53,3 +53,38 @@ export function usePlanFocus(): [boolean, (on: boolean) => void] {
   }, [on]);
   return [on, setOn];
 }
+
+const ORIENTATION_KEY = 'guestit.mxOrientation';
+const portrait = () => typeof globalThis.innerHeight === 'number' && globalThis.innerHeight > globalThis.innerWidth;
+
+/**
+ * FEAT-024 P2 (prototype `mxVerticaal`): the matrix orientation. Without a
+ * choice it follows the screen (portrait = vertical); a choice in Filters is
+ * remembered on this device.
+ */
+export function useMatrixOrientation(): [boolean, (vertical: boolean) => void] {
+  const [choice, setChoice] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(ORIENTATION_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [tall, setTall] = useState(portrait);
+  useEffect(() => {
+    const onResize = () => setTall(portrait());
+    globalThis.addEventListener?.('resize', onResize);
+    return () => globalThis.removeEventListener?.('resize', onResize);
+  }, []);
+  const vertical = choice === 'v' ? true : choice === 'h' ? false : tall;
+  const set = (next: boolean) => {
+    const value = next ? 'v' : 'h';
+    try {
+      localStorage.setItem(ORIENTATION_KEY, value);
+    } catch {
+      /* private mode: the choice lasts for this page */
+    }
+    setChoice(value);
+  };
+  return [vertical, set];
+}
