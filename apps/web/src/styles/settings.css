@@ -1949,3 +1949,179 @@ button.svc:hover {
   font-size: 13.5px;
   width: 100%;
 }
+
+/* FEAT-024 P8: Length of stay and Arrival management as in the prototype v48. */
+.stayrow td {
+  white-space: nowrap;
+}
+.stayrow.cust {
+  background: var(--color-brand-tint);
+}
+.stayrow.cust td {
+  border-color: #dedecb;
+}
+.daybox {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1.5px solid var(--hairline);
+  background: var(--surface-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.daybox.on {
+  border-color: var(--signal);
+  background: var(--signal);
+}
+.daybox.on::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #fff;
+}
+.daybox.fixed {
+  border: none;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.bulkbar {
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.bulkbar .bf {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bulkbar .bf > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.amwrap {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+  overflow: auto;
+}
+.amgrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(136px, 1fr);
+  min-width: max-content;
+}
+.amcol {
+  border-right: 1px solid var(--divider);
+  min-width: 136px;
+}
+.amcol:last-child {
+  border-right: none;
+}
+.amday {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--surface-1);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.amday small {
+  display: block;
+  font-size: var(--fs-cap);
+  font-weight: 500;
+  color: var(--ink-3);
+  margin-top: 1px;
+}
+.ambody {
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+}
+.amslot {
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  background: var(--surface-0);
+  padding: 9px 10px;
+  text-align: left;
+  width: 100%;
+  transition: all var(--m-fast) var(--ease);
+}
+.amslot:hover {
+  border-color: var(--signal);
+  background: var(--surface-1);
+}
+.amslot.on {
+  border-color: var(--signal);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--signal);
+}
+.amslot b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.amslot span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 1px;
+}
+.amslot.vol span {
+  color: var(--caution);
+  font-weight: 600;
+}
+.amadd {
+  border: 1.5px dashed var(--hairline);
+  border-radius: 9px;
+  padding: 9px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  background: none;
+}
+.amadd:hover {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+.hmnum {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--color-brand-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.hmnum.q {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+  background: var(--color-brand-tint);
+  color: var(--color-brand-primary);
+}

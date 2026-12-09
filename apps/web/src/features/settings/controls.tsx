@@ -255,3 +255,49 @@ export function invalidFields(error: unknown): Set<string> {
 
 /** The ISO weekdays, Monday first. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/** The prototype's − value + stepper; `step` per press, clamped to min and max. */
+export function Stepper({
+  label,
+  value,
+  unit,
+  min,
+  max,
+  step = 1,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  unit: string;
+  min: number;
+  max: number;
+  step?: number;
+  disabled?: boolean;
+  onChange: (next: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <button
+        type="button"
+        aria-label={t('settings.zones.less', { label })}
+        disabled={disabled || value <= min}
+        onClick={() => onChange(Math.max(min, value - step))}
+      >
+        −
+      </button>
+      <span className="val" aria-live="polite">
+        {unit}
+      </span>
+      <button
+        type="button"
+        aria-label={t('settings.zones.more', { label })}
+        disabled={disabled || value >= max}
+        onClick={() => onChange(Math.min(max, value + step))}
+      >
+        +
+      </button>
+    </div>
+  );
+}

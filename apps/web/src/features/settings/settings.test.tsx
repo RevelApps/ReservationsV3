@@ -612,6 +612,155 @@ describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
   });
 });
 
+// FEAT-024 P8 part 3: Length of stay and Arrival management as in the prototype v48.
+describe('length of stay and arrival management (FEAT-024 P8)', () => {
+  const stay = {
+    locationId: LOC_A,
+    defaultStayMinutes: 90,
+    turnMinutes: 15,
+    autoCheckoutMinutes: 0,
+    partySizeRules: [{ partySize: 6, minMinutes: 120, maxMinutes: 150 }],
+    customRules: [
+      { partySize: 2, weekdays: [1, 2, 3, 4, 5], from: '12:00', to: '15:00', minMinutes: 60, maxMinutes: 75 },
+    ],
+    version: 4,
+  };
+  const capacity = {
+    locationId: LOC_A,
+    serviceCap: 100,
+    arrivalSlotMinutes: 15,
+    arrivalMaxPerSlot: 14,
+    overbookingEnabled: false,
+    holdMinutes: 10,
+    arrivalWindows: [
+      { weekday: 2, from: '17:30', to: '17:59', maxGuests: 60 },
+      { weekday: 2, from: '18:00', to: '18:29', maxGuests: 48 },
+    ],
+    version: 7,
+  };
+
+  it('shows a row for 1 to 14 guests, edits a range and refuses a second custom rule for one size', async () => {
+    let current = stay;
+    const api = setup({
+      [`GET ${BASE}/service-settings`]: () => ok(current),
+      [`GET ${BASE}/capacity-settings`]: () => ok(capacity),
+      [`PUT ${BASE}/service-settings`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/stay`);
+    const table = await screen.findByRole('table', { name: 'Verblijfsduur' });
+    expect(within(table).getAllByRole('row')).toHaveLength(1 + 14 + 1);
+    expect(within(table).getByText('(aangepast)')).toBeInTheDocument();
+    expect(screen.getByText('Standaard 1,5 u · 1 aangepaste regel')).toBeInTheDocument();
+    // Row 4 follows the default; it gets its own range.
+    fireEvent.click(within(table).getByRole('button', { name: 'Verblijfsduur voor 4 gasten bewerken' }));
+    fireEvent.change(within(table).getByLabelText('Langste verblijf voor 4 gasten'), { target: { value: '120' } });
+    fireEvent.click(within(table).getByRole('button', { name: 'Verblijfsduur voor 4 gasten opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-settings`)!.body).toMatchObject({
+      partySizeRules: [
+        { partySize: 4, minMinutes: 90, maxMinutes: 120 },
+        { partySize: 6, minMinutes: 120, maxMinutes: 150 },
+      ],
+      version: 4,
+    });
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste tijd toevoegen voor 2 gasten' }));
+    expect(await screen.findByText(/Er is al een aangepaste regel voor 2 gasten/)).toBeInTheDocument();
+    // The turnover time steps by 5 minutes and is saved at once.
+    fireEvent.click(screen.getByRole('button', { name: 'Omdektijd hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/service-settings`)[1]!.body).toMatchObject({
+      turnMinutes: 20,
+      version: 5,
+    });
+  });
+
+  it('a custom rule needs a day and must not overlap; the bulk change sets several sizes', async () => {
+    let current = { ...stay, customRules: [] };
+    const api = setup({
+      [`GET ${BASE}/service-settings`]: () => ok(current),
+      [`GET ${BASE}/capacity-settings`]: () => ok(capacity),
+      [`PUT ${BASE}/service-settings`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/stay`);
+    const table = await screen.findByRole('table', { name: 'Verblijfsduur' });
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste tijd toevoegen voor 3 gasten' }));
+    for (const day of ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag']) {
+      fireEvent.click(within(table).getByRole('button', { name: day }));
+    }
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste regel opslaan' }));
+    expect(await screen.findByText('Kies minstens één dag waarop deze regel geldt.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/service-settings`)).toBe(0);
+    fireEvent.click(within(table).getByRole('button', { name: 'Zaterdag' }));
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste regel opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-settings`)!.body).toMatchObject({
+      customRules: [{ partySize: 3, weekdays: [6], from: '12:00', to: '15:00' }],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Meerdere groepsgroottes tegelijk aanpassen/ }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Van groepsgrootte' }), { target: { value: '8' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Tot en met' }), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verblijfsduur bijwerken' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/service-settings`)[1]!.body).toMatchObject({
+      partySizeRules: [
+        { partySize: 6, minMinutes: 120, maxMinutes: 150 },
+        { partySize: 8, minMinutes: 90, maxMinutes: 120 },
+        { partySize: 9, minMinutes: 90, maxMinutes: 120 },
+      ],
+    });
+    expect(await screen.findByText('Verblijfsduur bijgewerkt voor 8 t/m 9 gasten.')).toBeInTheDocument();
+  });
+
+  it('arrival: the week grid, the day total over the upper limit, a new window and a copy', async () => {
+    let current = capacity;
+    const api = setup({
+      [`GET ${BASE}/capacity-settings`]: () => ok(current),
+      [`PUT ${BASE}/capacity-settings`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/arrival`);
+    const tuesday = await screen.findByRole('group', { name: 'Dinsdag' });
+    expect(within(tuesday).getByText('108 gasten in 2 vensters')).toBeInTheDocument();
+    expect(screen.getByText(/op dinsdag tellen je vensters samen boven de bovengrens van 100/)).toBeInTheDocument();
+    expect(screen.getByText('2 vensters over 1 dag')).toBeInTheDocument();
+    // "+ Window" starts after the last one, 29 minutes long, with the same guests.
+    fireEvent.click(within(tuesday).getByRole('button', { name: 'Venster toevoegen op Dinsdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/capacity-settings`)!.body).toMatchObject({
+      arrivalWindows: [
+        { weekday: 2, from: '17:30' },
+        { weekday: 2, from: '18:00' },
+        { weekday: 2, from: '18:30', to: '18:59', maxGuests: 48 },
+      ],
+      serviceCap: 100,
+      version: 7,
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: '18:30 – 18:59' })).toBeInTheDocument();
+    // An end before the start is shown, not sent.
+    const last = within(dialog).getByLabelText(/^Laatste aankomst/);
+    fireEvent.change(last, { target: { value: '18:00' } });
+    fireEvent.blur(last);
+    expect(within(dialog).getByText('Eindtijd moet na de starttijd liggen')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(1);
+    fireEvent.change(last, { target: { value: '18:59' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Vrijdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/capacity-settings`)[1]!.body).toMatchObject({
+      arrivalWindows: expect.arrayContaining([{ weekday: 5, from: '18:30', to: '18:59', maxGuests: 48 }]),
+    });
+  });
+});
+
 describe('phases and offers', () => {
   it('refuses to delete a phase that is on a reservation and says why', async () => {
     const used = phase(1, { usage: 2 });

@@ -405,9 +405,9 @@ describe('automatic checkout (RES-007)', () => {
     renderApp(`/l/${LOC_A}/settings/stay`);
     const group = await screen.findByRole('group', { name: 'Automatisch uitchecken' });
     expect(within(group).getByRole('button', { name: 'Uit' })).toHaveAttribute('aria-pressed', 'true');
+    // FEAT-024 P8 (DR-161 b): the choice is saved at once, without a Save button.
     fireEvent.click(within(group).getByRole('button', { name: '30 min' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await screen.findByText('Instelling opgeslagen');
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-settings`)!.body).toMatchObject({
       autoCheckoutMinutes: 30,
       version: 2,

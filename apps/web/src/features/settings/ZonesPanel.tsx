@@ -14,7 +14,7 @@ import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
 import { useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
-import { Switch } from './controls';
+import { Stepper, Switch } from './controls';
 import { useLocationSettings, useSettingsKey } from './queries';
 
 const ATTRIBUTES: TableAttribute[] = ['window', 'wheelchair', 'quiet'];
@@ -835,49 +835,6 @@ function PrioritySelect({
         </option>
       ))}
     </select>
-  );
-}
-
-function Stepper({
-  label,
-  value,
-  unit,
-  min,
-  max,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  unit: string;
-  min: number;
-  max: number;
-  disabled?: boolean;
-  onChange: (next: number) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className="stepper" role="group" aria-label={label}>
-      <button
-        type="button"
-        aria-label={t('settings.zones.less', { label })}
-        disabled={disabled || value <= min}
-        onClick={() => onChange(value - 1)}
-      >
-        −
-      </button>
-      <span className="val" aria-live="polite">
-        {unit}
-      </span>
-      <button
-        type="button"
-        aria-label={t('settings.zones.more', { label })}
-        disabled={disabled || value >= max}
-        onClick={() => onChange(value + 1)}
-      >
-        +
-      </button>
-    </div>
   );
 }
 
