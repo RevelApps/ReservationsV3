@@ -73,10 +73,13 @@ test('a manager creates a phase and switches it off; Floor Staff only read the p
   // The default phases of a new location (seeded by the migration of block B22a).
   await expect(page.getByRole('switch').first()).toBeVisible();
   await page.getByRole('button', { name: 'Fase', exact: true }).click();
+  // FEAT-024 P9: as in v48 the phase is made once it has a name, without a Save button.
   await page.getByLabel(/^Naam/).fill(name);
-  await page.getByRole('button', { name: 'Opslaan' }).click();
-  await settingsSaved(page);
-  const toggle = page.getByRole('switch', { name: `${name} actief` });
+  await page.getByLabel(/^Naam/).press('Enter');
+  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+  await expect(page.getByText('Opgeslagen', { exact: true })).toBeVisible();
+  const list = page.getByRole('table', { name: 'Reserveringsfases' });
+  const toggle = list.getByRole('switch', { name: `Fase ${name} actief` });
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
@@ -87,7 +90,9 @@ test('a manager creates a phase and switches it off; Floor Staff only read the p
   await floor.goto(`/l/${UTRECHT}/settings/phases`);
   await expect(floor.getByText(name)).toBeVisible();
   await expect(floor.getByRole('button', { name: 'Fase', exact: true })).toHaveCount(0);
-  await expect(floor.getByRole('switch', { name: `${name} actief` })).toBeDisabled();
+  await expect(
+    floor.getByRole('table', { name: 'Reserveringsfases' }).getByRole('switch', { name: `Fase ${name} actief` }),
+  ).toBeDisabled();
   // The manager's screens are not there for Floor Staff: the server and the screen agree (404).
   await floor.goto(`/l/${UTRECHT}/settings/avail`);
   await expect(floor.getByRole('heading', { name: /niet gevonden/i })).toBeVisible();

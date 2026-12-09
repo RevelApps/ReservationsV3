@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import { useId } from 'react';
+import { type TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../lib/api/client';
 import { Icon } from '../../ui/Icon';
+import { describeProblem } from '../reservations/labels';
 
 /** The prototype's switch (`.msw`): a button with role switch. */
 export function Switch({
@@ -334,4 +336,13 @@ export function Problems({ messages }: { messages: string[] }) {
       ))}
     </div>
   );
+}
+
+/** What a refused settings change says: "in use" refusals have their own text (the inUse group). */
+export function settingsProblem(error: unknown, t: TFunction): string[] {
+  if (error instanceof ApiError && error.code.endsWith('_IN_USE')) {
+    const text = t(`settings.inUse.${error.code}`, { defaultValue: '' });
+    if (text) return [text];
+  }
+  return describeProblem(error, t).messages;
 }

@@ -15,7 +15,7 @@ import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
 import { useReservations, useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
-import { Problems, SavedState, Switch } from './controls';
+import { Problems, SavedState, settingsProblem, Switch } from './controls';
 import { useTags } from './queries';
 
 /** The prototype's tag colours (TAGCOLS), without its duplicates; the first is a new tag's colour. */
@@ -232,7 +232,7 @@ function TagEditor({
       toast.show(t('settings.tags.deleted'));
       onClose();
     },
-    onError: (error) => setProblem(describeProblem(error, t).messages),
+    onError: (error) => setProblem(settingsProblem(error, t)),
   });
   const send = (change: Partial<{ name: string; colour: string; description: string | null; active: boolean }>) => {
     if (readOnly) return;

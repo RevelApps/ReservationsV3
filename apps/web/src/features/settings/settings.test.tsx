@@ -167,7 +167,8 @@ describe('the settings menu', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringsfases' })).toBeInTheDocument();
     await screen.findByText('Fase 1');
     expect(screen.queryByRole('button', { name: 'Fase' })).not.toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Fase 1 actief' })).toBeDisabled();
+    // FEAT-024 P9: the switch is named as in v48 ("Fase <name> actief").
+    expect(screen.getByRole('switch', { name: 'Fase Fase 1 actief' })).toBeDisabled();
     expect(screen.queryByRole('group', { name: 'Restaurant' })).not.toBeInTheDocument();
   });
 
@@ -452,12 +453,39 @@ describe('group headings that fold (register DR-126)', () => {
     expect(within(dialog).getByRole('button', { name: 'Zone verwijderen' })).toBeDisabled();
   });
 
-  it('a stage of the phases folds its phases', async () => {
+  // FEAT-024 P9: v48's two groups are fixed headings, not folds (the fold of block B22a is gone).
+  it('the phases stand in two fixed groups, before seating and at the table', async () => {
     setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1), phase(2, { stage: 'seated' })] }) });
     renderApp(`/l/${LOC_A}/settings/phases`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Voor aankomst' }));
-    expect(screen.queryByRole('button', { name: 'Fase 1' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fase 2' })).toBeInTheDocument();
+    const list = await screen.findByRole('table', { name: 'Reserveringsfases' });
+    const rows = within(list)
+      .getAllByRole('row')
+      .map((r) => r.textContent ?? '');
+    expect(rows.findIndex((r) => r.includes('Voor het zitten'))).toBeLessThan(
+      rows.findIndex((r) => r.includes('Fase 1')),
+    );
+    expect(rows.findIndex((r) => r.includes('Aan tafel'))).toBeLessThan(rows.findIndex((r) => r.includes('Fase 2')));
+    expect(rows.findIndex((r) => r.includes('Fase 1'))).toBeLessThan(rows.findIndex((r) => r.includes('Aan tafel')));
+    expect(within(list).queryByRole('button', { name: 'Voor het zitten' })).not.toBeInTheDocument();
+  });
+
+  it('the phase editor saves the icon and the moment on their own, with the version', async () => {
+    const p1 = phase(1);
+    const api = setup({
+      [`GET ${BASE}/phases`]: () => ok({ items: [p1] }),
+      [`PUT ${BASE}/phases/${p1.id}`]: (body) => ok({ ...p1, ...(body as object), version: p1.version + 1 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/phases`);
+    expect(await screen.findByRole('heading', { name: 'Wat fases doen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fase 1' }));
+    expect(await screen.findByText('Tijdmatrix')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Moment' }), { target: { value: 'seated' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/phases/${p1.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/phases/${p1.id}`)!.body).toMatchObject({
+      stage: 'seated',
+      version: p1.version,
+    });
   });
 });
 
