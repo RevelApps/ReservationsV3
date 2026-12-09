@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../lib/api/client';
+import { Icon } from '../../ui/Icon';
 
 /** The prototype's switch (`.msw`): a button with role switch. */
 export function Switch({
@@ -298,6 +299,39 @@ export function Stepper({
       >
         +
       </button>
+    </div>
+  );
+}
+
+/** The editor bar's state: saving, saved, a new item, or why nothing is sent (FEAT-024 P8, DR-161 b). */
+export function SavedState({ saving, error, creating }: { saving: boolean; error: string | null; creating: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <span className="saved">
+      {error ? (
+        <span className="err">{error}</span>
+      ) : saving ? (
+        t('settings.autosave.saving')
+      ) : creating ? (
+        t('settings.autosave.new')
+      ) : (
+        t('settings.autosave.saved')
+      )}
+    </span>
+  );
+}
+
+/** Refusals from the server, at the top of an editor. */
+export function Problems({ messages }: { messages: string[] }) {
+  if (!messages.length) return null;
+  return (
+    <div className="vwrap" role="alert">
+      {messages.map((message) => (
+        <div key={message} className="vmsg fout">
+          <Icon name="x" />
+          <span>{message}</span>
+        </div>
+      ))}
     </div>
   );
 }

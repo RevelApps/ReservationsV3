@@ -493,6 +493,18 @@ describe('the guest list and profile as in the prototype (FEAT-024 P6)', () => {
     expect(foreign.status).toBe(404);
   });
 
+  it('the list narrows to the guests with one tag (FEAT-024 P9, the guest-tag usage list)', async () => {
+    const tagged = await create({ name: 'Kenmerk Karin', email: nextEmail('kenmerk'), tags: ['Notenallergie P9'] });
+    await create({ name: 'Kenmerk Kees', email: nextEmail('kenmerk2'), tags: ['Vaste gast P9'] });
+    const res = await admin.send('get', `${base()}/guests?tag=${encodeURIComponent('Notenallergie P9')}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const page = GuestPage.parse(res.body);
+    expect(page.items.map((g) => g.id)).toEqual([tagged.id]);
+    expect(page.total).toBe(1);
+    // Exact name, not a part of it.
+    expect(GuestPage.parse((await admin.send('get', `${base()}/guests?tag=Noten`)).body).total).toBe(0);
+  });
+
   it('the visit history lists the guest’s reservations here, newest first', async () => {
     const guest = await create({ name: 'Historie Henk', email: nextEmail('historie') });
     const first = await book(guest.id, '2026-09-01', 'done');

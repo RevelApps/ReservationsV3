@@ -875,6 +875,143 @@ describe('general and reservation rules as parts (FEAT-024 P8)', () => {
   });
 });
 
+// FEAT-024 P9: the tag catalogues with colour, explanation and the active switch, as in v48.
+describe('tag catalogues as in the prototype (FEAT-024 P9)', () => {
+  const tag = (over: Record<string, unknown> = {}) => ({
+    id: '0192f0a0-0000-7000-8000-000000000901',
+    kind: 'guest',
+    name: 'Notenallergie',
+    colour: '#C84B4B',
+    description: 'Altijd doorgeven aan de keuken.',
+    active: true,
+    usage: 2,
+    version: 4,
+    ...over,
+  });
+
+  it('lists the tags with colour, explanation and a switch that saves at once', async () => {
+    const api = setup({
+      [`GET ${BASE}/tags`]: () =>
+        ok({
+          items: [
+            tag(),
+            tag({
+              id: '0192f0a0-0000-7000-8000-000000000902',
+              name: 'Vaste gast',
+              active: false,
+              usage: 0,
+              description: null,
+            }),
+          ],
+        }),
+      [`PUT ${BASE}/tags/${tag().id}`]: (body) => ok({ ...tag(), ...(body as object), version: 5 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/gtags`);
+    const list = await screen.findByRole('table', { name: 'Gastkenmerken' });
+    expect(screen.getByText('2 kenmerken · 1 in gebruik')).toBeInTheDocument();
+    expect(screen.getByText(/Een kenmerk hoort bij de gast/)).toBeInTheDocument();
+    expect(within(list).getByText('Altijd doorgeven aan de keuken.')).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('switch', { name: 'Gastkenmerk Notenallergie actief' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tags/${tag().id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/tags/${tag().id}`)!.body).toEqual({
+      name: 'Notenallergie',
+      colour: '#C84B4B',
+      description: 'Altijd doorgeven aan de keuken.',
+      active: false,
+      version: 4,
+    });
+    expect(await screen.findByText('Notenallergie staat uit.')).toBeInTheDocument();
+  });
+
+  it('the editor saves the colour and the name on their own, lists the guests with the tag and refuses to delete one in use', async () => {
+    const api = setup(
+      {
+        [`GET ${BASE}/tags`]: () => ok({ items: [tag()] }),
+        [`PUT ${BASE}/tags/${tag().id}`]: (body) => ok({ ...tag(), ...(body as object), version: 5 }),
+        [`GET /orgs/${ORG}/guests`]: () =>
+          ok({
+            items: [
+              {
+                id: '0192f0a0-0000-7000-8000-000000000911',
+                name: 'Karin Kenmerk',
+                email: null,
+                phone: null,
+                phoneShared: false,
+                blocked: false,
+                tags: ['Notenallergie'],
+                here: { visits: 3, noShows: 0, lastVisit: '2026-11-02' },
+              },
+            ],
+            nextCursor: null,
+            total: 1,
+          }),
+      },
+      // The guest list needs guest.read; without it the editor leaves the list out.
+      { permissions: [...MANAGER, 'guest.read'] },
+    );
+    const { router } = renderApp(`/l/${LOC_A}/settings/gtags`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Notenallergie' }));
+    const colour = await screen.findByRole('button', { name: 'Kleur #3E8E5A' });
+    fireEvent.click(colour);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tags/${tag().id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/tags/${tag().id}`)!.body).toMatchObject({
+      colour: '#3E8E5A',
+      version: 4,
+    });
+    // An empty name is shown, not sent.
+    const name = screen.getByLabelText(/^Naam/);
+    fireEvent.change(name, { target: { value: ' ' } });
+    fireEvent.blur(name);
+    expect(screen.getAllByText(/Naam mag niet leeg zijn/).length).toBeGreaterThan(0);
+    fireEvent.change(name, { target: { value: 'Pinda-allergie' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tags/${tag().id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/tags/${tag().id}`)[1]!.body).toMatchObject({
+      name: 'Pinda-allergie',
+      colour: '#3E8E5A',
+      version: 5,
+    });
+    // The guests that carry it, asked by the tag's name.
+    expect(await screen.findByText('Karin Kenmerk')).toBeInTheDocument();
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(([u]) => String(u))
+      .find((u) => u.includes('/guests?'));
+    expect(asked).toContain('tag=Notenallergie');
+    // In use: refused with "switch it off instead", nothing deleted.
+    fireEvent.click(screen.getByRole('button', { name: /Verwijderen/ }));
+    expect(await screen.findByText(/Zet hem op uit in plaats van te verwijderen/)).toBeInTheDocument();
+    expect(api.count(`DELETE ${BASE}/tags/${tag().id}`)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Karin Kenmerk openen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/guests`));
+    expect(router.state.location.search).toBe('?g=0192f0a0-0000-7000-8000-000000000911');
+  });
+
+  it('a new tag is made once it has a name; reservation tags show the explanation when none is open', async () => {
+    const api = setup({
+      [`GET ${BASE}/tags`]: () => ok({ items: [] }),
+      [`POST ${BASE}/tags`]: (body) =>
+        ok({ ...tag({ kind: 'reservation', usage: 0 }), ...(body as object), version: 1 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtags`);
+    expect(await screen.findByRole('heading', { name: 'Hoe kenmerken werken' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Kenmerk/ }));
+    const name = await screen.findByLabelText(/^Naam/);
+    fireEvent.blur(name);
+    expect(api.count(`POST ${BASE}/tags`)).toBe(0);
+    fireEvent.change(name, { target: { value: 'Taart' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(api.count(`POST ${BASE}/tags`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/tags`)!.body).toEqual({
+      kind: 'reservation',
+      name: 'Taart',
+      colour: '#7D7B57',
+      description: null,
+      active: true,
+    });
+  });
+});
+
 describe('phases and offers', () => {
   it('refuses to delete a phase that is on a reservation and says why', async () => {
     const used = phase(1, { usage: 2 });

@@ -13650,6 +13650,7 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
                 locationId?: string;
+                tag?: string;
             };
             header?: never;
             path: {

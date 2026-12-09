@@ -108,6 +108,11 @@ export class GuestService extends ScopedRepository {
           ]),
         );
       }
+      // FEAT-024 P9: the guests that carry one tag (the guest-tag editor's usage list).
+      if (query.tag) {
+        const tag = query.tag;
+        select = select.where(sql<boolean>`${tag} = any(guest.tags)`);
+      }
       // FEAT-024 P6: the total before the cursor narrows the list.
       const counted = await select
         .clearSelect()

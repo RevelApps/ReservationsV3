@@ -141,6 +141,8 @@ export const GuestQuery = z.strictObject({
    * `here` (visits, no-shows and the last visit there). Out of reach: 404.
    */
   locationId: z.uuid().optional(),
+  /** FEAT-024 P9: only guests that carry this guest tag (exact name; the tag catalogue's usage list). */
+  tag: z.string().trim().min(1).max(40).optional(),
 });
 export type GuestQuery = z.infer<typeof GuestQuery>;
 

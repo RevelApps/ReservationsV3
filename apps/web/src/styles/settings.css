@@ -2139,3 +2139,10 @@ button.svc:hover {
   border-radius: 99px;
   transition: width var(--m-base) var(--ease);
 }
+
+/* FEAT-024 P9: a description cell on one line (the prototype's tag lists). */
+.tbl td.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

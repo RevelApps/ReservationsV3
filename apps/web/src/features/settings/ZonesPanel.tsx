@@ -14,7 +14,7 @@ import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
 import { useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
-import { Stepper, Switch } from './controls';
+import { Problems, SavedState, Stepper, Switch } from './controls';
 import { useLocationSettings, useSettingsKey } from './queries';
 
 const ATTRIBUTES: TableAttribute[] = ['window', 'wheelchair', 'quiet'];
@@ -774,37 +774,6 @@ function combinationBody(c: Combination) {
     archived: false,
     version: c.version,
   };
-}
-
-function SavedState({ saving, error, creating }: { saving: boolean; error: string | null; creating: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <span className="saved">
-      {error ? (
-        <span className="err">{error}</span>
-      ) : saving ? (
-        t('settings.autosave.saving')
-      ) : creating ? (
-        t('settings.autosave.new')
-      ) : (
-        t('settings.autosave.saved')
-      )}
-    </span>
-  );
-}
-
-function Problems({ messages }: { messages: string[] }) {
-  if (!messages.length) return null;
-  return (
-    <div className="vwrap" role="alert">
-      {messages.map((message) => (
-        <div key={message} className="vmsg fout">
-          <Icon name="x" />
-          <span>{message}</span>
-        </div>
-      ))}
-    </div>
-  );
 }
 
 /** The prototype's booking priority select, 10 (first) to 1 (last); another stored value is kept. */

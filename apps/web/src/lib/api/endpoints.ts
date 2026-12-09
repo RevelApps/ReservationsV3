@@ -712,10 +712,10 @@ export const api = {
   deleteAttachment: (scope: Scope, attachmentId: string) =>
     apiRequest('DELETE', at(scope, `/attachments/${encodeURIComponent(attachmentId)}`)),
   // ---- FEAT-014 item 6: Guests, with New guest (DR-145) ----
-  guests: (organisationId: string, filter: { q?: string; cursor?: string; locationId?: string }) =>
+  guests: (organisationId: string, filter: { q?: string; cursor?: string; locationId?: string; tag?: string }) =>
     apiRequest(
       'GET',
-      `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor, locationId: filter.locationId })}`,
+      `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor, locationId: filter.locationId, tag: filter.tag })}`,
       { schema: GuestPage },
     ),
   /** FEAT-024 P6: the profile editor saves the full set of editable fields with the version. */
