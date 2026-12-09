@@ -89,7 +89,7 @@ async function editor(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext({ locale: 'nl-NL', viewport: { width: 1280, height: 900 } })).newPage();
   await signIn(page, env.people.manager);
   await expect(page).not.toHaveURL(/\/login/);
-  await page.goto(`/l/${UTRECHT}/settings/widget`);
+  await page.goto(`/l/${UTRECHT}/settings/wed`);
   await expect(page.locator('.wde-status')).toBeVisible();
   return page;
 }

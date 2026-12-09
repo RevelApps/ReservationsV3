@@ -1059,7 +1059,8 @@
       "google": "Google Reservations",
       "pos": "POS",
       "import": "Import",
-      "staff": "Staff"
+      "staff": "Staff",
+      "wed": "Widget editor"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -3513,6 +3514,42 @@
       "d2Sub": "Closing erases everything for good. Export first.",
       "close": "Close account",
       "closeContact": "Contact Guestit to close your account."
+    },
+    "widgetOverview": {
+      "title": "Booking widget",
+      "sub": "The only page of this system your guests get to see.",
+      "embed": "Put the button on your site",
+      "embedSub": "Paste this line into your website, or share the direct link.",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "copyLink": "Copy link",
+      "linkCopied": "Link copied.",
+      "copyFailed": "Copying failed; select the text yourself.",
+      "google": "Also put on Google",
+      "design": "Design",
+      "designSub": "Logo, photos, colours, font and packages are set in the visual editor. The preview beside it shows the published version; a draft only shows here after Publish.",
+      "changeDesign": "Change design",
+      "layout": "Layout: {name}",
+      "logo": "Logo placed",
+      "noLogo": "No logo yet",
+      "published": "Published",
+      "draftWaiting": "Draft waiting to be published",
+      "never": "Not published yet",
+      "colours": "Colours of the design",
+      "questions": "What you ask the guest",
+      "questionsSub": "Every extra field can cost you bookings. Only ask what your team really uses.",
+      "occasionHidden": "Hidden while the guest chooses a reservation type.",
+      "typesActive": "The guest must choose what they come for: {names}. Only the names, never your internal colours.",
+      "noTypes": "The guest must choose what they come for. No type is on yet.",
+      "manageTypes": "Manage reservation types",
+      "steer": "Steer without pushing",
+      "nudge": "Name fuller times honestly",
+      "nudgeHint": "When a slot is full, the page says so and offers the quarter before and after.",
+      "bxHint": "A benefit when the guest comes at a better time, for example a welcome drink at 17:00. Only at times where there really is room.",
+      "manageOffers": "Manage offers",
+      "manageBx": "Manage Booking Experiences",
+      "live": "Live preview — click through it",
+      "again": "Again"
     }
   },
   "notify": {

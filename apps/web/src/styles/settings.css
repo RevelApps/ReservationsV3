@@ -2146,3 +2146,25 @@ button.svc:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* FEAT-024 P9: the widget overview (prototype `.bw-kl`, the code line). */
+.bw-kl {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.bw-kl i {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  outline: 1px solid var(--hairline);
+  flex: none;
+}
+.codebox {
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  padding: 11px 13px;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+}

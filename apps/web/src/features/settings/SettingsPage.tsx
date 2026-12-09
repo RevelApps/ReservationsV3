@@ -22,6 +22,7 @@ import { useCanChangeHq, useFirstSection } from './queries';
 import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
 import { StaffPanel } from './StaffPanel';
 import { TagsPanel } from './TagsPanel';
+import { WidgetOverview } from './WidgetOverview';
 import { WidgetPanel } from './WidgetPanel';
 import { ZonesPanel } from './ZonesPanel';
 
@@ -34,6 +35,7 @@ const OWN_HEADING = new Set<SectionKey>([
   'stay',
   'arrival',
   'rules',
+  'widget',
   'zones',
   'gtags',
   'rtags',
@@ -113,6 +115,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
     case 'bx':
       return <BookingExperiencesPanel readOnly={readOnly} />;
     case 'widget':
+      return <WidgetOverview readOnly={readOnly} />;
+    case 'wed':
       return <WidgetPanel readOnly={readOnly} />;
     case 'emails':
       return <EmailsPanel readOnly={readOnly} />;

@@ -1059,7 +1059,8 @@
       "google": "Google Reservations",
       "pos": "Kasse",
       "import": "Importieren",
-      "staff": "Mitarbeitende"
+      "staff": "Mitarbeitende",
+      "wed": "Widget-Editor"
     },
     "sub": {
       "general": "Daten, Warteliste, Walk-ins und Geld.",
@@ -3513,6 +3514,42 @@
       "d2Sub": "Schließen löscht alles unwiderruflich. Exportiere zuerst.",
       "close": "Konto schließen",
       "closeContact": "Kontaktiere Guestit, um dein Konto zu schließen."
+    },
+    "widgetOverview": {
+      "title": "Buchungs-Widget",
+      "sub": "Die einzige Seite dieses Systems, die Ihre Gäste sehen.",
+      "embed": "Setzen Sie den Knopf auf Ihre Website",
+      "embedSub": "Fügen Sie diese Zeile in Ihre Website ein oder teilen Sie den direkten Link.",
+      "copy": "Kopieren",
+      "copied": "Kopiert.",
+      "copyLink": "Link kopieren",
+      "linkCopied": "Link kopiert.",
+      "copyFailed": "Kopieren fehlgeschlagen; markieren Sie den Text selbst.",
+      "google": "Auch auf Google stellen",
+      "design": "Design",
+      "designSub": "Logo, Fotos, Farben, Schrift und Arrangements stellen Sie im visuellen Editor ein. Die Vorschau daneben zeigt die veröffentlichte Version; einen Entwurf sehen Sie hier erst nach dem Veröffentlichen.",
+      "changeDesign": "Design anpassen",
+      "layout": "Layout: {name}",
+      "logo": "Logo platziert",
+      "noLogo": "Noch kein Logo",
+      "published": "Veröffentlicht",
+      "draftWaiting": "Entwurf wartet auf Veröffentlichung",
+      "never": "Noch nicht veröffentlicht",
+      "colours": "Farben des Designs",
+      "questions": "Was Sie den Gast fragen",
+      "questionsSub": "Jedes zusätzliche Feld kann Buchungen kosten. Fragen Sie nur, was Ihr Team wirklich nutzt.",
+      "occasionHidden": "Ausgeblendet, solange der Gast einen Reservierungstyp wählt.",
+      "typesActive": "Der Gast wählt verpflichtend, wofür er kommt: {names}. Nur die Namen, nie Ihre internen Farben.",
+      "noTypes": "Der Gast wählt verpflichtend, wofür er kommt. Noch ist kein Typ an.",
+      "manageTypes": "Reservierungstypen verwalten",
+      "steer": "Lenken, ohne zu drängen",
+      "nudge": "Vollere Zeiten ehrlich benennen",
+      "nudgeHint": "Ist ein Zeitfenster voll, sagt die Seite das und bietet die Viertelstunde davor und danach an.",
+      "bxHint": "Ein Vorteil, wenn der Gast zu einer günstigeren Zeit kommt, zum Beispiel ein Begrüßungsgetränk um 17:00. Nur zu Zeiten, in denen wirklich Platz ist.",
+      "manageOffers": "Angebote verwalten",
+      "manageBx": "Booking Experiences verwalten",
+      "live": "Live-Vorschau — klicken Sie sich durch",
+      "again": "Neu starten"
     }
   },
   "notify": {

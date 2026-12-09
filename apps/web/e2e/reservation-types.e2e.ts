@@ -113,7 +113,7 @@ test('the admin adds types and switches the widget question on', async ({ page }
   await expect(page.getByText('2 types · 2 actief')).toBeVisible();
   await shot(page, '01-settings-types.desktop.nl');
 
-  await page.goto(`/l/${AMERSFOORT}/settings/widget`);
+  await page.goto(`/l/${AMERSFOORT}/settings/wed`);
   // FEAT-021: the questions are a tab of the widget editor.
   await page.getByRole('tab', { name: 'Vragen' }).click();
   await page.getByRole('switch', { name: 'Vraag naar het reserveringstype' }).click();

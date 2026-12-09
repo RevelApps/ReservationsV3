@@ -1040,6 +1040,50 @@ describe('tag catalogues as in the prototype (FEAT-024 P9)', () => {
   });
 });
 
+// FEAT-024 P9: the booking widget overview, with the visual editor as its own entry.
+describe('booking widget overview (FEAT-024 P9)', () => {
+  const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'serif', corners: 12 });
+  const widget = {
+    [`GET ${BASE}/widget-design`]: () =>
+      ok({
+        draft: design,
+        published: design,
+        everPublished: true,
+        changed: true,
+        version: 3,
+        draftSavedAt: null,
+        publishedAt: null,
+        publishedBy: null,
+      }),
+    [`GET ${BASE}/widget-embed`]: () =>
+      ok({ domains: [], version: 0, slug: 'noord', baseUrl: 'https://book.guestit.nl' }),
+    [`GET ${BASE}/widget-assets`]: () => ok({ items: [] }),
+  };
+
+  it('shows the code, the design at a glance and saves a question at once', async () => {
+    const api = setup({
+      ...widget,
+      [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), ...(body as object), version: 4 }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/settings/widget`);
+    expect(await screen.findByRole('heading', { name: 'Boekingswidget', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText(/data-guestit="noord"/)).toBeInTheDocument();
+    expect(screen.getByText('book.guestit.nl/book/noord')).toBeInTheDocument();
+    expect(screen.getByText('Concept wacht op publiceren')).toBeInTheDocument();
+    // The fuller-times hint is not on the booking page yet: shown as not available, not as a switch.
+    expect(screen.getByText('Vollere tijden eerlijk benoemen').closest('.linkrow')!.textContent).toContain(
+      'Nog niet beschikbaar',
+    );
+    fireEvent.click(
+      screen.getByRole('switch', { name: screen.getAllByRole('switch')[0]!.getAttribute('aria-label')! }),
+    );
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({ version: 3 });
+    fireEvent.click(screen.getByRole('button', { name: /Ontwerp aanpassen/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/wed`));
+  });
+});
+
 describe('phases and offers', () => {
   it('refuses to delete a phase that is on a reservation and says why', async () => {
     const used = phase(1, { usage: 2 });
@@ -1358,7 +1402,8 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         });
       },
     });
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    // FEAT-024 P9: the visual editor is its own entry (`wed`); its Questions tab stays.
+    renderApp(`/l/${LOC_A}/settings/wed`);
     // FEAT-021: the questions moved to their own tab of the widget editor.
     fireEvent.click(await screen.findByRole('tab', { name: 'Vragen' }));
     fireEvent.click(await screen.findByRole('switch', { name: 'Vraag naar het reserveringstype' }));

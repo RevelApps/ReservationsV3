@@ -1059,7 +1059,8 @@
       "google": "Google Reservations",
       "pos": "Kassa",
       "import": "Importeren",
-      "staff": "Medewerkers"
+      "staff": "Medewerkers",
+      "wed": "Widgeteditor"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -3513,6 +3514,42 @@
       "d2Sub": "Sluiten wist alles onherroepelijk. Exporteer eerst.",
       "close": "Account sluiten",
       "closeContact": "Neem contact op met Guestit om je account te sluiten."
+    },
+    "widgetOverview": {
+      "title": "Boekingswidget",
+      "sub": "De enige pagina die je gasten van dit systeem te zien krijgen.",
+      "embed": "Zet de knop op je site",
+      "embedSub": "Plak deze regel in je website, of deel de directe link.",
+      "copy": "Kopieer",
+      "copied": "Gekopieerd.",
+      "copyLink": "Link kopiëren",
+      "linkCopied": "Link gekopieerd.",
+      "copyFailed": "Kopiëren lukte niet; selecteer de tekst zelf.",
+      "google": "Ook op Google zetten",
+      "design": "Ontwerp",
+      "designSub": "Logo, foto's, kleuren, lettertype en arrangementen stel je in de visuele editor in. Het voorbeeld hiernaast toont de gepubliceerde versie; een concept zie je pas hier na Publiceren.",
+      "changeDesign": "Ontwerp aanpassen",
+      "layout": "Layout: {name}",
+      "logo": "Logo geplaatst",
+      "noLogo": "Nog geen logo",
+      "published": "Gepubliceerd",
+      "draftWaiting": "Concept wacht op publiceren",
+      "never": "Nog niet gepubliceerd",
+      "colours": "Kleuren van het ontwerp",
+      "questions": "Wat je aan de gast vraagt",
+      "questionsSub": "Elk extra veld kan je boekingen kosten. Vraag alleen wat je team echt gebruikt.",
+      "occasionHidden": "Verborgen zolang de gast een reserveringstype kiest.",
+      "typesActive": "De gast kiest verplicht waarvoor hij komt: {names}. Alleen de namen, nooit je interne kleuren.",
+      "noTypes": "De gast kiest verplicht waarvoor hij komt. Er staat nog geen type aan.",
+      "manageTypes": "Reserveringstypes beheren",
+      "steer": "Sturen zonder te duwen",
+      "nudge": "Vollere tijden eerlijk benoemen",
+      "nudgeHint": "Zit een tijdslot vol, dan zegt de pagina dat en biedt het kwartier ervoor en erna aan.",
+      "bxHint": "Een voordeel als de gast op een gunstiger tijd komt, bijvoorbeeld een welkomstdrankje om 17:00. Alleen op tijden waar echt plaats is.",
+      "manageOffers": "Aanbiedingen beheren",
+      "manageBx": "Booking Experiences beheren",
+      "live": "Live voorbeeld — klik erdoorheen",
+      "again": "Opnieuw"
     }
   },
   "notify": {

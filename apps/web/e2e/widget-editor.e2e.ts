@@ -41,7 +41,7 @@ async function open(browser: Browser, viewport = { width: 1280, height: 800 }) {
   const page = await (await browser.newContext({ locale: 'nl-NL', viewport })).newPage();
   await signIn(page, env.people.manager);
   await expect(page).not.toHaveURL(/\/login/);
-  await page.goto(`/l/${UTRECHT}/settings/widget`);
+  await page.goto(`/l/${UTRECHT}/settings/wed`);
   return page;
 }
 

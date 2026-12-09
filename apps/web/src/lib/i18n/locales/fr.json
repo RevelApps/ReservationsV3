@@ -1059,7 +1059,8 @@
       "google": "Google Reservations",
       "pos": "Caisse",
       "import": "Importer",
-      "staff": "Personnel"
+      "staff": "Personnel",
+      "wed": "Éditeur du widget"
     },
     "sub": {
       "general": "Informations, liste d'attente, clients sans réservation et argent.",
@@ -3513,6 +3514,42 @@
       "d2Sub": "La fermeture efface tout définitivement. Exportez d’abord.",
       "close": "Fermer le compte",
       "closeContact": "Contactez Guestit pour fermer votre compte."
+    },
+    "widgetOverview": {
+      "title": "Widget de réservation",
+      "sub": "La seule page de ce système que vos clients voient.",
+      "embed": "Mettez le bouton sur votre site",
+      "embedSub": "Collez cette ligne dans votre site, ou partagez le lien direct.",
+      "copy": "Copier",
+      "copied": "Copié.",
+      "copyLink": "Copier le lien",
+      "linkCopied": "Lien copié.",
+      "copyFailed": "La copie a échoué ; sélectionnez le texte vous-même.",
+      "google": "Mettre aussi sur Google",
+      "design": "Design",
+      "designSub": "Logo, photos, couleurs, police et formules se règlent dans l'éditeur visuel. L'aperçu à côté montre la version publiée ; un brouillon n'apparaît ici qu'après Publier.",
+      "changeDesign": "Modifier le design",
+      "layout": "Mise en page : {name}",
+      "logo": "Logo placé",
+      "noLogo": "Pas encore de logo",
+      "published": "Publié",
+      "draftWaiting": "Brouillon en attente de publication",
+      "never": "Pas encore publié",
+      "colours": "Couleurs du design",
+      "questions": "Ce que vous demandez au client",
+      "questionsSub": "Chaque champ en plus peut vous coûter des réservations. Ne demandez que ce que votre équipe utilise vraiment.",
+      "occasionHidden": "Masquée tant que le client choisit un type de réservation.",
+      "typesActive": "Le client choisit obligatoirement pourquoi il vient : {names}. Seulement les noms, jamais vos couleurs internes.",
+      "noTypes": "Le client choisit obligatoirement pourquoi il vient. Aucun type n'est encore activé.",
+      "manageTypes": "Gérer les types de réservation",
+      "steer": "Orienter sans pousser",
+      "nudge": "Nommer honnêtement les heures chargées",
+      "nudgeHint": "Quand un créneau est complet, la page le dit et propose le quart d'heure avant et après.",
+      "bxHint": "Un avantage quand le client vient à une meilleure heure, par exemple une boisson de bienvenue à 17 h. Seulement aux heures où il y a vraiment de la place.",
+      "manageOffers": "Gérer les offres",
+      "manageBx": "Gérer les Booking Experiences",
+      "live": "Aperçu en direct — cliquez pour parcourir",
+      "again": "Recommencer"
     }
   },
   "notify": {

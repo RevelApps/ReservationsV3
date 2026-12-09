@@ -28,6 +28,7 @@ export type SectionKey =
   | 'offers'
   | 'bx'
   | 'widget'
+  | 'wed'
   | 'emails'
   | 'messages'
   | 'google'
@@ -78,6 +79,8 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
     group: 'communication',
     sections: [
       { key: 'widget', icon: 'monitor', read: 'settings.modify', write: 'settings.modify' },
+      // FEAT-024 P9: as in v48, the visual widget editor is its own entry after the overview.
+      { key: 'wed', icon: 'palette', read: 'settings.modify', write: 'settings.modify' },
       { key: 'emails', icon: 'inbox', read: 'settings.modify', write: 'settings.modify' },
       { key: 'messages', icon: 'list', read: 'reservation.read', write: 'reservation.read' },
     ],
