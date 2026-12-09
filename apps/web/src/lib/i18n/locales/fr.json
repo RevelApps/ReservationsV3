@@ -488,7 +488,8 @@
         "general": "Général",
         "history": "Historique",
         "messages": "Messages",
-        "why": "Pourquoi cette table"
+        "why": "Pourquoi cette table",
+        "guest": "Client"
       },
       "saving": "Enregistrement…",
       "readOnly": "Lecture seule",
@@ -511,8 +512,16 @@
         "guest": "2. Client",
         "guestSub": "Guestit envoie ici la confirmation et le rappel.",
         "details": "3. Détails",
-        "detailsSub": "Occasion, étiquettes et une note pour l'équipe."
-      }
+        "detailsSub": "Occasion, étiquettes et une note pour l'équipe.",
+        "noteSub": "Apparaît sur la fiche de table et, avec Guestit POS, sur l'écran cuisine.",
+        "note": "2. Note pour l'équipe"
+      },
+      "add": "Ajouter",
+      "message": "Message",
+      "lastChanged": "Dernière modification — {who}",
+      "notSaved": "Non enregistré",
+      "undoChange": "Annuler la modification",
+      "conflict": "Quelqu'un d'autre a modifié cette réservation entre-temps ; vous voyez maintenant la dernière version."
     },
     "field": {
       "date": "Date",
@@ -540,7 +549,31 @@
       "tags": "Étiquettes",
       "tagsHint": "Séparées par des virgules, par exemple : Allergie, Table près de la fenêtre",
       "note": "Note pour l'équipe",
-      "offer": "Offre"
+      "offer": "Offre",
+      "notePlaceholder": "Allergie, occasion, préférence…",
+      "timeEarlier": "Plus tôt dans la journée",
+      "timeLater": "Plus tard dans la journée",
+      "durationShorter": "Raccourcir la durée de table",
+      "durationLonger": "Allonger la durée de table",
+      "noAssignYet": "Ne pas encore attribuer",
+      "bestMatch": "Meilleure correspondance",
+      "arrangement": "Formule",
+      "bookingStatusHint": "Si le client vient. Où il en est pendant le service figure ci-dessous.",
+      "visit": "Visite",
+      "phase": "Phase",
+      "manageAt": "Gérez la liste dans",
+      "phasesLink": "Phases de réservation",
+      "characteristics": "Étiquettes",
+      "characteristicsHint": "Ne vaut que pour cette réservation. Gérez la liste dans",
+      "tagsLink": "Étiquettes de réservation",
+      "zoneWithoutTable": "Zone sans table",
+      "zoneWithoutTableHint": "Compte dans la capacité de cette zone jusqu'à ce qu'il y ait une table.",
+      "freeAt": "{count, plural, one {# place libre à {time}.} other {# places libres à {time}.}}",
+      "nothingFree": "Rien de libre à cette heure — choisissez une autre heure.",
+      "standardStay": "Standard {stay} pour {guests}.",
+      "phaseHintSeated": "Le client est assis — vous voyez les phases à table.",
+      "phaseHintBefore": "Le client n'est pas encore arrivé.",
+      "sourceFixed": "La source d'une réservation enregistrée ne change pas."
     },
     "occurrence": {
       "legend": "De quelle heure s'agit-il ?",
@@ -618,7 +651,8 @@
     "offer": {
       "none": "Aucune offre",
       "booked": "Offre",
-      "hint": "Le serveur vérifie le jour, l'heure et le nombre de couverts de l'offre."
+      "hint": "Le serveur vérifie le jour, l'heure et le nombre de couverts de l'offre.",
+      "notValid": "{name} ne s'applique normalement pas à ce moment."
     },
     "phase": {
       "label": "Phase de réservation",
@@ -757,6 +791,21 @@
       "do": "Échanger les tables",
       "keep": "Ne pas déplacer",
       "done": "{a} est maintenant à {to}, {b} à {from}."
+    },
+    "guestTab": {
+      "traits": "Étiquettes client",
+      "noTraits": "Pas encore d'étiquettes client.",
+      "visits": "Visites",
+      "firstTime": "Ce client n'est encore jamais venu chez vous.",
+      "contact": "1. Coordonnées",
+      "traitsHint": "Appartiennent à la personne. Vous les modifiez dans le",
+      "profileLink": "profil client",
+      "history": "2. Historique du client",
+      "visitsPill": "{count, plural, one {# visite} other {# visites}}",
+      "historySub": "Construit à partir de vos propres réservations.",
+      "noShows": "Pas venu",
+      "times": "{count}×",
+      "openProfile": "Ouvrir le profil client"
     }
   },
   "wait": {

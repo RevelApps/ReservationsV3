@@ -488,7 +488,8 @@
         "general": "General",
         "history": "History",
         "messages": "Messages",
-        "why": "Why this table"
+        "why": "Why this table",
+        "guest": "Guest"
       },
       "saving": "Saving…",
       "readOnly": "View only",
@@ -511,8 +512,16 @@
         "guest": "2. Guest",
         "guestSub": "Guestit sends the confirmation and reminder here.",
         "details": "3. Details",
-        "detailsSub": "Occasion, tags and a note for the team."
-      }
+        "detailsSub": "Occasion, tags and a note for the team.",
+        "noteSub": "Appears on the table card and, with Guestit POS, on the kitchen display.",
+        "note": "2. Note for the team"
+      },
+      "add": "Add",
+      "message": "Message",
+      "lastChanged": "Last changed — {who}",
+      "notSaved": "Not saved",
+      "undoChange": "Undo the change",
+      "conflict": "Someone else changed this reservation in the meantime; you now see the latest version."
     },
     "field": {
       "date": "Date",
@@ -540,7 +549,31 @@
       "tags": "Tags",
       "tagsHint": "Separated by commas, for example: Allergy, Window table",
       "note": "Note for the team",
-      "offer": "Offer"
+      "offer": "Offer",
+      "notePlaceholder": "Allergy, occasion, preference…",
+      "timeEarlier": "Earlier in the day",
+      "timeLater": "Later in the day",
+      "durationShorter": "Shorten length of stay",
+      "durationLonger": "Extend length of stay",
+      "noAssignYet": "Do not assign yet",
+      "bestMatch": "Best match",
+      "arrangement": "Package",
+      "bookingStatusHint": "Whether the guest is coming. Where they are during service is shown below.",
+      "visit": "Visit",
+      "phase": "Phase",
+      "manageAt": "Manage the list at",
+      "phasesLink": "Reservation phases",
+      "characteristics": "Tags",
+      "characteristicsHint": "Only applies to this booking. Manage the list at",
+      "tagsLink": "Reservation tags",
+      "zoneWithoutTable": "Zone without a table",
+      "zoneWithoutTableHint": "Counts towards this zone's capacity until there is a table.",
+      "freeAt": "{count, plural, one {# place free at {time}.} other {# places free at {time}.}}",
+      "nothingFree": "Nothing free at this time — choose another time.",
+      "standardStay": "Standard {stay} for {guests}.",
+      "phaseHintSeated": "The guest is seated — you see the phases for at the table.",
+      "phaseHintBefore": "The guest has yet to arrive.",
+      "sourceFixed": "The source of a saved reservation does not change."
     },
     "occurrence": {
       "legend": "Which time do you mean?",
@@ -618,7 +651,8 @@
     "offer": {
       "none": "No offer",
       "booked": "Offer",
-      "hint": "The server checks the offer’s day, time and party size."
+      "hint": "The server checks the offer’s day, time and party size.",
+      "notValid": "{name} does not normally apply at this moment."
     },
     "phase": {
       "label": "Reservation phase",
@@ -757,6 +791,21 @@
       "do": "Swap tables",
       "keep": "Do not move",
       "done": "{a} is now on {to}, {b} on {from}."
+    },
+    "guestTab": {
+      "traits": "Guest tags",
+      "noTraits": "No guest tags yet.",
+      "visits": "Visits",
+      "firstTime": "This guest has not visited you before.",
+      "contact": "1. Contact details",
+      "traitsHint": "Belong to the person. You change them in the",
+      "profileLink": "guest profile",
+      "history": "2. Guest history",
+      "visitsPill": "{count, plural, one {# visit} other {# visits}}",
+      "historySub": "Built from your own reservations.",
+      "noShows": "Did not come",
+      "times": "{count}×",
+      "openProfile": "Open guest profile"
     }
   },
   "wait": {

@@ -183,6 +183,7 @@ export function PhoneBookings() {
             floor={floor.data}
             onClose={close}
             onCreated={() => undefined}
+            onAdd={() => update({ r: 'new' })}
           />
         </SlideOver>
       ) : null}

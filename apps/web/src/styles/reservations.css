@@ -3692,3 +3692,36 @@ body:has(.toast) .planbody .mx-wrap {
 .modegrid.docked {
   min-height: calc(100dvh - 190px);
 }
+
+/* FEAT-024 P5: the editor's characteristic pills (toggle buttons), figures and inline links. */
+.tagbtn {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: 999px;
+}
+.tagbtn[aria-pressed='false'] .tagpill {
+  color: var(--ink-3);
+  border-color: var(--hairline);
+  background: transparent;
+}
+.tagbtn:focus-visible {
+  outline: 2px solid var(--focus, #2f6fdb);
+  outline-offset: 2px;
+}
+.bigfig {
+  font-size: 20px;
+  font-weight: 700;
+}
+.bigfig.cau {
+  color: var(--caution);
+}
+.btn-text.inline {
+  padding: 0;
+  min-height: 0;
+  display: inline;
+}
+.edcard .rowflex.wrap .chip .pill {
+  margin-left: 6px;
+}

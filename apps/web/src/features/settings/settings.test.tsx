@@ -429,8 +429,9 @@ describe('the reservation editor (block B22a)', () => {
       [`POST ${BASE}/reservations/${r.id}/phase`]: () => ok({ ...r, phaseId: p.id, version: r.version + 1 }),
     });
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
-    const picker = await screen.findByRole('combobox', { name: 'Reserveringsfase' });
-    fireEvent.change(picker, { target: { value: p.id } });
+    // FEAT-024 P5: the phases are chips in the editor (prototype), no longer a header select.
+    const picker = await screen.findByRole('group', { name: 'Fase' });
+    fireEvent.click(within(picker).getByRole('button', { name: 'Bevestiging gebeld' }));
     await screen.findByText('Fase bijgewerkt');
     expect(api.calls.find((c) => c.key === `POST ${BASE}/reservations/${r.id}/phase`)!.body).toEqual({
       phaseId: p.id,

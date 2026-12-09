@@ -488,7 +488,8 @@
         "general": "Algemeen",
         "history": "Historie",
         "messages": "Berichten",
-        "why": "Waarom deze tafel"
+        "why": "Waarom deze tafel",
+        "guest": "Gast"
       },
       "saving": "Bezig met opslaan…",
       "readOnly": "Alleen bekijken",
@@ -511,8 +512,16 @@
         "guest": "2. Gast",
         "guestSub": "Hierop stuurt Guestit de bevestiging en de herinnering.",
         "details": "3. Details",
-        "detailsSub": "Gelegenheid, kenmerken en een notitie voor het team."
-      }
+        "detailsSub": "Gelegenheid, kenmerken en een notitie voor het team.",
+        "noteSub": "Verschijnt op de tafelkaart en, met Guestit Kassa, op het keukenscherm.",
+        "note": "2. Notitie voor het team"
+      },
+      "add": "Toevoegen",
+      "message": "Bericht",
+      "lastChanged": "Laatst gewijzigd — {who}",
+      "notSaved": "Niet opgeslagen",
+      "undoChange": "Wijziging terugdraaien",
+      "conflict": "Iemand anders heeft deze reservering intussen gewijzigd; je ziet nu de nieuwste versie."
     },
     "field": {
       "date": "Datum",
@@ -540,7 +549,31 @@
       "tags": "Kenmerken",
       "tagsHint": "Gescheiden door komma's, bijvoorbeeld: Allergie, Raamtafel",
       "note": "Notitie voor het team",
-      "offer": "Aanbieding"
+      "offer": "Aanbieding",
+      "notePlaceholder": "Allergie, gelegenheid, voorkeur…",
+      "timeEarlier": "Eerder op de dag",
+      "timeLater": "Later op de dag",
+      "durationShorter": "Verblijfsduur verkorten",
+      "durationLonger": "Verblijfsduur verlengen",
+      "noAssignYet": "Nog niet toewijzen",
+      "bestMatch": "Beste match",
+      "arrangement": "Arrangement",
+      "bookingStatusHint": "Of de gast komt. Waar hij tijdens de dienst is, staat hieronder.",
+      "visit": "Bezoek",
+      "phase": "Fase",
+      "manageAt": "Beheer de lijst bij",
+      "phasesLink": "Reserveringsfases",
+      "characteristics": "Kenmerken",
+      "characteristicsHint": "Geldt alleen voor deze boeking. Beheer de lijst bij",
+      "tagsLink": "Reserveringskenmerken",
+      "zoneWithoutTable": "Zone zonder tafel",
+      "zoneWithoutTableHint": "Telt mee in de capaciteit van deze zone tot er een tafel is.",
+      "freeAt": "{count, plural, one {# plek vrij om {time}.} other {# plekken vrij om {time}.}}",
+      "nothingFree": "Niets vrij op dit tijdstip — kies een andere tijd.",
+      "standardStay": "Standaard {stay} voor {guests}.",
+      "phaseHintSeated": "De gast zit — je ziet de fases voor aan tafel.",
+      "phaseHintBefore": "De gast moet nog komen.",
+      "sourceFixed": "De bron van een opgeslagen reservering verandert niet."
     },
     "occurrence": {
       "legend": "Welke keer bedoel je?",
@@ -618,7 +651,8 @@
     "offer": {
       "none": "Geen aanbieding",
       "booked": "Aanbieding",
-      "hint": "De server controleert dag, tijd en gezelschap van de aanbieding."
+      "hint": "De server controleert dag, tijd en gezelschap van de aanbieding.",
+      "notValid": "{name} geldt normaal niet op dit moment."
     },
     "phase": {
       "label": "Reserveringsfase",
@@ -757,6 +791,21 @@
       "do": "Wissel van tafel",
       "keep": "Niet verplaatsen",
       "done": "{a} zit nu op {to}, {b} op {from}."
+    },
+    "guestTab": {
+      "traits": "Gastkenmerken",
+      "noTraits": "Nog geen gastkenmerken.",
+      "visits": "Bezoeken",
+      "firstTime": "Deze gast is nog niet eerder bij je geweest.",
+      "contact": "1. Contactgegevens",
+      "traitsHint": "Horen bij de persoon. Aanpassen doe je in het",
+      "profileLink": "gastprofiel",
+      "history": "2. Gastgeschiedenis",
+      "visitsPill": "{count, plural, one {# bezoek} other {# bezoeken}}",
+      "historySub": "Opgebouwd uit je eigen reserveringen.",
+      "noShows": "Niet gekomen",
+      "times": "{count}×",
+      "openProfile": "Open gastprofiel"
     }
   },
   "wait": {

@@ -318,6 +318,7 @@ export function FloorPage() {
               floor={floor.data}
               onClose={closePanel}
               onCreated={() => undefined}
+              onAdd={() => go({ r: 'new', table: null })}
             />
           </SlideOver>
         ) : null}

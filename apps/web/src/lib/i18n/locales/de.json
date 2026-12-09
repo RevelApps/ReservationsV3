@@ -488,7 +488,8 @@
         "general": "Allgemein",
         "history": "Verlauf",
         "messages": "Nachrichten",
-        "why": "Warum dieser Tisch"
+        "why": "Warum dieser Tisch",
+        "guest": "Gast"
       },
       "saving": "Wird gespeichert…",
       "readOnly": "Nur ansehen",
@@ -511,8 +512,16 @@
         "guest": "2. Gast",
         "guestSub": "Guestit sendet die Bestätigung und die Erinnerung hierhin.",
         "details": "3. Details",
-        "detailsSub": "Anlass, Merkmale und eine Notiz für das Team."
-      }
+        "detailsSub": "Anlass, Merkmale und eine Notiz für das Team.",
+        "noteSub": "Erscheint auf der Tischkarte und, mit Guestit POS, auf dem Küchenbildschirm.",
+        "note": "2. Notiz für das Team"
+      },
+      "add": "Hinzufügen",
+      "message": "Nachricht",
+      "lastChanged": "Zuletzt geändert — {who}",
+      "notSaved": "Nicht gespeichert",
+      "undoChange": "Änderung zurücknehmen",
+      "conflict": "Jemand anderes hat diese Reservierung inzwischen geändert; Sie sehen jetzt die neueste Version."
     },
     "field": {
       "date": "Datum",
@@ -540,7 +549,31 @@
       "tags": "Merkmale",
       "tagsHint": "Durch Kommas getrennt, zum Beispiel: Allergie, Fenstertisch",
       "note": "Notiz für das Team",
-      "offer": "Angebot"
+      "offer": "Angebot",
+      "notePlaceholder": "Allergie, Anlass, Vorliebe…",
+      "timeEarlier": "Früher am Tag",
+      "timeLater": "Später am Tag",
+      "durationShorter": "Aufenthaltsdauer verkürzen",
+      "durationLonger": "Aufenthaltsdauer verlängern",
+      "noAssignYet": "Noch nicht zuweisen",
+      "bestMatch": "Beste Übereinstimmung",
+      "arrangement": "Arrangement",
+      "bookingStatusHint": "Ob der Gast kommt. Wo er während des Service ist, steht darunter.",
+      "visit": "Besuch",
+      "phase": "Phase",
+      "manageAt": "Verwalten Sie die Liste unter",
+      "phasesLink": "Reservierungsphasen",
+      "characteristics": "Merkmale",
+      "characteristicsHint": "Gilt nur für diese Buchung. Verwalten Sie die Liste unter",
+      "tagsLink": "Reservierungsmerkmale",
+      "zoneWithoutTable": "Bereich ohne Tisch",
+      "zoneWithoutTableHint": "Zählt zur Kapazität dieses Bereichs, bis es einen Tisch gibt.",
+      "freeAt": "{count, plural, one {# Platz frei um {time}.} other {# Plätze frei um {time}.}}",
+      "nothingFree": "Zu dieser Zeit ist nichts frei — wählen Sie eine andere Zeit.",
+      "standardStay": "Standard {stay} für {guests}.",
+      "phaseHintSeated": "Der Gast sitzt — Sie sehen die Phasen am Tisch.",
+      "phaseHintBefore": "Der Gast kommt noch.",
+      "sourceFixed": "Die Quelle einer gespeicherten Reservierung ändert sich nicht."
     },
     "occurrence": {
       "legend": "Welche Uhrzeit meinen Sie?",
@@ -618,7 +651,8 @@
     "offer": {
       "none": "Kein Angebot",
       "booked": "Angebot",
-      "hint": "Der Server prüft Tag, Uhrzeit und Personenzahl des Angebots."
+      "hint": "Der Server prüft Tag, Uhrzeit und Personenzahl des Angebots.",
+      "notValid": "{name} gilt normalerweise nicht zu diesem Zeitpunkt."
     },
     "phase": {
       "label": "Reservierungsphase",
@@ -757,6 +791,21 @@
       "do": "Tische tauschen",
       "keep": "Nicht verschieben",
       "done": "{a} sitzt jetzt an {to}, {b} an {from}."
+    },
+    "guestTab": {
+      "traits": "Gästemerkmale",
+      "noTraits": "Noch keine Gästemerkmale.",
+      "visits": "Besuche",
+      "firstTime": "Dieser Gast war noch nicht bei Ihnen.",
+      "contact": "1. Kontaktdaten",
+      "traitsHint": "Gehören zur Person. Ändern können Sie sie im",
+      "profileLink": "Gästeprofil",
+      "history": "2. Gästehistorie",
+      "visitsPill": "{count, plural, one {# Besuch} other {# Besuche}}",
+      "historySub": "Aus Ihren eigenen Reservierungen aufgebaut.",
+      "noShows": "Nicht erschienen",
+      "times": "{count}×",
+      "openProfile": "Gästeprofil öffnen"
     }
   },
   "wait": {

@@ -67,6 +67,16 @@ async function choose(select: Locator, text: string) {
   await select.selectOption(value!);
 }
 
+/** FEAT-024 P5: the table is a chip in the editor's "Tafel" group (prototype); `label` is its name, e.g. "K1 ". */
+async function pickSeat(page: Page, label: string) {
+  const chip = editor(page)
+    .getByRole('group', { name: 'Tafel', exact: true })
+    .getByRole('button')
+    .filter({ hasText: new RegExp(`^${label.trim()} `) });
+  await chip.first().click();
+  await expect(chip.first()).toHaveAttribute('aria-pressed', 'true');
+}
+
 /** Creates a reservation through the editor (Dutch) and waits for the server's answer. */
 async function create(
   page: Page,
@@ -83,7 +93,7 @@ async function create(
     await editor(page)
       .getByLabel(/^Personen/)
       .fill(String(values.party));
-  if (values.seat) await choose(editor(page).getByLabel('Tafel'), values.seat);
+  if (values.seat) await pickSeat(page, values.seat);
   if (values.request) await editor(page).getByRole('button', { name: 'Aangevraagd' }).click();
   await editor(page).getByLabel(/^Naam/).fill(values.name);
   if (values.occasion) await editor(page).getByLabel('Gelegenheid').fill(values.occasion);
@@ -101,7 +111,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await page.locator('.qp-adv summary').click();
     await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
     await choose(editor(page).getByLabel(/^Tijd/), '19:00');
-    await choose(editor(page).getByLabel('Tafel'), 'K1 ');
+    await pickSeat(page, 'K1 ');
     await editor(page).getByLabel(/^Naam/).fill('E2E Bakker');
     await editor(page).getByLabel('Gelegenheid').fill('Verjaardag');
     const posts: string[] = [];
@@ -124,8 +134,9 @@ test.describe('the reservation workflow (Dutch)', () => {
       .getByLabel(/^Personen/)
       .fill('3');
     await editor(page).getByLabel('Gelegenheid').fill('Jubileum');
-    await editor(page).getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-    await expect(page.getByText('Wijzigingen opgeslagen.')).toBeVisible();
+    // FEAT-024 P5: each change saves itself when the field is left — no Save button.
+    await editor(page).getByLabel('Gelegenheid').press('Tab');
+    await expect(editor(page).getByText('Alle wijzigingen opgeslagen')).toBeVisible();
     await expect(row(page, 'E2E Bakker')).toContainText('Jubileum');
     await expect(row(page, 'E2E Bakker').getByRole('cell').nth(2)).toHaveText('3');
 
@@ -143,9 +154,12 @@ test.describe('the reservation workflow (Dutch)', () => {
     await editor(page)
       .getByLabel(/^Personen/)
       .fill('6');
-    await editor(page).getByRole('button', { name: 'Wijzigingen opslaan' }).click();
+    // FEAT-024 P5: leaving the field saves; the refusal says why and nothing is saved.
+    await editor(page)
+      .getByLabel(/^Personen/)
+      .press('Tab');
     await expect(editor(page).getByRole('alert')).toBeVisible();
-    await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
+    await expect(editor(page).getByText('Niet opgeslagen')).toBeVisible();
     await expect(row(page, 'E2E Klein').getByRole('cell').nth(2)).toHaveText('2');
     await page.reload();
     await expect(row(page, 'E2E Klein').getByRole('cell').nth(2)).toHaveText('2');
@@ -523,7 +537,8 @@ for (const viewport of WIDTHS) {
       await note.scrollIntoViewIfNeeded({ timeout: 1000 });
       await expect(note).toBeInViewport({ timeout: 1000 });
     }).toPass({ timeout: 10_000 });
-    await expect(editor(page).getByRole('button', { name: 'Wijzigingen opslaan' })).toBeInViewport();
+    // FEAT-024 P5: no Save button any more; the footer ("+ Add") must be reachable.
+    await expect(editor(page).getByRole('button', { name: 'Toevoegen' })).toBeInViewport();
     const heading = editor(page).getByRole('heading', { level: 2, name });
     await expect(heading).toBeInViewport();
     // The whole name is readable: nothing of it is cut off.

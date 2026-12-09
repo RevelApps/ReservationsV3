@@ -360,20 +360,17 @@ describe('provisional and locked tables in the reservation screens (DR-71)', () 
       },
     });
     renderApp(page(`&r=${r.id}`));
-    const select = await screen.findByLabelText('Tafel');
-    await waitFor(() =>
-      expect(
-        within(select)
-          .getAllByRole('option')
-          .map((o) => o.textContent),
-      ).toContain('K1 · 4 plaatsen · Kamer · Beste match'),
-    );
+    // FEAT-024 P5: the tables are chips (prototype), the server's best one marked "Beste match".
+    const seats = await screen.findByRole('group', { name: 'Tafel' });
+    const chip = (label: string) => within(seats).getByText(label).closest('button')!;
+    await waitFor(() => expect(chip('K1')).toHaveTextContent('K1 4pBeste match'));
+    expect(chip('K2')).toHaveAttribute('title', 'Kamer · 4 plaatsen');
     expect(screen.getAllByText('Voorlopig').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Tafel vastzetten' }));
     await screen.findByText('Tafel vastgezet.');
     expect(api.calls.find((c) => c.key.endsWith('/lock'))!.body).toEqual({ version: 1 });
-    await waitFor(() => expect(screen.getByLabelText('Tafel')).toBeDisabled());
+    await waitFor(() => expect(chip('K2')).toBeDisabled());
     expect(screen.getByText(/Ontgrendel hem om tafel, tijd, duur of gezelschap te wijzigen/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
     expect(screen.getByRole('menuitem', { name: 'Tafel ontgrendelen' })).toBeInTheDocument();

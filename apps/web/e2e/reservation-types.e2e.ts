@@ -169,10 +169,10 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   const types = page.getByRole('group', { name: 'Type', exact: true });
   await expect(types.getByRole('button', { name: 'High Wine' })).toHaveAttribute('aria-pressed', 'true');
   await shot(page, '05-editor-type.desktop.nl');
+  // FEAT-024 P5: a choice saves itself at once.
   await types.getByRole('button', { name: 'Lunch' }).click();
-  await page.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-  await expect(page.getByText('Wijzigingen opgeslagen.')).toBeVisible();
-  expect(await typeOf(address)).toBe('Lunch');
+  await expect(page.locator('.edcard').getByText('Alle wijzigingen opgeslagen')).toBeVisible();
+  await expect.poll(() => typeOf(address)).toBe('Lunch');
   const audit = await sql<{ n: number }>(
     env.ownerUrl,
     `SELECT count(*)::int AS n FROM audit_event a JOIN reservation r ON r.id = a.entity_id

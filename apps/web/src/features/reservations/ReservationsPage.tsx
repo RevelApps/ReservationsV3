@@ -928,6 +928,7 @@ export function ReservationsPage() {
             floor={floor.data}
             onClose={closePanel}
             onCreated={() => undefined}
+            onAdd={() => update({ r: 'new' })}
           />
         </SlideOver>
       ) : selected && selected !== 'new' && !loading ? (

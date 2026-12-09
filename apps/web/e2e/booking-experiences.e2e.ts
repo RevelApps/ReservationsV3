@@ -190,13 +190,13 @@ test('Floor Staff see the gift and record the reward; a move asks to keep or dro
   await expect(manager.getByRole('radio', { name: 'Beloning laten vervallen' })).toBeDisabled();
   await manager.getByText(/de beloning is afgesproken voor 17:30/).scrollIntoViewIfNeeded();
   await shot(manager, '07-move-warning.desktop.nl');
-  await manager.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
+  // FEAT-024 P5: the move saves itself, but not before staff chose what happens to the reward.
   await expect(
     manager.getByText('Kies bij de Booking Experience of de beloning blijft of vervalt.').first(),
   ).toBeVisible();
   await manager.getByRole('radio', { name: 'Beloning behouden' }).check();
-  await manager.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-  await expect(manager.getByRole('status').filter({ hasText: 'Wijzigingen opgeslagen.' })).toBeVisible();
+  await expect(manager.locator('.edcard').getByText('Alle wijzigingen opgeslagen')).toBeVisible();
+  await expect(manager.getByLabel(/^Tijd\*?$/)).toHaveValue(/18:00$/);
   const [audit] = await sql<{ n: string }>(
     env.ownerUrl,
     "SELECT count(*)::text AS n FROM audit_event WHERE location_id = $1 AND action = 'reservation.experience_kept'",

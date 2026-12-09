@@ -73,6 +73,8 @@ test('a booking with an e-mail address queues its confirmation and plans its rem
   await expect(editor(page).getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Tijd/), '21:30');
   await editor(page).getByLabel(/^Naam/).fill('E2E Bericht');
+  // FEAT-024 P5: the contact details are on the Guest tab (prototype).
+  await editor(page).getByRole('tab', { name: 'Gast' }).click();
   await editor(page).getByLabel('E-mail').fill('bericht@example.nl');
   await editor(page).getByRole('button', { name: 'Opslaan als reservering' }).click();
   await expect(page.getByText('Reservering opgeslagen.')).toBeVisible();

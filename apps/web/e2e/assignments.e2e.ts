@@ -126,20 +126,19 @@ test.describe('the "to be assigned" work list (Dutch)', () => {
     ]);
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
     const editor = page.locator('.edcard');
-    const seat = editor.getByLabel('Tafel');
-    // The editor offers the engine's valid seats, the best one marked.
-    await expect(seat.locator('option', { hasText: 'Beste match' })).toHaveCount(1);
-    await seat.selectOption({
-      label: (await seat.locator('option', { hasText: 'Beste match' }).textContent())!.trim(),
-    });
-    await editor.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-    // The toast, not the editor's "Alle wijzigingen opgeslagen" status (both can show at once).
-    await expect(page.locator('.toast', { hasText: 'Wijzigingen opgeslagen.' })).toBeVisible();
+    // FEAT-024 P5: the editor offers the engine's valid seats as chips, the best one marked; a click saves.
+    const seat = editor.getByRole('group', { name: 'Tafel', exact: true }).getByRole('button', { name: /Beste match/ });
+    await expect(seat).toHaveCount(1);
+    await seat.click();
+    await expect(seat).toHaveAttribute('aria-pressed', 'true');
+    await expect(editor.getByText('Alle wijzigingen opgeslagen')).toBeVisible();
 
     await editor.getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Tafel vastzetten' }).click();
     await expect(page.getByText('Tafel vastgezet.')).toBeVisible();
-    await expect(seat).toBeDisabled();
+    await expect(
+      editor.getByRole('group', { name: 'Tafel', exact: true }).locator('button[aria-pressed="true"]'),
+    ).toBeDisabled();
     await expect(editor.getByText('Vastgezet', { exact: true })).toBeVisible();
     // The list behind the slide-over (the day opens as the matrix; DR-116).
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=list&r=${id}`);

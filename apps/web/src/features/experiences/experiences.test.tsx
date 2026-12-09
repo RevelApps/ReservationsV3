@@ -233,14 +233,13 @@ describe('moving a reservation with a reward (FEAT-007 O2; acceptance 5)', () =>
     const time = await screen.findByLabelText(/^Tijd\*?$/);
     fireEvent.change(time, { target: { value: `${DATE} 19:00` } });
     expect(await screen.findByText(/de beloning is afgesproken voor 17:30/)).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
+    // FEAT-024 P5: the move saves itself — but not before staff chose what happens to the reward.
     expect(
       await screen.findAllByText('Kies bij de Booking Experience of de beloning blijft of vervalt.'),
     ).not.toHaveLength(0);
     expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(0);
 
     fireEvent.click(screen.getByRole('radio', { name: 'Beloning laten vervallen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
     await waitFor(() => expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PATCH ${BASE}/reservations/${r.id}`)!.body).toMatchObject({
       version: 1,
@@ -265,7 +264,8 @@ describe('moving a reservation with a reward (FEAT-007 O2; acceptance 5)', () =>
     fireEvent.change(screen.getByLabelText(/^Tijd\*?$/), { target: { value: `${DATE} 17:30` } });
     expect(screen.queryByRole('radio', { name: 'Beloning behouden' })).toBeNull();
     fireEvent.change(screen.getByLabelText(/^Personen/), { target: { value: '3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
+    // FEAT-024 P5: saved when the field is left.
+    fireEvent.blur(screen.getByLabelText(/^Personen/));
     await waitFor(() => expect(api.count(`PATCH ${BASE}/reservations/${r.id}`)).toBe(1));
     const body = api.calls.find((c) => c.key === `PATCH ${BASE}/reservations/${r.id}`)!.body as {
       patch: Record<string, unknown>;
@@ -298,7 +298,8 @@ describe('register DR-94: a new reservation typed before the floor has loaded', 
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Vroeg getypt' } });
     release();
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
-    await waitFor(() => expect(screen.getByLabelText(/^Tafel/)).toHaveValue(`zone:${ZONE_KAMER}`));
+    // FEAT-024 P5: without a table the zone is chosen under "Zone without a table" (prototype).
+    await waitFor(() => expect(screen.getByLabelText('Zone zonder tafel')).toHaveValue(`zone:${ZONE_KAMER}`));
     expect(screen.getByLabelText(/^Naam/)).toHaveValue('Vroeg getypt');
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
     await screen.findByText('Reservering opgeslagen.');
