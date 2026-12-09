@@ -395,13 +395,18 @@
       "cancel": "Annuleren",
       "noShow": "No-show",
       "restore": "Terugzetten naar bevestigd",
-      "confirm": "Aanvraag bevestigen"
+      "confirm": "Aanvraag bevestigen",
+      "resend": "Bevestiging opnieuw",
+      "toWaitlist": "Naar wachtlijst",
+      "delete": "Verwijderen"
     },
     "done": {
       "cancelled": "Reservering geannuleerd.",
       "noShow": "Gemarkeerd als no-show.",
       "restored": "Reservering teruggezet.",
-      "confirmed": "Aanvraag bevestigd."
+      "confirmed": "Aanvraag bevestigd.",
+      "resent": "Bevestiging opnieuw klaargezet voor verzending.",
+      "deleted": "Reservering verwijderd (geannuleerd en verborgen; blijft in de historie)."
     },
     "mode": {
       "label": "Weergave",
@@ -806,6 +811,12 @@
       "noShows": "Niet gekomen",
       "times": "{count}×",
       "openProfile": "Open gastprofiel"
+    },
+    "reminder": {
+      "planned": "Herinnering: 24 uur vooraf per e-mail.",
+      "plannedSms": "Herinnering: 24 uur vooraf per e-mail en sms.",
+      "off": "Geen herinnering: herinneringen staan uit voor deze locatie.",
+      "none": "{count, plural, one {Geen herinnering: # dag vooruit geboekt, de drempel is {min}.} other {Geen herinnering: # dagen vooruit geboekt, de drempel is {min}.}}"
     }
   },
   "wait": {
@@ -3699,7 +3710,9 @@
       "partySize": "Groepsgrootte gewijzigd",
       "status": "Status gewijzigd",
       "details": "Gegevens gewijzigd",
-      "other": "Gewijzigd"
+      "other": "Gewijzigd",
+      "hidden": "Verwijderd (geannuleerd en verborgen)",
+      "resent": "Bevestiging opnieuw verstuurd"
     },
     "via": "via {source}",
     "changed": "{field} gewijzigd",

@@ -395,13 +395,18 @@
       "cancel": "Stornieren",
       "noShow": "No-Show",
       "restore": "Wieder auf bestätigt setzen",
-      "confirm": "Anfrage bestätigen"
+      "confirm": "Anfrage bestätigen",
+      "resend": "Bestätigung erneut senden",
+      "toWaitlist": "Auf die Warteliste",
+      "delete": "Löschen"
     },
     "done": {
       "cancelled": "Reservierung storniert.",
       "noShow": "Als No-Show markiert.",
       "restored": "Reservierung wiederhergestellt.",
-      "confirmed": "Anfrage bestätigt."
+      "confirmed": "Anfrage bestätigt.",
+      "resent": "Bestätigung wird erneut gesendet.",
+      "deleted": "Reservierung gelöscht (storniert und ausgeblendet; bleibt im Verlauf)."
     },
     "mode": {
       "label": "Ansicht",
@@ -806,6 +811,12 @@
       "noShows": "Nicht erschienen",
       "times": "{count}×",
       "openProfile": "Gästeprofil öffnen"
+    },
+    "reminder": {
+      "planned": "Erinnerung: 24 Stunden vorher per E-Mail.",
+      "plannedSms": "Erinnerung: 24 Stunden vorher per E-Mail und SMS.",
+      "off": "Keine Erinnerung: Erinnerungen sind für diesen Standort aus.",
+      "none": "{count, plural, one {Keine Erinnerung: # Tag im Voraus gebucht, die Schwelle ist {min}.} other {Keine Erinnerung: # Tage im Voraus gebucht, die Schwelle ist {min}.}}"
     }
   },
   "wait": {
@@ -3699,7 +3710,9 @@
       "partySize": "Personenzahl geändert",
       "status": "Status geändert",
       "details": "Angaben geändert",
-      "other": "Geändert"
+      "other": "Geändert",
+      "hidden": "Gelöscht (storniert und ausgeblendet)",
+      "resent": "Bestätigung erneut gesendet"
     },
     "via": "über {source}",
     "changed": "{field} geändert",

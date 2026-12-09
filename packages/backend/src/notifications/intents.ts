@@ -33,6 +33,8 @@ export type NotificationIntent =
   | { kind: 'reopened'; reservationId: string }
   /** Cancelled by the guest or staff: planned messages are dropped and the cancellation is sent. */
   | { kind: 'cancelled'; reservationId: string }
+  /** FEAT-024 P5: staff send the confirmation (or "request received") once more. */
+  | { kind: 'resend_confirmation'; reservationId: string }
   /** Marked as a no-show: planned messages are dropped. */
   | { kind: 'no_show'; reservationId: string }
   /** A waitlist guest is offered a table. */
@@ -194,6 +196,13 @@ export class NotificationPlanner {
           settings.sms,
         );
         if (confirmed) await this.reminder(trx, scope, subject, startAt, now, settings);
+        return;
+      }
+      case 'resend_confirmation': {
+        if (reservation.visit_status !== 'expected') return;
+        if (reservation.booking_status !== 'confirmed' && reservation.booking_status !== 'request') return;
+        const template = reservation.booking_status === 'confirmed' ? 'confirmation' : 'request_received';
+        await this.message(trx, scope, subject, template, now, now, true, settings.sms);
         return;
       }
       case 'request_confirmed':

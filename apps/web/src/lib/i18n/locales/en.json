@@ -395,13 +395,18 @@
       "cancel": "Cancel",
       "noShow": "No-show",
       "restore": "Restore to confirmed",
-      "confirm": "Confirm request"
+      "confirm": "Confirm request",
+      "resend": "Resend confirmation",
+      "toWaitlist": "To waiting list",
+      "delete": "Delete"
     },
     "done": {
       "cancelled": "Reservation cancelled.",
       "noShow": "Marked as no-show.",
       "restored": "Reservation restored.",
-      "confirmed": "Request confirmed."
+      "confirmed": "Request confirmed.",
+      "resent": "Confirmation queued to be sent again.",
+      "deleted": "Reservation deleted (cancelled and hidden; it stays in the history)."
     },
     "mode": {
       "label": "View",
@@ -806,6 +811,12 @@
       "noShows": "Did not come",
       "times": "{count}×",
       "openProfile": "Open guest profile"
+    },
+    "reminder": {
+      "planned": "Reminder: 24 hours ahead by e-mail.",
+      "plannedSms": "Reminder: 24 hours ahead by e-mail and text message.",
+      "off": "No reminder: reminders are off for this location.",
+      "none": "{count, plural, one {No reminder: booked # day ahead, the threshold is {min}.} other {No reminder: booked # days ahead, the threshold is {min}.}}"
     }
   },
   "wait": {
@@ -3699,7 +3710,9 @@
       "partySize": "Party size changed",
       "status": "Status changed",
       "details": "Details changed",
-      "other": "Changed"
+      "other": "Changed",
+      "hidden": "Deleted (cancelled and hidden)",
+      "resent": "Confirmation sent again"
     },
     "via": "via {source}",
     "changed": "{field} changed",

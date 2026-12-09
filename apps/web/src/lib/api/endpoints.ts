@@ -131,6 +131,7 @@ import {
   Reservation,
   ReservationList,
   ReservationResult,
+  ReservationReminder,
   type UpdateReservationRequest,
   type UpdateWaitlistEntryRequest,
   type VisitRequest,
@@ -389,6 +390,16 @@ export const api = {
     }),
   cancelReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>
     apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/cancel`), { body, schema: Reservation }),
+  /** FEAT-024 P5: "Delete" — cancel and hide (DR-161 e). */
+  deleteReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/delete`), { body, schema: Reservation }),
+  resendConfirmation: (scope: Scope, id: string) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/resend-confirmation`), {
+      body: {},
+      schema: Reservation,
+    }),
+  reservationReminder: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(id)}/reminder`), { schema: ReservationReminder }),
   noShow: (scope: Scope, id: string, body: CancelReservationRequest) =>
     apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/no-show`), { body, schema: Reservation }),
   restoreReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>

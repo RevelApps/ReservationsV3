@@ -31,7 +31,13 @@ import type { CandidateReason } from '../constraints/constraint-engine';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
-import { addDays, type NotificationIntent, NotificationPlanner, syncDecisionOutcome } from '@guestit/backend';
+import {
+  addDays,
+  localDateAt,
+  type NotificationIntent,
+  NotificationPlanner,
+  syncDecisionOutcome,
+} from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
 import { analyse } from '../optimizer/explanation';
 import { effectiveConfig } from '../optimizer/optimizer-config.service';
@@ -181,6 +187,11 @@ export interface StatusOptions {
   version?: number;
 }
 
+interface ReleaseOptions extends StatusOptions {
+  /** FEAT-024 P5 ("Delete"): also hide the cancelled reservation from the day lists. */
+  hide?: boolean;
+}
+
 export interface ConfirmRequestInput extends StatusOptions {
   seatId?: string;
   zoneId?: string;
@@ -263,7 +274,12 @@ export class ReservationsService extends ScopedRepository {
   list(scope: TenantContext, query: ReservationListQuery): Promise<Reservation[]> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
-      let select = trx.selectFrom('reservation as r').select('r.id').where('r.location_id', '=', location);
+      let select = trx
+        .selectFrom('reservation as r')
+        .select('r.id')
+        .where('r.location_id', '=', location)
+        // FEAT-024 P5: a deleted (cancelled and hidden) reservation is left out of the day lists.
+        .where('r.hidden_at', 'is', null);
       select =
         query.businessDate !== undefined
           ? select.where('r.business_date', '=', query.businessDate as never)
@@ -470,6 +486,40 @@ export class ReservationsService extends ScopedRepository {
       const found = await loadReservation(trx, locationOf(scope), id);
       if (!found) throw ApiError.notFound();
       return found;
+    });
+  }
+
+  /**
+   * FEAT-024 P5: the reminder line (prototype `herinneringVoor`): whether a
+   * reminder is planned or sent (from the message log), and else why not —
+   * booked `daysAhead` days ahead against the threshold.
+   */
+  reminder(
+    scope: TenantContext,
+    id: string,
+  ): Promise<{ planned: boolean; sms: boolean; daysAhead: number; minDays: number; enabled: boolean }> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      const settings = await loadReservationSettings(trx, location);
+      const rows = await trx
+        .selectFrom('notification')
+        .select('channel')
+        .where('location_id', '=', location)
+        .where('reservation_id', '=', id)
+        .where('template', '=', 'reminder')
+        .where('status', 'in', ['queued', 'sent'])
+        .execute();
+      const booked = localDateAt(new Date(found.createdAt), found.timeZone);
+      const daysAhead = Math.round((Date.parse(found.businessDate) - Date.parse(booked)) / 86_400_000);
+      return {
+        planned: rows.some((row) => row.channel === 'email'),
+        sms: rows.some((row) => row.channel === 'sms'),
+        daysAhead,
+        minDays: settings.reminderMinDays,
+        enabled: settings.reminderEnabled,
+      };
     });
   }
 
@@ -1378,6 +1428,44 @@ export class ReservationsService extends ScopedRepository {
     return this.release(scope, id, actor, 'cancel', options);
   }
 
+  /**
+   * FEAT-024 P5 (register DR-161 e): "Delete" cancels a live reservation as
+   * Cancel does (capacity freed, the guest told) and hides it from the day
+   * lists, in one transaction. An already cancelled or no-show reservation is
+   * only hidden. Nothing is deleted: the reservation, its history and its
+   * audit records stay; audited as `reservation.hidden`.
+   */
+  async remove(scope: TenantContext, id: string, actor: AuditActor, options: StatusOptions = {}): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.cancel');
+    return this.release(scope, id, actor, 'cancel', { ...options, hide: true });
+  }
+
+  /**
+   * FEAT-024 P5: the confirmation (or "request received") queued once more by
+   * staff, through the one notification path; audited as
+   * `reservation.confirmation_resent`. Only a live, expected reservation with an
+   * e-mail address or phone number.
+   */
+  async resendConfirmation(scope: TenantContext, id: string, actor: AuditActor): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const current = await loadReservation(trx, location, id);
+      if (!current) throw ApiError.notFound();
+      const live =
+        (current.bookingStatus === 'confirmed' || current.bookingStatus === 'request') &&
+        current.visitStatus === 'expected';
+      if (!live) throw ApiError.invalidTransition('bookingStatus', 'not-live');
+      if (!current.guest?.email && !current.guest?.phone)
+        throw ApiError.validation([{ field: 'guest', code: 'no-contact' }]);
+      await this.record(trx, scope, actor, 'reservation.confirmation_resent', id, undefined, {
+        bookingStatus: current.bookingStatus,
+      });
+      await this.notify(trx, scope, { kind: 'resend_confirmation', reservationId: id });
+      return current;
+    });
+  }
+
   /** A no-show frees the table and records the fee per guest × party size; nothing is charged (RES-005). */
   async markNoShow(
     scope: TenantContext,
@@ -1394,13 +1482,20 @@ export class ReservationsService extends ScopedRepository {
     id: string,
     actor: AuditActor,
     command: 'cancel' | 'no_show',
-    options: StatusOptions,
+    options: ReleaseOptions,
   ): Promise<Reservation> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       const current = await loadReservation(trx, location, id);
       if (!current) throw ApiError.notFound();
       const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
+      // "Delete" of a reservation that is already cancelled or a no-show only hides it.
+      if (options.hide && (current.bookingStatus === 'cancelled' || current.bookingStatus === 'no_show')) {
+        const before = await this.locked(trx, scope, id, options.version, true);
+        if (await this.hidden(trx, location, id)) return before;
+        await this.hide(trx, scope, actor, id, this.clock.now());
+        return (await loadReservation(trx, location, id))!;
+      }
       if (first.kind === 'noop') return current;
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
       await this.capacity.lockStay(trx, scope, new Date(current.startAt), current.durationMinutes);
@@ -1438,8 +1533,32 @@ export class ReservationsService extends ScopedRepository {
         },
       );
       await this.notify(trx, scope, { kind: command === 'cancel' ? 'cancelled' : 'no_show', reservationId: id });
+      if (options.hide) {
+        await this.hide(trx, scope, actor, id, now);
+        return (await loadReservation(trx, location, id))!;
+      }
       return after;
     });
+  }
+
+  private async hidden(trx: Transaction<DB>, location: string, id: string): Promise<boolean> {
+    const row = await trx
+      .selectFrom('reservation')
+      .select('hidden_at')
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return row?.hidden_at != null;
+  }
+
+  private async hide(trx: Transaction<DB>, scope: TenantContext, actor: AuditActor, id: string, now: Date) {
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({ hidden_at: now, version: eb('version', '+', 1) }))
+      .where('location_id', '=', locationOf(scope))
+      .where('id', '=', id)
+      .execute();
+    await this.record(trx, scope, actor, 'reservation.hidden', id, { hidden: false }, { hidden: true });
   }
 
   /**

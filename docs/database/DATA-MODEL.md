@@ -493,6 +493,10 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   token and the import and external ids arrive with the blocks that use them.
   A visit given free before its planned end frees the table from `left_at`
   plus turn time; the capacity check counts it until then.
+- **Added in FEAT-024 P5 (register DR-161 e, n):** `hidden_at` — set by
+  "Delete" in the reservation editor, which always cancels first; a hidden
+  reservation is left out of the day lists but stays readable by id, with its
+  history and audit records. Nullable; null = shown. Nothing is deleted.
 - **Added in FEAT-023 (register DR-160 b):** `guest_salutation` (mr, mrs,
   family, company), `guest_first_name`, `guest_last_name`,
   `guest_company_name` — the name in parts beside `guest_name`, which stays

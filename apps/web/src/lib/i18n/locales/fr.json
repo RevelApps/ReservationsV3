@@ -395,13 +395,18 @@
       "cancel": "Annuler",
       "noShow": "No-show",
       "restore": "Rétablir comme confirmée",
-      "confirm": "Confirmer la demande"
+      "confirm": "Confirmer la demande",
+      "resend": "Renvoyer la confirmation",
+      "toWaitlist": "Vers la liste d’attente",
+      "delete": "Supprimer"
     },
     "done": {
       "cancelled": "Réservation annulée.",
       "noShow": "Marquée comme no-show.",
       "restored": "Réservation rétablie.",
-      "confirmed": "Demande confirmée."
+      "confirmed": "Demande confirmée.",
+      "resent": "La confirmation sera renvoyée.",
+      "deleted": "Réservation supprimée (annulée et masquée ; elle reste dans l’historique)."
     },
     "mode": {
       "label": "Affichage",
@@ -806,6 +811,12 @@
       "noShows": "Pas venu",
       "times": "{count}×",
       "openProfile": "Ouvrir le profil client"
+    },
+    "reminder": {
+      "planned": "Rappel : 24 heures avant par e-mail.",
+      "plannedSms": "Rappel : 24 heures avant par e-mail et SMS.",
+      "off": "Pas de rappel : les rappels sont désactivés pour ce site.",
+      "none": "{count, plural, one {Pas de rappel : réservé # jour à l’avance, le seuil est {min}.} other {Pas de rappel : réservé # jours à l’avance, le seuil est {min}.}}"
     }
   },
   "wait": {
@@ -3699,7 +3710,9 @@
       "partySize": "Nombre de couverts modifié",
       "status": "Statut modifié",
       "details": "Informations modifiées",
-      "other": "Modifiée"
+      "other": "Modifiée",
+      "hidden": "Supprimée (annulée et masquée)",
+      "resent": "Confirmation renvoyée"
     },
     "via": "via {source}",
     "changed": "{field} modifié(e)",

@@ -5,6 +5,7 @@ import {
   IDEMPOTENT_REPLAYED_HEADER,
   Reservation,
   ReservationList,
+  ReservationReminder,
   ReservationResult,
 } from '@guestit/contracts';
 import { Client } from 'pg';
@@ -362,6 +363,128 @@ describe('swapping tables (FEAT-024 P2, prototype wisselDoe)', () => {
     expect(await read(b.id)).toMatchObject({ seatId: r.k1.id, version: b.version });
     // Itself is not a partner.
     expect((await swap(a.id, { version: a.version, otherId: a.id, otherVersion: a.version })).status).toBe(422);
+  });
+});
+
+describe('Delete and Resend confirmation in the editor (FEAT-024 P5)', () => {
+  const day = '2026-10-29'; // Thursday, used by no other test
+  const make = async (seat: string, extra: Record<string, unknown> = {}) =>
+    ReservationResult.parse((await create({ date: day, seat: table(seat), time: '19:00', ...extra })).body).reservation;
+  const post = (id: string, action: string, payload: Record<string, unknown> = {}) =>
+    r.admin.send('post', r.path(`/reservations/${id}/${action}`), payload, { headers: idempotency() });
+  const listed = async () =>
+    ReservationList.parse((await r.admin.send('get', r.path(`/reservations?businessDate=${day}`))).body).items.map(
+      (x) => x.id,
+    );
+
+  it('Delete cancels a live reservation and hides it; the reservation and its history stay', async () => {
+    const a = await make(r.k1.id, { guest: { name: 'Weg Wim', email: 'wim@example.test' } });
+    expect(await listed()).toContain(a.id);
+    const res = await post(a.id, 'delete', { version: a.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(Reservation.parse(res.body)).toMatchObject({ id: a.id, bookingStatus: 'cancelled', seatId: null });
+    expect(await listed()).not.toContain(a.id);
+    // Still readable by id, with the audit trail: cancelled, then hidden.
+    expect((await r.admin.send('get', r.path(`/reservations/${a.id}`))).status).toBe(200);
+    const { rows } = await owner.query<{ action: string }>(
+      'SELECT action FROM audit_event WHERE entity_id = $1 ORDER BY occurred_at, id',
+      [a.id],
+    );
+    expect(rows.map((row) => row.action)).toEqual(
+      expect.arrayContaining(['reservation.create', 'reservation.cancel', 'reservation.hidden']),
+    );
+    // The guest is told as with Cancel.
+    expect(
+      await count("SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'cancellation'", [
+        a.id,
+      ]),
+    ).toBe(1);
+    // The table is free again.
+    expect((await make(r.k1.id)).seatId).toBe(r.k1.id);
+  });
+
+  it('a stale version or a seated guest is refused; a cancelled reservation is only hidden', async () => {
+    const a = await make(r.k2.id);
+    const stale = await post(a.id, 'delete', { version: a.version + 3 });
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    const seated = await r.admin.send(
+      'post',
+      r.path(`/reservations/${a.id}/visit`),
+      {
+        visitStatus: 'seated',
+        version: a.version,
+      },
+      { headers: idempotency() },
+    );
+    expect(seated.status, JSON.stringify(seated.body)).toBe(200);
+    const refused = await post(a.id, 'delete', {});
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('INVALID_TRANSITION');
+    expect(await listed()).toContain(a.id);
+
+    const b = await make(r.s1.id);
+    expect((await post(b.id, 'cancel', { version: b.version })).status).toBe(200);
+    expect(await listed()).toContain(b.id);
+    const hidden = await post(b.id, 'delete', {});
+    expect(hidden.status).toBe(200);
+    expect(await listed()).not.toContain(b.id);
+    expect(
+      await count("SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'cancellation'", [
+        b.id,
+      ]),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('the reminder line: planned from the message log, with the days booked ahead and the threshold', async () => {
+    const a = await make(r.s1.id, { time: '21:00', guest: { name: 'Herinner Hans', email: 'hans@example.test' } });
+    const res = await r.admin.send('get', r.path(`/reservations/${a.id}/reminder`));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    // Booked "now" (the database's clock writes created_at): the days from that local date to 29 October.
+    const bookedOn = new Intl.DateTimeFormat('en-CA', { timeZone: a.timeZone }).format(new Date(a.createdAt));
+    const ahead = Math.round((Date.parse(day) - Date.parse(bookedOn)) / 86_400_000);
+    const reminder = ReservationReminder.parse(res.body);
+    expect(reminder).toMatchObject({ daysAhead: ahead, enabled: true, minDays: 2 });
+    // The message log decides: planned exactly when the planner queued one.
+    const queued = await count(
+      "SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'reminder' AND channel = 'email' AND status IN ('queued', 'sent')",
+      [a.id],
+    );
+    expect(reminder.planned).toBe(queued > 0);
+    const none = await make(r.s2.id, { time: '21:00' });
+    expect(
+      ReservationReminder.parse((await r.admin.send('get', r.path(`/reservations/${none.id}/reminder`))).body),
+    ).toMatchObject({ planned: false, daysAhead: ahead });
+    expect(
+      (await r.admin.send('get', r.path('/reservations/0192f0a0-0000-7000-8000-00000000dead/reminder'))).status,
+    ).toBe(404);
+  });
+
+  it('Resend confirmation queues the confirmation once more, audited; not without a contact or when not live', async () => {
+    const a = await make(r.s2.id, { guest: { name: 'Bevestig Bea', email: 'bea@example.test' } });
+    const before = await count(
+      "SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'confirmation'",
+      [a.id],
+    );
+    const res = await post(a.id, 'resend-confirmation');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(
+      await count("SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'confirmation'", [
+        a.id,
+      ]),
+    ).toBe(before + 1);
+    expect(
+      await count(
+        "SELECT count(*) AS n FROM audit_event WHERE entity_id = $1 AND action = 'reservation.confirmation_resent'",
+        [a.id],
+      ),
+    ).toBe(1);
+
+    const anonymous = await make(r.k1.id, { time: '21:00' });
+    const none = await post(anonymous.id, 'resend-confirmation');
+    expect(none.status).toBe(422);
+    expect((await post(a.id, 'cancel', {})).status).toBe(200);
+    expect((await post(a.id, 'resend-confirmation')).status).toBe(409);
   });
 });
 

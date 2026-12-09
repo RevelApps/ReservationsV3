@@ -1188,6 +1188,10 @@ export interface Reservation {
    * FEAT-023: the contact's salutation on this booking (mr, mrs, family, company).
    */
   guest_salutation: string | null;
+  /**
+   * FEAT-024 P5: set by "Delete" (always cancelled first); null = shown in the day lists.
+   */
+  hidden_at: Timestamp | null;
   id: Generated<string>;
   language: Generated<string>;
   /**

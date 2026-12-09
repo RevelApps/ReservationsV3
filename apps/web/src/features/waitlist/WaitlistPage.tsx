@@ -3,7 +3,7 @@ import type { Locale, WaitlistEntry, WaitlistResult } from '@guestit/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { ApiError } from '../../lib/api/client';
 import { api } from '../../lib/api/endpoints';
@@ -38,6 +38,9 @@ export function WaitlistPage() {
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const selected = params.get('w');
+  // FEAT-024 P5: "To waiting list" in the reservation editor hands the guest over in the router state,
+  // never in the address (personal data).
+  const prefill = (useLocation().state as { waitlistPrefill?: Partial<Form> } | null)?.waitlistPrefill;
   const list = useQuery({
     queryKey: ['waitlist', scope.locationId, date],
     queryFn: () => api.waitlist(scope, date),
@@ -196,6 +199,7 @@ export function WaitlistPage() {
           <SlideOver label={t('wait.new')} onClose={() => go({ w: null })}>
             <WaitlistEditor
               entry={null}
+              prefill={prefill}
               date={date}
               position={0}
               seatLabel={() => ''}
@@ -222,6 +226,8 @@ export function WaitlistPage() {
 
 interface EditorProps {
   entry: WaitlistEntry | null;
+  /** FEAT-024 P5: a new entry filled from a reservation ("To waiting list"). */
+  prefill?: Partial<Form>;
   date: string;
   position: number;
   seatLabel: (seatId: string) => string;
@@ -241,18 +247,21 @@ interface Form {
   note: string;
 }
 
-const formOf = (e: WaitlistEntry | null): Form => ({
-  name: e?.name ?? '',
-  phone: e?.phone ?? '',
-  email: e?.email ?? '',
-  language: e?.language ?? 'nl',
-  partySize: e?.partySize ?? 2,
-  wantedTime: e?.wantedTime ?? '',
-  priority: e?.priority ?? 'normal',
-  note: e?.note ?? '',
+const formOf = (e: WaitlistEntry | null, prefill: Partial<Form> = {}): Form => ({
+  ...{
+    name: e?.name ?? '',
+    phone: e?.phone ?? '',
+    email: e?.email ?? '',
+    language: e?.language ?? 'nl',
+    partySize: e?.partySize ?? 2,
+    wantedTime: e?.wantedTime ?? '',
+    priority: e?.priority ?? 'normal',
+    note: e?.note ?? '',
+  },
+  ...(e ? {} : prefill),
 });
 
-function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }: EditorProps) {
+function WaitlistEditor({ entry, prefill, date, position, seatLabel, onClose, onCreated }: EditorProps) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const { location } = useCurrent();
@@ -264,7 +273,7 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
   const id = useId();
   const isNew = entry === null;
   const editable = can('reservation.create');
-  const [form, setForm] = useState<Form>(() => formOf(entry));
+  const [form, setForm] = useState<Form>(() => formOf(entry, prefill));
   const [baseline, setBaseline] = useState<Form>(form);
   const [messages, setMessages] = useState<string[]>([]);
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);

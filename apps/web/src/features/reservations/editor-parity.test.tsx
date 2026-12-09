@@ -187,4 +187,51 @@ describe('the reservation editor as in the prototype', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/guests`));
     expect(router.state.location.search).toBe(`?g=${GUEST}`);
   });
+
+  it('More: Resend confirmation and Delete call the server; Delete closes the editor', async () => {
+    const r = reservation(1);
+    const api = setup([r], {
+      [`POST ${BASE}/reservations/${r.id}/resend-confirmation`]: () => ok(r),
+      [`POST ${BASE}/reservations/${r.id}/delete`]: () => ok({ ...r, bookingStatus: 'cancelled', version: 2 }),
+    });
+    const { router } = renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Bevestiging opnieuw' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/resend-confirmation`)).toBe(1));
+    expect(await screen.findByText('Bevestiging opnieuw klaargezet voor verzending.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Verwijderen' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservations/${r.id}/delete`)).toBe(1));
+    expect(api.calls.find((c) => c.key.endsWith('/delete'))!.body).toEqual({ version: 1 });
+    await waitFor(() => expect(router.state.location.search).not.toContain('r='));
+  });
+
+  it('More: To waiting list opens a new waiting-list entry with the guest, without personal data in the address', async () => {
+    const r = reservation(1, { partySize: 4, note: 'Bij het raam' });
+    setup([r], { [`GET ${BASE}/waitlist`]: () => ok({ items: [] }) });
+    const { router } = renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('button', { name: 'Meer acties' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Naar wachtlijst' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/waitlist`));
+    expect(router.state.location.search).toBe(`?date=${DATE}&w=new`);
+    expect(await screen.findByDisplayValue('Gast 1')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Bij het raam')).toBeInTheDocument();
+  });
+
+  it('the Guest tab says whether a reminder goes out, and else why not', async () => {
+    const r = reservation(1);
+    let planned = true;
+    setup([r], {
+      [`GET ${BASE}/reservations/${r.id}/reminder`]: () =>
+        ok({ planned, sms: false, daysAhead: planned ? 5 : 1, minDays: 2, enabled: true }),
+    });
+    const first = renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
+    expect(await screen.findByText('Herinnering: 24 uur vooraf per e-mail.')).toBeInTheDocument();
+    first.unmount();
+    planned = false;
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Gast' }));
+    expect(await screen.findByText('Geen herinnering: 1 dag vooruit geboekt, de drempel is 2.')).toBeInTheDocument();
+  });
 });

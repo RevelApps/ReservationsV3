@@ -604,6 +604,14 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
   const confirm = useReservationCommand((s, r) => api.confirmRequest(s, r.id, { version: r.version }));
   const lock = useReservationCommand((s, r) => api.lockAssignment(s, r.assignment!.id, r.version));
   const unlock = useReservationCommand((s, r) => api.unlockAssignment(s, r.assignment!.id, r.version));
+  // FEAT-024 P5: the prototype's "Bevestiging opnieuw" and "Verwijderen" (cancel and hide, DR-161 e).
+  const resend = useReservationCommand((s, r) => api.resendConfirmation(s, r.id));
+  const remove = useReservationCommand((s, r) => api.deleteReservation(s, r.id, { version: r.version }));
+  const reminder = useQuery({
+    queryKey: ['reservation-reminder', scope.locationId, reservation?.id, reservation?.version],
+    queryFn: () => api.reservationReminder(scope, reservation!.id),
+    enabled: reservation !== null && tab === 'guest',
+  });
   const command = (
     mutation: {
       mutate: (r: Reservation, options: { onError: (error: unknown) => void; onSuccess: () => void }) => void;
@@ -715,6 +723,30 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
     );
   const menuItems = r
     ? [
+        live && r.visitStatus === 'expected' && (r.guest?.email || r.guest?.phone) && can('reservation.modify')
+          ? { key: 'resend', label: t('res.action.resend'), run: () => command(resend, 'res.done.resent') }
+          : null,
+        live && r.visitStatus === 'expected' && can('reservation.create')
+          ? {
+              key: 'toWaitlist',
+              label: t('res.action.toWaitlist'),
+              // The guest goes along in the router state, never in the address (personal data).
+              run: () =>
+                navigate(`/l/${location.id}/waitlist?date=${r.businessDate}&w=new`, {
+                  state: {
+                    waitlistPrefill: {
+                      name: r.guest?.name ?? '',
+                      phone: r.guest?.phone ?? '',
+                      email: r.guest?.email ?? '',
+                      language: r.language,
+                      partySize: r.partySize,
+                      wantedTime: r.time,
+                      note: r.note ?? '',
+                    },
+                  },
+                }),
+            }
+          : null,
         r.bookingStatus === 'request' && can('reservation.modify')
           ? { key: 'confirm', label: t('res.action.confirm'), run: () => command(confirm, 'res.done.confirmed') }
           : null,
@@ -736,6 +768,21 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
           ? r.assignment.locked
             ? { key: 'unlock', label: t('assignment.unlock'), run: () => command(unlock, 'assignment.unlocked') }
             : { key: 'lock', label: t('assignment.lock'), run: () => command(lock, 'assignment.lockedDone') }
+          : null,
+        r.visitStatus === 'expected' && can('reservation.cancel')
+          ? {
+              key: 'delete',
+              label: t('res.action.delete'),
+              danger: true,
+              run: () =>
+                remove.mutate(r, {
+                  onError: onCommandError,
+                  onSuccess: () => {
+                    toast.show(t('res.done.deleted'));
+                    onClose();
+                  },
+                }),
+            }
           : null,
       ].filter((item): item is NonNullable<typeof item> => item !== null)
     : [];
@@ -1363,6 +1410,15 @@ export function ReservationEditor({ reservation, defaults, floor, onClose, onCre
       <div className="edsec">
         <h3>{t('res.guestTab.contact')}</h3>
         <p className="sub">{t('res.editor.section.guestSub')}</p>
+        {reminder.data ? (
+          <p className="t-sm ink2" data-reminder={reminder.data.planned ? 'yes' : 'no'}>
+            {reminder.data.planned
+              ? t(reminder.data.sms ? 'res.reminder.plannedSms' : 'res.reminder.planned')
+              : !reminder.data.enabled
+                ? t('res.reminder.off')
+                : t('res.reminder.none', { count: reminder.data.daysAhead, min: reminder.data.minDays })}
+          </p>
+        ) : null}
         <div className="fgrid2">
           <div className="field">
             <label htmlFor={`${id}-name`}>

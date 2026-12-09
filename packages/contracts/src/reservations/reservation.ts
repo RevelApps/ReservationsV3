@@ -224,6 +224,39 @@ export type SwapTablesRequest = z.infer<typeof SwapTablesRequest>;
 export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
 export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
 
+/**
+ * FEAT-024 P5: POST /reservations/{id}/delete — "Delete" in the editor
+ * (register DR-161 e): a live reservation is cancelled (the guest gets the
+ * cancellation as with Cancel) and the reservation is hidden from the day
+ * lists; it and its history stay. A seated or finished visit is refused.
+ */
+export const DeleteReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
+export type DeleteReservationRequest = z.infer<typeof DeleteReservationRequest>;
+
+/**
+ * FEAT-024 P5: POST /reservations/{id}/resend-confirmation — the
+ * confirmation (or "request received") queued again for a live reservation
+ * that has an e-mail address or phone number.
+ */
+export const ResendConfirmationRequest = z.strictObject({});
+export type ResendConfirmationRequest = z.infer<typeof ResendConfirmationRequest>;
+
+/**
+ * FEAT-024 P5: GET /reservations/{id}/reminder — the reminder line of the
+ * editor (prototype `herinneringVoor`). `planned`: a reminder is in the
+ * message log (queued or sent); `sms`: also as a text. `daysAhead`: business
+ * date minus the local date it was booked; `minDays`: the location's
+ * threshold; `enabled`: the location sends reminders at all.
+ */
+export const ReservationReminder = z.strictObject({
+  planned: z.boolean(),
+  sms: z.boolean(),
+  daysAhead: z.int(),
+  minDays: z.int().min(0),
+  enabled: z.boolean(),
+});
+export type ReservationReminder = z.infer<typeof ReservationReminder>;
+
 /** POST /reservations/{id}/no-show — frees the table and records the fee, if any; nothing is charged (RES-005). */
 export const NoShowRequest = z.strictObject({ version: z.int().min(1).optional() });
 export type NoShowRequest = z.infer<typeof NoShowRequest>;

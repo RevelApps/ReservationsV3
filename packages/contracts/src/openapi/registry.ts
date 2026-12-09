@@ -170,6 +170,9 @@ import {
 } from '../settings/settings.ts';
 import {
   CancelReservationRequest,
+  DeleteReservationRequest,
+  ResendConfirmationRequest,
+  ReservationReminder,
   SwapTablesRequest,
   SwapTablesResult,
   ConfirmRequestRequest,
@@ -1938,6 +1941,9 @@ function registerReservations(registry: OpenAPIRegistry): void {
     CreateReservationRequest,
     UpdateReservationRequest,
     CancelReservationRequest,
+    DeleteReservationRequest,
+    ResendConfirmationRequest,
+    ReservationReminder,
     SwapTablesRequest,
     SwapTablesResult,
     NoShowRequest,
@@ -2055,6 +2061,53 @@ function registerReservations(registry: OpenAPIRegistry): void {
       200: withRequestId('Swapped', 'SwapTablesResult'),
       ...write,
       409: err('STALE_VERSION, ASSIGNMENT_LOCKED, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/delete`,
+    operationId: 'deleteReservation',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5: "Delete" (reservation.cancel). A live reservation is cancelled as with cancel and hidden ' +
+      'from the day lists; a cancelled or no-show one is only hidden. Nothing is deleted: the reservation and ' +
+      'its history stay. A seated or finished visit is refused.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('DeleteReservationRequest') },
+    responses: {
+      200: withRequestId('Deleted (cancelled and hidden)', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{reservationId}/reminder`,
+    operationId: 'getReservationReminder',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5: the reminder line of the editor (reservation.read): planned or sent per the message log, ' +
+      'and how many days ahead it was booked against the location threshold.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The reminder', 'ReservationReminder'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/resend-confirmation`,
+    operationId: 'resendConfirmation',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5: queue the confirmation (or "request received") once more (reservation.modify). Only a live, ' +
+      'expected reservation with an e-mail address or phone number.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('ResendConfirmationRequest') },
+    responses: {
+      200: withRequestId('Queued', 'Reservation'),
+      ...write,
+      409: err('INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     },
   });
   registry.registerPath({

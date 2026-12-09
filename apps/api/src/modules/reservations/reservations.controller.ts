@@ -1,6 +1,9 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   CancelReservationRequest,
+  DeleteReservationRequest,
+  ResendConfirmationRequest,
+  type ReservationReminder,
   SwapTablesRequest,
   type SwapTablesResult,
   GOOGLE_SOURCE_DETAILS,
@@ -127,6 +130,13 @@ export class ReservationsController {
     return toDto(await this.reservations.get(ctx.scope, idOf(id)));
   }
 
+  /** FEAT-024 P5: the editor's reminder line. */
+  @Get(':reservationId/reminder')
+  @RequirePermission('reservation.read')
+  reminder(@Ctx() ctx: RequestContext, @Param('reservationId') id: string): Promise<ReservationReminder> {
+    return this.reservations.reminder(ctx.scope, idOf(id));
+  }
+
   @Patch(':reservationId')
   @RequirePermission('reservation.modify')
   async update(
@@ -167,6 +177,30 @@ export class ReservationsController {
     @Body(new ZodBody(CancelReservationRequest)) body: CancelReservationRequest,
   ): Promise<ReservationDto> {
     return toDto(await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  /** FEAT-024 P5 (DR-161 e): "Delete" — cancel and hide; the reservation and its history stay. */
+  @Post(':reservationId/delete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.cancel')
+  async remove(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(DeleteReservationRequest)) body: DeleteReservationRequest,
+  ): Promise<ReservationDto> {
+    return toDto(await this.reservations.remove(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  /** FEAT-024 P5: the confirmation queued once more. */
+  @Post(':reservationId/resend-confirmation')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async resendConfirmation(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(ResendConfirmationRequest)) _body: ResendConfirmationRequest,
+  ): Promise<ReservationDto> {
+    return toDto(await this.reservations.resendConfirmation(ctx.scope, idOf(id), staff(ctx)));
   }
 
   /** Block B17 (human review #2, finding 1): the domain has had these since block B13. */
