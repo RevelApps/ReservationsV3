@@ -4003,6 +4003,21 @@ function registerMessages(registry: OpenAPIRegistry): void {
       422: err('VALIDATION_FAILED: body 1–1000 characters'),
     },
   });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{guestId}/archive`,
+    operationId: 'archiveConversation',
+    tags: ['messages'],
+    summary:
+      'FEAT-024 P12: archives the conversation (guest.modify): it leaves the list until the guest writes again; ' +
+      'the messages stay. Audited guest.conversation_archived.',
+    security,
+    parameters: change,
+    responses: {
+      204: { description: 'Archived', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+    },
+  });
 }
 
 /** Reporting (block B21a; REP-001..004; register DR-88). */

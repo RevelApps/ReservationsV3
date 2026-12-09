@@ -435,6 +435,8 @@ stored. Never deleted (DELETE revoked). RLS by organisation and location.
 
 `guest_review` (FEAT-024 P10; DR-161 af): one review per reservation (`reservation_id` unique), with `organisation_id`, `location_id`, `guest_id` (nullable), `score` 1–5, `liked` and `disliked` (text arrays, subsets of service, food, waiting, atmosphere, never overlapping), `body` and `reply` (each up to 2000 characters), `replied_at`, `replied_by` (user, set null), `redacted_at`, `created_at`, `updated_at`, `version`. Row-level security on organisation and location; no `DELETE` for the application role. Written by the guest through the manage token once the visit is done; staff only set the reply. Guest anonymisation and retention clear `body` and `reply` and set `redacted_at`; the score stays for the figures.
 
+`conversation_archive` (FEAT-024 P12; DR-161 aj): one row per guest conversation at a location (primary key `location_id`, `guest_id`), with `organisation_id`, `archived_at` and `archived_by` (user, set null). Archiving again replaces the moment. The Messages list leaves a conversation out while its latest message is not after `archived_at`, so a new message from the guest brings it back; the messages themselves stay. Row-level security on organisation and location; no `DELETE` for the application role; deleted with the guest (cascade).
+
 `widget_embed`: primary key `location_id`, `organisation_id`, `domains`
 (text[], at most 20, CHECK), `version`, `updated_at`, `updated_by`: the hosts
 that may frame the location's widget. Never deleted (DELETE revoked). Both are

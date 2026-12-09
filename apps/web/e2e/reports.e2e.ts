@@ -26,7 +26,8 @@ test.describe('reports', () => {
     await expect(page.getByRole('note')).toContainText('RevPASH');
 
     const asked = page.waitForResponse((r) => r.url().includes('/reports/summary') && r.status() === 200);
-    await page.getByRole('button', { name: '90 dagen' }).click();
+    // FEAT-024 P12: the pane repeats the period; the header's switch.
+    await page.getByRole('group', { name: 'Periode' }).getByRole('button', { name: '90 dagen' }).click();
     await asked;
     await expect(page).toHaveURL(/days=90/);
     await expect(page.getByText(/Laatste 90 dagen/)).toBeVisible();

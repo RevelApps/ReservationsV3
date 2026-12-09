@@ -5220,7 +5220,7 @@
   },
   "messages": {
     "title": "Berichten",
-    "sub": "Sms-berichten van gasten. Je antwoord gaat per sms terug.",
+    "sub": "Gasten antwoorden op je bevestiging — hier komt dat binnen.",
     "empty": {
       "title": "Nog geen berichten",
       "body": "Als een gast een sms terugstuurt, staat die hier."
@@ -5233,7 +5233,7 @@
       "sms": "sms",
       "email": "e-mail"
     },
-    "reply": "Antwoord",
+    "reply": "2. Antwoord",
     "placeholder": "Typ een antwoord…",
     "send": "Versturen",
     "sent": "Antwoord verstuurd",
@@ -5249,7 +5249,45 @@
       "delivered": "afgeleverd",
       "failed": "mislukt",
       "skipped": "niet verstuurd"
-    }
+    },
+    "dock": {
+      "title": "Geen gesprek geopend",
+      "body": "Kies een gast om het gesprek te lezen en te beantwoorden."
+    },
+    "col": {
+      "guest": "Gast",
+      "last": "Laatste bericht",
+      "when": "Wanneer"
+    },
+    "archive": "Archiveren",
+    "archived": "Gesprek gearchiveerd. Het komt terug als de gast weer schrijft.",
+    "sending": "Wordt verstuurd…",
+    "delivery": {
+      "delivered": "Alle berichten bezorgd",
+      "queued": "Een antwoord wordt nog verstuurd",
+      "failed": "Een antwoord is niet bezorgd"
+    },
+    "visits": "{count, plural, one {# bezoek} other {# bezoeken}}",
+    "visitsLast": "{count, plural, one {# bezoek · laatst {date}} other {# bezoeken · laatst {date}}}",
+    "noVisits": "Nog geen bezoek",
+    "s1": "1. Gesprek",
+    "s1sub": "Alles wat je hier stuurt komt als sms aan op het nummer waarmee de gast schreef.",
+    "toGuest": "Gaat naar de gast",
+    "s2sub": "Kort en concreet werkt het best.",
+    "quick": {
+      "q1": "Dat is geen probleem, we zetten het klaar.",
+      "q2": "We hebben helaas geen raamtafel meer vrij op dat tijdstip.",
+      "q3": "Bedankt, we hebben het aangepast."
+    },
+    "s3": "3. Bijbehorende reservering",
+    "s3sub": "Direct naar de boeking waar dit gesprek over gaat.",
+    "openReservation": "Reservering openen",
+    "reservationOn": "Tijd, tafel en notitie aanpassen · {date}",
+    "noReservation": "Geen reservering bij deze gast.",
+    "profile": "Gastprofiel",
+    "profileSub": "Voorkeuren en historie.",
+    "open": "Openen",
+    "lastAt": "Laatste bericht {time}"
   },
   "guests": {
     "title": "Gasten",

@@ -214,6 +214,14 @@ export interface ConsentEvent {
   source: string;
 }
 
+export interface ConversationArchive {
+  archived_at: Timestamp;
+  archived_by: string | null;
+  guest_id: string;
+  location_id: string;
+  organisation_id: string;
+}
+
 export interface DeliveryEvent {
   channel: string;
   error_code: string | null;
@@ -1881,6 +1889,7 @@ export interface DB {
   capacity_lock: CapacityLock;
   combination_table: CombinationTable;
   consent_event: ConsentEvent;
+  conversation_archive: ConversationArchive;
   delivery_event: DeliveryEvent;
   email_code_challenge: EmailCodeChallenge;
   email_outbox: EmailOutbox;

@@ -205,6 +205,52 @@ describe('reading and replying (AC-6)', () => {
   });
 });
 
+describe('the conversation pane (FEAT-024 P12; DR-161 aj)', () => {
+  it('names the guest’s visits and tags and the reservation the conversation is about', async () => {
+    const number = phone();
+    const booked = await bookGuest(r, number, 'Pien Profiel', '2026-10-02');
+    await text(number, 'Mogen we om 19:30 komen?');
+    const guestId = await guestOf(booked.id);
+    await owner.query(`UPDATE guest SET tags = ARRAY['VIP'] WHERE id = $1`, [guestId]);
+    const thread = ConversationThread.parse((await r.admin.send('get', r.path(`/messages/${guestId}`))).body);
+    expect(thread.reservation).toEqual({ id: booked.id, date: '2026-10-02' });
+    expect(thread.profile).toEqual({ visits: 0, lastVisit: null, tags: ['VIP'] });
+  });
+
+  it('archive takes the conversation out of the list until the guest writes again; guest.modify only', async () => {
+    const number = phone();
+    const booked = await bookGuest(r, number, 'Arie Archief', '2026-10-03');
+    await text(number, 'Bedankt!');
+    const guestId = await guestOf(booked.id);
+    const archive = (client = r.admin, target = r) =>
+      client.send('post', target.path(`/messages/${guestId}/archive`), {}, { headers: idempotency() });
+
+    const user = await createStaff(app);
+    await grant(app, user.id, r.scope, 'floor_staff');
+    const floor = await signIn(app, user.email);
+    expect((await archive(floor)).status).toBe(403);
+    expect((await archive(other.admin, other)).status).toBe(404);
+
+    const res = await archive();
+    expect(res.status, JSON.stringify(res.body)).toBe(204);
+    expect((await conversations()).items.some((c) => c.guestId === guestId)).toBe(false);
+    // The messages stay readable; archiving again is allowed.
+    expect((await r.admin.send('get', r.path(`/messages/${guestId}`))).status).toBe(200);
+    expect((await archive()).status).toBe(204);
+
+    await text(number, 'Nog één vraag');
+    const back = (await conversations()).items.find((c) => c.guestId === guestId);
+    expect(back?.last.body).toBe('Nog één vraag');
+
+    const { rows } = await owner.query<{ after: Record<string, unknown> }>(
+      `SELECT after_json AS after FROM audit_event WHERE action = 'guest.conversation_archived' AND entity_id = $1`,
+      [guestId],
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.after).toEqual({ archived: true });
+  });
+});
+
 describe('a guest merge (DR-155)', () => {
   it('moves the conversation to the surviving guest, and the undo moves it back', async () => {
     const number = phone();

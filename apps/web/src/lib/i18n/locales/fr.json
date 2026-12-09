@@ -5220,7 +5220,7 @@
   },
   "messages": {
     "title": "Messages",
-    "sub": "SMS des clients. Votre réponse repart par SMS.",
+    "sub": "Les clients répondent à votre confirmation — cela arrive ici.",
     "empty": {
       "title": "Aucun message pour l’instant",
       "body": "Quand un client répond par SMS, le message apparaît ici."
@@ -5233,7 +5233,7 @@
       "sms": "SMS",
       "email": "e-mail"
     },
-    "reply": "Réponse",
+    "reply": "2. Réponse",
     "placeholder": "Écrire une réponse…",
     "send": "Envoyer",
     "sent": "Réponse envoyée",
@@ -5249,7 +5249,45 @@
       "delivered": "remis",
       "failed": "échec",
       "skipped": "non envoyé"
-    }
+    },
+    "dock": {
+      "title": "Aucune conversation ouverte",
+      "body": "Choisissez un client pour lire et répondre à la conversation."
+    },
+    "col": {
+      "guest": "Client",
+      "last": "Dernier message",
+      "when": "Quand"
+    },
+    "archive": "Archiver",
+    "archived": "Conversation archivée. Elle revient quand le client écrit à nouveau.",
+    "sending": "Envoi…",
+    "delivery": {
+      "delivered": "Tous les messages remis",
+      "queued": "Une réponse est encore en cours d’envoi",
+      "failed": "Une réponse n’a pas été remise"
+    },
+    "visits": "{count, plural, one {# visite} other {# visites}}",
+    "visitsLast": "{count, plural, one {# visite · dernière le {date}} other {# visites · dernière le {date}}}",
+    "noVisits": "Pas encore de visite",
+    "s1": "1. Conversation",
+    "s1sub": "Tout ce que vous envoyez ici arrive par SMS au numéro depuis lequel le client a écrit.",
+    "toGuest": "Va au client",
+    "s2sub": "Court et concret fonctionne le mieux.",
+    "quick": {
+      "q1": "Pas de problème, nous le préparons.",
+      "q2": "Malheureusement, il n’y a plus de table près de la fenêtre à cette heure.",
+      "q3": "Merci, nous l’avons modifié."
+    },
+    "s3": "3. Réservation associée",
+    "s3sub": "Directement à la réservation dont parle cette conversation.",
+    "openReservation": "Ouvrir la réservation",
+    "reservationOn": "Modifier l’heure, la table et la note · {date}",
+    "noReservation": "Aucune réservation pour ce client.",
+    "profile": "Profil du client",
+    "profileSub": "Préférences et historique.",
+    "open": "Ouvrir",
+    "lastAt": "Dernier message {time}"
   },
   "guests": {
     "title": "Clients",

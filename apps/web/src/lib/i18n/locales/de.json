@@ -5220,7 +5220,7 @@
   },
   "messages": {
     "title": "Nachrichten",
-    "sub": "SMS von Gästen. Ihre Antwort geht per SMS zurück.",
+    "sub": "Gäste antworten auf Ihre Bestätigung — das kommt hier an.",
     "empty": {
       "title": "Noch keine Nachrichten",
       "body": "Wenn ein Gast per SMS antwortet, erscheint die Nachricht hier."
@@ -5233,7 +5233,7 @@
       "sms": "SMS",
       "email": "E-Mail"
     },
-    "reply": "Antwort",
+    "reply": "2. Antwort",
     "placeholder": "Antwort eingeben…",
     "send": "Senden",
     "sent": "Antwort gesendet",
@@ -5249,7 +5249,45 @@
       "delivered": "zugestellt",
       "failed": "fehlgeschlagen",
       "skipped": "nicht gesendet"
-    }
+    },
+    "dock": {
+      "title": "Kein Gespräch geöffnet",
+      "body": "Wählen Sie einen Gast, um das Gespräch zu lesen und zu beantworten."
+    },
+    "col": {
+      "guest": "Gast",
+      "last": "Letzte Nachricht",
+      "when": "Wann"
+    },
+    "archive": "Archivieren",
+    "archived": "Gespräch archiviert. Es kommt zurück, wenn der Gast wieder schreibt.",
+    "sending": "Wird gesendet…",
+    "delivery": {
+      "delivered": "Alle Nachrichten zugestellt",
+      "queued": "Eine Antwort wird noch gesendet",
+      "failed": "Eine Antwort wurde nicht zugestellt"
+    },
+    "visits": "{count, plural, one {# Besuch} other {# Besuche}}",
+    "visitsLast": "{count, plural, one {# Besuch · zuletzt {date}} other {# Besuche · zuletzt {date}}}",
+    "noVisits": "Noch kein Besuch",
+    "s1": "1. Gespräch",
+    "s1sub": "Alles, was Sie hier senden, kommt als SMS an die Nummer, von der der Gast schrieb.",
+    "toGuest": "Geht an den Gast",
+    "s2sub": "Kurz und konkret funktioniert am besten.",
+    "quick": {
+      "q1": "Das ist kein Problem, wir stellen es bereit.",
+      "q2": "Leider ist zu dieser Zeit kein Fenstertisch mehr frei.",
+      "q3": "Danke, wir haben es angepasst."
+    },
+    "s3": "3. Zugehörige Reservierung",
+    "s3sub": "Direkt zur Buchung, um die es in diesem Gespräch geht.",
+    "openReservation": "Reservierung öffnen",
+    "reservationOn": "Zeit, Tisch und Notiz ändern · {date}",
+    "noReservation": "Keine Reservierung für diesen Gast.",
+    "profile": "Gästeprofil",
+    "profileSub": "Vorlieben und Verlauf.",
+    "open": "Öffnen",
+    "lastAt": "Letzte Nachricht {time}"
   },
   "guests": {
     "title": "Gäste",

@@ -237,6 +237,7 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/integrations/google/reachability',
       'POST /orgs/:orgId/locations/:locationId/menus',
       'POST /orgs/:orgId/locations/:locationId/menus/:menuId/file',
+      'POST /orgs/:orgId/locations/:locationId/messages/:guestId/archive',
       'POST /orgs/:orgId/locations/:locationId/messages/:guestId/read',
       'POST /orgs/:orgId/locations/:locationId/messages/:guestId/reply',
       'POST /orgs/:orgId/locations/:locationId/offers',

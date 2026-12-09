@@ -5220,7 +5220,7 @@
   },
   "messages": {
     "title": "Messages",
-    "sub": "Text messages from guests. Your reply goes back by text.",
+    "sub": "Guests reply to your confirmation — that arrives here.",
     "empty": {
       "title": "No messages yet",
       "body": "When a guest texts back, the message appears here."
@@ -5233,7 +5233,7 @@
       "sms": "text",
       "email": "email"
     },
-    "reply": "Reply",
+    "reply": "2. Answer",
     "placeholder": "Type a reply…",
     "send": "Send",
     "sent": "Reply sent",
@@ -5249,7 +5249,45 @@
       "delivered": "delivered",
       "failed": "failed",
       "skipped": "not sent"
-    }
+    },
+    "dock": {
+      "title": "No conversation opened",
+      "body": "Choose a guest to read and answer the conversation."
+    },
+    "col": {
+      "guest": "Guest",
+      "last": "Last message",
+      "when": "When"
+    },
+    "archive": "Archive",
+    "archived": "Conversation archived. It comes back when the guest writes again.",
+    "sending": "Sending…",
+    "delivery": {
+      "delivered": "All messages delivered",
+      "queued": "A reply is still being sent",
+      "failed": "A reply was not delivered"
+    },
+    "visits": "{count, plural, one {# visit} other {# visits}}",
+    "visitsLast": "{count, plural, one {# visit · last {date}} other {# visits · last {date}}}",
+    "noVisits": "No visit yet",
+    "s1": "1. Conversation",
+    "s1sub": "Everything you send here arrives as a text message on the number the guest wrote from.",
+    "toGuest": "Goes to the guest",
+    "s2sub": "Short and concrete works best.",
+    "quick": {
+      "q1": "That is no problem, we will have it ready.",
+      "q2": "Unfortunately we have no window table left at that time.",
+      "q3": "Thank you, we have changed it."
+    },
+    "s3": "3. Related reservation",
+    "s3sub": "Straight to the booking this conversation is about.",
+    "openReservation": "Open reservation",
+    "reservationOn": "Change time, table and note · {date}",
+    "noReservation": "No reservation for this guest.",
+    "profile": "Guest profile",
+    "profileSub": "Preferences and history.",
+    "open": "Open",
+    "lastAt": "Last message {time}"
   },
   "guests": {
     "title": "Guests",

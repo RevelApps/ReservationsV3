@@ -157,6 +157,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/menus/{menuId}/file',
       '/orgs/{orgId}/locations/{locationId}/messages',
       '/orgs/{orgId}/locations/{locationId}/messages/{guestId}',
+      '/orgs/{orgId}/locations/{locationId}/messages/{guestId}/archive',
       '/orgs/{orgId}/locations/{locationId}/messages/{guestId}/read',
       '/orgs/{orgId}/locations/{locationId}/messages/{guestId}/reply',
       '/orgs/{orgId}/locations/{locationId}/notification-templates',

@@ -698,6 +698,9 @@ export const api = {
       body: {},
       schema: ConversationThread,
     }),
+  /** FEAT-024 P12: archive the conversation until the guest writes again (guest.modify). */
+  archiveConversation: (scope: Scope, guestId: string) =>
+    apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/archive`), { body: {} }),
   replyToGuest: (scope: Scope, guestId: string, body: string) =>
     apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/reply`), {
       body: { body },

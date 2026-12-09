@@ -17,7 +17,7 @@ const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorI
 
 /**
  * Messages (FEAT-017, FEAT-014 item 7; register DR-145, DR-155): reading
- * needs guest.read, marking read too; a reply needs guest.modify.
+ * needs guest.read, marking read too; a reply and archiving need guest.modify.
  */
 @Controller('orgs/:orgId/locations/:locationId/messages')
 export class MessagesController {
@@ -40,6 +40,13 @@ export class MessagesController {
   @RequirePermission('guest.read')
   read(@Ctx() ctx: RequestContext, @Param('guestId') guestId: string): Promise<ConversationThread> {
     return this.messages.markRead(ctx.scope, idOf(guestId), staff(ctx));
+  }
+
+  @Post(':guestId/archive')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('guest.modify')
+  archive(@Ctx() ctx: RequestContext, @Param('guestId') guestId: string): Promise<void> {
+    return this.messages.archive(ctx.scope, idOf(guestId), staff(ctx));
   }
 
   @Post(':guestId/reply')

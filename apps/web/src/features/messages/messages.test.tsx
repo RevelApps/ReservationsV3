@@ -29,6 +29,8 @@ const thread = (messages: object[], extra: object = {}) => ({
   canReply: true,
   replyBlocked: null,
   messages,
+  profile: { visits: 3, lastVisit: '2026-11-20', tags: ['VIP'] },
+  reservation: { id: '0190a000-0000-7000-8000-00000000b001', date: '2026-12-05' },
   ...extra,
 });
 
@@ -65,14 +67,22 @@ function setup(routes: Record<string, (body: unknown) => unknown>, permissions =
 }
 
 describe('Messages', () => {
-  it('lists conversations with the unread count, also on the navigation', async () => {
+  it('lists conversations in a table with the unread dot (also on the navigation) and an empty pane (FEAT-024 P12)', async () => {
+    // A wide screen: the docked pane with its empty state.
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
     setup({});
     renderApp(`/l/${LOC_A}/messages`);
-    const list = await screen.findByRole('list', { name: 'Berichten' });
-    expect(within(list).getByText('Tessa de Vries')).toBeInTheDocument();
-    expect(within(list).getByLabelText('1 ongelezen bericht')).toHaveTextContent('1');
+    // FEAT-024 P12: a table (guest, last message, when) instead of a list of buttons.
+    const table = await screen.findByRole('table', { name: 'Berichten' });
+    expect(within(table).getByRole('button', { name: 'Tessa de Vries' })).toBeInTheDocument();
+    expect(within(table).getByText('Kunnen we een kinderstoel krijgen?')).toBeInTheDocument();
+    expect(within(table).getByLabelText('1 ongelezen bericht')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /hoofd|navigatie|modules/i });
     expect(within(nav).getByLabelText('1 ongelezen bericht')).toBeInTheDocument();
+    expect(screen.getByText('Geen gesprek geopend')).toBeInTheDocument();
   });
 
   it('opens a conversation, marks it read and sends a reply', async () => {
@@ -87,17 +97,53 @@ describe('Messages', () => {
         ok(thread([...read.messages, msg('02', 'out', 'Natuurlijk, staat klaar.')])),
     });
     renderApp(`/l/${LOC_A}/messages`);
-    fireEvent.click(await screen.findByRole('button', { name: /Tessa de Vries/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tessa de Vries' }));
     const conversation = await screen.findByRole('region', { name: 'Gesprek met Tessa de Vries' });
     await waitFor(() => expect(api.count(`POST ${BASE}/messages/${GUEST}/read`)).toBe(1));
-    fireEvent.change(within(conversation).getByLabelText('Antwoord'), {
+    fireEvent.change(within(conversation).getByLabelText('2. Antwoord'), {
       target: { value: 'Natuurlijk, staat klaar.' },
     });
+    // FEAT-024 P12: Send sits in the pane's bar, as in the prototype.
     fireEvent.click(within(conversation).getByRole('button', { name: 'Versturen' }));
     expect(await within(conversation).findByText('Natuurlijk, staat klaar.')).toBeInTheDocument();
     const sent = api.calls.find((c) => c.key === `POST ${BASE}/messages/${GUEST}/reply`)!;
     expect(sent.body).toEqual({ body: 'Natuurlijk, staat klaar.' });
     expect(sent.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('the pane: visits and VIP, a quick reply fills the answer, the reservation and the profile open (FEAT-024 P12)', async () => {
+    setup({
+      [`GET ${BASE}/messages/${GUEST}`]: () =>
+        ok(thread([msg('01', 'in', 'Hoi', { readAt: '2026-12-03T08:40:00.000Z' })])),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/messages?guest=${GUEST}`);
+    const pane = await screen.findByRole('region', { name: 'Gesprek met Tessa de Vries' });
+    expect(within(pane).getByText(/3 bezoeken · laatst/)).toBeInTheDocument();
+    expect(within(pane).getByText('VIP')).toBeInTheDocument();
+    expect(within(pane).getByText(/Laatste bericht/)).toBeInTheDocument();
+    fireEvent.click(within(pane).getByRole('button', { name: /^Bedankt, we hebben het aange/ }));
+    expect(within(pane).getByLabelText('2. Antwoord')).toHaveValue('Bedankt, we hebben het aangepast.');
+    const open = within(pane).getAllByRole('button', { name: 'Openen' });
+    fireEvent.click(open[0]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`));
+    expect(router.state.location.search).toBe('?date=2026-12-05&r=0190a000-0000-7000-8000-00000000b001');
+  });
+
+  it('Archive takes the conversation away and closes the pane (FEAT-024 P12)', async () => {
+    const api = setup({
+      [`GET ${BASE}/messages/${GUEST}`]: () =>
+        ok(thread([msg('01', 'in', 'Hoi', { readAt: '2026-12-03T08:40:00.000Z' })])),
+      [`POST ${BASE}/messages/${GUEST}/archive`]: () => ok(undefined),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/messages?guest=${GUEST}`);
+    const pane = await screen.findByRole('region', { name: 'Gesprek met Tessa de Vries' });
+    fireEvent.click(within(pane).getByRole('button', { name: 'Archiveren' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/messages/${GUEST}/archive`)).toBe(1));
+    expect(
+      api.calls.find((c) => c.key === `POST ${BASE}/messages/${GUEST}/archive`)!.headers['Idempotency-Key'],
+    ).toMatch(/^[0-9a-f-]{36}$/);
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(await screen.findByText(/Gesprek gearchiveerd/)).toBeInTheDocument();
   });
 
   it('explains why a reply is not possible', async () => {

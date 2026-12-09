@@ -290,7 +290,8 @@ test('Today: five tiles, the occupancy details and the chart cards (FEAT-024 P7)
   const id = await book(page, '18:00', `Vandaag ${run}`, 'Bij het raam');
   ids.push(id);
   await page.goto(`/l/${UTRECHT}/today?date=${DATE}`);
-  await expect(page.getByText('Nog geen reviewbron gekoppeld')).toBeVisible();
+  // FEAT-024 P10 part 3: the Reviews tile counts Guestit's own reviews (none yet here).
+  await expect(page.getByText('Nog geen reviews')).toBeVisible();
   const tile = page.getByRole('button', { name: /Bezetting/ });
   await tile.click();
   await expect(tile).toHaveAttribute('aria-expanded', 'true');
