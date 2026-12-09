@@ -47,6 +47,9 @@ type Ready = {
   values: MessageValues & { restaurant: string };
   link?: LinkPlan;
 };
+/** FEAT-024 P10 (DR-161 af): how long a review request's link opens the review page. */
+export const REVIEW_LINK_DAYS = 30;
+
 interface LinkPlan {
   reservationId: string;
   expiresAt: Date;
@@ -157,7 +160,9 @@ export class NotificationSender {
     const text = await effectiveTemplate(trx, tenant.organisationId, tenant.locationId, template, locale);
     const values = { ...prepared.values };
     // FEAT-022: messages with the Change and Cancel buttons always get a link; one token per message (DR-74 b).
-    const needsLink = text.body.includes('{link}') || MESSAGES_WITH_ACTIONS.includes(template);
+    // FEAT-024 P10 (DR-161 af): the review request carries the guest's review page.
+    const needsLink =
+      text.body.includes('{link}') || MESSAGES_WITH_ACTIONS.includes(template) || template === 'review_request';
     const link = prepared.link && needsLink ? await this.manageLink(trx, tenant, prepared.link, now) : null;
     if (link) values.link = link;
     const published = await publishedEmailDesign(trx, tenant.locationId);
@@ -410,9 +415,12 @@ export class NotificationSender {
         experience: r.experience ? experienceLine(r.experience, r.party_size) : '',
         review: r.review_link ?? '',
       },
-      ...(template === 'cancellation' || template === 'review_request'
+      ...(template === 'cancellation'
         ? {}
-        : { link: { reservationId, expiresAt: new Date(startAt.getTime() + r.duration_min * MINUTE) } }),
+        : template === 'review_request'
+          ? // FEAT-024 P10 (DR-161 af): the guest's review page stays open for 30 days.
+            { link: { reservationId, expiresAt: new Date(now.getTime() + REVIEW_LINK_DAYS * 24 * 60 * MINUTE) } }
+          : { link: { reservationId, expiresAt: new Date(startAt.getTime() + r.duration_min * MINUTE) } }),
     };
   }
 

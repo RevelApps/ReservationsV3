@@ -75,6 +75,22 @@ describe('Today', () => {
     await waitFor(() => expect(api.count(`GET ${BASE}/today`)).toBe(2));
   });
 
+  it('the Reviews tile shows the average and the count of the reviews (FEAT-024 P10, DR-161 af)', async () => {
+    fakeApi({
+      'GET /me': () => ok(me({ locationId: LOC_A, permissions: [...ALL_PERMISSIONS, 'guest.read'] })),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+      [`GET ${BASE}/today`]: () => ok(DAY),
+      [`GET ${BASE}/reviews`]: () =>
+        ok({
+          items: [],
+          summary: { count: 4, average: 4.3, distribution: [0, 0, 1, 1, 2], topics: [] },
+        }),
+    });
+    renderApp(`/l/${LOC_A}/today`);
+    expect(await screen.findByText('gemiddeld · 4 reviews')).toBeInTheDocument();
+    expect(screen.getByText('4,3')).toBeInTheDocument();
+  });
+
   it('has no Reservation button without reservation.create', async () => {
     setup(
       DAY,
@@ -119,7 +135,8 @@ describe('Today', () => {
   it('has five tiles; Occupancy opens the details with tables, types and services (FEAT-024 P7)', async () => {
     setupFull();
     renderApp(`/l/${LOC_A}/today`);
-    expect(await screen.findByText('Nog geen reviewbron gekoppeld')).toBeInTheDocument();
+    // FEAT-024 P10: without reviews (the route answers 404 here) the tile says there are none yet.
+    expect(await screen.findByText('Nog geen reviews')).toBeInTheDocument();
     const tile = screen.getByRole('button', { name: /Bezetting/ });
     expect(tile).toHaveAttribute('aria-expanded', 'false');
     expect(within(tile).getByText('Tik voor details')).toBeInTheDocument();

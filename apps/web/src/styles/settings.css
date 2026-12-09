@@ -2542,3 +2542,71 @@ button.svc:hover {
   padding: 0;
   min-height: 0;
 }
+
+/* FEAT-024 P10 (DR-161 af): Settings → Reviews (prototype `SCR.reviews`). */
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--hairline);
+}
+.stars i {
+  font-style: normal;
+}
+.stars i.on {
+  color: #d9a400;
+}
+.revsum {
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.revavg {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.revdist {
+  flex: 1;
+  min-width: 160px;
+}
+.revdist .rowflex {
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.revtopics {
+  flex: 1;
+  min-width: 200px;
+}
+.revtopics .spread {
+  padding: 5px 0;
+}
+.rev {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.rev:hover {
+  background: var(--surface-0);
+}
+.rev.on {
+  background: var(--selected);
+}
+.rev .revtxt {
+  display: block;
+  line-height: 1.55;
+}
+.rev .revreply {
+  display: block;
+  margin: 10px 0 0;
+}

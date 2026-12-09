@@ -11,7 +11,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { number, percent } from '../reports/format';
 import { useFloor, useScope } from '../reservations/queries';
-import { useReservationTypes } from '../settings/queries';
+import { useReservationTypes, useReviews } from '../settings/queries';
 import { DayCharts, OccupancyDetails, OccupancyThroughDay } from './TodayCharts';
 
 /**
@@ -41,6 +41,7 @@ export function TodayPage() {
   const [details, setDetails] = useState(false);
   const detailsId = useId();
   const readable = can('reservation.read');
+  const reviewSummary = useReviews(can('guest.read')).data?.summary;
   const dayList = useQuery({
     queryKey: ['reservations', scope.locationId, date],
     queryFn: () => api.reservations(scope, date),
@@ -187,12 +188,16 @@ export function TodayPage() {
               weekday={weekday}
               upIsBad
             />
-            {/* The prototype's Reviews tile: no review source is connected yet (register DR-161 q). */}
+            {/* The prototype's Reviews tile: the reviews guests left through the review request (DR-161 af). */}
             <Figure
               icon="star"
               label={t('today.figures.reviewsLabel')}
-              value="–"
-              unit={t('today.figures.reviewsNone')}
+              value={reviewSummary?.average == null ? '–' : number(reviewSummary.average, locale, 1)}
+              unit={
+                reviewSummary?.count
+                  ? t('today.figures.reviewsCount', { count: reviewSummary.count })
+                  : t('today.figures.reviewsNone')
+              }
               compare={null}
               weekday={weekday}
             />

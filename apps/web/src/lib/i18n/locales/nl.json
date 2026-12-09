@@ -1065,7 +1065,8 @@
       "menus": "Menu's",
       "setup": "Instapstappen",
       "intg": "Integraties",
-      "more": "Meer uit Guestit"
+      "more": "Meer uit Guestit",
+      "reviews": "Reviews"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -3836,6 +3837,60 @@
           "desc": "Voorspelde drukte, inkoop en bezetting."
         }
       }
+    },
+    "reviews": {
+      "title": "Reviews",
+      "sub": "Automatisch gevraagd, drie uur na het bezoek.",
+      "adjust": "Reviewverzoek aanpassen",
+      "outOf": "{score} van de 5",
+      "count": "{count, plural, one {# review} other {# reviews}}",
+      "distribution": "Verdeling van de scores",
+      "topics": {
+        "service": "Service",
+        "food": "Eten",
+        "waiting": "Wachttijd bij binnenkomst",
+        "atmosphere": "Sfeer"
+      },
+      "liked": "Goed",
+      "disliked": "Kan beter",
+      "likedCount": "👍 {count}×",
+      "dislikedCount": "👎 {count}×",
+      "emptyTitle": "Nog geen reviews",
+      "empty": "Zet het reviewverzoek aan bij E-mails: gasten krijgen dan drie uur na hun bezoek een e-mail om je te beoordelen.",
+      "open": "Review van {name} openen",
+      "anonymous": "Gast (geanonimiseerd)",
+      "replied": "Beantwoord",
+      "noReply": "Nog geen reactie",
+      "redactedPill": "Tekst verwijderd",
+      "yourReply": "Jouw reactie",
+      "draftLow": "Dank je voor je eerlijke feedback. Dit is niet hoe we je bezoek wilden laten verlopen — we nemen het mee in het team.",
+      "draftHigh": "Wat fijn om te lezen. Bedankt voor je bezoek en tot de volgende keer!",
+      "removedToast": "Reactie verwijderd.",
+      "postedToast": "Reactie geplaatst.",
+      "statusReplied": "Reactie geplaatst",
+      "statusOpen": "Nog niet beantwoord",
+      "update": "Reactie bijwerken",
+      "post": "Reactie plaatsen",
+      "meta": "{date} · {score} van de 5",
+      "s1": "1. Wat de gast schreef",
+      "s1sub": "Ongewijzigd overgenomen uit de review.",
+      "redacted": "De tekst is verwijderd met de gegevens van de gast. De score telt nog mee.",
+      "noText": "De gast schreef geen tekst.",
+      "goodTopic": "Goed: {topic}",
+      "badTopic": "Kan beter: {topic}",
+      "s2": "2. Jouw reactie",
+      "forGuest": "Zichtbaar voor de gast",
+      "s2sub": "De gast leest dit op de reviewpagina. Ga in op wat er misging in plaats van te verdedigen.",
+      "placeholder": "Bedank de gast en ga in op wat er misging.",
+      "remove": "Reactie verwijderen",
+      "s3": "3. Opvolgen",
+      "s3sub": "Wat je verder met deze review kunt doen.",
+      "profile": "Gastprofiel openen",
+      "profileSub": "Notitie toevoegen voor het volgende bezoek.",
+      "openBtn": "Openen",
+      "report": "Melden bij Google",
+      "reportSub": "Alleen als de review de richtlijnen schendt.",
+      "source": "Bron: reviewverzoek"
     }
   },
   "notify": {
@@ -4138,7 +4193,39 @@
       "editPhoto": "Foto bovenaan wijzigen",
       "editLogo": "Logo wijzigen"
     },
-    "menus": "Menukaarten"
+    "menus": "Menukaarten",
+    "review": {
+      "title": "Hoe was je bezoek?",
+      "visit": "{restaurant} · {date}",
+      "score": "Je beoordeling",
+      "outOf": "{score} van de 5 sterren",
+      "good": "Wat was goed?",
+      "better": "Wat kan beter?",
+      "topics": {
+        "service": "Service",
+        "food": "Eten",
+        "waiting": "Wachttijd bij binnenkomst",
+        "atmosphere": "Sfeer"
+      },
+      "text": "Je review (niet verplicht)",
+      "placeholder": "Vertel wat je ervan vond.",
+      "send": "Review versturen",
+      "failed": "Versturen lukte niet. Probeer het opnieuw.",
+      "thanks": "Bedankt voor je review!",
+      "yours": "Jouw review",
+      "reply": "Reactie van {restaurant}",
+      "shareIntro": "Wil je je ervaring ook met anderen delen?",
+      "share": "Schrijf een review op de pagina van het restaurant",
+      "notYet": "Je kunt een review achterlaten zodra je bezoek voorbij is.",
+      "invalid": {
+        "title": "Deze link werkt niet",
+        "body": "Controleer of je de hele link uit de e-mail hebt gebruikt."
+      },
+      "expired": {
+        "title": "Deze link is verlopen",
+        "body": "Een review kan tot 30 dagen na het verzoek worden achtergelaten."
+      }
+    }
   },
   "admin": {
     "title": "Guestit Beheer",
@@ -4989,7 +5076,8 @@
       "noShowsLabel": "No-shows",
       "noShows": "Deze dag",
       "reviewsLabel": "Reviews",
-      "reviewsNone": "Nog geen reviewbron gekoppeld"
+      "reviewsNone": "Nog geen reviews",
+      "reviewsCount": "gemiddeld · {count, plural, one {# review} other {# reviews}}"
     },
     "compare": {
       "up": "↑ {amount} t.o.v. vorige {weekday}",
@@ -5203,6 +5291,10 @@
     "zones": {
       "title": "Geen zone of tafel geopend",
       "body": "Kies een zone, tafel of combinatie om de gegevens aan te passen."
+    },
+    "reviews": {
+      "title": "Geen review geopend",
+      "body": "Kies een review om te reageren. Je reactie verschijnt op de reviewpagina van de gast."
     }
   },
   "agreement": {

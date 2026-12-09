@@ -1065,7 +1065,8 @@
       "menus": "Speisekarten",
       "setup": "Einrichtungsschritte",
       "intg": "Integrationen",
-      "more": "Mehr von Guestit"
+      "more": "Mehr von Guestit",
+      "reviews": "Bewertungen"
     },
     "sub": {
       "general": "Daten, Warteliste, Walk-ins und Geld.",
@@ -3836,6 +3837,60 @@
           "desc": "Vorhergesagter Andrang, Einkauf und Auslastung."
         }
       }
+    },
+    "reviews": {
+      "title": "Bewertungen",
+      "sub": "Automatisch angefragt, drei Stunden nach dem Besuch.",
+      "adjust": "Bewertungsanfrage anpassen",
+      "outOf": "{score} von 5",
+      "count": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
+      "distribution": "Verteilung der Bewertungen",
+      "topics": {
+        "service": "Service",
+        "food": "Essen",
+        "waiting": "Wartezeit bei Ankunft",
+        "atmosphere": "Atmosphäre"
+      },
+      "liked": "Gut",
+      "disliked": "Könnte besser sein",
+      "likedCount": "👍 {count}×",
+      "dislikedCount": "👎 {count}×",
+      "emptyTitle": "Noch keine Bewertungen",
+      "empty": "Schalten Sie die Bewertungsanfrage unter E-Mails ein: Gäste erhalten dann drei Stunden nach ihrem Besuch eine E-Mail mit der Bitte um eine Bewertung.",
+      "open": "Bewertung von {name} öffnen",
+      "anonymous": "Gast (anonymisiert)",
+      "replied": "Beantwortet",
+      "noReply": "Noch keine Antwort",
+      "redactedPill": "Text entfernt",
+      "yourReply": "Ihre Antwort",
+      "draftLow": "Danke für Ihr ehrliches Feedback. So wollten wir Ihren Besuch nicht verlaufen lassen — wir besprechen es im Team.",
+      "draftHigh": "Schön zu lesen. Danke für Ihren Besuch und bis zum nächsten Mal!",
+      "removedToast": "Antwort entfernt.",
+      "postedToast": "Antwort veröffentlicht.",
+      "statusReplied": "Antwort veröffentlicht",
+      "statusOpen": "Noch nicht beantwortet",
+      "update": "Antwort aktualisieren",
+      "post": "Antwort veröffentlichen",
+      "meta": "{date} · {score} von 5",
+      "s1": "1. Was der Gast schrieb",
+      "s1sub": "Unverändert aus der Bewertung übernommen.",
+      "redacted": "Der Text wurde mit den Daten des Gastes entfernt. Die Bewertung zählt weiterhin.",
+      "noText": "Der Gast hat keinen Text geschrieben.",
+      "goodTopic": "Gut: {topic}",
+      "badTopic": "Besser: {topic}",
+      "s2": "2. Ihre Antwort",
+      "forGuest": "Für den Gast sichtbar",
+      "s2sub": "Der Gast liest dies auf der Bewertungsseite. Gehen Sie auf das ein, was schiefging, statt sich zu verteidigen.",
+      "placeholder": "Danken Sie dem Gast und gehen Sie auf das ein, was schiefging.",
+      "remove": "Antwort entfernen",
+      "s3": "3. Nachfassen",
+      "s3sub": "Was Sie sonst mit dieser Bewertung tun können.",
+      "profile": "Gastprofil öffnen",
+      "profileSub": "Eine Notiz für den nächsten Besuch hinzufügen.",
+      "openBtn": "Öffnen",
+      "report": "Bei Google melden",
+      "reportSub": "Nur wenn die Bewertung gegen die Richtlinien verstößt.",
+      "source": "Quelle: Bewertungsanfrage"
     }
   },
   "notify": {
@@ -4138,7 +4193,39 @@
       "editPhoto": "Foto oben ändern",
       "editLogo": "Logo ändern"
     },
-    "menus": "Speisekarten"
+    "menus": "Speisekarten",
+    "review": {
+      "title": "Wie war Ihr Besuch?",
+      "visit": "{restaurant} · {date}",
+      "score": "Ihre Bewertung",
+      "outOf": "{score} von 5 Sternen",
+      "good": "Was war gut?",
+      "better": "Was könnte besser sein?",
+      "topics": {
+        "service": "Service",
+        "food": "Essen",
+        "waiting": "Wartezeit bei Ankunft",
+        "atmosphere": "Atmosphäre"
+      },
+      "text": "Ihre Bewertung (optional)",
+      "placeholder": "Erzählen Sie uns, wie es Ihnen gefallen hat.",
+      "send": "Bewertung senden",
+      "failed": "Senden fehlgeschlagen. Bitte versuchen Sie es erneut.",
+      "thanks": "Danke für Ihre Bewertung!",
+      "yours": "Ihre Bewertung",
+      "reply": "Antwort von {restaurant}",
+      "shareIntro": "Möchten Sie Ihre Erfahrung auch mit anderen teilen?",
+      "share": "Schreiben Sie eine Bewertung auf der Seite des Restaurants",
+      "notYet": "Sie können eine Bewertung abgeben, sobald Ihr Besuch vorbei ist.",
+      "invalid": {
+        "title": "Dieser Link funktioniert nicht",
+        "body": "Prüfen Sie, ob Sie den vollständigen Link aus der E-Mail verwendet haben."
+      },
+      "expired": {
+        "title": "Dieser Link ist abgelaufen",
+        "body": "Eine Bewertung kann bis zu 30 Tage nach der Anfrage abgegeben werden."
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -4989,7 +5076,8 @@
       "noShowsLabel": "No-Shows",
       "noShows": "Dieser Tag",
       "reviewsLabel": "Bewertungen",
-      "reviewsNone": "Noch keine Bewertungsquelle verbunden"
+      "reviewsNone": "Noch keine Bewertungen",
+      "reviewsCount": "Durchschnitt · {count, plural, one {# Bewertung} other {# Bewertungen}}"
     },
     "compare": {
       "up": "↑ {amount} ggü. letztem {weekday}",
@@ -5203,6 +5291,10 @@
     "zones": {
       "title": "Kein Bereich oder Tisch geöffnet",
       "body": "Wählen Sie einen Bereich, Tisch oder eine Kombination, um die Angaben zu ändern."
+    },
+    "reviews": {
+      "title": "Keine Bewertung geöffnet",
+      "body": "Wählen Sie eine Bewertung, um zu antworten. Ihre Antwort erscheint auf der Bewertungsseite des Gastes."
     }
   },
   "agreement": {

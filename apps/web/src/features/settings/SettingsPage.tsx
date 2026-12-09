@@ -25,6 +25,7 @@ import { TagsPanel } from './TagsPanel';
 import { MenusPanel } from './MenusPanel';
 import { SetupPanel } from './SetupPanel';
 import { IntegrationsPanel } from './IntegrationsPanel';
+import { ReviewsPanel } from './ReviewsPanel';
 import { MorePanel } from './MorePanel';
 import { WidgetOverview } from './WidgetOverview';
 import { WidgetPanel } from './WidgetPanel';
@@ -56,6 +57,7 @@ const OWN_HEADING = new Set<SectionKey>([
   'setup',
   'intg',
   'more',
+  'reviews',
 ]);
 
 /**
@@ -129,6 +131,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <IntegrationsPanel />;
     case 'more':
       return <MorePanel />;
+    case 'reviews':
+      return <ReviewsPanel readOnly={readOnly} />;
     case 'setup':
       return <SetupPanel readOnly={readOnly} />;
     case 'widget':

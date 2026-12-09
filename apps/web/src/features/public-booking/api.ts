@@ -4,6 +4,7 @@ import {
   type ExperienceEventRequest,
   ExperienceOffers,
   type ManageChangeRequest,
+  ManageReview,
   ManageView,
   MonthAvailability,
   PublicHold,
@@ -11,6 +12,7 @@ import {
   PublicLocation,
   type PublicReservationRequest,
   PublicReservationResult,
+  type SubmitReviewRequest,
 } from '@guestit/contracts';
 import { apiRequest } from '../../lib/api/client';
 
@@ -81,6 +83,10 @@ export const publicApi = {
       schema: DayAvailability,
       anonymous: true,
     }),
+  manageReview: (token: string) =>
+    apiRequest('GET', manage(token, '/review'), { schema: ManageReview, anonymous: true }),
+  submitReview: (token: string, body: SubmitReviewRequest, idempotencyKey: string) =>
+    apiRequest('POST', manage(token, '/review'), { body, schema: ManageReview, anonymous: true, idempotencyKey }),
   manageChange: (token: string, body: ManageChangeRequest, idempotencyKey: string) =>
     apiRequest('POST', manage(token, '/change'), { body, schema: ManageView, anonymous: true, idempotencyKey }),
 };

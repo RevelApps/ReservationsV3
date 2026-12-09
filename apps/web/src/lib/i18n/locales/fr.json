@@ -1065,7 +1065,8 @@
       "menus": "Menus",
       "setup": "Étapes de configuration",
       "intg": "Intégrations",
-      "more": "Plus avec Guestit"
+      "more": "Plus avec Guestit",
+      "reviews": "Avis"
     },
     "sub": {
       "general": "Informations, liste d'attente, clients sans réservation et argent.",
@@ -3836,6 +3837,60 @@
           "desc": "Affluence, achats et occupation prévus."
         }
       }
+    },
+    "reviews": {
+      "title": "Avis",
+      "sub": "Demandés automatiquement, trois heures après la visite.",
+      "adjust": "Modifier la demande d’avis",
+      "outOf": "{score} sur 5",
+      "count": "{count, plural, one {# avis} other {# avis}}",
+      "distribution": "Répartition des notes",
+      "topics": {
+        "service": "Service",
+        "food": "Cuisine",
+        "waiting": "Attente à l’arrivée",
+        "atmosphere": "Ambiance"
+      },
+      "liked": "Bien",
+      "disliked": "Peut mieux faire",
+      "likedCount": "👍 {count}×",
+      "dislikedCount": "👎 {count}×",
+      "emptyTitle": "Aucun avis pour l’instant",
+      "empty": "Activez la demande d’avis dans E-mails : les clients reçoivent alors un e-mail trois heures après leur visite pour vous évaluer.",
+      "open": "Ouvrir l’avis de {name}",
+      "anonymous": "Client (anonymisé)",
+      "replied": "Répondu",
+      "noReply": "Pas encore de réponse",
+      "redactedPill": "Texte supprimé",
+      "yourReply": "Votre réponse",
+      "draftLow": "Merci pour votre retour sincère. Ce n’est pas ainsi que nous voulions que votre visite se passe — nous en parlerons à l’équipe.",
+      "draftHigh": "Ravi de vous lire. Merci de votre visite et à la prochaine !",
+      "removedToast": "Réponse supprimée.",
+      "postedToast": "Réponse publiée.",
+      "statusReplied": "Réponse publiée",
+      "statusOpen": "Pas encore répondu",
+      "update": "Mettre à jour la réponse",
+      "post": "Publier la réponse",
+      "meta": "{date} · {score} sur 5",
+      "s1": "1. Ce que le client a écrit",
+      "s1sub": "Repris sans modification de l’avis.",
+      "redacted": "Le texte a été supprimé avec les données du client. La note compte toujours.",
+      "noText": "Le client n’a pas écrit de texte.",
+      "goodTopic": "Bien : {topic}",
+      "badTopic": "À améliorer : {topic}",
+      "s2": "2. Votre réponse",
+      "forGuest": "Visible par le client",
+      "s2sub": "Le client le lit sur la page d’avis. Répondez à ce qui n’a pas été, plutôt que de vous défendre.",
+      "placeholder": "Remerciez le client et répondez à ce qui n’a pas été.",
+      "remove": "Supprimer la réponse",
+      "s3": "3. Suivi",
+      "s3sub": "Ce que vous pouvez encore faire avec cet avis.",
+      "profile": "Ouvrir la fiche client",
+      "profileSub": "Ajouter une note pour la prochaine visite.",
+      "openBtn": "Ouvrir",
+      "report": "Signaler à Google",
+      "reportSub": "Seulement si l’avis enfreint les règles.",
+      "source": "Source : demande d’avis"
     }
   },
   "notify": {
@@ -4138,7 +4193,39 @@
       "editPhoto": "Modifier la photo du haut",
       "editLogo": "Modifier le logo"
     },
-    "menus": "Menus"
+    "menus": "Menus",
+    "review": {
+      "title": "Comment s’est passée votre visite ?",
+      "visit": "{restaurant} · {date}",
+      "score": "Votre note",
+      "outOf": "{score} étoiles sur 5",
+      "good": "Qu’est-ce qui était bien ?",
+      "better": "Qu’est-ce qui pourrait être mieux ?",
+      "topics": {
+        "service": "Service",
+        "food": "Cuisine",
+        "waiting": "Attente à l’arrivée",
+        "atmosphere": "Ambiance"
+      },
+      "text": "Votre avis (facultatif)",
+      "placeholder": "Dites-nous ce que vous en avez pensé.",
+      "send": "Envoyer l’avis",
+      "failed": "L’envoi a échoué. Veuillez réessayer.",
+      "thanks": "Merci pour votre avis !",
+      "yours": "Votre avis",
+      "reply": "Réponse de {restaurant}",
+      "shareIntro": "Vous souhaitez aussi partager votre expérience ?",
+      "share": "Écrivez un avis sur la page du restaurant",
+      "notYet": "Vous pourrez laisser un avis une fois votre visite terminée.",
+      "invalid": {
+        "title": "Ce lien ne fonctionne pas",
+        "body": "Vérifiez que vous avez utilisé le lien complet de l’e-mail."
+      },
+      "expired": {
+        "title": "Ce lien a expiré",
+        "body": "Un avis peut être laissé jusqu’à 30 jours après la demande."
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -4989,7 +5076,8 @@
       "noShowsLabel": "No-shows",
       "noShows": "Ce jour",
       "reviewsLabel": "Avis",
-      "reviewsNone": "Aucune source d’avis connectée"
+      "reviewsNone": "Aucun avis pour l’instant",
+      "reviewsCount": "moyenne · {count, plural, one {# avis} other {# avis}}"
     },
     "compare": {
       "up": "↑ {amount} par rapport au {weekday} précédent",
@@ -5203,6 +5291,10 @@
     "zones": {
       "title": "Aucune zone ou table ouverte",
       "body": "Choisissez une zone, une table ou une combinaison pour modifier ses données."
+    },
+    "reviews": {
+      "title": "Aucun avis ouvert",
+      "body": "Choisissez un avis pour répondre. Votre réponse apparaît sur la page d’avis du client."
     }
   },
   "agreement": {

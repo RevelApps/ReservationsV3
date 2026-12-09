@@ -38,7 +38,8 @@
     "footer": "Je ontvangt dit bericht omdat je contact had met {restaurant}. Verzonden via Guestit.",
     "change": "Reservering wijzigen",
     "cancel": "Annuleren",
-    "confirmationHeading": "Je reservering is bevestigd"
+    "confirmationHeading": "Je reservering is bevestigd",
+    "rate": "Beoordeel je bezoek"
   },
   "sms": {
     "confirmation": "{restaurant}: je reservering voor {party} personen op {date} om {time} staat genoteerd. Wijzigen of annuleren: {link}",

@@ -189,6 +189,9 @@ import {
   type CommitImportRequest,
   type RollbackImportRequest,
   type MapImportRequest,
+  type ReplyReviewRequest,
+  Review,
+  ReviewList,
 } from '@guestit/contracts';
 import { apiDownload, apiRequest, apiUpload } from './client';
 
@@ -528,6 +531,9 @@ export const api = {
   // ---- FEAT-024 P9: menu cards as PDF (register DR-161 ab) ----
   menus: (scope: Scope) => apiRequest('GET', at(scope, '/menus'), { schema: MenuList }),
   /** FEAT-024 P10 (DR-161 ad): the five setup steps, and marking the widget or e-mail step. */
+  reviews: (scope: Scope) => apiRequest('GET', at(scope, '/reviews'), { schema: ReviewList }),
+  replyToReview: (scope: Scope, id: string, body: ReplyReviewRequest) =>
+    apiRequest('PUT', at(scope, `/reviews/${encodeURIComponent(id)}/reply`), { body, schema: Review }),
   setupSteps: (scope: Scope) => apiRequest('GET', at(scope, '/setup-steps'), { schema: SetupSteps }),
   markSetupStep: (scope: Scope, step: ManualSetupStep) =>
     apiRequest('POST', at(scope, `/setup-steps/${step}/done`), { schema: SetupSteps }),

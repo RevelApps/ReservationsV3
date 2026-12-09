@@ -1065,7 +1065,8 @@
       "menus": "Menus",
       "setup": "Setup steps",
       "intg": "Integrations",
-      "more": "More from Guestit"
+      "more": "More from Guestit",
+      "reviews": "Reviews"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -3836,6 +3837,60 @@
           "desc": "Predicted busyness, purchasing and occupancy."
         }
       }
+    },
+    "reviews": {
+      "title": "Reviews",
+      "sub": "Requested automatically, three hours after the visit.",
+      "adjust": "Adjust review request",
+      "outOf": "{score} out of 5",
+      "count": "{count, plural, one {# review} other {# reviews}}",
+      "distribution": "Distribution of the scores",
+      "topics": {
+        "service": "Service",
+        "food": "Food",
+        "waiting": "Waiting time on arrival",
+        "atmosphere": "Atmosphere"
+      },
+      "liked": "Good",
+      "disliked": "Could be better",
+      "likedCount": "👍 {count}×",
+      "dislikedCount": "👎 {count}×",
+      "emptyTitle": "No reviews yet",
+      "empty": "Turn on the review request under E-mails: guests then get an e-mail three hours after their visit asking them to rate you.",
+      "open": "Open review by {name}",
+      "anonymous": "Guest (anonymised)",
+      "replied": "Replied",
+      "noReply": "No reply yet",
+      "redactedPill": "Text removed",
+      "yourReply": "Your reply",
+      "draftLow": "Thank you for your honest feedback. This is not how we wanted your visit to go — we will take it up with the team.",
+      "draftHigh": "Lovely to read. Thank you for your visit and see you next time!",
+      "removedToast": "Reply removed.",
+      "postedToast": "Reply posted.",
+      "statusReplied": "Reply posted",
+      "statusOpen": "Not answered yet",
+      "update": "Update reply",
+      "post": "Post reply",
+      "meta": "{date} · {score} out of 5",
+      "s1": "1. What the guest wrote",
+      "s1sub": "Taken unchanged from the review.",
+      "redacted": "The text was removed with the guest’s data. The score still counts.",
+      "noText": "The guest wrote no text.",
+      "goodTopic": "Good: {topic}",
+      "badTopic": "Could be better: {topic}",
+      "s2": "2. Your reply",
+      "forGuest": "Visible to the guest",
+      "s2sub": "The guest reads this on the review page. Address what went wrong instead of defending.",
+      "placeholder": "Thank the guest and address what went wrong.",
+      "remove": "Remove reply",
+      "s3": "3. Follow up",
+      "s3sub": "What else you can do with this review.",
+      "profile": "Open guest profile",
+      "profileSub": "Add a note for the next visit.",
+      "openBtn": "Open",
+      "report": "Report to Google",
+      "reportSub": "Only if the review breaks the guidelines.",
+      "source": "Source: review request"
     }
   },
   "notify": {
@@ -4138,7 +4193,39 @@
       "editPhoto": "Change the top photo",
       "editLogo": "Change the logo"
     },
-    "menus": "Menus"
+    "menus": "Menus",
+    "review": {
+      "title": "How was your visit?",
+      "visit": "{restaurant} · {date}",
+      "score": "Your rating",
+      "outOf": "{score} out of 5 stars",
+      "good": "What was good?",
+      "better": "What could be better?",
+      "topics": {
+        "service": "Service",
+        "food": "Food",
+        "waiting": "Waiting time on arrival",
+        "atmosphere": "Atmosphere"
+      },
+      "text": "Your review (optional)",
+      "placeholder": "Tell us what you thought.",
+      "send": "Send review",
+      "failed": "Sending failed. Please try again.",
+      "thanks": "Thank you for your review!",
+      "yours": "Your review",
+      "reply": "Reply from {restaurant}",
+      "shareIntro": "Would you like to share your experience with others too?",
+      "share": "Write a review on the restaurant’s page",
+      "notYet": "You can leave a review once your visit is over.",
+      "invalid": {
+        "title": "This link does not work",
+        "body": "Check that you used the whole link from the e-mail."
+      },
+      "expired": {
+        "title": "This link has expired",
+        "body": "A review can be left up to 30 days after the request."
+      }
+    }
   },
   "admin": {
     "title": "Guestit Admin",
@@ -4989,7 +5076,8 @@
       "noShowsLabel": "No-shows",
       "noShows": "This day",
       "reviewsLabel": "Reviews",
-      "reviewsNone": "No review source connected yet"
+      "reviewsNone": "No reviews yet",
+      "reviewsCount": "average · {count, plural, one {# review} other {# reviews}}"
     },
     "compare": {
       "up": "↑ {amount} vs. last {weekday}",
@@ -5203,6 +5291,10 @@
     "zones": {
       "title": "No zone or table opened",
       "body": "Choose a zone, table or combination to change its details."
+    },
+    "reviews": {
+      "title": "No review open",
+      "body": "Choose a review to reply. Your reply appears on the guest’s review page."
     }
   },
   "agreement": {

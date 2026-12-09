@@ -503,6 +503,25 @@ export interface GuestMessage {
   sent_by: string | null;
 }
 
+export interface GuestReview {
+  body: string | null;
+  created_at: Timestamp;
+  disliked: Generated<string[]>;
+  guest_id: string | null;
+  id: Generated<string>;
+  liked: Generated<string[]>;
+  location_id: string;
+  organisation_id: string;
+  redacted_at: Timestamp | null;
+  replied_at: Timestamp | null;
+  replied_by: string | null;
+  reply: string | null;
+  reservation_id: string;
+  score: number;
+  updated_at: Timestamp;
+  version: Generated<number>;
+}
+
 export interface IdempotencyRecord {
   caller: string;
   created_at: Timestamp;
@@ -1870,6 +1889,7 @@ export interface DB {
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   guest_message: GuestMessage;
+  guest_review: GuestReview;
   idempotency_record: IdempotencyRecord;
   import_job: ImportJob;
   import_mapping: ImportMapping;

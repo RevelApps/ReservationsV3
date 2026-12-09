@@ -51,10 +51,12 @@ export function emailLayout(input: EmailLayoutInput): EmailLayout {
     input.manageLink && MESSAGES_WITH_ACTIONS.includes(template)
       ? { change: `${input.manageLink}#change`, cancel: `${input.manageLink}#cancel` }
       : null;
+  // FEAT-024 P10 (DR-161 af): the review request leads to the guest's own review page.
+  const rate = input.manageLink && template === 'review_request' ? `${input.manageLink}/review` : null;
   if (!design) {
     // Before the first Publish: the standard look, still with the heading and both buttons.
     const heading = template === 'confirmation' ? NOTIFICATION_LOCALES[locale].layout.confirmationHeading : null;
-    return { look: null, logo: null, heading, promotion: null, actions };
+    return { look: null, logo: null, heading, promotion: null, actions, rate };
   }
   const palette = design.palette;
   const email = design.email;
@@ -87,6 +89,7 @@ export function emailLayout(input: EmailLayoutInput): EmailLayout {
     heading: email.heading[locale]?.trim() || NOTIFICATION_LOCALES[locale].layout.confirmationHeading,
     promotion: promotion ? { ...promotion, photoUrl: promotion.photo ? input.imageUrl(promotion.photo) : null } : null,
     actions,
+    rate,
   };
 }
 

@@ -30,6 +30,7 @@ import { MessagesModule } from './modules/messages/messages.module';
 import { WidgetDesignModule } from './modules/widget-design/widget-design.module';
 import { MenusModule } from './modules/menus/menus.module';
 import { SetupModule } from './modules/setup/setup.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
 import { ExperiencesModule } from './modules/experiences/experiences.module';
 import { GoogleModule } from './modules/integrations/google/google.module';
@@ -68,6 +69,7 @@ import { ServicesModule } from './modules/services/services.module';
     WidgetDesignModule,
     MenusModule,
     SetupModule,
+    ReviewsModule,
     PredictionsModule,
     FilesModule,
     ImportModule,

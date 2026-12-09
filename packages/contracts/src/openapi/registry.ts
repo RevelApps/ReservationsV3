@@ -321,6 +321,7 @@ import {
   UpdateMenuRequest,
 } from '../settings/menus.ts';
 import { SetupStep, SetupSteps } from '../settings/setup.ts';
+import { ManageReview, ReplyReviewRequest, Review, ReviewList, SubmitReviewRequest } from '../guests/reviews.ts';
 import {
   SaveWidgetDraftRequest,
   SaveWidgetEmbedRequest,
@@ -5157,6 +5158,7 @@ function registerWidgetDesign(registry: OpenAPIRegistry): void {
   registerWidgetAssetsAndEmbed(registry);
   registerMenus(registry);
   registerSetupSteps(registry);
+  registerReviews(registry);
 }
 
 /** FEAT-021 part (b) (DR-146, DR-158): widget images and the allowed-domain list. */
@@ -5341,6 +5343,92 @@ function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
           'X-Frame-Ancestors': { schema: { type: 'string' } },
         },
       },
+    } as never,
+  });
+}
+
+/** FEAT-024 P10 (register DR-161 af): guest reviews, collected through the review request. */
+function registerReviews(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    Review,
+    ReviewList,
+    ReplyReviewRequest,
+    ManageReview,
+    SubmitReviewRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const base = '/orgs/{orgId}/locations/{locationId}/reviews';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Location or review outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listReviews',
+    tags: ['guests'],
+    summary:
+      'The location’s reviews, newest first (at most 500), with the average, the distribution and the topics (guest.read).',
+    security: [{ session: [] }],
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The reviews', 'ReviewList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/{reviewId}/reply`,
+    operationId: 'replyToReview',
+    tags: ['guests'],
+    summary:
+      'Staff’s reply to a review, or null to remove it (guest.modify; version-checked). Stored with the review, never sent to a portal. Audited review.reply.',
+    security: [{ session: [] }],
+    parameters: [
+      ...(params('OrgId', 'LocationId') as unknown as object[]),
+      { name: 'reviewId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+      ...(params('IdempotencyKey', 'CsrfToken') as unknown as object[]),
+    ] as never,
+    request: { body: { required: true, content: json('ReplyReviewRequest') } as never },
+    responses: {
+      200: withRequestId('The review', 'Review'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED, REVIEW_REDACTED'),
+    } as never,
+  });
+  const token = {
+    404: err('Unknown token (NOT_FOUND)'),
+    410: err('MANAGE_LINK_EXPIRED'),
+    429: err('Too many requests (RATE_LIMITED)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/manage/{token}/review',
+    operationId: 'getManagedReview',
+    tags: ['public'],
+    summary:
+      'The guest’s review page behind the review request’s link: open once the visit is over and not yet reviewed.',
+    parameters: params('ManageToken'),
+    responses: { 200: withRequestId('The review page', 'ManageReview'), ...token } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/manage/{token}/review',
+    operationId: 'submitManagedReview',
+    tags: ['public'],
+    summary: 'The guest reviews the finished visit once: a score, topics and an optional text. Audited review.create.',
+    parameters: params('ManageToken', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('SubmitReviewRequest') } as never },
+    responses: {
+      201: withRequestId('The review page with the review', 'ManageReview'),
+      ...token,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err('REVIEW_EXISTS, IDEMPOTENCY_MISMATCH'),
+      422: err('VALIDATION_FAILED, REVIEW_NOT_ALLOWED'),
     } as never,
   });
 }

@@ -10,8 +10,8 @@ import type { IconName } from '../../ui/Icon';
  * Booking Experiences arrive with block B32; Google Reservations, the first
  * integration, with block B33 (FEAT-009); the POS walk-in import with block
  * B35 (POS-001; integration.manage); the data import with block B23
- * (AIMIG-001..004; import.execute); staff with FEAT-015 (user.manage). Menus, reviews and the
- * other integrations arrive in later blocks (B27, B34) and are not listed.
+ * (AIMIG-001..004; import.execute); staff with FEAT-015 (user.manage). Reviews arrive with
+ * FEAT-024 P10 (DR-161 af).
  */
 export type SectionKey =
   | 'general'
@@ -36,6 +36,7 @@ export type SectionKey =
   | 'pos'
   | 'intg'
   | 'more'
+  | 'reviews'
   | 'import'
   | 'staff'
   | 'setup'
@@ -88,6 +89,8 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
       // FEAT-024 P9: as in v48, the visual widget editor is its own entry after the overview.
       { key: 'wed', icon: 'palette', read: 'settings.modify', write: 'settings.modify' },
       { key: 'emails', icon: 'inbox', read: 'settings.modify', write: 'settings.modify' },
+      // FEAT-024 P10 (DR-161 af): reviews guests leave through the review request.
+      { key: 'reviews', icon: 'star', read: 'guest.read', write: 'guest.modify' },
       { key: 'messages', icon: 'list', read: 'reservation.read', write: 'reservation.read' },
     ],
   },

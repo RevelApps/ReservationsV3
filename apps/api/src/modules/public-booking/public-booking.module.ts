@@ -5,6 +5,7 @@ import { ExperiencesModule } from '../experiences/experiences.module';
 import { ReservationsModule } from '../reservations/reservations.module';
 import { WidgetDesignModule } from '../widget-design/widget-design.module';
 import { MenusModule } from '../menus/menus.module';
+import { ReviewsModule } from '../reviews/reviews.module';
 import {
   CAPTCHA_PROVIDER,
   captchaProviderFromEnv,
@@ -24,7 +25,15 @@ import { ManageTokenGuard, PublicBookingGuard, PublicScopeResolver } from './pub
  * end-to-end tests (block B37; register DR-77); integration tests bind their own.
  */
 @Module({
-  imports: [AvailabilityModule, CapacityModule, ExperiencesModule, ReservationsModule, WidgetDesignModule, MenusModule],
+  imports: [
+    AvailabilityModule,
+    CapacityModule,
+    ExperiencesModule,
+    ReservationsModule,
+    WidgetDesignModule,
+    MenusModule,
+    ReviewsModule,
+  ],
   controllers: [PublicBookingController, ManageController, FramePolicyController],
   providers: [
     { provide: CAPTCHA_PROVIDER, useFactory: () => captchaProviderFromEnv() },

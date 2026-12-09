@@ -641,7 +641,11 @@ describe('change and review request (FEAT-019 item 7; DR-148)', () => {
       });
       expect(mails[1]!.subject).toBe('Bedankt voor je bezoek aan Restaurant notify-a');
       expect(mails[1]!.text).toContain('https://g.page/r/notify/review');
-      expect(mails[1]!.text).not.toContain('/manage/');
+      // FEAT-024 P10 (DR-161 af): the request now also carries the guest's own review page (a token of its own).
+      expect(mails[1]!.text).toMatch(
+        /Beoordeel je bezoek: https:\/\/book\.guestit\.test\/manage\/[A-Za-z0-9_-]{22}\/review/,
+      );
+      expect(mails[1]!.html).toContain('/review"');
     } finally {
       setClock(START);
       await putSettings({ reviewRequestEnabled: false });

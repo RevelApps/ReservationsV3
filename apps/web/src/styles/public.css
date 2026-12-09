@@ -939,3 +939,17 @@
 .pub-menu:focus-visible {
   background: color-mix(in srgb, var(--pub-accent) 8%, #fff);
 }
+
+/* FEAT-024 P10 (DR-161 af): the guest's review page. */
+.pub-rate .pub-opt {
+  min-width: 0;
+  color: #d9a400;
+  letter-spacing: 1px;
+}
+.pub-stars {
+  color: #d9a400;
+  letter-spacing: 1px;
+}
+.pub-stars .pub-dim {
+  color: var(--hairline);
+}
