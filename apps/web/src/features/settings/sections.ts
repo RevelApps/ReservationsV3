@@ -27,6 +27,7 @@ export type SectionKey =
   | 'rtypes'
   | 'offers'
   | 'bx'
+  | 'menus'
   | 'widget'
   | 'wed'
   | 'emails'
@@ -73,6 +74,8 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
       { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
       { key: 'offers', icon: 'pct', read: 'settings.modify', write: 'settings.modify' },
       { key: 'bx', icon: 'gift', read: 'settings.modify', write: 'settings.modify' },
+      // FEAT-024 P9 (DR-161 ab): menu cards as PDF, as in v48.
+      { key: 'menus', icon: 'clip', read: 'settings.modify', write: 'settings.modify' },
     ],
   },
   {

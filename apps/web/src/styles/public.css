@@ -913,3 +913,29 @@
 .closvb b {
   display: block;
 }
+
+/* FEAT-024 P9 (DR-161 ab): the menu cards as buttons under the restaurant's name. */
+.pub-menus {
+  max-width: 560px;
+  margin: -6px auto 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pub-menu {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--pub-accent) 45%, transparent);
+  border-radius: 999px;
+  color: var(--pub-accent);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  background: #fff;
+}
+.pub-menu:hover,
+.pub-menu:focus-visible {
+  background: color-mix(in srgb, var(--pub-accent) 8%, #fff);
+}

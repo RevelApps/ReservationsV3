@@ -2184,3 +2184,77 @@ button.svc:hover {
   border-color: var(--signal);
   color: var(--signal);
 }
+
+/* FEAT-024 P9 (DR-161 ab): the menu file — drop area and file row as in the prototype. */
+.drop {
+  border: 1.5px dashed var(--hairline);
+  border-radius: var(--r-card);
+  padding: 24px 18px;
+  text-align: center;
+  background: var(--surface-0);
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+.drop:hover,
+.drop:focus-within {
+  border-color: var(--signal);
+}
+.drop b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.drop span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.drop svg {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 8px;
+}
+.filerow {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+.fileic {
+  width: 36px;
+  height: 44px;
+  border-radius: 5px;
+  background: var(--critical-soft);
+  color: var(--critical);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex: none;
+}
+.filerow .fx {
+  flex: 1;
+  min-width: 0;
+}
+.filerow .fx b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filerow .fx span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 1px;
+}

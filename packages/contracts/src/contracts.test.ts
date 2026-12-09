@@ -150,6 +150,10 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/imports/{importId}/rollback',
       '/orgs/{orgId}/locations/{locationId}/integrations/google',
       '/orgs/{orgId}/locations/{locationId}/integrations/google/reachability',
+      '/orgs/{orgId}/locations/{locationId}/menus',
+      '/orgs/{orgId}/locations/{locationId}/menus/order',
+      '/orgs/{orgId}/locations/{locationId}/menus/{menuId}',
+      '/orgs/{orgId}/locations/{locationId}/menus/{menuId}/file',
       '/orgs/{orgId}/locations/{locationId}/messages',
       '/orgs/{orgId}/locations/{locationId}/messages/{guestId}',
       '/orgs/{orgId}/locations/{locationId}/messages/{guestId}/read',
@@ -257,6 +261,7 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/experiences',
       '/public/book/{slug}/holds',
       '/public/book/{slug}/images/{assetId}',
+      '/public/book/{slug}/menus/{menuId}',
       '/public/book/{slug}/reservations',
       '/public/frame-policy/{slug}',
     ]);

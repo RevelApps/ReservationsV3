@@ -636,6 +636,20 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     expect(lunch.querySelector('img')).toHaveAttribute('src', image(DISH));
   });
 
+  it('FEAT-024 P9: the published menu cards are buttons under the name that open the PDF', async () => {
+    const MENU = '0192f0a0-0000-7000-8000-00000000a0f1';
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ menus: [{ id: MENU, name: 'Dinerkaart 2026', description: 'Vanaf 17:00' }] })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    const menus = await screen.findByRole('navigation', { name: 'Menukaarten' });
+    const link = within(menus).getByRole('link', { name: 'Dinerkaart 2026' });
+    expect(link).toHaveAttribute('href', `/api/public/book/${SLUG}/menus/${MENU}`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
   it('FEAT-021 part (b): /embed/<slug> is the same page, and tells the frame its height', async () => {
     api({});
     const parent = { postMessage: vi.fn() };

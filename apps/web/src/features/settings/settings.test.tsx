@@ -1040,6 +1040,77 @@ describe('tag catalogues as in the prototype (FEAT-024 P9)', () => {
   });
 });
 
+// FEAT-024 P9 (DR-161 ab): menu cards as PDF.
+describe('menus (FEAT-024 P9)', () => {
+  const M1 = '0192f0a0-0000-7000-8000-00000000a0e1';
+  const M2 = '0192f0a0-0000-7000-8000-00000000a0e2';
+  const menu = (id: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    name: 'Lunchkaart',
+    description: null,
+    position: 0,
+    published: false,
+    file: null,
+    viewsMonth: 0,
+    updatedAt: '2026-11-20T09:00:00.000Z',
+    version: 1,
+    ...overrides,
+  });
+  const clean = {
+    name: 'lunch.pdf',
+    sizeBytes: 2_400_000,
+    scanStatus: 'clean',
+    uploadedAt: '2026-11-20T09:00:00.000Z',
+  };
+
+  it('lists the cards in order, moves one, and publishes a card with a clean file with its version', async () => {
+    const api = setup({
+      [`GET ${BASE}/menus`]: () =>
+        ok({ items: [menu(M1, { file: clean }), menu(M2, { name: 'Dinerkaart', position: 1 })] }),
+      [`PUT ${BASE}/menus/order`]: (body) =>
+        ok({
+          items: (body as { ids: string[] }).ids.map((id, i) =>
+            menu(id, id === M1 ? { position: i, file: clean } : { name: 'Dinerkaart', position: i }),
+          ),
+        }),
+      [`PUT ${BASE}/menus/${M1}`]: (body) => ok(menu(M1, { ...(body as object), file: clean, version: 2 })),
+    });
+    renderApp(`/l/${LOC_A}/settings/menus`);
+    expect(await screen.findByRole('heading', { name: "Menu's", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('2 kaarten · 0 gepubliceerd')).toBeInTheDocument();
+    expect(screen.getByText('nog geen bestand')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dinerkaart omhoog' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/menus/order`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/menus/order`)!.body).toEqual({ ids: [M2, M1] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lunchkaart' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Menu Lunchkaart gepubliceerd' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/menus/${M1}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/menus/${M1}`)!.body).toEqual({
+      name: 'Lunchkaart',
+      description: null,
+      published: true,
+      version: 1,
+    });
+  });
+
+  it('cannot publish without a checked PDF, and refuses a non-PDF before uploading', async () => {
+    const api = setup({
+      [`GET ${BASE}/menus`]: () =>
+        ok({ items: [menu(M1, { file: { ...clean, scanStatus: 'quarantined' } }), menu(M2, { name: 'Dinerkaart' })] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/menus`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunchkaart' }));
+    expect(await screen.findByRole('switch', { name: 'Menu Lunchkaart gepubliceerd' })).toBeDisabled();
+    expect(screen.getByText(/wordt op virussen gecontroleerd/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dinerkaart' }));
+    const input = await screen.findByLabelText('Kies een pdf');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'kaart.docx', { type: 'application/msword' })] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Alleen pdf-bestanden');
+    expect(api.calls.some((c) => c.key.startsWith('POST'))).toBe(false);
+  });
+});
+
 // FEAT-024 P9: the booking widget overview, with the visual editor as its own entry.
 describe('booking widget overview (FEAT-024 P9)', () => {
   const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'serif', corners: 12 });

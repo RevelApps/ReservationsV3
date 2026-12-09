@@ -1,6 +1,8 @@
 import { buttonTextColour, type PublicLocation, type WidgetDesign } from '@guestit/contracts';
 import { type CSSProperties, type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useParams } from 'react-router';
+import { API_BASE } from '../../lib/api/client';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import { Wordmark } from '../../ui/Wordmark';
 import { type EditSlot, useWidgetImages } from './widget-images';
@@ -10,6 +12,8 @@ interface Props {
   location?: Pick<PublicLocation, 'name' | 'town'> & {
     widget?: PublicLocation['widget'];
     design?: WidgetDesign;
+    /** FEAT-024 P9 (DR-161 ab): the published menu cards, as buttons under the name. */
+    menus?: PublicLocation['menus'];
   };
   /** FEAT-021: the widget editor's preview — the language choice stays inside it, and the page says nothing is booked. */
   preview?: boolean;
@@ -55,6 +59,8 @@ export function designStyle(design: WidgetDesign): CSSProperties {
  */
 export function PublicShell({ location, preview = false, embed = false, children }: Props) {
   const { t } = useTranslation();
+  // The booking and embed routes carry the slug; the editor's preview has none and shows no menu links.
+  const { slug } = useParams();
   const images = useWidgetImages();
   const design = location?.design;
   useEmbedHeight(embed);
@@ -151,6 +157,22 @@ export function PublicShell({ location, preview = false, embed = false, children
         )}
         <LanguageSwitch codes remember={!preview} />
       </header>
+      {location?.menus?.length && slug ? (
+        <nav className="pub-menus" aria-label={t('pub.menus')}>
+          {location.menus.map((menu) => (
+            <a
+              key={menu.id}
+              className="pub-menu"
+              href={`${API_BASE}/public/book/${encodeURIComponent(slug)}/menus/${menu.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={menu.description ?? undefined}
+            >
+              {menu.name}
+            </a>
+          ))}
+        </nav>
+      ) : null}
       {variant === 'logo_above_photo' ? band : null}
       {design?.layout === 'banner' && location && !photoUrl ? (
         <div className="pub-banner" aria-hidden="true">

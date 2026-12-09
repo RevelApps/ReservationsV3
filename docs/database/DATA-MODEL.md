@@ -409,6 +409,20 @@ location), `storage_key`, `scan_status` (`quarantined|clean|infected|failed`),
 `scan_detail`, `scanned_at`, `created_at`, `created_by`. The bytes are in the
 object store (`org/<o>/loc/<l>/widget/<id>`). Never deleted (DELETE revoked).
 
+`location_menu` (FEAT-024 P9; DR-161 ab): `id`, `organisation_id`,
+`location_id`, `name` (1–80), `description` (≤ 200), `position`, `published`,
+the file (`file_name`, `content_type` = `application/pdf`, `size_bytes`,
+`sha256`, `storage_key` `org/<o>/loc/<l>/menu/<id>/<sha256>`, `scan_status`
+`quarantined|clean|infected|failed`, `scan_detail`, `scanned_at`,
+`file_uploaded_at` — all or none), `removed_at`, `version`, `created_at`,
+`created_by`, `updated_at`. CHECK: published only with `scan_status = clean`.
+Never deleted (DELETE revoked); removing sets `removed_at`. RLS by
+organisation and location.
+
+`location_menu_view`: primary key (`menu_id`, `month`), `organisation_id`,
+`location_id`, `views`: guest opens of a card's file per calendar month of the
+location (first day of the month, CHECK). RLS by organisation and location.
+
 `widget_embed`: primary key `location_id`, `organisation_id`, `domains`
 (text[], at most 20, CHECK), `version`, `updated_at`, `updated_by`: the hosts
 that may frame the location's widget. Never deleted (DELETE revoked). Both are

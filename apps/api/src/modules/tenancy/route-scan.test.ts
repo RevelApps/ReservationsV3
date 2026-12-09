@@ -52,6 +52,7 @@ describe('route scan (blocks B04–B16)', () => {
       'DELETE /orgs/:orgId/locations/:locationId/attachments/:attachmentId',
       'DELETE /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId',
       'DELETE /orgs/:orgId/locations/:locationId/holds/:holdId',
+      'DELETE /orgs/:orgId/locations/:locationId/menus/:menuId',
       'DELETE /orgs/:orgId/locations/:locationId/notification-templates/:key/:locale',
       'DELETE /orgs/:orgId/locations/:locationId/offers/:offerId',
       'DELETE /orgs/:orgId/locations/:locationId/phases/:phaseId',
@@ -107,6 +108,8 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/exceptions',
       'GET /orgs/:orgId/locations/:locationId/imports/:importId/report',
       'GET /orgs/:orgId/locations/:locationId/integrations/google',
+      'GET /orgs/:orgId/locations/:locationId/menus',
+      'GET /orgs/:orgId/locations/:locationId/menus/:menuId/file',
       'GET /orgs/:orgId/locations/:locationId/messages',
       'GET /orgs/:orgId/locations/:locationId/messages/:guestId',
       'GET /orgs/:orgId/locations/:locationId/notification-templates',
@@ -164,6 +167,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/availability/month',
       'GET /public/book/:slug/experiences',
       'GET /public/book/:slug/images/:assetId',
+      'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
       'PATCH /orgs/:orgId/locations/:locationId/integrations/google',
       'PATCH /orgs/:orgId/locations/:locationId/reservations/:reservationId',
@@ -227,6 +231,8 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/resume',
       'POST /orgs/:orgId/locations/:locationId/imports/:importId/rollback',
       'POST /orgs/:orgId/locations/:locationId/integrations/google/reachability',
+      'POST /orgs/:orgId/locations/:locationId/menus',
+      'POST /orgs/:orgId/locations/:locationId/menus/:menuId/file',
       'POST /orgs/:orgId/locations/:locationId/messages/:guestId/read',
       'POST /orgs/:orgId/locations/:locationId/messages/:guestId/reply',
       'POST /orgs/:orgId/locations/:locationId/offers',
@@ -281,6 +287,8 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /orgs/:orgId/locations/:locationId',
       'PUT /orgs/:orgId/locations/:locationId/booking-experiences/:experienceId',
       'PUT /orgs/:orgId/locations/:locationId/capacity-settings',
+      'PUT /orgs/:orgId/locations/:locationId/menus/:menuId',
+      'PUT /orgs/:orgId/locations/:locationId/menus/order',
       'PUT /orgs/:orgId/locations/:locationId/notification-templates/:key/:locale',
       'PUT /orgs/:orgId/locations/:locationId/offers/:offerId',
       'PUT /orgs/:orgId/locations/:locationId/offers/:offerId/state',
@@ -317,7 +325,7 @@ describe('route scan (blocks B04–B16)', () => {
     expect(undeclared).toEqual([]);
   });
 
-  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022) and the sign-up routes are public', async () => {
+  it('only health checks, the browser configuration and error relay (block B26), the sign-in routes that precede a session, the public booking and manage routes (with the widget images and the embed frame policy, FEAT-021, and the guest change, FEAT-022; the menu files, FEAT-024) and the sign-up routes are public', async () => {
     const open = (await routes()).filter((r) => r.rule?.kind === 'public').map((r) => r.route);
     expect(open.sort()).toEqual([
       'GET /client-config',
@@ -332,6 +340,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /public/book/:slug/availability/month',
       'GET /public/book/:slug/experiences',
       'GET /public/book/:slug/images/:assetId',
+      'GET /public/book/:slug/menus/:menuId',
       'GET /public/frame-policy/:slug',
       'POST /auth/email-code/request',
       'POST /auth/email-code/verify',

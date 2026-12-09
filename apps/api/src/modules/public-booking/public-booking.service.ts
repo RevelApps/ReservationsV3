@@ -1,4 +1,5 @@
 import { HttpStatus, Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { MenusService } from '../menus/menus.service';
 import type {
   CaptchaProvider,
   DayAvailability,
@@ -73,6 +74,7 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
     @Inject(IdempotencyReplayers) private readonly replayers: IdempotencyReplayers,
     @Inject(CAPTCHA_PROVIDER) private readonly captchaProvider: CaptchaProvider,
     @Inject(ExperienceOffersService) private readonly experiences: ExperienceOffersService,
+    @Inject(MenusService) private readonly menus: MenusService,
   ) {
     super(database);
   }
@@ -146,6 +148,8 @@ export class PublicBookingService extends ScopedRepository implements OnModuleIn
           await sql<{ name: string; public_slug: string; town: string }>`
             SELECT name, public_slug, town FROM app_public_siblings(${scope.locationId}::uuid)`.execute(trx)
         ).rows.map((row) => ({ name: row.name, publicSlug: row.public_slug, town: row.town })),
+        // FEAT-024 P9 (DR-161 ab): published menu cards with a clean PDF.
+        menus: await this.menus.publicList(trx, scope),
         // Block B37 (register DR-77): always open here.
         publicBooking: 'open',
         // Block B28b (DR-83 a): the trial ended its grace period; the page says so, holds and bookings are refused.

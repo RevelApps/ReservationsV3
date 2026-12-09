@@ -313,6 +313,14 @@ import {
 } from '../reporting/reports.ts';
 import { ConversationList, ConversationThread, ReplyRequest } from '../messages/messages.ts';
 import {
+  CreateMenuRequest,
+  Menu,
+  MenuList,
+  PublicMenu,
+  ReorderMenusRequest,
+  UpdateMenuRequest,
+} from '../settings/menus.ts';
+import {
   SaveWidgetDraftRequest,
   SaveWidgetEmbedRequest,
   WidgetAsset,
@@ -5146,6 +5154,7 @@ function registerWidgetDesign(registry: OpenAPIRegistry): void {
     responses: { ...state, ...write },
   });
   registerWidgetAssetsAndEmbed(registry);
+  registerMenus(registry);
 }
 
 /** FEAT-021 part (b) (DR-146, DR-158): widget images and the allowed-domain list. */
@@ -5330,6 +5339,180 @@ function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
           'X-Frame-Ancestors': { schema: { type: 'string' } },
         },
       },
+    } as never,
+  });
+}
+
+/** FEAT-024 P9 (register DR-161 ab): menu cards as PDF, scanned before guests see them. */
+function registerMenus(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    Menu,
+    MenuList,
+    CreateMenuRequest,
+    UpdateMenuRequest,
+    ReorderMenusRequest,
+    PublicMenu,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'MenuId', {
+    name: 'menuId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/menus';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location or menu outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+    409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+  };
+  const pdf = {
+    description: 'The PDF',
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+    content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+  };
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const one = params('OrgId', 'LocationId', 'MenuId', 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listMenus',
+    tags: ['settings'],
+    summary:
+      'The menu cards of the location in their order, with file, scan status and this month’s opens (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The menus', 'MenuList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: base,
+    operationId: 'createMenu',
+    tags: ['settings'],
+    summary: 'A new, hidden menu card at the end of the list (settings.modify; at most 30). Audited menu.create.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateMenuRequest') } as never },
+    responses: {
+      200: withRequestId('The menu', 'Menu'),
+      201: withRequestId('The menu', 'Menu'),
+      ...write,
+      409: err('MENU_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/order`,
+    operationId: 'reorderMenus',
+    tags: ['settings'],
+    summary: 'Every card of the location in a new order, each exactly once (settings.modify). Audited menu.reorder.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('ReorderMenusRequest') } as never },
+    responses: { 200: withRequestId('The menus', 'MenuList'), ...write, 422: err('VALIDATION_FAILED') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/{menuId}`,
+    operationId: 'updateMenu',
+    tags: ['settings'],
+    summary:
+      'Title, line and published (settings.modify), version-checked. Publishing needs a clean PDF ' +
+      '(MENU_FILE_NEEDED). Audited menu.update.',
+    security,
+    parameters: one,
+    request: { body: { required: true, content: json('UpdateMenuRequest') } as never },
+    responses: {
+      200: withRequestId('The menu', 'Menu'),
+      ...write,
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED, MENU_FILE_NEEDED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: `${base}/{menuId}`,
+    operationId: 'removeMenu',
+    tags: ['settings'],
+    summary: 'Removes the card for staff and guests; its row and file are kept (settings.modify). Audited menu.remove.',
+    security,
+    parameters: one,
+    responses: {
+      204: { description: 'Removed', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{menuId}/file`,
+    operationId: 'uploadMenuFile',
+    tags: ['settings'],
+    summary:
+      'Puts a PDF on the card (settings.modify): the raw bytes, at most 10 MB, recognised by content, ' +
+      'quarantined until the malware scan; a published card is hidden again until then. `filename` is a label. ' +
+      'Audited menu.file_uploaded.',
+    security,
+    parameters: [
+      ...(one as unknown as object[]),
+      { name: 'filename', in: 'query', required: false, schema: { type: 'string', maxLength: 255 } },
+    ] as never,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
+          'application/pdf': { schema: { type: 'string', format: 'binary' } },
+        },
+      } as never,
+    },
+    responses: {
+      200: withRequestId('The menu with its new file (quarantined)', 'Menu'),
+      ...write,
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a PDF (MENU_FILE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{menuId}/file`,
+    operationId: 'getMenuFile',
+    tags: ['settings'],
+    summary: 'The clean PDF of a card, also while hidden (settings.modify); private, no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MenuId'),
+    responses: {
+      200: pdf,
+      ...read,
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/book/{slug}/menus/{menuId}',
+    operationId: 'getPublicMenuFile',
+    tags: ['public'],
+    summary:
+      'A menu card’s PDF for guests: only a published card with a clean file, else 404. Each open counts for ' +
+      'the month. no-store, nosniff, sandboxed. No session.',
+    parameters: params('PublicSlug', 'MenuId'),
+    responses: {
+      200: pdf,
+      404: err('Unknown slug or menu, hidden, or not clean (NOT_FOUND)'),
+      429: err('RATE_LIMITED'),
     } as never,
   });
 }

@@ -2,6 +2,10 @@ import {
   type SaveWidgetDraftRequest,
   type SaveWidgetEmbedRequest,
   WidgetAssetList,
+  Menu,
+  MenuList,
+  type CreateMenuRequest,
+  type UpdateMenuRequest,
   WidgetAssetUploadResult,
   WidgetEmbed,
   WidgetDesignState,
@@ -519,6 +523,17 @@ export const api = {
   widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
   uploadWidgetAsset: (scope: Scope, file: Blob) =>
     apiUpload(at(scope, '/widget-assets'), file, WidgetAssetUploadResult),
+  // ---- FEAT-024 P9: menu cards as PDF (register DR-161 ab) ----
+  menus: (scope: Scope) => apiRequest('GET', at(scope, '/menus'), { schema: MenuList }),
+  createMenu: (scope: Scope, body: CreateMenuRequest) =>
+    apiRequest('POST', at(scope, '/menus'), { body, schema: Menu }),
+  updateMenu: (scope: Scope, id: string, body: UpdateMenuRequest) =>
+    apiRequest('PUT', at(scope, `/menus/${encodeURIComponent(id)}`), { body, schema: Menu }),
+  removeMenu: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/menus/${encodeURIComponent(id)}`)),
+  reorderMenus: (scope: Scope, ids: string[]) =>
+    apiRequest('PUT', at(scope, '/menus/order'), { body: { ids }, schema: MenuList }),
+  uploadMenuFile: (scope: Scope, id: string, file: File) =>
+    apiUpload(at(scope, `/menus/${encodeURIComponent(id)}/file?filename=${encodeURIComponent(file.name)}`), file, Menu),
   widgetEmbed: (scope: Scope) => apiRequest('GET', at(scope, '/widget-embed'), { schema: WidgetEmbed }),
   saveWidgetEmbed: (scope: Scope, body: SaveWidgetEmbedRequest) =>
     apiRequest('PUT', at(scope, '/widget-embed'), { body, schema: WidgetEmbed }),

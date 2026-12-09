@@ -687,6 +687,38 @@ export interface LocationCapacitySettings {
   version: Generated<number>;
 }
 
+export interface LocationMenu {
+  content_type: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  description: string | null;
+  file_name: string | null;
+  file_uploaded_at: Timestamp | null;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  position: Generated<number>;
+  published: Generated<boolean>;
+  removed_at: Timestamp | null;
+  scan_detail: string | null;
+  scan_status: string | null;
+  scanned_at: Timestamp | null;
+  sha256: string | null;
+  size_bytes: number | null;
+  storage_key: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface LocationMenuView {
+  location_id: string;
+  menu_id: string;
+  month: Timestamp;
+  organisation_id: string;
+  views: Generated<number>;
+}
+
 export interface LocationOptimizerConfig {
   created_at: Generated<Timestamp>;
   cutoff_minutes: number | null;
@@ -1837,6 +1869,8 @@ export interface DB {
   import_source: ImportSource;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
+  location_menu: LocationMenu;
+  location_menu_view: LocationMenuView;
   location_optimizer_config: LocationOptimizerConfig;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
