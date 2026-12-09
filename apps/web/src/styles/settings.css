@@ -2168,3 +2168,19 @@ button.svc:hover {
   font-family: ui-monospace, monospace;
   font-size: 12.5px;
 }
+
+/* FEAT-024 P9: the e-mail fields as the prototype's tokens. */
+.token {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  padding: 4px 9px;
+  min-height: 32px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  color: var(--ink-2);
+}
+.token:hover {
+  border-color: var(--signal);
+  color: var(--signal);
+}

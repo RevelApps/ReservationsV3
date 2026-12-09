@@ -1863,7 +1863,38 @@
       "reviewRequestEnabled": {
         "title": "Envoyer des demandes d'avis",
         "hint": "Par e-mail uniquement, une fois par visite."
-      }
+      },
+      "screen": "E-mails",
+      "counts": "{auto} messages automatiques · {own} modèles personnels",
+      "emptyTitle": "Aucun message ouvert",
+      "emptyBody": "Choisissez un message pour modifier son texte et son envoi.",
+      "col": {
+        "message": "Message",
+        "when": "Quand",
+        "channel": "Canal",
+        "on": "Actif"
+      },
+      "groupAuto": "Automatique — Guestit les envoie lui-même",
+      "groupOwn": "Modèles personnels — vous les envoyez vous-même",
+      "ownEmpty": "Pas encore de modèles personnels",
+      "ownNotYet": "L'envoi de vos propres messages depuis une réservation n'est pas encore possible ; les modèles personnels ne sont donc pas encore disponibles.",
+      "noShow": "Absence",
+      "noShowWhen": "Le lendemain matin",
+      "channelMail": "E-mail",
+      "always": "{name} est toujours envoyé",
+      "active": "{name} actif",
+      "automatic": "Automatique",
+      "sending": "3. Envoi",
+      "sendingSub": "Guestit envoie ce message lui-même au moment défini.",
+      "moment": "Moment",
+      "channel": "Canal",
+      "activeRow": "Actif",
+      "activeHint": "Désactivé signifie : les clients ne reçoivent plus ce message.",
+      "alwaysHint": "Ce message part toujours : le client doit savoir que sa réservation existe.",
+      "subjectSec": "1. Objet",
+      "subjectSub": "La première ligne que le client voit dans sa boîte. Court fonctionne mieux que complet.",
+      "bodySec": "2. Message",
+      "required": "Obligatoire"
     },
     "templates": {
       "title": "Textes des e-mails",

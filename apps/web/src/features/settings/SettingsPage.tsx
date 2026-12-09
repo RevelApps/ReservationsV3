@@ -36,6 +36,7 @@ const OWN_HEADING = new Set<SectionKey>([
   'arrival',
   'rules',
   'widget',
+  'emails',
   'zones',
   'gtags',
   'rtags',

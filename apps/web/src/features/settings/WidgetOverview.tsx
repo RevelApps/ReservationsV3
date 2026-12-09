@@ -32,6 +32,8 @@ export function WidgetOverview({ readOnly }: { readOnly: boolean }) {
   const { location } = useCurrent();
   const w = useWidgetDesign();
   const assets = useWidgetAssets();
+  // One save queue for every switch on this screen, so each change carries the version the last one returned.
+  const loc = useLocationAutosave();
   const [again, setAgain] = useState(0);
   const go = (path: string) => navigate(`/l/${location.id}/${path}`);
   if (w.query.isPending) return <LoadingState />;
@@ -97,8 +99,8 @@ export function WidgetOverview({ readOnly }: { readOnly: boolean }) {
               </span>
             </div>
           </div>
-          <QuestionsCard readOnly={readOnly} onTypes={() => go('settings/rtypes')} />
-          <SteerCard readOnly={readOnly} go={go} />
+          <QuestionsCard loc={loc} readOnly={readOnly} onTypes={() => go('settings/rtypes')} />
+          <SteerCard loc={loc} readOnly={readOnly} go={go} />
         </div>
         <div className="hmside">
           <div className="spread" style={{ marginBottom: 10 }}>
@@ -189,9 +191,11 @@ function Row({ title, hint, children }: { title: string; hint: ReactNode; childr
 }
 
 /** What the guest is asked (prototype "Wat je aan de gast vraagt"). */
-function QuestionsCard({ readOnly, onTypes }: { readOnly: boolean; onTypes: () => void }) {
+type Loc = ReturnType<typeof useLocationAutosave>;
+
+function QuestionsCard({ loc, readOnly, onTypes }: { loc: Loc; readOnly: boolean; onTypes: () => void }) {
   const { t } = useTranslation();
-  const { settings, store, problem } = useLocationAutosave();
+  const { settings, store, problem } = loc;
   const types = useReservationTypes();
   if (!settings) return <LoadingState />;
   const active = (types.data?.items ?? []).filter((x) => x.active);
@@ -247,9 +251,9 @@ function QuestionsCard({ readOnly, onTypes }: { readOnly: boolean; onTypes: () =
 }
 
 /** How the page steers (prototype "Sturen zonder te duwen"). */
-function SteerCard({ readOnly, go }: { readOnly: boolean; go: (path: string) => void }) {
+function SteerCard({ loc, readOnly, go }: { loc: Loc; readOnly: boolean; go: (path: string) => void }) {
   const { t } = useTranslation();
-  const { settings, store } = useLocationAutosave();
+  const { settings, store } = loc;
   if (!settings) return null;
   return (
     <div className="card">

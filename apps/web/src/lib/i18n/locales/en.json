@@ -1863,7 +1863,38 @@
       "reviewRequestEnabled": {
         "title": "Send review requests",
         "hint": "By e-mail only, once per visit."
-      }
+      },
+      "screen": "E-mails",
+      "counts": "{auto} automatic messages · {own} own templates",
+      "emptyTitle": "No message open",
+      "emptyBody": "Choose a message to change its text and sending.",
+      "col": {
+        "message": "Message",
+        "when": "When",
+        "channel": "Channel",
+        "on": "On"
+      },
+      "groupAuto": "Automatic — Guestit sends these itself",
+      "groupOwn": "Own templates — you send them yourself",
+      "ownEmpty": "No own templates yet",
+      "ownNotYet": "Sending your own messages from a reservation is not possible yet, so own templates are not available yet.",
+      "noShow": "No-show",
+      "noShowWhen": "The morning after",
+      "channelMail": "E-mail",
+      "always": "{name} is always sent",
+      "active": "{name} active",
+      "automatic": "Automatic",
+      "sending": "3. Sending",
+      "sendingSub": "Guestit sends this message itself at the set moment.",
+      "moment": "Moment",
+      "channel": "Channel",
+      "activeRow": "Active",
+      "activeHint": "Off means: guests no longer get this message.",
+      "alwaysHint": "This message always goes: the guest must know their reservation exists.",
+      "subjectSec": "1. Subject",
+      "subjectSub": "The first line the guest sees in their inbox. Short works better than complete.",
+      "bodySec": "2. Message",
+      "required": "Required"
     },
     "templates": {
       "title": "E-mail texts",

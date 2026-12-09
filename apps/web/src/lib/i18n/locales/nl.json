@@ -1863,7 +1863,38 @@
       "reviewRequestEnabled": {
         "title": "Reviewverzoek versturen",
         "hint": "Alleen per e-mail, één keer per bezoek."
-      }
+      },
+      "screen": "E-mails",
+      "counts": "{auto} automatische berichten · {own} eigen sjablonen",
+      "emptyTitle": "Geen bericht geopend",
+      "emptyBody": "Kies een bericht om de tekst en de verzending aan te passen.",
+      "col": {
+        "message": "Bericht",
+        "when": "Wanneer",
+        "channel": "Kanaal",
+        "on": "Aan"
+      },
+      "groupAuto": "Automatisch — Guestit verstuurt deze zelf",
+      "groupOwn": "Eigen sjablonen — jij verstuurt ze zelf",
+      "ownEmpty": "Nog geen eigen sjablonen",
+      "ownNotYet": "Zelf berichten versturen vanuit een reservering kan nog niet; daarom zijn eigen sjablonen nog niet beschikbaar.",
+      "noShow": "Niet komen opdagen",
+      "noShowWhen": "De ochtend erna",
+      "channelMail": "E-mail",
+      "always": "{name} wordt altijd verstuurd",
+      "active": "{name} actief",
+      "automatic": "Automatisch",
+      "sending": "3. Verzending",
+      "sendingSub": "Guestit verstuurt dit bericht zelf op het ingestelde moment.",
+      "moment": "Moment",
+      "channel": "Kanaal",
+      "activeRow": "Actief",
+      "activeHint": "Uit betekent: gasten krijgen dit bericht niet meer.",
+      "alwaysHint": "Dit bericht gaat altijd: de gast moet weten dat zijn reservering er is.",
+      "subjectSec": "1. Onderwerp",
+      "subjectSub": "De eerste regel die de gast in zijn inbox ziet. Kort werkt beter dan volledig.",
+      "bodySec": "2. Bericht",
+      "required": "Verplicht"
     },
     "templates": {
       "title": "E-mailteksten",

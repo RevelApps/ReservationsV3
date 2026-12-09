@@ -52,15 +52,17 @@ for (const { lang, english } of LANGS) {
     await expect(page.getByRole('heading', { name: 'E-mails', level: 1 })).toBeVisible();
     await shot('01-emails');
     const texts = page.locator('.tpledit');
-    await texts.scrollIntoViewIfNeeded();
-    await page.getByRole('button', { name: new RegExp(t('Herinnering', 'Reminder')) }).click();
+    // FEAT-024 P9: the message opens in the docked editor beside the list.
+    await page.getByRole('button', { name: new RegExp(`^${t('Herinnering', 'Reminder')}$`) }).click();
     await expect(texts.getByLabel(t('Onderwerp', 'Subject'))).toBeVisible();
     await page
-      .locator('.tplgrid')
+      .locator('.edcard')
+      .last()
       .screenshot({ path: resolve(OUT, `02-text-editor.${lang}.png`), animations: 'disabled' });
 
-    await page.goto(`/l/${UTRECHT}/settings/stay`);
-    await expect(page.getByRole('group', { name: t('Automatisch uitchecken', 'Automatic checkout') })).toBeVisible();
+    // FEAT-024 P8 part 4: automatic checkout is under General → Floor & time grid (v48).
+    await page.goto(`/l/${UTRECHT}/settings/general?part=floor`);
+    await expect(page.getByRole('combobox', { name: t('Automatisch uitchecken', 'Automatic checkout') })).toBeVisible();
     await shot('03-stay-auto-checkout');
 
     await page.goto(`/l/${UTRECHT}/settings/messages`);

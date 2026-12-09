@@ -41,23 +41,29 @@ test('a manager sets the reminder and a text of the location’s own, then goes 
   await signedIn(page, env.people.manager);
   await page.goto(`/l/${UTRECHT}/settings/emails`);
   await expect(page.getByRole('heading', { name: 'E-mails', level: 1 })).toBeVisible();
+  // FEAT-024 P9: the prototype's list and docked editor; every change saves on its own (DR-161 b).
+  await page.getByRole('button', { name: /^Bevestiging$/ }).click();
   await expect(page.getByRole('switch', { name: 'Sms aan gasten' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: /^Herinnering$/ }).click();
+  const threshold = page.waitForResponse((r) => r.url().endsWith('/settings') && r.request().method() === 'PUT');
   await page.getByRole('button', { name: '3 dagen' }).click();
-  await page.getByRole('button', { name: 'Opslaan' }).first().click();
-  await saved(page, 'Instelling opgeslagen');
+  expect((await threshold).ok()).toBe(true);
+  await expect(page.getByRole('button', { name: '3 dagen' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^Bevestiging$/ }).click();
 
   const text = page.locator('.tpledit');
-  await expect(text.locator('.pill')).toHaveText('Standaardtekst');
+  await expect(text.locator('.spread .pill')).toHaveText('Standaardtekst');
   await text.getByLabel('Onderwerp').fill('Tot snel bij {restaurant}');
   await expect(page.getByRole('region', { name: 'Voorbeeld' })).toContainText('Tot snel bij');
-  await text.getByRole('button', { name: 'Opslaan' }).click();
+  await text.getByLabel('Tekst').focus();
   await saved(page, 'Tekst opgeslagen');
-  await expect(text.locator('.pill')).toHaveText('Eigen tekst');
+  await expect(text.locator('.spread .pill')).toHaveText('Eigen tekst');
   await page.reload();
+  await page.getByRole('button', { name: /^Bevestiging$/ }).click();
   await expect(page.locator('.tpledit').getByLabel('Onderwerp')).toHaveValue('Tot snel bij {restaurant}');
   await page.locator('.tpledit').getByRole('button', { name: 'Eigen tekst verwijderen' }).click();
   await saved(page, 'Tekst teruggezet');
-  await expect(page.locator('.tpledit .pill')).toHaveText('Standaardtekst');
+  await expect(page.locator('.tpledit .spread .pill')).toHaveText('Standaardtekst');
 });
 
 test('a booking with an e-mail address queues its confirmation and plans its reminder; Floor Staff see the log', async ({
