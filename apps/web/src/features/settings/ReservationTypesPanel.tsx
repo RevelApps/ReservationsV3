@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useCurrent } from '../../app/LocationContext';
 import { businessDate } from '../../lib/i18n';
@@ -125,96 +126,98 @@ export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         )}
       </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          {types.length === 0 ? (
-            <div className="empty">
-              <b>{t('settings.rtypes.emptyTitle')}</b>
-              {t('settings.rtypes.empty')}
-            </div>
-          ) : (
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th aria-label={t('settings.phases.order')} />
-                  <th>{t('settings.rtypes.type')}</th>
-                  <th>{t('settings.tags.used')}</th>
-                  <th>{t('settings.rtypes.inWidget')}</th>
-                  <th>{t('settings.tags.on')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {types.map((type, i) => (
-                  <tr key={type.id} className={selected === type.id ? 'on' : undefined}>
-                    <td style={{ width: 40 }}>
-                      {readOnly ? null : (
-                        <span className="ordbtn">
-                          <button
-                            type="button"
-                            disabled={i === 0 || reorder.isPending}
-                            aria-label={t('settings.phases.up', { name: type.name })}
-                            onClick={() => move(type, -1)}
-                          >
-                            <Icon name="chevup" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={i === types.length - 1 || reorder.isPending}
-                            aria-label={t('settings.phases.down', { name: type.name })}
-                            onClick={() => move(type, 1)}
-                          >
-                            <Icon name="chev" />
-                          </button>
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <button type="button" className="btn-link rowname" onClick={() => setSelected(type.id)}>
-                        <TypePill name={type.name} colour={type.colour} />
-                      </button>
-                      {availabilitySummary(t, type.availability, zones, locale) ? (
-                        <span className="typesum">{availabilitySummary(t, type.availability, zones, locale)}</span>
-                      ) : null}
-                    </td>
-                    <td className={`mono${type.usage ? '' : ' ink3'}`}>{type.usage || '—'}</td>
-                    <td className={`t-sm${type.active && asked ? '' : ' ink3'}`}>
-                      {!type.active
-                        ? t('settings.rtypes.hidden')
-                        : asked
-                          ? t('settings.rtypes.visible')
-                          : t('settings.rtypes.questionOff')}
-                    </td>
-                    <td style={{ width: 66 }}>
-                      <Switch
-                        label={t('settings.rtypes.activeLabel', { name: type.name })}
-                        checked={type.active}
-                        disabled={readOnly || toggle.isPending}
-                        onChange={() => toggle.mutate(type)}
-                      />
-                    </td>
+      <DockedLayout id="set-rtypes" empty={{ title: t('dock.rtypes.title'), body: t('dock.rtypes.body') }}>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            {types.length === 0 ? (
+              <div className="empty">
+                <b>{t('settings.rtypes.emptyTitle')}</b>
+                {t('settings.rtypes.empty')}
+              </div>
+            ) : (
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th aria-label={t('settings.phases.order')} />
+                    <th>{t('settings.rtypes.type')}</th>
+                    <th>{t('settings.tags.used')}</th>
+                    <th>{t('settings.rtypes.inWidget')}</th>
+                    <th>{t('settings.tags.on')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <TypeIntro asked={asked} />
+                </thead>
+                <tbody>
+                  {types.map((type, i) => (
+                    <tr key={type.id} className={selected === type.id ? 'on' : undefined}>
+                      <td style={{ width: 40 }}>
+                        {readOnly ? null : (
+                          <span className="ordbtn">
+                            <button
+                              type="button"
+                              disabled={i === 0 || reorder.isPending}
+                              aria-label={t('settings.phases.up', { name: type.name })}
+                              onClick={() => move(type, -1)}
+                            >
+                              <Icon name="chevup" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={i === types.length - 1 || reorder.isPending}
+                              aria-label={t('settings.phases.down', { name: type.name })}
+                              onClick={() => move(type, 1)}
+                            >
+                              <Icon name="chev" />
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <button type="button" className="btn-link rowname" onClick={() => setSelected(type.id)}>
+                          <TypePill name={type.name} colour={type.colour} />
+                        </button>
+                        {availabilitySummary(t, type.availability, zones, locale) ? (
+                          <span className="typesum">{availabilitySummary(t, type.availability, zones, locale)}</span>
+                        ) : null}
+                      </td>
+                      <td className={`mono${type.usage ? '' : ' ink3'}`}>{type.usage || '—'}</td>
+                      <td className={`t-sm${type.active && asked ? '' : ' ink3'}`}>
+                        {!type.active
+                          ? t('settings.rtypes.hidden')
+                          : asked
+                            ? t('settings.rtypes.visible')
+                            : t('settings.rtypes.questionOff')}
+                      </td>
+                      <td style={{ width: 66 }}>
+                        <Switch
+                          label={t('settings.rtypes.activeLabel', { name: type.name })}
+                          checked={type.active}
+                          disabled={readOnly || toggle.isPending}
+                          onChange={() => toggle.mutate(type)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <TypeIntro asked={asked} />
+            </div>
+          ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t('settings.rtypes.title')} onClose={() => setSelected(null)}>
+            <TypeEditor
+              key={selected}
+              type={current}
+              readOnly={readOnly}
+              onDone={() => setSelected(null)}
+              onClose={() => setSelected(null)}
+            />
+          </SlideOver>
         ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t('settings.rtypes.title')} onClose={() => setSelected(null)}>
-          <TypeEditor
-            key={selected}
-            type={current}
-            readOnly={readOnly}
-            onDone={() => setSelected(null)}
-            onClose={() => setSelected(null)}
-          />
-        </SlideOver>
-      ) : null}
+      </DockedLayout>
     </>
   );
 }

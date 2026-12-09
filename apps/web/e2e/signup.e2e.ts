@@ -87,7 +87,8 @@ test('a restaurant signs up, opens the link and works in its 30-day trial with t
   await shot(page, '03-verify.desktop.nl');
   await page.getByRole('button', { name: 'Start mijn proefperiode' }).click();
   await expect(page).toHaveURL(/\/l\/[^/]+\/reservations/);
-  await expect(page.getByText('Nog 30 dagen in je proefperiode.')).toBeVisible();
+  // FEAT-024 P1: the trial shows as a badge in the top bar (prototype), the banner only after the trial.
+  await expect(page.getByText('Proefperiode · nog 30 dagen')).toBeVisible();
   const checklist = page.getByRole('region', { name: 'Aan de slag' });
   await expect(checklist).toBeVisible();
   await expect(checklist.getByRole('link', { name: 'Stel je openingstijden in' })).toBeVisible();
@@ -126,6 +127,7 @@ test('a look-alike of an existing restaurant is offered access, or set up with a
   await page.getByLabel('How is your restaurant different?').fill('Same name, other street: Oudegracht 12');
   await provision.click();
   await expect(page).toHaveURL(/\/l\/[^/]+\/reservations/);
+  // On a phone the top bar has no room for the trial badge: the banner says it (FEAT-024 P1).
   await expect(page.getByText('30 days left in your trial.')).toBeVisible();
   await shot(page, '07-workspace-trial.mobile.en');
 });

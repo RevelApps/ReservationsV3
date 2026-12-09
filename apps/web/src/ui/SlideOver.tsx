@@ -1,4 +1,6 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useDock } from './Docked';
 
 interface SlideOverProps {
   /** Accessible name of the dialog. */
@@ -14,10 +16,21 @@ interface SlideOverProps {
  * `slideHTML`; register DR-27): a slide-over above the screen with a backdrop,
  * never a column that is always there. Escape or a click on the backdrop closes
  * it; focus moves into it on open and back to where it was on close.
+ *
+ * FEAT-024 P4 (DR-161): inside a `DockedLayout` on a wide screen it renders
+ * into the docked right column instead — a non-modal dialog without a
+ * backdrop, as in the prototype; Escape still closes it.
  */
 export function SlideOver({ label, onClose, light = false, children }: SlideOverProps) {
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
+  const dock = useDock();
+  const register = dock?.register;
+  useLayoutEffect(() => {
+    if (!register) return;
+    register(true);
+    return () => register(false);
+  }, [register]);
   useEffect(() => {
     close.current = onClose;
   });
@@ -36,6 +49,14 @@ export function SlideOver({ label, onClose, light = false, children }: SlideOver
       if (before && document.contains(before)) before.focus();
     };
   }, []);
+
+  if (dock)
+    return createPortal(
+      <div ref={panel} className="slideover docked" role="dialog" aria-label={label} tabIndex={-1}>
+        {children}
+      </div>,
+      dock.slot!,
+    );
 
   return (
     <>

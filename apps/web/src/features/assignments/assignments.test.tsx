@@ -225,13 +225,15 @@ describe('the floor overview', () => {
     expect(screen.queryByRole('button', { name: /Walk-in/ })).toBeNull();
   });
 
-  it('an occupied table opens its reservation; a free one starts a new reservation there', async () => {
+  it('an occupied table opens its reservation; a free one starts a new reservation there (on Tables itself)', async () => {
     const rows = [reservation(1, { time: '17:00', seatId: K1, visitStatus: 'seated' })];
     setup({ rows });
     const { router } = renderApp(`/l/${LOC_A}/floor?date=${DATE}`);
     fireEvent.click(await screen.findByRole('button', { name: 'K1, bezet: Gast 1, 2 gasten' }));
     await waitFor(() => expect(router.state.location.search).toContain(`r=${rows[0]!.id}`));
-    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
+    // FEAT-024 P4 (prototype SCR.floor): the reservation opens in the right pane of Tables itself.
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/floor`);
+    expect(await screen.findByRole('dialog', { name: 'Gast 1' })).toBeInTheDocument();
     await router.navigate(`/l/${LOC_A}/floor?date=${DATE}`);
     fireEvent.click(await screen.findByRole('button', { name: 'K2, vrij' }));
     await waitFor(() => expect(router.state.location.search).toContain(`r=new&table=${K2}`));

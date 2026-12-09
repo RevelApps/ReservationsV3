@@ -24,6 +24,7 @@ import { Icon, type IconName } from '../ui/Icon';
 import { LanguageMenuItems } from '../ui/LanguageSwitch';
 import { Menu } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
+import { useMedia } from '../ui/useMedia';
 import { Wordmark } from '../ui/Wordmark';
 import { productLinks } from './products';
 import { useCurrent } from './LocationContext';
@@ -51,6 +52,8 @@ export function useSaveLocale() {
  */
 export function StaffLayout() {
   const { t } = useTranslation();
+  // A phone hides the trial badge in its one-row top bar; the banner says it there instead.
+  const phoneBar = useMedia('(width <= 560px)');
   const { me, location, locations } = useCurrent();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -497,7 +500,7 @@ export function StaffLayout() {
           <div className="work">
             <main ref={main} className="work-main" id="main" tabIndex={-1}>
               {/* The trial itself is a badge in the top bar; grace and read-only keep the banner with the data download (B28b). */}
-              {trial && trial.state !== 'trial' ? <TrialBanner /> : null}
+              {trial && (trial.state !== 'trial' || phoneBar) ? <TrialBanner /> : null}
               {atHome && !phone ? <GettingStarted /> : null}
               {phone && !offeredOnPhone ? <Navigate to={`${base}/today`} replace /> : <Outlet />}
             </main>

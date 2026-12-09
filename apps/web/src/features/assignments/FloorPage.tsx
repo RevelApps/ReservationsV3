@@ -1,7 +1,7 @@
 import type { Locale } from '@guestit/contracts';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import {
   addDays,
@@ -12,11 +12,15 @@ import {
   isBusinessDate,
 } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
+import { DockedLayout } from '../../ui/Docked';
 import { Icon } from '../../ui/Icon';
+import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { isLive, seatIndex } from '../reservations/model';
 import { useFloor, useOperationalDay, useReservations } from '../reservations/queries';
 import { guestLabel } from '../reservations/labels';
+import { QuickReservationPanel } from '../reservations/QuickReservationPanel';
+import { type EditorDefaults, ReservationEditor } from '../reservations/ReservationEditor';
 import { useNow } from '../reservations/useNow';
 import { SOON_MINUTES, tableStates } from './model';
 import { WalkInPanel } from './WalkInPanel';
@@ -35,7 +39,6 @@ export function FloorPage() {
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const { location } = useCurrent();
   const can = useCan();
-  const navigate = useNavigate();
   const now = useNow();
   const [params, setParams] = useSearchParams();
   const today = businessDate(new Date(now), location.timezone);
@@ -76,7 +79,16 @@ export function FloorPage() {
     () => (zone ? tableStates(floor.data, zone.id, rows, seats, moment) : []),
     [floor.data, zone, rows, seats, moment],
   );
-  const base = `/l/${location.id}/reservations?date=${date}`;
+  // FEAT-024 P4 (prototype SCR.floor): the reservation opens in the right pane of this screen.
+  const selected = params.get('r');
+  const selectedReservation = selected && selected !== 'new' ? (rows.find((r) => r.id === selected) ?? null) : null;
+  const tableParam = params.get('table');
+  const newSeat = useMemo(() => (tableParam ? ({ type: 'table', id: tableParam } as const) : undefined), [tableParam]);
+  const [full, setFull] = useState<EditorDefaults | null>(null);
+  const closePanel = () => {
+    setFull(null);
+    go({ r: null, table: null });
+  };
   const canWalkIn = isToday && can('reservation.create') && can('table.assign');
 
   const loading = reservations.isPending || floor.isPending;
@@ -144,119 +156,172 @@ export function FloorPage() {
             </button>
           ) : null}
           {can('reservation.create') ? (
-            <button type="button" className="btn-primary" onClick={() => navigate(`${base}&r=new`)}>
+            <button type="button" className="btn-primary" onClick={() => go({ r: 'new', table: null })}>
               <span className="btn-label">{t('res.new')}</span> <Icon name="plus" />
             </button>
           ) : null}
         </div>
       </div>
-      {loading ? (
-        <LoadingState />
-      ) : failed ? (
-        <ErrorState
-          error={failed}
-          onRetry={() => {
-            void reservations.refetch();
-            void floor.refetch();
-          }}
-        />
-      ) : (
-        <>
-          <div className="card pad14 floorlegend">
-            <span className="rowflex">
-              <i className="ft-dot vrij" aria-hidden="true" />
-              <span className="t-sm ink2">{t('floor.free')}</span>
-            </span>
-            <span className="rowflex">
-              <i className="ft-dot bezet" aria-hidden="true" />
-              <span className="t-sm ink2">{t('floor.atTable')}</span>
-            </span>
-            <span className="t-sm ink3">{t('floor.hint')}</span>
-          </div>
-          {states.length === 0 ? (
-            <div className="empty">
-              <b>{t('floor.emptyTitle')}</b>
-              {t('floor.emptyBody')}
+      <DockedLayout
+        id="floor"
+        empty={{
+          title: t('floor.dock.title'),
+          body: t('floor.dock.body'),
+          action: can('reservation.create') ? (
+            <button type="button" className="btn-secondary" onClick={() => go({ r: 'new', table: null })}>
+              {t('res.new')} <Icon name="plus" />
+            </button>
+          ) : undefined,
+        }}
+      >
+        {loading ? (
+          <LoadingState />
+        ) : failed ? (
+          <ErrorState
+            error={failed}
+            onRetry={() => {
+              void reservations.refetch();
+              void floor.refetch();
+            }}
+          />
+        ) : (
+          <>
+            <div className="card pad14 floorlegend">
+              <span className="rowflex">
+                <i className="ft-dot vrij" aria-hidden="true" />
+                <span className="t-sm ink2">{t('floor.free')}</span>
+              </span>
+              <span className="rowflex">
+                <i className="ft-dot bezet" aria-hidden="true" />
+                <span className="t-sm ink2">{t('floor.atTable')}</span>
+              </span>
+              <span className="t-sm ink3">{t('floor.hint')}</span>
             </div>
-          ) : (
-            <ul className="fgrid" aria-label={t('floor.tablesLabel', { zone: zone?.name ?? '' })}>
-              {states.map(({ table, current, next, minutesToNext }) => {
-                const soon = next && minutesToNext !== null && minutesToNext < SOON_MINUTES && minutesToNext >= 0;
-                const nextText = next
-                  ? t('floor.next', {
-                      time: next.time,
-                      name: next.guest?.name ?? t('res.noName'),
-                      count: next.partySize,
-                    })
-                  : null;
-                const label = current
-                  ? t('floor.tileSeated', {
-                      table: table.label,
-                      name: current.guest?.name ?? t('walkin.name'),
-                      count: current.partySize,
-                    })
-                  : t('floor.tileFree', { table: table.label });
-                return (
-                  <li key={table.id}>
-                    <button
-                      type="button"
-                      className={`ftile ${current ? 'bezet' : 'vrij'}`}
-                      aria-label={label}
-                      disabled={!current && !can('reservation.create')}
-                      onClick={() => navigate(current ? `${base}&r=${current.id}` : `${base}&r=new&table=${table.id}`)}
-                    >
-                      <span className="ft-head">
-                        <b>{table.label}</b>
-                        <span className="ink3">{table.seats}p</span>
-                        <span className={`ft-dot ${current ? 'bezet' : 'vrij'}`} aria-hidden="true" />
-                      </span>
-                      {current ? (
-                        <>
-                          <span className="ft-gast">
-                            {guestLabel(t, current.guest) ?? t('walkin.name')} · {current.partySize}p
-                          </span>
-                          <span className="ft-sub">
-                            {t('floor.since', {
-                              time: formatTime(
-                                current.seatedAt ?? current.arrivedAt ?? current.startAt,
-                                locale,
-                                location.timezone,
-                              ),
-                            })}
-                          </span>
-                          {current.assignment?.locked ? (
-                            <span className="pill neu">
-                              <Icon name="lock" /> {t('assignment.locked')}
-                            </span>
-                          ) : null}
-                        </>
-                      ) : (
-                        <>
-                          <span className="ft-gast vrij">{t('floor.free')}</span>
-                          <span className="ft-sub">
-                            {next ? t('floor.nextAt', { time: next.time }) : t('floor.restFree')}
-                          </span>
-                        </>
-                      )}
-                      {next && (current || soon) ? (
-                        <span className="ft-next">
-                          {nextText}
-                          {soon ? (
-                            <>
-                              {' '}
-                              <span className="cau">{t('floor.inMinutes', { count: minutesToNext! })}</span>
-                            </>
-                          ) : null}
+            {states.length === 0 ? (
+              <div className="empty">
+                <b>{t('floor.emptyTitle')}</b>
+                {t('floor.emptyBody')}
+              </div>
+            ) : (
+              <ul className="fgrid" aria-label={t('floor.tablesLabel', { zone: zone?.name ?? '' })}>
+                {states.map(({ table, current, next, minutesToNext }) => {
+                  const soon = next && minutesToNext !== null && minutesToNext < SOON_MINUTES && minutesToNext >= 0;
+                  const nextText = next
+                    ? t('floor.next', {
+                        time: next.time,
+                        name: next.guest?.name ?? t('res.noName'),
+                        count: next.partySize,
+                      })
+                    : null;
+                  const label = current
+                    ? t('floor.tileSeated', {
+                        table: table.label,
+                        name: current.guest?.name ?? t('walkin.name'),
+                        count: current.partySize,
+                      })
+                    : t('floor.tileFree', { table: table.label });
+                  return (
+                    <li key={table.id}>
+                      <button
+                        type="button"
+                        className={`ftile ${current ? 'bezet' : 'vrij'}`}
+                        aria-label={label}
+                        disabled={!current && !can('reservation.create')}
+                        onClick={() => go(current ? { r: current.id, table: null } : { r: 'new', table: table.id })}
+                      >
+                        <span className="ft-head">
+                          <b>{table.label}</b>
+                          <span className="ink3">{table.seats}p</span>
+                          <span className={`ft-dot ${current ? 'bezet' : 'vrij'}`} aria-hidden="true" />
                         </span>
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </>
-      )}
+                        {current ? (
+                          <>
+                            <span className="ft-gast">
+                              {guestLabel(t, current.guest) ?? t('walkin.name')} · {current.partySize}p
+                            </span>
+                            <span className="ft-sub">
+                              {t('floor.since', {
+                                time: formatTime(
+                                  current.seatedAt ?? current.arrivedAt ?? current.startAt,
+                                  locale,
+                                  location.timezone,
+                                ),
+                              })}
+                            </span>
+                            {current.assignment?.locked ? (
+                              <span className="pill neu">
+                                <Icon name="lock" /> {t('assignment.locked')}
+                              </span>
+                            ) : null}
+                          </>
+                        ) : (
+                          <>
+                            <span className="ft-gast vrij">{t('floor.free')}</span>
+                            <span className="ft-sub">
+                              {next ? t('floor.nextAt', { time: next.time }) : t('floor.restFree')}
+                            </span>
+                          </>
+                        )}
+                        {next && (current || soon) ? (
+                          <span className="ft-next">
+                            {nextText}
+                            {soon ? (
+                              <>
+                                {' '}
+                                <span className="cau">{t('floor.inMinutes', { count: minutesToNext! })}</span>
+                              </>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </>
+        )}
+        {selected === 'new' && can('reservation.create') && full ? (
+          <SlideOver label={t('res.new')} onClose={closePanel}>
+            <ReservationEditor
+              reservation={null}
+              defaults={full}
+              floor={floor.data}
+              onClose={closePanel}
+              onCreated={(r) => go({ r: r.id, table: null })}
+            />
+          </SlideOver>
+        ) : selected === 'new' && can('reservation.create') ? (
+          // Prototype newRes(): a free table opens the quick "New reservation" panel at that table.
+          <QuickReservationPanel
+            date={date}
+            seat={newSeat}
+            tap={0}
+            floor={floor.data}
+            onClose={closePanel}
+            onCreated={() => closePanel()}
+            onFull={(draft) => setFull({ date: draft.date, slot: draft.slot, seat: draft.seat, draft })}
+            onWalkIn={
+              canWalkIn
+                ? () => {
+                    closePanel();
+                    setWalkIn(true);
+                  }
+                : undefined
+            }
+          />
+        ) : selectedReservation ? (
+          <SlideOver label={guestLabel(t, selectedReservation.guest) ?? t('floor.title')} onClose={closePanel} light>
+            <ReservationEditor
+              reservation={selectedReservation}
+              defaults={{ date }}
+              floor={floor.data}
+              onClose={closePanel}
+              onCreated={() => undefined}
+            />
+          </SlideOver>
+        ) : null}
+      </DockedLayout>
       {walkIn ? <WalkInPanel onClose={() => setWalkIn(false)} /> : null}
     </div>
   );

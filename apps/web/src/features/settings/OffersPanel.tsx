@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, NumberInput, Switch, TextInput, WEEKDAYS } from './controls';
@@ -79,45 +80,47 @@ export function OffersPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         )}
       </div>
-      <div className="modegrid">
-        <OfferList
-          offers={offers}
-          selected={selected}
-          onSelect={setSelected}
-          summary={summary}
-          renderSwitch={(o) =>
-            o.scope === 'organisation' ? (
-              <Switch
-                label={t('settings.offers.enabledHere', { name: o.name })}
-                checked={o.enabledHere}
-                disabled={readOnly || state.isPending}
-                onChange={() => state.mutate(o)}
+      <DockedLayout id="set-offers" empty={{ title: t('dock.offers.title'), body: t('dock.offers.body') }}>
+        <div className="modegrid">
+          <OfferList
+            offers={offers}
+            selected={selected}
+            onSelect={setSelected}
+            summary={summary}
+            renderSwitch={(o) =>
+              o.scope === 'organisation' ? (
+                <Switch
+                  label={t('settings.offers.enabledHere', { name: o.name })}
+                  checked={o.enabledHere}
+                  disabled={readOnly || state.isPending}
+                  onChange={() => state.mutate(o)}
+                />
+              ) : null
+            }
+          />
+          {selected === null ? (
+            <div className="introwrap">
+              <OfferIntro />
+            </div>
+          ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t('settings.offers.title')} onClose={() => setSelected(null)}>
+            {current?.scope === 'organisation' ? (
+              <HqOfferNote offer={current} summary={summary(current)} onClose={() => setSelected(null)} />
+            ) : (
+              <OfferEditor
+                key={selected}
+                offer={current}
+                readOnly={readOnly}
+                target="location"
+                onDone={() => setSelected(null)}
+                onClose={() => setSelected(null)}
               />
-            ) : null
-          }
-        />
-        {selected === null ? (
-          <div className="introwrap">
-            <OfferIntro />
-          </div>
+            )}
+          </SlideOver>
         ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t('settings.offers.title')} onClose={() => setSelected(null)}>
-          {current?.scope === 'organisation' ? (
-            <HqOfferNote offer={current} summary={summary(current)} onClose={() => setSelected(null)} />
-          ) : (
-            <OfferEditor
-              key={selected}
-              offer={current}
-              readOnly={readOnly}
-              target="location"
-              onDone={() => setSelected(null)}
-              onClose={() => setSelected(null)}
-            />
-          )}
-        </SlideOver>
-      ) : null}
+      </DockedLayout>
     </>
   );
 }

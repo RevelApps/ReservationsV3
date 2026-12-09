@@ -169,7 +169,8 @@ async function staffScreens(page: Page): Promise<string[]> {
     if ((await module.getAttribute('aria-expanded')) !== 'true') await module.click();
     // The page menu shows this module's pages once the module is the current one.
     await expect(module).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('#workspace-pages .cms-panel-heading')).toHaveText((await module.textContent())!.trim());
+    // FEAT-024 P1: outside the overlay the page menu has no heading (prototype); its links are what counts.
+    await expect(page.locator('#workspace-pages a.cms-page').first()).toBeVisible();
     for (const link of await page.locator('#workspace-pages a.cms-page').all())
       screens.add((await link.getAttribute('href'))!);
   }

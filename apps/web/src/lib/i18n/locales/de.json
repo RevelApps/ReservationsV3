@@ -824,6 +824,11 @@
       "declined": "Angebot zurückgezogen; der Gast bleibt auf der Liste.",
       "expired": "Angebot abgelaufen; der Gast bleibt auf der Liste.",
       "booked": "Reservierung um {time} erstellt."
+    },
+    "dock": {
+      "title": "Kein Gast geöffnet",
+      "body": "Wählen Sie jemanden von der Warteliste, um einen Platz anzubieten oder die Daten zu ändern.",
+      "add": "Gast hinzufügen"
     }
   },
   "assignment": {
@@ -887,6 +892,10 @@
       "zoneSub": "Ohne Tisch zählt die Reservierung zur Kapazität dieses Bereichs.",
       "open": "Reservierung öffnen",
       "foot": "Änderungen durchlaufen dieselbe Prüfung wie die Zeitmatrix"
+    },
+    "dock": {
+      "title": "Keine Reservierung ausgewählt",
+      "body": "Wählen Sie eine Reservierung, um Tisch, Kombination oder Bereich selbst zu wählen oder sie mit einem Klick auf den Vorschlag zu setzen."
     }
   },
   "floor": {
@@ -904,7 +913,11 @@
     "since": "Seit {time}",
     "nextAt": "Nächste {time}",
     "restFree": "Für den Rest des Tages frei",
-    "inMinutes": "{count, plural, one {in # Min.} other {in # Min.}}"
+    "inMinutes": "{count, plural, one {in # Min.} other {in # Min.}}",
+    "dock": {
+      "title": "Kein Tisch geöffnet",
+      "body": "Klicken Sie auf einen besetzten Tisch, um die Reservierung zu öffnen, oder auf einen freien Tisch, um jemanden zu platzieren."
+    }
   },
   "walkin": {
     "button": "Walk-in",
@@ -3771,6 +3784,49 @@
       "notes": "Notiz zum Gast",
       "nameRequired": "Geben Sie den Namen des Gastes ein."
     },
-    "save": "Gast anlegen"
+    "save": "Gast anlegen",
+    "dock": {
+      "title": "Kein Gast geöffnet",
+      "body": "Wählen Sie jemanden aus der Liste, um Vorlieben, Notizen und Besuchsverlauf zu sehen."
+    }
+  },
+  "dock": {
+    "details": "Details",
+    "nothing": "Nichts ausgewählt",
+    "choose": "Wählen Sie ein Element in der Mitte",
+    "fold": "Bereich einklappen",
+    "unfold": "Bereich ausklappen",
+    "tags": {
+      "title": "Kein Merkmal geöffnet",
+      "body": "Wählen Sie ein Merkmal, um Namen, Farbe und Erklärung für Ihr Team zu ändern."
+    },
+    "hours": {
+      "title": "Kein Service geöffnet",
+      "body": "Klicken Sie auf einen Service oder Schließtag, um hier die Zeiten zu ändern."
+    },
+    "offers": {
+      "title": "Kein Angebot geöffnet",
+      "body": "Wählen Sie ein Angebot, um Text, Zeiten und Sichtbarkeit zu ändern."
+    },
+    "staff": {
+      "title": "Kein Mitarbeiter geöffnet",
+      "body": "Wählen Sie jemanden, um Daten, PIN und Rechte zu ändern."
+    },
+    "rtypes": {
+      "title": "Kein Typ geöffnet",
+      "body": "Wählen Sie einen Typ, um Name, Farbe und Verfügbarkeit zu ändern."
+    },
+    "phases": {
+      "title": "Keine Phase geöffnet",
+      "body": "Wählen Sie eine Phase, um Name und Farbe für Ihr Team zu ändern."
+    },
+    "bx": {
+      "title": "Keine Booking Experience geöffnet",
+      "body": "Wählen Sie eine Booking Experience, um Belohnung, Zeiten und Bedingungen zu ändern."
+    },
+    "zones": {
+      "title": "Kein Bereich oder Tisch geöffnet",
+      "body": "Wählen Sie einen Bereich, Tisch oder eine Kombination, um die Angaben zu ändern."
+    }
   }
 }

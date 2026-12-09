@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, TextInput } from './controls';
@@ -53,61 +54,63 @@ export function TagsPanel({ kind, readOnly }: { kind: TagKind; readOnly: boolean
           </button>
         )}
       </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          {tags.length === 0 ? (
-            <p className="empty-note">{t(`settings.${k}.empty`)}</p>
-          ) : (
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>{t('settings.tags.name')}</th>
-                  <th>{t('settings.tags.used')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tags.map((tag) => (
-                  <tr key={tag.id} className={selected === tag.id ? 'on' : undefined}>
-                    <td>
-                      <button type="button" className="btn-link rowname" onClick={() => setSelected(tag.id)}>
-                        {tag.name}
-                      </button>
-                    </td>
-                    <td className="mono">{tag.usage}</td>
+      <DockedLayout id="set-tags" empty={{ title: t('dock.tags.title'), body: t('dock.tags.body') }}>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            {tags.length === 0 ? (
+              <p className="empty-note">{t(`settings.${k}.empty`)}</p>
+            ) : (
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th>{t('settings.tags.name')}</th>
+                    <th>{t('settings.tags.used')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <div className="edcard">
-              <div className="edtitle">
-                <h2>{t(`settings.${k}.introTitle`)}</h2>
-              </div>
-              <div className="pbody">
-                <div className="edsec">
-                  <p className="t-sm ink2">{t(`settings.${k}.intro`)}</p>
-                  <div className="secguide">{t('settings.tags.renameNote')}</div>
+                </thead>
+                <tbody>
+                  {tags.map((tag) => (
+                    <tr key={tag.id} className={selected === tag.id ? 'on' : undefined}>
+                      <td>
+                        <button type="button" className="btn-link rowname" onClick={() => setSelected(tag.id)}>
+                          {tag.name}
+                        </button>
+                      </td>
+                      <td className="mono">{tag.usage}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <div className="edcard">
+                <div className="edtitle">
+                  <h2>{t(`settings.${k}.introTitle`)}</h2>
+                </div>
+                <div className="pbody">
+                  <div className="edsec">
+                    <p className="t-sm ink2">{t(`settings.${k}.intro`)}</p>
+                    <div className="secguide">{t('settings.tags.renameNote')}</div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t(`settings.${k}.title`)} onClose={() => setSelected(null)}>
+            <TagEditor
+              key={selected}
+              kind={kind}
+              tag={current}
+              readOnly={readOnly}
+              onDone={() => setSelected(null)}
+              onClose={() => setSelected(null)}
+            />
+          </SlideOver>
         ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t(`settings.${k}.title`)} onClose={() => setSelected(null)}>
-          <TagEditor
-            key={selected}
-            kind={kind}
-            tag={current}
-            readOnly={readOnly}
-            onDone={() => setSelected(null)}
-            onClose={() => setSelected(null)}
-          />
-        </SlideOver>
-      ) : null}
+      </DockedLayout>
     </>
   );
 }

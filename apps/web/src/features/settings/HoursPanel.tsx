@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, Switch, TextInput, WEEKDAYS } from './controls';
@@ -69,117 +70,119 @@ export function HoursPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         )}
       </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          <table className="tbl">
-            <tbody>
-              {WEEKDAYS.map((day) => {
-                const ofDay = list
-                  .filter((s) => s.weekday === day)
-                  .sort((a, b) => a.startTime.localeCompare(b.startTime));
-                return (
-                  <tr key={day}>
-                    <th scope="row" className="dayhead">
-                      {t(`settings.days.long.${day}`)}
-                    </th>
-                    <td>
-                      <span className="rowflex wrap">
-                        {ofDay.length === 0 ? <span className="ink3 t-sm">{t('settings.hours.closed')}</span> : null}
-                        {ofDay.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            className={`svcchip${s.active ? '' : ' off'}${selected?.id === s.id ? ' on' : ''}`}
-                            onClick={() => setSelected({ kind: 'service', id: s.id })}
-                          >
-                            <b>{s.name}</b> {s.startTime}–{s.endTime}
-                          </button>
-                        ))}
-                        {readOnly ? null : (
-                          <button
-                            type="button"
-                            className="btn-link"
-                            aria-label={t('settings.hours.addServiceOn', { day: t(`settings.days.long.${day}`) })}
-                            onClick={() => setSelected({ kind: 'service', id: 'new', weekday: day })}
-                          >
-                            <Icon name="plus" />
-                          </button>
-                        )}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-              <tr>
-                <td colSpan={2} className="grouprow">
-                  {t('settings.hours.exceptions')}
-                </td>
-              </tr>
-              {closures.length === 0 ? (
+      <DockedLayout id="set-hours" empty={{ title: t('dock.hours.title'), body: t('dock.hours.body') }}>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            <table className="tbl">
+              <tbody>
+                {WEEKDAYS.map((day) => {
+                  const ofDay = list
+                    .filter((s) => s.weekday === day)
+                    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+                  return (
+                    <tr key={day}>
+                      <th scope="row" className="dayhead">
+                        {t(`settings.days.long.${day}`)}
+                      </th>
+                      <td>
+                        <span className="rowflex wrap">
+                          {ofDay.length === 0 ? <span className="ink3 t-sm">{t('settings.hours.closed')}</span> : null}
+                          {ofDay.map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              className={`svcchip${s.active ? '' : ' off'}${selected?.id === s.id ? ' on' : ''}`}
+                              onClick={() => setSelected({ kind: 'service', id: s.id })}
+                            >
+                              <b>{s.name}</b> {s.startTime}–{s.endTime}
+                            </button>
+                          ))}
+                          {readOnly ? null : (
+                            <button
+                              type="button"
+                              className="btn-link"
+                              aria-label={t('settings.hours.addServiceOn', { day: t(`settings.days.long.${day}`) })}
+                              onClick={() => setSelected({ kind: 'service', id: 'new', weekday: day })}
+                            >
+                              <Icon name="plus" />
+                            </button>
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
                 <tr>
-                  <td colSpan={2} className="ink3 t-sm">
-                    {t('settings.hours.noExceptions')}
+                  <td colSpan={2} className="grouprow">
+                    {t('settings.hours.exceptions')}
                   </td>
                 </tr>
-              ) : (
-                closures.map((e) => (
-                  <tr key={e.id} className={selected?.id === e.id ? 'on' : undefined}>
-                    <th scope="row" className="dayhead mono">
-                      {e.dateFrom === e.dateTo ? e.dateFrom : `${e.dateFrom} – ${e.dateTo}`}
-                    </th>
-                    <td>
-                      <button
-                        type="button"
-                        className="btn-link rowname"
-                        onClick={() => setSelected({ kind: 'exception', id: e.id })}
-                      >
-                        {t(`settings.hours.kinds.${e.kind}`)}
-                      </button>{' '}
-                      <span className="ink3 t-sm">{e.reason}</span>
+                {closures.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} className="ink3 t-sm">
+                      {t('settings.hours.noExceptions')}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <div className="edcard">
-              <div className="edtitle">
-                <h2>{t('settings.hours.introTitle')}</h2>
-              </div>
-              <div className="pbody">
-                <div className="edsec">
-                  <p className="t-sm ink2">{t('settings.hours.intro')}</p>
-                  <div className="secguide">{t('settings.hours.archiveNote')}</div>
+                ) : (
+                  closures.map((e) => (
+                    <tr key={e.id} className={selected?.id === e.id ? 'on' : undefined}>
+                      <th scope="row" className="dayhead mono">
+                        {e.dateFrom === e.dateTo ? e.dateFrom : `${e.dateFrom} – ${e.dateTo}`}
+                      </th>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn-link rowname"
+                          onClick={() => setSelected({ kind: 'exception', id: e.id })}
+                        >
+                          {t(`settings.hours.kinds.${e.kind}`)}
+                        </button>{' '}
+                        <span className="ink3 t-sm">{e.reason}</span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <div className="edcard">
+                <div className="edtitle">
+                  <h2>{t('settings.hours.introTitle')}</h2>
+                </div>
+                <div className="pbody">
+                  <div className="edsec">
+                    <p className="t-sm ink2">{t('settings.hours.intro')}</p>
+                    <div className="secguide">{t('settings.hours.archiveNote')}</div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t('settings.hours.title')} onClose={() => setSelected(null)}>
-          {selected?.kind === 'service' ? (
-            <ServiceEditor
-              key={selected.id}
-              service={list.find((s) => s.id === selected.id) ?? null}
-              weekday={selected.weekday ?? 1}
-              readOnly={readOnly}
-              onClose={() => setSelected(null)}
-            />
-          ) : selected?.kind === 'exception' ? (
-            <ExceptionEditor
-              key={selected.id}
-              exception={closures.find((e) => e.id === selected.id) ?? null}
-              services={list}
-              readOnly={readOnly}
-              onClose={() => setSelected(null)}
-            />
           ) : null}
-        </SlideOver>
-      ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t('settings.hours.title')} onClose={() => setSelected(null)}>
+            {selected?.kind === 'service' ? (
+              <ServiceEditor
+                key={selected.id}
+                service={list.find((s) => s.id === selected.id) ?? null}
+                weekday={selected.weekday ?? 1}
+                readOnly={readOnly}
+                onClose={() => setSelected(null)}
+              />
+            ) : selected?.kind === 'exception' ? (
+              <ExceptionEditor
+                key={selected.id}
+                exception={closures.find((e) => e.id === selected.id) ?? null}
+                services={list}
+                readOnly={readOnly}
+                onClose={() => setSelected(null)}
+              />
+            ) : null}
+          </SlideOver>
+        ) : null}
+      </DockedLayout>
     </>
   );
 }

@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { stackTable } from '../../ui/stackTable';
 import { useScope } from '../reservations/queries';
@@ -122,88 +123,90 @@ export function BookingExperiencesPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         )}
       </div>
-      <div className="card bx-master">
-        <div className="linkrow" style={{ borderTop: 'none' }}>
-          <span className="tx">
-            <b>{t('settings.bx.master')}</b>
-            <span>{enabled ? t('settings.bx.masterOn') : t('settings.bx.masterOff')}</span>
-          </span>
-          <Switch
-            label={t('settings.bx.master')}
-            checked={enabled}
-            disabled={readOnly || !settings.data || master.isPending}
-            onChange={(on) => master.mutate(on)}
-          />
-        </div>
-      </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          {items.length === 0 ? (
-            <div className="empty">
-              <b>{t('settings.bx.emptyTitle')}</b>
-              {t('settings.bx.empty')}
-            </div>
-          ) : (
-            <table className="tbl rowcards" ref={stackTable}>
-              <thead>
-                <tr>
-                  <th>{t('settings.bx.name')}</th>
-                  <th>{t('settings.bx.when')}</th>
-                  <th>{t('settings.bx.today')}</th>
-                  <th>{t('settings.bx.published')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((x) => (
-                  <tr key={x.id} className={selected === x.id ? 'on' : undefined}>
-                    <td>
-                      <button type="button" className="btn-link rowname" onClick={() => setSelected(x.id)}>
-                        <Icon name="gift" /> {x.name}
-                      </button>
-                      <span className={`pill ${x.status === 'active' ? 'pos' : 'neu'}`}>
-                        {t(`settings.bx.status.${x.status}`)}
-                      </span>
-                    </td>
-                    <td className="t-sm">
-                      {x.weekdays.length
-                        ? x.weekdays.map((d) => t(`settings.days.short.${d}`)).join(' ')
-                        : t('settings.bx.everyDay')}{' '}
-                      · {x.windowStart}–{x.windowEnd}
-                    </td>
-                    <td className="mono">{t('settings.bx.usage', { used: x.usage.today, cap: x.dailyCap })}</td>
-                    <td style={{ width: 66 }}>
-                      <Switch
-                        label={t('settings.bx.publishLabel', { name: x.name })}
-                        checked={x.status === 'active'}
-                        disabled={
-                          readOnly || status.isPending || (x.status === 'paused' && activationGaps(x).length > 0)
-                        }
-                        onChange={() => status.mutate(x)}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <Intro />
+      <DockedLayout id="set-bx" empty={{ title: t('dock.bx.title'), body: t('dock.bx.body') }}>
+        <div className="card bx-master">
+          <div className="linkrow" style={{ borderTop: 'none' }}>
+            <span className="tx">
+              <b>{t('settings.bx.master')}</b>
+              <span>{enabled ? t('settings.bx.masterOn') : t('settings.bx.masterOff')}</span>
+            </span>
+            <Switch
+              label={t('settings.bx.master')}
+              checked={enabled}
+              disabled={readOnly || !settings.data || master.isPending}
+              onChange={(on) => master.mutate(on)}
+            />
           </div>
+        </div>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            {items.length === 0 ? (
+              <div className="empty">
+                <b>{t('settings.bx.emptyTitle')}</b>
+                {t('settings.bx.empty')}
+              </div>
+            ) : (
+              <table className="tbl rowcards" ref={stackTable}>
+                <thead>
+                  <tr>
+                    <th>{t('settings.bx.name')}</th>
+                    <th>{t('settings.bx.when')}</th>
+                    <th>{t('settings.bx.today')}</th>
+                    <th>{t('settings.bx.published')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((x) => (
+                    <tr key={x.id} className={selected === x.id ? 'on' : undefined}>
+                      <td>
+                        <button type="button" className="btn-link rowname" onClick={() => setSelected(x.id)}>
+                          <Icon name="gift" /> {x.name}
+                        </button>
+                        <span className={`pill ${x.status === 'active' ? 'pos' : 'neu'}`}>
+                          {t(`settings.bx.status.${x.status}`)}
+                        </span>
+                      </td>
+                      <td className="t-sm">
+                        {x.weekdays.length
+                          ? x.weekdays.map((d) => t(`settings.days.short.${d}`)).join(' ')
+                          : t('settings.bx.everyDay')}{' '}
+                        · {x.windowStart}–{x.windowEnd}
+                      </td>
+                      <td className="mono">{t('settings.bx.usage', { used: x.usage.today, cap: x.dailyCap })}</td>
+                      <td style={{ width: 66 }}>
+                        <Switch
+                          label={t('settings.bx.publishLabel', { name: x.name })}
+                          checked={x.status === 'active'}
+                          disabled={
+                            readOnly || status.isPending || (x.status === 'paused' && activationGaps(x).length > 0)
+                          }
+                          onChange={() => status.mutate(x)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <Intro />
+            </div>
+          ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t('settings.bx.title')} onClose={() => setSelected(null)}>
+            <Editor
+              key={selected}
+              experience={current}
+              readOnly={readOnly}
+              onDone={() => setSelected(null)}
+              onClose={() => setSelected(null)}
+            />
+          </SlideOver>
         ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t('settings.bx.title')} onClose={() => setSelected(null)}>
-          <Editor
-            key={selected}
-            experience={current}
-            readOnly={readOnly}
-            onDone={() => setSelected(null)}
-            onClose={() => setSelected(null)}
-          />
-        </SlideOver>
-      ) : null}
+      </DockedLayout>
     </>
   );
 }

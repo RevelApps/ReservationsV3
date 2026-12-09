@@ -11,6 +11,7 @@ import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { PhoneField } from '../../ui/PhoneField';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
@@ -54,48 +55,53 @@ export function GuestsPage() {
           </button>
         ) : null}
       </div>
-      <div className="srch guestsearch">
-        <Icon name="search" />
-        <input
-          type="search"
-          aria-label={t('guests.search.label')}
-          placeholder={t('guests.search.placeholder')}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-      {list.isPending ? (
-        <LoadingState />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-      ) : items.length === 0 ? (
-        <EmptyState title={t(filter ? 'guests.empty.searchTitle' : 'guests.empty.title')} icon={<Icon name="users" />}>
-          {t(filter ? 'guests.empty.searchBody' : 'guests.empty.body')}
-        </EmptyState>
-      ) : (
-        <>
-          <ul className="guestlist" aria-label={t('guests.title')}>
-            {items.map((guest) => (
-              <GuestRow key={guest.id} guest={guest} />
-            ))}
-          </ul>
-          {list.hasNextPage ? (
-            <button
-              type="button"
-              className="btn-secondary guestmore"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              {t('guests.more')}
-            </button>
-          ) : null}
-        </>
-      )}
-      {creating ? (
-        <SlideOver label={t('guests.new')} onClose={close}>
-          <NewGuest onClose={close} onCreated={(guest) => setQ(guest.name ?? '')} />
-        </SlideOver>
-      ) : null}
+      <DockedLayout id="guests" empty={{ title: t('guests.dock.title'), body: t('guests.dock.body') }}>
+        <div className="srch guestsearch">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label={t('guests.search.label')}
+            placeholder={t('guests.search.placeholder')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        {list.isPending ? (
+          <LoadingState />
+        ) : list.isError ? (
+          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            title={t(filter ? 'guests.empty.searchTitle' : 'guests.empty.title')}
+            icon={<Icon name="users" />}
+          >
+            {t(filter ? 'guests.empty.searchBody' : 'guests.empty.body')}
+          </EmptyState>
+        ) : (
+          <>
+            <ul className="guestlist" aria-label={t('guests.title')}>
+              {items.map((guest) => (
+                <GuestRow key={guest.id} guest={guest} />
+              ))}
+            </ul>
+            {list.hasNextPage ? (
+              <button
+                type="button"
+                className="btn-secondary guestmore"
+                disabled={list.isFetchingNextPage}
+                onClick={() => void list.fetchNextPage()}
+              >
+                {t('guests.more')}
+              </button>
+            ) : null}
+          </>
+        )}
+        {creating ? (
+          <SlideOver label={t('guests.new')} onClose={close}>
+            <NewGuest onClose={close} onCreated={(guest) => setQ(guest.name ?? '')} />
+          </SlideOver>
+        ) : null}
+      </DockedLayout>
     </div>
   );
 }

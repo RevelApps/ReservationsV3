@@ -588,3 +588,14 @@
     padding: 0 8px;
   }
 }
+/* FEAT-024 P1 fix: on the narrowest phones the location shortens instead of pushing the menu off the bar. */
+@media (width <= 560px) {
+  .cms-shell .cms-topbar > .popover-anchor:has(> .cms-location) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .cms-shell .cms-location {
+    max-width: 100%;
+    min-width: 0;
+  }
+}

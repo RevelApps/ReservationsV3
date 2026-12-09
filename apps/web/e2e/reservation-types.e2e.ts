@@ -181,9 +181,11 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   );
   expect(audit[0]!.n).toBe(1);
 
-  // Matrix: the block carries a band in the type's colour.
+  // Matrix: FEAT-024 P2 fills a live block in the type's colour (prototype typeFel) instead of a band.
   await page.goto(`/l/${AMERSFOORT}/reservations?date=${amsterdam(50)}&view=matrix`);
-  await expect(page.locator('.mx-blk .mx-type').first()).toBeVisible();
+  const filled = page.locator('.mx-blk.fel').first();
+  await expect(filled).toBeVisible();
+  expect(await filled.evaluate((e) => (e as HTMLElement).style.getPropertyValue('--tc'))).not.toBe('');
   await shot(page, '06-matrix-types.desktop.nl');
   await page.close();
 });

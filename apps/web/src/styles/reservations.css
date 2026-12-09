@@ -3575,3 +3575,120 @@ body:has(.toast) .planbody .mx-wrap {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* FEAT-024 P4 (DR-161): the docked right column of the prototype (modegrid + edwrap):
+   always there on a wide screen, an empty state when nothing is open, folds into a rail. */
+.modegrid.docked {
+  grid-template-columns: minmax(0, 1fr) clamp(400px, 38vw, 600px);
+  height: 100%;
+}
+.modegrid.docked.narrow {
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 22vw, 384px);
+}
+.modegrid.docked.folded {
+  grid-template-columns: minmax(0, 1fr) 40px;
+}
+.modegrid.docked > .edwrap.dock {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.08)) drop-shadow(0 5px 16px rgba(0, 0, 0, 0.06));
+}
+.modegrid.docked.folded > .edwrap.dock {
+  overflow: visible;
+  filter: none;
+}
+.dockslot {
+  height: 100%;
+}
+.dockslot.hidden {
+  display: none;
+}
+.dockslot > .edcard,
+.slideover.docked,
+.slideover.docked > .edcard,
+.slideover.docked > .panelstate {
+  height: 100%;
+}
+.slideover.docked {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  animation: edslide var(--m-base) var(--ease);
+  z-index: auto;
+}
+@keyframes edslide {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dockempty .pbody {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.dockempty .empty {
+  padding: 0;
+  max-width: 34ch;
+}
+.dockempty .empty span {
+  display: block;
+}
+.dockempty-act {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dockempty .edbar {
+  justify-content: space-between;
+}
+.dockfold {
+  position: absolute;
+  top: 10px;
+  right: 56px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+}
+.foldrail {
+  height: 100%;
+  width: 40px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.foldrail:hover {
+  background: var(--color-brand-tint);
+}
+.foldrail svg {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-2);
+}
+.foldrail b {
+  writing-mode: vertical-rl;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.modegrid.docked {
+  min-height: calc(100dvh - 190px);
+}

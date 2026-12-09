@@ -12,6 +12,7 @@ import { api } from '../../lib/api/endpoints';
 import { errorKey, isCode } from '../../lib/api/messages';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
@@ -53,67 +54,69 @@ export function StaffPanel({ readOnly }: { readOnly: boolean }) {
         </div>
         {readOnly ? <span className="pill neu">{t('settings.readOnly')}</span> : null}
       </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>{t('settings.staff.person')}</th>
-                <th>{t('settings.staff.role')}</th>
-                <th>{t('settings.staff.permissions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.items.map((m) => (
-                <tr key={m.membershipId} className={selected === m.membershipId ? 'on' : undefined}>
-                  <td>
-                    <button type="button" className="btn-link rowname" onClick={() => setSelected(m.membershipId)}>
-                      {m.name}
-                    </button>
-                    <span className="typesum">{m.email}</span>
-                  </td>
-                  <td className="t-sm">
-                    {roleName(m.role)}
-                    {m.scope === 'organisation' ? (
-                      <span className="pill neu staffpill">{t('settings.staff.headOffice')}</span>
-                    ) : null}
-                    {m.status === 'invited' ? (
-                      <span className="pill neu staffpill">{t('settings.staff.invited')}</span>
-                    ) : null}
-                  </td>
-                  <td className="t-sm">
-                    {t('settings.staff.ofPermissions', {
-                      count: ALL.filter((key) => m.permissions.includes(key)).length,
-                      total: ALL.length,
-                    })}
-                    {m.different > 0 ? (
-                      <span className="pill cau staffpill">
-                        {t('settings.staff.different', { count: m.different })}
-                      </span>
-                    ) : null}
-                  </td>
+      <DockedLayout id="set-staff" empty={{ title: t('dock.staff.title'), body: t('dock.staff.body') }}>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>{t('settings.staff.person')}</th>
+                  <th>{t('settings.staff.role')}</th>
+                  <th>{t('settings.staff.permissions')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <StaffIntro />
+              </thead>
+              <tbody>
+                {list.items.map((m) => (
+                  <tr key={m.membershipId} className={selected === m.membershipId ? 'on' : undefined}>
+                    <td>
+                      <button type="button" className="btn-link rowname" onClick={() => setSelected(m.membershipId)}>
+                        {m.name}
+                      </button>
+                      <span className="typesum">{m.email}</span>
+                    </td>
+                    <td className="t-sm">
+                      {roleName(m.role)}
+                      {m.scope === 'organisation' ? (
+                        <span className="pill neu staffpill">{t('settings.staff.headOffice')}</span>
+                      ) : null}
+                      {m.status === 'invited' ? (
+                        <span className="pill neu staffpill">{t('settings.staff.invited')}</span>
+                      ) : null}
+                    </td>
+                    <td className="t-sm">
+                      {t('settings.staff.ofPermissions', {
+                        count: ALL.filter((key) => m.permissions.includes(key)).length,
+                        total: ALL.length,
+                      })}
+                      {m.different > 0 ? (
+                        <span className="pill cau staffpill">
+                          {t('settings.staff.different', { count: m.different })}
+                        </span>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <StaffIntro />
+            </div>
+          ) : null}
+        </div>
+        {current ? (
+          <SlideOver label={t('settings.nav.staff')} onClose={() => setSelected(null)}>
+            <StaffEditor
+              key={`${current.membershipId}:${current.version}`}
+              member={current}
+              list={list}
+              readOnly={readOnly || !current.editable}
+              onClose={() => setSelected(null)}
+            />
+          </SlideOver>
         ) : null}
-      </div>
-      {current ? (
-        <SlideOver label={t('settings.nav.staff')} onClose={() => setSelected(null)}>
-          <StaffEditor
-            key={`${current.membershipId}:${current.version}`}
-            member={current}
-            list={list}
-            readOnly={readOnly || !current.editable}
-            onClose={() => setSelected(null)}
-          />
-        </SlideOver>
-      ) : null}
+      </DockedLayout>
     </>
   );
 }

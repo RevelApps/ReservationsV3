@@ -7,6 +7,7 @@ import { errorKey, isCode } from '../../lib/api/messages';
 import { GroupTitle, useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
@@ -83,149 +84,154 @@ export function ZonesPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         )}
       </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          <table className="tbl">
-            <tbody>
-              {liveZones.map((zone, index) => {
-                const ofZone = liveTables
-                  .filter((x) => x.zoneId === zone.id)
-                  .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
-                const open = liveZones.length < 2 || groups.isOpen(zone.id);
-                return [
-                  <tr
-                    key={zone.id}
-                    draggable={sortable}
-                    className={dragging === zone.id ? 'dragging' : undefined}
-                    onDragStart={sortable ? () => setDragging(zone.id) : undefined}
-                    onDragEnd={sortable ? () => setDragging(null) : undefined}
-                    onDragOver={sortable ? (event) => event.preventDefault() : undefined}
-                    onDrop={sortable ? () => drop(zone.id) : undefined}
-                  >
-                    <td colSpan={3} className="grouprow">
-                      <span className="spread">
-                        {sortable ? (
-                          <span className="ordbtn zoneord">
-                            <button
-                              type="button"
-                              disabled={index === 0 || reorder.isPending}
-                              aria-label={t('settings.phases.up', { name: zone.name })}
-                              onClick={() => move(zone, -1)}
-                            >
-                              <Icon name="chevup" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={index === liveZones.length - 1 || reorder.isPending}
-                              aria-label={t('settings.phases.down', { name: zone.name })}
-                              onClick={() => move(zone, 1)}
-                            >
-                              <Icon name="chev" />
-                            </button>
-                          </span>
-                        ) : null}
-                        <GroupTitle
-                          title={zone.name}
-                          foldable={liveZones.length > 1}
-                          open={open}
-                          onToggle={() => groups.toggle(zone.id)}
-                        />
-                        <span className="rowflex">
-                          {zone.onlineBookable ? null : (
-                            <span className="pill neu">{t('settings.zones.notOnline')}</span>
-                          )}
-                          <button
-                            type="button"
-                            className="btn-link"
-                            aria-label={t(readOnly ? 'settings.zones.viewZoneNamed' : 'settings.zones.editZoneNamed', {
-                              zone: zone.name,
-                            })}
-                            onClick={() => setSelected({ kind: 'zone', id: zone.id })}
-                          >
-                            <Icon name={readOnly ? 'eye' : 'pencil'} />
-                          </button>
-                          {readOnly ? null : (
+      <DockedLayout id="set-zones" empty={{ title: t('dock.zones.title'), body: t('dock.zones.body') }}>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            <table className="tbl">
+              <tbody>
+                {liveZones.map((zone, index) => {
+                  const ofZone = liveTables
+                    .filter((x) => x.zoneId === zone.id)
+                    .sort((a, b) => a.label.localeCompare(b.label, 'nl', { numeric: true }));
+                  const open = liveZones.length < 2 || groups.isOpen(zone.id);
+                  return [
+                    <tr
+                      key={zone.id}
+                      draggable={sortable}
+                      className={dragging === zone.id ? 'dragging' : undefined}
+                      onDragStart={sortable ? () => setDragging(zone.id) : undefined}
+                      onDragEnd={sortable ? () => setDragging(null) : undefined}
+                      onDragOver={sortable ? (event) => event.preventDefault() : undefined}
+                      onDrop={sortable ? () => drop(zone.id) : undefined}
+                    >
+                      <td colSpan={3} className="grouprow">
+                        <span className="spread">
+                          {sortable ? (
+                            <span className="ordbtn zoneord">
+                              <button
+                                type="button"
+                                disabled={index === 0 || reorder.isPending}
+                                aria-label={t('settings.phases.up', { name: zone.name })}
+                                onClick={() => move(zone, -1)}
+                              >
+                                <Icon name="chevup" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={index === liveZones.length - 1 || reorder.isPending}
+                                aria-label={t('settings.phases.down', { name: zone.name })}
+                                onClick={() => move(zone, 1)}
+                              >
+                                <Icon name="chev" />
+                              </button>
+                            </span>
+                          ) : null}
+                          <GroupTitle
+                            title={zone.name}
+                            foldable={liveZones.length > 1}
+                            open={open}
+                            onToggle={() => groups.toggle(zone.id)}
+                          />
+                          <span className="rowflex">
+                            {zone.onlineBookable ? null : (
+                              <span className="pill neu">{t('settings.zones.notOnline')}</span>
+                            )}
                             <button
                               type="button"
                               className="btn-link"
-                              aria-label={t('settings.zones.addTableIn', { zone: zone.name })}
-                              onClick={() => {
-                                groups.open(zone.id);
-                                setSelected({ kind: 'table', id: 'new', zoneId: zone.id });
-                              }}
+                              aria-label={t(
+                                readOnly ? 'settings.zones.viewZoneNamed' : 'settings.zones.editZoneNamed',
+                                {
+                                  zone: zone.name,
+                                },
+                              )}
+                              onClick={() => setSelected({ kind: 'zone', id: zone.id })}
                             >
-                              <Icon name="plus" /> {t('settings.zones.table')}
+                              <Icon name={readOnly ? 'eye' : 'pencil'} />
                             </button>
-                          )}
+                            {readOnly ? null : (
+                              <button
+                                type="button"
+                                className="btn-link"
+                                aria-label={t('settings.zones.addTableIn', { zone: zone.name })}
+                                onClick={() => {
+                                  groups.open(zone.id);
+                                  setSelected({ kind: 'table', id: 'new', zoneId: zone.id });
+                                }}
+                              >
+                                <Icon name="plus" /> {t('settings.zones.table')}
+                              </button>
+                            )}
+                          </span>
                         </span>
-                      </span>
-                    </td>
-                  </tr>,
-                  ...(open ? ofZone : []).map((table) => (
-                    <tr key={table.id} className={selected?.id === table.id ? 'on' : undefined}>
-                      <td>
-                        <button
-                          type="button"
-                          className="btn-link rowname"
-                          onClick={() => setSelected({ kind: 'table', id: table.id, zoneId: zone.id })}
-                        >
-                          {table.label}
-                        </button>
                       </td>
-                      <td className="mono">
-                        {table.minParty > 1 ? `${table.minParty}–` : ''}
-                        {table.seats}
-                      </td>
-                      <td className="t-sm ink3">
-                        {table.attributes.map((a) => t(`settings.zones.attributes.${a}`)).join(' · ')}
-                        {table.onlineBookable ? '' : ` ${t('settings.zones.notOnline')}`}
-                      </td>
-                    </tr>
-                  )),
-                ];
-              })}
-            </tbody>
-          </table>
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <div className="edcard">
-              <div className="edtitle">
-                <h2>{t('settings.zones.introTitle')}</h2>
-              </div>
-              <div className="pbody">
-                <div className="edsec">
-                  <p className="t-sm ink2">{t('settings.zones.intro')}</p>
-                  <div className="secguide">{t('settings.zones.archiveNote')}</div>
+                    </tr>,
+                    ...(open ? ofZone : []).map((table) => (
+                      <tr key={table.id} className={selected?.id === table.id ? 'on' : undefined}>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn-link rowname"
+                            onClick={() => setSelected({ kind: 'table', id: table.id, zoneId: zone.id })}
+                          >
+                            {table.label}
+                          </button>
+                        </td>
+                        <td className="mono">
+                          {table.minParty > 1 ? `${table.minParty}–` : ''}
+                          {table.seats}
+                        </td>
+                        <td className="t-sm ink3">
+                          {table.attributes.map((a) => t(`settings.zones.attributes.${a}`)).join(' · ')}
+                          {table.onlineBookable ? '' : ` ${t('settings.zones.notOnline')}`}
+                        </td>
+                      </tr>
+                    )),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <div className="edcard">
+                <div className="edtitle">
+                  <h2>{t('settings.zones.introTitle')}</h2>
+                </div>
+                <div className="pbody">
+                  <div className="edsec">
+                    <p className="t-sm ink2">{t('settings.zones.intro')}</p>
+                    <div className="secguide">{t('settings.zones.archiveNote')}</div>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t('settings.zones.title')} onClose={() => setSelected(null)}>
-          {selected?.kind === 'zone' ? (
-            <ZoneEditor
-              key={selected.id}
-              zone={liveZones.find((z) => z.id === selected.id) ?? null}
-              hasTables={liveTables.some((x) => x.zoneId === selected.id)}
-              lastZone={liveZones.length < 2}
-              readOnly={readOnly}
-              onClose={() => setSelected(null)}
-            />
-          ) : selected?.kind === 'table' ? (
-            <TableEditor
-              key={selected.id}
-              table={liveTables.find((x) => x.id === selected.id) ?? null}
-              zoneId={selected.zoneId}
-              zones={liveZones}
-              readOnly={readOnly}
-              onClose={() => setSelected(null)}
-            />
           ) : null}
-        </SlideOver>
-      ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t('settings.zones.title')} onClose={() => setSelected(null)}>
+            {selected?.kind === 'zone' ? (
+              <ZoneEditor
+                key={selected.id}
+                zone={liveZones.find((z) => z.id === selected.id) ?? null}
+                hasTables={liveTables.some((x) => x.zoneId === selected.id)}
+                lastZone={liveZones.length < 2}
+                readOnly={readOnly}
+                onClose={() => setSelected(null)}
+              />
+            ) : selected?.kind === 'table' ? (
+              <TableEditor
+                key={selected.id}
+                table={liveTables.find((x) => x.id === selected.id) ?? null}
+                zoneId={selected.zoneId}
+                zones={liveZones}
+                readOnly={readOnly}
+                onClose={() => setSelected(null)}
+              />
+            ) : null}
+          </SlideOver>
+        ) : null}
+      </DockedLayout>
     </>
   );
 }

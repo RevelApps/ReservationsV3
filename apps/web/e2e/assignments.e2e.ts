@@ -205,7 +205,8 @@ test.describe('the floor overview and walk-ins', () => {
     await expect(tiles.locator('.ftile.bezet')).toHaveCount(before + 1);
     const tile = tiles.getByRole('button', { name: new RegExp(`^${table}, bezet: Walk-in, 3 gasten$`) });
     await tile.click();
-    await expect(page).toHaveURL(/\/reservations\?date=.*&r=/);
+    // FEAT-024 P4 (prototype SCR.floor): the reservation opens in the right pane of Tables itself.
+    await expect(page).toHaveURL(/\/floor\?.*r=/);
     await expect(page.locator('.edcard')).toContainText(/Aan tafel|Gezeten/);
   });
 

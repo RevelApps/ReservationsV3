@@ -5,6 +5,7 @@ import { api } from '../../lib/api/endpoints';
 import { GroupTitle, useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 import { invalidFields, Switch, TextInput } from './controls';
@@ -99,102 +100,104 @@ export function PhasesPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         )}
       </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          <table className="tbl rowcards" ref={stackTable}>
-            <thead>
-              <tr>
-                <th>
-                  <span className="sr-only">{t('settings.phases.order')}</span>
-                </th>
-                <th>
-                  <span className="sr-only">{t('settings.phases.icon')}</span>
-                </th>
-                <th>{t('settings.phases.phase')}</th>
-                <th>{t('settings.phases.meaning')}</th>
-                <th>{t('settings.phases.on')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {STAGES.map((stage) => {
-                const group = phases.filter((p) => p.stage === stage);
-                return [
-                  <tr key={stage}>
-                    <td colSpan={5} className="grouprow">
-                      <GroupTitle
-                        title={t(`settings.phases.stages.${stage}`)}
-                        foldable
-                        open={groups.isOpen(stage)}
-                        onToggle={() => groups.toggle(stage)}
-                      />
-                    </td>
-                  </tr>,
-                  ...(groups.isOpen(stage) ? group : []).map((p, i) => (
-                    <tr key={p.id} className={selected === p.id ? 'on' : undefined}>
-                      <td style={{ width: 40 }}>
-                        {readOnly ? null : (
-                          <span className="ordbtn">
-                            <button
-                              type="button"
-                              disabled={i === 0 || reorder.isPending}
-                              aria-label={t('settings.phases.up', { name: p.name })}
-                              onClick={() => move(p, -1)}
-                            >
-                              <Icon name="chevup" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={i === group.length - 1 || reorder.isPending}
-                              aria-label={t('settings.phases.down', { name: p.name })}
-                              onClick={() => move(p, 1)}
-                            >
-                              <Icon name="chev" />
-                            </button>
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ width: 52 }}>
-                        <PhaseTile icon={p.icon} on={p.active} />
-                      </td>
-                      <td>
-                        <button type="button" className="btn-link rowname" onClick={() => setSelected(p.id)}>
-                          {p.name}
-                        </button>
-                        {p.usage ? <span className="pill neu">{t('settings.usage', { count: p.usage })}</span> : null}
-                      </td>
-                      <td className="ink3 t-sm clip">{p.description}</td>
-                      <td style={{ width: 70 }}>
-                        <Switch
-                          label={t('settings.phases.activeLabel', { name: p.name })}
-                          checked={p.active}
-                          disabled={readOnly || toggle.isPending}
-                          onChange={() => toggle.mutate(p)}
+      <DockedLayout id="set-phases" empty={{ title: t('dock.phases.title'), body: t('dock.phases.body') }}>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            <table className="tbl rowcards" ref={stackTable}>
+              <thead>
+                <tr>
+                  <th>
+                    <span className="sr-only">{t('settings.phases.order')}</span>
+                  </th>
+                  <th>
+                    <span className="sr-only">{t('settings.phases.icon')}</span>
+                  </th>
+                  <th>{t('settings.phases.phase')}</th>
+                  <th>{t('settings.phases.meaning')}</th>
+                  <th>{t('settings.phases.on')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {STAGES.map((stage) => {
+                  const group = phases.filter((p) => p.stage === stage);
+                  return [
+                    <tr key={stage}>
+                      <td colSpan={5} className="grouprow">
+                        <GroupTitle
+                          title={t(`settings.phases.stages.${stage}`)}
+                          foldable
+                          open={groups.isOpen(stage)}
+                          onToggle={() => groups.toggle(stage)}
                         />
                       </td>
-                    </tr>
-                  )),
-                ];
-              })}
-            </tbody>
-          </table>
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <PhaseIntro />
+                    </tr>,
+                    ...(groups.isOpen(stage) ? group : []).map((p, i) => (
+                      <tr key={p.id} className={selected === p.id ? 'on' : undefined}>
+                        <td style={{ width: 40 }}>
+                          {readOnly ? null : (
+                            <span className="ordbtn">
+                              <button
+                                type="button"
+                                disabled={i === 0 || reorder.isPending}
+                                aria-label={t('settings.phases.up', { name: p.name })}
+                                onClick={() => move(p, -1)}
+                              >
+                                <Icon name="chevup" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={i === group.length - 1 || reorder.isPending}
+                                aria-label={t('settings.phases.down', { name: p.name })}
+                                onClick={() => move(p, 1)}
+                              >
+                                <Icon name="chev" />
+                              </button>
+                            </span>
+                          )}
+                        </td>
+                        <td style={{ width: 52 }}>
+                          <PhaseTile icon={p.icon} on={p.active} />
+                        </td>
+                        <td>
+                          <button type="button" className="btn-link rowname" onClick={() => setSelected(p.id)}>
+                            {p.name}
+                          </button>
+                          {p.usage ? <span className="pill neu">{t('settings.usage', { count: p.usage })}</span> : null}
+                        </td>
+                        <td className="ink3 t-sm clip">{p.description}</td>
+                        <td style={{ width: 70 }}>
+                          <Switch
+                            label={t('settings.phases.activeLabel', { name: p.name })}
+                            checked={p.active}
+                            disabled={readOnly || toggle.isPending}
+                            onChange={() => toggle.mutate(p)}
+                          />
+                        </td>
+                      </tr>
+                    )),
+                  ];
+                })}
+              </tbody>
+            </table>
           </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <PhaseIntro />
+            </div>
+          ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t('settings.phases.title')} onClose={() => setSelected(null)}>
+            <PhaseEditor
+              key={selected}
+              phase={current}
+              readOnly={readOnly}
+              onDone={() => setSelected(null)}
+              onClose={() => setSelected(null)}
+            />
+          </SlideOver>
         ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t('settings.phases.title')} onClose={() => setSelected(null)}>
-          <PhaseEditor
-            key={selected}
-            phase={current}
-            readOnly={readOnly}
-            onDone={() => setSelected(null)}
-            onClose={() => setSelected(null)}
-          />
-        </SlideOver>
-      ) : null}
+      </DockedLayout>
     </>
   );
 }

@@ -824,6 +824,11 @@
       "declined": "Aanbod ingetrokken; de gast blijft op de lijst.",
       "expired": "Aanbod verlopen; de gast blijft op de lijst.",
       "booked": "Reservering om {time} aangemaakt."
+    },
+    "dock": {
+      "title": "Geen gast geopend",
+      "body": "Kies iemand van de wachtlijst om een plek aan te bieden of de gegevens te wijzigen.",
+      "add": "Gast toevoegen"
     }
   },
   "assignment": {
@@ -887,6 +892,10 @@
       "zoneSub": "Zonder tafel telt de reservering mee in de capaciteit van deze zone.",
       "open": "Reservering openen",
       "foot": "Wijzigingen lopen door dezelfde controle als de tijdmatrix"
+    },
+    "dock": {
+      "title": "Geen reservering gekozen",
+      "body": "Kies een reservering om zelf een tafel, combinatie of zone te kiezen, of zet haar met één klik op het voorstel."
     }
   },
   "floor": {
@@ -904,7 +913,11 @@
     "since": "Sinds {time}",
     "nextAt": "Volgende {time}",
     "restFree": "Rest van de dag vrij",
-    "inMinutes": "{count, plural, one {over # min} other {over # min}}"
+    "inMinutes": "{count, plural, one {over # min} other {over # min}}",
+    "dock": {
+      "title": "Geen tafel geopend",
+      "body": "Klik op een bezette tafel om de reservering te openen, of op een vrije tafel om er iemand te plaatsen."
+    }
   },
   "walkin": {
     "button": "Walk-in",
@@ -3771,6 +3784,49 @@
       "notes": "Notitie over de gast",
       "nameRequired": "Vul de naam van de gast in."
     },
-    "save": "Gast aanmaken"
+    "save": "Gast aanmaken",
+    "dock": {
+      "title": "Geen gast geopend",
+      "body": "Kies iemand uit de lijst om voorkeuren, notities en bezoekhistorie te zien."
+    }
+  },
+  "dock": {
+    "details": "Details",
+    "nothing": "Niets geselecteerd",
+    "choose": "Kies een item in het middenkader",
+    "fold": "Paneel inklappen",
+    "unfold": "Paneel uitklappen",
+    "tags": {
+      "title": "Geen kenmerk geopend",
+      "body": "Kies een kenmerk om de naam, de kleur en de uitleg voor je team aan te passen."
+    },
+    "hours": {
+      "title": "Geen dienst geopend",
+      "body": "Klik op een dienst of een sluitingsdag om de tijden hier aan te passen."
+    },
+    "offers": {
+      "title": "Geen aanbieding geopend",
+      "body": "Kies een aanbieding om de tekst, de tijden en de zichtbaarheid aan te passen."
+    },
+    "staff": {
+      "title": "Geen medewerker geopend",
+      "body": "Kies iemand om de gegevens, de pincode en de rechten aan te passen."
+    },
+    "rtypes": {
+      "title": "Geen type geopend",
+      "body": "Kies een type om de naam, de kleur en de beschikbaarheid aan te passen."
+    },
+    "phases": {
+      "title": "Geen fase geopend",
+      "body": "Kies een fase om de naam en de kleur voor je team aan te passen."
+    },
+    "bx": {
+      "title": "Geen Booking Experience geopend",
+      "body": "Kies een Booking Experience om de beloning, de tijden en de voorwaarden aan te passen."
+    },
+    "zones": {
+      "title": "Geen zone of tafel geopend",
+      "body": "Kies een zone, tafel of combinatie om de gegevens aan te passen."
+    }
   }
 }

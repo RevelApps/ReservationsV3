@@ -824,6 +824,11 @@
       "declined": "Offre retirée ; le client reste sur la liste.",
       "expired": "Offre expirée ; le client reste sur la liste.",
       "booked": "Réservation créée à {time}."
+    },
+    "dock": {
+      "title": "Aucun client ouvert",
+      "body": "Choisissez quelqu'un de la liste d'attente pour proposer une place ou modifier ses données.",
+      "add": "Ajouter un client"
     }
   },
   "assignment": {
@@ -887,6 +892,10 @@
       "zoneSub": "Sans table, la réservation compte dans la capacité de cette zone.",
       "open": "Ouvrir la réservation",
       "foot": "Les modifications passent par le même contrôle que la grille horaire"
+    },
+    "dock": {
+      "title": "Aucune réservation sélectionnée",
+      "body": "Choisissez une réservation pour sélectionner vous-même une table, une combinaison ou une zone, ou l'appliquer à la suggestion en un clic."
     }
   },
   "floor": {
@@ -904,7 +913,11 @@
     "since": "Depuis {time}",
     "nextAt": "Suivante {time}",
     "restFree": "Libre le reste de la journée",
-    "inMinutes": "{count, plural, one {dans # min} other {dans # min}}"
+    "inMinutes": "{count, plural, one {dans # min} other {dans # min}}",
+    "dock": {
+      "title": "Aucune table ouverte",
+      "body": "Cliquez sur une table occupée pour ouvrir la réservation, ou sur une table libre pour installer quelqu'un."
+    }
   },
   "walkin": {
     "button": "Sans réservation",
@@ -3771,6 +3784,49 @@
       "notes": "Note sur le client",
       "nameRequired": "Saisissez le nom du client."
     },
-    "save": "Créer le client"
+    "save": "Créer le client",
+    "dock": {
+      "title": "Aucun client ouvert",
+      "body": "Choisissez quelqu'un dans la liste pour voir préférences, notes et historique des visites."
+    }
+  },
+  "dock": {
+    "details": "Détails",
+    "nothing": "Rien de sélectionné",
+    "choose": "Choisissez un élément au centre",
+    "fold": "Replier le panneau",
+    "unfold": "Déplier le panneau",
+    "tags": {
+      "title": "Aucune étiquette ouverte",
+      "body": "Choisissez une étiquette pour modifier le nom, la couleur et l'explication pour votre équipe."
+    },
+    "hours": {
+      "title": "Aucun service ouvert",
+      "body": "Cliquez sur un service ou un jour de fermeture pour modifier les horaires ici."
+    },
+    "offers": {
+      "title": "Aucune offre ouverte",
+      "body": "Choisissez une offre pour modifier le texte, les horaires et la visibilité."
+    },
+    "staff": {
+      "title": "Aucun collaborateur ouvert",
+      "body": "Choisissez quelqu'un pour modifier ses données, son code PIN et ses droits."
+    },
+    "rtypes": {
+      "title": "Aucun type ouvert",
+      "body": "Choisissez un type pour modifier son nom, sa couleur et sa disponibilité."
+    },
+    "phases": {
+      "title": "Aucune phase ouverte",
+      "body": "Choisissez une phase pour modifier son nom et sa couleur pour votre équipe."
+    },
+    "bx": {
+      "title": "Aucune Booking Experience ouverte",
+      "body": "Choisissez une Booking Experience pour modifier la récompense, les horaires et les conditions."
+    },
+    "zones": {
+      "title": "Aucune zone ou table ouverte",
+      "body": "Choisissez une zone, une table ou une combinaison pour modifier ses données."
+    }
   }
 }

@@ -824,6 +824,11 @@
       "declined": "Offer withdrawn; the guest stays on the list.",
       "expired": "Offer expired; the guest stays on the list.",
       "booked": "Reservation created at {time}."
+    },
+    "dock": {
+      "title": "No guest opened",
+      "body": "Choose someone from the waiting list to offer a place or change the details.",
+      "add": "Add guest"
     }
   },
   "assignment": {
@@ -887,6 +892,10 @@
       "zoneSub": "Without a table the booking counts in the capacity of this zone.",
       "open": "Open booking",
       "foot": "Changes go through the same check as the time matrix"
+    },
+    "dock": {
+      "title": "No reservation selected",
+      "body": "Choose a reservation to pick a table, combination or zone yourself, or put it on the suggestion with one click."
     }
   },
   "floor": {
@@ -904,7 +913,11 @@
     "since": "Since {time}",
     "nextAt": "Next {time}",
     "restFree": "Free for the rest of the day",
-    "inMinutes": "{count, plural, one {in # min} other {in # min}}"
+    "inMinutes": "{count, plural, one {in # min} other {in # min}}",
+    "dock": {
+      "title": "No table opened",
+      "body": "Click an occupied table to open the reservation, or a free table to seat someone."
+    }
   },
   "walkin": {
     "button": "Walk-in",
@@ -3771,6 +3784,49 @@
       "notes": "Note about the guest",
       "nameRequired": "Enter the guest's name."
     },
-    "save": "Create guest"
+    "save": "Create guest",
+    "dock": {
+      "title": "No guest opened",
+      "body": "Choose someone from the list to see preferences, notes and visit history."
+    }
+  },
+  "dock": {
+    "details": "Details",
+    "nothing": "Nothing selected",
+    "choose": "Choose an item in the middle pane",
+    "fold": "Collapse panel",
+    "unfold": "Expand panel",
+    "tags": {
+      "title": "No tag opened",
+      "body": "Choose a tag to change the name, the colour and the explanation for your team."
+    },
+    "hours": {
+      "title": "No service opened",
+      "body": "Click a service or a closing day to change the times here."
+    },
+    "offers": {
+      "title": "No offer opened",
+      "body": "Choose an offer to change the text, the times and the visibility."
+    },
+    "staff": {
+      "title": "No staff member opened",
+      "body": "Choose someone to change the details, the PIN and the permissions."
+    },
+    "rtypes": {
+      "title": "No type opened",
+      "body": "Choose a type to change its name, colour and availability."
+    },
+    "phases": {
+      "title": "No phase opened",
+      "body": "Choose a phase to change its name and colour for your team."
+    },
+    "bx": {
+      "title": "No Booking Experience opened",
+      "body": "Choose a Booking Experience to change its reward, times and conditions."
+    },
+    "zones": {
+      "title": "No zone or table opened",
+      "body": "Choose a zone, table or combination to change its details."
+    }
   }
 }

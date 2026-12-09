@@ -10,6 +10,7 @@ import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../..
 import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { describeProblem, guestLabel } from '../reservations/labels';
@@ -141,178 +142,180 @@ export function AssignPage() {
           <p className="sub">{t('assign.sub')}</p>
         </div>
       </div>
-      <div className="calbar assignbar">
-        <span className="rowflex" role="group" aria-label={t('assign.periodLabel')}>
-          {PERIODS.map((p) => (
+      <DockedLayout id="assign" empty={{ title: t('assign.dock.title'), body: t('assign.dock.body') }}>
+        <div className="calbar assignbar">
+          <span className="rowflex" role="group" aria-label={t('assign.periodLabel')}>
+            {PERIODS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`chip${!inService && period === p ? ' on' : ''}`}
+                aria-pressed={!inService && period === p}
+                onClick={() => go({ period: p === 'today' ? null : p, service: null, date: null, sel: null })}
+              >
+                {periodLabel(p)}
+              </button>
+            ))}
+            {inService ? (
+              <button type="button" className="chip on" aria-pressed="true">
+                {t('assign.thisService', {
+                  service: service?.name ?? '…',
+                  date: formatBusinessDate(serviceDate!, locale),
+                })}
+              </button>
+            ) : null}
+          </span>
+          <span className="rowflex" role="group" aria-label={t('assign.zoneLabel')}>
             <button
-              key={p}
               type="button"
-              className={`chip${!inService && period === p ? ' on' : ''}`}
-              aria-pressed={!inService && period === p}
-              onClick={() => go({ period: p === 'today' ? null : p, service: null, date: null, sel: null })}
+              className={`chip${zone ? '' : ' on'}`}
+              aria-pressed={!zone}
+              onClick={() => go({ zone: null })}
             >
-              {periodLabel(p)}
+              {t('assign.allZones')}
             </button>
-          ))}
-          {inService ? (
-            <button type="button" className="chip on" aria-pressed="true">
-              {t('assign.thisService', {
-                service: service?.name ?? '…',
-                date: formatBusinessDate(serviceDate!, locale),
-              })}
-            </button>
-          ) : null}
-        </span>
-        <span className="rowflex" role="group" aria-label={t('assign.zoneLabel')}>
-          <button
-            type="button"
-            className={`chip${zone ? '' : ' on'}`}
-            aria-pressed={!zone}
-            onClick={() => go({ zone: null })}
-          >
-            {t('assign.allZones')}
-          </button>
-          {zones.map((z) => (
-            <button
-              key={z.id}
-              type="button"
-              className={`chip${zone === z.id ? ' on' : ''}`}
-              aria-pressed={zone === z.id}
-              onClick={() => go({ zone: z.id })}
-            >
-              {z.name}
-            </button>
-          ))}
-        </span>
-        <span className="rowflex" role="group" aria-label={t('assign.sortLabel')}>
-          <span className="t-sm ink3">{t('assign.sortBy')}</span>
-          {WORK_SORTS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`chip${sort === s ? ' on' : ''}`}
-              aria-pressed={sort === s}
-              onClick={() => go({ sort: s === 'arrival' ? null : s })}
-            >
-              {t(`assign.sort.${s}`)}
-            </button>
-          ))}
-        </span>
-      </div>
-      <div className="modegrid">
-        <div className="planbody desk">
-          {/* Block B20: the planner's suggestions for the service or day shown (table.assign). */}
-          {can('table.assign') ? (
-            <RecommendationPanel date={inService ? serviceDate! : today} serviceId={inService ? serviceId : null} />
-          ) : null}
-          {list.isPending ? (
-            <LoadingState />
-          ) : list.isError ? (
-            <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-          ) : (
-            <div className="card flush listscroll">
-              {all.length > WORK_LIST_MAX ? (
-                <div className="secguide" role="status">
-                  {t('assign.capped', { shown: WORK_LIST_MAX, total: all.length })}
-                </div>
-              ) : null}
-              <table className="tbl rowcards" ref={stackTable} aria-label={t('assign.title')}>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('assign.col.arrival')}</th>
-                    <th scope="col">{t('assign.col.guest')}</th>
-                    <th scope="col">{t('assign.col.party')}</th>
-                    <th scope="col">{t('assign.col.zone')}</th>
-                    <th scope="col" style={{ textAlign: 'right' }}>
-                      {t('assign.col.suggestion')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.length === 0 ? (
+            {zones.map((z) => (
+              <button
+                key={z.id}
+                type="button"
+                className={`chip${zone === z.id ? ' on' : ''}`}
+                aria-pressed={zone === z.id}
+                onClick={() => go({ zone: z.id })}
+              >
+                {z.name}
+              </button>
+            ))}
+          </span>
+          <span className="rowflex" role="group" aria-label={t('assign.sortLabel')}>
+            <span className="t-sm ink3">{t('assign.sortBy')}</span>
+            {WORK_SORTS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={`chip${sort === s ? ' on' : ''}`}
+                aria-pressed={sort === s}
+                onClick={() => go({ sort: s === 'arrival' ? null : s })}
+              >
+                {t(`assign.sort.${s}`)}
+              </button>
+            ))}
+          </span>
+        </div>
+        <div className="modegrid">
+          <div className="planbody desk">
+            {/* Block B20: the planner's suggestions for the service or day shown (table.assign). */}
+            {can('table.assign') ? (
+              <RecommendationPanel date={inService ? serviceDate! : today} serviceId={inService ? serviceId : null} />
+            ) : null}
+            {list.isPending ? (
+              <LoadingState />
+            ) : list.isError ? (
+              <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+            ) : (
+              <div className="card flush listscroll">
+                {all.length > WORK_LIST_MAX ? (
+                  <div className="secguide" role="status">
+                    {t('assign.capped', { shown: WORK_LIST_MAX, total: all.length })}
+                  </div>
+                ) : null}
+                <table className="tbl rowcards" ref={stackTable} aria-label={t('assign.title')}>
+                  <thead>
                     <tr>
-                      <td colSpan={5}>
-                        <div className="empty">
-                          <b>{t('assign.emptyTitle')}</b>
-                          {zone ? t('assign.emptyBodyZone') : t('assign.emptyBody')}
-                        </div>
-                      </td>
+                      <th scope="col">{t('assign.col.arrival')}</th>
+                      <th scope="col">{t('assign.col.guest')}</th>
+                      <th scope="col">{t('assign.col.party')}</th>
+                      <th scope="col">{t('assign.col.zone')}</th>
+                      <th scope="col" style={{ textAlign: 'right' }}>
+                        {t('assign.col.suggestion')}
+                      </th>
                     </tr>
-                  ) : (
-                    rows.map((r) => {
-                      const name = guestLabel(t, r.guest) ?? t('res.noName');
-                      return (
-                        <tr
-                          key={r.id}
-                          className={r.id === selected ? 'on' : undefined}
-                          onClick={() => go({ sel: r.id })}
-                        >
-                          <td className="mono">
-                            {dayLabel(r)} {r.time}
-                            {isNextDay(r) ? ' +1' : ''}
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="rowlink"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                go({ sel: r.id });
-                              }}
-                            >
-                              {name}
-                            </button>
-                            <div className="t-sm ink3">{t(`res.booking.${r.bookingStatus}`)}</div>
-                          </td>
-                          <td className="mono">{r.partySize}</td>
-                          <td>{zoneName(r.zoneId)}</td>
-                          <td style={{ textAlign: 'right' }}>
-                            {can('table.assign') ? (
+                  </thead>
+                  <tbody>
+                    {rows.length === 0 ? (
+                      <tr>
+                        <td colSpan={5}>
+                          <div className="empty">
+                            <b>{t('assign.emptyTitle')}</b>
+                            {zone ? t('assign.emptyBodyZone') : t('assign.emptyBody')}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      rows.map((r) => {
+                        const name = guestLabel(t, r.guest) ?? t('res.noName');
+                        return (
+                          <tr
+                            key={r.id}
+                            className={r.id === selected ? 'on' : undefined}
+                            onClick={() => go({ sel: r.id })}
+                          >
+                            <td className="mono">
+                              {dayLabel(r)} {r.time}
+                              {isNextDay(r) ? ' +1' : ''}
+                            </td>
+                            <td>
                               <button
                                 type="button"
-                                className="btn-secondary"
-                                disabled={busy}
-                                aria-label={t('assign.quickLabel', { name })}
+                                className="rowlink"
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  quick.mutate(r);
+                                  go({ sel: r.id });
                                 }}
                               >
-                                <Icon name="seat" /> {t('assign.quick')}
+                                {name}
                               </button>
-                            ) : null}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+                              <div className="t-sm ink3">{t(`res.booking.${r.bookingStatus}`)}</div>
+                            </td>
+                            <td className="mono">{r.partySize}</td>
+                            <td>{zoneName(r.zoneId)}</td>
+                            <td style={{ textAlign: 'right' }}>
+                              {can('table.assign') ? (
+                                <button
+                                  type="button"
+                                  className="btn-secondary"
+                                  disabled={busy}
+                                  aria-label={t('assign.quickLabel', { name })}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    quick.mutate(r);
+                                  }}
+                                >
+                                  <Icon name="seat" /> {t('assign.quick')}
+                                </button>
+                              ) : null}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-      {chosen ? (
-        <SlideOver label={guestLabel(t, chosen.guest) ?? t('assign.title')} onClose={() => go({ sel: null })} light>
-          <AssignPanel
-            r={chosen}
-            zones={zones}
-            zoneName={zoneName}
-            dayLabel={dayLabel(chosen)}
-            canAssign={can('table.assign')}
-            canModify={can('reservation.modify')}
-            busy={busy}
-            onAssign={(seat) => assign.mutate({ r: chosen, seat })}
-            onZone={(zoneId) =>
-              undo.mutate(
-                { r: chosen, zoneId },
-                { onSuccess: () => toast.show(t('assign.zoneMoved', { zone: zoneName(zoneId) })) },
-              )
-            }
-            onClose={() => go({ sel: null })}
-          />
-        </SlideOver>
-      ) : null}
+        {chosen ? (
+          <SlideOver label={guestLabel(t, chosen.guest) ?? t('assign.title')} onClose={() => go({ sel: null })} light>
+            <AssignPanel
+              r={chosen}
+              zones={zones}
+              zoneName={zoneName}
+              dayLabel={dayLabel(chosen)}
+              canAssign={can('table.assign')}
+              canModify={can('reservation.modify')}
+              busy={busy}
+              onAssign={(seat) => assign.mutate({ r: chosen, seat })}
+              onZone={(zoneId) =>
+                undo.mutate(
+                  { r: chosen, zoneId },
+                  { onSuccess: () => toast.show(t('assign.zoneMoved', { zone: zoneName(zoneId) })) },
+                )
+              }
+              onClose={() => go({ sel: null })}
+            />
+          </SlideOver>
+        ) : null}
+      </DockedLayout>
     </div>
   );
 }
