@@ -2125,3 +2125,17 @@ button.svc:hover {
   background: var(--color-brand-tint);
   color: var(--color-brand-primary);
 }
+.hmbar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  overflow: hidden;
+}
+.hmbar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-brand-primary);
+  border-radius: 99px;
+  transition: width var(--m-base) var(--ease);
+}

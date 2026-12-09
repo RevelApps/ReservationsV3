@@ -117,6 +117,28 @@ function setup(
     // FEAT-024 P8: Bookability also shows the exceptions and the calendar of the services.
     [`GET ${BASE}/services`]: () => ok({ items: [] }),
     [`GET ${BASE}/service-exceptions`]: () => ok({ items: [] }),
+    // FEAT-024 P8: General and Reservation rules also read the capacity and stay records.
+    [`GET ${BASE}/capacity-settings`]: () =>
+      ok({
+        locationId: LOC_A,
+        serviceCap: null,
+        arrivalSlotMinutes: 15,
+        arrivalMaxPerSlot: 14,
+        overbookingEnabled: false,
+        holdMinutes: 10,
+        arrivalWindows: [],
+        version: 1,
+      }),
+    [`GET ${BASE}/service-settings`]: () =>
+      ok({
+        locationId: LOC_A,
+        defaultStayMinutes: 90,
+        turnMinutes: 15,
+        autoCheckoutMinutes: 0,
+        partySizeRules: [],
+        customRules: [],
+        version: 1,
+      }),
     ...handlers,
   });
 }
@@ -156,18 +178,18 @@ describe('the settings menu', () => {
   });
 });
 
-describe('bookability with HQ inheritance', () => {
+// FEAT-024 P8 part 4: HQ's defaults now live on Reservation rules → Online booking (and
+// General → Bookings), saved at once instead of with a Save button (DR-161 b, u).
+describe('reservation rules with HQ inheritance', () => {
   it('shows HQ’s value, lets the location choose its own, and saves the full set with the version', async () => {
     const api = setup({
       [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), version: 4, ...(body as object) }),
     });
-    renderApp(`/l/${LOC_A}/settings/avail`);
+    renderApp(`/l/${LOC_A}/settings/rules?part=online`);
     expect(await screen.findAllByText('Van het hoofdkantoor')).not.toHaveLength(0);
-    const save = screen.getByRole('button', { name: 'Opslaan' });
-    expect(save).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Eigen waarde kiezen' })[0]!);
-    fireEvent.click(save);
-    await screen.findByText('Instelling opgeslagen');
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
     const put = api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!;
     expect(put.headers['Idempotency-Key']).toBeTruthy();
     expect(put.body).toMatchObject({
@@ -184,9 +206,8 @@ describe('bookability with HQ inheritance', () => {
 
   it('reloads and says so when someone else changed the settings first', async () => {
     setup({ [`PUT ${BASE}/settings`]: () => error(409, 'STALE_VERSION') });
-    renderApp(`/l/${LOC_A}/settings/avail`);
+    renderApp(`/l/${LOC_A}/settings/rules?part=online`);
     fireEvent.click((await screen.findAllByRole('button', { name: 'Eigen waarde kiezen' }))[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     expect(await screen.findByText(/Iemand anders heeft dit net gewijzigd/)).toBeInTheDocument();
   });
 });
@@ -761,6 +782,99 @@ describe('length of stay and arrival management (FEAT-024 P8)', () => {
   });
 });
 
+// FEAT-024 P8 part 4: General and Reservation rules as parts lists, as in the prototype v48.
+describe('general and reservation rules as parts (FEAT-024 P8)', () => {
+  const zone = {
+    id: '0192f0a0-0000-7000-8000-000000000801',
+    locationId: LOC_A,
+    name: 'Terras',
+    onlineBookable: true,
+    overbookPct: 0,
+    priority: 1,
+    sortOrder: 1,
+    archived: false,
+    archivedAt: null,
+    createdAt: '2026-09-20T10:00:00Z',
+    updatedAt: '2026-09-20T10:00:00Z',
+    version: 3,
+  };
+
+  it('lists the parts with what is set now and opens one from the address', async () => {
+    setup({ [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')) });
+    const { router } = renderApp(`/l/${LOC_A}/settings/general?part=wait`);
+    const list = await screen.findByRole('table', { name: 'Algemeen' });
+    expect(within(list).getAllByRole('row')).toHaveLength(1 + 9);
+    expect(within(list).getByText('sloten van 15 min · max 8 gasten')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Wachtlijst' })).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: 'Boekingen' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?part=book'));
+    const book = screen.getByRole('region', { name: 'Boekingen' });
+    // What this version does not have is shown as such, never as a working switch (DR-161 u).
+    expect(within(book).getAllByText('Nog niet beschikbaar').length).toBeGreaterThan(0);
+  });
+
+  it('the overbooking margin of a zone is saved with its version', async () => {
+    const api = setup({
+      [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')),
+      [`GET ${BASE}/capacity-settings`]: () =>
+        ok({
+          locationId: LOC_A,
+          serviceCap: null,
+          arrivalSlotMinutes: 15,
+          arrivalMaxPerSlot: 14,
+          overbookingEnabled: true,
+          holdMinutes: 10,
+          arrivalWindows: [],
+          version: 1,
+        }),
+      [`GET ${BASE}/zones`]: () => ok({ items: [zone] }),
+      [`GET ${BASE}/tables`]: () => ok({ items: [] }),
+      [`PUT ${BASE}/zones/${zone.id}/overbooking`]: (body) => ok({ ...zone, ...(body as object), version: 4 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/general?part=floor`);
+    const margin = await screen.findByLabelText('Overboekmarge voor Terras in procenten');
+    fireEvent.change(margin, { target: { value: '40' } });
+    fireEvent.blur(margin);
+    expect(await screen.findByText('Kies een hele marge van 0 tot 30%.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/zones/${zone.id}/overbooking`)).toBe(0);
+    fireEvent.change(margin, { target: { value: '10' } });
+    fireEvent.blur(margin);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/${zone.id}/overbooking`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/${zone.id}/overbooking`)!.body).toEqual({
+      overbookPct: 10,
+      version: 3,
+    });
+  });
+
+  it('rules: spread saves the arrivals per quarter, no-shows the deposit with the full settings', async () => {
+    const api = setup({
+      [`PUT ${BASE}/capacity-settings`]: (body) => ok({ ...(body as object), locationId: LOC_A, version: 2 }),
+      [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), version: 4, ...(body as object) }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/settings/rules`);
+    const spread = await screen.findByRole('region', { name: 'Spreiding' });
+    expect(within(spread).getByRole('heading', { name: /Aankomsten per kwartier/ })).toBeInTheDocument();
+    fireEvent.click(within(spread).getByRole('button', { name: 'Maximaal aantal gasten hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/capacity-settings`)!.body).toMatchObject({
+      arrivalMaxPerSlot: 16,
+      version: 1,
+    });
+    fireEvent.click(within(spread).getAllByRole('button', { name: 'Instellen' })[0]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
+    expect(router.state.location.search).toBe('?part=book');
+
+    router.navigate(`/l/${LOC_A}/settings/rules?part=noshow`);
+    const noshow = await screen.findByRole('region', { name: 'No-shows en annuleren' });
+    fireEvent.click(within(noshow).getByRole('switch', { name: 'Aanbetaling' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
+      deposit: { fromParty: 8, perGuest: '15', currency: 'EUR' },
+      version: 3,
+    });
+  });
+});
+
 describe('phases and offers', () => {
   it('refuses to delete a phase that is on a reservation and says why', async () => {
     const used = phase(1, { usage: 2 });
@@ -1215,7 +1329,8 @@ describe('restaurant details linked to the restaurant system (block B34; DR-98 b
     const email = screen.getByLabelText(/^E-mail/);
     expect(email).toBeEnabled();
     fireEvent.change(email, { target: { value: 'zon@test.invalid' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
+    // FEAT-024 P8 (DR-161 b): saved when the field is left.
+    fireEvent.blur(email);
     await waitFor(() => expect(api.count(`PUT ${BASE}`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}`)!.body).toMatchObject({
       name: 'Brasserie De Zon',

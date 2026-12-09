@@ -19,9 +19,6 @@ async function signedIn(page: Page, person: Person) {
   await expect(page).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
 }
 
-/** The row of one setting on a settings screen, by its title. */
-const row = (page: Page, title: string) => page.locator('.setrow').filter({ hasText: title });
-
 test('HQ sets a default; a location follows it, takes its own value and goes back', async ({ browser }) => {
   // HQ: the organisation admin changes the booking horizon for every location.
   const hq = await browser.newPage();
@@ -41,26 +38,29 @@ test('HQ sets a default; a location follows it, takes its own value and goes bac
   await expect(page).toHaveURL(new RegExp(`/l/${UTRECHT}/settings/general$`));
   // A location manager has no HQ screen.
   await expect(page.getByRole('link', { name: 'Hoofdkantoor' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Boekbaarheid' }).click();
-  const horizonRow = row(page, 'Boekingshorizon');
-  await expect(horizonRow).toContainText('Van het hoofdkantoor');
-  await expect(horizonRow).toContainText('120');
+  // FEAT-024 P8 part 4: as in v48, the horizon is under Reservation rules → Online booking,
+  // saved at once (DR-161 b).
+  await page.getByRole('link', { name: 'Reserveringsregels' }).click();
+  await page.getByRole('button', { name: 'Online boeken' }).click();
+  const utrechtHorizon = () => page.locator('.linkrow', { has: page.getByRole('group', { name: 'Boekingshorizon' }) });
+  await expect(utrechtHorizon()).toContainText('Van het hoofdkantoor');
+  await expect(utrechtHorizon()).toContainText('120 dagen');
 
-  // An own value for Utrecht only.
-  await horizonRow.getByRole('button', { name: 'Eigen waarde kiezen' }).click();
-  await horizonRow.getByLabel('Boekingshorizon').fill('100');
-  await page.getByRole('button', { name: 'Opslaan' }).click();
-  await settingsSaved(page);
+  // An own value for Utrecht only: one step of 30 days, saved at once.
+  await utrechtHorizon().getByRole('button', { name: 'Boekingshorizon lager' }).click();
+  await expect(utrechtHorizon()).toContainText('Eigen waarde');
+  await expect(utrechtHorizon()).toContainText('90 dagen');
+  await expect(page.getByText('Alle wijzigingen opgeslagen')).toBeVisible();
   await page.reload();
-  await expect(row(page, 'Boekingshorizon')).toContainText('Eigen waarde');
-  await expect(row(page, 'Boekingshorizon').getByLabel('Boekingshorizon')).toHaveValue('100');
+  await expect(utrechtHorizon()).toContainText('Eigen waarde');
+  await expect(utrechtHorizon()).toContainText('90 dagen');
 
   // Back to HQ's value: the override is removed, not copied.
-  await row(page, 'Boekingshorizon').getByRole('button', { name: 'Hoofdkantoor volgen' }).click();
-  await page.getByRole('button', { name: 'Opslaan' }).click();
-  await settingsSaved(page);
+  await utrechtHorizon().getByRole('button', { name: 'Hoofdkantoor volgen' }).click();
+  await expect(utrechtHorizon()).toContainText('Van het hoofdkantoor');
   await page.reload();
-  await expect(row(page, 'Boekingshorizon')).toContainText('Van het hoofdkantoor');
+  await expect(utrechtHorizon()).toContainText('Van het hoofdkantoor');
+  await expect(utrechtHorizon()).toContainText('120 dagen');
   await page.close();
 });
 

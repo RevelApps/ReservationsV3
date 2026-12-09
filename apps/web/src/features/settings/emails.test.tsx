@@ -388,7 +388,7 @@ describe('the reservation’s messages', () => {
 });
 
 describe('automatic checkout (RES-007)', () => {
-  it('is chosen on the stay screen and saved with the service settings', async () => {
+  it('is chosen under General → Floor and saved with the service settings', async () => {
     const service = {
       locationId: LOC_A,
       defaultStayMinutes: 120,
@@ -399,14 +399,27 @@ describe('automatic checkout (RES-007)', () => {
       version: 2,
     };
     const api = setup({
+      [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')),
       [`GET ${BASE}/service-settings`]: () => ok(service),
+      [`GET ${BASE}/capacity-settings`]: () =>
+        ok({
+          locationId: LOC_A,
+          serviceCap: null,
+          arrivalSlotMinutes: 15,
+          arrivalMaxPerSlot: null,
+          overbookingEnabled: false,
+          holdMinutes: 10,
+          arrivalWindows: [],
+          version: 1,
+        }),
       [`PUT ${BASE}/service-settings`]: (body) => ok({ ...service, ...(body as object), version: 3 }),
     });
-    renderApp(`/l/${LOC_A}/settings/stay`);
-    const group = await screen.findByRole('group', { name: 'Automatisch uitchecken' });
-    expect(within(group).getByRole('button', { name: 'Uit' })).toHaveAttribute('aria-pressed', 'true');
-    // FEAT-024 P8 (DR-161 b): the choice is saved at once, without a Save button.
-    fireEvent.click(within(group).getByRole('button', { name: '30 min' }));
+    // FEAT-024 P8 part 4: as in v48, automatic checkout is under General → Floor & time grid,
+    // saved at once (DR-161 b).
+    renderApp(`/l/${LOC_A}/settings/general?part=floor`);
+    const select = await screen.findByRole('combobox', { name: 'Automatisch uitchecken' });
+    expect(select).toHaveValue('0');
+    fireEvent.change(select, { target: { value: '30' } });
     await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-settings`)!.body).toMatchObject({
       autoCheckoutMinutes: 30,

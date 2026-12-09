@@ -20,7 +20,6 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
-import { OnlineDefaultsCard } from './AvailabilityPanel';
 import { exceptionBody } from './HoursPanel';
 import { useLocationSettings, useSettingsKey } from './queries';
 
@@ -63,8 +62,8 @@ function servicesIn(services: Service[], from: string, to: string): Service[] {
  * as a list, and the availability calendar that shows what a guest can
  * choose online now (green bookable, grey closed, exceptions on top). The
  * exception opens in the docked pane and saves each valid change on its own
- * (DR-161 b). Our HQ-inherited online values stay below until the
- * Reservation rules take them (DR-72).
+ * (DR-161 b). The HQ-inherited online values live on Reservation rules
+ * and General (DR-72).
  */
 export function BookabilityPanel({ readOnly }: { readOnly: boolean }) {
   const { t, i18n } = useTranslation();
@@ -370,7 +369,6 @@ export function BookabilityPanel({ readOnly }: { readOnly: boolean }) {
                 </div>
               </div>
             </div>
-            <OnlineDefaultsCard readOnly={readOnly} />
           </div>
           {current ? null : (
             <div className="introwrap">

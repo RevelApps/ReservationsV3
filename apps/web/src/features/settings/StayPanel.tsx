@@ -25,7 +25,6 @@ import { useSettingsKey } from './queries';
 /** The prototype's duration choices (`DUROPT`); a stored value outside them stays selectable. */
 const DUROPT = [45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 210, 240];
 const ROWS = 14;
-const AUTO_CHECKOUT = [0, 15, 30, 60];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const toMin = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
@@ -644,29 +643,6 @@ function StayInfo({
             >
               {t('settings.stay2.setUp')}
             </button>
-          </div>
-          <div className="linkrow">
-            <span className="tx">
-              <b>{t('settings.stay.autoCheckout')}</b>
-              <span>{t('settings.stay.autoCheckoutHint')}</span>
-            </span>
-            <span className="seg" role="group" aria-label={t('settings.stay.autoCheckout')}>
-              {(AUTO_CHECKOUT.includes(s.autoCheckoutMinutes)
-                ? AUTO_CHECKOUT
-                : [...AUTO_CHECKOUT, s.autoCheckoutMinutes].sort((a, b) => a - b)
-              ).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={s.autoCheckoutMinutes === m}
-                  className={s.autoCheckoutMinutes === m ? 'on' : undefined}
-                  disabled={readOnly}
-                  onClick={() => onChange({ autoCheckoutMinutes: m })}
-                >
-                  {m === 0 ? t('settings.stay.autoCheckoutOff') : `${m} ${t('settings.units.min')}`}
-                </button>
-              ))}
-            </span>
           </div>
         </div>
       </div>

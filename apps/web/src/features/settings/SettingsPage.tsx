@@ -6,7 +6,7 @@ import { NotFoundPage } from '../system/NotFoundPage';
 import { BookabilityPanel } from './BookabilityPanel';
 import { BookingExperiencesPanel } from './BookingExperiencesPanel';
 import { ArrivalPanel } from './ArrivalPanel';
-import { RulesPanel } from './CapacityPanels';
+import { RulesPanel } from './RulesPanel';
 import { StayPanel } from './StayPanel';
 import { EmailsPanel, MessagesPanel } from './EmailsPanel';
 import { GeneralPanel } from './GeneralPanel';
@@ -27,7 +27,13 @@ import { ZonesPanel } from './ZonesPanel';
 
 /** The screens that bring their own heading (a list with an editor). */
 const OWN_HEADING = new Set<SectionKey>([
+  // FEAT-024 P8: as in the prototype, these screens bring their own heading and summary.
+  'general',
   'hours',
+  'avail',
+  'stay',
+  'arrival',
+  'rules',
   'zones',
   'gtags',
   'rtags',

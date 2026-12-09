@@ -94,6 +94,7 @@ import {
   type UpdateTableRequest,
   type UpdateTagRequest,
   type UpdateZoneRequest,
+  type UpdateZoneOverbookingRequest,
   Zone,
   ZoneList,
   ZoneRemovalImpact,
@@ -778,6 +779,9 @@ export const api = {
   updateZone: (scope: Scope, id: string, body: UpdateZoneRequest) =>
     apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}`), { body, schema: Zone }),
   deleteZone: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/zones/${encodeURIComponent(id)}`)),
+  /** The zone's overbooking margin, 0–30 % (block B12; capacity.modify). */
+  updateZoneOverbooking: (scope: Scope, id: string, body: UpdateZoneOverbookingRequest) =>
+    apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}/overbooking`), { body, schema: Zone }),
   // ---- FEAT-013: zone order, removal with relocation, undo (DR-137, DR-140, DR-153) ----
   reorderZones: (scope: Scope, ids: string[]) =>
     apiRequest('PUT', at(scope, '/zones/order'), { body: { ids }, schema: ZoneList }),
