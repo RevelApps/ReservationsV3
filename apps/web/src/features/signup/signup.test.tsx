@@ -245,7 +245,8 @@ describe('the trial in the workspace (decision B5; ONB-006)', () => {
       [`GET ${scope}/services`]: () => ok({ items: [] }),
     });
     renderApp(`/l/${LOC_A}/reservations`);
-    expect(await screen.findByText('Nog 12 dagen in je proefperiode.')).toBeInTheDocument();
+    // FEAT-024 P1: the trial is a badge in the top bar, as in the prototype.
+    expect(await screen.findByText('Proefperiode · nog 12 dagen')).toBeInTheDocument();
     const list = await screen.findByRole('region', { name: 'Aan de slag' });
     expect(list).toHaveTextContent('0 van 3 gedaan');
     expect(within(list).getByRole('link', { name: 'Voeg je tafels en zones toe' })).toHaveAttribute(
@@ -266,7 +267,7 @@ describe('the trial in the workspace (decision B5; ONB-006)', () => {
     });
     renderApp(`/l/${LOC_A}/reservations`);
     expect(await screen.findByRole('button', { name: 'Gebruikersmenu' })).toBeInTheDocument();
-    expect(screen.queryByText(/proefperiode/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/proefperiode/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Aan de slag' })).not.toBeInTheDocument();
     expect(api.count(`GET ${scope}/tables`)).toBe(0);
   });

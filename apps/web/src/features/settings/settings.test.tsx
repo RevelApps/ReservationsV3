@@ -119,17 +119,20 @@ function setup(
 }
 
 describe('the settings menu', () => {
-  it('opens from the gear, shows the grouped screens and leads back to the reservations', async () => {
+  it('opens from the gear, shows the grouped screens and the rail leads back to the reservations', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Instellingen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Beheer' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
     const restaurant = await screen.findByRole('group', { name: 'Restaurant' });
     expect(within(restaurant).getByRole('link', { name: 'Boekbaarheid' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Gast & reservering' })).toBeInTheDocument();
     // A location membership does not change HQ's defaults (register DR-72 b).
     expect(screen.queryByRole('link', { name: 'Hoofdkantoor' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Terug naar reserveringen' }));
+    // FEAT-024 P1: as in the prototype, the rail (not a back link) leads back.
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Hoofdmenu' })).getByRole('link', { name: 'Boekingen' }),
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`));
   });
 

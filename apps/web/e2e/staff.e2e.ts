@@ -118,7 +118,9 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
   // Signed in (stored language Dutch wins after sign-in), switch with a half-typed PIN.
   await signIn(page, env.people.manager);
   await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
-  await page.getByRole('link', { name: 'Mijn account' }).click();
+  // FEAT-024 P1: My account is in the user menu.
+  await page.getByRole('button', { name: 'Gebruikersmenu' }).click();
+  await page.getByRole('menuitem', { name: 'Mijn account' }).click();
   await page.getByLabel('Nieuwe pincode').fill('1234');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/locale') && r.request().method() === 'PUT');
   await chooseLanguage(page, 'English');
@@ -143,7 +145,9 @@ test('language switch keeps unsaved input and is saved for the user (acceptances
 test('a 409 shows a message and refreshes the data (acceptance 2)', async ({ page }) => {
   await signIn(page, env.people.manager);
   await expect(page.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
-  await page.getByRole('link', { name: 'Mijn account' }).click();
+  // FEAT-024 P1: My account is in the user menu.
+  await page.getByRole('button', { name: 'Gebruikersmenu' }).click();
+  await page.getByRole('menuitem', { name: 'Mijn account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Mijn account' })).toBeVisible();
   // The api has no 409 on this route yet; the browser stands in for a stale version.
   await page.route('**/api/auth/locale', (route) =>
@@ -170,11 +174,15 @@ test('a session ended elsewhere sends the user to sign-in with a message', async
   await signIn(a, env.people.manager);
   await expect(a.getByRole('region', { name: 'Tijdmatrix' })).toBeVisible();
   await signIn(b, env.people.manager);
-  await b.getByRole('link', { name: 'Mijn account' }).click();
+  // FEAT-024 P1: My account is in the user menu.
+  await b.getByRole('button', { name: 'Gebruikersmenu' }).click();
+  await b.getByRole('menuitem', { name: 'Mijn account' }).click();
   await b.getByRole('button', { name: 'Alle andere sessies beëindigen' }).click();
   await expect(b.getByText('Geen andere sessies.')).toBeVisible();
 
-  await a.getByRole('link', { name: 'Mijn account' }).click();
+  // FEAT-024 P1: My account is in the user menu.
+  await a.getByRole('button', { name: 'Gebruikersmenu' }).click();
+  await a.getByRole('menuitem', { name: 'Mijn account' }).click();
   await expect(a).toHaveURL(/\/login\?.*reason=ended/);
   await expect(a.getByText('Je sessie is verlopen of beëindigd. Log opnieuw in.')).toBeVisible();
   await first.close();
@@ -186,7 +194,9 @@ test('PIN switch on a trusted device, with inline step-up and no pop-up dialog (
     throw new Error('no browser dialogs');
   });
   await signIn(page, env.people.manager);
-  await page.getByRole('link', { name: 'Mijn account' }).click();
+  // FEAT-024 P1: My account is in the user menu.
+  await page.getByRole('button', { name: 'Gebruikersmenu' }).click();
+  await page.getByRole('menuitem', { name: 'Mijn account' }).click();
   await page.getByLabel('Naam van het apparaat').fill('iPad entree e2e');
   await page.getByRole('button', { name: 'Dit apparaat vertrouwen' }).click();
 

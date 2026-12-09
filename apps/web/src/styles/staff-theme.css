@@ -277,7 +277,7 @@
 }
 /* Provider-owned toasts sit outside the shell, but only receive this override while it exists. */
 #root:has(.cms-shell) > .toast-region .toast {
-  background: #242222;
+  background: #1f1f1c;
 }
 
 @media (max-width: 1100px) and (min-width: 561px) {
@@ -313,5 +313,278 @@
 @media (prefers-reduced-motion: reduce) {
   .cms-shell button[aria-busy='true']::before {
     animation: none;
+  }
+}
+
+/* FEAT-024 P1 (DR-161): the shell of the prototype v48 — dark chrome, the
+   location as text after the wordmark, Help, the bell, the user with name and
+   role, a 96 px rail with coral count badges and "Go to" at the bottom. */
+.cms-shell .cms-topbar {
+  gap: 14px;
+  border-bottom: 0;
+}
+.cms-shell .cms-location {
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  max-width: 320px;
+  min-height: 38px;
+  padding: 0 12px;
+  color: var(--navigation-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.cms-shell .cms-location:hover {
+  background: var(--navigation-hover);
+  color: var(--navigation-text);
+}
+.cms-shell .cms-location svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
+.cms-shell .cms-trial {
+  flex: none;
+  background: rgb(240 114 106 / 18%);
+  color: var(--navigation-text);
+}
+.cms-shell .cms-utilities {
+  gap: 6px;
+}
+.cms-tbtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--navigation-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.cms-tbtn:hover,
+.cms-tbtn[aria-expanded='true'] {
+  background: var(--navigation-hover);
+  color: var(--navigation-text);
+}
+.cms-tbtn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cms-tbtn .badge {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 2px solid var(--navigation-bg);
+  background: var(--status-danger-text);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+}
+.cms-help {
+  position: relative;
+}
+.cms-help-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 70;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--panel-bg);
+  color: var(--text-primary);
+  box-shadow: 0 10px 32px rgb(31 31 28 / 14%);
+}
+.cms-help-panel .t {
+  margin: 0 0 2px;
+  font-weight: 700;
+}
+.cms-help-panel .ink2 {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.cms-help-panel .cms-search {
+  width: 100%;
+}
+.cms-shell .cms-who {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--navigation-muted);
+}
+.cms-shell .cms-who:hover {
+  background: var(--navigation-hover);
+}
+.cms-who .av {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--action-bg);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.cms-who .wt {
+  text-align: left;
+  line-height: 1.2;
+}
+.cms-who .wt b {
+  display: block;
+  color: var(--navigation-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cms-who .wt small {
+  display: block;
+  color: #8e8c86;
+  font-size: 12px;
+}
+.cms-who > svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+.cms-shell .menu-version {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.cms-shell .cms-rail .cms-module {
+  padding: 6px 2px;
+  font-size: 11.5px;
+  gap: 4px;
+  white-space: normal;
+}
+.cms-shell .cms-rail .cms-module[aria-current]::before,
+.cms-shell .cms-rail .cms-module.active::before {
+  left: -6px;
+}
+.cms-shell .cms-rail .cms-module.active {
+  background: var(--navigation-selected);
+  color: var(--navigation-text);
+  font-weight: 600;
+}
+.cms-shell .cms-rail .cms-module.active::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-coral);
+}
+.cms-shell .cms-rail .cms-module-count {
+  position: absolute;
+  top: 4px;
+  right: calc(50% - 26px);
+  min-width: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--brand-coral);
+  color: #000;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.cms-rail-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--navigation-border);
+}
+.cms-rail-switch .h {
+  padding: 2px 0 4px;
+  color: #8e8c86;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+@media (width <= 1100px) {
+  .cms-who .wt,
+  .cms-tbtn .tx {
+    display: none;
+  }
+}
+/* The settings menu: groups divided by a thin line, the chosen page grey with the coral bar. */
+.cms-shell .cms-panel {
+  padding: 12px 10px;
+}
+.cms-shell .cms-panel [role='group'] + [role='group'] {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+.cms-shell .cms-panel .cms-group-title {
+  padding: 14px 12px 6px;
+  color: var(--text-secondary);
+  letter-spacing: 0.09em;
+}
+.cms-shell .cms-page[aria-current] {
+  background: #ecebe6;
+  box-shadow: inset 3px 0 var(--brand-coral);
+}
+/* A phone keeps the top bar on one row: the location shortens, the trial badge and the chevrons go. */
+@media (width <= 560px) {
+  .cms-shell .cms-topbar {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .cms-shell .cms-location {
+    min-width: 0;
+    flex: 0 1 auto;
+    padding: 0 6px;
+  }
+  .cms-shell .cms-location .nm {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cms-shell .cms-location svg,
+  .cms-shell .cms-trial,
+  .cms-who > svg {
+    display: none;
+  }
+  .cms-shell .cms-utilities {
+    flex: none;
+    margin-left: auto;
+    gap: 0;
+  }
+  .cms-tbtn {
+    padding: 0 8px;
   }
 }

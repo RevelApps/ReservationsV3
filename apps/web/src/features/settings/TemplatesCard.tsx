@@ -21,6 +21,9 @@ const KEYS: NotificationTemplateKey[] = [
   'reminder',
   'cancellation',
   'waitlist_offer',
+  // FEAT-024 P1: the change and review e-mails (FEAT-019 item 7) were missing here.
+  'change',
+  'review_request',
 ];
 const LOCALES: readonly NotificationLocale[] = SUPPORTED_LOCALES;
 

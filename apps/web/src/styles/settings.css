@@ -1577,3 +1577,37 @@ tr[draggable='true'] .grouprow {
   border-radius: 8px;
   background: #ffffff;
 }
+
+/* FEAT-024 P1: a settings card in a stack takes the height of its content
+   (the POS "Add a connection" form was cut off by the card's fixed height). */
+.setstack > .edcard.setcard {
+  height: auto;
+  flex: none;
+}
+/* The widget editor's tabs as the prototype's full-width segmented control;
+   they share the width, so none is cut off. */
+.wde-tabs {
+  gap: 0;
+  margin: 12px 16px 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  overflow: hidden;
+}
+.wde-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  border-bottom: 0;
+  border-radius: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wde-tabs button + button {
+  border-left: 1px solid var(--hairline);
+}
+.wde-tabs button.on {
+  background: var(--signal);
+  color: var(--action-text, #fff);
+}

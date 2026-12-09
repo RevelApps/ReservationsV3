@@ -147,28 +147,33 @@ async function noPageOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
-test('desktop: persistent modules, page memory, keyboard search and Escape focus', async ({ page }, info) => {
+// FEAT-024 P1 (DR-161): the prototype's shell — flat rail, settings column, search under Help.
+test('desktop: flat rail, settings column, page memory and keyboard search under Help', async ({ page }, info) => {
   const check = await syntheticApi(page);
   await page.goto(`${BASE}/floor`);
-  const pages = page.getByRole('navigation', { name: 'Paginamenu' });
-  await expect(pages.getByRole('link', { name: 'Tafeloverzicht' })).toHaveAttribute('aria-current', 'page');
+  const rail = page.getByRole('navigation', { name: 'Hoofdmenu' });
+  await expect(rail.getByRole('link', { name: 'Tafels' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('navigation', { name: 'Paginamenu' })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('navigation-desktop.png'), fullPage: true });
-  await pages.getByRole('link', { name: 'Tafeloverzicht' }).focus();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Paginamenu' })).toBeFocused();
-  await page.getByRole('button', { name: 'Instellingen' }).click();
+  await rail.getByRole('button', { name: 'Beheer' }).click();
   await expect(page).toHaveURL(new RegExp(`${BASE}/settings/gtags$`));
-  await expect(page.getByRole('link', { name: 'Rapportages' })).toBeVisible();
+  const pages = page.getByRole('navigation', { name: 'Paginamenu' });
+  await expect(pages.getByRole('link', { name: 'Gastkenmerken' })).toHaveAttribute('aria-current', 'page');
+  await pages.getByRole('link', { name: 'Gastkenmerken' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(pages).toBeVisible();
+  await expect(rail.getByRole('link', { name: 'Rapportage' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('settings-desktop.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Boekingen', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${BASE}/floor$`));
-  const search = page.getByRole('searchbox');
+  await rail.getByRole('link', { name: 'Boekingen', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${BASE}/reservations`));
+  await page.getByRole('button', { name: 'Hulp' }).click();
+  const search = page.getByRole('searchbox', { name: 'Zoek een pagina' });
   await search.fill('wachtlijst');
   await search.press('ArrowDown');
   await expect(page.getByRole('search').getByRole('link')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`${BASE}/waitlist$`));
-  await expect(search).toHaveValue('');
+  await expect(page.getByRole('searchbox', { name: 'Zoek een pagina' })).toHaveCount(0);
   await noPageOverflow(page);
   check();
 });
@@ -187,20 +192,71 @@ for (const [width, touch] of [
     await page.setViewportSize({ width, height: 844 });
     if (touch) await page.addInitScript(() => localStorage.setItem('guestit.layoutMode', 'touch'));
     const check = await syntheticApi(page);
-    await page.goto(`${BASE}/floor`);
+    await page.goto(`${BASE}/settings/gtags`);
     const toggle = page.getByRole('button', { name: 'Paginamenu' });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await noPageOverflow(page);
     await page.screenshot({ path: info.outputPath(`navigation-${width}.png`), fullPage: true });
     await toggle.click();
-    await expect(page.getByRole('link', { name: 'Wachtlijst', exact: true })).toBeInViewport();
+    await expect(page.getByRole('link', { name: 'Gastkenmerken', exact: true })).toBeInViewport();
     await noPageOverflow(page);
     await page.screenshot({ path: info.outputPath(`menu-${width}.png`), fullPage: true });
-    await page.getByRole('link', { name: 'Wachtlijst', exact: true }).click();
+    await page.getByRole('link', { name: 'Gastkenmerken', exact: true }).focus();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await toggle.click();
+    await page.getByRole('link', { name: 'Gastkenmerken', exact: true }).click();
     await expect(page.getByRole('main')).toBeFocused();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await page.getByRole('button', { name: 'Instellingen' }).click();
-    await expect(page.getByRole('link', { name: 'Gastkenmerken', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Wachtlijst', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${BASE}/waitlist$`));
+    await noPageOverflow(page);
+    check();
+  });
+}
+
+// FEAT-024 P1: the settings column opens over the screen in the overlay layout
+// (moved here from staff-theme.spec.ts, where Bookings no longer has a page menu)
+// and stands beside it on a tablet in the laptop layout.
+for (const [width, touch] of [
+  [744, false],
+  [768, true],
+  [1024, true],
+] as const) {
+  test(`overlay ${width}${touch ? ' adapted tablet view' : ''}: the settings column opens over the screen`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    if (touch) await page.addInitScript(() => localStorage.setItem('guestit.layoutMode', 'touch'));
+    const check = await syntheticApi(page);
+    await page.goto(`${BASE}/settings/gtags`);
+    const toggle = page.getByRole('button', { name: 'Paginamenu' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.cms-panel')).toHaveCount(0);
+    const before = await page.locator('main#main').boundingBox();
+    await toggle.click();
+    await expect(page.locator('.cms-panel')).toHaveCSS('position', 'absolute');
+    const rail = (await page.locator('.cms-rail').boundingBox())!;
+    expect((await page.locator('.cms-panel').boundingBox())!.x).toBe(rail.x + rail.width);
+    expect((await page.locator('main#main').boundingBox())!.width).toBe(before!.width);
+    await noPageOverflow(page);
+    check();
+  });
+}
+
+for (const width of [768, 1024]) {
+  test(`tablet ${width}: the settings column stands beside the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const check = await syntheticApi(page);
+    await page.goto(`${BASE}/settings/gtags`);
+    const panel = page.locator('.cms-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS('position', 'static');
+    const rail = (await page.locator('.cms-rail').boundingBox())!;
+    expect(rail.width).toBe(96);
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBe(rail.x + rail.width);
+    expect((await page.locator('.workspace').boundingBox())!.x).toBe(box.x + box.width);
     await noPageOverflow(page);
     check();
   });

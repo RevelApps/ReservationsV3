@@ -108,7 +108,7 @@
   min-height: 0;
 }
 .cms-rail {
-  width: 120px;
+  width: 96px;
   flex: none;
   display: flex;
   flex-direction: column;

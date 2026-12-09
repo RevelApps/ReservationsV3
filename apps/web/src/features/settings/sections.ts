@@ -68,8 +68,8 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
     sections: [
       { key: 'gtags', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
       { key: 'rtags', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
-      { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
       { key: 'rtypes', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
+      { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
       { key: 'offers', icon: 'pct', read: 'settings.modify', write: 'settings.modify' },
       { key: 'bx', icon: 'gift', read: 'settings.modify', write: 'settings.modify' },
     ],
@@ -83,6 +83,11 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
     ],
   },
   {
+    // FEAT-015: Settings → Staff (the reference's Beheer → Organisatie → Medewerkers). FEAT-024: the prototype's order.
+    group: 'organisation',
+    sections: [{ key: 'staff', icon: 'users', read: 'user.manage', write: 'user.manage' }],
+  },
+  {
     group: 'integrations',
     sections: [
       { key: 'google', icon: 'location', read: 'settings.modify', write: 'settings.modify' },
@@ -92,11 +97,6 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
   {
     group: 'data',
     sections: [{ key: 'import', icon: 'file', read: 'import.execute', write: 'import.execute' }],
-  },
-  {
-    // FEAT-015: Settings → Staff (the reference's Beheer → Medewerkers).
-    group: 'team',
-    sections: [{ key: 'staff', icon: 'users', read: 'user.manage', write: 'user.manage' }],
   },
 ];
 

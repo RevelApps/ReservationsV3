@@ -181,11 +181,10 @@ function WeekdayCard({ report }: { report: LocationReport }) {
   return (
     <section className="card reportcard" aria-labelledby="rep-weekday">
       <h2 id="rep-weekday">{t('reports.weekdayTitle')}</h2>
-      <p className="t-sm ink3">
-        {total
-          ? t('reports.busiest', { day: busiest, share: Math.round((value / total) * 100) })
-          : t('reports.noGuests')}
-      </p>
+      {/* FEAT-024 P1: the empty sentence once (Bars says it), not twice. */}
+      {total ? (
+        <p className="t-sm ink3">{t('reports.busiest', { day: busiest, share: Math.round((value / total) * 100) })}</p>
+      ) : null}
       <Bars items={items} empty={t('reports.noGuests')} label={t('reports.weekdayTitle')} />
     </section>
   );
@@ -199,9 +198,9 @@ function ArrivalsCard({ report }: { report: LocationReport }) {
   return (
     <section className="card reportcard" aria-labelledby="rep-arrivals">
       <h2 id="rep-arrivals">{t('reports.arrivalsTitle')}</h2>
-      <p className="t-sm ink3">
-        {total ? t('reports.peak', { time: peak, share: Math.round((value / total) * 100) }) : t('reports.noArrivals')}
-      </p>
+      {total ? (
+        <p className="t-sm ink3">{t('reports.peak', { time: peak, share: Math.round((value / total) * 100) })}</p>
+      ) : null}
       <Bars items={items} empty={t('reports.noArrivals')} label={t('reports.arrivalsTitle')} />
     </section>
   );

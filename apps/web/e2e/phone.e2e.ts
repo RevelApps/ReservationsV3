@@ -97,7 +97,7 @@ test('a phone offers four destinations, at every phone width (AC-1)', async ({ b
     const page = await open(browser, { width, height: 760 });
     await page.goto(`/l/${UTRECHT}/today`);
     const nav = page.getByRole('navigation', { name: 'Hoofdmenu' });
-    await expect(nav.getByRole('link')).toHaveText(['Vandaag', 'Boekingen', 'Berichten', 'Rapportages']);
+    await expect(nav.getByRole('link')).toHaveText(['Vandaag', 'Boekingen', 'Berichten', 'Rapportage']);
     for (const box of await nav
       .getByRole('link')
       .evaluateAll((links) => links.map((l) => l.getBoundingClientRect().toJSON() as DOMRect))) {

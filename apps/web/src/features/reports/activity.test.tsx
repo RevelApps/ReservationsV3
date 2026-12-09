@@ -189,7 +189,7 @@ describe('Reports → Log (FEAT-016)', () => {
     setup({ permissions: ['location.read', 'reservation.read', 'audit.activity_read'] });
     const { router } = renderApp(`/l/${LOC_A}/reservations`);
     const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    fireEvent.click(within(rail).getByRole('link', { name: 'Rapportages' }));
+    fireEvent.click(within(rail).getByRole('link', { name: 'Rapportage' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reports/log`));
     expect((await screen.findAllByText('Tafel gewijzigd')).length).toBe(2);
     expect(screen.queryByRole('link', { name: 'Overzicht' })).not.toBeInTheDocument();

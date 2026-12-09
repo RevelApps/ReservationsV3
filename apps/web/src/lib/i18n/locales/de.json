@@ -181,9 +181,9 @@
       "collapse": "Menü einklappen",
       "expand": "Menü ausklappen",
       "waitlist": "Warteliste",
-      "assign": "Noch zuzuweisen",
+      "assign": "Zuweisen",
       "assignCount": "{count, plural, one {# Reservierung ohne Tisch heute} other {# Reservierungen ohne Tisch heute}}",
-      "floor": "Tischübersicht",
+      "floor": "Tische",
       "hq": "Zentrale",
       "hqOverview": "Übersicht",
       "hqLocations": "Standorte",
@@ -192,7 +192,8 @@
       "hqReports": "Berichte",
       "today": "Heute",
       "messages": "Nachrichten",
-      "guests": "Gäste"
+      "guests": "Gäste",
+      "waitingCount": "{count, plural, one {# Gast wartet} other {# Gäste warten}}"
     },
     "location": {
       "label": "Standort",
@@ -205,11 +206,29 @@
       "switchUser": "Mit PIN wechseln",
       "touchLayout": "Angepasste Tablet-Ansicht",
       "signOut": "Abmelden",
-      "pinSession": "Mit PIN angemeldet"
+      "pinSession": "Mit PIN angemeldet",
+      "manageStaff": "Mitarbeitende verwalten",
+      "sessions": "Aktive Sitzungen",
+      "version": "Guestit Book · Prototyp v48"
     },
     "emptyPanel": {
       "title": "Nichts ausgewählt",
       "body": "Wählen Sie eine Reservierung, um die Details zu sehen."
+    },
+    "toToday": "Guestit Book, zu Heute",
+    "help": {
+      "button": "Hilfe",
+      "title": "Hilfe",
+      "text": "Finde eine Seite oder Einstellung."
+    },
+    "bell": {
+      "unread": "{count, plural, one {Benachrichtigungen, # ungelesene Nachricht} other {Benachrichtigungen, # ungelesene Nachrichten}}",
+      "none": "Benachrichtigungen"
+    },
+    "products": {
+      "label": "Zu einem anderen Guestit-Produkt",
+      "goTo": "Gehe zu",
+      "to": "Zu {name}"
     }
   },
   "locations": {
@@ -673,7 +692,7 @@
   },
   "wait": {
     "title": "Warteliste",
-    "sub": "Gäste, die auf einen Tisch warten.",
+    "sub": "Gäste werden benachrichtigt, sobald ein Tisch frei wird.",
     "add": "Gast hinzufügen",
     "new": "Neuer Gast auf der Warteliste",
     "guide": "Bieten Sie einen Tisch an, sobald einer frei wird: Der Server wählt den am besten passenden freien Tisch. Hat der Gast eine E-Mail-Adresse, erhält er eine E-Mail mit der Reaktionszeit; rufen Sie ihn sonst selbst an. Sagt der Gast zu, sitzt er sofort am Tisch.",
@@ -802,7 +821,7 @@
     }
   },
   "floor": {
-    "title": "Tischübersicht",
+    "title": "Tische",
     "zoneLabel": "Bereich",
     "free": "Frei",
     "atTable": "Gäste am Tisch",
@@ -872,7 +891,7 @@
       "guest": "Gast & Reservierung",
       "communication": "Kommunikation",
       "organisation": "Organisation",
-      "integrations": "Integrationen",
+      "integrations": "Verbindungen",
       "data": "Daten",
       "team": "Team"
     },
@@ -1406,8 +1425,8 @@
         "reminder": "24 Stunden vorher",
         "cancellation": "Nach einer Stornierung",
         "waitlist_offer": "Wenn Sie einen Tisch anbieten",
-        "change": "Wenn Sie Datum oder Uhrzeit verschieben",
-        "review_request": "3 Stunden nach dem Besuch"
+        "change": "Wenn du Datum oder Uhrzeit einer bestätigten Reservierung änderst",
+        "review_request": "Drei Stunden nach dem Besuch"
       },
       "source": {
         "default": "Standardtext",
@@ -3107,7 +3126,10 @@
       "label": "Testphase",
       "trial": "{count, plural, one {Noch # Tag in Ihrer Testphase.} other {Noch # Tage in Ihrer Testphase.}}",
       "grace": "{count, plural, one {Ihre Testphase ist beendet. Noch # Tag, um Kunde zu werden.} other {Ihre Testphase ist beendet. Noch # Tage, um Kunde zu werden.}}",
-      "readOnly": "Ihre Testphase ist beendet. Ihr Restaurant ist schreibgeschützt."
+      "readOnly": "Ihre Testphase ist beendet. Ihr Restaurant ist schreibgeschützt.",
+      "trialBadge": "{count, plural, one {Testphase · noch # Tag} other {Testphase · noch # Tage}}",
+      "graceBadge": "Testphase beendet",
+      "readOnlyBadge": "Nur lesen"
     }
   },
   "checklist": {

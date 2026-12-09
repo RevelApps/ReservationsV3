@@ -172,8 +172,8 @@
     },
     "nav": {
       "pages": "Paginamenu",
-      "management": "Instellingen",
-      "reportsModule": "Rapportages",
+      "management": "Beheer",
+      "reportsModule": "Rapportage",
       "label": "Hoofdmenu",
       "reservations": "Boekingen",
       "dayPlanner": "Dagplanner",
@@ -181,9 +181,9 @@
       "collapse": "Menu inklappen",
       "expand": "Menu uitklappen",
       "waitlist": "Wachtlijst",
-      "assign": "Nog toe te wijzen",
+      "assign": "Toewijzen",
       "assignCount": "{count, plural, one {# reservering zonder tafel vandaag} other {# reserveringen zonder tafel vandaag}}",
-      "floor": "Tafeloverzicht",
+      "floor": "Tafels",
       "hq": "Hoofdkantoor",
       "hqOverview": "Overzicht",
       "hqLocations": "Locaties",
@@ -192,7 +192,8 @@
       "hqReports": "Rapportage",
       "today": "Vandaag",
       "messages": "Berichten",
-      "guests": "Gasten"
+      "guests": "Gasten",
+      "waitingCount": "{count, plural, one {# gast wacht} other {# gasten wachten}}"
     },
     "location": {
       "label": "Locatie",
@@ -205,11 +206,29 @@
       "switchUser": "Wisselen met pincode",
       "touchLayout": "Aangepaste tabletweergave",
       "signOut": "Uitloggen",
-      "pinSession": "Ingelogd met pincode"
+      "pinSession": "Ingelogd met pincode",
+      "manageStaff": "Medewerkers beheren",
+      "sessions": "Actieve sessies",
+      "version": "Guestit Book · prototype v48"
     },
     "emptyPanel": {
       "title": "Niets geselecteerd",
       "body": "Kies een reservering om de details te zien."
+    },
+    "toToday": "Guestit Book, naar Vandaag",
+    "help": {
+      "button": "Hulp",
+      "title": "Hulp",
+      "text": "Zoek een scherm of instelling."
+    },
+    "bell": {
+      "unread": "{count, plural, one {Meldingen, # ongelezen bericht} other {Meldingen, # ongelezen berichten}}",
+      "none": "Meldingen"
+    },
+    "products": {
+      "label": "Naar een andere Guestit-omgeving",
+      "goTo": "Ga naar",
+      "to": "Naar {name}"
     }
   },
   "locations": {
@@ -673,7 +692,7 @@
   },
   "wait": {
     "title": "Wachtlijst",
-    "sub": "Gasten die wachten op een tafel.",
+    "sub": "Gasten krijgen bericht zodra er een tafel vrijkomt.",
     "add": "Gast toevoegen",
     "new": "Nieuwe gast op de wachtlijst",
     "guide": "Bied een tafel aan zodra er een vrijkomt: de server kiest de best passende vrije tafel. Heeft de gast een e-mailadres, dan krijgt hij een e-mail met de reactietijd; bel anders zelf. Zegt de gast ja, dan zit hij meteen aan tafel.",
@@ -802,7 +821,7 @@
     }
   },
   "floor": {
-    "title": "Tafeloverzicht",
+    "title": "Tafels",
     "zoneLabel": "Zone",
     "free": "Vrij",
     "atTable": "Gasten aan tafel",
@@ -872,7 +891,7 @@
       "guest": "Gast & reservering",
       "communication": "Communicatie",
       "organisation": "Organisatie",
-      "integrations": "Koppelingen",
+      "integrations": "Verbindingen",
       "data": "Gegevens",
       "team": "Team"
     },
@@ -1406,8 +1425,8 @@
         "reminder": "24 uur van tevoren",
         "cancellation": "Na annuleren",
         "waitlist_offer": "Als je een tafel aanbiedt",
-        "change": "Als je datum of tijd verzet",
-        "review_request": "3 uur na het bezoek"
+        "change": "Als je de datum of tijd van een bevestigde reservering wijzigt",
+        "review_request": "Drie uur na het bezoek"
       },
       "source": {
         "default": "Standaardtekst",
@@ -3107,7 +3126,10 @@
       "label": "Proefperiode",
       "trial": "{count, plural, one {Nog # dag in je proefperiode.} other {Nog # dagen in je proefperiode.}}",
       "grace": "{count, plural, one {Je proefperiode is voorbij. Nog # dag om klant te worden.} other {Je proefperiode is voorbij. Nog # dagen om klant te worden.}}",
-      "readOnly": "Je proefperiode is voorbij. Je restaurant is alleen nog leesbaar."
+      "readOnly": "Je proefperiode is voorbij. Je restaurant is alleen nog leesbaar.",
+      "trialBadge": "{count, plural, one {Proefperiode · nog # dag} other {Proefperiode · nog # dagen}}",
+      "graceBadge": "Proefperiode voorbij",
+      "readOnlyBadge": "Alleen lezen"
     }
   },
   "checklist": {

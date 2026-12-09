@@ -194,7 +194,7 @@ describe('the "to be assigned" work list', () => {
   it('in English', async () => {
     setup({ rows: [unassigned(1)], locale: 'en' });
     renderApp(`/l/${LOC_A}/assign`);
-    expect(await screen.findByRole('heading', { name: 'To be assigned' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Still to assign' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Give Gast 1 the best free table' })).toBeInTheDocument();
   });
 });
@@ -308,7 +308,7 @@ describe('placing a walk-in (today)', () => {
   it('without table.assign there is no walk-in button', async () => {
     setup({ permissions: ['location.read', 'reservation.read', 'reservation.create'] });
     renderApp(`/l/${LOC_A}/floor`);
-    await screen.findByRole('heading', { name: 'Tafeloverzicht' });
+    await screen.findByRole('heading', { name: 'Tafels' });
     expect(screen.queryByRole('button', { name: /^Walk-in/ })).toBeNull();
   });
 });

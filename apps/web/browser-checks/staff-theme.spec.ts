@@ -198,7 +198,8 @@ for (const width of [1600, 1024, 768, 390, 320]) {
     await page.goto(LIST);
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(26, 26, 26)');
+    // FEAT-024 P1 (DR-161): the prototype's chrome #1F1F1E, olive action #787652, disabled #ECECE6.
+    await expect(page.locator('.cms-topbar')).toHaveCSS('background-color', 'rgb(31, 31, 30)');
     const brand = page.getByRole('img', { name: 'Guestit Book', exact: true });
     await expect(brand).toBeInViewport();
     await noOverflow(page);
@@ -210,14 +211,14 @@ for (const width of [1600, 1024, 768, 390, 320]) {
     await expect(page.locator('.edcard h2')).toHaveText('Familie Jansen');
     const save = page.getByRole('button', { name: 'Wijzigingen opslaan', exact: true });
     await expect(save).toBeDisabled();
-    await expect(save).toHaveCSS('background-color', 'rgb(232, 228, 225)');
+    await expect(save).toHaveCSS('background-color', 'rgb(236, 236, 230)');
     await noOverflow(page);
     await page.screenshot({ path: info.outputPath(`detail-${width}.png`), fullPage: true });
     await page.getByLabel('Gelegenheid', { exact: true }).fill('Jubileum');
     await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-style', 'solid');
     await expect(page.getByLabel('Gelegenheid', { exact: true })).toHaveCSS('outline-color', 'rgb(37, 99, 235)');
     await expect(save).toBeEnabled();
-    await expect(save).toHaveCSS('background-color', 'rgb(36, 34, 34)');
+    await expect(save).toHaveCSS('background-color', 'rgb(120, 118, 82)');
     api.holdWrite();
     await save.click();
     await expect(save).toHaveAttribute('aria-busy', 'true');
@@ -392,25 +393,16 @@ for (const [width, touch] of [
   [768, true],
   [1024, true],
 ] as const) {
-  test(`responsive ${width}${touch ? ' adapted tablet view' : ''}: the page menu starts closed and opens over the screen`, async ({
-    page,
-  }) => {
+  test(`responsive ${width}${touch ? ' adapted tablet view' : ''}: Bookings has no page menu`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     if (touch) await touchLayout(page);
     const api = await scenario(page);
     await page.goto(LIST);
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
-    const toggle = page.getByRole('button', { name: 'Paginamenu' });
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // FEAT-024 P1 (DR-161): Bookings has no page menu, as in the prototype; the
+    // overlay menu of Settings is checked in cms-navigation.spec.ts.
+    await expect(page.getByRole('button', { name: 'Paginamenu' })).toHaveCount(0);
     await expect(page.locator('.cms-panel')).toHaveCount(0);
-    const before = await page.locator('main#main').boundingBox();
-    await toggle.click();
-    await expect(page.locator('.cms-panel')).toBeVisible();
-    await expect(page.locator('.cms-panel')).toHaveCSS('position', 'absolute');
-    // It opens against the rail.
-    const rail = (await page.locator('.cms-rail').boundingBox())!;
-    expect((await page.locator('.cms-panel').boundingBox())!.x).toBe(rail.x + rail.width);
-    expect((await page.locator('main#main').boundingBox())!.width).toBe(before!.width);
     await nothingSticksOut(page);
     await noOverflow(page);
     api.check();
@@ -418,19 +410,16 @@ for (const [width, touch] of [
 }
 
 for (const width of [768, 1024]) {
-  test(`responsive ${width}: a tablet shows the laptop's rail and page menu beside the screen`, async ({ page }) => {
+  test(`responsive ${width}: a tablet shows the laptop's rail beside the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const api = await scenario(page);
     await page.goto(LIST);
     await expect(page.getByRole('table', { name: 'Reserveringen' })).toBeVisible();
-    const panel = page.locator('.cms-panel');
-    await expect(panel).toBeVisible();
-    await expect(panel).toHaveCSS('position', 'static');
+    // FEAT-024 P1: the prototype's 96 px rail; the screen starts right after it (no page menu on Bookings).
     const rail = (await page.locator('.cms-rail').boundingBox())!;
-    expect(rail.width).toBe(120);
-    const box = (await panel.boundingBox())!;
-    expect(box.x).toBe(rail.x + rail.width);
-    expect((await page.locator('.workspace').boundingBox())!.x).toBe(box.x + box.width);
+    expect(rail.width).toBe(96);
+    expect((await page.locator('.workspace').boundingBox())!.x).toBe(rail.x + rail.width);
+    await expect(page.locator('.cms-panel')).toHaveCount(0);
     await nothingSticksOut(page);
     await noOverflow(page);
     api.check();
@@ -469,12 +458,14 @@ for (const [width, height] of [
           gap: el.parentElement!.clientWidth - el.tHead!.rows[0]!.getBoundingClientRect().width,
         };
       });
-      // A list narrower than 561 px (the page menu beside it on an upright tablet) shows cards (FEAT-018).
+      // A list narrower than 561 px shows cards (FEAT-018). FEAT-024 P1: without a page menu
+      // beside Bookings the list is wider, so the rule is checked against the list's own width.
       const cards = await table.evaluate((el) => ({
         on: getComputedStyle(el.tHead!).position === 'absolute',
+        narrow: el.parentElement!.clientWidth < 561,
         gap: el.parentElement!.clientWidth - el.getBoundingClientRect().width,
       }));
-      expect(cards.on).toBe(!touch && width > 760 && width < 1000);
+      expect(cards.on).toBe(cards.narrow);
       if (cards.on) expect(Math.abs(cards.gap)).toBeLessThanOrEqual(1);
       else {
         expect(layout.head).toEqual(layout.row);
@@ -504,11 +495,13 @@ for (const [width, height] of [
       // The shell keeps the screen's height, and the Staff colours survive the build.
       const rail = (await page.locator('.cms-rail').boundingBox())!;
       expect(Math.round(rail.y + rail.height)).toBe(height);
-      // The laptop rail is 120 px wide; the overlay layout's 104 px (DR-124). Every label fits on one line.
-      expect(rail.width).toBe(touch || width <= 760 ? 104 : 120);
+      // The laptop rail is 96 px wide as in the prototype (FEAT-024 P1); the overlay layout's 104 px (DR-124).
+      // Every label fits.
+      expect(rail.width).toBe(touch || width <= 760 ? 104 : 96);
       for (const label of await page.locator('.cms-module').all())
         expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-      await expect(page.locator('.cms-page-context')).toHaveCSS('color', 'rgb(98, 93, 89)');
+      // No breadcrumb bar outside Settings (FEAT-024 P1).
+      await expect(page.locator('.cms-page-context')).toHaveCount(0);
 
       // List and time matrix are one tap apart.
       const views = page.getByRole('group', { name: 'Lijst of tijdmatrix' });
@@ -689,6 +682,9 @@ test.describe('touch scrolling', () => {
   };
 
   test('the list of a day reaches its last row', async ({ page }) => {
+    // FEAT-024 P1: without the page menu beside it the list shows rows, not cards, and fits 640 px (the phone layout starts at 500 px high);
+    // a lower window keeps it scrolling.
+    await page.setViewportSize({ width: 820, height: 560 });
     const api = await scenario(page);
     await page.goto(LIST);
     const last = page.getByRole('table', { name: 'Reserveringen' }).getByRole('row').last();

@@ -420,7 +420,7 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await views.getByRole('button', { name: 'Time matrix' }).click();
   await expect(page.getByRole('button', { name: /^E2E English, 21:00/ })).toBeVisible();
   await page.goto(`/l/${UTRECHT}/waitlist`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Waitlist' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Waiting list' })).toBeVisible();
   // No raw key anywhere on the screens.
   await expect(page.locator('body')).not.toContainText(/\b(res|wait|day|shell)\.[a-z]+\.[a-zA-Z]/);
   // Back to Dutch for the other tests.

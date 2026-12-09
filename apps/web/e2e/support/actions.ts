@@ -75,8 +75,8 @@ const LANGUAGE_CODES: Record<string, string> = { Nederlands: 'nl', English: 'en'
 export async function inLanguage(page: Page, name: string): Promise<boolean> {
   // index.html starts as `lang="nl"` and the app applies a signed-in user's language after its first
   // render; a guest page shows its choice at once.
-  await page.locator('button.cms-avatar, button.av, button[lang]:has(.lang-short)').first().waitFor();
-  if (await page.locator('button.cms-avatar, button.av').count()) {
+  await page.locator('button.cms-who, button.cms-avatar, button.av, button[lang]:has(.lang-short)').first().waitFor();
+  if (await page.locator('button.cms-who, button.cms-avatar, button.av').count()) {
     const me = await page.request.get('/api/me');
     if (me.ok()) {
       const locale = ((await me.json()) as { user: { locale: string } }).user.locale;
@@ -103,7 +103,7 @@ export async function chooseLanguage(page: Page, name: string): Promise<void> {
   if (await button.isVisible().catch(() => false)) {
     await button.click();
   } else {
-    await page.locator('button.cms-avatar, button.av').first().click();
+    await page.locator('button.cms-who, button.cms-avatar, button.av').first().click();
     await page.getByRole('menuitemradio', { name, exact: true }).click();
   }
   await expect(page.locator('html')).toHaveAttribute('lang', LANGUAGE_CODES[name]!);

@@ -65,7 +65,9 @@ describe('the auth guard (acceptance 1)', () => {
     const { router } = renderApp(`/l/${LOC_A}/reservations`);
     await screen.findByRole('heading', { name: 'Reserveringen' });
     alive = false;
-    fireEvent.click(screen.getByRole('link', { name: 'Mijn account' }));
+    // FEAT-024 P1: My account is in the user menu.
+    fireEvent.click(screen.getByRole('button', { name: 'Gebruikersmenu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mijn account' }));
     expect(await screen.findByText('Je sessie is verlopen of beëindigd. Log opnieuw in.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
   });

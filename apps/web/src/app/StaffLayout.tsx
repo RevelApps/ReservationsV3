@@ -1,5 +1,5 @@
 import type { Locale } from '@guestit/contracts';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -7,6 +7,7 @@ import { periodRange } from '../features/assignments/model';
 import { useWorkList } from '../features/assignments/queries';
 import { useConversations } from '../features/messages/queries';
 import { GettingStarted } from '../features/signup/GettingStarted';
+import { trialNotice } from '../features/signup/model';
 import { TrialBanner } from '../features/signup/TrialBanner';
 import { api } from '../lib/api/endpoints';
 import { businessDate } from '../lib/i18n';
@@ -24,6 +25,7 @@ import { LanguageMenuItems } from '../ui/LanguageSwitch';
 import { Menu } from '../ui/Menu';
 import { useToast } from '../ui/Toast';
 import { Wordmark } from '../ui/Wordmark';
+import { productLinks } from './products';
 import { useCurrent } from './LocationContext';
 import { NavigationSearch } from './NavigationSearch';
 import { currentNavigation, groupItems, type NavigationGroup, useWorkspaceNavigation } from './workspace-navigation';
@@ -40,7 +42,13 @@ export function useSaveLocale() {
   });
 }
 
-/** CMS navigation: a persistent module rail, its page menu, and a full-width top bar (B16). */
+/**
+ * The staff shell as the prototype v48 (FEAT-024 P1, register DR-161): a dark
+ * top bar (wordmark → Today, the location as text, the trial badge, Help, the
+ * bell, the user with name and role) and a flat rail with badges and the other
+ * Guestit products at the bottom. Only Settings (and head office) open a
+ * second-level menu.
+ */
 export function StaffLayout() {
   const { t } = useTranslation();
   const { me, location, locations } = useCurrent();
@@ -62,7 +70,14 @@ export function StaffLayout() {
   const today = businessDate(new Date(), location.timezone);
   const workList = useWorkList(periodRange('today', today));
   const conversations = useConversations();
-  const groups = useWorkspaceNavigation(workList.data?.items.length ?? 0, conversations.data?.unread ?? 0);
+  const waitlist = useQuery({
+    queryKey: ['waitlist', location.id, today],
+    queryFn: () => api.waitlist({ organisationId: location.organisationId, locationId: location.id }, today),
+    staleTime: 30_000,
+  });
+  const waiting = (waitlist.data?.items ?? []).filter((e) => e.status === 'waiting' || e.status === 'offered').length;
+  const unread = conversations.data?.unread ?? 0;
+  const groups = useWorkspaceNavigation(workList.data?.items.length ?? 0, unread, waiting);
   const current = currentNavigation(groups, pathname);
   // FEAT-017 (DR-142): a phone offers Today, Bookings, Messages and Reports only; another deep link opens Today.
   const phone = usePhoneLayout();
@@ -92,6 +107,19 @@ export function StaffLayout() {
   // A section with one page has no page menu: its rail entry opens that page (My account, Reports).
   const single = (g: NavigationGroup) => groupItems(g).length === 1;
   const showPanel = panelOpen && !single(group);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const membership =
+    me.memberships.find((m) => m.locationId === location.id) ??
+    me.memberships.find((m) => m.scope === 'organisation' && m.organisationId === location.organisationId) ??
+    me.memberships[0];
+  const roleName = membership
+    ? t(`settings.staff.roles.${membership.role.key}`, { defaultValue: membership.role.name })
+    : '';
+  const trial = me.trials?.find((item) => item.organisationId === location.organisationId);
+  const trialText = trial
+    ? t(`${trialNotice(trial, new Date()).key}Badge`, { count: trialNotice(trial, new Date()).days })
+    : null;
+  const hqGroup = groups.find((g) => g.id === 'hq');
   const lastPages = useRef(new Map<string, string>());
   const panelButton = useRef<HTMLButtonElement>(null);
   const focusContent = useRef(false);
@@ -152,47 +180,128 @@ export function StaffLayout() {
         {t('app.skipToContent')}
       </a>
       <header className="topbar cms-topbar">
-        <Link className="cms-brand" to={`${base}/reservations`} aria-label={t('app.productName')} onClick={pageChosen}>
+        <Link className="cms-brand" to={`${base}/today`} aria-label={t('shell.toToday')} onClick={pageChosen}>
           <Wordmark product="book" />
         </Link>
-        <NavigationSearch key={location.id} groups={groups} onNavigate={pageChosen} />
+        <Menu
+          label={t('shell.location.switch')}
+          triggerClassName="cms-location"
+          trigger={
+            <>
+              <span className="nm">{location.name}</span>
+              <Icon name="chev" />
+            </>
+          }
+        >
+          {locations.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={l.id === location.id}
+              onClick={() => {
+                pageChosen();
+                void navigate(`/l/${l.id}/reservations`);
+              }}
+            >
+              {l.name}
+            </button>
+          ))}
+        </Menu>
+        {trialText ? <span className="pill sig cms-trial">{trialText}</span> : null}
         <div className="cms-utilities">
+          <div className="cms-help">
+            <button
+              type="button"
+              className="cms-tbtn"
+              aria-expanded={helpOpen}
+              aria-controls="cms-help-panel"
+              onClick={() => setHelpOpen((open) => !open)}
+            >
+              <Icon name="help" />
+              <span className="tx">{t('shell.help.button')}</span>
+            </button>
+            {helpOpen ? (
+              <div
+                className="cms-help-panel"
+                id="cms-help-panel"
+                role="dialog"
+                aria-label={t('shell.help.title')}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setHelpOpen(false);
+                }}
+              >
+                <p className="t">{t('shell.help.title')}</p>
+                <p className="ink2">{t('shell.help.text')}</p>
+                <NavigationSearch
+                  key={location.id}
+                  groups={groups}
+                  onNavigate={() => {
+                    setHelpOpen(false);
+                    pageChosen();
+                  }}
+                />
+              </div>
+            ) : null}
+          </div>
+          <Link
+            className="cms-tbtn cms-bell"
+            to={`${base}/messages`}
+            aria-label={unread ? t('shell.bell.unread', { count: unread }) : t('shell.bell.none')}
+            onClick={pageChosen}
+          >
+            <Icon name="bell" />
+            {unread ? (
+              <span className="badge" aria-hidden="true">
+                {unread}
+              </span>
+            ) : null}
+          </Link>
           <Menu
-            label={t('shell.location.switch')}
-            triggerClassName="cms-location"
+            label={t('shell.user.menu')}
+            triggerClassName="cms-who"
             trigger={
               <>
-                <span className="cms-location-dot" aria-hidden="true" />
-                <span className="nm">{location.name}</span>
+                <span className="av" aria-hidden="true">
+                  {initials}
+                </span>
+                <span className="wt">
+                  <b>{me.user.name}</b>
+                  <small>{roleName}</small>
+                </span>
                 <Icon name="chev" />
               </>
             }
-          >
-            {locations.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={l.id === location.id}
-                onClick={() => {
-                  pageChosen();
-                  void navigate(`/l/${l.id}/reservations`);
-                }}
-              >
-                {l.name}
-              </button>
-            ))}
-          </Menu>
-          <Menu
-            label={t('shell.user.menu')}
-            triggerClassName="cms-avatar"
-            trigger={<span aria-hidden="true">{initials}</span>}
           >
             <div className="menu-label" role="presentation">
               <b>{me.user.name}</b>
               <br />
               {me.session.authMethod === 'pin' ? t('shell.user.pinSession') : me.user.email}
             </div>
+            {can('user.manage') && !phone ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  pageChosen();
+                  void navigate(`${base}/settings/staff`);
+                }}
+              >
+                {t('shell.user.manageStaff')}
+              </button>
+            ) : null}
+            {hqGroup && !phone ? (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  pageChosen();
+                  void navigate(groupItems(hqGroup)[0]!.to);
+                }}
+              >
+                {t('shell.nav.hq')}
+              </button>
+            ) : null}
             {phone ? null : (
               <button
                 type="button"
@@ -203,6 +312,18 @@ export function StaffLayout() {
                 }}
               >
                 {t('shell.user.account')}
+              </button>
+            )}
+            {phone ? null : (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  pageChosen();
+                  void navigate(`${base}/account#sessions`);
+                }}
+              >
+                {t('shell.user.sessions')}
               </button>
             )}
             <button type="button" role="menuitem" onClick={() => void navigate('/pin')}>
@@ -218,6 +339,9 @@ export function StaffLayout() {
               {t('shell.user.touchLayout')}
             </button>
             <LanguageMenuItems onChange={(locale) => saveLocale.mutate(locale)} />
+            <div className="menu-label menu-version" role="presentation">
+              {t('shell.user.version')}
+            </div>
             <button type="button" role="menuitem" className="danger" onClick={() => void signOut()}>
               {t('shell.user.signOut')}
             </button>
@@ -242,43 +366,63 @@ export function StaffLayout() {
         ) : null}
         {phone ? null : (
           <nav className="cms-rail" aria-label={t('shell.nav.label')}>
-            {groups.map((g) => {
-              const active = group.id === g.id;
-              if (single(g))
+            {groups
+              .filter((g) => g.rail !== false)
+              .map((g) => {
+                const active = group.id === g.id;
+                if (single(g))
+                  return (
+                    <NavLink key={g.id} className="cms-module" to={groupItems(g)[0]!.to} onClick={pageChosen}>
+                      <Icon name={g.icon} />
+                      <span>{g.label}</span>
+                      {g.count ? (
+                        <span className="cms-module-count" aria-label={g.countLabel}>
+                          {g.count}
+                        </span>
+                      ) : null}
+                    </NavLink>
+                  );
                 return (
-                  <NavLink key={g.id} className="cms-module" to={groupItems(g)[0]!.to} onClick={pageChosen}>
+                  <button
+                    key={g.id}
+                    type="button"
+                    className="cms-module"
+                    aria-current={active ? 'true' : undefined}
+                    aria-expanded={active && showPanel}
+                    aria-controls={active && showPanel ? 'workspace-pages' : undefined}
+                    onClick={() => {
+                      if (active) setPanelOpen((open) => !open);
+                      else {
+                        setPanelOpen(true);
+                        const remembered = lastPages.current.get(`${base}/${g.id}`);
+                        const items = groupItems(g);
+                        void navigate(items.find((i) => i.to === remembered)?.to ?? items[0]!.to);
+                      }
+                    }}
+                  >
                     <Icon name={g.icon} />
                     <span>{g.label}</span>
-                    {g.count ? (
-                      <span className="cms-module-count" aria-label={g.countLabel}>
-                        {g.count}
-                      </span>
-                    ) : null}
-                  </NavLink>
+                  </button>
                 );
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  className="cms-module"
-                  aria-current={active ? 'true' : undefined}
-                  aria-expanded={active && showPanel}
-                  aria-controls={active && showPanel ? 'workspace-pages' : undefined}
-                  onClick={() => {
-                    if (active) setPanelOpen((open) => !open);
-                    else {
-                      setPanelOpen(true);
-                      const remembered = lastPages.current.get(`${base}/${g.id}`);
-                      const items = groupItems(g);
-                      void navigate(items.find((i) => i.to === remembered)?.to ?? items[0]!.to);
-                    }
-                  }}
-                >
-                  <Icon name={g.icon} />
-                  <span>{g.label}</span>
-                </button>
-              );
-            })}
+              })}
+            {productLinks().length ? (
+              <div className="cms-rail-switch" role="group" aria-label={t('shell.products.label')}>
+                <span className="h" aria-hidden="true">
+                  {t('shell.products.goTo')}
+                </span>
+                {productLinks().map((p) => (
+                  <a
+                    key={p.key}
+                    className="cms-module"
+                    href={p.url}
+                    aria-label={t('shell.products.to', { name: p.brand })}
+                  >
+                    <Icon name={p.icon} />
+                    <span>{p.label}</span>
+                  </a>
+                ))}
+              </div>
+            ) : null}
           </nav>
         )}
         {!phone && showPanel ? (
@@ -287,27 +431,26 @@ export function StaffLayout() {
             id="workspace-pages"
             aria-label={t('shell.nav.pages')}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') {
+              // The settings column stays on a laptop, as in the prototype; Escape closes only the overlay menu.
+              if (event.key === 'Escape' && overlay) {
                 event.preventDefault();
                 closePanel();
               }
             }}
           >
-            <div className="cms-panel-heading">
-              <span>{group.label}</span>
-              <button
-                className="cms-panel-close"
-                type="button"
-                aria-label={t('shell.nav.collapse')}
-                onClick={closePanel}
-              >
-                <Icon name="x" />
-              </button>
-            </div>
-            {group.id === 'settings' ? (
-              <Link className="cms-back" to={`${base}/reservations`} onClick={pageChosen}>
-                {t('settings.back')}
-              </Link>
+            {/* FEAT-024: the prototype's settings menu starts with its first group; the heading and close button are for the overlay menu only. */}
+            {overlay ? (
+              <div className="cms-panel-heading">
+                <span>{group.label}</span>
+                <button
+                  className="cms-panel-close"
+                  type="button"
+                  aria-label={t('shell.nav.collapse')}
+                  onClick={closePanel}
+                >
+                  <Icon name="x" />
+                </button>
+              </div>
             ) : null}
             {group.sections.map((section, index) => (
               <div key={section.label ?? index} role="group" aria-label={section.label}>
@@ -331,7 +474,7 @@ export function StaffLayout() {
           </nav>
         ) : null}
         <div className="workspace">
-          {phone ? null : (
+          {phone || single(group) || !overlay ? null : (
             <div className="cms-page-context">
               <button
                 ref={panelButton}
@@ -353,7 +496,8 @@ export function StaffLayout() {
           )}
           <div className="work">
             <main ref={main} className="work-main" id="main" tabIndex={-1}>
-              <TrialBanner />
+              {/* The trial itself is a badge in the top bar; grace and read-only keep the banner with the data download (B28b). */}
+              {trial && trial.state !== 'trial' ? <TrialBanner /> : null}
               {atHome && !phone ? <GettingStarted /> : null}
               {phone && !offeredOnPhone ? <Navigate to={`${base}/today`} replace /> : <Outlet />}
             </main>

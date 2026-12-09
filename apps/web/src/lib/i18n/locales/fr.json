@@ -172,7 +172,7 @@
     },
     "nav": {
       "pages": "Menu des pages",
-      "management": "Paramètres",
+      "management": "Réglages",
       "reportsModule": "Rapports",
       "label": "Menu principal",
       "reservations": "Réservations",
@@ -181,9 +181,9 @@
       "collapse": "Réduire le menu",
       "expand": "Développer le menu",
       "waitlist": "Liste d'attente",
-      "assign": "Encore à attribuer",
+      "assign": "Attribuer",
       "assignCount": "{count, plural, one {# réservation sans table aujourd'hui} other {# réservations sans table aujourd'hui}}",
-      "floor": "Vue des tables",
+      "floor": "Tables",
       "hq": "Siège",
       "hqOverview": "Vue d'ensemble",
       "hqLocations": "Établissements",
@@ -192,7 +192,8 @@
       "hqReports": "Rapports",
       "today": "Aujourd’hui",
       "messages": "Messages",
-      "guests": "Clients"
+      "guests": "Clients",
+      "waitingCount": "{count, plural, one {# client attend} other {# clients attendent}}"
     },
     "location": {
       "label": "Établissement",
@@ -205,11 +206,29 @@
       "switchUser": "Changer avec le code PIN",
       "touchLayout": "Affichage tablette adapté",
       "signOut": "Se déconnecter",
-      "pinSession": "Connecté avec le code PIN"
+      "pinSession": "Connecté avec le code PIN",
+      "manageStaff": "Gérer le personnel",
+      "sessions": "Sessions actives",
+      "version": "Guestit Book · prototype v48"
     },
     "emptyPanel": {
       "title": "Rien de sélectionné",
       "body": "Choisissez une réservation pour en voir les détails."
+    },
+    "toToday": "Guestit Book, vers Aujourd'hui",
+    "help": {
+      "button": "Aide",
+      "title": "Aide",
+      "text": "Trouvez un écran ou un réglage."
+    },
+    "bell": {
+      "unread": "{count, plural, one {Notifications, # message non lu} other {Notifications, # messages non lus}}",
+      "none": "Notifications"
+    },
+    "products": {
+      "label": "Vers un autre produit Guestit",
+      "goTo": "Aller à",
+      "to": "Vers {name}"
     }
   },
   "locations": {
@@ -673,7 +692,7 @@
   },
   "wait": {
     "title": "Liste d'attente",
-    "sub": "Clients qui attendent une table.",
+    "sub": "Les clients sont prévenus dès qu'une table se libère.",
     "add": "Ajouter un client",
     "new": "Nouveau client sur la liste d'attente",
     "guide": "Proposez une table dès qu'une se libère : le serveur choisit la table libre la plus adaptée. Si le client a une adresse e-mail, il reçoit un e-mail avec le délai de réponse ; sinon, appelez-le vous-même. Si le client accepte, il est installé immédiatement.",
@@ -802,7 +821,7 @@
     }
   },
   "floor": {
-    "title": "Vue des tables",
+    "title": "Tables",
     "zoneLabel": "Zone",
     "free": "Libre",
     "atTable": "Clients à table",
@@ -872,7 +891,7 @@
       "guest": "Client et réservation",
       "communication": "Communication",
       "organisation": "Organisation",
-      "integrations": "Intégrations",
+      "integrations": "Connexions",
       "data": "Données",
       "team": "Équipe"
     },
@@ -1406,8 +1425,8 @@
         "reminder": "24 heures avant",
         "cancellation": "Après une annulation",
         "waitlist_offer": "Lorsque vous proposez une table",
-        "change": "Quand vous déplacez la date ou l'heure",
-        "review_request": "3 heures après la visite"
+        "change": "Quand vous modifiez la date ou l'heure d'une réservation confirmée",
+        "review_request": "Trois heures après la visite"
       },
       "source": {
         "default": "Texte standard",
@@ -3107,7 +3126,10 @@
       "label": "Essai",
       "trial": "{count, plural, one {Il reste # jour d'essai.} other {Il reste # jours d'essai.}}",
       "grace": "{count, plural, one {Votre essai est terminé. Il reste # jour pour devenir client.} other {Votre essai est terminé. Il reste # jours pour devenir client.}}",
-      "readOnly": "Votre essai est terminé. Votre restaurant est en lecture seule."
+      "readOnly": "Votre essai est terminé. Votre restaurant est en lecture seule.",
+      "trialBadge": "{count, plural, one {Essai · encore # jour} other {Essai · encore # jours}}",
+      "graceBadge": "Essai terminé",
+      "readOnlyBadge": "Lecture seule"
     }
   },
   "checklist": {

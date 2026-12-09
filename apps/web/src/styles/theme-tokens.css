@@ -1,5 +1,8 @@
 /* The Guestit Staff palette as tokens, shared by the staff shell and the public
-   booking pages (owner 2026-11-24, register DR-121). Variables only: the rules
+   booking pages: the prototype v48 palette (olive accent, warm greys, dark
+   chrome; FEAT-024, register DR-161, replacing the black accent of DR-121).
+   The olive is #787652, one step darker than the prototype's #7D7B57, so white
+   text on it reaches 4.5:1. Variables only: the rules
    stay in staff-theme.css (staff) and public.css (guests). It must come after
    cms.css, whose .cms-shell tokens it replaces; entry-staff.css keeps that order
    in the build too (register DR-122). A restaurant's own accent
@@ -7,29 +10,29 @@
    Provenance and contrast: docs/implementation/STAFF-THEME-2026-11-21.md. */
 .cms-shell,
 .pub {
-  --navigation-bg: #1a1a1a;
-  --navigation-hover: #333333;
-  --navigation-selected: #2a2a2a;
-  --navigation-text: #f5f5f5;
-  --navigation-muted: #c4c4c4;
-  --navigation-border: #444444;
+  --navigation-bg: #1f1f1e;
+  --navigation-hover: #2e2e2c;
+  --navigation-selected: #2e2e2c;
+  --navigation-text: #f5f4f1;
+  --navigation-muted: #c2c0ba;
+  --navigation-border: #3b3b38;
   --brand-coral: #f0726a;
-  --workspace-bg: #f8f6f5;
+  --workspace-bg: #fafaf8;
   --panel-bg: #ffffff;
-  --text-primary: #242222;
-  --text-secondary: #625d59;
-  --border-subtle: #dedad7;
-  --border-control: #898581;
-  --hover-bg: #f0edeb;
-  --selection-bg: #fff0ed;
+  --text-primary: #1f1f1c;
+  --text-secondary: #6f6f69;
+  --border-subtle: #e6e6e1;
+  --border-control: #a5a381;
+  --hover-bg: #f5f5f0;
+  --selection-bg: #f1f1ea;
   --selection-marker: #b5453e;
   --focus-ring: #2563eb;
   --focus-on-dark: #93c5fd;
-  --action-bg: #242222;
-  --action-hover: #3b3836;
+  --action-bg: #787652;
+  --action-hover: #646246;
   --action-text: #ffffff;
-  --disabled-bg: #e8e4e1;
-  --disabled-text: #655f5b;
+  --disabled-bg: #ecece6;
+  --disabled-text: #66665f;
   --loading-bg: #e7edf6;
   --loading-text: #245a85;
   --status-positive-bg: #edf7f0;
@@ -51,19 +54,19 @@
   --ink-2: var(--text-secondary);
   --ink-3: var(--text-secondary);
   --hairline: var(--border-subtle);
-  --divider: var(--border-subtle);
+  --divider: #efefea;
   --hover: var(--hover-bg);
   --selected: var(--selection-bg);
   --signal: var(--action-bg);
   --signal-press: var(--action-hover);
-  --signal-ink: var(--text-primary);
-  --signal-soft: var(--hover-bg);
-  --signal-tint: var(--hover-bg);
+  --signal-ink: #646246;
+  --signal-soft: rgb(125 123 87 / 12%);
+  --signal-tint: #f1f1ea;
   --signal-tint-ink: var(--text-primary);
   --color-brand-primary: var(--action-bg);
   --color-brand-primary-hover: var(--action-hover);
   --color-brand-primary-light: var(--border-control);
-  --color-brand-tint: var(--hover-bg);
+  --color-brand-tint: #f1f1ea;
   --color-bg: var(--workspace-bg);
   --color-surface: var(--panel-bg);
   --color-text-primary: var(--text-primary);

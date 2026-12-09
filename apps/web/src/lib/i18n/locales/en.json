@@ -180,10 +180,10 @@
       "account": "My account",
       "collapse": "Collapse menu",
       "expand": "Expand menu",
-      "waitlist": "Waitlist",
-      "assign": "To be assigned",
+      "waitlist": "Waiting list",
+      "assign": "Assign",
       "assignCount": "{count, plural, one {# booking without a table today} other {# bookings without a table today}}",
-      "floor": "Floor overview",
+      "floor": "Tables",
       "hq": "Head office",
       "hqOverview": "Overview",
       "hqLocations": "Locations",
@@ -192,7 +192,8 @@
       "hqReports": "Reports",
       "today": "Today",
       "messages": "Messages",
-      "guests": "Guests"
+      "guests": "Guests",
+      "waitingCount": "{count, plural, one {# guest waiting} other {# guests waiting}}"
     },
     "location": {
       "label": "Location",
@@ -205,11 +206,29 @@
       "switchUser": "Switch with PIN",
       "touchLayout": "Adapted tablet view",
       "signOut": "Sign out",
-      "pinSession": "Signed in with PIN"
+      "pinSession": "Signed in with PIN",
+      "manageStaff": "Manage staff",
+      "sessions": "Active sessions",
+      "version": "Guestit Book · prototype v48"
     },
     "emptyPanel": {
       "title": "Nothing selected",
       "body": "Choose a reservation to see its details."
+    },
+    "toToday": "Guestit Book, to Today",
+    "help": {
+      "button": "Help",
+      "title": "Help",
+      "text": "Find a screen or setting."
+    },
+    "bell": {
+      "unread": "{count, plural, one {Notifications, # unread message} other {Notifications, # unread messages}}",
+      "none": "Notifications"
+    },
+    "products": {
+      "label": "To another Guestit product",
+      "goTo": "Go to",
+      "to": "To {name}"
     }
   },
   "locations": {
@@ -672,8 +691,8 @@
     }
   },
   "wait": {
-    "title": "Waitlist",
-    "sub": "Guests waiting for a table.",
+    "title": "Waiting list",
+    "sub": "Guests are notified as soon as a table becomes free.",
     "add": "Add guest",
     "new": "New guest on the waitlist",
     "guide": "Offer a table as soon as one comes free: the server chooses the best free table. A guest with an e-mail address gets an e-mail with the answer time; otherwise call them yourself. If the guest says yes, they are seated at once.",
@@ -749,8 +768,8 @@
     "unlocked": "Table unlocked."
   },
   "assign": {
-    "title": "To be assigned",
-    "sub": "Bookings without a table. They hold room in their zone until you give them a table.",
+    "title": "Still to assign",
+    "sub": "Reservations without a table. They hold a place in their zone until you give them a table.",
     "periodLabel": "Period",
     "period": {
       "today": "Today",
@@ -802,7 +821,7 @@
     }
   },
   "floor": {
-    "title": "Floor overview",
+    "title": "Tables",
     "zoneLabel": "Zone",
     "free": "Free",
     "atTable": "Guests at the table",
@@ -872,7 +891,7 @@
       "guest": "Guest & reservation",
       "communication": "Communication",
       "organisation": "Organisation",
-      "integrations": "Integrations",
+      "integrations": "Connections",
       "data": "Data",
       "team": "Team"
     },
@@ -884,8 +903,8 @@
       "stay": "Length of stay",
       "arrival": "Arrival management",
       "rules": "Reservation rules",
-      "gtags": "Guest attributes",
-      "rtags": "Reservation attributes",
+      "gtags": "Guest tags",
+      "rtags": "Reservation tags",
       "phases": "Reservation phases",
       "offers": "Offers",
       "widget": "Booking widget",
@@ -1396,7 +1415,7 @@
         "cancellation": "Cancellation",
         "waitlist_offer": "Waitlist — table free",
         "change": "Change",
-        "review_request": "Thank you & review",
+        "review_request": "Thanks & review",
         "staff_reply": "Reply from staff"
       },
       "when": {
@@ -1406,8 +1425,8 @@
         "reminder": "24 hours before",
         "cancellation": "After a cancellation",
         "waitlist_offer": "When you offer a table",
-        "change": "When you move the date or time",
-        "review_request": "3 hours after the visit"
+        "change": "When you change the date or time of a confirmed reservation",
+        "review_request": "Three hours after the visit"
       },
       "source": {
         "default": "Standard text",
@@ -3107,7 +3126,10 @@
       "label": "Trial",
       "trial": "{count, plural, one {# day left in your trial.} other {# days left in your trial.}}",
       "grace": "{count, plural, one {Your trial has ended. # day left to become a customer.} other {Your trial has ended. # days left to become a customer.}}",
-      "readOnly": "Your trial has ended. Your restaurant is read-only."
+      "readOnly": "Your trial has ended. Your restaurant is read-only.",
+      "trialBadge": "{count, plural, one {Trial · # day left} other {Trial · # days left}}",
+      "graceBadge": "Trial ended",
+      "readOnlyBadge": "Read-only"
     }
   },
   "checklist": {
