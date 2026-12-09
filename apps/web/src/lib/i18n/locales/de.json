@@ -3777,7 +3777,9 @@
       "occupancyLabel": "Auslastung",
       "occupancy": "Geplant",
       "noShowsLabel": "No-Shows",
-      "noShows": "Dieser Tag"
+      "noShows": "Dieser Tag",
+      "reviewsLabel": "Bewertungen",
+      "reviewsNone": "Noch keine Bewertungsquelle verbunden"
     },
     "compare": {
       "up": "↑ {amount} ggü. letztem {weekday}",
@@ -3790,7 +3792,50 @@
       "peak": "Spitze um {time}: {guests} Gäste am Tisch, {share} der {seats} Plätze.",
       "peakNoSeats": "Spitze um {time}: {guests} Gäste am Tisch.",
       "empty": "Noch keine Reservierungen an diesem Tag.",
-      "slot": "{time}: {guests} Gäste"
+      "slot": "{time}: {guests} Gäste",
+      "seatsLine": "{seats} Plätze"
+    },
+    "charts": {
+      "empty": "Keine Reservierungen an diesem Tag.",
+      "arrivals": "Ankünfte pro Stunde",
+      "arrivalsPeak": "Stärkste Stunde: {hour} mit {guests} Gästen.",
+      "week": "Gäste in den nächsten 7 Tagen",
+      "weekPeak": "Stärkster Tag: {day} mit {guests} Gästen in {count, plural, one {# Reservierung} other {# Reservierungen}}.",
+      "weekTitle": "{day}: {count, plural, one {# Reservierung} other {# Reservierungen}}",
+      "types": "Gäste pro Typ",
+      "noType": "Kein Typ",
+      "origin": "Reservierungen nach Herkunft",
+      "sizeTitle": "Reservierungen nach Gruppengröße",
+      "sizeAverage": "Durchschnittlich {average} Gäste pro Reservierung.",
+      "size": {
+        "1-2": "1–2 Personen",
+        "3-4": "3–4 Personen",
+        "5-6": "5–6 Personen",
+        "7": "7 oder mehr Personen"
+      },
+      "status": "Reservierungen nach Status"
+    },
+    "occ": {
+      "title": "Auslastung {date}",
+      "openDetails": "Für Details tippen",
+      "closeDetails": "Details schließen",
+      "close": "Details schließen",
+      "closeShort": "Schließen",
+      "booked": "Tische mit einer Reservierung",
+      "now": "Tische jetzt belegt",
+      "guests": "Gäste",
+      "reservations": "Reservierungen",
+      "withoutTable": "noch ohne Tisch",
+      "perType": "Pro Typ",
+      "perService": "Pro Service",
+      "perTable": "Pro Tisch · Gäste / Plätze",
+      "none": "Keine Reservierungen",
+      "outside": "Außerhalb der Services",
+      "chip": "{count, plural, one {# Reservierung} other {# Reservierungen}} · {guests} Gäste",
+      "table": "Tisch {table}",
+      "tableMeta": "{zone} · {seats} Pl.",
+      "combination": "Kombination",
+      "free": "frei"
     }
   },
   "messages": {

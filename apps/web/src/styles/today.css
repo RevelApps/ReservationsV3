@@ -202,3 +202,295 @@ a.card.todaycard:hover {
     display: none;
   }
 }
+
+/* FEAT-024 P7: the Occupancy tile as a button, the details card and the chart cards (prototype v48). */
+button.card.todaycard {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--hairline);
+}
+button.card.todaycard:hover,
+button.card.todaycard[aria-expanded='true'] {
+  border-color: var(--color-brand-primary);
+}
+.todayfig .t-label {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+}
+.dgrid {
+  --dg: #4a5568;
+  --dg-piek: #f0726a;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(300px, 24%)), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.dg {
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  padding: 16px 18px 18px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dg.breed {
+  grid-column: 1 / -1;
+}
+.dg h3 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+.dg .som {
+  font-size: 14px;
+  color: var(--ink-2);
+  margin: 0;
+  line-height: 1.4;
+}
+.dg .leeg {
+  font-size: 14px;
+  color: var(--ink-3);
+  padding: 18px 0;
+  margin: 0;
+}
+.dg-vb {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(2px, 0.6vw, 8px);
+  height: 180px;
+  padding: 18px 0 0;
+  margin: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--hairline);
+  position: relative;
+}
+.dg-vc {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  position: relative;
+}
+.dg-vc i {
+  display: block;
+  width: 100%;
+  max-width: 44px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--dg);
+}
+.dg-vc.piek i {
+  background: var(--dg-piek);
+}
+.dg-vc .n {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  line-height: 1;
+  margin-bottom: 3px;
+  white-space: nowrap;
+}
+.dg-vc .n.veel {
+  font-size: 10px;
+}
+.dg-vc.piek .n {
+  color: var(--ink);
+}
+.dg-x {
+  display: flex;
+  gap: clamp(2px, 0.6vw, 8px);
+}
+.dg-x span {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dg-x span small {
+  display: block;
+  font-size: 10.5px;
+}
+.dg-vbw {
+  position: relative;
+}
+.dg-lijn {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed var(--ink-3);
+  pointer-events: none;
+}
+.dg-lijn span {
+  position: absolute;
+  right: 0;
+  top: -17px;
+  font-size: 11px;
+  color: var(--ink-3);
+  background: var(--surface-1);
+  padding: 0 4px;
+}
+.dg-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dg-hr {
+  display: grid;
+  grid-template-columns: minmax(84px, 34%) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 30px;
+  font-size: 14px;
+}
+.dg-hr .l {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dg-hr .l span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-hr .l i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.dg-hr .b {
+  height: 14px;
+  border-radius: 7px;
+  background: var(--surface-0);
+  overflow: hidden;
+}
+.dg-hr .b i {
+  display: block;
+  height: 100%;
+  border-radius: 7px;
+  background: var(--dg);
+  min-width: 2px;
+}
+.dg-hr .n {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 38px;
+  text-align: right;
+}
+.dg-hr .n small {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.card.dashocc {
+  margin: 16px 0 0;
+}
+.docc-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.docc-kpis > div {
+  flex: 1 1 130px;
+  background: var(--surface-0);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.docc-kpis b {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.docc-kpis span {
+  font-size: var(--fs-cap);
+  color: var(--ink-2);
+}
+.docc-h {
+  font-size: var(--fs-cap);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 14px 0 6px;
+}
+.docc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.docc-chips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.docc-chips i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.docc-tafels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.docc-t {
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.docc-t.vrij {
+  color: var(--ink-3);
+  background: var(--surface-0);
+}
+.docc-t .k {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+}
+.docc-t .k span {
+  font-weight: 400;
+  color: var(--ink-3);
+  font-size: var(--fs-cap);
+}
+.docc-t .r {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  margin-top: 3px;
+}
+.docc-t .r b {
+  min-width: 34px;
+}
+.docc-t .r span {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 1100px) {
+  .todaygrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

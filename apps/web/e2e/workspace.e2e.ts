@@ -284,6 +284,37 @@ const SETTINGS = ['general', 'hours', 'avail', 'zones', 'stay', 'arrival', 'rule
   'hq',
 ]);
 
+test('Today: five tiles, the occupancy details and the chart cards (FEAT-024 P7)', async ({ browser }) => {
+  const page = await open(browser, { width: 1440, height: 900 });
+  await page.goto(`/l/${UTRECHT}/today`);
+  const id = await book(page, '18:00', `Vandaag ${run}`, 'Bij het raam');
+  ids.push(id);
+  await page.goto(`/l/${UTRECHT}/today?date=${DATE}`);
+  await expect(page.getByText('Nog geen reviewbron gekoppeld')).toBeVisible();
+  const tile = page.getByRole('button', { name: /Bezetting/ });
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-expanded', 'true');
+  const details = page.getByRole('region', { name: /^Bezetting / });
+  await expect(details.getByText('tafels met een reservering')).toBeVisible();
+  // The booking has no table yet: it counts under "still without a table" and in its service.
+  await expect(details.getByText('nog zonder tafel')).toBeVisible();
+  await expect(details.getByText('Per dienst')).toBeVisible();
+  await expect(details.getByText('Per tafel · gasten / plaatsen')).toBeVisible();
+  for (const title of [
+    'Bezetting door de dag',
+    'Aankomsten per uur',
+    'Gasten komende 7 dagen',
+    'Gasten per type',
+    'Reserveringen per herkomst',
+    'Reserveringen per groepsgrootte',
+    'Reserveringen per status',
+  ]) {
+    await expect(page.getByRole('region', { name: title, exact: true })).toBeVisible();
+  }
+  await shot(page, 'today-details');
+  await page.context().close();
+});
+
 test('no settings list hides content it cannot scroll to, on wide screens (item 8)', async ({ browser }) => {
   test.setTimeout(180_000);
   for (const width of [1280, 1440, 1920]) {

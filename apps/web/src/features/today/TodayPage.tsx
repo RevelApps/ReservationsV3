@@ -1,7 +1,8 @@
 import type { Locale, TodayFigures } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
+import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate, formatBusinessDateShort, isBusinessDate } from '../../lib/i18n';
@@ -9,7 +10,9 @@ import { useCan } from '../../lib/session/permissions';
 import { Icon, type IconName } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { number, percent } from '../reports/format';
-import { useScope } from '../reservations/queries';
+import { useFloor, useScope } from '../reservations/queries';
+import { useReservationTypes } from '../settings/queries';
+import { DayCharts, OccupancyDetails, OccupancyThroughDay } from './TodayCharts';
 
 /**
  * Today (FEAT-014 items 4–5, FEAT-017; register DR-144, DR-154), after the
@@ -34,6 +37,52 @@ export function TodayPage() {
     queryFn: () => api.today(scope, date),
   });
   const go = (next: string) => setParams(next === today ? {} : { date: next }, { replace: true });
+  // FEAT-024 P7: the details card behind the Occupancy tile and the chart cards.
+  const [details, setDetails] = useState(false);
+  const detailsId = useId();
+  const readable = can('reservation.read');
+  const dayList = useQuery({
+    queryKey: ['reservations', scope.locationId, date],
+    queryFn: () => api.reservations(scope, date),
+    enabled: readable,
+  });
+  const week = useQuery({
+    queryKey: ['reservations', scope.locationId, 'day-summary', today, addDays(today, 6)],
+    queryFn: () => api.daySummary(scope, today, addDays(today, 6)),
+    enabled: readable,
+  });
+  const thisDay = useQuery({
+    queryKey: ['reservations', scope.locationId, 'day-summary', date, date],
+    queryFn: () => api.daySummary(scope, date, date),
+    enabled: readable && details,
+  });
+  const floor = useFloor(date);
+  const typeData = useReservationTypes().data;
+  const types = useMemo(
+    () => new Map((typeData?.items ?? []).map((x) => [x.id, { name: x.name, colour: x.colour }])),
+    [typeData],
+  );
+  const nowMinute =
+    date === today
+      ? (() => {
+          const [h, m] = new Intl.DateTimeFormat('en-GB', {
+            timeZone: location.timezone,
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          })
+            .format(new Date())
+            .split(':')
+            .map(Number) as [number, number];
+          return h * 60 + m;
+        })()
+      : null;
+  const longDate = new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${date}T12:00:00Z`));
   const hour = Number(
     new Intl.DateTimeFormat('en-GB', { timeZone: location.timezone, hour: '2-digit', hourCycle: 'h23' }).format(
       new Date(),
@@ -59,15 +108,24 @@ export function TodayPage() {
           >
             <Icon name="left" />
           </button>
-          <span className="datebox" aria-live="polite">
+          {/* FEAT-024 P7: the date (without the year, as the prototype) opens the browser's date picker. */}
+          <label className="datebox datepick">
             <Icon name="calendar" />
-            <time dateTime={date}>
-              <span className="date-full">{formatBusinessDate(date, locale)}</span>
+            <time dateTime={date} aria-live="polite">
+              <span className="date-full">{longDate}</span>
               <span className="date-short" aria-hidden="true">
                 {formatBusinessDateShort(date, locale, today)}
               </span>
             </time>
-          </span>
+            <input
+              type="date"
+              aria-label={t('day.pick')}
+              value={date}
+              onChange={(e) => {
+                if (isBusinessDate(e.target.value)) go(e.target.value);
+              }}
+            />
+          </label>
           <button type="button" className="iconbtn" aria-label={t('day.next')} onClick={() => go(addDays(date, 1))}>
             <Icon name="right" />
           </button>
@@ -98,7 +156,6 @@ export function TodayPage() {
               unit={t('today.figures.reservations')}
               compare={compare('relative', overview.data.figures, overview.data.previous, 'reservations')}
               weekday={weekday}
-              to={`/l/${location.id}/reservations?date=${date}`}
             />
             <Figure
               icon="users"
@@ -117,6 +174,9 @@ export function TodayPage() {
               unit={t('today.figures.occupancy')}
               compare={compare('points', overview.data.figures, overview.data.previous, 'occupancy')}
               weekday={weekday}
+              toggle={
+                readable ? { open: details, controls: detailsId, onToggle: () => setDetails((v) => !v) } : undefined
+              }
             />
             <Figure
               icon="user"
@@ -127,8 +187,40 @@ export function TodayPage() {
               weekday={weekday}
               upIsBad
             />
+            {/* The prototype's Reviews tile: no review source is connected yet (register DR-161 q). */}
+            <Figure
+              icon="star"
+              label={t('today.figures.reviewsLabel')}
+              value="–"
+              unit={t('today.figures.reviewsNone')}
+              compare={null}
+              weekday={weekday}
+            />
           </div>
-          <OccupancyCard byTime={overview.data.byTime} seats={overview.data.seats} locale={locale} />
+          {details && readable ? (
+            <OccupancyDetails
+              id={detailsId}
+              title={t('today.occ.title', { date: longDate })}
+              reservations={dayList.data?.items ?? []}
+              floor={floor.data}
+              services={thisDay.data?.items[0]?.services ?? []}
+              types={types}
+              nowMinute={nowMinute}
+              onClose={() => setDetails(false)}
+            />
+          ) : null}
+          <div className="dgrid">
+            <OccupancyThroughDay byTime={overview.data.byTime} seats={overview.data.seats} locale={locale} />
+            {readable ? (
+              <DayCharts
+                reservations={dayList.data?.items ?? []}
+                week={week.data?.items}
+                today={today}
+                types={types}
+                locale={locale}
+              />
+            ) : null}
+          </div>
         </>
       )}
     </div>
@@ -161,7 +253,7 @@ function Figure({
   compare: comparison,
   weekday,
   upIsBad = false,
-  to,
+  toggle,
 }: {
   icon: IconName;
   label: string;
@@ -170,7 +262,7 @@ function Figure({
   compare: Comparison;
   weekday: string;
   upIsBad?: boolean;
-  to?: string;
+  toggle?: { open: boolean; controls: string; onToggle: () => void };
 }) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
@@ -196,71 +288,24 @@ function Figure({
       <span className="todayfig">
         <span className="t-label">{label}</span>
         <b>{value}</b>
-        <span className="todayunit">{unit}</span>
+        <span className="todayunit">
+          {toggle ? (toggle.open ? t('today.occ.closeDetails') : t('today.occ.openDetails')) : unit}
+        </span>
         {line ? <span className={`todaycmp${tone}`}>{line}</span> : null}
       </span>
     </>
   );
-  return to ? (
-    <Link className="card todaycard" to={to}>
+  return toggle ? (
+    <button
+      type="button"
+      className="card todaycard kpi-klik"
+      aria-expanded={toggle.open}
+      aria-controls={toggle.controls}
+      onClick={toggle.onToggle}
+    >
       {body}
-    </Link>
+    </button>
   ) : (
     <div className="card todaycard">{body}</div>
-  );
-}
-
-function OccupancyCard({
-  byTime,
-  seats,
-  locale,
-}: {
-  byTime: { time: string; guests: number }[];
-  seats: number;
-  locale: Locale;
-}) {
-  const { t } = useTranslation();
-  const peak = byTime.reduce<{ time: string; guests: number } | null>(
-    (best, slot) => (!best || slot.guests > best.guests ? slot : best),
-    null,
-  );
-  const top = Math.max(seats, peak?.guests ?? 0, 1);
-  return (
-    <section className="card todaychart" aria-labelledby="today-chart">
-      <h2 id="today-chart">{t('today.chart.title')}</h2>
-      {peak && peak.guests > 0 ? (
-        <p className="t-sm ink2">
-          {seats > 0
-            ? t('today.chart.peak', {
-                time: peak.time,
-                guests: peak.guests,
-                share: percent(peak.guests / seats, locale, 0),
-                seats,
-              })
-            : t('today.chart.peakNoSeats', { time: peak.time, guests: peak.guests })}
-        </p>
-      ) : (
-        <p className="t-sm ink2">{t('today.chart.empty')}</p>
-      )}
-      {byTime.length > 0 ? (
-        <ol className="todaybars" aria-label={t('today.chart.title')}>
-          {byTime.map((slot) => (
-            <li
-              key={slot.time}
-              className={peak && slot.guests === peak.guests && slot.guests > 0 ? 'peak' : undefined}
-              aria-label={t('today.chart.slot', { time: slot.time, guests: slot.guests })}
-            >
-              <span className="todaybar-n" aria-hidden="true">
-                {slot.guests}
-              </span>
-              <span className="todaybar" style={{ height: `${(slot.guests / top) * 100}%` }} aria-hidden="true" />
-              <span className="todaybar-t" aria-hidden="true">
-                {slot.time}
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-    </section>
   );
 }

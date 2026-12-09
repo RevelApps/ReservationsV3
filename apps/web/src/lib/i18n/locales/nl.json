@@ -3777,7 +3777,9 @@
       "occupancyLabel": "Bezetting",
       "occupancy": "Gepland",
       "noShowsLabel": "No-shows",
-      "noShows": "Deze dag"
+      "noShows": "Deze dag",
+      "reviewsLabel": "Reviews",
+      "reviewsNone": "Nog geen reviewbron gekoppeld"
     },
     "compare": {
       "up": "↑ {amount} t.o.v. vorige {weekday}",
@@ -3790,7 +3792,50 @@
       "peak": "Piek om {time}: {guests} gasten aan tafel, {share} van de {seats} plaatsen.",
       "peakNoSeats": "Piek om {time}: {guests} gasten aan tafel.",
       "empty": "Nog geen reserveringen op deze dag.",
-      "slot": "{time}: {guests} gasten"
+      "slot": "{time}: {guests} gasten",
+      "seatsLine": "{seats} plaatsen"
+    },
+    "charts": {
+      "empty": "Geen reserveringen op deze dag.",
+      "arrivals": "Aankomsten per uur",
+      "arrivalsPeak": "Drukste uur: {hour} met {guests} gasten.",
+      "week": "Gasten komende 7 dagen",
+      "weekPeak": "Drukste dag: {day} met {guests} gasten in {count, plural, one {# reservering} other {# reserveringen}}.",
+      "weekTitle": "{day}: {count, plural, one {# reservering} other {# reserveringen}}",
+      "types": "Gasten per type",
+      "noType": "Geen type",
+      "origin": "Reserveringen per herkomst",
+      "sizeTitle": "Reserveringen per groepsgrootte",
+      "sizeAverage": "Gemiddeld {average} gasten per reservering.",
+      "size": {
+        "1-2": "1–2 personen",
+        "3-4": "3–4 personen",
+        "5-6": "5–6 personen",
+        "7": "7 of meer personen"
+      },
+      "status": "Reserveringen per status"
+    },
+    "occ": {
+      "title": "Bezetting {date}",
+      "openDetails": "Tik voor details",
+      "closeDetails": "Details sluiten",
+      "close": "Details sluiten",
+      "closeShort": "Sluiten",
+      "booked": "tafels met een reservering",
+      "now": "tafels nu bezet",
+      "guests": "gasten",
+      "reservations": "reserveringen",
+      "withoutTable": "nog zonder tafel",
+      "perType": "Per type",
+      "perService": "Per dienst",
+      "perTable": "Per tafel · gasten / plaatsen",
+      "none": "Geen reserveringen",
+      "outside": "Buiten de diensten",
+      "chip": "{count, plural, one {# reservering} other {# reserveringen}} · {guests} gasten",
+      "table": "Tafel {table}",
+      "tableMeta": "{zone} · {seats} pl.",
+      "combination": "combinatie",
+      "free": "vrij"
     }
   },
   "messages": {
