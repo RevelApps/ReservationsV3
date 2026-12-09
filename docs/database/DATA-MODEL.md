@@ -423,6 +423,12 @@ organisation and location.
 `location_id`, `views`: guest opens of a card's file per calendar month of the
 location (first day of the month, CHECK). RLS by organisation and location.
 
+`location_setup_step` (FEAT-024 P10; DR-161 ad): primary key (`location_id`,
+`step`), `organisation_id`, `step` (`widget|emails`, CHECK), `done_at`,
+`done_by`: the setup steps a restaurant marked as done by hand. The other three
+steps (tables, opening hours, staff) are read from the location's data and not
+stored. Never deleted (DELETE revoked). RLS by organisation and location.
+
 `widget_embed`: primary key `location_id`, `organisation_id`, `domains`
 (text[], at most 20, CHECK), `version`, `updated_at`, `updated_by`: the hosts
 that may frame the location's widget. Never deleted (DELETE revoked). Both are

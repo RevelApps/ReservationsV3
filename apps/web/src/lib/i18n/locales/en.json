@@ -1036,7 +1036,8 @@
       "organisation": "Organisation",
       "integrations": "Connections",
       "data": "Data",
-      "team": "Team"
+      "team": "Team",
+      "start": "Getting started"
     },
     "nav": {
       "general": "Restaurant details",
@@ -1061,7 +1062,8 @@
       "import": "Import",
       "staff": "Staff",
       "wed": "Widget editor",
-      "menus": "Menus"
+      "menus": "Menus",
+      "setup": "Setup steps"
     },
     "sub": {
       "general": "Details, waitlist, walk-ins and money.",
@@ -3694,6 +3696,62 @@
       "remove": "Delete",
       "removed": "{name} deleted.",
       "updated": "Updated"
+    },
+    "setup": {
+      "title": "Reservations",
+      "sub": "In five steps you take reservations online.",
+      "viewReservations": "View reservations",
+      "firstStep": "Recommended first step",
+      "nextStep": "Next step",
+      "order": "Recommended order",
+      "orderSub": "Each step builds on the one before.",
+      "runsTitle": "After that it runs by itself",
+      "runs": "Once this is set, reservations come in through your site, Google and the phone — all in one list.",
+      "lookAround": "Have a look around first",
+      "progress": "Progress",
+      "pct": "{pct}% complete",
+      "count": "{done} of {total} steps completed",
+      "quick": "Quick actions",
+      "qaReservation": "Add reservation",
+      "qaZone": "Add zone",
+      "qaBookability": "Bookability",
+      "qaWidget": "View widget",
+      "whyTitle": "Why this order",
+      "why": "Without tables the system does not know what is free. Without bookability it does not know when. Only then does a widget make sense.",
+      "done": "Done",
+      "mark": "Mark as done",
+      "markNamed": "{step}: mark as done",
+      "notYet": "Not done yet",
+      "allDone": "Everything is set up. You are fully configured.",
+      "toGo": "{count, plural, one {Saved. # step to go.} other {Saved. # steps to go.}}",
+      "openCount": "{count, plural, one {# setup step open} other {# setup steps open}}",
+      "steps": {
+        "zones": {
+          "title": "Set up tables & zones",
+          "body": "Which rooms you have, how many tables are in them and how many seats they have.",
+          "button": "To tables & zones"
+        },
+        "hours": {
+          "title": "Set up bookability",
+          "body": "Time slots, table duration, party size and when you confirm automatically.",
+          "button": "To bookability"
+        },
+        "widget": {
+          "title": "Connect the booking widget",
+          "body": "Place the booking form on your own website.",
+          "button": "To the widget"
+        },
+        "emails": {
+          "title": "Confirmation and reminder e-mails",
+          "body": "What the guest receives after booking and on the day itself.",
+          "button": "To e-mails"
+        },
+        "users": {
+          "title": "Give staff access",
+          "body": "Who may take, change and cancel reservations.",
+          "button": "To staff"
+        }
+      }
     }
   },
   "notify": {
@@ -4356,7 +4414,10 @@
       "title": "Style your booking widget",
       "body": "Choose the look and the questions guests answer.",
       "markDone": "Mark as done"
-    }
+    },
+    "almost": "You're almost there — {open} of {total} steps open",
+    "almostSub": "Until the widget is connected, only bookings you enter yourself come in.",
+    "later": "Later"
   },
   "export": {
     "title": "Download data",

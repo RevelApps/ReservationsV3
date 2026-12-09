@@ -23,6 +23,7 @@ import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
 import { StaffPanel } from './StaffPanel';
 import { TagsPanel } from './TagsPanel';
 import { MenusPanel } from './MenusPanel';
+import { SetupPanel } from './SetupPanel';
 import { WidgetOverview } from './WidgetOverview';
 import { WidgetPanel } from './WidgetPanel';
 import { ZonesPanel } from './ZonesPanel';
@@ -50,6 +51,7 @@ const OWN_HEADING = new Set<SectionKey>([
   'pos',
   'import',
   'staff',
+  'setup',
 ]);
 
 /**
@@ -119,6 +121,8 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <BookingExperiencesPanel readOnly={readOnly} />;
     case 'menus':
       return <MenusPanel readOnly={readOnly} />;
+    case 'setup':
+      return <SetupPanel readOnly={readOnly} />;
     case 'widget':
       return <WidgetOverview readOnly={readOnly} />;
     case 'wed':

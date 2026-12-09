@@ -36,6 +36,7 @@ export type SectionKey =
   | 'pos'
   | 'import'
   | 'staff'
+  | 'setup'
   | 'hq';
 
 export interface Section {
@@ -103,6 +104,11 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
   {
     group: 'data',
     sections: [{ key: 'import', icon: 'file', read: 'import.execute', write: 'import.execute' }],
+  },
+  {
+    // FEAT-024 P10: the prototype's "Getting started" group with the five setup steps.
+    group: 'start',
+    sections: [{ key: 'setup', icon: 'spark', read: 'settings.modify', write: 'settings.modify' }],
   },
 ];
 

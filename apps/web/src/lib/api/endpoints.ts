@@ -4,6 +4,8 @@ import {
   WidgetAssetList,
   Menu,
   MenuList,
+  SetupSteps,
+  type ManualSetupStep,
   type CreateMenuRequest,
   type UpdateMenuRequest,
   WidgetAssetUploadResult,
@@ -525,6 +527,10 @@ export const api = {
     apiUpload(at(scope, '/widget-assets'), file, WidgetAssetUploadResult),
   // ---- FEAT-024 P9: menu cards as PDF (register DR-161 ab) ----
   menus: (scope: Scope) => apiRequest('GET', at(scope, '/menus'), { schema: MenuList }),
+  /** FEAT-024 P10 (DR-161 ad): the five setup steps, and marking the widget or e-mail step. */
+  setupSteps: (scope: Scope) => apiRequest('GET', at(scope, '/setup-steps'), { schema: SetupSteps }),
+  markSetupStep: (scope: Scope, step: ManualSetupStep) =>
+    apiRequest('POST', at(scope, `/setup-steps/${step}/done`), { schema: SetupSteps }),
   createMenu: (scope: Scope, body: CreateMenuRequest) =>
     apiRequest('POST', at(scope, '/menus'), { body, schema: Menu }),
   updateMenu: (scope: Scope, id: string, body: UpdateMenuRequest) =>

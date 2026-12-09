@@ -1036,7 +1036,8 @@
       "organisation": "Organisation",
       "integrations": "Connexions",
       "data": "Données",
-      "team": "Équipe"
+      "team": "Équipe",
+      "start": "Pour commencer"
     },
     "nav": {
       "general": "Informations du restaurant",
@@ -1061,7 +1062,8 @@
       "import": "Importer",
       "staff": "Personnel",
       "wed": "Éditeur du widget",
-      "menus": "Menus"
+      "menus": "Menus",
+      "setup": "Étapes de configuration"
     },
     "sub": {
       "general": "Informations, liste d'attente, clients sans réservation et argent.",
@@ -3694,6 +3696,62 @@
       "remove": "Supprimer",
       "removed": "{name} supprimé.",
       "updated": "Mis à jour"
+    },
+    "setup": {
+      "title": "Réservations",
+      "sub": "En cinq étapes, vous prenez des réservations en ligne.",
+      "viewReservations": "Voir les réservations",
+      "firstStep": "Première étape recommandée",
+      "nextStep": "Étape suivante",
+      "order": "Ordre recommandé",
+      "orderSub": "Chaque étape s'appuie sur la précédente.",
+      "runsTitle": "Ensuite, tout roule",
+      "runs": "Une fois en place, les réservations arrivent via votre site, Google et le téléphone — toutes dans une seule liste.",
+      "lookAround": "Faire d'abord un tour",
+      "progress": "Progression",
+      "pct": "{pct} % terminé",
+      "count": "{done} étapes sur {total} terminées",
+      "quick": "Actions rapides",
+      "qaReservation": "Ajouter une réservation",
+      "qaZone": "Ajouter une zone",
+      "qaBookability": "Disponibilité",
+      "qaWidget": "Voir le widget",
+      "whyTitle": "Pourquoi cet ordre",
+      "why": "Sans tables, le système ne sait pas ce qui est libre. Sans disponibilité, il ne sait pas quand. Ce n'est qu'ensuite qu'un widget a du sens.",
+      "done": "Terminé",
+      "mark": "Marquer comme terminé",
+      "markNamed": "{step} : marquer comme terminé",
+      "notYet": "Pas encore fait",
+      "allDone": "Tout est prêt. Votre configuration est complète.",
+      "toGo": "{count, plural, one {Enregistré. Encore # étape.} other {Enregistré. Encore # étapes.}}",
+      "openCount": "{count, plural, one {# étape de configuration ouverte} other {# étapes de configuration ouvertes}}",
+      "steps": {
+        "zones": {
+          "title": "Configurer tables et zones",
+          "body": "Quelles salles vous avez, combien de tables elles contiennent et combien de places elles offrent.",
+          "button": "Vers tables et zones"
+        },
+        "hours": {
+          "title": "Configurer la disponibilité",
+          "body": "Créneaux, durée de table, taille des groupes et quand vous confirmez automatiquement.",
+          "button": "Vers la disponibilité"
+        },
+        "widget": {
+          "title": "Connecter le widget de réservation",
+          "body": "Placez le formulaire de réservation sur votre propre site.",
+          "button": "Vers le widget"
+        },
+        "emails": {
+          "title": "E-mails de confirmation et de rappel",
+          "body": "Ce que le client reçoit après la réservation et le jour même.",
+          "button": "Vers les e-mails"
+        },
+        "users": {
+          "title": "Donner accès à l'équipe",
+          "body": "Qui peut prendre, modifier et annuler des réservations.",
+          "button": "Vers l'équipe"
+        }
+      }
     }
   },
   "notify": {
@@ -4356,7 +4414,10 @@
       "title": "Personnalisez votre widget de réservation",
       "body": "Choisissez l'apparence et les questions auxquelles les clients répondent.",
       "markDone": "Marquer comme terminé"
-    }
+    },
+    "almost": "Vous y êtes presque — {open} étapes sur {total} restantes",
+    "almostSub": "Tant que le widget n'est pas connecté, seules les réservations que vous saisissez vous-même arrivent.",
+    "later": "Plus tard"
   },
   "export": {
     "title": "Télécharger les données",

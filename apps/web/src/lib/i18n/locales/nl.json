@@ -1036,7 +1036,8 @@
       "organisation": "Organisatie",
       "integrations": "Verbindingen",
       "data": "Gegevens",
-      "team": "Team"
+      "team": "Team",
+      "start": "Aan de slag"
     },
     "nav": {
       "general": "Restaurantgegevens",
@@ -1061,7 +1062,8 @@
       "import": "Importeren",
       "staff": "Medewerkers",
       "wed": "Widgeteditor",
-      "menus": "Menu's"
+      "menus": "Menu's",
+      "setup": "Instapstappen"
     },
     "sub": {
       "general": "Gegevens, wachtlijst, inloop en geld.",
@@ -3694,6 +3696,62 @@
       "remove": "Verwijderen",
       "removed": "{name} verwijderd.",
       "updated": "Bijgewerkt"
+    },
+    "setup": {
+      "title": "Reserveringen",
+      "sub": "In vijf stappen neem je online reserveringen aan.",
+      "viewReservations": "Reserveringen bekijken",
+      "firstStep": "Aanbevolen eerste stap",
+      "nextStep": "Volgende stap",
+      "order": "Aanbevolen volgorde",
+      "orderSub": "Van onder naar boven bouwt elke stap voort op de vorige.",
+      "runsTitle": "Daarna loopt het vanzelf",
+      "runs": "Zodra dit staat komen reserveringen binnen via je site, Google en de telefoon — allemaal in één lijst.",
+      "lookAround": "Alvast rondkijken",
+      "progress": "Voortgang",
+      "pct": "{pct}% afgerond",
+      "count": "{done} van {total} stappen afgerond",
+      "quick": "Snelle acties",
+      "qaReservation": "Reservering toevoegen",
+      "qaZone": "Zone toevoegen",
+      "qaBookability": "Boekbaarheid",
+      "qaWidget": "Widget bekijken",
+      "whyTitle": "Waarom deze volgorde",
+      "why": "Zonder tafels weet het systeem niet wat er vrij is. Zonder boekbaarheid weet het niet wanneer. Pas daarna heeft een widget zin.",
+      "done": "Klaar",
+      "mark": "Markeer als klaar",
+      "markNamed": "{step}: markeer als klaar",
+      "notYet": "Nog niet gedaan",
+      "allDone": "Alles staat klaar. Je bent volledig ingericht.",
+      "toGo": "{count, plural, one {Opgeslagen. Nog # stap te gaan.} other {Opgeslagen. Nog # stappen te gaan.}}",
+      "openCount": "{count, plural, one {# instapstap open} other {# instapstappen open}}",
+      "steps": {
+        "zones": {
+          "title": "Tafels & zones instellen",
+          "body": "Welke ruimtes je hebt, hoeveel tafels erin staan en hoeveel plaatsen die hebben.",
+          "button": "Naar tafels & zones"
+        },
+        "hours": {
+          "title": "Boekbaarheid instellen",
+          "body": "Tijdvakken, tafelduur, groepsgrootte en wanneer je automatisch bevestigt.",
+          "button": "Naar boekbaarheid"
+        },
+        "widget": {
+          "title": "Boekingswidget koppelen",
+          "body": "Plaats het reserveerformulier op je eigen website.",
+          "button": "Naar de widget"
+        },
+        "emails": {
+          "title": "Bevestigings- en herinneringsmails",
+          "body": "Wat de gast ontvangt na het boeken en op de dag zelf.",
+          "button": "Naar e-mails"
+        },
+        "users": {
+          "title": "Medewerkers toegang geven",
+          "body": "Wie reserveringen mag aannemen, wijzigen en afzeggen.",
+          "button": "Naar medewerkers"
+        }
+      }
     }
   },
   "notify": {
@@ -4356,7 +4414,10 @@
       "title": "Richt je reserveringswidget in",
       "body": "Kies de stijl en de vragen die gasten beantwoorden.",
       "markDone": "Markeer als gedaan"
-    }
+    },
+    "almost": "Je bent er bijna — {open} van de {total} stappen open",
+    "almostSub": "Zolang de widget niet gekoppeld is, komen er alleen boekingen binnen die je zelf invoert.",
+    "later": "Later"
   },
   "export": {
     "title": "Gegevens downloaden",

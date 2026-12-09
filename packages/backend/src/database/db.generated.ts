@@ -799,6 +799,14 @@ export interface LocationServiceSettings {
   version: Generated<number>;
 }
 
+export interface LocationSetupStep {
+  done_at: Timestamp;
+  done_by: string | null;
+  location_id: string;
+  organisation_id: string;
+  step: string;
+}
+
 export interface LocationWidgetSettings {
   accent: string | null;
   ask_marketing: Generated<boolean>;
@@ -1874,6 +1882,7 @@ export interface DB {
   location_optimizer_config: LocationOptimizerConfig;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
+  location_setup_step: LocationSetupStep;
   location_widget_settings: LocationWidgetSettings;
   membership: Membership;
   notification: Notification;

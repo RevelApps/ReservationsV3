@@ -42,6 +42,7 @@ export * from './attachments/attachments.ts';
 export * from './settings/settings.ts';
 export * from './settings/offer-rules.ts';
 export * from './settings/menus.ts';
+export * from './settings/setup.ts';
 export * from './tenancy/location.ts';
 export * from './waitlist/waitlist.ts';
 // The OpenAPI registry lives in ./openapi/registry.ts and is used only by the

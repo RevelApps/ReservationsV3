@@ -320,6 +320,7 @@ import {
   ReorderMenusRequest,
   UpdateMenuRequest,
 } from '../settings/menus.ts';
+import { SetupStep, SetupSteps } from '../settings/setup.ts';
 import {
   SaveWidgetDraftRequest,
   SaveWidgetEmbedRequest,
@@ -5155,6 +5156,7 @@ function registerWidgetDesign(registry: OpenAPIRegistry): void {
   });
   registerWidgetAssetsAndEmbed(registry);
   registerMenus(registry);
+  registerSetupSteps(registry);
 }
 
 /** FEAT-021 part (b) (DR-146, DR-158): widget images and the allowed-domain list. */
@@ -5339,6 +5341,54 @@ function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
           'X-Frame-Ancestors': { schema: { type: 'string' } },
         },
       },
+    } as never,
+  });
+}
+
+/** FEAT-024 P10 (register DR-161 ad): the five setup steps of a location. */
+function registerSetupSteps(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ SetupStep, SetupSteps })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const base = '/orgs/{orgId}/locations/{locationId}/setup-steps';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location outside the caller’s scope, or unknown step (NOT_FOUND)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listSetupSteps',
+    tags: ['settings'],
+    summary:
+      'The five setup steps in order: tables, opening hours and staff read from the location, the widget and e-mails as marked (settings.modify).',
+    security: [{ session: [] }],
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The steps', 'SetupSteps'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{step}/done`,
+    operationId: 'markSetupStepDone',
+    tags: ['settings'],
+    summary:
+      'Marks the widget or e-mail step as done (settings.modify); marking it again changes nothing. Audited setup.step_done.',
+    security: [{ session: [] }],
+    parameters: [
+      ...(params('OrgId', 'LocationId') as unknown as object[]),
+      { name: 'step', in: 'path', required: true, schema: { type: 'string', enum: ['widget', 'emails'] } },
+      ...(params('IdempotencyKey', 'CsrfToken') as unknown as object[]),
+    ] as never,
+    responses: {
+      200: withRequestId('The steps', 'SetupSteps'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('SETUP_STEP_AUTOMATIC: this step is read from the location’s data'),
     } as never,
   });
 }

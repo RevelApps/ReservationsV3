@@ -1522,6 +1522,59 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
   });
 });
 
+describe('setup steps (FEAT-024 P10; register DR-161 ad)', () => {
+  const steps = (done: string[], marked: Record<string, string> = {}) => ({
+    items: ['zones', 'hours', 'widget', 'emails', 'users'].map((key) => ({
+      key,
+      done: done.includes(key),
+      manual: key === 'widget' || key === 'emails',
+      doneAt: marked[key] ?? null,
+    })),
+    done: done.length,
+    total: 5,
+  });
+
+  it('shows the next step as the hero, the others in order, progress and a badge on Settings', async () => {
+    setup({ [`GET ${BASE}/setup-steps`]: () => ok(steps(['zones', 'hours'])) });
+    renderApp(`/l/${LOC_A}/settings/setup`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringen' })).toBeInTheDocument();
+    expect(screen.getByText('Volgende stap')).toBeInTheDocument();
+    expect(document.querySelector('.hmhero')).toHaveTextContent('Boekingswidget koppelen');
+    const rows = [...document.querySelectorAll('.hmstep')].map((row) => row.querySelector('b')!.textContent);
+    expect(rows).toEqual([
+      'Tafels & zones instellen',
+      'Boekbaarheid instellen',
+      'Bevestigings- en herinneringsmails',
+      'Medewerkers toegang geven',
+    ]);
+    expect(screen.getByText('2 van 5 stappen afgerond')).toBeInTheDocument();
+    expect(screen.getByText('40% afgerond')).toBeInTheDocument();
+    // The open steps as a badge in the settings menu.
+    expect(screen.getAllByLabelText('3 instapstappen open').length).toBeGreaterThan(0);
+    // Staff is read from the data: no hand mark.
+    const staffRow = screen.getByText('Medewerkers toegang geven').closest('.hmstep')!;
+    expect(within(staffRow as HTMLElement).getByText('Nog niet gedaan')).toBeInTheDocument();
+  });
+
+  it('marks the e-mail step on the server and says how many steps are left', async () => {
+    const api = setup({
+      [`GET ${BASE}/setup-steps`]: () => ok(steps(['zones', 'hours'])),
+      [`POST ${BASE}/setup-steps/emails/done`]: () =>
+        ok(steps(['zones', 'hours', 'emails'], { emails: '2026-09-22T10:00:00.000Z' })),
+    });
+    renderApp(`/l/${LOC_A}/settings/setup`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Bevestigings- en herinneringsmails: markeer als klaar' }),
+    );
+    expect(await screen.findByText('Opgeslagen. Nog 2 stappen te gaan.')).toBeVisible();
+    expect(
+      api.calls.find((c) => c.key === `POST ${BASE}/setup-steps/emails/done`)!.headers['Idempotency-Key'],
+    ).toBeTruthy();
+    const row = screen.getByText('Bevestigings- en herinneringsmails').closest('.hmstep') as HTMLElement;
+    expect(within(row).getByText('Klaar')).toBeInTheDocument();
+  });
+});
+
 describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)', () => {
   const X1 = '0192f0a0-0000-7000-8000-00000000e001';
   const X2 = '0192f0a0-0000-7000-8000-00000000e002';

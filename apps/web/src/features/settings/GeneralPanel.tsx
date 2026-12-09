@@ -24,13 +24,13 @@ import { useScope } from '../reservations/queries';
 import { useAutosave } from './autosave';
 import { Switch } from './controls';
 import { Choice, InheritedStepper, NotYet, PartCard, PartsScreen, Row, useLocationAutosave, usePart } from './parts';
-import { useSettingsKey, useStaff } from './queries';
+import { useSettingsKey, useSetupSteps, useStaff } from './queries';
+import { SETUP_STEP_LOOK } from './SetupPanel';
 
 const KEYS = ['venue', 'wait', 'msg', 'book', 'floor', 'users', 'plan', 'setupg', 'privacy'] as const;
 type Key = (typeof KEYS)[number];
 /** Decision B9: guest data is kept 60 months after the last visit, then anonymised. */
 const RETENTION_MONTHS = 60;
-const WIDGET_DONE = (locationId: string) => `guestit.checklist.widget.${locationId}`;
 
 function detailsOf(location: Location): UpdateLocationRequest {
   return {
@@ -58,13 +58,6 @@ const serviceBody = (s: ServiceSettings): UpdateServiceSettingsRequest => {
   const { locationId: _l, ...rest } = s;
   return rest;
 };
-function widgetDone(locationId: string) {
-  try {
-    return window.localStorage.getItem(WIDGET_DONE(locationId)) === '1';
-  } catch {
-    return false;
-  }
-}
 
 /**
  * General as in the prototype v48 (FEAT-024 P8; `SCR.general`, `genEditor`):
@@ -96,8 +89,8 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
   const svc = useAutosave(service.data ?? null);
   const zones = useQuery({ queryKey: useSettingsKey('zones'), queryFn: () => api.zones(scope) });
   const tables = useQuery({ queryKey: useSettingsKey('tables'), queryFn: () => api.tables(scope) });
-  const services = useQuery({ queryKey: useSettingsKey('services'), queryFn: () => api.services(scope) });
   const staff = useStaff();
+  const setup = useSetupSteps();
   const pending = loc.query.isPending || details.isPending || capacity.isPending || service.isPending;
   if (pending) return <LoadingState />;
   const failed = loc.query.error ?? details.error ?? capacity.error ?? service.error;
@@ -121,12 +114,9 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
   const seatsOf = (zone: Zone) =>
     (tables.data?.items ?? []).filter((x) => !x.archived && x.zoneId === zone.id).reduce((n, x) => n + x.seats, 0);
   const activeStaff = (staff.data?.items ?? []).filter((m) => m.status === 'active').length;
-  const steps = [
-    { key: 'tables', done: (tables.data?.items.length ?? 0) > 0, path: 'settings/zones' },
-    { key: 'hours', done: (services.data?.items.length ?? 0) > 0, path: 'settings/hours' },
-    { key: 'widget', done: widgetDone(current.id), path: 'settings/widget' },
-  ];
-  const stepsDone = steps.filter((x) => x.done).length;
+  // FEAT-024 P10 (DR-161 ad): the five setup steps as the server keeps them.
+  const steps = (setup.data?.items ?? []).map((x) => ({ ...x, path: SETUP_STEP_LOOK[x.key].path }));
+  const stepsDone = setup.data?.done ?? 0;
   const overbooked = liveZones.filter((z) => z.overbookPct > 0);
 
   const storeDetails = (patch: Partial<UpdateLocationRequest>) =>
@@ -155,7 +145,7 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
     ].join(' · '),
     users: t('settings.general2.sumUsers', { count: activeStaff }),
     plan: t('settings.general2.sumPlan'),
-    setupg: t('settings.general2.sumSetup', { done: stepsDone, total: steps.length }),
+    setupg: t('settings.general2.sumSetup', { done: stepsDone, total: setup.data?.total ?? 5 }),
     privacy: t('settings.general2.sumPrivacy', { count: RETENTION_MONTHS }),
   };
   const parts = KEYS.map((key) => ({
@@ -428,9 +418,9 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
     setupg: (
       <div className="edsec">
         <h3>{t('settings.general2.s1')}</h3>
-        <p className="sub">{t('settings.general2.s1Sub', { done: stepsDone, total: steps.length })}</p>
+        <p className="sub">{t('settings.general2.s1Sub', { done: stepsDone, total: setup.data?.total ?? 5 })}</p>
         <div className="hmbar" style={{ marginBottom: 14 }}>
-          <i style={{ width: `${(stepsDone / steps.length) * 100}%` }} />
+          <i style={{ width: `${(stepsDone / (setup.data?.total ?? 5)) * 100}%` }} />
         </div>
         {steps.map((step) => (
           <div className="linkrow" key={step.key}>
@@ -446,8 +436,8 @@ export function GeneralPanel({ readOnly }: { readOnly: boolean }) {
               {step.done ? '✓' : '○'}
             </span>
             <span className="tx">
-              <b>{t(`checklist.${step.key}.title`)}</b>
-              <span>{t(`checklist.${step.key}.body`)}</span>
+              <b>{t(`settings.setup.steps.${step.key}.title`)}</b>
+              <span>{t(`settings.setup.steps.${step.key}.body`)}</span>
             </span>
             <button type="button" className="btn-secondary" onClick={() => go(step.path)}>
               {step.done ? t('settings.avail2.adjust') : t('settings.stay2.setUp')}

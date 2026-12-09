@@ -2258,3 +2258,204 @@ button.svc:hover {
   color: var(--ink-3);
   margin-top: 1px;
 }
+
+/* FEAT-024 P10: the setup steps (prototype v48 `SCR.setup`). */
+.work-main .hmgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(288px, 24vw, 340px);
+  gap: 20px;
+}
+.hmgrid > * {
+  min-width: 0;
+}
+@media (max-width: 1240px) {
+  .work-main .hmgrid {
+    grid-template-columns: 1fr;
+  }
+}
+.hmside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hmside .card {
+  padding: 16px 18px;
+}
+.hmside .card + .card {
+  margin-top: 0;
+}
+.hmside h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+.hmhero {
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+  padding: 20px 24px;
+}
+.hmsteps {
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.hmstep {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--divider);
+}
+.hmstep:last-child {
+  border-bottom: none;
+}
+.hmstep .hs-txt {
+  flex: 1;
+  min-width: 0;
+}
+.hmstep .hs-txt b {
+  font-size: 14.5px;
+  font-weight: 600;
+  display: block;
+}
+.hmstep .hs-txt span {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  display: block;
+  margin-top: 1px;
+}
+.hmstep > button.act {
+  flex: 0 1 196px;
+  width: 196px;
+  min-width: 128px;
+  justify-content: center;
+}
+.hmstep > .st {
+  flex: 0 1 124px;
+  width: 124px;
+  justify-content: center;
+}
+@media (max-width: 1100px) {
+  .hmstep > button.act,
+  .hmstep > .st {
+    flex: none;
+    width: auto;
+  }
+}
+@media (max-width: 860px) {
+  .hmstep {
+    flex-wrap: wrap;
+  }
+  .hmstep .hs-txt {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
+.hmtile {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.hmtile svg {
+  width: 20px;
+  height: 20px;
+}
+.hmqa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 500;
+  background: none;
+}
+.hmqa:hover {
+  color: var(--color-brand-primary);
+}
+.hmqa svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+  flex: none;
+}
+.hmqa:hover svg {
+  color: var(--color-brand-primary);
+}
+.hmgrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  margin-top: 14px;
+}
+.hmgrow .em {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--color-brand-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex: none;
+}
+.hmgrow.almost {
+  margin: 0 0 16px;
+  border-color: color-mix(in srgb, var(--color-brand-primary) 30%, var(--hairline));
+  background: var(--color-brand-tint);
+}
+.botcard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-1);
+  text-align: left;
+  width: 100%;
+  box-shadow: var(--shadow-card);
+}
+.botcard:hover {
+  border-color: var(--color-brand-primary);
+}
+.botcard .ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--color-brand-tint);
+  color: var(--color-brand-primary);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.botcard .tx {
+  flex: 1;
+  min-width: 0;
+}
+.botcard .tx b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.botcard .tx small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 1px;
+}

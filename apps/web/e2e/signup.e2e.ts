@@ -89,9 +89,18 @@ test('a restaurant signs up, opens the link and works in its 30-day trial with t
   await expect(page).toHaveURL(/\/l\/[^/]+\/reservations/);
   // FEAT-024 P1: the trial shows as a badge in the top bar (prototype), the banner only after the trial.
   await expect(page.getByText('Proefperiode · nog 30 dagen')).toBeVisible();
+  // FEAT-024 P10 (DR-161 ad): the prototype's banner over the five setup steps kept on the server.
   const checklist = page.getByRole('region', { name: 'Aan de slag' });
-  await expect(checklist).toBeVisible();
-  await expect(checklist.getByRole('link', { name: 'Stel je openingstijden in' })).toBeVisible();
+  await expect(checklist).toContainText(/Je bent er bijna — \d van de 5 stappen open/);
+  await checklist.getByRole('button', { name: 'Aan de slag' }).click();
+  await expect(page.getByRole('heading', { name: 'Reserveringen', level: 1 })).toBeVisible();
+  await expect(page.getByText(/van 5 stappen afgerond/)).toBeVisible();
+  await page.getByRole('button', { name: 'Boekingswidget koppelen: markeer als klaar' }).click();
+  await expect(page.getByText(/Opgeslagen\. Nog \d stappen? te gaan\./)).toBeVisible();
+  await page.reload();
+  // Kept on the server, not in this browser.
+  await expect(page.locator('.hmstep').filter({ hasText: 'Boekingswidget koppelen' })).toContainText('Klaar');
+  await page.goBack();
   await shot(page, '04-workspace-trial.desktop.nl');
 
   // The verified owner can return using an emailed code, without a password.

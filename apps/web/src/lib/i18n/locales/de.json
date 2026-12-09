@@ -1036,7 +1036,8 @@
       "organisation": "Organisation",
       "integrations": "Verbindungen",
       "data": "Daten",
-      "team": "Team"
+      "team": "Team",
+      "start": "Erste Schritte"
     },
     "nav": {
       "general": "Restaurantdaten",
@@ -1061,7 +1062,8 @@
       "import": "Importieren",
       "staff": "Mitarbeitende",
       "wed": "Widget-Editor",
-      "menus": "Speisekarten"
+      "menus": "Speisekarten",
+      "setup": "Einrichtungsschritte"
     },
     "sub": {
       "general": "Daten, Warteliste, Walk-ins und Geld.",
@@ -3694,6 +3696,62 @@
       "remove": "Löschen",
       "removed": "{name} gelöscht.",
       "updated": "Aktualisiert"
+    },
+    "setup": {
+      "title": "Reservierungen",
+      "sub": "In fünf Schritten nehmen Sie Online-Reservierungen an.",
+      "viewReservations": "Reservierungen ansehen",
+      "firstStep": "Empfohlener erster Schritt",
+      "nextStep": "Nächster Schritt",
+      "order": "Empfohlene Reihenfolge",
+      "orderSub": "Jeder Schritt baut auf dem vorherigen auf.",
+      "runsTitle": "Danach läuft es von selbst",
+      "runs": "Sobald das steht, kommen Reservierungen über Ihre Website, Google und das Telefon herein — alle in einer Liste.",
+      "lookAround": "Schon mal umsehen",
+      "progress": "Fortschritt",
+      "pct": "{pct} % erledigt",
+      "count": "{done} von {total} Schritten erledigt",
+      "quick": "Schnellaktionen",
+      "qaReservation": "Reservierung hinzufügen",
+      "qaZone": "Zone hinzufügen",
+      "qaBookability": "Buchbarkeit",
+      "qaWidget": "Widget ansehen",
+      "whyTitle": "Warum diese Reihenfolge",
+      "why": "Ohne Tische weiß das System nicht, was frei ist. Ohne Buchbarkeit weiß es nicht, wann. Erst dann ergibt ein Widget Sinn.",
+      "done": "Erledigt",
+      "mark": "Als erledigt markieren",
+      "markNamed": "{step}: als erledigt markieren",
+      "notYet": "Noch nicht erledigt",
+      "allDone": "Alles ist bereit. Sie sind vollständig eingerichtet.",
+      "toGo": "{count, plural, one {Gespeichert. Noch # Schritt.} other {Gespeichert. Noch # Schritte.}}",
+      "openCount": "{count, plural, one {# Einrichtungsschritt offen} other {# Einrichtungsschritte offen}}",
+      "steps": {
+        "zones": {
+          "title": "Tische & Zonen einrichten",
+          "body": "Welche Räume Sie haben, wie viele Tische darin stehen und wie viele Plätze sie haben.",
+          "button": "Zu Tischen & Zonen"
+        },
+        "hours": {
+          "title": "Buchbarkeit einrichten",
+          "body": "Zeitfenster, Tischdauer, Gruppengröße und wann Sie automatisch bestätigen.",
+          "button": "Zur Buchbarkeit"
+        },
+        "widget": {
+          "title": "Buchungswidget einbinden",
+          "body": "Platzieren Sie das Reservierungsformular auf Ihrer eigenen Website.",
+          "button": "Zum Widget"
+        },
+        "emails": {
+          "title": "Bestätigungs- und Erinnerungs-E-Mails",
+          "body": "Was der Gast nach der Buchung und am Tag selbst erhält.",
+          "button": "Zu den E-Mails"
+        },
+        "users": {
+          "title": "Mitarbeitern Zugang geben",
+          "body": "Wer Reservierungen annehmen, ändern und absagen darf.",
+          "button": "Zu den Mitarbeitern"
+        }
+      }
     }
   },
   "notify": {
@@ -4356,7 +4414,10 @@
       "title": "Buchungs-Widget gestalten",
       "body": "Wählen Sie das Aussehen und die Fragen, die Gäste beantworten.",
       "markDone": "Als erledigt markieren"
-    }
+    },
+    "almost": "Fast geschafft — {open} von {total} Schritten offen",
+    "almostSub": "Solange das Widget nicht eingebunden ist, kommen nur Buchungen herein, die Sie selbst eingeben.",
+    "later": "Später"
   },
   "export": {
     "title": "Daten herunterladen",

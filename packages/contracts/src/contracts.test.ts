@@ -208,6 +208,8 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/services',
       '/orgs/{orgId}/locations/{locationId}/services/{serviceId}',
       '/orgs/{orgId}/locations/{locationId}/settings',
+      '/orgs/{orgId}/locations/{locationId}/setup-steps',
+      '/orgs/{orgId}/locations/{locationId}/setup-steps/{step}/done',
       '/orgs/{orgId}/locations/{locationId}/staff',
       '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/permissions',
       '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/role',

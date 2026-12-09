@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCanChangeHq } from '../features/settings/queries';
+import { useCanChangeHq, useSetupSteps } from '../features/settings/queries';
 import { HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
 import { useCan, useHqCan } from '../lib/session/permissions';
 import type { IconName } from '../ui/Icon';
@@ -35,6 +35,7 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, wai
   const can = useCan();
   const hqCan = useHqCan();
   const hq = useCanChangeHq();
+  const setup = useSetupSteps(can('settings.modify'));
   const base = `/l/${location.id}`;
   const item = (route: string, key: string): NavigationItem => ({ to: `${base}/${route}`, label: t(key) });
   const module = (
@@ -106,9 +107,17 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, wai
       rail: false,
       sections: [{ label: t('shell.nav.hq'), items: hqItems }],
     });
+  // FEAT-024 P10 (DR-161 ad): the open setup steps as a badge on Settings and on Getting started.
+  const open = setup.data ? setup.data.total - setup.data.done : 0;
+  const openLabel = t('settings.setup.openCount', { count: open });
   const settings = SETTINGS_GROUPS.map(({ group, sections }) => ({
     label: t(`settings.groups.${group}`),
-    items: sections.filter((s) => can(s.read)).map((s) => item(`settings/${s.key}`, `settings.nav.${s.key}`)),
+    items: sections
+      .filter((s) => can(s.read))
+      .map((s) => ({
+        ...item(`settings/${s.key}`, `settings.nav.${s.key}`),
+        ...(s.key === 'setup' && open ? { count: open, countLabel: openLabel } : {}),
+      })),
   })).filter((section) => section.items.length > 0);
   if (hq) {
     // Head office's defaults sit with Staff under Organisation.
@@ -118,7 +127,13 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, wai
     else settings.push({ label: t('settings.groups.organisation'), items: [hqItem] });
   }
   if (settings.length)
-    groups.push({ id: 'settings', label: t('shell.nav.management'), icon: 'gear', sections: settings });
+    groups.push({
+      id: 'settings',
+      label: t('shell.nav.management'),
+      icon: 'gear',
+      ...(open ? { count: open, countLabel: openLabel } : {}),
+      sections: settings,
+    });
   groups.push({
     id: 'account',
     label: t('shell.nav.account'),
