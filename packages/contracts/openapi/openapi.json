@@ -1691,6 +1691,7 @@
             "enum": [
               "invited",
               "active",
+              "suspended",
               "revoked"
             ]
           },
@@ -1894,8 +1895,12 @@
                   "type": "string",
                   "enum": [
                     "invited",
-                    "active"
+                    "active",
+                    "suspended"
                   ]
+                },
+                "hasPin": {
+                  "type": "boolean"
                 },
                 "scope": {
                   "type": "string",
@@ -2081,6 +2086,7 @@
                 "name",
                 "email",
                 "status",
+                "hasPin",
                 "scope",
                 "role",
                 "roleDefaults",
@@ -2227,8 +2233,12 @@
             "type": "string",
             "enum": [
               "invited",
-              "active"
+              "active",
+              "suspended"
             ]
+          },
+          "hasPin": {
+            "type": "boolean"
           },
           "scope": {
             "type": "string",
@@ -2414,6 +2424,7 @@
           "name",
           "email",
           "status",
+          "hasPin",
           "scope",
           "role",
           "roleDefaults",
@@ -2511,6 +2522,278 @@
         "required": [
           "version",
           "roleKey"
+        ],
+        "additionalProperties": false
+      },
+      "StaffActiveRequest": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "active",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "StaffPinRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "StaffPinResult": {
+        "type": "object",
+        "properties": {
+          "pin": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "membershipId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "userId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "invited",
+                  "active",
+                  "suspended"
+                ]
+              },
+              "hasPin": {
+                "type": "boolean"
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "location",
+                  "organisation"
+                ]
+              },
+              "role": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{1,49}$"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              "roleDefaults": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "reservation.read",
+                    "location.read",
+                    "reservation.create",
+                    "reservation.modify",
+                    "reservation.cancel",
+                    "reservation.overbook",
+                    "table.assign",
+                    "capacity.modify",
+                    "settings.modify",
+                    "guest.read",
+                    "guest.modify",
+                    "guest.export",
+                    "guest.merge",
+                    "table.lock",
+                    "optimizer.configure",
+                    "prediction.read",
+                    "import.execute",
+                    "user.manage",
+                    "location.manage",
+                    "report.read",
+                    "audit.read",
+                    "reservation.service",
+                    "reservation.group_manage",
+                    "device.trust",
+                    "integration.manage",
+                    "organisation.create",
+                    "external_link.verify",
+                    "trial.convert",
+                    "organisation.read",
+                    "support.access",
+                    "support.manage",
+                    "import.dietary",
+                    "audit.activity_read"
+                  ]
+                }
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "reservation.read",
+                    "location.read",
+                    "reservation.create",
+                    "reservation.modify",
+                    "reservation.cancel",
+                    "reservation.overbook",
+                    "table.assign",
+                    "capacity.modify",
+                    "settings.modify",
+                    "guest.read",
+                    "guest.modify",
+                    "guest.export",
+                    "guest.merge",
+                    "table.lock",
+                    "optimizer.configure",
+                    "prediction.read",
+                    "import.execute",
+                    "user.manage",
+                    "location.manage",
+                    "report.read",
+                    "audit.read",
+                    "reservation.service",
+                    "reservation.group_manage",
+                    "device.trust",
+                    "integration.manage",
+                    "organisation.create",
+                    "external_link.verify",
+                    "trial.convert",
+                    "organisation.read",
+                    "support.access",
+                    "support.manage",
+                    "import.dietary",
+                    "audit.activity_read"
+                  ]
+                }
+              },
+              "overrides": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "permission": {
+                      "type": "string",
+                      "enum": [
+                        "reservation.read",
+                        "location.read",
+                        "reservation.create",
+                        "reservation.modify",
+                        "reservation.cancel",
+                        "reservation.overbook",
+                        "table.assign",
+                        "capacity.modify",
+                        "settings.modify",
+                        "guest.read",
+                        "guest.modify",
+                        "guest.export",
+                        "guest.merge",
+                        "table.lock",
+                        "optimizer.configure",
+                        "prediction.read",
+                        "import.execute",
+                        "user.manage",
+                        "location.manage",
+                        "report.read",
+                        "audit.read",
+                        "reservation.service",
+                        "reservation.group_manage",
+                        "device.trust",
+                        "integration.manage",
+                        "organisation.create",
+                        "external_link.verify",
+                        "trial.convert",
+                        "organisation.read",
+                        "support.access",
+                        "support.manage",
+                        "import.dietary",
+                        "audit.activity_read"
+                      ]
+                    },
+                    "granted": {
+                      "type": "boolean"
+                    },
+                    "redundant": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "permission",
+                    "granted",
+                    "redundant"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "different": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "editable": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "membershipId",
+              "userId",
+              "name",
+              "email",
+              "status",
+              "hasPin",
+              "scope",
+              "role",
+              "roleDefaults",
+              "permissions",
+              "overrides",
+              "different",
+              "editable",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "pin",
+          "member"
         ],
         "additionalProperties": false
       },
@@ -46675,6 +46958,302 @@
           },
           "422": {
             "description": "UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/active": {
+      "put": {
+        "operationId": "setStaffActive",
+        "tags": [
+          "memberships"
+        ],
+        "summary": "Switch a staff member’s access at the location off or on (user.manage, step-up; FEAT-024 P11, DR-161 ah). Off = suspended: the membership grants nothing, the person’s sessions in the organisation end, the history stays. Audited auth.membership_suspended / auth.membership_resumed.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/MembershipId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffActiveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The staff member as now",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMember"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The staff member was changed meanwhile (STALE_VERSION)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "STAFF_INVITED (the invitation was not accepted yet), VALIDATION_FAILED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/pin": {
+      "post": {
+        "operationId": "newStaffPin",
+        "tags": [
+          "memberships"
+        ],
+        "summary": "A new random six-digit PIN for an active staff member, answered once (user.manage, step-up; FEAT-024 P11, DR-161 c). Only the Argon2id hash is stored; earlier PIN failures are cleared. Audited auth.pin_reset without the PIN.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrgId"
+          },
+          {
+            "$ref": "#/components/parameters/LocationId"
+          },
+          {
+            "$ref": "#/components/parameters/MembershipId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfToken"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffPinRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new PIN, once, and the staff member",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffPinResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid session (UNAUTHENTICATED)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "STALE_VERSION, or PIN_SHARED (the person also works for another organisation)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "STAFF_NOT_ACTIVE, VALIDATION_FAILED",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

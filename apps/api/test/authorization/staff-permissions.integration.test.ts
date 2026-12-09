@@ -280,3 +280,87 @@ describe('Settings → Staff of a location (FEAT-015)', () => {
     });
   });
 });
+
+// FEAT-024 P11 (prototype v48 `staffToggle`, "Resend PIN"; register DR-161 ah, c).
+describe('Settings → Staff: access switch and a new PIN (FEAT-024 P11)', () => {
+  const send = (browser: Awaited<ReturnType<typeof signIn>>, method: 'put' | 'post', path: string, body: object) =>
+    browser.send(method, `${base()}/${path}`, body, { headers: idempotency() });
+
+  it('switching access off ends the person’s sessions and grants nothing; on again restores it', async () => {
+    const host = await person('host', 'Sven Suspend');
+    const hostBrowser = await signIn(app, host.email);
+    expect((await hostBrowser.send('get', probe('reservation.read'))).status).toBe(200);
+    const browser = await signIn(app, manager.email, { stepUp: true });
+
+    const off = await send(browser, 'put', `${host.membershipId}/active`, { active: false, version: 1 });
+    expect(off.status, JSON.stringify(off.body)).toBe(200);
+    expect(StaffMember.parse(off.body)).toMatchObject({ status: 'suspended', version: 2 });
+    // No access any more: a session on this organisation ends (401), any other is out of scope (404).
+    expect([401, 404]).toContain((await hostBrowser.send('get', probe('reservation.read'))).status);
+    // A fresh sign-in has no access at this location either.
+    const again = await signIn(app, host.email);
+    expect((await again.send('get', probe('reservation.read'))).status).toBe(404);
+
+    const stale = await send(browser, 'put', `${host.membershipId}/active`, { active: true, version: 1 });
+    expect(stale.status).toBe(409);
+    const on = await send(browser, 'put', `${host.membershipId}/active`, { active: true, version: 2 });
+    expect(StaffMember.parse(on.body)).toMatchObject({ status: 'active', version: 3 });
+    expect((await (await signIn(app, host.email)).send('get', probe('reservation.read'))).status).toBe(200);
+
+    const { rows } = await owner.query(
+      `SELECT action, after_json FROM audit_event WHERE entity_id = $1 AND action LIKE 'auth.membership_%' ORDER BY occurred_at, id`,
+      [host.membershipId],
+    );
+    expect(rows.map((r) => r.action)).toEqual(['auth.membership_suspended', 'auth.membership_resumed']);
+    expect(rows[0].after_json).toMatchObject({ status: 'suspended' });
+    expect(typeof (rows[0].after_json as { sessionsEnded: number }).sessionsEnded).toBe('number');
+  });
+
+  it('refuses one’s own membership, needs the step-up and leaves floor staff out', async () => {
+    const browser = await signIn(app, manager.email, { stepUp: true });
+    const own = await send(browser, 'put', `${manager.membershipId}/active`, { active: false, version: 1 });
+    expect(own.status).toBe(403);
+    expect(errorOf(own).code).toBe('OWN_PERMISSIONS');
+    const host = await person('host', 'Noor Nostep');
+    const plain = await signIn(app, manager.email);
+    expect((await send(plain, 'put', `${host.membershipId}/active`, { active: false, version: 1 })).status).toBe(403);
+    const floor = await person('floor_staff', 'Fay Floor');
+    const floorBrowser = await signIn(app, floor.email, { stepUp: true });
+    expect((await send(floorBrowser, 'post', `${host.membershipId}/pin`, { version: 1 })).status).toBe(403);
+  });
+
+  it('a new PIN is answered once, stored hashed, audited without the PIN', async () => {
+    const host = await person('host', 'Pien Pin');
+    const browser = await signIn(app, manager.email, { stepUp: true });
+    expect((await memberOf(browser, host.membershipId)).hasPin).toBe(false);
+    const res = await send(browser, 'post', `${host.membershipId}/pin`, { version: 1 });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const { pin, member } = res.body as { pin: string; member: StaffMember };
+    expect(pin).toMatch(/^\d{6}$/);
+    expect(StaffMember.parse(member)).toMatchObject({ hasPin: true, version: 2 });
+    const stored = await owner.query(`SELECT pin_hash FROM staff_pin WHERE user_id = $1`, [host.id]);
+    expect(stored.rows[0].pin_hash).toMatch(/^\$argon2id\$/);
+    expect(stored.rows[0].pin_hash).not.toContain(pin);
+    const audit = await owner.query(
+      `SELECT before_json, after_json FROM audit_event WHERE action = 'auth.pin_reset' AND entity_id = $1`,
+      [host.membershipId],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(JSON.stringify(audit.rows[0])).not.toContain(pin);
+  });
+
+  it('no PIN for a suspended person or one who also works for another organisation', async () => {
+    const browser = await signIn(app, manager.email, { stepUp: true });
+    const host = await person('host', 'Sara Slaap');
+    await send(browser, 'put', `${host.membershipId}/active`, { active: false, version: 1 });
+    const suspended = await send(browser, 'post', `${host.membershipId}/pin`, { version: 2 });
+    expect(suspended.status).toBe(422);
+    expect(errorOf(suspended).code).toBe('STAFF_NOT_ACTIVE');
+
+    const shared = await person('host', 'Dirk Dubbel');
+    await grant(app, shared.id, other, 'host');
+    const refused = await send(browser, 'post', `${shared.membershipId}/pin`, { version: 1 });
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('PIN_SHARED');
+  });
+});

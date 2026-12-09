@@ -534,6 +534,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Switch a staff member’s access at the location off or on (user.manage, step-up; FEAT-024 P11, DR-161 ah). Off = suspended: the membership grants nothing, the person’s sessions in the organisation end, the history stays. Audited auth.membership_suspended / auth.membership_resumed. */
+        put: operations["setStaffActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new random six-digit PIN for an active staff member, answered once (user.manage, step-up; FEAT-024 P11, DR-161 c). Only the Argon2id hash is stored; earlier PIN failures are cleared. Audited auth.pin_reset without the PIN. */
+        post: operations["newStaffPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/invitations/accept": {
         parameters: {
             query?: never;
@@ -4189,7 +4223,7 @@ export interface components {
                 name: string;
             };
             /** @enum {string} */
-            status: "invited" | "active" | "revoked";
+            status: "invited" | "active" | "suspended" | "revoked";
             invitedAt: string | null;
             acceptedAt: string | null;
         };
@@ -4220,7 +4254,8 @@ export interface components {
                 name: string;
                 email: string;
                 /** @enum {string} */
-                status: "invited" | "active";
+                status: "invited" | "active" | "suspended";
+                hasPin: boolean;
                 /** @enum {string} */
                 scope: "location" | "organisation";
                 role: {
@@ -4254,7 +4289,8 @@ export interface components {
             name: string;
             email: string;
             /** @enum {string} */
-            status: "invited" | "active";
+            status: "invited" | "active" | "suspended";
+            hasPin: boolean;
             /** @enum {string} */
             scope: "location" | "organisation";
             role: {
@@ -4284,6 +4320,44 @@ export interface components {
         StaffRoleRequest: {
             version: number;
             roleKey: string;
+        };
+        StaffActiveRequest: {
+            active: boolean;
+            version: number;
+        };
+        StaffPinRequest: {
+            version: number;
+        };
+        StaffPinResult: {
+            pin: string;
+            member: {
+                /** Format: uuid */
+                membershipId: string;
+                /** Format: uuid */
+                userId: string;
+                name: string;
+                email: string;
+                /** @enum {string} */
+                status: "invited" | "active" | "suspended";
+                hasPin: boolean;
+                /** @enum {string} */
+                scope: "location" | "organisation";
+                role: {
+                    key: string;
+                    name: string;
+                };
+                roleDefaults: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+                permissions: ("reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read")[];
+                overrides: {
+                    /** @enum {string} */
+                    permission: "reservation.read" | "location.read" | "reservation.create" | "reservation.modify" | "reservation.cancel" | "reservation.overbook" | "table.assign" | "capacity.modify" | "settings.modify" | "guest.read" | "guest.modify" | "guest.export" | "guest.merge" | "table.lock" | "optimizer.configure" | "prediction.read" | "import.execute" | "user.manage" | "location.manage" | "report.read" | "audit.read" | "reservation.service" | "reservation.group_manage" | "device.trust" | "integration.manage" | "organisation.create" | "external_link.verify" | "trial.convert" | "organisation.read" | "support.access" | "support.manage" | "import.dietary" | "audit.activity_read";
+                    granted: boolean;
+                    redundant: boolean;
+                }[];
+                different: number;
+                editable: boolean;
+                version: number;
+            };
         };
         AuditEvent: {
             /** Format: uuid */
@@ -13641,6 +13715,194 @@ export interface operations {
                 };
             };
             /** @description UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location) */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setStaffActive: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffActiveRequest"];
+            };
+        };
+        responses: {
+            /** @description The staff member as now */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMember"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The staff member was changed meanwhile (STALE_VERSION) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STAFF_INVITED (the invitation was not accepted yet), VALIDATION_FAILED */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    newStaffPin: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required on every mutation (400 IDEMPOTENCY_KEY_REQUIRED without it). Since block B15 the first successful answer is stored for 24 hours per caller and key and replayed (header Idempotent-Replayed: true); the same key with another request is 409 IDEMPOTENCY_MISMATCH, a repeat while the first runs 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+                /** @description CSRF token of the session (from the last SessionResponse or the __Host-guestit_csrf cookie). 403 CSRF_INVALID without it. */
+                "X-CSRF-Token": components["parameters"]["CsrfToken"];
+            };
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+                membershipId: components["parameters"]["MembershipId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffPinRequest"];
+            };
+        };
+        responses: {
+            /** @description The new PIN, once, and the staff member */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffPinResult"];
+                };
+            };
+            /** @description Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED) */
+            400: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description FORBIDDEN without user.manage; ROLE_NOT_GRANTABLE (the person’s or the new role exceeds your own), PERMISSION_NOT_GRANTABLE (a permission you do not hold), OWN_PERMISSIONS, CSRF_INVALID or STEP_UP_REQUIRED */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation, location or membership outside the caller’s scope, head office, or unknown (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STALE_VERSION, or PIN_SHARED (the person also works for another organisation) */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description STAFF_NOT_ACTIVE, VALIDATION_FAILED */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

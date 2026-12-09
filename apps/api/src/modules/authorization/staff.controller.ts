@@ -1,5 +1,13 @@
-import { Body, Controller, Get, Inject, Param, Put } from '@nestjs/common';
-import { type StaffList, type StaffMember, StaffPermissionsRequest, StaffRoleRequest } from '@guestit/contracts';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Put } from '@nestjs/common';
+import {
+  StaffActiveRequest,
+  type StaffList,
+  type StaffMember,
+  StaffPermissionsRequest,
+  StaffPinRequest,
+  type StaffPinResult,
+  StaffRoleRequest,
+} from '@guestit/contracts';
 import { z } from 'zod';
 import { ApiError } from '../../common/api-error';
 import { ZodBody } from '../../common/zod-body';
@@ -48,5 +56,28 @@ export class StaffController {
     @Body(new ZodBody(StaffPermissionsRequest)) body: StaffPermissionsRequest,
   ): Promise<StaffMember> {
     return this.staff.setPermissions(ctx, idOf(membershipId), body);
+  }
+
+  // FEAT-024 P11 (DR-161 ah): access at the location off or on.
+  @Put(':membershipId/active')
+  @RequirePermission('user.manage', { stepUp: true })
+  active(
+    @Ctx() ctx: RequestContext,
+    @Param('membershipId') membershipId: string,
+    @Body(new ZodBody(StaffActiveRequest)) body: StaffActiveRequest,
+  ): Promise<StaffMember> {
+    return this.staff.setActive(ctx, idOf(membershipId), body);
+  }
+
+  // FEAT-024 P11 (DR-161 c): a new PIN, shown once.
+  @Post(':membershipId/pin')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('user.manage', { stepUp: true })
+  pin(
+    @Ctx() ctx: RequestContext,
+    @Param('membershipId') membershipId: string,
+    @Body(new ZodBody(StaffPinRequest)) body: StaffPinRequest,
+  ): Promise<StaffPinResult> {
+    return this.staff.newPin(ctx, idOf(membershipId), body);
   }
 }

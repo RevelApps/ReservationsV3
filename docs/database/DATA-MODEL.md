@@ -227,6 +227,10 @@ the organisation, that the role is a standard role or the organisation's own,
 never a platform role, and that the role's scope type fits (a location role
 needs a location, an organisation role none). Tenant table with row-level
 security; the application role cannot delete memberships.
+**FEAT-024 P11 (DR-161 ah):** `status` also takes `suspended` (access switched
+off at the location: accepted, not revoked, `suspended_at` set), with
+`suspended_at` and `suspended_by`; every access check reads `status = 'active'`,
+so a suspended membership grants nothing and keeps its history.
 `platform_membership` (`user_id`, `role_id`, `reason`, `granted_by`,
 `granted_at`, `expires_at`, `revoked_at`, `revoked_by`) holds the Guestit
 roles; read-only for the application (DR-45; granted by the owner until a

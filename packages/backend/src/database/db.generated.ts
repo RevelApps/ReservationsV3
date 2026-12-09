@@ -864,6 +864,11 @@ export interface Membership {
   revoked_by: string | null;
   role_id: string;
   status: string;
+  /**
+   * FEAT-024 P11: when access was switched off (status suspended); cleared when it is switched on again (DR-161 ah).
+   */
+  suspended_at: Timestamp | null;
+  suspended_by: string | null;
   updated_at: Generated<Timestamp>;
   user_id: string;
   version: Generated<number>;

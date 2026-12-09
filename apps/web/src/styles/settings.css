@@ -1626,7 +1626,7 @@ tr[draggable='true'] .grouprow {
   color: var(--ink-3);
 }
 .zgrip:hover {
-  color: var(--ink-1);
+  color: var(--ink);
   background: var(--surface-0);
 }
 .zgrip:active {
@@ -1661,7 +1661,7 @@ tr[draggable='true'] .grouprow {
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  color: var(--ink-1);
+  color: var(--ink);
 }
 .tbtile:hover {
   border-color: var(--ink-3);
@@ -1734,7 +1734,7 @@ tr[draggable='true'] .grouprow {
   background: var(--surface-1);
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--ink-1);
+  color: var(--ink);
   cursor: pointer;
 }
 button.svc:hover {
@@ -2609,4 +2609,18 @@ button.svc:hover {
 .rev .revreply {
   display: block;
   margin: 10px 0 0;
+}
+
+/* FEAT-024 P11 (DR-161 ah): the new PIN, shown once. */
+.staffpin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.staffpin-code {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--ink);
 }

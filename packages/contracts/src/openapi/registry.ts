@@ -236,7 +236,15 @@ import { ClientConfig, HealthResponse, MonitoringRelayResponse, ReadinessRespons
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
-import { StaffList, StaffMember, StaffPermissionsRequest, StaffRoleRequest } from '../authorization/staff.ts';
+import {
+  StaffActiveRequest,
+  StaffList,
+  StaffMember,
+  StaffPermissionsRequest,
+  StaffPinRequest,
+  StaffPinResult,
+  StaffRoleRequest,
+} from '../authorization/staff.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
 import { ActivityPage, ActivityPeople, ActivityPeopleQuery, ActivityQuery } from '../audit/activity.ts';
 import {
@@ -972,6 +980,9 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
   registry.registerComponent('schemas', 'StaffMember', component(StaffMember));
   registry.registerComponent('schemas', 'StaffPermissionsRequest', component(StaffPermissionsRequest));
   registry.registerComponent('schemas', 'StaffRoleRequest', component(StaffRoleRequest));
+  registry.registerComponent('schemas', 'StaffActiveRequest', component(StaffActiveRequest));
+  registry.registerComponent('schemas', 'StaffPinRequest', component(StaffPinRequest));
+  registry.registerComponent('schemas', 'StaffPinResult', component(StaffPinResult));
   const staffChange = {
     ...scoped,
     403: err(
@@ -1028,6 +1039,43 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
       200: withRequestId('The staff member as now', 'StaffMember'),
       ...staffChange,
       422: err('UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location)'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/active',
+    operationId: 'setStaffActive',
+    tags: ['memberships'],
+    summary:
+      'Switch a staff member’s access at the location off or on (user.manage, step-up; FEAT-024 P11, DR-161 ah). ' +
+      'Off = suspended: the membership grants nothing, the person’s sessions in the organisation end, the history ' +
+      'stays. Audited auth.membership_suspended / auth.membership_resumed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffActiveRequest') } as never },
+    responses: {
+      200: withRequestId('The staff member as now', 'StaffMember'),
+      ...staffChange,
+      422: err('STAFF_INVITED (the invitation was not accepted yet), VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/pin',
+    operationId: 'newStaffPin',
+    tags: ['memberships'],
+    summary:
+      'A new random six-digit PIN for an active staff member, answered once (user.manage, step-up; FEAT-024 P11, ' +
+      'DR-161 c). Only the Argon2id hash is stored; earlier PIN failures are cleared. Audited auth.pin_reset ' +
+      'without the PIN.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffPinRequest') } as never },
+    responses: {
+      200: withRequestId('The new PIN, once, and the staff member', 'StaffPinResult'),
+      ...staffChange,
+      409: err('STALE_VERSION, or PIN_SHARED (the person also works for another organisation)'),
+      422: err('STAFF_NOT_ACTIVE, VALIDATION_FAILED'),
     },
   });
   registry.registerPath({

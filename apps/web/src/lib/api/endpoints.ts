@@ -192,6 +192,11 @@ import {
   type ReplyReviewRequest,
   Review,
   ReviewList,
+  type StaffActiveRequest,
+  type StaffPinRequest,
+  StaffPinResult,
+  type InviteRequest,
+  Membership,
 } from '@guestit/contracts';
 import { apiDownload, apiRequest, apiUpload } from './client';
 
@@ -638,6 +643,14 @@ export const api = {
       body,
       schema: StaffMember,
     }),
+  // FEAT-024 P11 (DR-161 ah, c): access switch, a new PIN shown once, invite and delete.
+  setStaffActive: (scope: Scope, membershipId: string, body: StaffActiveRequest) =>
+    apiRequest('PUT', at(scope, `/staff/${encodeURIComponent(membershipId)}/active`), { body, schema: StaffMember }),
+  newStaffPin: (scope: Scope, membershipId: string, body: StaffPinRequest) =>
+    apiRequest('POST', at(scope, `/staff/${encodeURIComponent(membershipId)}/pin`), { body, schema: StaffPinResult }),
+  inviteStaff: (organisationId: string, body: InviteRequest) =>
+    apiRequest('POST', `${org(organisationId)}/users/invite`, { body, schema: Membership }),
+  revokeMembership: (membershipId: string) => apiRequest('DELETE', `/memberships/${encodeURIComponent(membershipId)}`),
   // ---- block B32: Booking Experiences (FEAT-007; DR-95) ----
   bookingExperiences: (scope: Scope) =>
     apiRequest('GET', at(scope, '/booking-experiences'), { schema: BookingExperienceList }),

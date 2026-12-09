@@ -3,12 +3,16 @@ import {
   FLOOR_STAFF_NEVER,
   OVERRIDABLE_PERMISSIONS,
   PermissionKey,
+  type StaffActiveRequest,
   type StaffList,
   type StaffMember,
   type StaffPermissionsRequest,
+  type StaffPinRequest,
+  type StaffPinResult,
   type StaffRole,
   type StaffRoleRequest,
 } from '@guestit/contracts';
+import { randomInt } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -17,6 +21,8 @@ import { DATABASE } from '../../database/database.module';
 import type { DB } from '../../database/db.generated';
 import { withTenantContext } from '../../database/tenant-context';
 import { AuditWriter } from '../audit/audit-writer';
+import { SecretHasher } from '../identity/secrets';
+import { SessionService } from '../identity/session.service';
 import { requireDatabase } from '../identity/database-access';
 import type { Permission } from '../tenancy/access';
 import type { RequestContext } from '../tenancy/request-context';
@@ -38,6 +44,7 @@ interface MemberRow {
   role_system: boolean;
   name: string;
   email: string;
+  has_pin: boolean;
 }
 
 /** Floor Staff (the standard role) are never granted change or cancel (decision B3; DR-133). */
@@ -67,6 +74,8 @@ export class StaffPermissionsService {
     @Inject(GrantReader) private readonly grants: GrantReader,
     @Inject(MembershipWriter) private readonly writer: MembershipWriter,
     @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(SessionService) private readonly sessions: SessionService,
+    @Inject(SecretHasher) private readonly hasher: SecretHasher,
   ) {}
 
   private get db(): Database {
@@ -189,6 +198,122 @@ export class StaffPermissionsService {
     });
   }
 
+  /**
+   * FEAT-024 P11 (prototype `staffToggle`; DR-161 ah): access at the location
+   * off (suspended: grants nothing, the person's sessions in the organisation
+   * end) or on again. An invitation that was not accepted yet has no access
+   * to switch. Audited auth.membership_suspended / auth.membership_resumed.
+   */
+  setActive(ctx: RequestContext, membershipId: string, body: StaffActiveRequest): Promise<StaffMember> {
+    return this.change(ctx, membershipId, body.version, async (trx, row, _held, now) => {
+      if (row.status === 'invited') {
+        throw new ApiError(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'validation',
+          'STAFF_INVITED',
+          'This person has not accepted the invitation yet.',
+          [{ field: 'active', code: 'invited' }],
+        );
+      }
+      const wanted = body.active ? 'active' : 'suspended';
+      if (row.status === wanted) return;
+      await trx
+        .updateTable('membership')
+        .set((eb) => ({
+          status: wanted,
+          suspended_at: body.active ? null : now,
+          suspended_by: body.active ? null : ctx.userId,
+          version: eb('version', '+', 1),
+        }))
+        .where('id', '=', row.id)
+        .execute();
+      const sessionsEnded = body.active
+        ? 0
+        : await this.sessions.revokeForOrganisation(
+            trx,
+            row.user_id,
+            ctx.scope.organisationId,
+            'membership_revoked',
+            now,
+          );
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: ctx.scope.organisationId,
+          locationId: row.location_id,
+          action: body.active ? 'auth.membership_resumed' : 'auth.membership_suspended',
+          actorType: 'staff',
+          actorId: ctx.userId,
+          entityType: 'membership',
+          entityId: row.id,
+          before: { status: row.status },
+          after: { status: wanted, sessionsEnded },
+        },
+        now,
+      );
+    });
+  }
+
+  /**
+   * FEAT-024 P11 (prototype "Resend PIN"; DR-161 c): a new random six-digit
+   * PIN for an active staff member, answered once; only the Argon2id hash is
+   * stored and earlier PIN failures are cleared. The PIN belongs to the
+   * person's account, so it is refused (409 PIN_SHARED) when the person also
+   * works for another organisation. Audited auth.pin_reset, without the PIN.
+   */
+  async newPin(ctx: RequestContext, membershipId: string, body: StaffPinRequest): Promise<StaffPinResult> {
+    const pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const pinHash = await this.hasher.hash(pin);
+    const member = await this.change(ctx, membershipId, body.version, async (trx, row, _held, now) => {
+      if (row.status !== 'active') {
+        throw new ApiError(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'validation',
+          'STAFF_NOT_ACTIVE',
+          'Only a staff member with active access gets a PIN.',
+          [{ field: 'pin', code: row.status }],
+        );
+      }
+      // Read through app_user_grants: the person's memberships in other organisations are not visible here.
+      const elsewhere = (await this.grants.grants(row.user_id)).filter(
+        (g) => g.organisationId !== null && g.organisationId !== ctx.scope.organisationId,
+      ).length;
+      if (elsewhere > 0) {
+        throw ApiError.conflict('PIN_SHARED', 'This person also works elsewhere; they set their own PIN.');
+      }
+      await trx
+        .insertInto('staff_pin')
+        .values({ user_id: row.user_id, pin_hash: pinHash, set_at: now })
+        .onConflict((oc) => oc.column('user_id').doUpdateSet({ pin_hash: pinHash, set_at: now }))
+        .execute();
+      await trx
+        .updateTable('pin_failure')
+        .set({ failures: 0, disabled_until_password_at: null })
+        .where('user_id', '=', row.user_id)
+        .execute();
+      await trx
+        .updateTable('membership')
+        .set((eb) => ({ version: eb('version', '+', 1) }))
+        .where('id', '=', row.id)
+        .execute();
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: ctx.scope.organisationId,
+          locationId: row.location_id,
+          action: 'auth.pin_reset',
+          actorType: 'staff',
+          actorId: ctx.userId,
+          entityType: 'membership',
+          entityId: row.id,
+          after: { userId: row.user_id },
+        },
+        now,
+      );
+    });
+    return { pin, member };
+  }
+
   // --------------------------------------------------------------- helpers
 
   /**
@@ -272,9 +397,10 @@ export class StaffPermissionsService {
         'r.system as role_system',
         'u.name',
         sql<string>`u.email::text`.as('email'),
+        sql<boolean>`EXISTS (SELECT 1 FROM staff_pin p WHERE p.user_id = m.user_id)`.as('has_pin'),
       ])
       .where('m.organisation_id', '=', organisationId)
-      .where('m.status', 'in', ['active', 'invited'])
+      .where('m.status', 'in', ['active', 'invited', 'suspended'])
       .where((eb) => eb.or([eb('m.location_id', '=', locationId), eb('m.location_id', 'is', null)]))
       .orderBy(sql`m.location_id IS NULL`, 'desc')
       .orderBy('u.name')
@@ -327,6 +453,7 @@ export class StaffPermissionsService {
         name: row.name,
         email: row.email,
         status: row.status as StaffMember['status'],
+        hasPin: row.has_pin,
         scope: row.location_id === null ? 'organisation' : 'location',
         role: { key: row.role_key, name: row.role_name },
         roleDefaults: [...defaults],

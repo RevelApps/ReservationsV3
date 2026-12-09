@@ -1806,6 +1806,7 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     overrides: [],
     different: 0,
     editable: true,
+    hasPin: true,
     version: 1,
     ...extra,
   });
@@ -1839,7 +1840,9 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     expect(rows[1]).toHaveTextContent('Hoofdkantoor');
     expect(rows[2]).toHaveTextContent('Gastvrouw/-heer');
     expect(rows[3]).toHaveTextContent('Bediening');
-    expect(rows[3]).toHaveTextContent('1 afwijkend van de functie');
+    // FEAT-024 P11: the prototype's "n/20" count with an "afwijkend" pill, and the active count in the subtitle.
+    expect(rows[3]).toHaveTextContent('afwijkend');
+    expect(screen.getByText('3 actief · 3 in totaal')).toBeInTheDocument();
   });
 
   it('without user.manage there is no staff screen', async () => {
@@ -1849,7 +1852,8 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Medewerkers' })).toBeNull();
   });
 
-  it('switches a permission away from the role, counts it, saves it after step-up; back to the default', async () => {
+  // FEAT-024 P11 (DR-161 b): autosave — each switch is its own request (was: switches, then Save).
+  it('a permission switch is saved at once, after the step-up', async () => {
     let calls = 0;
     const api = staffApi({
       [`PUT ${BASE}/staff/${host.membershipId}/permissions`]: () => {
@@ -1860,23 +1864,30 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     renderApp(`/l/${LOC_A}/settings/staff`);
     fireEvent.click(await screen.findByRole('button', { name: 'Hanna Host' }));
     expect(await screen.findByText('volgt de functie')).toBeInTheDocument();
+    // A permission the manager does not hold cannot be switched.
+    expect(screen.getByRole('switch', { name: 'Medewerkers beheren' })).toBeDisabled();
     const exportSwitch = screen.getByRole('switch', { name: 'Gastgegevens exporteren' });
     expect(exportSwitch).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(exportSwitch);
-    fireEvent.click(screen.getByRole('switch', { name: 'Annuleren en no-show' }));
-    expect(screen.getByText('2 afwijkend van de functie')).toBeInTheDocument();
-    // A permission the manager does not hold cannot be switched.
-    expect(screen.getByRole('switch', { name: 'Medewerkers beheren' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Terug naar de standaard van Gastvrouw/-heer' }));
-    expect(screen.getByText('volgt de functie')).toBeInTheDocument();
-    fireEvent.click(exportSwitch);
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     // The step-up panel asks for fresh proof before the change goes through.
     expect(await screen.findByRole('region', { name: /bevestig/i })).toBeInTheDocument();
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/staff/${host.membershipId}/permissions`)!.body).toEqual({
       version: 1,
       overrides: [{ permission: 'guest.export', granted: true }],
     });
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+  });
+
+  it('back to the default of the role sends no overrides', async () => {
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${floorStaff.membershipId}/permissions`]: () =>
+        ok({ ...floorStaff, overrides: [], permissions: FLOOR_ROLE, different: 0, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Terug naar de standaard van Bediening' }));
+    expect(await screen.findByText('volgt de functie')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key.endsWith('/permissions'))!.body).toEqual({ version: 1, overrides: [] });
   });
 
   it('floor staff never get change or cancel; head office is read only', async () => {
@@ -1890,21 +1901,107 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Olaf Owner' }));
     expect(await screen.findByText(/Het hoofdkantoor beheert de eigenaar/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Functie' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+    // Read only: no PIN, no delete.
+    expect(screen.queryByRole('button', { name: 'Verwijderen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nieuwe pincode' })).toBeNull();
   });
 
-  it('a role change keeps the overrides and names the ones that now equal the role', async () => {
+  it('a role change is saved at once, keeps the overrides and names the ones that now equal the role', async () => {
     const api = staffApi({
       [`PUT ${BASE}/staff/${floorStaff.membershipId}/role`]: () =>
-        ok({ ...floorStaff, role: { key: 'host', name: 'Host' }, version: 2 }),
+        ok({
+          ...floorStaff,
+          role: { key: 'host', name: 'Host' },
+          roleDefaults: HOST_ROLE,
+          permissions: HOST_ROLE,
+          overrides: [{ permission: 'report.read', granted: true, redundant: true }],
+          different: 0,
+          version: 2,
+        }),
     });
     renderApp(`/l/${LOC_A}/settings/staff`);
     fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
     fireEvent.change(await screen.findByRole('combobox', { name: 'Functie' }), { target: { value: 'host' } });
-    expect(screen.getByText(/Nu gelijk aan de functie: Rapportage\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await waitFor(() => expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/role`)).toBe(1));
+    expect(await screen.findByText(/Nu gelijk aan de functie: Rapportage\./)).toBeInTheDocument();
+    expect(screen.getByText('Femke Floor volgt nu de rechten van Gastvrouw/-heer.')).toBeInTheDocument();
     expect(api.calls.find((c) => c.key.endsWith('/role'))!.body).toEqual({ version: 1, roleKey: 'host' });
     expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/permissions`)).toBe(0);
+  });
+
+  it('the Active switch in the list turns access off (FEAT-024 P11)', async () => {
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${host.membershipId}/active`]: () => ok({ ...host, status: 'suspended', version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    const access = await screen.findByRole('switch', { name: 'Toegang Hanna Host actief' });
+    expect(access).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(access);
+    expect(await screen.findByText('Hanna Host kan niet meer inloggen.')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key.endsWith('/active'))!.body).toEqual({ active: false, version: 1 });
+    expect(screen.getByRole('switch', { name: 'Toegang Hanna Host actief' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('2 actief · 3 in totaal')).toBeInTheDocument();
+    // Head office has no switch here.
+    expect(screen.queryByRole('switch', { name: 'Toegang Olaf Owner actief' })).toBeNull();
+  });
+
+  it('a new PIN is shown once; "no PIN" shows in the list (FEAT-024 P11)', async () => {
+    const noPin = { ...host, hasPin: false };
+    staffApi({
+      [`GET ${BASE}/staff`]: () => ok({ ...list, items: [owner, noPin, floorStaff] }),
+      [`POST ${BASE}/staff/${host.membershipId}/pin`]: () =>
+        ok({ pin: '482913', member: { ...noPin, hasPin: true, version: 2 } }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    expect(await screen.findByText('geen pincode')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hanna Host' }));
+    expect(await screen.findByText('Pincode ontbreekt')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Nieuwe pincode' })[0]!);
+    expect(await screen.findByText('482913')).toBeInTheDocument();
+    expect(screen.getByText(/maar één keer getoond/)).toBeInTheDocument();
+    expect(screen.getByText('Pincode ingesteld')).toBeInTheDocument();
+    expect(screen.queryByText('geen pincode')).toBeNull();
+  });
+
+  it('Delete asks first, then revokes the access (FEAT-024 P11)', async () => {
+    const api = staffApi({ [`DELETE /memberships/${host.membershipId}`]: () => ok() });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hanna Host' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Verwijderen' }));
+    expect(api.count(`DELETE /memberships/${host.membershipId}`)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, verwijderen' }));
+    expect(await screen.findByText('Hanna Host verwijderd.')).toBeInTheDocument();
+    expect(api.count(`DELETE /memberships/${host.membershipId}`)).toBe(1);
+  });
+
+  it('"Staff member +" invites by e-mail with the role (FEAT-024 P11)', async () => {
+    const api = staffApi({
+      [`POST /orgs/${ORG}/users/invite`]: (body) =>
+        ok({
+          id: id(9),
+          userId: id(59),
+          organisationId: ORG,
+          locationId: LOC_A,
+          role: { key: (body as { roleKey: string }).roleKey, name: 'Floor staff' },
+          status: 'invited',
+          invitedAt: '2026-12-09T10:00:00.000Z',
+          acceptedAt: null,
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Medewerker' }))[0]!);
+    expect(await screen.findByText('Vul voor- en achternaam in')).toBeInTheDocument();
+    const send = screen.getByRole('button', { name: 'Uitnodiging versturen' });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Voornaam/), { target: { value: 'Ivo' } });
+    fireEvent.change(screen.getByLabelText(/Achternaam/), { target: { value: 'Invite' } });
+    fireEvent.change(screen.getByLabelText(/E-mailadres/), { target: { value: 'ivo@example.nl' } });
+    fireEvent.click(send);
+    expect(await screen.findByText('Uitnodiging verstuurd naar ivo@example.nl.')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key.endsWith('/users/invite'))!.body).toMatchObject({
+      email: 'ivo@example.nl',
+      name: 'Ivo Invite',
+      roleKey: 'floor_staff',
+      locationId: LOC_A,
+    });
   });
 });

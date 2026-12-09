@@ -14,6 +14,17 @@ const env = readEnvironment();
 const UTRECHT = env.locations.utrecht;
 const { manager, floorStaff } = env.people;
 
+let seededPin: string | null = null;
+
+test.beforeAll(async () => {
+  const rows = await sql<{ pin_hash: string }>(
+    env.ownerUrl,
+    `SELECT p.pin_hash FROM staff_pin p JOIN user_ u ON u.id = p.user_id WHERE u.email = $1`,
+    [floorStaff.email],
+  );
+  seededPin = rows[0]?.pin_hash ?? null;
+});
+
 test.afterAll(async () => {
   await sql(
     env.ownerUrl,
@@ -21,6 +32,20 @@ test.afterAll(async () => {
      WHERE o.membership_id = m.id AND m.user_id = u.id AND u.email = $1`,
     [floorStaff.email],
   );
+  // FEAT-024 P11: the other suites need the floor staff member active, with the seeded PIN.
+  await sql(
+    env.ownerUrl,
+    `UPDATE membership m SET status = 'active', suspended_at = NULL, suspended_by = NULL FROM user_ u
+     WHERE m.user_id = u.id AND u.email = $1 AND m.status = 'suspended'`,
+    [floorStaff.email],
+  );
+  if (seededPin) {
+    await sql(
+      env.ownerUrl,
+      `UPDATE staff_pin p SET pin_hash = $2 FROM user_ u WHERE p.user_id = u.id AND u.email = $1`,
+      [floorStaff.email, seededPin],
+    );
+  }
 });
 
 async function confirmPassword(page: Page) {
@@ -51,11 +76,11 @@ test('the manager gives floor staff "Reports"; it applies at once and goes back 
   await expect(page.getByRole('heading', { name: 'Medewerkers', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: floorStaff.name }).click();
   await expect(page.getByRole('switch', { name: 'Boekingen wijzigen' })).toBeDisabled();
+  // FEAT-024 P11 (DR-161 b): autosave — the switch itself saves, after the step-up.
   await page.getByRole('switch', { name: 'Rapportage' }).click();
-  await expect(page.getByText('1 afwijkend van de functie').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Opslaan' }).click();
   await confirmPassword(page);
-  await expect(page.getByText('Instelling opgeslagen').first()).toBeVisible();
+  await expect(page.getByText('1 afwijkend van de functie').first()).toBeVisible();
+  await expect(page.getByText('Alle wijzigingen opgeslagen').first()).toBeVisible();
 
   // AC-1: the floor staff member's next request carries the permission; no new sign-in.
   await floor.goto(`/l/${UTRECHT}/reports`);
@@ -64,7 +89,41 @@ test('the manager gives floor staff "Reports"; it applies at once and goes back 
 
   // AC-3 and AC-2: back to the default, and the server refuses again.
   await page.getByRole('button', { name: 'Terug naar de standaard van Bediening' }).click();
-  await page.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.getByRole('row').filter({ hasText: floorStaff.name })).not.toContainText('afwijkend');
   expect(await reportStatus(floor)).toBe(403);
+});
+
+test('the manager switches access off and on and gives a new PIN, shown once (FEAT-024 P11)', async ({
+  page,
+  browser,
+}) => {
+  const floor = await (await browser.newContext({ locale: 'nl-NL' })).newPage();
+  await signIn(floor, floorStaff);
+  await floor.goto(`/l/${UTRECHT}/reservations`);
+
+  await signIn(page, manager);
+  await page.goto(`/l/${UTRECHT}/settings/staff`);
+  const access = page.getByRole('switch', { name: `Toegang ${floorStaff.name} actief` });
+  await expect(access).toHaveAttribute('aria-checked', 'true');
+  await access.click();
+  await confirmPassword(page);
+  await expect(page.getByText(`${floorStaff.name} kan niet meer inloggen.`)).toBeVisible();
+  await expect(access).toHaveAttribute('aria-checked', 'false');
+  // The floor staff member has no access any more: the location is gone from their memberships.
+  const places = await floor.evaluate(async (location) => {
+    const res = await fetch('/api/me');
+    if (res.status !== 200) return res.status;
+    const me = (await res.json()) as { memberships: { locationId: string | null }[] };
+    return me.memberships.filter((m) => m.locationId === location).length;
+  }, UTRECHT);
+  expect([0, 401]).toContain(places);
+
+  await access.click();
+  await expect(page.getByText(`${floorStaff.name} kan weer inloggen.`)).toBeVisible();
+
+  await page.getByRole('button', { name: floorStaff.name }).click();
+  await page.getByRole('button', { name: 'Nieuwe pincode' }).first().click();
+  const shown = page.getByRole('status').filter({ hasText: 'Nieuwe pincode voor' });
+  await expect(shown).toBeVisible();
+  await expect(shown.locator('.staffpin-code')).toHaveText(/^\d{6}$/);
 });
