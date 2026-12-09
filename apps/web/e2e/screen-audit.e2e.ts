@@ -11,7 +11,8 @@ import { readEnvironment, sql } from './support/environment';
 // - something sticks out of the screen outside an intentional scroll area;
 // - a table wider than its container without a scroll area of its own;
 // - a clipped label on a button, tab or menu entry;
-// - content stretching beyond 1680 px on a very wide screen.
+// - on a very wide screen, the workspace stopping short of the right edge (FEAT-024, DR-161 ak:
+//   the full width with the page margin; the 1680 px cap of DR-149 e is withdrawn).
 // The product's own audit; the prototype's tests/audit.js only showed the checks.
 
 const env = readEnvironment();
@@ -121,10 +122,11 @@ async function findings(page: Page, wide: boolean): Promise<Finding[]> {
 
       if (wide) {
         const main = document.querySelector('main');
-        if (main && main.getBoundingClientRect().width > 1681)
+        const gap = main ? document.documentElement.clientWidth - main.getBoundingClientRect().right : 0;
+        if (main && gap > 32)
           out.push({
-            kind: 'stretches without limit',
-            what: `main ${Math.round(main.getBoundingClientRect().width)} px`,
+            kind: 'stops short of the right edge',
+            what: `main leaves ${Math.round(gap)} px`,
           });
       }
       return out;

@@ -640,10 +640,10 @@
   }
 }
 
-/* ---- Very wide screens (FEAT-018 item 6) ---------------------------------- */
-/* Content does not stretch without limit: the workspace stops at 1680 px next to
-   the menus, so on a 24" or 27" screen the time grid and the lists may end
-   before the right edge. Settings keep their narrower cap (settings.css). */
+/* ---- Very wide screens (FEAT-018 item 6; FEAT-024, DR-161 ak) -------------- */
+/* The workspace uses the full width, as in the prototype: the same page margin
+   (--pad-main-x) on the right as on the left, at every screen width. The
+   earlier 1680 px cap (DR-149 e) is withdrawn at the product owner's request. */
 .cms-shell .work-main {
-  max-width: 1680px;
+  max-width: none;
 }
