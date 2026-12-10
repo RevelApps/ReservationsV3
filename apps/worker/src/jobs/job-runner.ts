@@ -34,6 +34,7 @@ import {
   s3ObjectStore,
   ScannerUnavailableError,
   scanAttachment,
+  scanMenuFile,
   scanWidgetAsset,
   scannerUrlFromEnv,
   externalDataFromEnv,
@@ -147,6 +148,15 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
           { db, store, scanner, logger: this.logger, now: () => new Date() },
           context.scope!,
           payload.assetId,
+          { number: context.attempt, last: context.attempt >= ATTACHMENT_SCAN_RETRY.retryLimit },
+        );
+      },
+      menuFileScan: (payload, context) => {
+        if (!store) throw new ScannerUnavailableError('OBJECT_STORAGE_* is not configured');
+        return scanMenuFile(
+          { db, store, scanner, logger: this.logger, now: () => new Date() },
+          context.scope!,
+          payload,
           { number: context.attempt, last: context.attempt >= ATTACHMENT_SCAN_RETRY.retryLimit },
         );
       },

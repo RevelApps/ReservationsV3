@@ -441,6 +441,140 @@ describe('search (GUEST-003)', () => {
   });
 });
 
+describe('the guest list and profile as in the prototype (FEAT-024 P6)', () => {
+  let zoneId: string;
+  const book = async (guestId: string, date: string, visit: 'expected' | 'done', name = 'Profiel Gast') =>
+    (
+      await owner.query<{ id: string }>(
+        `INSERT INTO reservation (organisation_id, location_id, guest_id, start_at, business_date, time_zone,
+           duration_min, party_size, zone_id, booking_status, visit_status, channel, source, guest_name,
+           arrived_at, seated_at, left_at)
+         VALUES ($1, $2, $3, ($4 || 'T17:00:00Z')::timestamptz, $4::date, 'Europe/Amsterdam', 90, 2, $5, 'confirmed',
+           $6, 'counter', 'phone', $7,
+           CASE WHEN $6 = 'done' THEN ($4 || 'T17:00:00Z')::timestamptz END,
+           CASE WHEN $6 = 'done' THEN ($4 || 'T17:05:00Z')::timestamptz END,
+           CASE WHEN $6 = 'done' THEN ($4 || 'T18:30:00Z')::timestamptz END)
+         RETURNING id`,
+        [org.organisationId, org.locationId, guestId, date, zoneId, visit, name],
+      )
+    ).rows[0]!.id;
+
+  beforeAll(async () => {
+    zoneId = (
+      await owner.query<{ id: string }>(
+        `INSERT INTO zone (organisation_id, location_id, name) VALUES ($1, $2, 'Profielzaal') RETURNING id`,
+        [org.organisationId, org.locationId],
+      )
+    ).rows[0]!.id;
+  });
+
+  it('the list carries visits, no-shows and the last visit at the location, and the total', async () => {
+    const guest = await create({ name: 'Zwaluw Profiel', email: nextEmail('zwaluw') });
+    await book(guest.id, '2026-10-02', 'done');
+    await book(guest.id, '2026-10-20', 'done');
+    await book(guest.id, '2026-12-01', 'expected');
+    await owner.query(
+      `INSERT INTO guest_location_data (organisation_id, location_id, guest_id, visits, no_shows)
+       VALUES ($1, $2, $3, 2, 1)
+       ON CONFLICT (guest_id, location_id) DO UPDATE SET visits = 2, no_shows = 1`,
+      [org.organisationId, org.locationId, guest.id],
+    );
+    const res = await admin.send('get', `${base()}/guests?q=zwaluw&locationId=${org.locationId}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const page = GuestPage.parse(res.body);
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({ id: guest.id, here: { visits: 2, noShows: 1, lastVisit: '2026-10-20' } });
+    // Without a location: no figures; the total still counts.
+    const plain = GuestPage.parse((await admin.send('get', `${base()}/guests?q=zwaluw`)).body);
+    expect(plain.items[0]!.here).toBeNull();
+    expect(plain.total).toBe(1);
+    // A location outside the organisation is out of reach.
+    const foreign = await admin.send('get', `${base()}/guests?locationId=0192f0a0-0000-7000-8000-00000000beef`);
+    expect(foreign.status).toBe(404);
+  });
+
+  it('the list narrows to the guests with one tag (FEAT-024 P9, the guest-tag usage list)', async () => {
+    const tagged = await create({ name: 'Kenmerk Karin', email: nextEmail('kenmerk'), tags: ['Notenallergie P9'] });
+    await create({ name: 'Kenmerk Kees', email: nextEmail('kenmerk2'), tags: ['Vaste gast P9'] });
+    const res = await admin.send('get', `${base()}/guests?tag=${encodeURIComponent('Notenallergie P9')}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const page = GuestPage.parse(res.body);
+    expect(page.items.map((g) => g.id)).toEqual([tagged.id]);
+    expect(page.total).toBe(1);
+    // Exact name, not a part of it.
+    expect(GuestPage.parse((await admin.send('get', `${base()}/guests?tag=Noten`)).body).total).toBe(0);
+  });
+
+  it('the visit history lists the guest’s reservations here, newest first', async () => {
+    const guest = await create({ name: 'Historie Henk', email: nextEmail('historie') });
+    const first = await book(guest.id, '2026-09-01', 'done');
+    const second = await book(guest.id, '2026-11-01', 'done');
+    const res = await admin.send('get', `${base()}/locations/${org.locationId}/reservations/guest/${guest.id}`);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((res.body as { items: { id: string }[] }).items.map((r) => r.id)).toEqual([second, first]);
+  });
+
+  it('"Delete" anonymises the profile and its bookings’ contact; needs the version and a reason; managers only', async () => {
+    const guest = await create({
+      name: 'Wis Wendy',
+      email: nextEmail('wis'),
+      phone: '+31612340077',
+      notes: 'Rolstoel',
+    });
+    const booking = await book(guest.id, '2026-10-05', 'done', 'Wis Wendy');
+    const url = `${base()}/guests/${guest.id}/anonymise`;
+    expect((await admin.send('post', url, { version: guest.version }, { headers: idempotency() })).status).toBe(422);
+    const stale = await admin.send(
+      'post',
+      url,
+      { version: guest.version + 1, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    // Floor staff may not.
+    const user = await createStaff(app);
+    await grant(app, user.id, { organisationId: org.organisationId, locationId: org.locationId }, 'floor_staff');
+    const floor = await signIn(app, user.email);
+    expect(
+      (
+        await floor.send(
+          'post',
+          url,
+          { version: guest.version, reason: 'Verzoek van de gast' },
+          { headers: idempotency() },
+        )
+      ).status,
+    ).toBe(403);
+    const done = await admin.send(
+      'post',
+      url,
+      { version: guest.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(done.status, JSON.stringify(done.body)).toBe(204);
+    const after = await fetchGuest(guest.id);
+    expect(after).toMatchObject({ status: 'anonymised', name: null, email: null, phone: null, notes: null });
+    expect(
+      (await owner.query('SELECT guest_name, guest_email, guest_phone FROM reservation WHERE id = $1', [booking]))
+        .rows[0],
+    ).toEqual({ guest_name: null, guest_email: null, guest_phone: null });
+    const audit = await owner.query<{ after_json: { reason: string } }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'guest.anonymised'",
+      [guest.id],
+    );
+    expect(audit.rows.map((row) => row.after_json.reason)).toEqual(['Verzoek van de gast']);
+    // Gone from the list; a second time is refused.
+    expect(GuestPage.parse((await admin.send('get', `${base()}/guests?q=wis wendy`)).body).total).toBe(0);
+    const again = await admin.send(
+      'post',
+      url,
+      { version: after.version, reason: 'Verzoek van de gast' },
+      { headers: idempotency() },
+    );
+    expect(errorOf(again).code).toBe('GUEST_NOT_LIVE');
+  });
+});
+
 describe('export (product owner 2026-11-13, DR-52)', () => {
   it('exports one guest with its merged profiles and consent history, audited with the reason', async () => {
     const target = await create({ name: 'Mila Mertens', email: nextEmail() });
@@ -512,6 +646,11 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
             {
               organisation_id: own.organisationId,
               name: 'Oud Gast',
+              // FEAT-023: the name in parts is personal data too.
+              salutation: 'company',
+              first_name: 'Oud',
+              last_name: 'Gast',
+              company_name: 'Oud Bedrijf',
               email: 'oud@example.test',
               phone: '+31612345640',
               notes: 'Allergie noten',
@@ -543,9 +682,11 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
     );
     const booking = await owner.query<{ id: string }>(
       `INSERT INTO reservation (organisation_id, location_id, guest_id, start_at, business_date, time_zone, duration_min,
-         party_size, zone_id, booking_status, channel, source, guest_name, guest_email, guest_phone, note)
+         party_size, zone_id, booking_status, channel, source, guest_name, guest_email, guest_phone, note,
+         guest_salutation, guest_first_name, guest_last_name, guest_company_name)
        VALUES ($1, $2, $3, '2021-10-01T17:00:00Z', '2021-10-01', 'Europe/Amsterdam', 90, 2, $4, 'confirmed',
-         'online', 'widget', 'Oud Gast', 'oud@example.test', '+31612345640', 'Allergie noten')
+         'online', 'widget', 'Oud Gast', 'oud@example.test', '+31612345640', 'Allergie noten',
+         'company', 'Oud', 'Gast', 'Oud Bedrijf')
        RETURNING id`,
       [own.organisationId, own.locationId, old, zone.rows[0]!.id],
     );
@@ -578,6 +719,21 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       );
     }
     await owner.query(`UPDATE guest SET invoice_details = '{"name": "Panningenevents"}' WHERE id = $1`, [old]);
+    // FEAT-024 P5 part 3: an agreement with free text on each booking; only the old guest's is cleared.
+    for (const reservationId of [booking.rows[0]!.id, other.rows[0]!.id]) {
+      await owner.query(
+        `INSERT INTO reservation_agreement (organisation_id, location_id, reservation_id, kind, text, conditions, created_at)
+         VALUES ($1, $2, $3, 'other', 'Taart voor Jan', 'Alleen zaterdag', now())`,
+        [own.organisationId, own.locationId, reservationId],
+      );
+    }
+    const agreementText = async (reservationId: string) =>
+      (
+        await owner.query<{ text: string | null; conditions: string | null; redacted: boolean }>(
+          'SELECT text, conditions, redacted_at IS NOT NULL AS redacted FROM reservation_agreement WHERE reservation_id = $1',
+          [reservationId],
+        )
+      ).rows[0];
     // FEAT-017 (DR-155 f): the old guest's text message is deleted with the anonymisation.
     await owner.query(
       `INSERT INTO guest_message (organisation_id, location_id, guest_id, reservation_id, direction, channel, body,
@@ -653,6 +809,20 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       expect(kept.rows).toEqual([
         { guest_name: null, guest_email: null, guest_phone: null, note: null, party_size: 2, guest_id: old },
       ]);
+      // FEAT-023: the name parts go with the name, on the profile and on the booking.
+      expect(
+        (await owner.query('SELECT salutation, first_name, last_name, company_name FROM guest WHERE id = $1', [old]))
+          .rows[0],
+      ).toEqual({ salutation: null, first_name: null, last_name: null, company_name: null });
+      expect(
+        (
+          await owner.query(
+            `SELECT guest_salutation, guest_first_name, guest_last_name, guest_company_name
+               FROM reservation WHERE id = $1`,
+            [booking.rows[0]!.id],
+          )
+        ).rows[0],
+      ).toEqual({ guest_salutation: null, guest_first_name: null, guest_last_name: null, guest_company_name: null });
       // The attachment is deleted, not anonymised; its file goes with the attachment purge job.
       expect(await attachmentDeleted(booking.rows[0]!.id)).toBe(true);
       expect(await attachmentDeleted(other.rows[0]!.id)).toBe(false);
@@ -660,6 +830,12 @@ describe('retention job (acceptance 6; decision B9; DR-09, DR-52)', () => {
       expect(await hasInvoice(booking.rows[0]!.id)).toBe(false);
       expect(await hasInvoice(other.rows[0]!.id)).toBe(true);
       expect(await messages()).toBe(0);
+      expect(await agreementText(booking.rows[0]!.id)).toEqual({ text: null, conditions: null, redacted: true });
+      expect(await agreementText(other.rows[0]!.id)).toEqual({
+        text: 'Taart voor Jan',
+        conditions: 'Alleen zaterdag',
+        redacted: false,
+      });
       expect((await owner.query('SELECT invoice_details FROM guest WHERE id = $1', [old])).rows[0]).toEqual({
         invoice_details: null,
       });

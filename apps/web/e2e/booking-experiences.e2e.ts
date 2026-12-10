@@ -63,18 +63,18 @@ async function guestPage(browser: Browser, ip: string, viewport: { width: number
 
 async function pickSeven(page: Page, days: number) {
   await page.goto(`/book/${slug}?date=${amsterdam(days)}`);
-  await page.getByRole('button', { name: 'Kies een tijd' }).click();
   await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button', { name: '19:00' }).click();
+  await page.getByRole('button', { name: 'Verder' }).click();
 }
 
 async function details(page: Page, name: string, address: string) {
-  await expect(page.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await page.getByLabel('Naam', { exact: true }).fill(name);
   await page.getByLabel('E-mailadres').fill(address);
   const phone = page.getByLabel('Mobiel nummer');
   if (await phone.count()) await phone.fill('06 1234 5678');
-  await page.getByRole('button', { name: 'Reservering bevestigen' }).click();
-  await expect(page.getByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Reserveren' }).click();
+  await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
 }
 
 const agreementOf = async (address: string) =>
@@ -92,21 +92,24 @@ test('the admin creates an experience and publishes it', async ({ page }) => {
   await expect(page).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
   await page.goto(`/l/${UTRECHT}/settings/bx`);
   await expect(page.getByRole('heading', { name: 'Booking Experiences', level: 1 })).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Booking Experiences op de boekingspagina' })).toHaveAttribute(
+  // FEAT-024 P9: as in v48 the master switch is in the header and the editor saves by itself.
+  await expect(page.getByRole('switch', { name: 'Booking Experiences in de widget aan' })).toHaveAttribute(
     'aria-checked',
     'true',
   );
-  await page.getByRole('button', { name: /Nieuwe experience/ }).click();
-  await page.getByLabel(/^Naam/).fill('Vroege vogels');
+  await page.getByRole('button', { name: 'Experience', exact: true }).click();
   await page.getByRole('group', { name: 'Vaste tijden' }).getByRole('button', { name: '17:30' }).click();
   await page.getByLabel('Voorwaarden voor de gast', { exact: true }).fill('Bij aankomst vóór 18:00.');
   await expect(page.getByLabel('Voorbeeld op de boekingspagina')).toContainText('Kies 17:30 in plaats van');
+  // The name last: leaving it creates the experience, paused, with everything above.
+  await page.getByLabel(/^Naam/).fill('Vroege vogels');
   await shot(page, '01-settings-editor.desktop.nl');
-  await page.getByRole('button', { name: 'Opslaan' }).click();
+  await page.getByLabel(/^Naam/).press('Tab');
   const row = page.getByRole('row').filter({ hasText: 'Vroege vogels' });
-  await expect(row).toContainText('Gepauzeerd');
-  await row.getByRole('switch', { name: 'Vroege vogels publiceren' }).click();
-  await expect(row).toContainText('Gepubliceerd');
+  const toggle = row.getByRole('switch', { name: 'Experience Vroege vogels actief' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
   await expect(row).toContainText('0 / 10');
   await shot(page, '02-settings-list.desktop.nl');
 });
@@ -190,13 +193,13 @@ test('Floor Staff see the gift and record the reward; a move asks to keep or dro
   await expect(manager.getByRole('radio', { name: 'Beloning laten vervallen' })).toBeDisabled();
   await manager.getByText(/de beloning is afgesproken voor 17:30/).scrollIntoViewIfNeeded();
   await shot(manager, '07-move-warning.desktop.nl');
-  await manager.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
+  // FEAT-024 P5: the move saves itself, but not before staff chose what happens to the reward.
   await expect(
     manager.getByText('Kies bij de Booking Experience of de beloning blijft of vervalt.').first(),
   ).toBeVisible();
   await manager.getByRole('radio', { name: 'Beloning behouden' }).check();
-  await manager.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-  await expect(manager.getByRole('status').filter({ hasText: 'Wijzigingen opgeslagen.' })).toBeVisible();
+  await expect(manager.locator('.edcard').getByText('Alle wijzigingen opgeslagen')).toBeVisible();
+  await expect(manager.getByLabel(/^Tijd\*?$/)).toHaveValue(/18:00$/);
   const [audit] = await sql<{ n: string }>(
     env.ownerUrl,
     "SELECT count(*)::text AS n FROM audit_event WHERE location_id = $1 AND action = 'reservation.experience_kept'",
@@ -222,10 +225,10 @@ test('with the master switch off the booking page asks for no offers (P18)', asy
   await signIn(admin, env.people.admin);
   await expect(admin).toHaveURL(/\/(l\/[^/]+\/reservations|select-location)/);
   await admin.goto(`/l/${UTRECHT}/settings/bx`);
-  const master = admin.getByRole('switch', { name: 'Booking Experiences op de boekingspagina' });
+  const master = admin.locator('.screenhead').getByRole('switch');
   await master.click();
   await expect(master).toHaveAttribute('aria-checked', 'false');
-  await expect(admin.getByText(/Uit: de boekingspagina toont geen aanbod/)).toBeVisible();
+  await expect(admin.getByText(/Booking Experiences staan uit/)).toBeVisible();
   await admin.context().close();
   const guest = await guestPage(browser, '10.32.0.3', { width: 1280, height: 900 });
   const asked: string[] = [];
@@ -233,7 +236,7 @@ test('with the master switch off the booking page asks for no offers (P18)', asy
     if (request.url().includes('/experiences')) asked.push(request.url());
   });
   await pickSeven(guest, 72);
-  await expect(guest.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await expect(guest.getByRole('group', { name: 'Kom iets eerder' })).toHaveCount(0);
   expect(asked).toEqual([]);
   await guest.context().close();

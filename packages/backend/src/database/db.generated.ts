@@ -214,6 +214,14 @@ export interface ConsentEvent {
   source: string;
 }
 
+export interface ConversationArchive {
+  archived_at: Timestamp;
+  archived_by: string | null;
+  guest_id: string;
+  location_id: string;
+  organisation_id: string;
+}
+
 export interface DeliveryEvent {
   channel: string;
   error_code: string | null;
@@ -400,6 +408,10 @@ export interface Guest {
    */
   archived_at: Timestamp | null;
   blocked: Generated<boolean>;
+  /**
+   * FEAT-023: the company of a business guest (salutation company).
+   */
+  company_name: string | null;
   created_at: Generated<Timestamp>;
   email: string | null;
   /**
@@ -408,6 +420,10 @@ export interface Guest {
   email_key: Generated<string | null>;
   external_id: string | null;
   external_system: string | null;
+  /**
+   * FEAT-023: the first name when given apart; name holds the full name.
+   */
+  first_name: string | null;
   id: Generated<string>;
   /**
    * Invoice details saved on the profile with *Save to guest profile* (FEAT-006 P4; block B31; DR-93): the seven fields, organisation-wide; removed on anonymisation.
@@ -418,6 +434,10 @@ export interface Guest {
    * Start of the retention period (decision B9; DR-09).
    */
   last_activity_at: Generated<Timestamp>;
+  /**
+   * FEAT-023: the last name when given apart; name holds the full name.
+   */
+  last_name: string | null;
   /**
    * Set when this profile was merged into another; cleared by an undo.
    */
@@ -430,6 +450,10 @@ export interface Guest {
    * E.164, normalised by the API with the organisation country as default region; not unique (DR-26).
    */
   phone: string | null;
+  /**
+   * FEAT-023: mr, mrs, family or company; null = none. Display only.
+   */
+  salutation: string | null;
   tags: Generated<string[]>;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
@@ -485,6 +509,25 @@ export interface GuestMessage {
   read_at: Timestamp | null;
   reservation_id: string | null;
   sent_by: string | null;
+}
+
+export interface GuestReview {
+  body: string | null;
+  created_at: Timestamp;
+  disliked: Generated<string[]>;
+  guest_id: string | null;
+  id: Generated<string>;
+  liked: Generated<string[]>;
+  location_id: string;
+  organisation_id: string;
+  redacted_at: Timestamp | null;
+  replied_at: Timestamp | null;
+  replied_by: string | null;
+  reply: string | null;
+  reservation_id: string;
+  score: number;
+  updated_at: Timestamp;
+  version: Generated<number>;
 }
 
 export interface IdempotencyRecord {
@@ -671,6 +714,38 @@ export interface LocationCapacitySettings {
   version: Generated<number>;
 }
 
+export interface LocationMenu {
+  content_type: string | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  description: string | null;
+  file_name: string | null;
+  file_uploaded_at: Timestamp | null;
+  id: Generated<string>;
+  location_id: string;
+  name: string;
+  organisation_id: string;
+  position: Generated<number>;
+  published: Generated<boolean>;
+  removed_at: Timestamp | null;
+  scan_detail: string | null;
+  scan_status: string | null;
+  scanned_at: Timestamp | null;
+  sha256: string | null;
+  size_bytes: number | null;
+  storage_key: string | null;
+  updated_at: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface LocationMenuView {
+  location_id: string;
+  menu_id: string;
+  month: Timestamp;
+  organisation_id: string;
+  views: Generated<number>;
+}
+
 export interface LocationOptimizerConfig {
   created_at: Generated<Timestamp>;
   cutoff_minutes: number | null;
@@ -751,6 +826,14 @@ export interface LocationServiceSettings {
   version: Generated<number>;
 }
 
+export interface LocationSetupStep {
+  done_at: Timestamp;
+  done_by: string | null;
+  location_id: string;
+  organisation_id: string;
+  step: string;
+}
+
 export interface LocationWidgetSettings {
   accent: string | null;
   ask_marketing: Generated<boolean>;
@@ -789,6 +872,11 @@ export interface Membership {
   revoked_by: string | null;
   role_id: string;
   status: string;
+  /**
+   * FEAT-024 P11: when access was switched off (status suspended); cleared when it is switched on again (DR-161 ah).
+   */
+  suspended_at: Timestamp | null;
+  suspended_by: string | null;
   updated_at: Generated<Timestamp>;
   user_id: string;
   version: Generated<number>;
@@ -1144,10 +1232,22 @@ export interface Reservation {
   deposit_status: Generated<string>;
   duration_min: number;
   /**
+   * FEAT-023: the company on this booking (salutation company).
+   */
+  guest_company_name: string | null;
+  /**
    * Contact as the booker gave it (block B15); personal data.
    */
   guest_email: string | null;
+  /**
+   * FEAT-023: the contact's first name on this booking; guest_name holds the full name.
+   */
+  guest_first_name: string | null;
   guest_id: string | null;
+  /**
+   * FEAT-023: the contact's last name on this booking; guest_name holds the full name.
+   */
+  guest_last_name: string | null;
   /**
    * Contact as the booker gave it (block B15); personal data, anonymised with the guest.
    */
@@ -1156,6 +1256,14 @@ export interface Reservation {
    * E.164 (block B15); personal data.
    */
   guest_phone: string | null;
+  /**
+   * FEAT-023: the contact's salutation on this booking (mr, mrs, family, company).
+   */
+  guest_salutation: string | null;
+  /**
+   * FEAT-024 P5: set by "Delete" (always cancelled first); null = shown in the day lists.
+   */
+  hidden_at: Timestamp | null;
   id: Generated<string>;
   language: Generated<string>;
   /**
@@ -1215,6 +1323,32 @@ export interface Reservation {
    */
   visit_status: Generated<string>;
   zone_id: string;
+}
+
+export interface ReservationAgreement {
+  conditions: string | null;
+  created_at: Timestamp;
+  created_by_user_id: string | null;
+  discount_group: string | null;
+  discount_kind: string | null;
+  discount_value: Numeric | null;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  organisation_id: string;
+  per: string | null;
+  product_group: string | null;
+  product_name: string | null;
+  quantity: number | null;
+  redacted_at: Timestamp | null;
+  removed_at: Timestamp | null;
+  removed_by_user_id: string | null;
+  reservation_id: string;
+  text: string | null;
+  used_at: Timestamp | null;
+  used_by_user_id: string | null;
+  used_quantity: Generated<number>;
+  version: Generated<number>;
 }
 
 export interface ReservationAttachment {
@@ -1405,16 +1539,22 @@ export interface ServiceException {
   applies_counter: boolean;
   applies_online: boolean;
   archived_at: Timestamp | null;
+  closed_from: string | null;
+  closed_to: string | null;
   created_at: Generated<Timestamp>;
   date_from: Timestamp;
   date_to: Timestamp;
+  guest_text: string | null;
   id: Generated<string>;
   kind: string;
   location_id: string;
+  name: string | null;
+  note: string | null;
   organisation_id: string;
   reason: string | null;
   updated_at: Generated<Timestamp>;
   version: Generated<number>;
+  widget_notice: Generated<boolean>;
 }
 
 export interface ServiceExceptionShift {
@@ -1749,6 +1889,7 @@ export interface DB {
   capacity_lock: CapacityLock;
   combination_table: CombinationTable;
   consent_event: ConsentEvent;
+  conversation_archive: ConversationArchive;
   delivery_event: DeliveryEvent;
   email_code_challenge: EmailCodeChallenge;
   email_outbox: EmailOutbox;
@@ -1762,6 +1903,7 @@ export interface DB {
   guest_location_data: GuestLocationData;
   guest_merge: GuestMerge;
   guest_message: GuestMessage;
+  guest_review: GuestReview;
   idempotency_record: IdempotencyRecord;
   import_job: ImportJob;
   import_mapping: ImportMapping;
@@ -1769,9 +1911,12 @@ export interface DB {
   import_source: ImportSource;
   location: Location;
   location_capacity_settings: LocationCapacitySettings;
+  location_menu: LocationMenu;
+  location_menu_view: LocationMenuView;
   location_optimizer_config: LocationOptimizerConfig;
   location_reservation_settings: LocationReservationSettings;
   location_service_settings: LocationServiceSettings;
+  location_setup_step: LocationSetupStep;
   location_widget_settings: LocationWidgetSettings;
   membership: Membership;
   notification: Notification;
@@ -1795,6 +1940,7 @@ export interface DB {
   public_request: PublicRequest;
   registration: Registration;
   reservation: Reservation;
+  reservation_agreement: ReservationAgreement;
   reservation_attachment: ReservationAttachment;
   reservation_experience: ReservationExperience;
   reservation_invoice_details: ReservationInvoiceDetails;

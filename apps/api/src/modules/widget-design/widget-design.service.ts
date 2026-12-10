@@ -132,7 +132,7 @@ export class WidgetDesignService extends ScopedRepository {
         .where('id', '=', locationOf(scope))
         .executeTakeFirstOrThrow();
       const text = await effectiveTemplate(trx, scope.organisationId, locationOf(scope), 'confirmation', language);
-      const base = (process.env.PUBLIC_BOOKING_BASE_URL || 'https://reserve.guestit.com').replace(/\/+$/, '');
+      const base = (process.env.PUBLIC_BOOKING_BASE_URL || 'https://book.guestit.nl').replace(/\/+$/, '');
       const link = `${base}/manage/preview`;
       const content = `/api/orgs/${scope.organisationId}/locations/${locationOf(scope)}/widget-assets`;
       const layout = emailLayout({

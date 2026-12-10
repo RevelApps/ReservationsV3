@@ -232,8 +232,10 @@ export interface MatrixWindow {
   /** UTC instants of the first and last column edge. */
   start: number;
   end: number;
-  /** Column starts, every 15 minutes. */
+  /** Column starts, one per slot step. */
   columns: number[];
+  /** FEAT-024 P2: the location's arrival slot step in minutes (prototype `operatorSlotStep`); 15 by default. */
+  step: number;
 }
 
 /**
@@ -260,14 +262,15 @@ export function matrixWindow(
   const hour = 60 * MINUTE;
   const start = starts.length ? Math.floor(Math.min(...starts) / hour) * hour : fallback.start;
   const end = ends.length ? Math.ceil(Math.max(...ends) / hour) * hour : fallback.end;
+  const step = day?.slotMinutes ?? SLOT_MINUTES;
   const columns: number[] = [];
-  for (let at = start; at < end; at += SLOT_MINUTES * MINUTE) columns.push(at);
-  return { start, end, columns };
+  for (let at = start; at < end; at += step * MINUTE) columns.push(at);
+  return { start, end, columns, step };
 }
 
-/** Snaps an instant to the 15-minute grid of the window. */
+/** Snaps an instant to the slot grid of the window. */
 export function snap(window: MatrixWindow, at: number): number {
-  const step = SLOT_MINUTES * MINUTE;
+  const step = (window.step ?? SLOT_MINUTES) * MINUTE;
   const snapped = window.start + Math.round((at - window.start) / step) * step;
   return Math.min(Math.max(snapped, window.start), window.end - step);
 }

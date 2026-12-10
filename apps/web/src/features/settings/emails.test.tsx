@@ -1,7 +1,7 @@
 import type { LocationSettings, NotificationLogEntry, NotificationTemplate } from '@guestit/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { error, fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
+import { fakeApi, type Handler, LOC_A, location, me, ok, ORG, renderApp } from '../../test/harness';
 import { ALL_PERMISSIONS, DATE, floor, FLOOR_STAFF, reservation } from '../../test/reservation-fixtures';
 
 // Block B22b component tests: the e-mail screen (message settings and texts),
@@ -114,69 +114,87 @@ function setup(
 }
 
 describe('messages to guests', () => {
-  it('saves the reminder, cancellation, waitlist and SMS switches with the full settings and the version', async () => {
-    const api = setup({ [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), version: 4, ...(body as object) }) });
+  // FEAT-024 P9 (DR-161 b): the prototype's list with a switch per message and a docked editor;
+  // every change saves on its own with the version (the Save button is gone).
+  it('saves the cancellation switch, the reminder threshold and keeps SMS off, each with the version', async () => {
+    const api = setup({ [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), ...(body as object), version: 4 }) });
     renderApp(`/l/${LOC_A}/settings/emails`);
     expect(await screen.findByRole('heading', { level: 1, name: 'E-mails' })).toBeInTheDocument();
+    // The confirmation always goes (SYS-001): its switch is on and cannot be changed.
+    expect(screen.getByRole('switch', { name: 'Bevestiging wordt altijd verstuurd' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('switch', { name: 'Annulering actief' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
+      version: 3,
+      cancellationEmailEnabled: false,
+      reminderEnabled: true,
+      smsEnabled: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Herinnering$/ }));
     // SMS is off by default (decision B18), and says that nothing is sent yet.
     expect(await screen.findByRole('switch', { name: 'Sms aan gasten' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByText(/Tot dan wordt er nooit een sms verstuurd/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '7 dagen' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Annuleringsmail' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
-    await screen.findByText('Instelling opgeslagen');
-    const put = api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!;
-    expect(put.body).toMatchObject({
-      version: 3,
-      reminderEnabled: true,
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/settings`).at(-1)!.body).toMatchObject({
+      version: 4,
       reminderMinDays: 7,
       cancellationEmailEnabled: false,
-      waitlistOfferEmailEnabled: true,
-      smsEnabled: false,
     });
   });
 
-  it('FEAT-019: the change e-mail is on; the review request needs a link and sends it with the switch', async () => {
-    const api = setup({
-      [`PUT ${BASE}/settings`]: (body) =>
-        (body as { reviewLink: string | null }).reviewLink
-          ? ok({ ...settings(), version: 4, ...(body as object) })
-          : error(422, 'VALIDATION_FAILED', [{ field: 'reviewLink', code: 'review_link_needed' }]),
-    });
+  it('FEAT-019: the change e-mail is on; the review request needs a link before it can be switched on', async () => {
+    const api = setup({ [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), ...(body as object), version: 4 }) });
     renderApp(`/l/${LOC_A}/settings/emails`);
-    expect(await screen.findByRole('switch', { name: 'Wijzigingsmail' })).toHaveAttribute('aria-checked', 'true');
-    const review = screen.getByRole('switch', { name: 'Reviewverzoek versturen' });
-    expect(review).toHaveAttribute('aria-checked', 'false');
-    fireEvent.click(review);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
-    expect(await screen.findByText('Vul eerst een link in die met https:// begint.')).toBeVisible();
-    fireEvent.change(screen.getByLabelText(/^Link naar je reviewpagina/), {
-      target: { value: 'https://g.page/r/abc/review' },
-    });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
-    await screen.findByText('Instelling opgeslagen');
-    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/settings`).at(-1)!.body).toMatchObject({
-      changeEmailEnabled: true,
-      reviewRequestEnabled: true,
+    expect(await screen.findByRole('switch', { name: 'Wijziging actief' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: 'Bedankt & review actief' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Bedankt & review$/ }));
+    const link = await screen.findByLabelText(/^Link naar je reviewpagina/);
+    fireEvent.change(link, { target: { value: 'g.page/r/abc' } });
+    fireEvent.blur(link);
+    expect(screen.getByText('Vul eerst een link in die met https:// begint.')).toHaveClass('field-error');
+    expect(api.count(`PUT ${BASE}/settings`)).toBe(0);
+    fireEvent.change(link, { target: { value: 'https://g.page/r/abc/review' } });
+    fireEvent.blur(link);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
+      version: 3,
       reviewLink: 'https://g.page/r/abc/review',
     });
+    const review = screen.getAllByRole('switch', { name: 'Bedankt & review actief' })[0]!;
+    await waitFor(() => expect(review).toBeEnabled());
+    fireEvent.click(review);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/settings`).at(-1)!.body).toMatchObject({
+      version: 4,
+      changeEmailEnabled: true,
+      reviewRequestEnabled: true,
+    });
   });
 
-  it('switching the reminder off disables its threshold', async () => {
+  it('with the reminder off, its threshold cannot be changed', async () => {
+    setup({ [`GET ${BASE}/settings`]: () => ok(settings({ reminderEnabled: false })) });
+    renderApp(`/l/${LOC_A}/settings/emails`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Herinnering$/ }));
+    expect(await screen.findByRole('button', { name: '2 dagen' })).toBeDisabled();
+  });
+
+  it('shows own templates and the no-show e-mail as not available, never as working', async () => {
     setup();
     renderApp(`/l/${LOC_A}/settings/emails`);
-    fireEvent.click(await screen.findByRole('switch', { name: 'Herinneringsmail' }));
-    expect(screen.getByRole('button', { name: '2 dagen' })).toBeDisabled();
+    expect(await screen.findByText('Nog geen eigen sjablonen')).toBeInTheDocument();
+    expect(screen.getByText('Niet komen opdagen').closest('tr')!.textContent).toContain('Nog niet beschikbaar');
   });
 });
 
 describe('e-mail texts', () => {
-  it('edits the Dutch confirmation with a field, previews it and saves subject, text and version', async () => {
+  it('edits the Dutch confirmation with a field, previews it and saves subject, text and version on leaving', async () => {
     const api = setup({
       [`PUT ${BASE}/notification-templates/confirmation/nl`]: (body) =>
         ok({ ...templates().items[0], ...(body as object), source: 'location', version: 1 }),
     });
     renderApp(`/l/${LOC_A}/settings/emails`);
+    fireEvent.click(await screen.findByRole('button', { name: /^Bevestiging$/ }));
     const subject = await screen.findByLabelText('Onderwerp');
     fireEvent.change(subject, { target: { value: 'Tot snel bij {restaurant}' } });
     const body = screen.getByLabelText('Tekst');
@@ -188,8 +206,6 @@ describe('e-mail texts', () => {
     const preview = screen.getByRole('region', { name: 'Voorbeeld' });
     expect(within(preview).getByText('Tot snel bij Noord Utrecht')).toBeInTheDocument();
     expect(within(preview).getByText('Hallo Jan Jansen')).toBeInTheDocument();
-    const editor = body.closest('.tpledit') as HTMLElement;
-    fireEvent.click(within(editor).getByRole('button', { name: 'Opslaan' }));
     await screen.findByText('Tekst opgeslagen');
     const put = api.calls.find((c) => c.key === `PUT ${BASE}/notification-templates/confirmation/nl`)!;
     expect(put.headers['Idempotency-Key']).toBeTruthy();
@@ -199,10 +215,11 @@ describe('e-mail texts', () => {
   it('refuses a field the message does not offer before sending anything', async () => {
     const api = setup();
     renderApp(`/l/${LOC_A}/settings/emails`);
-    fireEvent.change(await screen.findByLabelText('Tekst'), { target: { value: 'Beste {naam}' } });
+    fireEvent.click(await screen.findByRole('button', { name: /^Bevestiging$/ }));
+    const body = await screen.findByLabelText('Tekst');
+    fireEvent.change(body, { target: { value: 'Beste {naam}' } });
+    fireEvent.blur(body);
     expect(screen.getByRole('alert')).toHaveTextContent('Dit veld bestaat niet in dit bericht: {naam}');
-    const editor = screen.getByLabelText('Tekst').closest('.tpledit') as HTMLElement;
-    expect(within(editor).getByRole('button', { name: 'Opslaan' })).toBeDisabled();
     expect(api.calls.some((c) => c.key.startsWith('PUT'))).toBe(false);
   });
 
@@ -388,7 +405,7 @@ describe('the reservation’s messages', () => {
 });
 
 describe('automatic checkout (RES-007)', () => {
-  it('is chosen on the stay screen and saved with the service settings', async () => {
+  it('is chosen under General → Floor and saved with the service settings', async () => {
     const service = {
       locationId: LOC_A,
       defaultStayMinutes: 120,
@@ -399,15 +416,28 @@ describe('automatic checkout (RES-007)', () => {
       version: 2,
     };
     const api = setup({
+      [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')),
       [`GET ${BASE}/service-settings`]: () => ok(service),
+      [`GET ${BASE}/capacity-settings`]: () =>
+        ok({
+          locationId: LOC_A,
+          serviceCap: null,
+          arrivalSlotMinutes: 15,
+          arrivalMaxPerSlot: null,
+          overbookingEnabled: false,
+          holdMinutes: 10,
+          arrivalWindows: [],
+          version: 1,
+        }),
       [`PUT ${BASE}/service-settings`]: (body) => ok({ ...service, ...(body as object), version: 3 }),
     });
-    renderApp(`/l/${LOC_A}/settings/stay`);
-    const group = await screen.findByRole('group', { name: 'Automatisch uitchecken' });
-    expect(within(group).getByRole('button', { name: 'Uit' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(group).getByRole('button', { name: '30 min' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await screen.findByText('Instelling opgeslagen');
+    // FEAT-024 P8 part 4: as in v48, automatic checkout is under General → Floor & time grid,
+    // saved at once (DR-161 b).
+    renderApp(`/l/${LOC_A}/settings/general?part=floor`);
+    const select = await screen.findByRole('combobox', { name: 'Automatisch uitchecken' });
+    expect(select).toHaveValue('0');
+    fireEvent.change(select, { target: { value: '30' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-settings`)!.body).toMatchObject({
       autoCheckoutMinutes: 30,
       version: 2,

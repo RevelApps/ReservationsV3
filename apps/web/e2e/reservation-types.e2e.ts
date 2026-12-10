@@ -61,28 +61,33 @@ async function guestPage(browser: Browser, ip: string, viewport: { width: number
 /** Books on the public page with the given type; returns the page on the confirmation. */
 async function bookWithType(page: Page, type: string, days: number) {
   await page.goto(`/book/${slug}?date=${amsterdam(days)}`);
-  const question = page.getByRole('group', { name: /Waarvoor kom je/ });
+  const question = page.getByRole('radiogroup', { name: /Waar kom je voor/ });
   await expect(question).toBeVisible();
-  const next = page.getByRole('button', { name: 'Kies een tijd' });
-  // The choice is required: no time before a type.
+  const next = page.getByRole('button', { name: 'Verder' });
+  // The choice is required: a time alone does not continue without a type.
   await expect(next).toBeDisabled();
-  await question.getByRole('button', { name: type }).click();
-  await expect(next).toBeEnabled();
+  await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first().click();
+  await expect(page.getByText('Kies waarvoor je komt om verder te gaan.')).toBeVisible();
+  await expect(next).toBeDisabled();
+  await question.getByRole('radio', { name: type }).click();
+  await expect(question.getByRole('radio', { name: type })).toHaveAttribute('aria-checked', 'true');
   return { question, next };
 }
 
 async function finish(page: Page, name: string, address: string) {
-  await page.getByRole('button', { name: 'Kies een tijd' }).click();
   const first = page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first();
   await expect(first).toBeVisible();
   await first.click();
-  await expect(page.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  const next = page.getByRole('button', { name: 'Verder' });
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(page.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await page.getByLabel('Naam', { exact: true }).fill(name);
   await page.getByLabel('E-mailadres').fill(address);
   const phone = page.getByLabel('Mobiel nummer');
   if (await phone.count()) await phone.fill('06 1234 5678');
-  await page.getByRole('button', { name: 'Reservering bevestigen' }).click();
-  await expect(page.getByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Reserveren' }).click();
+  await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
 }
 
 const typeOf = async (address: string) =>
@@ -105,17 +110,18 @@ test('the admin adds types and switches the widget question on', async ({ page }
     ['Lunch', '#A8761F'],
   ] as const) {
     await page.getByRole('button', { name: /^Type/ }).click();
-    await page.getByLabel(/^Naam\b(?! ·)/).fill(name);
+    // FEAT-024 P9: the editor saves on its own (DR-161 b); the type is created once it has a name.
     await page.getByRole('button', { name: colour }).click();
-    await page.getByRole('button', { name: 'Opslaan' }).click();
+    await page.getByLabel(/^Naam\b(?! ·)/).fill(name);
+    await page.getByLabel(/^Naam\b(?! ·)/).press('Enter');
     await expect(page.getByRole('row').filter({ hasText: name })).toBeVisible();
   }
-  await expect(page.getByText('2 types · 2 actief')).toBeVisible();
+  await expect(page.getByText(/^2 types · 2 actief/)).toBeVisible();
   await shot(page, '01-settings-types.desktop.nl');
 
-  await page.goto(`/l/${AMERSFOORT}/settings/widget`);
-  // FEAT-021: the questions are a tab of the widget editor.
-  await page.getByRole('tab', { name: 'Vragen' }).click();
+  await page.goto(`/l/${AMERSFOORT}/settings/wed`);
+  // FEAT-024 (DR-161 ao): the questions sit under "More settings" in the editor's Layout tab.
+  await page.getByRole('button', { name: 'Meer instellingen' }).click();
   await page.getByRole('switch', { name: 'Vraag naar het reserveringstype' }).click();
   await page.getByRole('button', { name: 'Opslaan' }).first().click();
   await expect(page.getByText('Instelling opgeslagen')).toBeVisible();
@@ -169,10 +175,10 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   const types = page.getByRole('group', { name: 'Type', exact: true });
   await expect(types.getByRole('button', { name: 'High Wine' })).toHaveAttribute('aria-pressed', 'true');
   await shot(page, '05-editor-type.desktop.nl');
+  // FEAT-024 P5: a choice saves itself at once.
   await types.getByRole('button', { name: 'Lunch' }).click();
-  await page.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-  await expect(page.getByText('Wijzigingen opgeslagen.')).toBeVisible();
-  expect(await typeOf(address)).toBe('Lunch');
+  await expect(page.locator('.edcard').getByText('Alle wijzigingen opgeslagen')).toBeVisible();
+  await expect.poll(() => typeOf(address)).toBe('Lunch');
   const audit = await sql<{ n: number }>(
     env.ownerUrl,
     `SELECT count(*)::int AS n FROM audit_event a JOIN reservation r ON r.id = a.entity_id
@@ -181,9 +187,11 @@ test('a guest chooses a type; the team sees, counts, filters and changes it', as
   );
   expect(audit[0]!.n).toBe(1);
 
-  // Matrix: the block carries a band in the type's colour.
+  // Matrix: FEAT-024 P2 fills a live block in the type's colour (prototype typeFel) instead of a band.
   await page.goto(`/l/${AMERSFOORT}/reservations?date=${amsterdam(50)}&view=matrix`);
-  await expect(page.locator('.mx-blk .mx-type').first()).toBeVisible();
+  const filled = page.locator('.mx-blk.fel').first();
+  await expect(filled).toBeVisible();
+  expect(await filled.evaluate((e) => (e as HTMLElement).style.getPropertyValue('--tc'))).not.toBe('');
   await shot(page, '06-matrix-types.desktop.nl');
   await page.close();
 });
@@ -196,7 +204,7 @@ test('at 390 px the question fits and books; in English too', async ({ browser }
   expect(overflow).toBeLessThanOrEqual(0);
   await shot(guest, '07-booking-type.phone.nl');
   await chooseLanguage(guest, 'English');
-  await expect(guest.getByRole('group', { name: /What do you come for/ })).toBeVisible();
+  await expect(guest.getByRole('radiogroup', { name: /What are you coming for/ })).toBeVisible();
   await shot(guest, '08-booking-type.phone.en');
   await chooseLanguage(guest, 'Nederlands');
   await finish(guest, 'Pim Telefoon', address);

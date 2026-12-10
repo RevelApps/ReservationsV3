@@ -1,5 +1,15 @@
 import type { INestApplication } from '@nestjs/common';
-import { IDEMPOTENT_REPLAYED_HEADER, Reservation, ReservationList, ReservationResult } from '@guestit/contracts';
+import {
+  DaySummaryList,
+  SwapTablesResult,
+  IDEMPOTENT_REPLAYED_HEADER,
+  Reservation,
+  ReservationList,
+  ReservationReminder,
+  ReservationAgreement,
+  ReservationAgreementList,
+  ReservationResult,
+} from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createStaff, errorOf } from '../support/auth-client';
@@ -113,7 +123,16 @@ describe('create and guest matching', () => {
     const mixed = ReservationResult.parse(res.body);
     expect(mixed.guestLink).toBe('unlinked');
     expect(mixed.reservation.guestId).toBeNull();
-    expect(mixed.reservation.guest).toEqual({ name: 'Cas?', email: 'cas@example.nl', phone: '+31687654321' });
+    // FEAT-023: no name parts were given, so they are null.
+    expect(mixed.reservation.guest).toEqual({
+      name: 'Cas?',
+      email: 'cas@example.nl',
+      phone: '+31687654321',
+      salutation: null,
+      firstName: null,
+      lastName: null,
+      companyName: null,
+    });
     for (const id of [a, b, mixed].map((x) => x.reservation.id)) {
       await r.admin.send('post', r.path(`/reservations/${id}/cancel`), {}, { headers: idempotency() });
     }
@@ -305,6 +324,334 @@ describe('read, list and change', () => {
         made.id,
       ]),
     ).toBe(1);
+  });
+});
+
+describe('swapping tables (FEAT-024 P2, prototype wisselDoe)', () => {
+  const day = '2026-10-15'; // Thursday, used by no other test
+  const make = async (seat: string, partySize: number, date = day) =>
+    ReservationResult.parse((await create({ date, seat: table(seat), time: '19:00', partySize })).body).reservation;
+  const read = async (id: string) => Reservation.parse((await r.admin.send('get', r.path(`/reservations/${id}`))).body);
+  const swap = (id: string, payload: Record<string, unknown>) =>
+    r.admin.send('post', r.path(`/reservations/${id}/swap`), payload, { headers: idempotency() });
+
+  it('moves each booking onto the other one’s table in one change, audited with the partner', async () => {
+    const a = await make(r.k1.id, 2);
+    const b = await make(r.k2.id, 4);
+    const res = await swap(a.id, { version: a.version, otherId: b.id, otherVersion: b.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const result = SwapTablesResult.parse(res.body);
+    expect(result.moved).toMatchObject({ id: a.id, seatId: r.k2.id, version: a.version + 1, time: '19:00' });
+    expect(result.other).toMatchObject({ id: b.id, seatId: r.k1.id, version: b.version + 1 });
+    expect((await read(a.id)).seatId).toBe(r.k2.id);
+    expect((await read(b.id)).seatId).toBe(r.k1.id);
+    const { rows } = await owner.query<{ after_json: { swappedWith?: string } }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.update'",
+      [a.id],
+    );
+    expect(rows.map((row) => row.after_json.swappedWith)).toContain(b.id);
+  });
+
+  it('a stale version or a swap the capacity refuses changes nothing', async () => {
+    const a = await make(r.s1.id, 2, '2026-10-22');
+    const b = await make(r.k1.id, 4, '2026-10-22');
+    const stale = await swap(a.id, { version: a.version + 5, otherId: b.id, otherVersion: b.version });
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    // Four guests do not fit at S1 (two seats): the whole swap is refused, A stays on S1.
+    const refused = await swap(a.id, { version: a.version, otherId: b.id, otherVersion: b.version });
+    expect([409, 422]).toContain(refused.status);
+    expect(await read(a.id)).toMatchObject({ seatId: r.s1.id, version: a.version });
+    expect(await read(b.id)).toMatchObject({ seatId: r.k1.id, version: b.version });
+    // Itself is not a partner.
+    expect((await swap(a.id, { version: a.version, otherId: a.id, otherVersion: a.version })).status).toBe(422);
+  });
+});
+
+describe('Delete and Resend confirmation in the editor (FEAT-024 P5)', () => {
+  const day = '2026-10-29'; // Thursday, used by no other test
+  const make = async (seat: string, extra: Record<string, unknown> = {}) =>
+    ReservationResult.parse((await create({ date: day, seat: table(seat), time: '19:00', ...extra })).body).reservation;
+  const post = (id: string, action: string, payload: Record<string, unknown> = {}) =>
+    r.admin.send('post', r.path(`/reservations/${id}/${action}`), payload, { headers: idempotency() });
+  const listed = async () =>
+    ReservationList.parse((await r.admin.send('get', r.path(`/reservations?businessDate=${day}`))).body).items.map(
+      (x) => x.id,
+    );
+
+  it('Delete cancels a live reservation and hides it; the reservation and its history stay', async () => {
+    const a = await make(r.k1.id, { guest: { name: 'Weg Wim', email: 'wim@example.test' } });
+    expect(await listed()).toContain(a.id);
+    const res = await post(a.id, 'delete', { version: a.version });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(Reservation.parse(res.body)).toMatchObject({ id: a.id, bookingStatus: 'cancelled', seatId: null });
+    expect(await listed()).not.toContain(a.id);
+    // Still readable by id, with the audit trail: cancelled, then hidden.
+    expect((await r.admin.send('get', r.path(`/reservations/${a.id}`))).status).toBe(200);
+    const { rows } = await owner.query<{ action: string }>(
+      'SELECT action FROM audit_event WHERE entity_id = $1 ORDER BY occurred_at, id',
+      [a.id],
+    );
+    expect(rows.map((row) => row.action)).toEqual(
+      expect.arrayContaining(['reservation.create', 'reservation.cancel', 'reservation.hidden']),
+    );
+    // The guest is told as with Cancel.
+    expect(
+      await count("SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'cancellation'", [
+        a.id,
+      ]),
+    ).toBe(1);
+    // The table is free again.
+    expect((await make(r.k1.id)).seatId).toBe(r.k1.id);
+  });
+
+  it('a stale version or a seated guest is refused; a cancelled reservation is only hidden', async () => {
+    const a = await make(r.k2.id);
+    const stale = await post(a.id, 'delete', { version: a.version + 3 });
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    const seated = await r.admin.send(
+      'post',
+      r.path(`/reservations/${a.id}/visit`),
+      {
+        visitStatus: 'seated',
+        version: a.version,
+      },
+      { headers: idempotency() },
+    );
+    expect(seated.status, JSON.stringify(seated.body)).toBe(200);
+    const refused = await post(a.id, 'delete', {});
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('INVALID_TRANSITION');
+    expect(await listed()).toContain(a.id);
+
+    const b = await make(r.s1.id);
+    expect((await post(b.id, 'cancel', { version: b.version })).status).toBe(200);
+    expect(await listed()).toContain(b.id);
+    const hidden = await post(b.id, 'delete', {});
+    expect(hidden.status).toBe(200);
+    expect(await listed()).not.toContain(b.id);
+    expect(
+      await count("SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'cancellation'", [
+        b.id,
+      ]),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('the reminder line: planned from the message log, with the days booked ahead and the threshold', async () => {
+    const a = await make(r.s1.id, { time: '21:00', guest: { name: 'Herinner Hans', email: 'hans@example.test' } });
+    const res = await r.admin.send('get', r.path(`/reservations/${a.id}/reminder`));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    // Booked "now" (the database's clock writes created_at): the days from that local date to 29 October.
+    const bookedOn = new Intl.DateTimeFormat('en-CA', { timeZone: a.timeZone }).format(new Date(a.createdAt));
+    const ahead = Math.round((Date.parse(day) - Date.parse(bookedOn)) / 86_400_000);
+    const reminder = ReservationReminder.parse(res.body);
+    expect(reminder).toMatchObject({ daysAhead: ahead, enabled: true, minDays: 2 });
+    // The message log decides: planned exactly when the planner queued one.
+    const queued = await count(
+      "SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'reminder' AND channel = 'email' AND status IN ('queued', 'sent')",
+      [a.id],
+    );
+    expect(reminder.planned).toBe(queued > 0);
+    const none = await make(r.s2.id, { time: '21:00' });
+    expect(
+      ReservationReminder.parse((await r.admin.send('get', r.path(`/reservations/${none.id}/reminder`))).body),
+    ).toMatchObject({ planned: false, daysAhead: ahead });
+    expect(
+      (await r.admin.send('get', r.path('/reservations/0192f0a0-0000-7000-8000-00000000dead/reminder'))).status,
+    ).toBe(404);
+  });
+
+  it('Resend confirmation queues the confirmation once more, audited; not without a contact or when not live', async () => {
+    const a = await make(r.s2.id, { guest: { name: 'Bevestig Bea', email: 'bea@example.test' } });
+    const before = await count(
+      "SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'confirmation'",
+      [a.id],
+    );
+    const res = await post(a.id, 'resend-confirmation');
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(
+      await count("SELECT count(*) AS n FROM notification WHERE reservation_id = $1 AND template = 'confirmation'", [
+        a.id,
+      ]),
+    ).toBe(before + 1);
+    expect(
+      await count(
+        "SELECT count(*) AS n FROM audit_event WHERE entity_id = $1 AND action = 'reservation.confirmation_resent'",
+        [a.id],
+      ),
+    ).toBe(1);
+
+    const anonymous = await make(r.k1.id, { time: '21:00' });
+    const none = await post(anonymous.id, 'resend-confirmation');
+    expect(none.status).toBe(422);
+    expect((await post(a.id, 'cancel', {})).status).toBe(200);
+    expect((await post(a.id, 'resend-confirmation')).status).toBe(409);
+  });
+});
+
+describe('agreements and benefits on a reservation (FEAT-024 P5 part 3)', () => {
+  const day = '2026-11-05'; // Thursday, used by no other test
+  const make = async (seat: string, partySize = 2) =>
+    ReservationResult.parse((await create({ date: day, seat: table(seat), time: '19:00', partySize })).body)
+      .reservation;
+  const path = (id: string, rest = '') => r.path(`/reservations/${id}/agreements${rest}`);
+  const add = (id: string, payload: Record<string, unknown>) =>
+    r.admin.send('post', path(id), payload, { headers: idempotency() });
+  const list = async (id: string) => ReservationAgreementList.parse((await r.admin.send('get', path(id))).body).items;
+
+  it('adds a free product per person, a discount and another agreement; totals follow the party', async () => {
+    const res = await make(r.k1.id, 4);
+    const product = await add(res.id, { kind: 'product', productGroup: 'desserts', quantity: 1, per: 'person' });
+    expect(product.status, JSON.stringify(product.body)).toBe(201);
+    expect(ReservationAgreement.parse(product.body)).toMatchObject({ kind: 'product', total: 4, used: 0 });
+    const discount = await add(res.id, {
+      kind: 'discount',
+      discountKind: 'pct_bill',
+      value: 10,
+      conditions: 'Niet met andere acties',
+    });
+    expect(ReservationAgreement.parse(discount.body)).toMatchObject({
+      total: 1,
+      value: 10,
+      conditions: 'Niet met andere acties',
+    });
+    const other = await add(res.id, { kind: 'other', text: 'Eigen taart' });
+    expect(ReservationAgreement.parse(other.body)).toMatchObject({ total: 0, text: 'Eigen taart' });
+    expect((await list(res.id)).map((a) => a.kind)).toEqual(['product', 'discount', 'other']);
+    // The reservation's own version is untouched (the editor keeps saving with it).
+    expect(Reservation.parse((await r.admin.send('get', r.path(`/reservations/${res.id}`))).body).version).toBe(
+      res.version,
+    );
+    // Free text stays out of the audit trail.
+    const { rows } = await owner.query<{ after_json: Record<string, unknown> }>(
+      "SELECT after_json FROM audit_event WHERE entity_id = $1 AND action = 'reservation.agreement_added'",
+      [res.id],
+    );
+    expect(rows).toHaveLength(3);
+    expect(JSON.stringify(rows)).not.toContain('taart');
+  });
+
+  it('refuses invalid agreements and a cancelled reservation', async () => {
+    const res = await make(r.k2.id);
+    expect((await add(res.id, { kind: 'discount', discountKind: 'pct_bill', value: 150 })).status).toBe(422);
+    expect((await add(res.id, { kind: 'discount', discountKind: 'pct_group', value: 10 })).status).toBe(422);
+    expect((await add(res.id, { kind: 'product', productGroup: 'cigars', quantity: 1, per: 'person' })).status).toBe(
+      422,
+    );
+    expect((await add(res.id, { kind: 'other', text: '' })).status).toBe(422);
+    expect(
+      (await r.admin.send('post', r.path(`/reservations/${res.id}/cancel`), {}, { headers: idempotency() })).status,
+    ).toBe(200);
+    const refused = await add(res.id, { kind: 'other', text: 'Raamtafel' });
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).code).toBe('RESERVATION_NOT_LIVE');
+  });
+
+  it('use registers everything open once; a used agreement cannot be removed; an unused one can', async () => {
+    const res = await make(r.s1.id, 2);
+    const a = ReservationAgreement.parse(
+      (await add(res.id, { kind: 'product', productGroup: 'welcome', productName: 'Cava', quantity: 1, per: 'person' }))
+        .body,
+    );
+    const stale = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/use`),
+      { version: a.version + 1 },
+      { headers: idempotency() },
+    );
+    expect(stale.status).toBe(409);
+    expect(errorOf(stale).code).toBe('STALE_VERSION');
+    const used = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/use`),
+      { version: a.version },
+      { headers: idempotency() },
+    );
+    expect(used.status, JSON.stringify(used.body)).toBe(200);
+    const after = ReservationAgreement.parse(used.body);
+    expect(after).toMatchObject({ used: 2, total: 2, version: a.version + 1 });
+    expect(after.usedAt).not.toBeNull();
+    const again = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/use`),
+      { version: after.version },
+      { headers: idempotency() },
+    );
+    expect(errorOf(again).code).toBe('AGREEMENT_USED');
+    const keep = await r.admin.send(
+      'post',
+      path(res.id, `/${a.id}/remove`),
+      { version: after.version },
+      { headers: idempotency() },
+    );
+    expect(errorOf(keep).code).toBe('AGREEMENT_USED');
+    const b = ReservationAgreement.parse((await add(res.id, { kind: 'other', text: 'Raamtafel' })).body);
+    const removed = await r.admin.send(
+      'post',
+      path(res.id, `/${b.id}/remove`),
+      { version: b.version },
+      { headers: idempotency() },
+    );
+    expect(removed.status).toBe(204);
+    expect((await list(res.id)).map((x) => x.id)).toEqual([a.id]);
+    // Kept as removed, never deleted.
+    expect(
+      await count('SELECT count(*) AS n FROM reservation_agreement WHERE id = $1 AND removed_at IS NOT NULL', [b.id]),
+    ).toBe(1);
+  });
+
+  it('floor staff may register the use but not add; another organisation sees nothing', async () => {
+    const res = await make(r.s2.id);
+    const a = ReservationAgreement.parse(
+      (await add(res.id, { kind: 'discount', discountKind: 'eur_bill', value: 25 })).body,
+    );
+    const user = await createStaff(app);
+    await grant(app, user.id, r.scope, 'floor_staff');
+    const floor = await signIn(app, user.email);
+    expect(
+      (await floor.send('post', path(res.id), { kind: 'other', text: 'x' }, { headers: idempotency() })).status,
+    ).toBe(403);
+    expect(
+      (await floor.send('post', path(res.id, `/${a.id}/use`), { version: a.version }, { headers: idempotency() }))
+        .status,
+    ).toBe(200);
+    const other = await restaurant(app, 'res-api-agreements');
+    expect((await other.admin.send('get', other.path(`/reservations/${res.id}/agreements`))).status).toBe(404);
+  });
+});
+
+describe('the day summary of the Week and Month views (FEAT-024 P3)', () => {
+  it('counts live bookings and guests per day and service, with the peak against the seats', async () => {
+    const day = '2026-10-08'; // Thursday, used by no other test
+    await create({ date: day, seat: table(r.k1.id), time: '19:00', partySize: 2 });
+    await create({ date: day, seat: table(r.k2.id), time: '19:30', partySize: 4 });
+    const gone = ReservationResult.parse(
+      (await create({ date: day, seat: table(r.s1.id), time: '19:00', partySize: 2 })).body,
+    ).reservation;
+    await r.admin.send('post', r.path(`/reservations/${gone.id}/cancel`), {}, { headers: idempotency() });
+    const res = await r.admin.send('get', r.path('/day-summary?from=2026-10-05&to=2026-10-11'));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    const list = DaySummaryList.parse(res.body);
+    expect(list.items.map((d) => d.businessDate)).toEqual([
+      '2026-10-05',
+      '2026-10-06',
+      '2026-10-07',
+      '2026-10-08',
+      '2026-10-09',
+      '2026-10-10',
+      '2026-10-11',
+    ]);
+    const thursday = list.items[3]!;
+    // The cancelled booking does not count; dinner runs every day.
+    expect(thursday).toMatchObject({ open: true, reservations: 2, guests: 6, notice: null });
+    expect(thursday.services).toEqual([{ name: expect.any(String), reservations: 2, guests: 6 }]);
+    // 6 guests at once against K1, K2, S1 and S2 (12 seats).
+    expect(thursday.peakPct).toBe(50);
+    expect(list.items[0]).toMatchObject({ open: true, reservations: 0, guests: 0, peakPct: 0 });
+    // At most six weeks; from after to is refused.
+    expect((await r.admin.send('get', r.path('/day-summary?from=2026-10-01&to=2026-11-30'))).status).toBe(422);
+    expect((await r.admin.send('get', r.path('/day-summary?from=2026-10-09&to=2026-10-08'))).status).toBe(422);
   });
 });
 

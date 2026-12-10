@@ -1,4 +1,4 @@
-import { type Locale, SUPPORTED_LOCALES, type WidgetDesign } from '@guestit/contracts';
+import { type Locale, type WidgetDesign } from '@guestit/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -9,175 +9,143 @@ import { WidgetImageField } from './WidgetImageField';
 
 const HTTPS = /^https:\/\/[^\s"'<>]+$/;
 
-/**
- * The confirmation e-mail's own settings (FEAT-022; register DR-147,
- * DR-159): its logo apart from the widget's (AC-1), the heading per
- * language (empty = the standard one, AC-3) and the promotion card (shown
- * only when switched on and complete, AC-4). Colours and font are the
- * widget's; the Change and Cancel buttons are always there. Saved with the
- * widget draft and published with it.
- */
-export function WidgetEmailTab({
-  design,
-  set,
-  language,
-  onLanguage,
-  assets,
-}: {
+interface CardProps {
   design: WidgetDesign;
   set: (patch: Partial<WidgetDesign>) => void;
   language: Locale;
-  onLanguage: (language: Locale) => void;
-  assets: ReturnType<typeof useWidgetAssets>;
-}) {
+  /** Focusing a field shows the e-mail in the preview (prototype `wedMailTab`). */
+  onFocus: () => void;
+}
+
+/**
+ * The confirmation e-mail's own words (FEAT-022 AC-3; FEAT-024 DR-161 ao):
+ * the heading and the opening line under it, per language; empty gives the
+ * standard. The booking details and the Change and Cancel buttons are always
+ * there. Saved with the widget draft and published with it.
+ */
+export function EmailTextsCard({ design, set, language, onFocus }: CardProps) {
   const { t, i18n } = useTranslation();
   const { location } = useCurrent();
   const standard = i18n.getFixedT(language);
   const email = design.email;
-  const logo = email.logo;
+  return (
+    <div className="card">
+      <h3>{t('settings.wed.email.title')}</h3>
+      <p className="sub">{t('settings.wed.email.sub')}</p>
+      <label className="field">
+        <span>{t('settings.wed.email.heading')}</span>
+        <input
+          lang={language}
+          value={email.heading[language] ?? ''}
+          maxLength={60}
+          placeholder={standard('settings.widgetEditor.email.standardHeading')}
+          onFocus={onFocus}
+          onChange={(e) => set({ email: { ...email, heading: { ...email.heading, [language]: e.target.value } } })}
+        />
+      </label>
+      <label className="field">
+        <span>{t('settings.wed.email.intro')}</span>
+        <textarea
+          lang={language}
+          rows={3}
+          value={email.intro[language] ?? ''}
+          maxLength={280}
+          placeholder={standard('settings.wed.email.introPlaceholder', { name: location.name })}
+          onFocus={onFocus}
+          onChange={(e) => set({ email: { ...email, intro: { ...email.intro, [language]: e.target.value } } })}
+        />
+      </label>
+      <p className="sub">
+        {t('settings.widgetEditor.email.body')}{' '}
+        <Link to={`/l/${location.id}/settings/emails`}>{t('settings.widgetEditor.email.bodyLink')}</Link>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The promotion card in the confirmation e-mail (FEAT-022 AC-4): shown only
+ * when switched on and complete. The Change and Cancel buttons cannot be
+ * switched off.
+ */
+export function EmailPromotionCard({
+  design,
+  set,
+  language,
+  assets,
+  onFocus,
+}: CardProps & { assets: ReturnType<typeof useWidgetAssets> }) {
+  const { t } = useTranslation();
+  const email = design.email;
   const promotion = email.promotion;
-  const setEmail = (patch: Partial<WidgetDesign['email']>) => set({ email: { ...email, ...patch } });
-  const setLogo = (patch: Partial<typeof logo>) => setEmail({ logo: { ...logo, ...patch } });
-  const setPromotion = (patch: Partial<typeof promotion>) => setEmail({ promotion: { ...promotion, ...patch } });
+  const setPromotion = (patch: Partial<typeof promotion>) =>
+    set({ email: { ...email, promotion: { ...promotion, ...patch } } });
   const perLanguage = (field: 'title' | 'text' | 'button', value: string) =>
     setPromotion({ [field]: { ...promotion[field], [language]: value } });
   const pick = (values: Partial<Record<Locale, string>>) => values[language]?.trim() || values.nl?.trim() || '';
   const incomplete = promotion.enabled && (!promotion.url || !pick(promotion.title) || !pick(promotion.button));
-
   return (
-    <>
-      <p className="sub wde-email-note">{t('settings.widgetEditor.email.note')}</p>
-      <div className="edsec">
-        <h3>{t('settings.widgetEditor.email.logo')}</h3>
-        <WidgetImageField
-          label={t('settings.widgetEditor.email.logoImage')}
-          value={logo.image}
-          assets={assets}
-          onChange={(image) => setLogo({ image })}
+    <div className="card">
+      <h3>{t('settings.wed.promotion.title')}</h3>
+      <p className="sub">{t('settings.wed.promotion.sub')}</p>
+      <SettingRow first title={t('settings.widgetEditor.email.promotionOn')}>
+        <Switch
+          label={t('settings.widgetEditor.email.promotionOn')}
+          checked={promotion.enabled}
+          onChange={(enabled) => {
+            onFocus();
+            setPromotion({ enabled });
+          }}
         />
-        <SettingRow first title={t('settings.widgetEditor.email.logoHeight')}>
-          <span className="wde-range">
+      </SettingRow>
+      {promotion.enabled ? (
+        <>
+          <WidgetImageField
+            label={t('settings.widgetEditor.email.promotionPhoto')}
+            value={promotion.photo}
+            assets={assets}
+            onChange={(photo) => setPromotion({ photo })}
+          />
+          <label className="field">
+            <span>{t('settings.widgetEditor.email.promotionTitle')}</span>
             <input
-              type="range"
-              min={24}
-              max={96}
-              step={2}
-              value={logo.height}
-              aria-label={t('settings.widgetEditor.email.logoHeight')}
-              onChange={(e) => setLogo({ height: Number(e.target.value) })}
+              lang={language}
+              value={promotion.title[language] ?? ''}
+              maxLength={80}
+              onFocus={onFocus}
+              onChange={(e) => perLanguage('title', e.target.value)}
             />
-            <output>{logo.height} px</output>
-          </span>
-        </SettingRow>
-        <SettingRow title={t('settings.widgetEditor.email.logoBackground')}>
-          <span className="wde-colour">
+          </label>
+          <label className="field">
+            <span>{t('settings.widgetEditor.email.promotionText')}</span>
+            <textarea
+              lang={language}
+              rows={3}
+              value={promotion.text[language] ?? ''}
+              maxLength={300}
+              onFocus={onFocus}
+              onChange={(e) => perLanguage('text', e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span>{t('settings.widgetEditor.email.promotionButton')}</span>
             <input
-              type="color"
-              aria-label={t('settings.widgetEditor.email.logoBackground')}
-              value={logo.background ?? '#ffffff'}
-              onChange={(e) => setLogo({ background: e.target.value.toUpperCase() })}
+              lang={language}
+              value={promotion.button[language] ?? ''}
+              maxLength={40}
+              onFocus={onFocus}
+              onChange={(e) => perLanguage('button', e.target.value)}
             />
-            {logo.background ? (
-              <button type="button" className="btn-quiet" onClick={() => setLogo({ background: null })}>
-                {t('settings.widgetEditor.email.noBackground')}
-              </button>
-            ) : (
-              <span className="sub">{t('settings.widgetEditor.email.noBackground')}</span>
-            )}
-          </span>
-        </SettingRow>
-        <SettingRow title={t('settings.widgetEditor.logo.bar')}>
-          <Switch label={t('settings.widgetEditor.logo.bar')} checked={logo.bar} onChange={(bar) => setLogo({ bar })} />
-        </SettingRow>
-        <SettingRow title={t('settings.widgetEditor.logo.centred')}>
-          <Switch
-            label={t('settings.widgetEditor.logo.centred')}
-            checked={logo.centred}
-            onChange={(centred) => setLogo({ centred })}
-          />
-        </SettingRow>
-      </div>
-
-      <div className="edsec">
-        <h3>{t('settings.widgetEditor.email.texts')}</h3>
-        <span className="seg" role="group" aria-label={t('settings.widgetEditor.texts.language')}>
-          {SUPPORTED_LOCALES.map((locale) => (
-            <button key={locale} type="button" aria-pressed={language === locale} onClick={() => onLanguage(locale)}>
-              {t(`language.${locale}`)}
-            </button>
-          ))}
-        </span>
-        <label className="field">
-          <span>{t('settings.widgetEditor.email.heading')}</span>
-          <input
-            lang={language}
-            value={email.heading[language] ?? ''}
-            maxLength={80}
-            placeholder={standard('settings.widgetEditor.email.standardHeading')}
-            onChange={(e) => setEmail({ heading: { ...email.heading, [language]: e.target.value } })}
-          />
-        </label>
-        <p className="sub">
-          {t('settings.widgetEditor.email.body')}{' '}
-          <Link to={`/l/${location.id}/settings/emails`}>{t('settings.widgetEditor.email.bodyLink')}</Link>
-        </p>
-      </div>
-
-      <div className="edsec">
-        <h3>{t('settings.widgetEditor.email.promotion')}</h3>
-        <SettingRow first title={t('settings.widgetEditor.email.promotionOn')}>
-          <Switch
-            label={t('settings.widgetEditor.email.promotionOn')}
-            checked={promotion.enabled}
-            onChange={(enabled) => setPromotion({ enabled })}
-          />
-        </SettingRow>
-        {promotion.enabled ? (
-          <>
-            <WidgetImageField
-              label={t('settings.widgetEditor.email.promotionPhoto')}
-              value={promotion.photo}
-              assets={assets}
-              onChange={(photo) => setPromotion({ photo })}
-            />
-            <label className="field">
-              <span>{t('settings.widgetEditor.email.promotionTitle')}</span>
-              <input
-                lang={language}
-                value={promotion.title[language] ?? ''}
-                maxLength={80}
-                onChange={(e) => perLanguage('title', e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>{t('settings.widgetEditor.email.promotionText')}</span>
-              <textarea
-                lang={language}
-                rows={3}
-                value={promotion.text[language] ?? ''}
-                maxLength={300}
-                onChange={(e) => perLanguage('text', e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>{t('settings.widgetEditor.email.promotionButton')}</span>
-              <input
-                lang={language}
-                value={promotion.button[language] ?? ''}
-                maxLength={40}
-                onChange={(e) => perLanguage('button', e.target.value)}
-              />
-            </label>
-            <UrlField value={promotion.url} onChange={(url) => setPromotion({ url })} />
-            {incomplete ? (
-              <p className="sub" role="note">
-                {t('settings.widgetEditor.email.incomplete')}
-              </p>
-            ) : null}
-          </>
-        ) : null}
-      </div>
-    </>
+          </label>
+          <UrlField value={promotion.url} onChange={(url) => setPromotion({ url })} onFocus={onFocus} />
+          {incomplete ? (
+            <p className="sub" role="note">
+              {t('settings.widgetEditor.email.incomplete')}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -186,7 +154,15 @@ export function WidgetEmailTab({
  * (or empty); anything else is marked and kept out of the draft, as the
  * colour fields do.
  */
-function UrlField({ value, onChange }: { value: string | null; onChange: (url: string | null) => void }) {
+function UrlField({
+  value,
+  onChange,
+  onFocus,
+}: {
+  value: string | null;
+  onChange: (url: string | null) => void;
+  onFocus: () => void;
+}) {
   const { t } = useTranslation();
   const [text, setText] = useState(value ?? '');
   const trimmed = text.trim();
@@ -201,6 +177,7 @@ function UrlField({ value, onChange }: { value: string | null; onChange: (url: s
           value={text}
           maxLength={500}
           placeholder="https://"
+          onFocus={onFocus}
           aria-invalid={bad || undefined}
           onChange={(e) => {
             setText(e.target.value);

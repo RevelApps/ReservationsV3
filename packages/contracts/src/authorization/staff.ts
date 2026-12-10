@@ -65,7 +65,10 @@ export const StaffMember = z.object({
   userId: z.uuid(),
   name: z.string(),
   email: z.string(),
-  status: z.enum(['invited', 'active']),
+  /** FEAT-024 P11 (DR-161 ah): suspended = access switched off; the PIN and sign-in stop working here. */
+  status: z.enum(['invited', 'active', 'suspended']),
+  /** The person has set a PIN (or was given one); the PIN itself is never shown. */
+  hasPin: z.boolean(),
   /** location: managed here; organisation: head office, shown read only. */
   scope: z.enum(['location', 'organisation']),
   role: z.object({ key: RoleKey, name: z.string() }),
@@ -94,6 +97,20 @@ export const StaffList = z.object({
   grantable: z.array(PermissionKey),
 });
 export type StaffList = z.infer<typeof StaffList>;
+
+/** PUT …/staff/:membershipId/active (FEAT-024 P11; DR-161 ah): switch access at the location off or on. */
+export const StaffActiveRequest = z.strictObject({ active: z.boolean(), version: z.int().min(1) });
+export type StaffActiveRequest = z.infer<typeof StaffActiveRequest>;
+
+/** POST …/staff/:membershipId/pin (FEAT-024 P11; DR-161 c): a new six-digit PIN, shown once. */
+export const StaffPinRequest = z.strictObject({ version: z.int().min(1) });
+export type StaffPinRequest = z.infer<typeof StaffPinRequest>;
+export const StaffPinResult = z.object({
+  /** Shown once to the manager, who passes it on; only its Argon2id hash is stored. */
+  pin: z.string().regex(/^\d{6}$/),
+  member: StaffMember,
+});
+export type StaffPinResult = z.infer<typeof StaffPinResult>;
 
 /** PUT …/staff/:membershipId/permissions — the whole set; an empty list is "back to the default of the role". */
 export const StaffPermissionsRequest = z.strictObject({

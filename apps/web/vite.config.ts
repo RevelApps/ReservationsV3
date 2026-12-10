@@ -126,7 +126,7 @@ function previewSecurityHeaders(): Plugin {
 }
 
 // Two entry points in one app (decision DR-30): the staff app (workspace, HQ,
-// Guestit Admin) and the public booking pages (reserve.guestit.com/book/<slug>
+// Guestit Admin) and the public booking pages (book.guestit.nl/book/<slug>
 // and /manage/<token>, block B37). They share ui/, lib/ and the locale files; the public bundle
 // never imports staff code.
 export default defineConfig({

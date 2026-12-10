@@ -14,16 +14,18 @@ import { HexColour } from '../settings/settings.ts';
  */
 
 const Instant = z.iso.datetime({ offset: true });
-const DEFAULT_TOP = { variant: 'logo', photo: null, height: 160, zoom: 100, x: 50, y: 50 } as const;
+const DEFAULT_TOP = { variant: 'logo', photo: null, height: 200, zoom: 100, x: 50, y: 50 } as const;
 const defaultEmail = () => ({
   logo: { height: 36, background: null, bar: false, centred: false, image: null },
   heading: {},
+  intro: {},
   promotion: { enabled: false, photo: null, title: {}, text: {}, button: {}, url: null },
 });
 
 export const WidgetLayout = z.enum(['compact', 'cards', 'banner']);
 export type WidgetLayout = z.infer<typeof WidgetLayout>;
-export const WidgetFont = z.enum(['sans', 'classic_serif', 'modern_serif', 'geometric']);
+// FEAT-024 (DR-161 ao): 'rounded' is the prototype's Rond.
+export const WidgetFont = z.enum(['sans', 'rounded', 'classic_serif', 'modern_serif', 'geometric']);
 export type WidgetFont = z.infer<typeof WidgetFont>;
 export const WidgetButtonText = z.enum(['white', 'black', 'auto']);
 export type WidgetButtonText = z.infer<typeof WidgetButtonText>;
@@ -64,7 +66,8 @@ export type WidgetPackage = z.infer<typeof WidgetPackage>;
 export const WidgetDesign = z.strictObject({
   layout: WidgetLayout,
   logo: z.strictObject({
-    height: z.int().min(24).max(96),
+    // FEAT-024 (DR-161 ao): up to 200 px, as the prototype's logo size slider.
+    height: z.int().min(24).max(200),
     /** The badge (part (b): the logo) background; null = the button colour. */
     background: HexColour.nullable(),
     /** The name and logo on a bar of their own above the card. */
@@ -79,7 +82,7 @@ export const WidgetDesign = z.strictObject({
       variant: WidgetTopVariant,
       photo: AssetRef,
       /** The photo band's height in px. */
-      height: z.int().min(80).max(320),
+      height: z.int().min(80).max(480),
       /** 100 = the photo just covers the band. */
       zoom: z.int().min(100).max(300),
       /** The focus point in %, 0–100 from the left and from the top. */
@@ -100,12 +103,26 @@ export const WidgetDesign = z.strictObject({
     card: HexColour.nullable(),
     text: HexColour.nullable(),
     heading: HexColour.nullable(),
+    /** FEAT-024 (DR-161 ao): the prototype's Kopbalk — the bar behind the logo when the bar is on. */
+    bar: HexColour.nullable().default(null),
   }),
   buttonText: WidgetButtonText,
   corners: z.int().min(0).max(24),
   font: WidgetFont,
   texts: WidgetTexts,
   placement: WidgetPlacement,
+  /** FEAT-024 (DR-161 ao): the floating button's corner (prototype `zweef.kant`). */
+  floatingCorner: z.enum(['right', 'left']).default('right'),
+  /**
+   * FEAT-024 (DR-161 ao): the name and the line under it as the widget shows them (prototype `naam`, `sub`);
+   * empty follows the location's name and town.
+   */
+  identity: z
+    .strictObject({
+      name: z.string().trim().max(60).nullable(),
+      sub: z.string().trim().max(60).nullable(),
+    })
+    .default(() => ({ name: null, sub: null })),
   /**
    * FEAT-022: the confirmation e-mail's own logo settings, heading and
    * promotion card; colours and font are the widget's. Published with it.
@@ -113,7 +130,7 @@ export const WidgetDesign = z.strictObject({
   email: z
     .strictObject({
       logo: z.strictObject({
-        height: z.int().min(24).max(96),
+        height: z.int().min(24).max(200),
         background: HexColour.nullable(),
         bar: z.boolean(),
         centred: z.boolean(),
@@ -121,6 +138,8 @@ export const WidgetDesign = z.strictObject({
       }),
       /** Per language; an empty one shows the standard heading. */
       heading: z.partialRecord(Locale, text),
+      /** FEAT-024 (DR-161 ao): the opening line under the heading (prototype `mail.intro`); empty = the standard one. */
+      intro: z.partialRecord(Locale, z.string().trim().max(280)).default({}),
       promotion: z.strictObject({
         enabled: z.boolean(),
         photo: AssetRef,
@@ -206,12 +225,14 @@ export function defaultWidgetDesign(look: {
     logo: { height: 36, background: null, bar: false, centred: false, image: null },
     top: { ...DEFAULT_TOP },
     packages: { columns: 1, photo: 'none', items: {} },
-    palette: { button: accent, accent, page: null, card: null, text: null, heading: null },
+    palette: { button: accent, accent, page: null, card: null, text: null, heading: null, bar: null },
     buttonText: 'white',
     corners: Math.min(24, Math.max(0, Math.round(look.corners))),
     font: look.headings === 'serif' ? 'classic_serif' : 'sans',
     texts: {},
     placement: 'floating',
+    floatingCorner: 'right',
+    identity: { name: null, sub: null },
     email: defaultEmail(),
   };
 }

@@ -147,6 +147,25 @@ describe('offered arrival times (prototype aankomstMinuten)', () => {
       '19:00',
     ]);
   });
+
+  it('leaves out the times of a part-day closure (FEAT-024 P8, DR-161 s)', () => {
+    const partDay: DateException = {
+      id: 'p',
+      kind: 'close',
+      dateFrom: D,
+      dateTo: D,
+      online: true,
+      counter: true,
+      shifts: [],
+      closedFrom: '17:30',
+      closedTo: '18:30',
+    };
+    expect(arrivalTimes(D, [service(2, '17:00', '19:00')], [partDay], 'online', 30)).toEqual([
+      '17:00',
+      '18:30',
+      '19:00',
+    ]);
+  });
 });
 
 describe('day status (prototype gDagStatus; register DR-65)', () => {

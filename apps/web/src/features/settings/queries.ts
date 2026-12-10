@@ -24,6 +24,28 @@ export function useLocationSettings() {
   return useQuery({ queryKey: useSettingsKey('location'), queryFn: () => api.locationSettings(scope) });
 }
 
+/** FEAT-024 P10 (DR-161 ad): the setup steps; refreshed by every settings save (same key prefix). */
+/** FEAT-024 P10 (DR-161 af): the location's reviews with the figures (guest.read). */
+export function useReviews(enabled = true) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: useSettingsKey('reviews'),
+    queryFn: () => api.reviews(scope),
+    enabled: enabled && Boolean(scope.locationId),
+    staleTime: 30_000,
+  });
+}
+
+export function useSetupSteps(enabled = true) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: useSettingsKey('setup-steps'),
+    queryFn: () => api.setupSteps(scope),
+    enabled: enabled && Boolean(scope.locationId),
+    staleTime: 30_000,
+  });
+}
+
 export function useOrganisationSettings(enabled = true) {
   const scope = useScope();
   return useQuery({

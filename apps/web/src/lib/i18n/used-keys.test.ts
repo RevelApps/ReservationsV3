@@ -72,7 +72,7 @@ const DYNAMIC = [
     'widget',
     'hq',
   ].map((k) => `settings.nav.${k}`),
-  ...['general', 'avail', 'stay', 'arrival', 'rules', 'widget', 'hq'].map((k) => `settings.sub.${k}`),
+  ...['general', 'avail', 'stay', 'arrival', 'rules', 'widget', 'hq', 'wed'].map((k) => `settings.sub.${k}`),
   ...['restaurant', 'capacity', 'guest', 'communication', 'organisation'].map((k) => `settings.groups.${k}`),
   ...['1', '2', '3', '4', '5', '6', '7'].flatMap((d) => [`settings.days.long.${d}`, `settings.days.short.${d}`]),
   ...['gtags', 'rtags'].flatMap((k) =>

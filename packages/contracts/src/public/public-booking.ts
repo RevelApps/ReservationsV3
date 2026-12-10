@@ -5,6 +5,7 @@ import { LocalDateString, LocalTimeOfDay } from '../services/service.ts';
 import { BookingStatus, ReservationLanguage, VisitStatus } from '../reservations/reservation.ts';
 import { OfferTranslations, WidgetCorners, WidgetHeadings, WidgetStyle } from '../settings/settings.ts';
 import { PublicSibling } from '../hq/hq.ts';
+import { PublicMenu } from '../settings/menus.ts';
 import { ExperienceChoice, RewardBasis } from '../experiences/experiences.ts';
 
 /**
@@ -123,6 +124,8 @@ export const PublicLocation = z.object({
    * them when a date is full (block B37).
    */
   siblings: z.array(PublicSibling),
+  /** FEAT-024 P9 (DR-161 ab): the published menu cards with a clean PDF, in the restaurant's order. */
+  menus: z.array(PublicMenu),
   /**
    * Block B29 (RES-015; FEAT-003 C1–C7): the reservation types the guest must
    * choose from, names only and in the restaurant's order — never a colour
@@ -157,6 +160,21 @@ export const PublicLocation = z.object({
   publicBooking: PublicBookingState,
   /** Block B37: the captcha the page shows when one is asked (see CaptchaProvider). */
   captcha: z.object({ provider: CaptchaProvider }),
+  /**
+   * FEAT-024 P8 (DR-161 s): the coming closures that ask for a notice on the
+   * widget (online, from today to the booking horizon), earliest first —
+   * the period, the closed part of the day (null = whole day) and the
+   * restaurant's own text. Never the team note or the internal reason.
+   */
+  notices: z.array(
+    z.object({
+      dateFrom: LocalDateString,
+      dateTo: LocalDateString,
+      closedFrom: LocalTimeOfDay.nullable(),
+      closedTo: LocalTimeOfDay.nullable(),
+      text: z.string().nullable(),
+    }),
+  ),
 });
 export type PublicLocation = z.infer<typeof PublicLocation>;
 

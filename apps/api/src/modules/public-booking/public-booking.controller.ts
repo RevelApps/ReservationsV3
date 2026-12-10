@@ -31,6 +31,8 @@ import {
   PublicReservationRequest,
   type PublicReservationResult,
   PublicSlug,
+  type ManageReview,
+  SubmitReviewRequest,
 } from '@guestit/contracts';
 import type { Response } from 'express';
 import { ZodBody } from '../../common/zod-body';
@@ -38,7 +40,10 @@ import { IdempotentReplay } from '../idempotency/idempotency';
 import { Public } from '../tenancy/access';
 import { assetIdOf, imageHeaders } from '../widget-design/widget-assets.controller';
 import { WidgetAssetsService } from '../widget-design/widget-assets.service';
+import { pdfHeaders } from '../menus/menus.controller';
+import { MenusService } from '../menus/menus.service';
 import { WidgetEmbedService } from '../widget-design/widget-embed.service';
+import { ReviewsService } from '../reviews/reviews.service';
 import { PUBLIC_RESERVATION_REPLAY, PublicBookingService } from './public-booking.service';
 import {
   type ManageScope,
@@ -62,6 +67,7 @@ export class PublicBookingController {
   constructor(
     @Inject(PublicBookingService) private readonly booking: PublicBookingService,
     @Inject(WidgetAssetsService) private readonly assets: WidgetAssetsService,
+    @Inject(MenusService) private readonly menus: MenusService,
   ) {}
 
   /**
@@ -154,6 +160,23 @@ export class PublicBookingController {
     imageHeaders(response, 'public, max-age=86400');
     return new StreamableFile(file.bytes, { type: file.contentType, length: file.bytes.length });
   }
+
+  /**
+   * FEAT-024 P9 (DR-161 ab): a menu card's PDF for guests — a published card
+   * with a clean file, else 404; each open counts for the month. Rate limited
+   * with the page's reads; not cached, so the count stays honest.
+   */
+  @Get('menus/:menuId')
+  @PublicKindOf('availability')
+  async menu(
+    @PublicScoped() scope: PublicScope,
+    @Param('menuId') menuId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.menus.publicContent(scope, assetIdOf(menuId));
+    pdfHeaders(response, file.name, 'no-store');
+    return new StreamableFile(file.bytes, { type: 'application/pdf', length: file.bytes.length });
+  }
 }
 
 /**
@@ -185,7 +208,27 @@ export class FramePolicyController {
 @Public()
 @UseGuards(ManageTokenGuard)
 export class ManageController {
-  constructor(@Inject(PublicBookingService) private readonly booking: PublicBookingService) {}
+  constructor(
+    @Inject(PublicBookingService) private readonly booking: PublicBookingService,
+    @Inject(ReviewsService) private readonly reviews: ReviewsService,
+  ) {}
+
+  // FEAT-024 P10 (DR-161 af): the guest's review of a finished visit, once.
+  @Get('review')
+  @PublicKindOf('manage_view')
+  review(@PublicScoped() scope: ManageScope): Promise<ManageReview> {
+    return this.reviews.guestView(scope);
+  }
+
+  @Post('review')
+  @HttpCode(HttpStatus.CREATED)
+  @PublicKindOf('manage_cancel')
+  submitReview(
+    @PublicScoped() scope: ManageScope,
+    @Body(new ZodBody(SubmitReviewRequest)) body: SubmitReviewRequest,
+  ): Promise<ManageReview> {
+    return this.reviews.submit(scope, body);
+  }
 
   @Get()
   @PublicKindOf('manage_view')

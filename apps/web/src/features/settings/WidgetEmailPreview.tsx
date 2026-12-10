@@ -16,19 +16,13 @@ export function WidgetEmailPreview({ language, version }: { language: Locale; ve
     `${API_BASE}/orgs/${scope.organisationId}/locations/${scope.locationId}` +
     `/widget-design/email-preview/page?language=${language}`;
   return (
-    <section className="wde-preview" aria-label={t('settings.widgetEditor.preview')}>
-      <div className="wde-previewbar">
-        <h2>{t('settings.widgetEditor.email.previewTitle')}</h2>
-        <span className="sub">{t('settings.widgetEditor.email.previewNote')}</span>
-      </div>
-      <div className="wde-stage wde-mailstage">
-        <iframe
-          key={`${version}-${language}`}
-          className="wde-mail"
-          src={src}
-          title={t('settings.widgetEditor.email.previewTitle')}
-        />
-      </div>
-    </section>
+    <div className="wde-stage wde-mailstage wed-vp">
+      <iframe
+        key={`${version}-${language}`}
+        className="wde-mail"
+        src={src}
+        title={t('settings.widgetEditor.email.previewTitle')}
+      />
+    </div>
   );
 }

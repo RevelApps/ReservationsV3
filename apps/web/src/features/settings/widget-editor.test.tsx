@@ -82,9 +82,9 @@ const shell = () => preview().querySelector<HTMLElement>('.pub')!;
 describe('the widget editor (FEAT-021)', () => {
   it('shows a change in the preview at once and saves it as a draft a moment later (AC-1)', async () => {
     const api = setup();
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
-    await within(preview()).findByRole('heading', { name: 'Reserveer een tafel', level: 1 });
+    await within(preview()).findByRole('heading', { name: 'Reserveer je tafel', level: 1 });
     expect(shell().dataset.layout).toBe('compact');
 
     fireEvent.click(screen.getByRole('button', { name: 'Fotokaarten' }));
@@ -123,7 +123,7 @@ describe('the widget editor (FEAT-021)', () => {
         return ok(saved);
       },
     });
-    const { router } = renderApp(`/l/${LOC_A}/settings/widget`);
+    const { router } = renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
     fireEvent.click(screen.getByRole('button', { name: 'Fotokaarten' }));
     expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(0);
@@ -136,7 +136,7 @@ describe('the widget editor (FEAT-021)', () => {
 
     // Back again: the editor reads the saved state, so the next save has the new version.
     const reads = api.count(`GET ${BASE}/widget-design`);
-    await router.navigate(`/l/${LOC_A}/settings/widget`);
+    await router.navigate(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Concept opgeslagen · nog niet gepubliceerd');
     expect(api.count(`GET ${BASE}/widget-design`)).toBeGreaterThan(reads);
     expect(screen.getByRole('button', { name: 'Fotokaarten' })).toHaveAttribute('aria-pressed', 'true');
@@ -150,7 +150,7 @@ describe('the widget editor (FEAT-021)', () => {
 
   it('closing or reloading the tab right after a change still sends it', async () => {
     const api = setup();
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
     fireEvent.click(screen.getByRole('button', { name: 'Sfeerbanner' }));
     window.dispatchEvent(new Event('pagehide'));
@@ -178,16 +178,19 @@ describe('the widget editor (FEAT-021)', () => {
       [`POST ${BASE}/widget-design/restore`]: () =>
         ok(stateOf({ draft: changed, published: changed, everPublished: true, version: 5 })),
     });
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Concept opgeslagen · nog niet gepubliceerd');
     fireEvent.click(screen.getByRole('button', { name: 'Publiceren' }));
     await screen.findByText(/Gepubliceerd .* door Sanne Smit/);
     expect(api.calls.find((c) => c.key === `POST ${BASE}/widget-design/publish`)!.body).toEqual({ version: 3 });
-    expect(screen.getByRole('button', { name: 'Herstellen' })).toBeDisabled();
+    // FEAT-024 (DR-161 ao): Restore sits under "More settings", as in the prototype, and is offered only with a change.
+    fireEvent.click(screen.getByRole('button', { name: 'Meer instellingen' }));
+    expect(screen.queryByRole('button', { name: 'Terug naar gepubliceerde versie' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Publiceren' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Compact' }));
     await screen.findByText('Concept opgeslagen · nog niet gepubliceerd', {}, { timeout: 2000 });
-    fireEvent.click(screen.getByRole('button', { name: 'Herstellen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Terug naar gepubliceerde versie' }));
     expect(api.count(`POST ${BASE}/widget-design/restore`)).toBe(0);
     fireEvent.click(screen.getByRole('button', { name: 'Ja, herstellen' }));
     await waitFor(() => expect(api.count(`POST ${BASE}/widget-design/restore`)).toBe(1));
@@ -201,52 +204,76 @@ describe('the widget editor (FEAT-021)', () => {
       [`POST ${BOOK}/holds`]: () => ok({}),
       [`POST ${BOOK}/reservations`]: () => ok({}),
     });
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     const page = within(await screen.findByRole('region', { name: 'Voorbeeld' }));
     expect(await page.findByRole('note')).toHaveTextContent('Voorbeeld — er wordt niets geboekt of verstuurd.');
-    const next = await page.findByRole('button', { name: 'Kies een tijd' });
+    fireEvent.click(await page.findByRole('button', { name: '19:00' }));
+    const next = page.getByRole('button', { name: 'Verder' });
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
-    fireEvent.click(await page.findByRole('button', { name: '19:00' }));
-    await page.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    await page.findByRole('heading', { name: 'Je gegevens', level: 1 });
     fireEvent.change(page.getByLabelText('Naam'), { target: { value: 'Test Gast' } });
     fireEvent.change(page.getByLabelText('E-mailadres'), { target: { value: 'test@example.nl' } });
-    fireEvent.click(page.getByRole('button', { name: 'Reservering bevestigen' }));
-    await page.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
+    fireEvent.click(page.getByRole('button', { name: 'Reserveren' }));
+    await page.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 });
     expect(api.count(`POST ${BOOK}/holds`)).toBe(0);
     expect(api.count(`POST ${BOOK}/reservations`)).toBe(0);
     expect(api.calls.filter((c) => c.key.startsWith('POST'))).toEqual([]);
   });
 
-  it('a typed colour that is not one gets a red border and a message, and is not saved', async () => {
+  it('a colour shows at once; an unreadable button text is pointed out until Automatic fixes it (AC-5)', async () => {
+    // FEAT-024 (DR-161 ao): colours are picked with the prototype's colour swatches, so no typed value can be invalid.
     const api = setup();
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
     fireEvent.click(screen.getByRole('tab', { name: 'Huisstijl' }));
-    const button = screen.getByRole('textbox', { name: 'Knop' });
-    fireEvent.change(button, { target: { value: '#12' } });
-    expect(button).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByText('Geen geldige kleur. Gebruik # en zes tekens, bijvoorbeeld #1E3A5F.')).toBeVisible();
-    fireEvent.change(button, { target: { value: '' } });
-    expect(screen.getByText('Vul een kleur in, bijvoorbeeld #1E3A5F.')).toBeVisible();
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(0);
-
-    fireEvent.change(button, { target: { value: '#f2d16b' } });
-    expect(button).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByText(/De tekst op de knop is slecht leesbaar/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Knoppen'), { target: { value: '#f2d16b' } });
     expect(shell().style.getPropertyValue('--pub-btn')).toBe('#F2D16B');
+    expect(screen.getByText(/De tekst op de knop is slecht leesbaar/)).toBeInTheDocument();
     // Automatic button text picks the colour with enough contrast (AC-5).
     fireEvent.click(screen.getByRole('button', { name: 'Automatisch' }));
     expect(shell().style.getPropertyValue('--pub-btn-ink')).toBe('#000000');
+    expect(screen.queryByText(/De tekst op de knop is slecht leesbaar/)).toBeNull();
     await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBeGreaterThan(0), { timeout: 2000 });
     const last = api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)!;
     expect(last.body).toMatchObject({ design: { palette: { button: '#F2D16B' }, buttonText: 'auto' } });
   });
 
+  it('FEAT-024 (DR-161 ao): a package card keeps a place for its photo; a click on it opens that photo in Texts', async () => {
+    setup({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            name: 'Noord Utrecht',
+            design: start,
+            reservationTypes: [{ id: LUNCH, name: 'Lunch', translations: {}, weekdays: [] }],
+          }),
+        ),
+    });
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('button', { name: 'Links' }));
+    const lunch = await within(preview()).findByRole('radio', { name: /Lunch/ });
+    const place = lunch.querySelector<HTMLElement>('.pub-pkg-photo')!;
+    expect(place).toHaveAttribute('data-empty', 'true');
+    expect(place).toHaveTextContent('Foto');
+    fireEvent.click(place);
+    // Choosing the photo does not choose the package.
+    expect(lunch).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('tab', { name: 'Teksten' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Foto van Lunch' })).toHaveFocus());
+    fireEvent.click(screen.getByRole('tab', { name: 'Indeling' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Geen' }));
+    expect(within(preview()).getByRole('radio', { name: /Lunch/ }).querySelector('.pub-pkg-photo')).toBeNull();
+  });
+
   it('a package gets a description and a price; an unreadable price is marked and not saved', async () => {
     const api = setup();
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    // FEAT-024 (DR-161 ao): the packages' words are under Texts, as in the prototype.
+    fireEvent.click(screen.getByRole('tab', { name: 'Teksten' }));
     fireEvent.change(await screen.findByLabelText('Korte beschrijving (Nederlands)'), {
       target: { value: 'Drie gangen' },
     });
@@ -266,7 +293,7 @@ describe('the widget editor (FEAT-021)', () => {
 
   it('a save refused as stale says so and offers to reload', async () => {
     setup({ [`PUT ${BASE}/widget-design/draft`]: () => error(409, 'STALE_VERSION') });
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
     fireEvent.click(screen.getByRole('button', { name: 'Sfeerbanner' }));
     await screen.findByText(/Iemand anders heeft het ontwerp gewijzigd/, {}, { timeout: 2000 });
@@ -276,7 +303,7 @@ describe('the widget editor (FEAT-021)', () => {
 
   it('refuses a file that is not a JPEG, PNG or WebP image, and says why (AC-4)', async () => {
     const api = setup();
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
     fireEvent.click(screen.getByRole('tab', { name: 'Huisstijl' }));
     const field = screen.getByRole('group', { name: 'Logo-afbeelding' });
@@ -303,7 +330,7 @@ describe('the widget editor (FEAT-021)', () => {
       [`POST ${BASE}/widget-assets`]: () => ok({ asset: asset(), duplicate: false }),
       [`GET ${BASE}/widget-assets`]: () => ok({ items: scanned ? [asset()] : [] }),
     });
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
     fireEvent.click(screen.getByRole('tab', { name: 'Huisstijl' }));
     const field = screen.getByRole('group', { name: 'Logo-afbeelding' });
@@ -338,9 +365,10 @@ describe('the widget editor (FEAT-021)', () => {
       [`PUT ${BASE}/widget-embed`]: (body) =>
         ok({ ...(body as object), version: 1, slug: SLUG, baseUrl: 'https://book.guestit.nl' }),
     });
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
-    fireEvent.click(screen.getByRole('tab', { name: 'Insluiten' }));
+    // FEAT-024 (DR-161 ao): placement and code are under "More settings", as in the prototype.
+    fireEvent.click(screen.getByRole('button', { name: 'Meer instellingen' }));
     const code = await screen.findByText(/embed\.js/);
     expect(code.textContent).toContain('src="https://book.guestit.nl/embed.js"');
     expect(code.textContent).toContain(`data-guestit="${SLUG}"`);
@@ -362,14 +390,14 @@ describe('the widget editor (FEAT-021)', () => {
     });
 
     // The placement is part of the design: the code follows it, and the draft is saved.
-    fireEvent.click(screen.getByRole('button', { name: 'In de pagina' }));
+    fireEvent.click(screen.getByRole('button', { name: /Ingebed op de pagina/ }));
     expect((await screen.findByText(/embed\.js/)).textContent).toContain('data-placement="embedded"');
     await waitFor(() => expect(api.count(`PUT ${BASE}/widget-design/draft`)).toBe(1), { timeout: 2000 });
   });
 
   it('FEAT-022: the e-mail target has its own logo height, heading and promotion card; the preview is the e-mail of the server (AC-1)', async () => {
     const api = setup();
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    renderApp(`/l/${LOC_A}/settings/wed`);
     await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
     fireEvent.click(screen.getByRole('button', { name: 'Bevestigingsmail' }));
     expect(screen.getByRole('button', { name: 'Bevestigingsmail' })).toHaveAttribute('aria-pressed', 'true');
@@ -377,10 +405,16 @@ describe('the widget editor (FEAT-021)', () => {
     expect(frame).toHaveAttribute('src', `/api${BASE}/widget-design/email-preview/page?language=nl`);
     expect(screen.queryByRole('region', { name: 'Voorbeeld' })?.querySelector('.pub')).toBeFalsy();
 
-    fireEvent.change(screen.getByRole('slider', { name: 'Hoogte logo in de mail' }), { target: { value: '64' } });
-    const heading = screen.getByLabelText('Kop van de bevestigingsmail');
+    // FEAT-024 (DR-161 ao): the e-mail's logo is set in Branding with "In the confirmation e-mail" chosen,
+    // its words under Texts (prototype).
+    fireEvent.click(screen.getByRole('tab', { name: 'Huisstijl' }));
+    expect(screen.getByRole('button', { name: 'In de bevestigingsmail' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByRole('slider', { name: 'Grootte naam' }), { target: { value: '64' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Teksten' }));
+    const heading = screen.getByLabelText('Kop');
     expect(heading).toHaveAttribute('placeholder', 'Je reservering is bevestigd');
     fireEvent.change(heading, { target: { value: 'Tot snel!' } });
+    fireEvent.change(screen.getByLabelText('Inleiding'), { target: { value: 'Fijn dat je komt.' } });
     fireEvent.click(screen.getByRole('switch', { name: 'Promotiekaart tonen' }));
     expect(screen.getByText(/De kaart staat pas in de mail/)).toBeInTheDocument();
     const url = screen.getByLabelText('Link van de knop');
@@ -395,6 +429,89 @@ describe('the widget editor (FEAT-021)', () => {
     expect(design.email.logo.height).toBe(64);
     expect(design.logo.height).toBe(start.logo.height);
     expect(design.email.heading).toEqual({ nl: 'Tot snel!' });
+    expect(design.email.intro).toEqual({ nl: 'Fijn dat je komt.' });
     expect(design.email.promotion).toMatchObject({ enabled: true, url: null });
+  });
+  it('FEAT-024 (DR-161 ao): the top photo switch, the logo place, the banner layout, the name and the bar colour', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    await within(preview()).findByRole('heading', { name: 'Reserveer je tafel', level: 1 });
+    // Off at first: the widget starts with the name.
+    expect(screen.getByText('Uit: de widget begint met je logo of naam.')).toBeInTheDocument();
+    expect(shell().dataset.top).toBeUndefined();
+    fireEvent.click(screen.getByRole('switch', { name: 'Bovenfoto tonen' }));
+    expect(shell().dataset.top).toBe('photo_above_logo');
+    expect(screen.getByRole('button', { name: 'Onder de foto' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Op de rand' }));
+    expect(shell().dataset.top).toBe('logo_on_edge');
+    // Off and on again brings back the chosen place.
+    fireEvent.click(screen.getByRole('switch', { name: 'Bovenfoto tonen' }));
+    expect(shell().dataset.top).toBeUndefined();
+    fireEvent.click(screen.getByRole('switch', { name: 'Bovenfoto tonen' }));
+    expect(shell().dataset.top).toBe('logo_on_edge');
+    fireEvent.click(screen.getByRole('switch', { name: 'Bovenfoto tonen' }));
+
+    // The atmosphere banner turns the photo on and sets the packages as the prototype does.
+    fireEvent.click(screen.getByRole('button', { name: 'Sfeerbanner' }));
+    expect(shell().dataset.top).toBe('photo_above_logo');
+    expect(screen.getByText('Een bovenfoto met rustige keuzes eronder.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Geen' })).toHaveAttribute('aria-pressed', 'true');
+
+    // The name and the line under it as the widget shows them.
+    fireEvent.click(screen.getByRole('tab', { name: 'Teksten' }));
+    fireEvent.change(screen.getByLabelText('Naam'), { target: { value: 'De Koncurrent' } });
+    fireEvent.change(screen.getByLabelText('Regel eronder'), { target: { value: 'Panningen' } });
+    expect(shell().querySelector('.pub-name')).toHaveTextContent('De Koncurrent');
+    expect(shell().querySelector('.pub-town')).toHaveTextContent('Panningen');
+
+    // The bar behind the logo takes the Kopbalk colour, with readable text on it.
+    fireEvent.click(screen.getByRole('tab', { name: 'Huisstijl' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Balk achter het logo' }));
+    fireEvent.change(screen.getByLabelText('Kopbalk'), { target: { value: '#2b2b2b' } });
+    expect(shell().dataset.logoBar).toBe('true');
+    expect(shell().style.getPropertyValue('--pub-bar')).toBe('#2B2B2B');
+    expect(shell().style.getPropertyValue('--pub-bar-ink')).toBe('#FFFFFF');
+    fireEvent.change(screen.getByLabelText('Lettertype'), { target: { value: 'rounded' } });
+    expect(shell().dataset.font).toBe('rounded');
+
+    await waitFor(
+      () =>
+        expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body).toMatchObject({
+          design: {
+            layout: 'banner',
+            top: { variant: 'photo_above_logo' },
+            packages: { columns: 1, photo: 'none' },
+            identity: { name: 'De Koncurrent', sub: 'Panningen' },
+            palette: { bar: '#2B2B2B' },
+            logo: { bar: true },
+            font: 'rounded',
+          },
+        }),
+      { timeout: 2000 },
+    );
+  });
+
+  it('FEAT-024 (DR-161 ao): the floating button gets its own text and corner, and the code says so', async () => {
+    const api = setup();
+    renderApp(`/l/${LOC_A}/settings/wed`);
+    await screen.findByText('Standaardontwerp · nog nooit gepubliceerd');
+    fireEvent.click(screen.getByRole('button', { name: 'Meer instellingen' }));
+    expect(await screen.findByRole('button', { name: /Zwevende knop/ })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(await screen.findByLabelText('Tekst op de zwevende knop'), { target: { value: 'Reserveer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Linksonder' }));
+    const code = (await screen.findByText(/embed\.js/)).textContent!;
+    expect(code).toContain('data-label="Reserveer"');
+    expect(code).toContain('data-position="left"');
+    // Not floating: no corner to choose.
+    fireEvent.click(screen.getByRole('button', { name: /Achter je eigen knop/ }));
+    expect(screen.queryByRole('button', { name: 'Linksonder' })).toBeNull();
+    await waitFor(
+      () =>
+        expect(api.calls.filter((c) => c.key === `PUT ${BASE}/widget-design/draft`).at(-1)?.body).toMatchObject({
+          design: { floatingCorner: 'left', placement: 'own_button', texts: { nl: { floatingButton: 'Reserveer' } } },
+        }),
+      { timeout: 2000 },
+    );
   });
 });

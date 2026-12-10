@@ -2,6 +2,13 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { chooseLanguage, inLanguage, signIn } from './support/actions';
 import { type Person, readEnvironment } from './support/environment';
 
+/** FEAT-024 P2: Whole day / Per service sit in the Filters popover, as in the prototype. */
+async function chooseView(page: Page, filters: string, view: string) {
+  await page.getByRole('button', { name: filters, exact: true }).click();
+  await page.getByRole('group', { name: filters }).getByRole('button', { name: view, exact: true }).click();
+  await page.keyboard.press('Escape');
+}
+
 // Block B17 end to end, against the real api and database: the reservation
 // workflow of the staff workspace (translated from the prototype's acc,
 // e2e_flows and e2e_dienst), a Floor Staff flow, both languages, the waitlist
@@ -60,6 +67,16 @@ async function choose(select: Locator, text: string) {
   await select.selectOption(value!);
 }
 
+/** FEAT-024 P5: the table is a chip in the editor's "Tafel" group (prototype); `label` is its name, e.g. "K1 ". */
+async function pickSeat(page: Page, label: string) {
+  const chip = editor(page)
+    .getByRole('group', { name: 'Tafel', exact: true })
+    .getByRole('button')
+    .filter({ hasText: new RegExp(`^${label.trim()} `) });
+  await chip.first().click();
+  await expect(chip.first()).toHaveAttribute('aria-pressed', 'true');
+}
+
 /** Creates a reservation through the editor (Dutch) and waits for the server's answer. */
 async function create(
   page: Page,
@@ -67,13 +84,16 @@ async function create(
 ) {
   await closePanel(page);
   await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
+  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+  await page.locator('.qp-adv summary').click();
+  await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await expect(editor(page).getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Tijd/), values.time);
   if (values.party)
     await editor(page)
       .getByLabel(/^Personen/)
       .fill(String(values.party));
-  if (values.seat) await choose(editor(page).getByLabel('Tafel'), values.seat);
+  if (values.seat) await pickSeat(page, values.seat);
   if (values.request) await editor(page).getByRole('button', { name: 'Aangevraagd' }).click();
   await editor(page).getByLabel(/^Naam/).fill(values.name);
   if (values.occasion) await editor(page).getByLabel('Gelegenheid').fill(values.occasion);
@@ -87,8 +107,11 @@ test.describe('the reservation workflow (Dutch)', () => {
     await signedIn(page, env.people.manager);
     await page.goto(day(UTRECHT, DATE));
     await page.getByRole('button', { name: 'Reservering', exact: true }).first().click();
+    // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+    await page.locator('.qp-adv summary').click();
+    await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
     await choose(editor(page).getByLabel(/^Tijd/), '19:00');
-    await choose(editor(page).getByLabel('Tafel'), 'K1 ');
+    await pickSeat(page, 'K1 ');
     await editor(page).getByLabel(/^Naam/).fill('E2E Bakker');
     await editor(page).getByLabel('Gelegenheid').fill('Verjaardag');
     const posts: string[] = [];
@@ -111,15 +134,17 @@ test.describe('the reservation workflow (Dutch)', () => {
       .getByLabel(/^Personen/)
       .fill('3');
     await editor(page).getByLabel('Gelegenheid').fill('Jubileum');
-    await editor(page).getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-    await expect(page.getByText('Wijzigingen opgeslagen.')).toBeVisible();
+    // FEAT-024 P5: each change saves itself when the field is left — no Save button.
+    await editor(page).getByLabel('Gelegenheid').press('Tab');
+    await expect(editor(page).getByText('Alle wijzigingen opgeslagen')).toBeVisible();
     await expect(row(page, 'E2E Bakker')).toContainText('Jubileum');
     await expect(row(page, 'E2E Bakker').getByRole('cell').nth(2)).toHaveText('3');
 
     await editor(page).getByRole('tab', { name: 'Historie' }).click();
-    await expect(editor(page).getByText('Aangemaakt', { exact: true })).toBeVisible();
-    await expect(editor(page).getByText('Gewijzigd', { exact: true })).toBeVisible();
-    await expect(editor(page).getByText(/personen/)).toBeVisible();
+    // FEAT-016 item 9: the history names what happened and shows old → new.
+    await expect(editor(page).getByText('Reservering aangemaakt', { exact: true })).toBeVisible();
+    await expect(editor(page).getByText('Groepsgrootte gewijzigd', { exact: true })).toBeVisible();
+    await expect(editor(page).getByText(/^2 → 3 · /)).toBeVisible();
   });
 
   test('a refused change leaves the reservation visibly unchanged (acceptance 2)', async ({ page }) => {
@@ -129,9 +154,12 @@ test.describe('the reservation workflow (Dutch)', () => {
     await editor(page)
       .getByLabel(/^Personen/)
       .fill('6');
-    await editor(page).getByRole('button', { name: 'Wijzigingen opslaan' }).click();
+    // FEAT-024 P5: leaving the field saves; the refusal says why and nothing is saved.
+    await editor(page)
+      .getByLabel(/^Personen/)
+      .press('Tab');
     await expect(editor(page).getByRole('alert')).toBeVisible();
-    await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
+    await expect(editor(page).getByText('Niet opgeslagen')).toBeVisible();
     await expect(row(page, 'E2E Klein').getByRole('cell').nth(2)).toHaveText('2');
     await page.reload();
     await expect(row(page, 'E2E Klein').getByRole('cell').nth(2)).toHaveText('2');
@@ -183,7 +211,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(row(page, 'E2E Nacht').getByRole('cell').first()).toHaveText('00:30+1');
 
     await closePanel(page);
-    await page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: 'Dienst' }).click();
+    await chooseView(page, 'Filters', 'Per dienst');
     await page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ }).click();
     await expect(row(page, 'E2E Nacht')).toContainText('00:30+1');
     await expect(row(page, 'E2E Nacht')).toContainText('Afscheid');
@@ -203,7 +231,7 @@ test.describe('the reservation workflow (Dutch)', () => {
     await expect(editor(page).getByRole('heading', { level: 2, name: 'E2E Bakker' })).toBeVisible();
   });
 
-  test('dragging in the time matrix respects capacity: onto a taken table refused, a shorter stay saved (block B26; RES-011)', async ({
+  test('dragging in the time matrix: onto a taken table offers a swap, a shorter stay saved (block B26; RES-011; FEAT-024 P2)', async ({
     page,
   }) => {
     await signedIn(page, env.people.manager);
@@ -216,23 +244,34 @@ test.describe('the reservation workflow (Dutch)', () => {
     const sleep = () => page.getByRole('button', { name: /^E2E Sleep, 17:00/ });
     await expect(k1).toContainText('E2E Sleep');
 
-    // Move onto K2, where E2E Bezet sits at the same time: the server refuses, the block stays on K1.
-    const from = (await sleep().boundingBox())!;
-    const lane = (await k2.boundingBox())!;
-    await page.mouse.move(from.x + 10, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(from.x + 14, from.y + from.height / 2 + 4);
-    await page.mouse.move(from.x + 10, lane.y + lane.height / 2, { steps: 5 });
-    await page.mouse.up();
-    // The refusal names the reason, and only that: not "someone else changed this" (DR-111 e); nothing is reported saved.
-    await expect(page.locator('.toast', { hasText: 'Deze tafel is op dit tijdstip al bezet.' })).toBeVisible();
-    await expect(page.locator('.toast', { hasText: 'Iemand anders heeft dit intussen gewijzigd' })).toHaveCount(0);
+    // Move onto K2, where E2E Bezet sits at the same time: FEAT-024 P2 (prototype wisselBalk) asks to swap.
+    const drop = async () => {
+      const from = (await sleep().boundingBox())!;
+      const lane = (await k2.boundingBox())!;
+      await page.mouse.move(from.x + 10, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 14, from.y + from.height / 2 + 4);
+      await page.mouse.move(from.x + 10, lane.y + lane.height / 2, { steps: 5 });
+      await page.mouse.up();
+    };
+    await drop();
+    const bar = page.locator('.wisselbalk');
+    await expect(bar).toContainText('K2 is om 17:00 bezet');
+    await expect(bar).toContainText('E2E Bezet');
+    // "Do not move" changes nothing; nothing is reported saved.
+    await bar.getByRole('button', { name: 'Niet verplaatsen' }).click();
+    await expect(bar).toHaveCount(0);
     await expect(page.getByText('Wijzigingen opgeslagen.')).toHaveCount(0);
     await expect(k1).toContainText('E2E Sleep');
     await expect(k2).not.toContainText('E2E Sleep');
+    // "Swap tables" moves both in one change on the server.
+    await drop();
+    await bar.getByRole('button', { name: 'Wissel van tafel' }).click();
+    await expect(page.locator('.toast', { hasText: 'E2E Sleep zit nu op K2' })).toBeVisible();
     await page.reload();
-    await expect(k1).toContainText('E2E Sleep');
-    await expect(k2).not.toContainText('E2E Sleep');
+    await expect(k2).toContainText('E2E Sleep');
+    await expect(k1).toContainText('E2E Bezet');
+    await expect(k1).not.toContainText('E2E Sleep');
 
     // Drag the right edge two columns back: a shorter stay fits and is saved.
     const grip = sleep().locator('[data-grip]');
@@ -260,6 +299,9 @@ test('an ambiguous autumn time shows both occurrences inline; the chosen one is 
     return d.toISOString().slice(0, 10);
   })();
   await page.goto(day(AMERSFOORT, lastSunday, '&r=new'));
+  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+  await page.locator('.qp-adv summary').click();
+  await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await choose(editor(page).getByLabel(/^Tijd/), '02:30');
   await editor(page).getByLabel(/^Naam/).fill('E2E Klokwissel');
   await editor(page).getByRole('button', { name: 'Opslaan als reservering' }).click();
@@ -305,7 +347,7 @@ test('Floor Staff see the day and service views with visit actions only; the API
   await expect(editor(page).getByRole('button', { name: 'Gezeten' })).toBeVisible();
 
   await closePanel(page);
-  await page.getByRole('group', { name: 'Weergave' }).getByRole('button', { name: 'Dienst' }).click();
+  await chooseView(page, 'Filters', 'Per dienst');
   await page.getByRole('button', { name: /^Diner · 17:00–21:45/ }).click();
   await expect(row(page, 'E2E Vloer')).toHaveCount(1);
 
@@ -389,6 +431,9 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await expect(page.getByRole('heading', { level: 1, name: 'Reservations' })).toBeVisible();
   await expect(list(page).getByRole('columnheader', { name: 'Guest', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reservation', exact: true }).first().click();
+  // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+  await page.locator('.qp-adv summary').click();
+  await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
   await expect(editor(page).getByRole('heading', { name: 'New reservation' })).toBeVisible();
   await choose(editor(page).getByLabel(/^Time/), '21:00');
   await editor(page).getByLabel(/^Name/).fill('E2E English');
@@ -398,16 +443,16 @@ test('every screen of the block in English (acceptance 9)', async ({ page }) => 
   await expect(row(page, 'E2E English')).toContainText('Anniversary');
   await expect(row(page, 'E2E English')).toContainText('Confirmed');
   await closePanel(page);
-  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Service' }).click();
+  await chooseView(page, 'Filters', 'Per service');
   await expect(page.getByRole('button', { name: /^Laat · 22:00–01:00 \+1/ })).toBeVisible();
   // The time matrix shows one day: in the service view its button is disabled.
   const views = page.getByRole('group', { name: 'List or time matrix' });
   await expect(views.getByRole('button', { name: 'Time matrix' })).toBeDisabled();
-  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Day' }).click();
+  await chooseView(page, 'Filters', 'All day');
   await views.getByRole('button', { name: 'Time matrix' }).click();
   await expect(page.getByRole('button', { name: /^E2E English, 21:00/ })).toBeVisible();
   await page.goto(`/l/${UTRECHT}/waitlist`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Waitlist' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Waiting list' })).toBeVisible();
   // No raw key anywhere on the screens.
   await expect(page.locator('body')).not.toContainText(/\b(res|wait|day|shell)\.[a-z]+\.[a-zA-Z]/);
   // Back to Dutch for the other tests.
@@ -477,16 +522,23 @@ for (const viewport of WIDTHS) {
     await signedIn(page, env.people.manager);
     await page.goto(day(UTRECHT, DATE));
     const name = 'Annemarie van den Berg-Oosterhout';
-    await expect(list(page)).toBeVisible();
+    // The day may still be empty (this test does not rely on others having booked): then there is no table yet.
+    await expect(list(page).or(page.getByRole('heading', { level: 2, name: 'Geen reserveringen' }))).toBeVisible();
     if ((await row(page, name).count()) === 0) await create(page, { name, time: '17:30' });
     else await row(page, name).getByRole('button', { name, exact: true }).click();
     await page.setViewportSize(viewport);
+    // At phone width wait for the phone screen itself, so the editor found below is the remounted one.
+    if (viewport.width < 600) await expect(page.locator('.phonebookings')).toBeVisible();
     const note = editor(page).getByLabel('Notitie voor het team');
     // At phone width the screen becomes Bookings (FEAT-017) and the editor mounts again: wait for it.
     await expect(note).toBeVisible();
-    await note.scrollIntoViewIfNeeded();
-    await expect(note).toBeInViewport();
-    await expect(editor(page).getByRole('button', { name: 'Wijzigingen opslaan' })).toBeInViewport();
+    // Scroll and check again if the panel is rebuilt meanwhile (a detached field cannot be scrolled).
+    await expect(async () => {
+      await note.scrollIntoViewIfNeeded({ timeout: 1000 });
+      await expect(note).toBeInViewport({ timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+    // FEAT-024 P5: no Save button any more; the footer ("+ Add") must be reachable.
+    await expect(editor(page).getByRole('button', { name: 'Toevoegen', exact: true })).toBeInViewport();
     const heading = editor(page).getByRole('heading', { level: 2, name });
     await expect(heading).toBeInViewport();
     // The whole name is readable: nothing of it is cut off.
@@ -522,12 +574,40 @@ test('at 1024 px with the forecast and "zonder tafel" pills the header wraps ins
   if ((await row(page, name).count()) === 0) await create(page, { name, time: '19:00', request: true });
   else await row(page, name).getByRole('button', { name, exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(page.getByTestId('day-forecast')).toBeVisible();
-  // FEAT-014 item 1: the pills sit on the line under the toolbar.
-  await expect(page.locator('.dayinfo .pill.cau')).toBeVisible();
-  // Nothing of the reservations screen sticks out sideways, and both pills stay readable.
+  // FEAT-024 P2: "N without table" sits in the toolbar, the forecast in the Filters popover (prototype layout).
+  await expect(page.locator('.planhead .pill.cau')).toBeVisible();
+  // Nothing of the reservations screen sticks out sideways, and the pill and the forecast stay readable.
   expect(await page.locator('.resscreen').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
-  for (const pill of [page.getByTestId('day-forecast'), page.locator('.dayinfo .pill.cau')]) {
-    await expect(pill).toBeInViewport({ ratio: 1 });
-  }
+  await expect(page.locator('.planhead .pill.cau')).toBeInViewport({ ratio: 1 });
+  await closePanel(page);
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await expect(page.getByTestId('day-forecast')).toBeInViewport({ ratio: 1 });
+});
+
+test('Week and Month show the figures per day from the server; a day opens the day (FEAT-024 P3)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signedIn(page, env.people.manager);
+  await page.goto(day(UTRECHT, DATE));
+  await expect(page.locator('#day-title')).toBeVisible();
+  const period = page.getByRole('group', { name: 'Periode' });
+  await period.getByRole('button', { name: 'Week' }).click();
+  const week = page.getByTestId('period-week');
+  await expect(week.locator('.pw-dag')).toHaveCount(7);
+  // The flow date has bookings from the other tests: its card counts them.
+  const card = week
+    .getByRole('button', { name: /reservering/ })
+    .filter({ hasText: /[1-9]\d* gast/ })
+    .first();
+  await expect(card).toBeVisible();
+  // The day-only controls leave the toolbar.
+  await expect(page.getByRole('button', { name: 'Zoek een gast of tafel' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Volgende week' }).click();
+  await page.getByRole('button', { name: 'Vorige week' }).click();
+  await period.getByRole('button', { name: 'Maand' }).click();
+  const month = page.getByTestId('period-month');
+  await expect(month.locator('.pw-cel').first()).toBeVisible();
+  expect((await month.locator('.pw-cel').count()) % 7).toBe(0);
+  await month.locator('.pw-cel:not(.buiten)').first().click();
+  await expect(period.getByRole('button', { name: 'Dag' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('period-month')).toHaveCount(0);
 });

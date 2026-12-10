@@ -15,6 +15,7 @@ import {
   normaliseInvoiceDetails,
   type GuestInvoiceDetailsRequest,
 } from '@guestit/contracts';
+import { anonymiseGuest } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
@@ -107,6 +108,16 @@ export class GuestService extends ScopedRepository {
           ]),
         );
       }
+      // FEAT-024 P9: the guests that carry one tag (the guest-tag editor's usage list).
+      if (query.tag) {
+        const tag = query.tag;
+        select = select.where(sql<boolean>`${tag} = any(guest.tags)`);
+      }
+      // FEAT-024 P6: the total before the cursor narrows the list.
+      const counted = await select
+        .clearSelect()
+        .select((eb) => eb.fn.countAll<string>().as('n'))
+        .executeTakeFirst();
       if (after) {
         select = select.where((eb) => eb(eb.refTuple('name_key', 'id'), '>', eb.tuple(after.name, after.id)));
       }
@@ -117,11 +128,99 @@ export class GuestService extends ScopedRepository {
         .execute();
       const page = rows.slice(0, limit);
       const shared = await this.sharedPhones(trx, scope.organisationId, page);
+      const here = query.locationId ? await this.here(trx, ctx, query.locationId, page) : null;
       const last = page[page.length - 1];
       return {
-        items: page.map((row) => toSummary(row, row.phone !== null && shared.has(row.phone))),
+        items: page.map((row) => ({
+          ...toSummary(row, row.phone !== null && shared.has(row.phone)),
+          here: here ? (here.get(row.id) ?? { visits: 0, noShows: 0, lastVisit: null }) : null,
+        })),
         nextCursor: rows.length > limit && last ? encodeCursor(last.name_key ?? '', last.id) : null,
+        total: Number(counted?.n ?? 0),
       };
+    });
+  }
+
+  /**
+   * FEAT-024 P6: visits, no-shows and the last finished visit at one location
+   * for a page of guests. The location must be in the caller's reach (else 404).
+   */
+  private async here(
+    trx: Transaction<DB>,
+    ctx: RequestContext,
+    locationId: string,
+    page: GuestRecord[],
+  ): Promise<Map<string, { visits: number; noShows: number; lastVisit: string | null }>> {
+    if (ctx.reach !== 'all' && !ctx.reach.includes(locationId)) throw ApiError.notFound();
+    const organisationId = orgScope(ctx).organisationId;
+    // Organisation-wide reach still needs a location of this organisation.
+    const known = await trx
+      .selectFrom('location')
+      .select('id')
+      .where('organisation_id', '=', organisationId)
+      .where('id', '=', locationId)
+      .executeTakeFirst();
+    if (!known) throw ApiError.notFound();
+    const out = new Map<string, { visits: number; noShows: number; lastVisit: string | null }>();
+    const ids = page.map((row) => row.id);
+    if (ids.length === 0) return out;
+    const data = await trx
+      .selectFrom('guest_location_data')
+      .select(['guest_id', 'visits', 'no_shows'])
+      .where('organisation_id', '=', organisationId)
+      .where('location_id', '=', locationId)
+      .where('guest_id', 'in', ids)
+      .execute();
+    for (const row of data) out.set(row.guest_id, { visits: row.visits, noShows: row.no_shows, lastVisit: null });
+    const lastVisits = await trx
+      .selectFrom('reservation')
+      .select((eb) => ['guest_id', eb.fn.max('business_date').as('last')])
+      .where('organisation_id', '=', organisationId)
+      .where('location_id', '=', locationId)
+      .where('guest_id', 'in', ids)
+      .where('visit_status', '=', 'done')
+      .groupBy('guest_id')
+      .execute();
+    for (const row of lastVisits) {
+      if (!row.guest_id || !row.last) continue;
+      const value = row.last as unknown;
+      const last = typeof value === 'string' ? value.slice(0, 10) : dateOnly(value as Date);
+      const entry = out.get(row.guest_id) ?? { visits: 0, noShows: 0, lastVisit: null };
+      out.set(row.guest_id, { ...entry, lastVisit: last });
+    }
+    return out;
+  }
+
+  /**
+   * FEAT-024 P6 (register DR-161 e; decision B9): staff "Delete" — the guest
+   * is anonymised exactly as retention does (profile, booking contacts,
+   * invoice details, messages, attachments, agreement texts), never deleted.
+   * Version-checked; audited `guest.anonymised` with the reason.
+   */
+  anonymise(ctx: RequestContext, id: string, body: { version: number; reason: string }): Promise<void> {
+    const scope = orgScope(ctx);
+    return this.inScope(scope, async (trx) => {
+      const before = await findGuest(trx, scope.organisationId, id, { forUpdate: true });
+      if (!before) throw ApiError.notFound();
+      requireLive(before);
+      if (before.version !== body.version) throw stale();
+      const now = this.clock.now();
+      if (!(await anonymiseGuest(trx, scope.organisationId, id, now))) {
+        throw ApiError.conflict('GUEST_NOT_LIVE', 'This guest profile was merged, anonymised or archived.');
+      }
+      await this.audit.tenant(
+        trx,
+        {
+          organisationId: scope.organisationId,
+          actorType: 'staff',
+          actorId: ctx.userId,
+          action: 'guest.anonymised',
+          entityType: 'guest',
+          entityId: id,
+          after: { reason: body.reason },
+        },
+        now,
+      );
     });
   }
 
@@ -642,4 +741,10 @@ function decodeCursor(cursor: string): { name: string; id: string } {
     // fall through
   }
   throw ApiError.validation([{ field: 'cursor', code: 'invalid_cursor' }]);
+}
+
+/** A date column read back as a Date: its calendar date (stored dates carry no zone). */
+function dateOnly(value: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
 }

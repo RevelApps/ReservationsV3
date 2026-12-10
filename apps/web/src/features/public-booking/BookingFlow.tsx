@@ -9,7 +9,7 @@ import type {
   WidgetTextKey,
 } from '@guestit/contracts';
 import { translated } from '@guestit/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, NetworkError, newIdempotencyKey, randomId } from '../../lib/api/client';
@@ -17,7 +17,6 @@ import { useSubmitKey } from '../../lib/api/submit-key';
 import { addDays, formatBusinessDate, formatMoney, formatTime } from '../../lib/i18n';
 import { LoadingState } from '../../ui/States';
 import { publicApi } from './api';
-import { Calendar, selectable } from './Calendar';
 import { CaptchaChallenge } from './CaptchaChallenge';
 import { DetailsForm, type GuestDetails } from './DetailsForm';
 import { AgreedExperience, ExperienceCard, useRewardPhrase } from './ExperienceCard';
@@ -29,14 +28,20 @@ export interface FlowStart {
   ref: string | undefined;
 }
 
-type Step = 'party' | 'time' | 'details' | 'done';
+type Step = 'choose' | 'details' | 'done';
 type Notice = 'expired' | 'taken' | 'failed';
 
 const monthOf = (date: string) => date.slice(0, 7);
-function shiftMonth(month: string, step: number): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const date = new Date(Date.UTC(y, m - 1 + step, 1));
-  return date.toISOString().slice(0, 7);
+/** How far the date list reaches: the booking horizon, at most this many days (the prototype lists 21). */
+const MAX_DATES = 90;
+const slotKey = (slot: AvailabilitySlot) => `${slot.time}-${slot.occurrence ?? ''}`;
+
+/** "Zo 13 dec": the prototype's date label (wedDatumLbl), in the guest's language. */
+function dateLabel(date: string, locale: string): string {
+  const text = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(`${date}T12:00:00Z`))
+    .replace(/\./g, '');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
 
@@ -48,7 +53,10 @@ function weekdayOf(date: string): number {
 
 /**
  * The guest's booking flow (block B37; the prototype's guestSurface, decision
- * T11): party and date → time → details → confirmation. Every offer comes
+ * T11). Since FEAT-024 (DR-161 an) laid out as the prototype's widget
+ * (`wedWidget`): one first screen with the party and date as two lists, what
+ * the guest comes for, the available times and Continue; then the details and
+ * the confirmation. Every offer comes
  * from the server; choosing a time takes a short hold (CAP-009), confirming
  * consumes it, and an expired hold brings the guest back to fresh times with
  * nothing booked. A party above the online maximum sends a request without a
@@ -88,13 +96,13 @@ export function BookingFlow({
   const photoOf = (id: string) => (packages.photo === 'none' ? null : images.url(packageOf(id)?.photo));
   const queryClient = useQueryClient();
   const today = location.today;
-  const horizonEnd = addDays(today, location.horizonDays);
 
-  const [step, setStep] = useState<Step>('party');
+  const [step, setStep] = useState<Step>('choose');
   const [pax, setPax] = useState(start.pax);
-  // The date the guest picked (or the link preselected); the page falls back to the month's first free date.
+  // The date the guest picked (or the link preselected); else the first date with room.
   const [chosen, setChosen] = useState<string | null>(start.date && start.date >= today ? start.date : null);
-  const [month, setMonth] = useState(monthOf(chosen ?? today));
+  // The time the guest tapped; Continue takes it (a hold, or the offers first).
+  const [selected, setSelected] = useState<AvailabilitySlot | null>(null);
   const [slot, setSlot] = useState<AvailabilitySlot | null>(null);
   // Block B29 (FEAT-003 C1, C2): what the guest comes for, when the restaurant asks; names only.
   // FEAT-019 item 4: the name in the guest's language when the restaurant wrote one.
@@ -120,20 +128,31 @@ export function BookingFlow({
   const counted = useRef(new Set<string>());
   const phrase = useRewardPhrase();
 
-  const monthQuery = useQuery({
-    queryKey: ['pub', 'month', slug, month, pax, typeId],
-    queryFn: () => publicApi.month(slug, month, pax, typeId),
-    enabled: step === 'party',
+  // The dates the list offers: today to the end of the horizon (at most MAX_DATES), with each month's status.
+  const lastDate = addDays(today, Math.min(location.horizonDays, MAX_DATES));
+  const dates: string[] = [];
+  for (let d = today; d <= lastDate; d = addDays(d, 1)) dates.push(d);
+  const months = [...new Set(dates.map(monthOf))];
+  const monthQueries = useQueries({
+    queries: months.map((month) => ({
+      queryKey: ['pub', 'month', slug, month, pax, typeId],
+      queryFn: () => publicApi.month(slug, month, pax, typeId),
+      enabled: step === 'choose',
+    })),
   });
-  const statuses: Record<string, DayStatus> | undefined = monthQuery.data
-    ? Object.fromEntries(monthQuery.data.days.map((d) => [d.date, d.status]))
+  const monthsLoaded = monthQueries.every((query) => query.data);
+  const statuses: Record<string, DayStatus> | undefined = monthsLoaded
+    ? Object.fromEntries(monthQueries.flatMap((query) => query.data!.days.map((d) => [d.date, d.status] as const)))
     : undefined;
-  const route = monthQuery.data?.partyRoute ?? 'book';
-  // The picked date while it is in the month shown and still selectable; else the first date with room.
+  const route = monthQueries[0]?.data?.partyRoute ?? 'book';
+  const open = (status: DayStatus | undefined) => status === 'bookable' || status === 'full';
+  // The picked date while it can still be picked; else the first date with room.
   const date =
-    chosen && monthOf(chosen) === month && (!statuses || selectable(statuses[chosen]))
+    chosen && dates.includes(chosen) && (!statuses || open(statuses[chosen]))
       ? chosen
-      : (monthQuery.data?.days.find((d) => d.status === 'bookable')?.date ?? null);
+      : statuses
+        ? (dates.find((d) => statuses[d] === 'bookable') ?? null)
+        : null;
   // FEAT-020 (AC-1): only the types offered on the date shown; a chosen type the date leaves out no longer counts.
   const typesOfDay = date
     ? types.filter((type) => type.weekdays.length === 0 || type.weekdays.includes(weekdayOf(date)))
@@ -144,7 +163,7 @@ export function BookingFlow({
   const dayQuery = useQuery({
     queryKey: ['pub', 'day', slug, date, pax, chosenType],
     queryFn: () => publicApi.day(slug, date!, pax, chosenType),
-    enabled: step === 'time' && date !== null,
+    enabled: step === 'choose' && date !== null && route !== 'too-large',
     staleTime: 0,
   });
 
@@ -161,8 +180,7 @@ export function BookingFlow({
 
   const guests = t('pub.party.guests', { count: pax });
   const status = date ? statuses?.[date] : undefined;
-  const nextFree =
-    date && statuses ? monthQuery.data!.days.find((d) => d.date > date && d.status === 'bookable')?.date : undefined;
+  const nextFree = date && statuses ? dates.find((d) => d > date && statuses[d] === 'bookable') : undefined;
 
   const go = (next: Step) => {
     setChallenge(null);
@@ -366,8 +384,9 @@ export function BookingFlow({
     setNotice(reason);
     setHold(null);
     setSlot(null);
+    setSelected(null);
     void queryClient.invalidateQueries({ queryKey: ['pub', 'day', slug] });
-    go('time');
+    go('choose');
   };
 
   const reset = () => {
@@ -378,32 +397,67 @@ export function BookingFlow({
     setExperienceNotice(null);
     setHold(null);
     setSlot(null);
+    setSelected(null);
     setNotice(null);
-    go('party');
+    go('choose');
   };
 
   let body: ReactNode;
-  if (step === 'party') {
-    const canPrevious = month > monthOf(today);
-    const canNext = month < monthOf(horizonEnd);
+  if (step === 'choose') {
+    const slots = dayQuery.data?.slots ?? [];
+    const maxPax = location.groupRequestsEnabled
+      ? Math.max(20, location.onlineMaxParty)
+      : Math.max(12, location.onlineMaxParty);
+    const typeName = types.find((type) => type.id === chosenType)?.name;
+    const tooLarge = route === 'too-large';
     body = (
       <>
-        <StepBar step={1} />
         <h1 ref={heading} tabIndex={-1}>
           {own('title', t('pub.party.title'))}
         </h1>
-        <p className="pub-intro">{t('pub.party.intro')}</p>
-        <PartyField
-          pax={pax}
-          max={location.groupRequestsEnabled ? 1000 : location.onlineMaxParty}
-          onChange={(next) => {
-            setPax(next);
-          }}
-        />
+        <Notices location={location} locale={locale} />
+        <div className="pub-row">
+          <label className="pub-sel">
+            <select
+              aria-label={t('pub.party.label')}
+              value={pax}
+              onChange={(event) => {
+                setPax(Number(event.target.value));
+                setSelected(null);
+                setOffers(null);
+              }}
+            >
+              {Array.from({ length: Math.max(maxPax, pax) }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {t('pub.party.persons', { count: n })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="pub-sel">
+            <select
+              aria-label={t('pub.date.label')}
+              value={date ?? ''}
+              onChange={(event) => {
+                setChosen(event.target.value);
+                setSelected(null);
+                setOffers(null);
+              }}
+            >
+              {date === null ? <option value="">{t('pub.date.label')}</option> : null}
+              {dates.map((d) => (
+                <option key={d} value={d} disabled={statuses ? !open(statuses[d]) : false}>
+                  {dateLabel(d, locale)}
+                  {statuses?.[d] === 'closed' ? ` · ${t('pub.date.closed')}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         {route === 'request' ? (
           <p className="pub-note">{t('pub.party.request', { max: location.onlineMaxParty })}</p>
         ) : null}
-        {route === 'too-large' ? (
+        {tooLarge ? (
           <p className="pub-note" role="status">
             {location.phone
               ? t('pub.party.tooLargePhone', { max: location.onlineMaxParty, phone: location.phone })
@@ -411,30 +465,9 @@ export function BookingFlow({
           </p>
         ) : (
           <>
-            <Calendar
-              month={month}
-              statuses={statuses}
-              selected={date}
-              onSelect={(picked) => setChosen(picked)}
-              onMonth={(stepBy) => {
-                setMonth((current) => shiftMonth(current, stepBy));
-                setChosen(null);
-              }}
-              canPrevious={canPrevious}
-              canNext={canNext}
-            />
             {statuses && !date ? (
               <p className="pub-note" role="status">
-                {t('pub.date.noneThisMonth', { guests })}{' '}
-                {canNext ? (
-                  <button
-                    type="button"
-                    className="pub-link"
-                    onClick={() => setMonth((current) => shiftMonth(current, 1))}
-                  >
-                    {t('pub.date.nextMonth')}
-                  </button>
-                ) : null}
+                {t('pub.date.noneInRange', { guests })}
               </p>
             ) : null}
             {date && status === 'full' ? (
@@ -457,148 +490,165 @@ export function BookingFlow({
               </p>
             ) : null}
             {typesOfDay.length ? (
-              <fieldset className="pub-fieldset pub-types">
-                <legend>
-                  {own('packageQuestion', t('pub.type.label'))}{' '}
-                  <span className="pub-req">{t('pub.type.required')}</span>
-                </legend>
-                {location.design.layout === 'compact' &&
-                typesOfDay.every((type) => !hasDetails(packageOf(type.id), locale) && !photoOf(type.id)) ? (
-                  <div className="pub-opts">
-                    {typesOfDay.map((type) => (
+              <>
+                <h2 className="pub-h" id="pub-types-h">
+                  {own('packageQuestion', t('pub.type.label'))}
+                </h2>
+                {/* The prototype's `ww-arr`: one radio card per type, with the photo, description and price the restaurant gave. */}
+                <div
+                  className="pub-pkgs"
+                  role="radiogroup"
+                  aria-labelledby="pub-types-h"
+                  aria-required="true"
+                  data-cols={packages.columns}
+                  data-photo={packages.photo}
+                >
+                  {typesOfDay.map((type) => {
+                    const item = packageOf(type.id);
+                    const description = item?.description[locale]?.trim();
+                    const photo = photoOf(type.id);
+                    const body = (
+                      <span className="pub-pkg-body">
+                        <span className="pub-pkg-name">{type.name}</span>
+                        {description ? <span className="pub-pkg-desc">{description}</span> : null}
+                        {item?.priceCents != null ? (
+                          <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
+                        ) : null}
+                      </span>
+                    );
+                    return (
                       <button
                         key={type.id}
                         type="button"
-                        className={`pub-opt${chosenType === type.id ? ' on' : ''}`}
-                        aria-pressed={chosenType === type.id}
-                        onClick={() => setTypeId(type.id)}
+                        role="radio"
+                        className="pub-pkg"
+                        aria-checked={chosenType === type.id}
+                        onClick={() => {
+                          setTypeId(type.id);
+                          setSelected(null);
+                          setOffers(null);
+                        }}
                       >
-                        {type.name}
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  // FEAT-021: packages as cards, with the description and price the restaurant wrote.
-                  <div className="pub-pkgs" data-cols={packages.columns} data-photo={packages.photo}>
-                    {typesOfDay.map((type) => {
-                      const item = packageOf(type.id);
-                      const description = item?.description[locale]?.trim();
-                      const photo = photoOf(type.id);
-                      return (
-                        <button
-                          key={type.id}
-                          type="button"
-                          className="pub-pkg"
-                          aria-pressed={chosenType === type.id}
-                          onClick={() => setTypeId(type.id)}
-                        >
-                          {photo ? <img className="pub-pkg-photo" src={photo} alt="" /> : null}
-                          <span className="pub-pkg-body">
-                            <span className="pub-pkg-name">{type.name}</span>
-                            {description ? <span className="pub-pkg-desc">{description}</span> : null}
-                            {item?.priceCents != null ? (
-                              <span className="pub-pkg-price">{formatMoney(item.priceCents, 'EUR', locale)}</span>
-                            ) : null}
+                        {packages.photo === 'none' ? null : (
+                          // The prototype's `ww-it .f`: the photo, or an empty place for it; in the editor a click uploads one.
+                          <span
+                            className="pub-pkg-photo"
+                            data-empty={photo ? undefined : true}
+                            aria-hidden="true"
+                            onClick={
+                              images.edit
+                                ? (event) => {
+                                    event.stopPropagation();
+                                    images.edit?.(`package:${type.id}`);
+                                  }
+                                : undefined
+                            }
+                          >
+                            {photo ? <img src={photo} alt="" /> : images.edit ? t('pub.preview.photo') : null}
                           </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                {typeMissing && date && status === 'bookable' ? (
-                  <p className="pub-hint">{t('pub.type.choose')}</p>
-                ) : null}
-              </fieldset>
+                        )}
+                        {packages.photo === 'top' ? (
+                          <span className="pub-pkg-o">
+                            <span className="pub-dot" aria-hidden="true" />
+                            {body}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="pub-dot" aria-hidden="true" />
+                            {body}
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             ) : null}
-            <button
-              type="button"
-              className="pub-cta"
-              disabled={!date || status !== 'bookable' || typeMissing}
-              onClick={() => {
-                setNotice(null);
-                go('time');
-              }}
-            >
-              {own('button', t('pub.date.choose'))}
-            </button>
-          </>
-        )}
-      </>
-    );
-  } else if (step === 'time') {
-    const slots = dayQuery.data?.slots ?? [];
-    body = (
-      <>
-        <StepBar step={2} />
-        <h1 ref={heading} tabIndex={-1}>
-          {formatBusinessDate(date!, locale)}
-        </h1>
-        <p className="pub-intro">{guests}</p>
-        {experienceNotice ? (
-          <p className="pub-note pub-warn" role="alert">
-            {t('pub.experience.goneTaken', { alternative: experienceNotice.alternative })}
-          </p>
-        ) : null}
-        {notice ? (
-          <p className="pub-note pub-warn" role="alert">
-            {t(`pub.notice.${notice}`)}
-          </p>
-        ) : null}
-        {challenge ? (
-          <CaptchaChallenge
-            provider={location.captcha.provider}
-            phone={location.phone}
-            onSolved={challenge}
-            onBack={() => setChallenge(null)}
-          />
-        ) : dayQuery.isPending ? (
-          <LoadingState />
-        ) : (
-          <fieldset className="pub-fieldset" disabled={busy}>
-            <legend>{own('timesHeading', t('pub.time.label'))}</legend>
-            {slots.length ? (
-              <div className="pub-opts">
-                {slots.map((option) => (
-                  <button
-                    key={`${option.time}-${option.occurrence ?? ''}`}
-                    type="button"
-                    className={`pub-opt${offers?.chosen === option ? ' on' : ''}`}
-                    {...(offers ? { 'aria-pressed': offers.chosen === option } : {})}
-                    onClick={() => chooseTime(option)}
-                  >
-                    {option.time}
-                    {option.route === 'request' ? <small> · {t('pub.time.request')}</small> : null}
-                  </button>
-                ))}
-              </div>
+            <h2 className="pub-h" id="pub-times-h">
+              {own('timesHeading', t('pub.time.label'))}
+            </h2>
+            {experienceNotice ? (
+              <p className="pub-note pub-warn" role="alert">
+                {t('pub.experience.goneTaken', { alternative: experienceNotice.alternative })}
+              </p>
+            ) : null}
+            {notice ? (
+              <p className="pub-note pub-warn" role="alert">
+                {t(`pub.notice.${notice}`)}
+              </p>
+            ) : null}
+            {challenge ? (
+              <CaptchaChallenge
+                provider={location.captcha.provider}
+                phone={location.phone}
+                onSolved={challenge}
+                onBack={() => setChallenge(null)}
+              />
+            ) : !statuses || (date && dayQuery.isPending) ? (
+              <LoadingState />
             ) : (
-              <p className="pub-note">{t('pub.time.none', { guests })}</p>
+              <div className="pub-times" role="group" aria-labelledby="pub-times-h" aria-busy={busy || undefined}>
+                {date && status === 'bookable' && slots.length ? (
+                  slots.map((option) => (
+                    <button
+                      key={slotKey(option)}
+                      type="button"
+                      className="pub-time"
+                      disabled={busy}
+                      aria-pressed={selected ? slotKey(selected) === slotKey(option) : false}
+                      onClick={() => {
+                        setNotice(null);
+                        setExperienceNotice(null);
+                        setOffers(null);
+                        setPicked(null);
+                        setSelected(option);
+                      }}
+                    >
+                      {option.time}
+                      {option.route === 'request' ? <small> {t('pub.time.request')}</small> : null}
+                    </button>
+                  ))
+                ) : (
+                  <span className="pub-none">{t('pub.time.noneDay')}</span>
+                )}
+              </div>
             )}
             {busy ? <p role="status">{t('pub.time.holding')}</p> : null}
-          </fieldset>
+            {selected && !challenge ? (
+              <p className="pub-choice">
+                {[t('pub.party.persons', { count: pax }), selected.time, typeName].filter(Boolean).join(' · ')}
+              </p>
+            ) : null}
+            {typeMissing && selected ? <p className="pub-hint">{t('pub.type.choose')}</p> : null}
+            {offers && !challenge ? (
+              <ExperienceCard
+                offers={offers.list}
+                chosenTime={offers.chosen.time}
+                picked={picked}
+                busy={busy}
+                onPick={(offer) => {
+                  setPicked(offer);
+                  if (offer) signal('selected', offers.chosen, offer);
+                }}
+                onContinue={() => takeHold(offers.chosen, picked ?? undefined)}
+              />
+            ) : (
+              <button
+                type="button"
+                className="pub-cta"
+                disabled={!selected || typeMissing || busy || challenge !== null}
+                onClick={() => selected && chooseTime(selected)}
+              >
+                {own('button', t('pub.continue'))}
+              </button>
+            )}
+          </>
         )}
-        {offers && !challenge ? (
-          <ExperienceCard
-            offers={offers.list}
-            chosenTime={offers.chosen.time}
-            picked={picked}
-            busy={busy}
-            onPick={(offer) => {
-              setPicked(offer);
-              if (offer) signal('selected', offers.chosen, offer);
-            }}
-            onContinue={() => takeHold(offers.chosen, picked ?? undefined)}
-          />
-        ) : null}
-        <button type="button" className="pub-back" onClick={() => go('party')}>
-          ← {t('pub.time.back')}
-        </button>
       </>
     );
   } else if (step === 'details') {
     body = (
       <>
-        <StepBar step={3} />
         <h1 ref={heading} tabIndex={-1}>
           {t('pub.details.title')}
         </h1>
@@ -628,7 +678,8 @@ export function BookingFlow({
               setHold(null);
               setExperience(null);
               setExperienceNotice(null);
-              go('time');
+              setSelected(null);
+              go('choose');
             }}
             submit={async (details: GuestDetails, idempotencyKey: string, captchaToken?: string) => {
               if (preview) {
@@ -693,20 +744,6 @@ export function BookingFlow({
   return <div className="pub-flow">{body}</div>;
 }
 
-function StepBar({ step }: { step: 1 | 2 | 3 }) {
-  const { t } = useTranslation();
-  return (
-    <div className="pub-steps">
-      <span className="pub-steps-bar" aria-hidden="true">
-        {[1, 2, 3].map((n) => (
-          <i key={n} className={n <= step ? 'on' : ''} />
-        ))}
-      </span>
-      <span className="pub-step-label">{t('pub.stepOf', { step, total: 3 })}</span>
-    </div>
-  );
-}
-
 export function PartyField({ pax, max, onChange }: { pax: number; max: number; onChange: (pax: number) => void }) {
   const { t } = useTranslation();
   const set = (value: number) => onChange(Math.min(max, Math.max(1, Math.round(value) || 1)));
@@ -735,6 +772,38 @@ export function PartyField({ pax, max, onChange }: { pax: number; max: number; o
 }
 
 /** HQ-007 (DR-75 d): the group's other suggested locations, when the chosen date is full; no unified search (DR-01). */
+/**
+ * FEAT-024 P8 (DR-161 s; prototype `gMeldingen`): the restaurant's coming
+ * closures that ask for a notice, with its own text.
+ */
+function Notices({ location, locale }: { location: PublicLocation; locale: Locale }) {
+  const { t } = useTranslation();
+  if (!location.notices.length) return null;
+  return (
+    <div className="pub-notices">
+      {location.notices.map((notice) => {
+        const when =
+          notice.dateTo !== notice.dateFrom
+            ? t('pub.notice.period', {
+                from: formatBusinessDate(notice.dateFrom, locale),
+                to: formatBusinessDate(notice.dateTo, locale),
+              })
+            : t('pub.notice.day', { date: formatBusinessDate(notice.dateFrom, locale) });
+        return (
+          <div className="closvb" role="note" key={`${notice.dateFrom}-${notice.closedFrom ?? ''}`}>
+            <b>
+              {notice.closedFrom && notice.closedTo
+                ? t('pub.notice.partDay', { when, from: notice.closedFrom, to: notice.closedTo })
+                : t('pub.notice.wholeDay', { when })}
+            </b>
+            {notice.text ? <span>{notice.text}</span> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Siblings({ location, date, pax }: { location: PublicLocation; date: string; pax: number }) {
   const { t } = useTranslation();
   if (!location.siblings.length) return null;
@@ -779,9 +848,6 @@ function Done({
   );
   return (
     <div className="pub-done">
-      <span className="pub-ok" aria-hidden="true">
-        ✓
-      </span>
       <h1 ref={heading} tabIndex={-1}>
         {request ? t('pub.done.request') : t('pub.done.booked')}
       </h1>
@@ -824,9 +890,4 @@ function Done({
       </button>
     </div>
   );
-}
-
-/** A package the restaurant described or priced (FEAT-021). */
-function hasDetails(item: PublicLocation['design']['packages']['items'][string] | undefined, locale: Locale): boolean {
-  return Boolean(item && (item.priceCents != null || item.description[locale]?.trim()));
 }

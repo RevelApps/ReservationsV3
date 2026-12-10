@@ -45,11 +45,8 @@ async function guestPage(browser: Browser, ip: string, viewport = { width: 1280,
   return context.newPage();
 }
 
-/** Party and date are preselected by the link; the first free time is taken. */
+/** Party and date are preselected by the link; the first free time is chosen and Continue takes it. */
 async function chooseFirstTime(page: Page): Promise<string> {
-  const next = page.getByRole('button', { name: /^(Kies een tijd|Choose a time)$/ });
-  await expect(next).toBeEnabled();
-  await next.click();
   const first = page
     .getByRole('group', { name: /Beschikbare tijden|Available times/ })
     .getByRole('button')
@@ -57,7 +54,10 @@ async function chooseFirstTime(page: Page): Promise<string> {
   await expect(first).toBeVisible();
   const time = (await first.textContent())!.trim().slice(0, 5);
   await first.click();
-  await expect(page.getByRole('heading', { name: /^(Bijna klaar|Almost done)$/, level: 1 })).toBeVisible();
+  const next = page.getByRole('button', { name: /^(Verder|Continue)$/ });
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(page.getByRole('heading', { name: /^(Je gegevens|Your details)$/, level: 1 })).toBeVisible();
   return time;
 }
 
@@ -81,11 +81,11 @@ async function lifecycle(browser: Browser, language: 'nl' | 'en', ip: string) {
   const page = await guestPage(browser, ip);
   const address = email(`book-${language}`);
   await page.goto(`/book/${slugs.utrecht}?date=${amsterdam(language === 'nl' ? 30 : 31)}`);
-  await expect(page.getByRole('heading', { name: 'Reserveer een tafel', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reserveer je tafel', level: 1 })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
   if (language === 'en') {
     await chooseLanguage(page, 'English');
-    await expect(page.getByRole('heading', { name: 'Book a table', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Reserve your table', level: 1 })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   }
   await chooseFirstTime(page);
@@ -117,8 +117,8 @@ const NL = {
   name: 'Naam',
   email: 'E-mailadres',
   phone: 'Mobiel nummer',
-  confirm: 'Reservering bevestigen',
-  booked: 'Je tafel is gereserveerd',
+  confirm: 'Reserveren',
+  booked: 'Je tafel staat klaar.',
   subject: 'Je reservering bij',
   greeting: 'Beste Sanne de Vries',
   manageTitle: 'Je reservering',
@@ -130,8 +130,8 @@ const EN = {
   name: 'Name',
   email: 'Email address',
   phone: 'Mobile number',
-  confirm: 'Confirm reservation',
-  booked: 'Your table is booked',
+  confirm: 'Reserve',
+  booked: 'Your table is ready.',
   subject: 'Your reservation at',
   greeting: 'Dear Sam Smith',
   manageTitle: 'Your reservation',
@@ -158,8 +158,8 @@ test('a double click on confirm produces one reservation (acceptance 2)', async 
   await page.goto(`/book/${slugs.utrecht}?date=${amsterdam(32)}`);
   await chooseFirstTime(page);
   await fillGuest(page, 'Dubbel Klik', address);
-  await page.getByRole('button', { name: 'Reservering bevestigen' }).dblclick();
-  await expect(page.getByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reserveren' }).dblclick();
+  await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
   expect(await reservationsOf(address)).toHaveLength(1);
   await page.context().close();
 });
@@ -177,7 +177,7 @@ test('an expired hold tells the guest, books nothing and brings fresh times (acc
     [env.locations.utrecht],
   );
   await fillGuest(page, 'Te Laat', address);
-  await page.getByRole('button', { name: 'Reservering bevestigen' }).click();
+  await page.getByRole('button', { name: 'Reserveren' }).click();
   await expect(page.getByRole('alert')).toContainText('De gekozen tijd wordt niet meer voor je vastgehouden');
   await expect(page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
   expect(await reservationsOf(address)).toHaveLength(0);
@@ -216,7 +216,8 @@ test('on a full date the group’s other locations are linked; there is no unifi
   const sibling = page.getByRole('navigation', { name: 'Onze andere locaties' }).getByRole('link');
   await expect(sibling).toHaveCount(1);
   await expect(sibling).toHaveAttribute('href', `/book/${slugs.amersfoort}?date=${date}&pax=9`);
-  await expect(page.getByRole('button', { name: 'Kies een tijd' })).toBeDisabled();
+  await expect(page.getByText('Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Verder' })).toBeDisabled();
   await sibling.click();
   await expect(page).toHaveURL(new RegExp(`/book/${slugs.amersfoort}\\?`));
   await expect(page.getByText('Noord Amersfoort').first()).toBeVisible();
@@ -238,18 +239,18 @@ test('an ordinary booking has no captcha; a challenged one completes after the c
     expect(res.status()).toBe(422);
   }
   await page.goto(`/book/${slugs.utrecht}?date=${amsterdam(34)}`);
-  const next = page.getByRole('button', { name: 'Kies een tijd' });
+  await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first().click();
+  const next = page.getByRole('button', { name: 'Verder' });
   await expect(next).toBeEnabled();
   await next.click();
-  await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first().click();
   await expect(page.getByRole('heading', { name: 'Bevestig dat je geen robot bent' })).toBeVisible();
   await page.getByRole('button', { name: 'Ik ben geen robot' }).click();
-  await expect(page.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await fillGuest(page, 'Geen Robot', address);
-  await page.getByRole('button', { name: 'Reservering bevestigen' }).click();
+  await page.getByRole('button', { name: 'Reserveren' }).click();
   // The booking is a write from the same address too: the server asks again.
   await page.getByRole('button', { name: 'Ik ben geen robot' }).click();
-  await expect(page.getByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
   expect(await reservationsOf(address)).toHaveLength(1);
   await page.context().close();
 });
@@ -262,22 +263,23 @@ test('at 360 px wide and by keyboard alone a guest books; nothing scrolls sidewa
   const noSideScroll = async () =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto(`/book/${slugs.utrecht}?date=${amsterdam(35)}`);
-  await expect(page.getByRole('heading', { name: 'Reserveer een tafel' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reserveer je tafel' })).toBeVisible();
   await noSideScroll();
-  // The calendar: one tab stop, arrow keys move, Enter picks.
-  const selected = page.locator('.pub-day[aria-pressed="true"]');
-  await expect(selected).toBeVisible();
-  await selected.focus();
+  // The party and the date are native lists, reachable by keyboard; the link's date is chosen.
+  const dateList = page.getByRole('combobox', { name: 'Datum' });
+  await dateList.focus();
+  await expect(dateList).toBeFocused();
+  await expect(dateList).toHaveValue(amsterdam(35));
+  // Enter on a time selects it; Enter on Continue takes it and moves the focus to the next step.
+  const first = page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first();
+  await first.focus();
   await page.keyboard.press('Enter');
-  const next = page.getByRole('button', { name: 'Kies een tijd' });
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  const next = page.getByRole('button', { name: 'Verder' });
   await expect(next).toBeEnabled();
   await next.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  await noSideScroll();
-  await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first().focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Bijna klaar' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Je gegevens' })).toBeFocused();
   await noSideScroll();
   await page.getByLabel('Naam', { exact: true }).focus();
   await page.keyboard.type('Toets Bord');
@@ -293,7 +295,7 @@ test('at 360 px wide and by keyboard alone a guest books; nothing scrolls sidewa
     await page.keyboard.type('06 1234 5678');
   }
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
   await noSideScroll();
   expect(await reservationsOf(address)).toHaveLength(1);
   await page.context().close();
@@ -313,7 +315,7 @@ test('accessibility: one main landmark and heading, the page language, and every
     ).toEqual([]);
   };
   await page.goto(`/book/${slugs.utrecht}?date=${amsterdam(36)}`);
-  await expect(page.getByRole('button', { name: 'Kies een tijd' })).toBeEnabled();
+  await expect(page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first()).toBeVisible();
   await check();
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
   await chooseFirstTime(page);

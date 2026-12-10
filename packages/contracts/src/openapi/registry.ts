@@ -118,6 +118,8 @@ import {
 } from '../waitlist/waitlist.ts';
 import {
   AssignmentLockRequest,
+  FeasibleDraftList,
+  FeasibleDraftRequest,
   FeasibleList,
   FeasibleRequest,
   FeasibleSeat,
@@ -168,6 +170,15 @@ import {
 } from '../settings/settings.ts';
 import {
   CancelReservationRequest,
+  DeleteReservationRequest,
+  ResendConfirmationRequest,
+  ReservationReminder,
+  CreateAgreementRequest,
+  ReservationAgreement,
+  ReservationAgreementList,
+  AgreementVersionRequest,
+  SwapTablesRequest,
+  SwapTablesResult,
   ConfirmRequestRequest,
   CreateReservationRequest,
   NoShowRequest,
@@ -225,7 +236,15 @@ import { ClientConfig, HealthResponse, MonitoringRelayResponse, ReadinessRespons
 import { CreateLocationRequest, Location, LocationList, UpdateLocationRequest } from '../tenancy/location.ts';
 import { AcceptInvitationRequest, InviteRequest, Membership } from '../authorization/authorization.ts';
 import { MeMembership } from '../authorization/permissions.ts';
-import { StaffList, StaffMember, StaffPermissionsRequest, StaffRoleRequest } from '../authorization/staff.ts';
+import {
+  StaffActiveRequest,
+  StaffList,
+  StaffMember,
+  StaffPermissionsRequest,
+  StaffPinRequest,
+  StaffPinResult,
+  StaffRoleRequest,
+} from '../authorization/staff.ts';
 import { AuditEvent, AuditPage, AuditQuery } from '../audit/audit.ts';
 import { ActivityPage, ActivityPeople, ActivityPeopleQuery, ActivityQuery } from '../audit/activity.ts';
 import {
@@ -259,6 +278,8 @@ import {
 import {
   CreateServiceExceptionRequest,
   CreateServiceRequest,
+  DaySummaryList,
+  DaySummaryQuery,
   OperationalDay,
   OperationalDayQuery,
   Service,
@@ -284,6 +305,9 @@ import {
   RecordConsentRequest,
   UndoMergeResult,
   UpdateGuestRequest,
+  AnonymiseGuestRequest,
+  GuestListItem,
+  GuestHere,
 } from '../guests/guest.ts';
 import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLinksRequest } from '../hq/hq.ts';
 import {
@@ -296,6 +320,16 @@ import {
   TodayQuery,
 } from '../reporting/reports.ts';
 import { ConversationList, ConversationThread, ReplyRequest } from '../messages/messages.ts';
+import {
+  CreateMenuRequest,
+  Menu,
+  MenuList,
+  PublicMenu,
+  ReorderMenusRequest,
+  UpdateMenuRequest,
+} from '../settings/menus.ts';
+import { SetupStep, SetupSteps } from '../settings/setup.ts';
+import { ManageReview, ReplyReviewRequest, Review, ReviewList, SubmitReviewRequest } from '../guests/reviews.ts';
 import {
   SaveWidgetDraftRequest,
   SaveWidgetEmbedRequest,
@@ -669,6 +703,9 @@ function registerGuests(registry: OpenAPIRegistry): void {
     GuestPage,
     CreateGuestRequest,
     UpdateGuestRequest,
+    AnonymiseGuestRequest,
+    GuestListItem,
+    GuestHere,
     RecordConsentRequest,
     MergeGuestRequest,
     MergeResult,
@@ -765,6 +802,24 @@ function registerGuests(registry: OpenAPIRegistry): void {
       200: withRequestId('Updated', 'Guest'),
       ...write,
       409: err('STALE_VERSION, GUEST_EMAIL_EXISTS or GUEST_NOT_LIVE (merged or anonymised)'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/guests/{guestId}/anonymise',
+    operationId: 'anonymiseGuest',
+    tags: ['guests'],
+    summary:
+      'FEAT-024 P6 (register DR-161 e; decision B9): staff "Delete" — the guest is anonymised exactly as retention ' +
+      'does (profile, booking contacts, invoice details, messages, attachments, agreement texts), never deleted ' +
+      '(permission guest.merge; version and reason required). Audited guest.anonymised.',
+    security,
+    parameters: change('GuestId'),
+    request: { body: body('AnonymiseGuestRequest') },
+    responses: {
+      204: { description: 'Anonymised', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+      409: err('STALE_VERSION or GUEST_NOT_LIVE (merged or anonymised)'),
     },
   });
   registry.registerPath({
@@ -925,6 +980,9 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
   registry.registerComponent('schemas', 'StaffMember', component(StaffMember));
   registry.registerComponent('schemas', 'StaffPermissionsRequest', component(StaffPermissionsRequest));
   registry.registerComponent('schemas', 'StaffRoleRequest', component(StaffRoleRequest));
+  registry.registerComponent('schemas', 'StaffActiveRequest', component(StaffActiveRequest));
+  registry.registerComponent('schemas', 'StaffPinRequest', component(StaffPinRequest));
+  registry.registerComponent('schemas', 'StaffPinResult', component(StaffPinResult));
   const staffChange = {
     ...scoped,
     403: err(
@@ -981,6 +1039,43 @@ function registerAuthorization(registry: OpenAPIRegistry): void {
       200: withRequestId('The staff member as now', 'StaffMember'),
       ...staffChange,
       422: err('UNKNOWN_ROLE, or VALIDATION_FAILED (role_scope: an organisation role at a location)'),
+    },
+  });
+  registry.registerPath({
+    method: 'put',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/active',
+    operationId: 'setStaffActive',
+    tags: ['memberships'],
+    summary:
+      'Switch a staff member’s access at the location off or on (user.manage, step-up; FEAT-024 P11, DR-161 ah). ' +
+      'Off = suspended: the membership grants nothing, the person’s sessions in the organisation end, the history ' +
+      'stays. Audited auth.membership_suspended / auth.membership_resumed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffActiveRequest') } as never },
+    responses: {
+      200: withRequestId('The staff member as now', 'StaffMember'),
+      ...staffChange,
+      422: err('STAFF_INVITED (the invitation was not accepted yet), VALIDATION_FAILED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/orgs/{orgId}/locations/{locationId}/staff/{membershipId}/pin',
+    operationId: 'newStaffPin',
+    tags: ['memberships'],
+    summary:
+      'A new random six-digit PIN for an active staff member, answered once (user.manage, step-up; FEAT-024 P11, ' +
+      'DR-161 c). Only the Argon2id hash is stored; earlier PIN failures are cleared. Audited auth.pin_reset ' +
+      'without the PIN.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MembershipId', 'IdempotencyKey', 'CsrfToken'),
+    request: { body: { required: true, content: json('StaffPinRequest') } as never },
+    responses: {
+      200: withRequestId('The new PIN, once, and the staff member', 'StaffPinResult'),
+      ...staffChange,
+      409: err('STALE_VERSION, or PIN_SHARED (the person also works for another organisation)'),
+      422: err('STAFF_NOT_ACTIVE, VALIDATION_FAILED'),
     },
   });
   registry.registerPath({
@@ -1343,6 +1438,7 @@ function registerServices(registry: OpenAPIRegistry): void {
     ServiceSettings,
     UpdateServiceSettingsRequest,
     OperationalDay,
+    DaySummaryList,
   };
   for (const [name, schema] of Object.entries(schemas)) registry.registerComponent('schemas', name, component(schema));
   for (const [component_, name] of [
@@ -1484,6 +1580,19 @@ function registerServices(registry: OpenAPIRegistry): void {
     parameters: params('OrgId', 'LocationId'),
     request: { query: OperationalDayQuery },
     responses: { 200: withRequestId('The operational day', 'OperationalDay'), ...read, 422: err('VALIDATION_FAILED') },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/day-summary`,
+    operationId: 'getDaySummary',
+    tags: ['services'],
+    summary:
+      'FEAT-024 P3: per business date of from..to (at most 42 days) the live reservations, guests, peak occupancy ' +
+      'against the seats, the counts per service and a closure notice, for the Week and Month views (reservation.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: DaySummaryQuery },
+    responses: { 200: withRequestId('The days', 'DaySummaryList'), ...read, 422: err('VALIDATION_FAILED') },
   });
 }
 
@@ -1918,6 +2027,15 @@ function registerReservations(registry: OpenAPIRegistry): void {
     CreateReservationRequest,
     UpdateReservationRequest,
     CancelReservationRequest,
+    DeleteReservationRequest,
+    ResendConfirmationRequest,
+    ReservationReminder,
+    CreateAgreementRequest,
+    ReservationAgreement,
+    ReservationAgreementList,
+    AgreementVersionRequest,
+    SwapTablesRequest,
+    SwapTablesResult,
     NoShowRequest,
     RestoreReservationRequest,
     ConfirmRequestRequest,
@@ -2015,6 +2133,140 @@ function registerReservations(registry: OpenAPIRegistry): void {
       200: withRequestId('Changed', 'ReservationResult'),
       ...write,
       409: err('STALE_VERSION, CAPACITY_CHANGED, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/swap`,
+    operationId: 'swapTables',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P2: swap tables (reservation.modify and table.assign). The booking takes the table of otherId ' +
+      '(at date and time, when given) and the other booking takes its table, in one transaction; each move is ' +
+      'checked by the capacity engine and a refusal changes nothing.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('SwapTablesRequest') },
+    responses: {
+      200: withRequestId('Swapped', 'SwapTablesResult'),
+      ...write,
+      409: err('STALE_VERSION, ASSIGNMENT_LOCKED, INVALID_TRANSITION, CAPACITY_CHANGED, IDEMPOTENCY_MISMATCH'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/delete`,
+    operationId: 'deleteReservation',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5: "Delete" (reservation.cancel). A live reservation is cancelled as with cancel and hidden ' +
+      'from the day lists; a cancelled or no-show one is only hidden. Nothing is deleted: the reservation and ' +
+      'its history stay. A seated or finished visit is refused.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('DeleteReservationRequest') },
+    responses: {
+      200: withRequestId('Deleted (cancelled and hidden)', 'Reservation'),
+      ...write,
+      409: err('STALE_VERSION, INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{reservationId}/reminder`,
+    operationId: 'getReservationReminder',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5: the reminder line of the editor (reservation.read): planned or sent per the message log, ' +
+      'and how many days ahead it was booked against the location threshold.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The reminder', 'ReservationReminder'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/guest/{guestId}`,
+    operationId: 'listGuestReservations',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P6: one guest’s visit history at this location (reservation.read), newest first, at most 50; ' +
+      'deleted (hidden) reservations are left out.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GuestId'),
+    responses: { 200: withRequestId('The reservations', 'ReservationList'), ...read },
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{reservationId}/agreements`,
+    operationId: 'listReservationAgreements',
+    tags: ['reservations'],
+    summary: 'FEAT-024 P5 part 3: the agreements and benefits of a reservation (reservation.read), oldest first.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'ReservationId'),
+    responses: { 200: withRequestId('The agreements', 'ReservationAgreementList'), ...read },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/agreements`,
+    operationId: 'addReservationAgreement',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5 part 3: add a free product, a discount or another agreement (reservation.modify). Nothing is ' +
+      'charged or sent to a POS. Refused on a cancelled or no-show reservation (409 RESERVATION_NOT_LIVE).',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('CreateAgreementRequest') },
+    responses: {
+      201: withRequestId('Added', 'ReservationAgreement'),
+      ...write,
+      409: err('RESERVATION_NOT_LIVE, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/agreements/{agreementId}/use`,
+    operationId: 'useReservationAgreement',
+    tags: ['reservations'],
+    summary: 'FEAT-024 P5 part 3: register the use of everything still open (reservation.service; version required).',
+    security,
+    parameters: change('ReservationId', 'AgreementId'),
+    request: { body: body('AgreementVersionRequest') },
+    responses: {
+      200: withRequestId('Used', 'ReservationAgreement'),
+      ...write,
+      409: err('STALE_VERSION, AGREEMENT_USED, RESERVATION_NOT_LIVE, IDEMPOTENCY_MISMATCH'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/agreements/{agreementId}/remove`,
+    operationId: 'removeReservationAgreement',
+    tags: ['reservations'],
+    summary: 'FEAT-024 P5 part 3: remove an unused agreement (reservation.modify; kept as removed, audited).',
+    security,
+    parameters: change('ReservationId', 'AgreementId'),
+    request: { body: body('AgreementVersionRequest') },
+    responses: {
+      204: { description: 'Removed', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+      409: err('STALE_VERSION, AGREEMENT_USED'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{reservationId}/resend-confirmation`,
+    operationId: 'resendConfirmation',
+    tags: ['reservations'],
+    summary:
+      'FEAT-024 P5: queue the confirmation (or "request received") once more (reservation.modify). Only a live, ' +
+      'expected reservation with an e-mail address or phone number.',
+    security,
+    parameters: change('ReservationId'),
+    request: { body: body('ResendConfirmationRequest') },
+    responses: {
+      200: withRequestId('Queued', 'Reservation'),
+      ...write,
+      409: err('INVALID_TRANSITION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
     },
   });
   registry.registerPath({
@@ -2675,6 +2927,8 @@ function registerAssignments(registry: OpenAPIRegistry): void {
     FeasibleSeat,
     FeasibleRequest,
     FeasibleList,
+    FeasibleDraftRequest,
+    FeasibleDraftList,
     AssignmentLockRequest,
     WalkInOptions,
     WalkInRequest,
@@ -2718,6 +2972,20 @@ function registerAssignments(registry: OpenAPIRegistry): void {
     parameters: change(),
     request: { body: body('FeasibleRequest') },
     responses: { 200: withRequestId('The valid seats', 'FeasibleList'), ...read, 400: write[400] },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/assignments/feasible-draft`,
+    operationId: 'listFeasibleSeatsForDraft',
+    tags: ['assignments'],
+    summary:
+      'FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with the stay it gets (table.assign; ' +
+      'read only; as every POST it carries an Idempotency-Key). The type’s zones limit the list; its days and ' +
+      'times are judged on save. Create with `seat: {type: "auto"}` to take the best one.',
+    security,
+    parameters: change(),
+    request: { body: body('FeasibleDraftRequest') },
+    responses: { 200: withRequestId('The valid seats', 'FeasibleDraftList'), ...read, 400: write[400] },
   });
   registry.registerPath({
     method: 'post',
@@ -3467,6 +3735,7 @@ function registerExperiences(registry: OpenAPIRegistry): void {
   for (const [name, param] of [
     ['ExperienceId', 'experienceId'],
     ['RedemptionId', 'redemptionId'],
+    ['AgreementId', 'agreementId'],
   ] as const) {
     registry.registerComponent('parameters', name, {
       name: param,
@@ -3732,6 +4001,21 @@ function registerMessages(registry: OpenAPIRegistry): void {
       ...write,
       409: err('SMS_OFF, GUEST_OPTED_OUT or NO_RESERVATION'),
       422: err('VALIDATION_FAILED: body 1–1000 characters'),
+    },
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{guestId}/archive`,
+    operationId: 'archiveConversation',
+    tags: ['messages'],
+    summary:
+      'FEAT-024 P12: archives the conversation (guest.modify): it leaves the list until the guest writes again; ' +
+      'the messages stay. Audited guest.conversation_archived.',
+    security,
+    parameters: change,
+    responses: {
+      204: { description: 'Archived', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
     },
   });
 }
@@ -4935,6 +5219,9 @@ function registerWidgetDesign(registry: OpenAPIRegistry): void {
     responses: { ...state, ...write },
   });
   registerWidgetAssetsAndEmbed(registry);
+  registerMenus(registry);
+  registerSetupSteps(registry);
+  registerReviews(registry);
 }
 
 /** FEAT-021 part (b) (DR-146, DR-158): widget images and the allowed-domain list. */
@@ -5119,6 +5406,314 @@ function registerWidgetAssetsAndEmbed(registry: OpenAPIRegistry): void {
           'X-Frame-Ancestors': { schema: { type: 'string' } },
         },
       },
+    } as never,
+  });
+}
+
+/** FEAT-024 P10 (register DR-161 af): guest reviews, collected through the review request. */
+function registerReviews(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    Review,
+    ReviewList,
+    ReplyReviewRequest,
+    ManageReview,
+    SubmitReviewRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const base = '/orgs/{orgId}/locations/{locationId}/reviews';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without the permission (FORBIDDEN)'),
+    404: err('Location or review outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listReviews',
+    tags: ['guests'],
+    summary:
+      'The location’s reviews, newest first (at most 500), with the average, the distribution and the topics (guest.read).',
+    security: [{ session: [] }],
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The reviews', 'ReviewList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/{reviewId}/reply`,
+    operationId: 'replyToReview',
+    tags: ['guests'],
+    summary:
+      'Staff’s reply to a review, or null to remove it (guest.modify; version-checked). Stored with the review, never sent to a portal. Audited review.reply.',
+    security: [{ session: [] }],
+    parameters: [
+      ...(params('OrgId', 'LocationId') as unknown as object[]),
+      { name: 'reviewId', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+      ...(params('IdempotencyKey', 'CsrfToken') as unknown as object[]),
+    ] as never,
+    request: { body: { required: true, content: json('ReplyReviewRequest') } as never },
+    responses: {
+      200: withRequestId('The review', 'Review'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED, REVIEW_REDACTED'),
+    } as never,
+  });
+  const token = {
+    404: err('Unknown token (NOT_FOUND)'),
+    410: err('MANAGE_LINK_EXPIRED'),
+    429: err('Too many requests (RATE_LIMITED)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: '/manage/{token}/review',
+    operationId: 'getManagedReview',
+    tags: ['public'],
+    summary:
+      'The guest’s review page behind the review request’s link: open once the visit is over and not yet reviewed.',
+    parameters: params('ManageToken'),
+    responses: { 200: withRequestId('The review page', 'ManageReview'), ...token } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: '/manage/{token}/review',
+    operationId: 'submitManagedReview',
+    tags: ['public'],
+    summary: 'The guest reviews the finished visit once: a score, topics and an optional text. Audited review.create.',
+    parameters: params('ManageToken', 'IdempotencyKey'),
+    request: { body: { required: true, content: json('SubmitReviewRequest') } as never },
+    responses: {
+      201: withRequestId('The review page with the review', 'ManageReview'),
+      ...token,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      409: err('REVIEW_EXISTS, IDEMPOTENCY_MISMATCH'),
+      422: err('VALIDATION_FAILED, REVIEW_NOT_ALLOWED'),
+    } as never,
+  });
+}
+
+/** FEAT-024 P10 (register DR-161 ad): the five setup steps of a location. */
+function registerSetupSteps(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({ SetupStep, SetupSteps })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const base = '/orgs/{orgId}/locations/{locationId}/setup-steps';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location outside the caller’s scope, or unknown step (NOT_FOUND)'),
+  };
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listSetupSteps',
+    tags: ['settings'],
+    summary:
+      'The five setup steps in order: tables, opening hours and staff read from the location, the widget and e-mails as marked (settings.modify).',
+    security: [{ session: [] }],
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The steps', 'SetupSteps'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{step}/done`,
+    operationId: 'markSetupStepDone',
+    tags: ['settings'],
+    summary:
+      'Marks the widget or e-mail step as done (settings.modify); marking it again changes nothing. Audited setup.step_done.',
+    security: [{ session: [] }],
+    parameters: [
+      ...(params('OrgId', 'LocationId') as unknown as object[]),
+      { name: 'step', in: 'path', required: true, schema: { type: 'string', enum: ['widget', 'emails'] } },
+      ...(params('IdempotencyKey', 'CsrfToken') as unknown as object[]),
+    ] as never,
+    responses: {
+      200: withRequestId('The steps', 'SetupSteps'),
+      ...read,
+      400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+      403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+      409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('SETUP_STEP_AUTOMATIC: this step is read from the location’s data'),
+    } as never,
+  });
+}
+
+/** FEAT-024 P9 (register DR-161 ab): menu cards as PDF, scanned before guests see them. */
+function registerMenus(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    Menu,
+    MenuList,
+    CreateMenuRequest,
+    UpdateMenuRequest,
+    ReorderMenusRequest,
+    PublicMenu,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  registry.registerComponent('parameters', 'MenuId', {
+    name: 'menuId',
+    in: 'path',
+    required: true,
+    schema: { type: 'string', format: 'uuid' },
+  });
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const security = [{ session: [] }];
+  const base = '/orgs/{orgId}/locations/{locationId}/menus';
+  const read = {
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err('In scope, but without settings.modify (FORBIDDEN)'),
+    404: err('Location or menu outside the caller’s scope, or unknown (NOT_FOUND)'),
+  };
+  const write = {
+    ...read,
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err('FORBIDDEN (without settings.modify) or CSRF_INVALID'),
+    409: err('IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+  };
+  const pdf = {
+    description: 'The PDF',
+    headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+    content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+  };
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const one = params('OrgId', 'LocationId', 'MenuId', 'IdempotencyKey', 'CsrfToken');
+  registry.registerPath({
+    method: 'get',
+    path: base,
+    operationId: 'listMenus',
+    tags: ['settings'],
+    summary:
+      'The menu cards of the location in their order, with file, scan status and this month’s opens (settings.modify).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The menus', 'MenuList'), ...read } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: base,
+    operationId: 'createMenu',
+    tags: ['settings'],
+    summary: 'A new, hidden menu card at the end of the list (settings.modify; at most 30). Audited menu.create.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateMenuRequest') } as never },
+    responses: {
+      200: withRequestId('The menu', 'Menu'),
+      201: withRequestId('The menu', 'Menu'),
+      ...write,
+      409: err('MENU_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/order`,
+    operationId: 'reorderMenus',
+    tags: ['settings'],
+    summary: 'Every card of the location in a new order, each exactly once (settings.modify). Audited menu.reorder.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('ReorderMenusRequest') } as never },
+    responses: { 200: withRequestId('The menus', 'MenuList'), ...write, 422: err('VALIDATION_FAILED') } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${base}/{menuId}`,
+    operationId: 'updateMenu',
+    tags: ['settings'],
+    summary:
+      'Title, line and published (settings.modify), version-checked. Publishing needs a clean PDF ' +
+      '(MENU_FILE_NEEDED). Audited menu.update.',
+    security,
+    parameters: one,
+    request: { body: { required: true, content: json('UpdateMenuRequest') } as never },
+    responses: {
+      200: withRequestId('The menu', 'Menu'),
+      ...write,
+      409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED, MENU_FILE_NEEDED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'delete',
+    path: `${base}/{menuId}`,
+    operationId: 'removeMenu',
+    tags: ['settings'],
+    summary: 'Removes the card for staff and guests; its row and file are kept (settings.modify). Audited menu.remove.',
+    security,
+    parameters: one,
+    responses: {
+      204: { description: 'Removed', headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } } },
+      ...write,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${base}/{menuId}/file`,
+    operationId: 'uploadMenuFile',
+    tags: ['settings'],
+    summary:
+      'Puts a PDF on the card (settings.modify): the raw bytes, at most 10 MB, recognised by content, ' +
+      'quarantined until the malware scan; a published card is hidden again until then. `filename` is a label. ' +
+      'Audited menu.file_uploaded.',
+    security,
+    parameters: [
+      ...(one as unknown as object[]),
+      { name: 'filename', in: 'query', required: false, schema: { type: 'string', maxLength: 255 } },
+    ] as never,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/octet-stream': { schema: { type: 'string', format: 'binary' } },
+          'application/pdf': { schema: { type: 'string', format: 'binary' } },
+        },
+      } as never,
+    },
+    responses: {
+      200: withRequestId('The menu with its new file (quarantined)', 'Menu'),
+      ...write,
+      413: err('Over 10 MB (ATTACHMENT_TOO_LARGE)'),
+      415: err('Not a PDF (MENU_FILE_TYPE)'),
+      422: err('ATTACHMENT_EMPTY, ATTACHMENT_MALFORMED'),
+      503: err('Storage is not configured (ATTACHMENTS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${base}/{menuId}/file`,
+    operationId: 'getMenuFile',
+    tags: ['settings'],
+    summary: 'The clean PDF of a card, also while hidden (settings.modify); private, no-store, nosniff, sandboxed.',
+    security,
+    parameters: params('OrgId', 'LocationId', 'MenuId'),
+    responses: {
+      200: pdf,
+      ...read,
+      409: err('Not (yet) clean: ATTACHMENT_SCANNING while it is checked, ATTACHMENT_BLOCKED when refused'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/public/book/{slug}/menus/{menuId}',
+    operationId: 'getPublicMenuFile',
+    tags: ['public'],
+    summary:
+      'A menu card’s PDF for guests: only a published card with a clean file, else 404. Each open counts for ' +
+      'the month. no-store, nosniff, sandboxed. No session.',
+    parameters: params('PublicSlug', 'MenuId'),
+    responses: {
+      200: pdf,
+      404: err('Unknown slug or menu, hidden, or not clean (NOT_FOUND)'),
+      429: err('RATE_LIMITED'),
     } as never,
   });
 }

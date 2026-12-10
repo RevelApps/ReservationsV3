@@ -1,6 +1,15 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   CancelReservationRequest,
+  DeleteReservationRequest,
+  ResendConfirmationRequest,
+  AgreementVersionRequest,
+  CreateAgreementRequest,
+  type ReservationAgreement,
+  type ReservationAgreementList,
+  type ReservationReminder,
+  SwapTablesRequest,
+  type SwapTablesResult,
   GOOGLE_SOURCE_DETAILS,
   POS_SOURCE_DETAIL,
   ConfirmRequestRequest,
@@ -13,6 +22,7 @@ import {
   ReservationQuery,
   type ReservationResult,
   RestoreReservationRequest,
+  type CreateSeatChoice,
   type SeatChoice,
   UpdateReservationRequest,
   PhaseRequest,
@@ -94,7 +104,7 @@ export class ReservationsController {
       ...(body.occurrence ? { occurrence: body.occurrence } : {}),
       partySize: body.partySize,
       channel: body.channel,
-      ...seatOf(body.seat),
+      ...createSeatOf(body.seat),
       ...(body.durationMinutes !== undefined ? { durationMinutes: body.durationMinutes } : {}),
       ...(body.requiredAttributes ? { requiredAttributes: body.requiredAttributes } : {}),
       ...(body.preferredAttributes ? { preferredAttributes: body.preferredAttributes } : {}),
@@ -118,10 +128,24 @@ export class ReservationsController {
     return toResult(await this.reservations.create(ctx.scope, input, staff(ctx)));
   }
 
+  /** FEAT-024 P6: one guest's visit history here (declared before :reservationId). */
+  @Get('guest/:guestId')
+  @RequirePermission('reservation.read')
+  async forGuest(@Ctx() ctx: RequestContext, @Param('guestId') guestId: string): Promise<ReservationList> {
+    return { items: (await this.reservations.forGuest(ctx.scope, idOf(guestId))).map(toDto) };
+  }
+
   @Get(':reservationId')
   @RequirePermission('reservation.read')
   async get(@Ctx() ctx: RequestContext, @Param('reservationId') id: string): Promise<ReservationDto> {
     return toDto(await this.reservations.get(ctx.scope, idOf(id)));
+  }
+
+  /** FEAT-024 P5: the editor's reminder line. */
+  @Get(':reservationId/reminder')
+  @RequirePermission('reservation.read')
+  reminder(@Ctx() ctx: RequestContext, @Param('reservationId') id: string): Promise<ReservationReminder> {
+    return this.reservations.reminder(ctx.scope, idOf(id));
   }
 
   @Patch(':reservationId')
@@ -142,6 +166,19 @@ export class ReservationsController {
     return toResult(await this.reservations.update(ctx.scope, idOf(id), patch, staff(ctx)));
   }
 
+  /** FEAT-024 P2: swap the tables of two bookings in one transaction (prototype `wisselDoe`). */
+  @Post(':reservationId/swap')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async swap(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(SwapTablesRequest)) body: SwapTablesRequest,
+  ): Promise<SwapTablesResult> {
+    const result = await this.reservations.swap(ctx.scope, idOf(id), body, staff(ctx));
+    return { moved: toDto(result.moved), other: toDto(result.other) };
+  }
+
   @Post(':reservationId/cancel')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('reservation.cancel')
@@ -151,6 +188,30 @@ export class ReservationsController {
     @Body(new ZodBody(CancelReservationRequest)) body: CancelReservationRequest,
   ): Promise<ReservationDto> {
     return toDto(await this.reservations.cancel(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  /** FEAT-024 P5 (DR-161 e): "Delete" — cancel and hide; the reservation and its history stay. */
+  @Post(':reservationId/delete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.cancel')
+  async remove(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(DeleteReservationRequest)) body: DeleteReservationRequest,
+  ): Promise<ReservationDto> {
+    return toDto(await this.reservations.remove(ctx.scope, idOf(id), staff(ctx), { version: body.version }));
+  }
+
+  /** FEAT-024 P5: the confirmation queued once more. */
+  @Post(':reservationId/resend-confirmation')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.modify')
+  async resendConfirmation(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(ResendConfirmationRequest)) _body: ResendConfirmationRequest,
+  ): Promise<ReservationDto> {
+    return toDto(await this.reservations.resendConfirmation(ctx.scope, idOf(id), staff(ctx)));
   }
 
   /** Block B17 (human review #2, finding 1): the domain has had these since block B13. */
@@ -220,6 +281,48 @@ export class ReservationsController {
     );
   }
 
+  /** FEAT-024 P5 part 3 (DR-161 o): the reservation's agreements and benefits. */
+  @Get(':reservationId/agreements')
+  @RequirePermission('reservation.read')
+  async agreements(@Ctx() ctx: RequestContext, @Param('reservationId') id: string): Promise<ReservationAgreementList> {
+    return { items: await this.reservations.agreements(ctx.scope, idOf(id)) };
+  }
+
+  @Post(':reservationId/agreements')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission('reservation.modify')
+  addAgreement(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Body(new ZodBody(CreateAgreementRequest)) body: CreateAgreementRequest,
+  ): Promise<ReservationAgreement> {
+    return this.reservations.addAgreement(ctx.scope, idOf(id), staff(ctx), body);
+  }
+
+  @Post(':reservationId/agreements/:agreementId/use')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('reservation.service')
+  useAgreement(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Param('agreementId') agreementId: string,
+    @Body(new ZodBody(AgreementVersionRequest)) body: AgreementVersionRequest,
+  ): Promise<ReservationAgreement> {
+    return this.reservations.useAgreement(ctx.scope, idOf(id), idOf(agreementId), staff(ctx), body.version);
+  }
+
+  @Post(':reservationId/agreements/:agreementId/remove')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermission('reservation.modify')
+  async removeAgreement(
+    @Ctx() ctx: RequestContext,
+    @Param('reservationId') id: string,
+    @Param('agreementId') agreementId: string,
+    @Body(new ZodBody(AgreementVersionRequest)) body: AgreementVersionRequest,
+  ): Promise<void> {
+    await this.reservations.removeAgreement(ctx.scope, idOf(id), idOf(agreementId), staff(ctx), body.version);
+  }
+
   /**
    * Block B32 (FEAT-007 P7; DR-95 b): records the open quantity of the reward
    * as one redemption. Floor Staff may (`reservation.service`).
@@ -255,6 +358,14 @@ export class ReservationsController {
 }
 
 function seatOf(seat: SeatChoice): { seatId: string } | { zoneId: string } {
+  return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
+}
+
+function createSeatOf(
+  seat: CreateSeatChoice,
+): { seatId: string } | { zoneId: string } | { autoSeat: true; autoSeatOrZone: true } {
+  // FEAT-023 (DR-160 d): the best table, or no table when none is free.
+  if (seat.type === 'auto') return { autoSeat: true, autoSeatOrZone: true };
   return seat.type === 'zone' ? { zoneId: seat.id } : { seatId: seat.id };
 }
 
@@ -298,6 +409,7 @@ export function toDto(r: Reservation): ReservationDto {
     tags: r.tags,
     reservationTypeId: r.reservationTypeId,
     offerId: r.offerId,
+    offerName: r.offerName,
     phaseId: r.phaseId,
     deposit: r.deposit,
     noShowAt: r.noShowAt,

@@ -199,6 +199,19 @@ export const JOBS = {
     policy: 'stately',
   }),
   /**
+   * FEAT-024 P9 (DR-161 ab): the malware scan of a menu card's PDF, enqueued
+   * in the upload's transaction; the attachment rules — guests see a file
+   * only after a clean verdict. The storage key names the file scanned, so a
+   * file replaced meanwhile is never marked by an older scan.
+   */
+  menuFileScan: define({
+    name: 'menu.scan',
+    scope: 'tenant',
+    payload: z.strictObject({ menuId: z.uuid(), storageKey: z.string().min(1).max(300) }),
+    retry: ATTACHMENT_SCAN_RETRY,
+    policy: 'stately',
+  }),
+  /**
    * Stored objects of deleted and infected attachments (block B30; DR-91 d):
    * reports them, and removes them only with ATTACHMENT_PURGE=on (a
    * data-deleting job: the product owner's written approval switches it on).

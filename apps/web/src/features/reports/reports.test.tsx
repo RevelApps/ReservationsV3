@@ -9,6 +9,7 @@ import { fakeApi, type Handler, LOC_A, LOC_B, location, me, ok, ORG, renderApp }
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
 const SERVICE = '0192f0a0-0000-7000-8000-0000000000d1';
+const SERVICE2 = '0192f0a0-0000-7000-8000-0000000000d2';
 
 beforeEach(() => {
   localStorage.clear();
@@ -42,9 +43,10 @@ const report = (extra: Partial<LocationReport> = {}): LocationReport => ({
     { time: '19:30', guests: 54 },
   ],
   sources: [
-    { source: 'widget', reservations: 18 },
-    { source: 'phone', reservations: 12 },
+    { source: 'widget', reservations: 18, guests: 52 },
+    { source: 'phone', reservations: 12, guests: 32 },
   ],
+  noShowGuests: 5,
   days: [
     {
       date: '2026-09-22',
@@ -96,6 +98,7 @@ function setup(
         total: 36,
         items: [
           { reservationTypeId: SERVICE, name: 'Lunch zakelijk', colour: '#336699', active: true, count: 10 },
+          { reservationTypeId: SERVICE2, name: 'Brunch', colour: '#aa3300', active: false, count: 0 },
           { reservationTypeId: null, name: null, colour: null, active: true, count: 26 },
         ],
       }),
@@ -118,6 +121,11 @@ describe('the reports page (REP-001..003)', () => {
     expect(screen.getByText('De piek ligt rond 19:30: 64% van de aankomsten.')).toBeInTheDocument();
     expect(screen.getByText('Website')).toBeInTheDocument();
     expect(await screen.findByText('Lunch zakelijk')).toBeInTheDocument();
+    // FEAT-024 P12: in the type's colour, "(uit)" for a type switched off, "n · %".
+    const lunch = screen.getByText('Lunch zakelijk').closest('.srcrow')!;
+    expect(lunch.querySelector('.typedot')!.getAttribute('style')).toMatch(/#336699|51, 102, 153/);
+    expect(lunch).toHaveTextContent(/10 · 28\s?%/);
+    expect(screen.getByText('Brunch (uit)')).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Per dag en dienst' });
     expect(within(table).getByRole('row', { name: /Diner 6 14 35\s?% 1,50/ })).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(/RevPASH .* rekent Guestit ze niet uit/);
@@ -125,11 +133,57 @@ describe('the reports page (REP-001..003)', () => {
     expect(call).toBeTruthy();
   });
 
+  it('the pane "What this gives you": own and portal guests, no-shows, without a table, two actions, the period (FEAT-024 P12)', async () => {
+    setup({
+      handlers: {
+        [`GET ${BASE}/reports/summary`]: () =>
+          ok(
+            report({
+              sources: [
+                { source: 'widget', reservations: 18, guests: 52 },
+                { source: 'thefork', reservations: 4, guests: 9 },
+                { source: 'google', reservations: 3, guests: 7 },
+              ],
+              noShowGuests: 5,
+            }),
+          ),
+      },
+    });
+    const { router } = renderApp(`/l/${LOC_A}/reports`);
+    const pane = await screen.findByRole('region', { name: 'Wat dit je oplevert' });
+    const value = (label: string) => within(pane).getByText(label).parentElement!.textContent;
+    expect(value('Gasten via je eigen kanalen')).toMatch(/59$/);
+    expect(value('Gasten via portalen')).toMatch(/9$/);
+    expect(value('Niet komen opdagen')).toMatch(/5 gasten$/);
+    expect(within(pane).getByText('Nu 12% van je boekingen.')).toBeInTheDocument();
+    expect(within(pane).getByText(/^Nu 5,6\s?% no-show over deze periode\.$/)).toBeInTheDocument();
+    fireEvent.click(within(pane).getByRole('button', { name: 'Instellen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/rules`));
+  });
+
+  it('Export downloads the figures and each day as a CSV file (FEAT-024 P12; the prototype only simulated a PDF)', async () => {
+    setup();
+    let blob: Blob | undefined;
+    const createObjectURL = vi.fn((b: Blob) => {
+      blob = b;
+      return 'blob:report';
+    });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    renderApp(`/l/${LOC_A}/reports`);
+    await screen.findByRole('list', { name: 'Kerncijfers' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Exporteren' })[0]!);
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+    const text = await blob!.text();
+    expect(text).toMatch(/Gekomen gasten;84/);
+    expect(text).toMatch(/2026-09-22;/);
+  });
+
   it('a period chip asks the server for that period; beyond 90 days the type counts are not asked for', async () => {
     const api = setup();
     renderApp(`/l/${LOC_A}/reports`);
     await screen.findByRole('list', { name: 'Kerncijfers' });
-    fireEvent.click(screen.getByRole('button', { name: '365 dagen' }));
+    // FEAT-024 P12: the period is in the header and again in the pane; the header's switch.
+    fireEvent.click(screen.getAllByRole('button', { name: '365 dagen' })[0]!);
     await waitFor(() => expect(api.count(`GET ${BASE}/reports/summary`)).toBe(2));
     expect(await screen.findByText('Beschikbaar voor perioden tot 90 dagen.')).toBeInTheDocument();
     expect(api.count(`GET ${BASE}/reports/reservation-types`)).toBe(1);
@@ -180,7 +234,7 @@ describe('the reports page (REP-001..003)', () => {
     setup({ permissions: ['location.read', 'reservation.read'] });
     renderApp(`/l/${LOC_A}/reservations`);
     await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    expect(screen.queryByRole('link', { name: 'Rapportages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Rapportage' })).not.toBeInTheDocument();
   });
 });
 

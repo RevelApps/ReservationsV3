@@ -365,6 +365,43 @@ describe('date exceptions (SVC-004, SVC-005; acceptance 2)', () => {
     expect(errorOf(stale).code).toBe('STALE_VERSION');
   });
 
+  // FEAT-024 P8 (register DR-161 s): a closing day as in the prototype.
+  it('a closure keeps its description, part of the day, widget notice and note; its services stay open', async () => {
+    const closure = await createException({
+      kind: 'close',
+      dateFrom: '2027-02-01',
+      dateTo: '2027-02-01',
+      online: true,
+      counter: true,
+      name: ' Besloten feest ',
+      closedFrom: '17:00',
+      closedTo: '19:00',
+      widgetNotice: true,
+      guestText: 'Vanaf 19:00 ben je weer welkom.',
+      note: 'Bedrijfsfeest van de buren',
+    });
+    expect(closure).toMatchObject({
+      name: 'Besloten feest',
+      closedFrom: '17:00',
+      closedTo: '19:00',
+      widgetNotice: true,
+      guestText: 'Vanaf 19:00 ben je weer welkom.',
+      note: 'Bedrijfsfeest van de buren',
+    });
+    const service = (await day('2027-02-01')).services.find((s) => s.serviceId === diner.id)!;
+    expect(service.closed).toBe(false);
+    // Left out: the whole day, no notice — as before.
+    const whole = await createException({
+      kind: 'close',
+      dateFrom: '2027-02-08',
+      dateTo: '2027-02-08',
+      online: true,
+      counter: true,
+    });
+    expect(whole).toMatchObject({ name: null, closedFrom: null, closedTo: null, widgetNotice: false, note: null });
+    expect((await day('2027-02-08')).services.find((s) => s.serviceId === diner.id)!.closed).toBe(true);
+  });
+
   it('refuses exceptions that make no sense, naming the field', async () => {
     const cases: [Record<string, unknown>, { field: string; code: string }][] = [
       [
@@ -414,6 +451,42 @@ describe('date exceptions (SVC-004, SVC-005; acceptance 2)', () => {
           ],
         },
         { field: 'shifts.1.serviceId', code: 'duplicate' },
+      ],
+      [
+        {
+          kind: 'close',
+          dateFrom: '2026-12-10',
+          dateTo: '2026-12-10',
+          online: true,
+          counter: true,
+          closedFrom: '18:00',
+          closedTo: '17:00',
+        },
+        { field: 'closedTo', code: 'before_from' },
+      ],
+      [
+        {
+          kind: 'close',
+          dateFrom: '2026-12-10',
+          dateTo: '2026-12-10',
+          online: true,
+          counter: true,
+          closedFrom: '18:00',
+        },
+        { field: 'closedTo', code: 'window_incomplete' },
+      ],
+      [
+        {
+          kind: 'amend',
+          dateFrom: '2026-12-10',
+          dateTo: '2026-12-10',
+          online: true,
+          counter: true,
+          closedFrom: '18:00',
+          closedTo: '19:00',
+          shifts: [{ serviceId: diner.id, mode: 'inherit' }],
+        },
+        { field: 'closedFrom', code: 'only_for_close' },
       ],
     ];
     for (const [body, detail] of cases) {
@@ -561,6 +634,20 @@ describe('service settings: stay duration, turn time, auto-checkout (SVC-007; DR
       customRules: [],
       version: 0,
     });
+  });
+
+  it('the operational day carries the turn time and the slot step for the matrix (FEAT-024 P2)', async () => {
+    // Defaults until saved: turn time 15 and the capacity's 15-minute slot.
+    expect(await day(undefined, london)).toMatchObject({ turnMinutes: 15, slotMinutes: 15 });
+    const res = await admin.send(
+      'put',
+      `${at(london)}/service-settings`,
+      // Auto-checkout stays off: the auto-checkout job test below counts the locations that use it.
+      { ...settings, autoCheckoutMinutes: 0, version: 0 },
+      { headers: idempotency() },
+    );
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await day(undefined, london)).toMatchObject({ turnMinutes: 10, slotMinutes: 15 });
   });
 
   it('saves everything with version 0, keeps the rule order, and refuses a second first save', async () => {

@@ -123,9 +123,11 @@
   button.textContent = script.getAttribute('data-label') || 'Reserveren';
   var colour = script.getAttribute('data-colour') || '#7D7B57';
   var ink = script.getAttribute('data-ink') || '#FFFFFF';
+  // FEAT-024 (DR-161 ao): bottom right or bottom left (the published design decides; data-position is the fallback).
+  var side = script.getAttribute('data-position') === 'left' ? 'left' : 'right';
   function paint() {
     button.style.cssText =
-      'position:fixed;right:20px;bottom:20px;z-index:' + (Z - 1) + ';padding:14px 22px;border:0;border-radius:999px;' +
+      'position:fixed;' + side + ':20px;bottom:20px;z-index:' + (Z - 1) + ';padding:14px 22px;border:0;border-radius:999px;' +
       'font:600 16px/1.2 system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25);background:' +
       colour + ';color:' + ink;
   }
@@ -154,6 +156,7 @@
         if (own && own.trim()) button.textContent = own.trim();
         if (/^#[0-9A-Fa-f]{6}$/.test(design.palette.button)) colour = design.palette.button;
         ink = buttonInk(design);
+        if (design.floatingCorner === 'left' || design.floatingCorner === 'right') side = design.floatingCorner;
         paint();
       })
       .catch(function () {});

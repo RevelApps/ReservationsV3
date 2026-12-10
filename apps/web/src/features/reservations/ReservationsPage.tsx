@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { api } from '../../lib/api/endpoints';
-import { addDays, businessDate, formatBusinessDate, formatBusinessDateShort, isBusinessDate } from '../../lib/i18n';
+import { addDays, businessDate, formatBusinessDate, isBusinessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { useFoldedGroups } from '../../ui/GroupHeading';
 import { Icon } from '../../ui/Icon';
@@ -13,7 +13,7 @@ import { SlideOver } from '../../ui/SlideOver';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { useMedia } from '../../ui/useMedia';
-import { describeProblem } from './labels';
+import { describeProblem, guestLabel } from './labels';
 import {
   activeFilterCount,
   type Filters,
@@ -26,6 +26,7 @@ import {
   typeCounts,
   wallClock,
 } from './model';
+import { QuickReservationPanel } from './QuickReservationPanel';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
 import { WalkInPanel } from '../assignments/WalkInPanel';
 import { DayForecast } from '../predictions/PredictionHints';
@@ -36,6 +37,8 @@ import { TypeBar } from './TypeBar';
 import { useFloor, useOperationalDay, useRefreshReservations, useReservations, useScope } from './queries';
 import { type MatrixActions, TimeMatrix } from './TimeMatrix';
 import { useNow } from './useNow';
+import { type Period, PeriodOverview, periodLabel, shiftMonth } from './PeriodOverview';
+import { countBy, relativeDay, useMatrixOrientation, usePlanFocus } from './toolbar';
 
 const STATUSES: BookingStatus[] = ['confirmed', 'request', 'cancelled', 'no_show'];
 const VISITS: VisitStatus[] = ['expected', 'arrived', 'seated', 'done'];
@@ -66,6 +69,10 @@ export function ReservationsPage() {
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const mode = params.get('mode') === 'service' ? 'service' : 'day';
+  // FEAT-024 P3: Day, Week or Month (prototype `resPeriode`); Week and Month show one card per day.
+  const periodParam = params.get('period');
+  const period: Period = periodParam === 'week' || periodParam === 'month' ? periodParam : 'day';
+  const inDay = period === 'day';
   // The time matrix is the default of the day view (approved UI: resView 'matrix'), on a phone the list is;
   // a view in the address wins. The service view is a list.
   const listFirst = useMedia(LIST_FIRST);
@@ -83,7 +90,21 @@ export function ReservationsPage() {
   // Block B31: the paperclip asks the details to show the additional information (FEAT-004 P4).
   const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // FEAT-024 P2: the search opens from its icon; full-screen planning is remembered on this device.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [focus, setFocus] = usePlanFocus();
+  const [vertical, setVertical] = useMatrixOrientation();
   const [walkIn, setWalkIn] = useState(false);
+  // FEAT-024 P2 (prototype wisselBalk): a drop on a table that another booking holds asks to swap.
+  const [swapAsk, setSwapAsk] = useState<{
+    a: Reservation;
+    b: Reservation | null;
+    others: string[];
+    tableId: string;
+    date: string;
+    time: string;
+    occurrence?: 'first' | 'second';
+  } | null>(null);
   const folds = useFoldedGroups();
   // A new reservation at a table (block B18: a free table on the floor overview links here with ?table=).
   const [defaults, setDefaults] = useState<EditorDefaults>(() => {
@@ -157,6 +178,9 @@ export function ReservationsPage() {
   );
   const count = totals(scoped);
   const perType = useMemo(() => typeCounts(scoped), [scoped]);
+  // FEAT-024 P2: the Filters popover shows a count on every chip, as in the prototype.
+  const statusCounts = useMemo(() => countBy(scoped, (r) => r.bookingStatus), [scoped]);
+  const visitCounts = useMemo(() => countBy(scoped.filter(isLive), (r) => r.visitStatus), [scoped]);
   // Block B18: the live bookings of this service still without a table (prototype "Toewijzen · N").
   const toAssign = scoped.filter((r) => isLive(r) && !r.seatId).length;
   const selectedReservation = selected && selected !== 'new' ? (rows.find((r) => r.id === selected) ?? null) : null;
@@ -207,8 +231,13 @@ export function ReservationsPage() {
     [open, openInfo, scope],
   );
 
+  // FEAT-023: a new reservation starts in the quick panel; "Open all options" switches to the full editor.
+  const [fullEditor, setFullEditor] = useState(false);
+  const [tap, setTap] = useState(0);
   const startNew = (next: Partial<EditorDefaults> = {}) => {
     setDefaults({ date, ...next });
+    setTap((n) => n + 1);
+    if (selected !== 'new') setFullEditor(false);
     update({ r: 'new' });
   };
 
@@ -219,29 +248,83 @@ export function ReservationsPage() {
     open,
     create: (at, tableId, zoneId) => {
       const clock = wallClock(at, location.timezone);
-      const seat: SeatChoice = tableId ? { type: 'table', id: tableId } : { type: 'zone', id: zoneId };
-      startNew({ slot: { date: clock.date, time: clock.time, nextDay: clock.date > date }, seat });
+      const seat: SeatChoice | undefined = tableId
+        ? { type: 'table', id: tableId }
+        : zoneId
+          ? { type: 'zone', id: zoneId }
+          : undefined;
+      startNew({ slot: { date: clock.date, time: clock.time, nextDay: clock.date > date }, ...(seat ? { seat } : {}) });
     },
     move: (r: Reservation, at, tableId) => {
       const clock = wallClock(at, location.timezone);
-      command.mutate({
-        run: () =>
-          api.updateReservation(
-            scope,
-            r.id,
-            {
-              version: r.version,
-              patch: {
-                date: clock.date,
-                time: clock.time,
-                ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
-                ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
-              },
+      if (tableId) {
+        // A hint only: the server checks the swap again and refuses what does not fit.
+        const end = at + r.durationMinutes * 60_000;
+        const target = seats.get(tableId)?.tableIds ?? [tableId];
+        const clashes = rows.filter((x) => {
+          if (x.id === r.id || !isLive(x) || !x.seatId) return false;
+          const held = seats.get(x.seatId)?.tableIds ?? [x.seatId];
+          if (!held.some((id) => target.includes(id))) return false;
+          const start = new Date(x.startAt).getTime();
+          return start < end && start + x.durationMinutes * 60_000 > at;
+        });
+        if (clashes.length) {
+          setSwapAsk({
+            a: r,
+            b: clashes.length === 1 && r.seatId ? clashes[0]! : null,
+            others: clashes.map((x) => guestLabel(t, x.guest) ?? '—'),
+            tableId,
+            date: clock.date,
+            time: clock.time,
+            ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
+          });
+          return;
+        }
+      }
+      // FEAT-024 P2: the move toast offers Undo (prototype toast(message, undo)): it puts the
+      // date, time and seat back with the version the move returned — a normal, audited change.
+      const before = r.seatId ? seats.get(r.seatId) : undefined;
+      const back: SeatChoice | undefined = r.seatId
+        ? { type: before?.kind === 'combination' ? 'combination' : 'table', id: r.seatId }
+        : r.zoneId
+          ? { type: 'zone', id: r.zoneId }
+          : undefined;
+      void api
+        .updateReservation(
+          scope,
+          r.id,
+          {
+            version: r.version,
+            patch: {
+              date: clock.date,
+              time: clock.time,
+              ...(clock.occurrence ? { occurrence: clock.occurrence } : {}),
+              ...(tableId ? { seat: { type: 'table', id: tableId } } : {}),
             },
-            dragAnswers,
-          ),
-        done: 'res.editor.saved',
-      });
+          },
+          dragAnswers,
+        )
+        .then((result) => {
+          toast.show(t('res.moved', { time: clock.time }), {
+            label: t('res.undo'),
+            run: () =>
+              void api
+                .updateReservation(
+                  scope,
+                  r.id,
+                  {
+                    version: result.reservation.version,
+                    patch: { date: r.date, time: r.time, ...(tableId && back ? { seat: back } : {}) },
+                  },
+                  dragAnswers,
+                )
+                .then(() => toast.show(t('res.undone')))
+                .catch(onError)
+                .finally(() => void refresh()),
+          });
+        })
+        .catch(onError)
+        .finally(() => void refresh());
     },
     resize: (r, minutes) =>
       command.mutate({
@@ -249,6 +332,38 @@ export function ReservationsPage() {
           api.updateReservation(scope, r.id, { version: r.version, patch: { durationMinutes: minutes } }, dragAnswers),
         done: 'res.editor.saved',
       }),
+  };
+
+  const doSwap = () => {
+    const ask = swapAsk;
+    setSwapAsk(null);
+    if (!ask?.b) return;
+    const { a, b } = ask;
+    void api
+      .swapTables(
+        scope,
+        a.id,
+        {
+          version: a.version,
+          otherId: b.id,
+          otherVersion: b.version,
+          date: ask.date,
+          time: ask.time,
+        },
+        dragAnswers,
+      )
+      .then(() =>
+        toast.show(
+          t('res.swap.done', {
+            a: guestLabel(t, a.guest) ?? '—',
+            b: guestLabel(t, b.guest) ?? '—',
+            to: seats.get(ask.tableId)?.label ?? '',
+            from: (a.seatId && seats.get(a.seatId)?.label) || '',
+          }),
+        ),
+      )
+      .catch(onError)
+      .finally(() => void refresh());
   };
 
   const closePanel = () => update({ r: null });
@@ -309,6 +424,8 @@ export function ReservationsPage() {
         showAll={q.trim() !== '' || status !== null || visit !== null || unassigned || type !== null || invoice}
         seats={seats}
         types={types}
+        turnMinutes={day.data?.turnMinutes ?? 0}
+        vertical={vertical}
         selectedId={selected}
         now={now}
         canCreate={can('reservation.create')}
@@ -340,57 +457,120 @@ export function ReservationsPage() {
           <h1 id="day-title" className="sr-only">
             {t('day.title')}
           </h1>
-          <span className="iconseg dagdienst" role="group" aria-label={t('res.mode.label')}>
-            {(['day', 'service'] as const).map((m) => (
+          <span className="iconseg periodseg" role="group" aria-label={t('res.period.label')}>
+            {(['day', 'week', 'month'] as const).map((p) => (
               <button
-                key={m}
+                key={p}
                 type="button"
-                className={mode === m ? 'on' : undefined}
-                aria-pressed={mode === m}
-                style={{ width: 'auto', padding: '0 11px' }}
-                onClick={() => update({ mode: m === 'day' ? null : 'service', svc: null })}
+                className={period === p ? 'on' : undefined}
+                aria-pressed={period === p}
+                onClick={() => {
+                  setFiltersOpen(false);
+                  update({ period: p === 'day' ? null : p, r: null });
+                }}
               >
-                {t(`res.mode.${m}`)}
+                {t(`res.period.${p}`)}
               </button>
             ))}
           </span>
+          {/* FEAT-024 P2: "N without table" sits in the toolbar, as in the prototype. */}
+          {inDay && count.unassigned ? (
+            <button
+              type="button"
+              className="pill cau notable"
+              aria-pressed={unassigned}
+              onClick={() => {
+                setUnassigned((u) => !u);
+                update({ view: 'list' });
+              }}
+            >
+              {t('res.withoutTable', { count: count.unassigned })}
+            </button>
+          ) : null}
         </div>
         <div className="ph-mid">
-          <button
-            type="button"
-            className="btn-secondary"
-            disabled={date === today}
-            onClick={() => update({ date: null, svc: null })}
-          >
-            {t('day.today')}
-          </button>
-          <div className="datenav" role="group" aria-label={t('day.dateLabel')}>
-            <button
-              type="button"
-              className="iconbtn"
-              aria-label={t('day.previous')}
-              onClick={() => update({ date: addDays(date, -1), svc: null, r: null })}
-            >
-              <Icon name="left" />
-            </button>
-            <span className="datebox" aria-live="polite">
-              <time dateTime={date}>
-                <span className="date-full">{label}</span>
-                <span className="date-short" aria-hidden="true">
-                  {formatBusinessDateShort(date, locale, today)}
-                </span>
-              </time>
-            </span>
-            <button
-              type="button"
-              className="iconbtn"
-              aria-label={t('day.next')}
-              onClick={() => update({ date: addDays(date, 1), svc: null, r: null })}
-            >
-              <Icon name="right" />
-            </button>
-          </div>
-          {zones.length > 1 ? (
+          {!inDay ? (
+            <div className="datenav" role="group" aria-label={t(`res.period.pick.${period}`)}>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t(`res.period.previous.${period}`)}
+                title={t(`res.period.previous.${period}`)}
+                onClick={() => {
+                  const next = period === 'week' ? addDays(date, -7) : shiftMonth(date, -1);
+                  update({ date: next === today ? null : next });
+                }}
+              >
+                <Icon name="left" />
+              </button>
+              <label className="datebox datepick">
+                <Icon name="calendar" />
+                <span aria-live="polite">{periodLabel(period, date, locale)}</span>
+                <input
+                  type="date"
+                  aria-label={t('day.pick')}
+                  value={date}
+                  onChange={(e) => {
+                    if (isBusinessDate(e.target.value))
+                      update({ date: e.target.value === today ? null : e.target.value });
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t(`res.period.next.${period}`)}
+                title={t(`res.period.next.${period}`)}
+                onClick={() => {
+                  const next = period === 'week' ? addDays(date, 7) : shiftMonth(date, 1);
+                  update({ date: next === today ? null : next });
+                }}
+              >
+                <Icon name="right" />
+              </button>
+            </div>
+          ) : (
+            <div className="datenav" role="group" aria-label={t('day.dateLabel')}>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t('day.previous')}
+                onClick={() =>
+                  update({ date: addDays(date, -1) === today ? null : addDays(date, -1), svc: null, r: null })
+                }
+              >
+                <Icon name="left" />
+              </button>
+              {/* FEAT-024 P2: a relative label (today, tomorrow, yesterday) that opens the browser's date picker. */}
+              <label className="datebox datepick" title={label}>
+                <Icon name="calendar" />
+                <time dateTime={date} aria-live="polite">
+                  {relativeDay(t, date, today, locale)}
+                </time>
+                <span className="sr-only">{label}</span>
+                <input
+                  type="date"
+                  aria-label={t('day.pick')}
+                  value={date}
+                  onChange={(e) => {
+                    if (isBusinessDate(e.target.value))
+                      update({ date: e.target.value === today ? null : e.target.value, svc: null, r: null });
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={t('day.next')}
+                onClick={() =>
+                  update({ date: addDays(date, 1) === today ? null : addDays(date, 1), svc: null, r: null })
+                }
+              >
+                <Icon name="right" />
+              </button>
+            </div>
+          )}
+          {inDay && zones.length > 1 ? (
             <span className="zonewrap">
               <span className="zoneseg" role="group" aria-label={t('res.zone.label')}>
                 <button
@@ -416,6 +596,35 @@ export function ReservationsPage() {
             </span>
           ) : null}
           <FiltersMenu open={filtersOpen} onOpenChange={setFiltersOpen} active={menuCount} onClear={clearFilters}>
+            {/* FEAT-024 P2: the prototype keeps Whole day / Per service in the Filters popover. */}
+            <FilterRow label={t('res.filter.view')}>
+              {(['day', 'service'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`chip${mode === m ? ' on' : ''}`}
+                  aria-pressed={mode === m}
+                  onClick={() => update({ mode: m === 'day' ? null : 'service', svc: null })}
+                >
+                  {t(`res.mode.${m}`)}
+                </button>
+              ))}
+            </FilterRow>
+            {view === 'matrix' && !listFirst ? (
+              <FilterRow label={t('res.filter.orientation')}>
+                {([false, true] as const).map((v) => (
+                  <button
+                    key={String(v)}
+                    type="button"
+                    className={`chip${vertical === v ? ' on' : ''}`}
+                    aria-pressed={vertical === v}
+                    onClick={() => setVertical(v)}
+                  >
+                    {t(v ? 'res.filter.vertical' : 'res.filter.horizontal')}
+                  </button>
+                ))}
+              </FilterRow>
+            ) : null}
             {zones.length > 1 ? (
               <FilterRow label={t('res.zone.label')}>
                 {zones.map((z) => (
@@ -432,6 +641,14 @@ export function ReservationsPage() {
               </FilterRow>
             ) : null}
             <FilterRow label={t('res.filter.status')}>
+              <button
+                type="button"
+                className={`chip${status === null ? ' on' : ''}`}
+                aria-pressed={status === null}
+                onClick={() => setStatus(null)}
+              >
+                {t('res.filter.all')}
+              </button>
               {STATUSES.map((s) => (
                 <button
                   key={s}
@@ -440,11 +657,19 @@ export function ReservationsPage() {
                   aria-pressed={status === s}
                   onClick={() => setStatus(status === s ? null : s)}
                 >
-                  {t(`res.booking.${s}`)}
+                  {t(`res.booking.${s}`)} <span className="n">{statusCounts.get(s) ?? 0}</span>
                 </button>
               ))}
             </FilterRow>
             <FilterRow label={t('res.filter.visit')}>
+              <button
+                type="button"
+                className={`chip${visit === null ? ' on' : ''}`}
+                aria-pressed={visit === null}
+                onClick={() => setVisit(null)}
+              >
+                {t('res.filter.all')}
+              </button>
               {VISITS.map((v) => (
                 <button
                   key={v}
@@ -453,7 +678,7 @@ export function ReservationsPage() {
                   aria-pressed={visit === v}
                   onClick={() => setVisit(visit === v ? null : v)}
                 >
-                  {t(`res.visit.${v}`)}
+                  {t(`res.visit.${v}`)} <span className="n">{visitCounts.get(v) ?? 0}</span>
                 </button>
               ))}
             </FilterRow>
@@ -465,7 +690,7 @@ export function ReservationsPage() {
                 aria-pressed={unassigned}
                 onClick={() => setUnassigned((u) => !u)}
               >
-                {t('res.filter.unassigned')}
+                {t('res.filter.unassigned')} <span className="n">{count.unassigned}</span>
               </button>
               <button
                 type="button"
@@ -473,48 +698,98 @@ export function ReservationsPage() {
                 aria-pressed={invoice}
                 onClick={() => setInvoice((v) => !v)}
               >
-                {t('res.filter.invoice')}
+                {t('res.filter.invoice')} <span className="n">{scoped.filter((r) => r.hasInvoiceDetails).length}</span>
               </button>
             </FilterRow>
+            {/* Our forecast (B-extra, DR-161 f) stays, inside the popover so the toolbar keeps the prototype's look. */}
+            <div className="filterrow forecast">
+              <DayForecast date={date} />
+            </div>
           </FiltersMenu>
         </div>
         <div className="ph-right">
-          <div className="srch klein">
-            <Icon name="search" />
-            <input
-              type="search"
+          {!inDay ? null : searchOpen || q ? (
+            <div className="srch klein open">
+              <Icon name="search" />
+              <input
+                type="search"
+                autoFocus
+                aria-label={t('res.search.label')}
+                placeholder={t('res.search.placeholder')}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setQ('');
+                    setSearchOpen(false);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="srch-x"
+                aria-label={t('res.search.close')}
+                onClick={() => {
+                  setQ('');
+                  setSearchOpen(false);
+                }}
+              >
+                <Icon name="x" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="iconbtn"
               aria-label={t('res.search.label')}
-              placeholder={t('res.search.placeholder')}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
-          <span className="iconseg" role="group" aria-label={t('res.view.label')}>
+              title={t('res.search.placeholder')}
+              onClick={() => setSearchOpen(true)}
+            >
+              <Icon name="search" />
+            </button>
+          )}
+          {inDay ? (
+            <span className="iconseg" role="group" aria-label={t('res.view.label')}>
+              <button
+                type="button"
+                className={view === 'matrix' ? 'on' : undefined}
+                aria-pressed={view === 'matrix'}
+                aria-label={t('res.view.matrix')}
+                title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
+                disabled={mode === 'service'}
+                onClick={() => update({ view: listFirst ? 'matrix' : null })}
+              >
+                <Icon name="matrix" />
+              </button>
+              <button
+                type="button"
+                className={view === 'list' ? 'on' : undefined}
+                aria-pressed={view === 'list'}
+                aria-label={t('res.view.list')}
+                title={t('res.view.list')}
+                onClick={() => update({ view: 'list' })}
+              >
+                <Icon name="list" />
+              </button>
+            </span>
+          ) : null}
+          {/* Full screen in the time grid and in the list (the prototype only offers it in the grid; owner
+              2026-12-10: it must not disappear, or full screen in the list has no visible way out). */}
+          {inDay ? (
             <button
               type="button"
-              className={view === 'matrix' ? 'on' : undefined}
-              aria-pressed={view === 'matrix'}
-              aria-label={t('res.view.matrix')}
-              title={mode === 'service' ? t('res.view.matrixDayOnly') : t('res.view.matrix')}
-              disabled={mode === 'service'}
-              onClick={() => update({ view: listFirst ? 'matrix' : null })}
+              className="iconbtn planfocus"
+              aria-pressed={focus}
+              aria-label={focus ? t('res.focus.leave') : t('res.focus.enter')}
+              title={focus ? t('res.focus.leave') : t('res.focus.enter')}
+              onClick={() => setFocus(!focus)}
             >
-              <Icon name="matrix" />
+              <Icon name={focus ? 'shrink' : 'expand'} />
             </button>
-            <button
-              type="button"
-              className={view === 'list' ? 'on' : undefined}
-              aria-pressed={view === 'list'}
-              aria-label={t('res.view.list')}
-              title={t('res.view.list')}
-              onClick={() => update({ view: 'list' })}
-            >
-              <Icon name="list" />
-            </button>
-          </span>
+          ) : null}
           {date === today && can('reservation.create') && can('table.assign') ? (
             <button type="button" className="btn-secondary walkinbtn" onClick={() => setWalkIn(true)}>
-              <span className="btn-label">{t('walkin.button')}</span> <Icon name="walkin" />
+              {t('walkin.button')}
             </button>
           ) : null}
           {can('reservation.create') ? (
@@ -525,24 +800,7 @@ export function ReservationsPage() {
         </div>
       </div>
 
-      {/* The day's notes stay out of the toolbar (FEAT-014 item 1): the forecast and the bookings without a table. */}
-      <div className="dayinfo">
-        <DayForecast date={date} />
-        {count.unassigned ? (
-          <button
-            type="button"
-            className="pill cau"
-            aria-pressed={unassigned}
-            onClick={() => {
-              setUnassigned((u) => !u);
-              update({ view: 'list' });
-            }}
-          >
-            {t('res.withoutTable', { count: count.unassigned })}
-          </button>
-        ) : null}
-      </div>
-      {mode === 'service' ? (
+      {inDay && mode === 'service' ? (
         <div
           className="calbar dienstbar"
           role="group"
@@ -590,10 +848,70 @@ export function ReservationsPage() {
         </div>
       ) : null}
 
+      {swapAsk ? (
+        <div className="wisselbalk" role="alert">
+          <span className="tx">
+            <b>{t('res.swap.busy', { table: seats.get(swapAsk.tableId)?.label ?? '', time: swapAsk.time })}</b>{' '}
+            {swapAsk.b
+              ? t('res.swap.by', {
+                  name: guestLabel(t, swapAsk.b.guest) ?? '—',
+                  party: swapAsk.b.partySize,
+                  time: swapAsk.b.time,
+                })
+              : t('res.swap.byMany', { names: swapAsk.others.join(', ') })}{' '}
+            {swapAsk.b
+              ? t('res.swap.explain', {
+                  a: guestLabel(t, swapAsk.a.guest) ?? '—',
+                  b: guestLabel(t, swapAsk.b.guest) ?? '—',
+                  to: seats.get(swapAsk.tableId)?.label ?? '',
+                  from: (swapAsk.a.seatId && seats.get(swapAsk.a.seatId)?.label) || '',
+                })
+              : t('res.swap.onlyOne')}
+          </span>
+          {swapAsk.b ? (
+            <button type="button" className="btn-primary" onClick={doSwap}>
+              {t('res.swap.do')}
+            </button>
+          ) : null}
+          <button type="button" className="btn-secondary" onClick={() => setSwapAsk(null)}>
+            {swapAsk.b ? t('res.swap.keep') : t('common.close')}
+          </button>
+        </div>
+      ) : null}
       <div className="modegrid">
-        <div className="planbody desk">{body}</div>
+        {inDay ? (
+          <div className="planbody desk">{body}</div>
+        ) : (
+          <PeriodOverview
+            period={period}
+            date={date}
+            onOpenDay={(d) => update({ period: null, date: d === today ? null : d })}
+          />
+        )}
       </div>
-      {selected === 'new' && can('reservation.create') ? (
+      {selected === 'new' && can('reservation.create') && !fullEditor ? (
+        <QuickReservationPanel
+          date={date}
+          slot={defaults.slot}
+          seat={defaults.seat}
+          tap={tap}
+          floor={floor.data}
+          onClose={closePanel}
+          onCreated={(r) => update({ r: null, date: r.businessDate === today ? null : r.businessDate })}
+          onFull={(draft) => {
+            setDefaults({ date: draft.date, slot: draft.slot, seat: draft.seat, draft });
+            setFullEditor(true);
+          }}
+          onWalkIn={
+            date === today && can('table.assign')
+              ? () => {
+                  closePanel();
+                  setWalkIn(true);
+                }
+              : undefined
+          }
+        />
+      ) : selected === 'new' && can('reservation.create') ? (
         <SlideOver label={t('res.editor.new')} onClose={closePanel}>
           <ReservationEditor
             reservation={null}
@@ -604,7 +922,7 @@ export function ReservationsPage() {
           />
         </SlideOver>
       ) : selectedReservation ? (
-        <SlideOver label={selectedReservation.guest?.name ?? t('day.title')} onClose={closePanel} light>
+        <SlideOver label={guestLabel(t, selectedReservation.guest) ?? t('day.title')} onClose={closePanel} light>
           <ReservationEditor
             reservation={selectedReservation}
             jump={jump?.id === selectedReservation.id ? jump.n : undefined}
@@ -612,6 +930,7 @@ export function ReservationsPage() {
             floor={floor.data}
             onClose={closePanel}
             onCreated={() => undefined}
+            onAdd={() => update({ r: 'new' })}
           />
         </SlideOver>
       ) : selected && selected !== 'new' && !loading ? (

@@ -10,8 +10,8 @@ import type { IconName } from '../../ui/Icon';
  * Booking Experiences arrive with block B32; Google Reservations, the first
  * integration, with block B33 (FEAT-009); the POS walk-in import with block
  * B35 (POS-001; integration.manage); the data import with block B23
- * (AIMIG-001..004; import.execute); staff with FEAT-015 (user.manage). Menus, reviews and the
- * other integrations arrive in later blocks (B27, B34) and are not listed.
+ * (AIMIG-001..004; import.execute); staff with FEAT-015 (user.manage). Reviews arrive with
+ * FEAT-024 P10 (DR-161 af).
  */
 export type SectionKey =
   | 'general'
@@ -27,13 +27,19 @@ export type SectionKey =
   | 'rtypes'
   | 'offers'
   | 'bx'
+  | 'menus'
   | 'widget'
+  | 'wed'
   | 'emails'
   | 'messages'
   | 'google'
   | 'pos'
+  | 'intg'
+  | 'more'
+  | 'reviews'
   | 'import'
   | 'staff'
+  | 'setup'
   | 'hq';
 
 export interface Section {
@@ -68,25 +74,39 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
     sections: [
       { key: 'gtags', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
       { key: 'rtags', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
-      { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
       { key: 'rtypes', icon: 'tag', read: 'reservation.read', write: 'settings.modify' },
+      { key: 'phases', icon: 'check', read: 'reservation.read', write: 'settings.modify' },
       { key: 'offers', icon: 'pct', read: 'settings.modify', write: 'settings.modify' },
       { key: 'bx', icon: 'gift', read: 'settings.modify', write: 'settings.modify' },
+      // FEAT-024 P9 (DR-161 ab): menu cards as PDF, as in v48.
+      { key: 'menus', icon: 'clip', read: 'settings.modify', write: 'settings.modify' },
     ],
   },
   {
     group: 'communication',
     sections: [
       { key: 'widget', icon: 'monitor', read: 'settings.modify', write: 'settings.modify' },
+      // FEAT-024 P9: as in v48, the visual widget editor is its own entry after the overview.
+      { key: 'wed', icon: 'palette', read: 'settings.modify', write: 'settings.modify' },
       { key: 'emails', icon: 'inbox', read: 'settings.modify', write: 'settings.modify' },
+      // FEAT-024 P10 (DR-161 af): reviews guests leave through the review request.
+      { key: 'reviews', icon: 'star', read: 'guest.read', write: 'guest.modify' },
       { key: 'messages', icon: 'list', read: 'reservation.read', write: 'reservation.read' },
     ],
   },
   {
+    // FEAT-015: Settings → Staff (the reference's Beheer → Organisatie → Medewerkers). FEAT-024: the prototype's order.
+    group: 'organisation',
+    sections: [{ key: 'staff', icon: 'users', read: 'user.manage', write: 'user.manage' }],
+  },
+  {
     group: 'integrations',
     sections: [
+      // FEAT-024 P10: the prototype's Integrations overview and More from Guestit lead this group.
+      { key: 'intg', icon: 'plug', read: 'settings.modify', write: 'settings.modify' },
       { key: 'google', icon: 'location', read: 'settings.modify', write: 'settings.modify' },
       { key: 'pos', icon: 'receipt', read: 'integration.manage', write: 'integration.manage' },
+      { key: 'more', icon: 'spark', read: 'settings.modify', write: 'settings.modify' },
     ],
   },
   {
@@ -94,9 +114,9 @@ export const SETTINGS_GROUPS: { group: string; sections: Section[] }[] = [
     sections: [{ key: 'import', icon: 'file', read: 'import.execute', write: 'import.execute' }],
   },
   {
-    // FEAT-015: Settings → Staff (the reference's Beheer → Medewerkers).
-    group: 'team',
-    sections: [{ key: 'staff', icon: 'users', read: 'user.manage', write: 'user.manage' }],
+    // FEAT-024 P10: the prototype's "Getting started" group with the five setup steps.
+    group: 'start',
+    sections: [{ key: 'setup', icon: 'spark', read: 'settings.modify', write: 'settings.modify' }],
   },
 ];
 

@@ -165,7 +165,10 @@ test('every filter is in the Filters menu; the button shows what is active; Esca
   await expect(menu.getByRole('button', { name: 'Zonder tafel' })).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Met factuurgegevens' })).toBeVisible();
   // Non-modal: the screen behind stays usable while the menu is open.
-  await expect(page.locator('.planhead .ph-right input[type="search"]')).toBeEditable();
+  // FEAT-024 P2: the search is an icon button that opens the field, as in the prototype.
+  await expect(
+    page.locator('.planhead .ph-right').getByRole('button', { name: 'Zoek een gast of tafel' }),
+  ).toBeEnabled();
   await shot(page, 'filters-menu-1440');
 
   await menu.getByRole('button', { name: 'Zonder tafel' }).click();
@@ -202,12 +205,14 @@ test('the panel tabs stay in view while the panel body scrolls (AC-3)', async ({
   await page.context().close();
 });
 
-test('New guest creates a guest profile without a reservation (item 6)', async ({ browser }) => {
+test('New guest creates a guest profile; the profile autosaves and Delete anonymises (item 6, FEAT-024 P6)', async ({
+  browser,
+}) => {
   const page = await open(browser, { width: 1280, height: 900 });
   await page.goto(`/l/${UTRECHT}/guests`);
   await expect(page.getByRole('heading', { name: 'Gasten', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Gasten' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nieuwe gast' }).click();
+  await page.getByRole('button', { name: 'Gast', exact: true }).click();
   const form = page.getByRole('form', { name: /Nieuwe gast/ }).or(page.locator('form.edcard'));
   await form.getByRole('button', { name: 'Gast aanmaken' }).click();
   await expect(form.getByRole('alert')).toContainText('Vul de naam van de gast in.');
@@ -217,7 +222,10 @@ test('New guest creates a guest profile without a reservation (item 6)', async (
   await shot(page, 'new-guest');
   await form.getByRole('button', { name: 'Gast aanmaken' }).click();
   await expect(page.getByText(`Gast ${name} aangemaakt.`)).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Gasten' }).getByText(name, { exact: true })).toBeVisible();
+  // FEAT-024 P6: the list is the prototype's table, and the new profile opens in the right pane.
+  await expect(page.getByRole('table', { name: 'Gasten' }).getByText(name, { exact: true })).toBeVisible();
+  const profile = page.getByRole('region', { name });
+  await expect(profile.getByText('Alle wijzigingen opgeslagen')).toBeVisible();
   await shot(page, 'guests-list');
   const rows = await sql<{ id: string; reservations: string }>(
     env.ownerUrl,
@@ -233,6 +241,32 @@ test('New guest creates a guest profile without a reservation (item 6)', async (
     [rows[0]!.id],
   );
   expect(Number(audit[0]!.n)).toBeGreaterThan(0);
+
+  // The team note is saved when the field is left (autosave, version-checked).
+  const note = profile.getByLabel('Notitie voor het team');
+  await note.fill('Graag bij het raam');
+  await note.blur();
+  await expect
+    .poll(
+      async () =>
+        (await sql<{ notes: string | null }>(env.ownerUrl, 'SELECT notes FROM guest WHERE id = $1', [rows[0]!.id]))[0]!
+          .notes,
+    )
+    .toBe('Graag bij het raam');
+  await shot(page, 'guest-profile');
+
+  // Delete anonymises, with a reason.
+  await profile.getByRole('button', { name: 'Gast verwijderen' }).click();
+  await profile.getByLabel('Reden').fill('Verzoek van de gast');
+  await profile.getByRole('button', { name: 'Anonimiseren' }).click();
+  await expect(page.getByText(`${name} verwijderd (geanonimiseerd).`)).toBeVisible();
+  const gone = await sql<{ name: string | null; anonymised: boolean }>(
+    env.ownerUrl,
+    'SELECT name, anonymised_at IS NOT NULL AS anonymised FROM guest WHERE id = $1',
+    [rows[0]!.id],
+  );
+  expect(gone[0]).toEqual({ name: null, anonymised: true });
+  await expect(page.getByRole('table', { name: 'Gasten' }).getByText(name, { exact: true })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -249,6 +283,38 @@ const SETTINGS = ['general', 'hours', 'avail', 'zones', 'stay', 'arrival', 'rule
   'staff',
   'hq',
 ]);
+
+test('Today: five tiles, the occupancy details and the chart cards (FEAT-024 P7)', async ({ browser }) => {
+  const page = await open(browser, { width: 1440, height: 900 });
+  await page.goto(`/l/${UTRECHT}/today`);
+  const id = await book(page, '18:00', `Vandaag ${run}`, 'Bij het raam');
+  ids.push(id);
+  await page.goto(`/l/${UTRECHT}/today?date=${DATE}`);
+  // FEAT-024 P10 part 3: the Reviews tile counts Guestit's own reviews (none yet here).
+  await expect(page.getByText('Nog geen reviews')).toBeVisible();
+  const tile = page.getByRole('button', { name: /Bezetting/ });
+  await tile.click();
+  await expect(tile).toHaveAttribute('aria-expanded', 'true');
+  const details = page.getByRole('region', { name: /^Bezetting / });
+  await expect(details.getByText('tafels met een reservering')).toBeVisible();
+  // The booking has no table yet: it counts under "still without a table" and in its service.
+  await expect(details.getByText('nog zonder tafel')).toBeVisible();
+  await expect(details.getByText('Per dienst')).toBeVisible();
+  await expect(details.getByText('Per tafel · gasten / plaatsen')).toBeVisible();
+  for (const title of [
+    'Bezetting door de dag',
+    'Aankomsten per uur',
+    'Gasten komende 7 dagen',
+    'Gasten per type',
+    'Reserveringen per herkomst',
+    'Reserveringen per groepsgrootte',
+    'Reserveringen per status',
+  ]) {
+    await expect(page.getByRole('region', { name: title, exact: true })).toBeVisible();
+  }
+  await shot(page, 'today-details');
+  await page.context().close();
+});
 
 test('no settings list hides content it cannot scroll to, on wide screens (item 8)', async ({ browser }) => {
   test.setTimeout(180_000);

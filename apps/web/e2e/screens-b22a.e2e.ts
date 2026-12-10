@@ -47,7 +47,7 @@ for (const { lang, english } of LANGS) {
     await signIn(page, env.people.manager);
     await expect(page).toHaveURL(/reservations$/);
     if (english) await toLanguage('English');
-    await open('general', t('Restaurantgegevens', 'Restaurant details'));
+    await open('general', t('Algemeen', 'General'));
     await shot('01-general');
     await open('avail', t('Boekbaarheid', 'Bookability'));
     await shot('02-bookability-inherited');
@@ -63,7 +63,7 @@ for (const { lang, english } of LANGS) {
     await shot('07-rules');
     await open('phases', t('Reserveringsfases', 'Reservation phases'));
     await shot('08-phases');
-    await open('rtags', t('Reserveringskenmerken', 'Reservation attributes'));
+    await open('rtags', t('Reserveringskenmerken', 'Reservation tags'));
     await shot('09-reservation-attributes');
     await open('offers', t('Aanbiedingen', 'Offers'));
     await page.getByRole('button', { name: t('Aanbieding', 'Offer'), exact: true }).click();

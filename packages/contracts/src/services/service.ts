@@ -121,6 +121,19 @@ const ExceptionFields = {
   reason: z.string().max(500).nullable().optional(),
   /** Only for `amend`. */
   shifts: z.array(ExceptionShift).max(50).optional(),
+  /**
+   * FEAT-024 P8 (DR-161 s): a closure as in the prototype — its description,
+   * an optional part of the day it closes (closed from–to on each day of the
+   * period; null = the whole day; only for `close`, the end after the start),
+   * a notice on the booking widget with its own text, and a team note. Left
+   * out of a request: none, whole day, no notice.
+   */
+  name: z.string().trim().min(1).max(100).nullable().optional(),
+  closedFrom: LocalTimeOfDay.nullable().optional(),
+  closedTo: LocalTimeOfDay.nullable().optional(),
+  widgetNotice: z.boolean().optional(),
+  guestText: z.string().max(500).nullable().optional(),
+  note: z.string().max(1000).nullable().optional(),
 };
 
 export const CreateServiceExceptionRequest = z.strictObject(ExceptionFields);
@@ -144,6 +157,12 @@ export const ServiceException = z.object({
   counter: z.boolean(),
   reason: z.string().nullable(),
   shifts: z.array(ExceptionShift),
+  name: z.string().nullable(),
+  closedFrom: LocalTimeOfDay.nullable(),
+  closedTo: LocalTimeOfDay.nullable(),
+  widgetNotice: z.boolean(),
+  guestText: z.string().nullable(),
+  note: z.string().nullable(),
   archived: z.boolean(),
   version: z.int(),
   createdAt: Instant,
@@ -247,5 +266,40 @@ export const OperationalDay = z.object({
   today: LocalDateString,
   /** Ordered by start (earliest start, shortest, id). Archived services are left out; inactive ones are closed. */
   services: z.array(OperationalService),
+  /**
+   * FEAT-024 P2: what the time matrix draws — the turn time after each live
+   * stay (the hatched stripe) and the arrival slot step (its column width).
+   * Optional for older answers; the screen falls back to 0 and 15.
+   */
+  turnMinutes: z.int().min(0).max(240).optional(),
+  slotMinutes: z.int().min(1).max(60).optional(),
 });
 export type OperationalDay = z.infer<typeof OperationalDay>;
+
+/**
+ * FEAT-024 P3: the Week and Month views of Bookings (prototype `dagCijfers`):
+ * per business date the live reservations (confirmed and requests), guests,
+ * the peak occupancy against the location's seats, the counts per service
+ * and a closure notice. At most 42 days (six weeks of a month grid).
+ */
+export const DaySummaryQuery = z
+  .strictObject({ from: LocalDateString, to: LocalDateString })
+  .refine((q) => q.from <= q.to, { message: 'from ≤ to', path: ['to'] });
+export type DaySummaryQuery = z.infer<typeof DaySummaryQuery>;
+
+export const DaySummary = z.object({
+  businessDate: LocalDateString,
+  /** A service runs on the day (closed services do not count), or there are bookings anyway. */
+  open: z.boolean(),
+  reservations: z.int().min(0),
+  guests: z.int().min(0),
+  /** Highest share of the seats in use at one moment (every 30 minutes), 0–100. */
+  peakPct: z.int().min(0).max(100),
+  /** In service order; `name: null` are the bookings outside every service. */
+  services: z.array(z.object({ name: z.string().nullable(), reservations: z.int(), guests: z.int() })),
+  /** The reason of a closing exception on the day, or null. */
+  notice: z.string().nullable(),
+});
+export type DaySummary = z.infer<typeof DaySummary>;
+export const DaySummaryList = z.object({ items: z.array(DaySummary), today: LocalDateString });
+export type DaySummaryList = z.infer<typeof DaySummaryList>;

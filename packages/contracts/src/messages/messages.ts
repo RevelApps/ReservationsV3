@@ -46,6 +46,13 @@ export const ConversationThread = z.object({
   canReply: z.boolean(),
   replyBlocked: z.enum(['sms_off', 'opted_out']).nullable(),
   messages: z.array(GuestMessage),
+  /** FEAT-024 P12: the guest at this location — visits, last finished visit, the profile's tags. */
+  profile: z.object({ visits: z.int().min(0), lastVisit: z.iso.date().nullable(), tags: z.array(z.string()) }),
+  /**
+   * FEAT-024 P12: the reservation the conversation is about — the one the latest message names, else the
+   * guest's next one at this location, else the latest; null without any.
+   */
+  reservation: z.object({ id: z.uuid(), date: z.iso.date() }).nullable(),
 });
 export type ConversationThread = z.infer<typeof ConversationThread>;
 

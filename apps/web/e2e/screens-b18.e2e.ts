@@ -98,7 +98,7 @@ for (const { lang, english } of LANGS) {
     const services = `/l/${UTRECHT}/reservations?date=${DATE}&mode=service&svc=0`;
     await page.goto(services);
     await page.getByRole('link', { name: new RegExp(t('Toewijzen', 'To assign')) }).click();
-    const list = page.getByRole('table', { name: t('Nog toe te wijzen', 'To be assigned') });
+    const list = page.getByRole('table', { name: t('Nog toe te wijzen', 'Still to assign') });
     await expect(list.getByRole('row')).toHaveCount(5);
     await shot('01-work-list');
     await list.getByRole('row').filter({ hasText: 'Familie Jansen' }).click();

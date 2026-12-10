@@ -10,7 +10,7 @@ import { ALL_PERMISSIONS } from '../../test/reservation-fixtures';
 
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
 const MANAGER = [...ALL_PERMISSIONS, 'settings.modify'];
-const LINK = 'https://reserve.guestit.com/book/noord-utrecht?ref=google';
+const LINK = 'https://book.guestit.nl/book/noord-utrecht?ref=google';
 
 beforeEach(() => {
   localStorage.clear();
@@ -63,7 +63,7 @@ describe('Google Reservations (block B33; FEAT-009 P12)', () => {
     expect(screen.getByTestId('google-status')).toHaveTextContent('Reserveringslink beschikbaar');
     expect(screen.getByRole('textbox', { name: 'Link voor je Google-bedrijfsprofiel' })).toHaveValue(LINK);
     expect(screen.getByRole('textbox', { name: 'Jouw boekingspagina' })).toHaveValue(
-      'https://reserve.guestit.com/book/noord-utrecht',
+      'https://book.guestit.nl/book/noord-utrecht',
     );
     expect(screen.getAllByRole('link', { name: 'Openen' })[1]).toHaveAttribute('href', LINK);
     expect(screen.getByText(/Kies Link toevoegen \(Add link\)/)).toBeVisible();
@@ -164,5 +164,55 @@ describe('Google Reservations (block B33; FEAT-009 P12)', () => {
     renderApp(`/l/${LOC_A}/settings/google`);
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Google Reservations', level: 1 })).toBeNull());
     expect(screen.queryByRole('link', { name: /Google Reservations/ })).toBeNull();
+  });
+});
+
+// FEAT-024 P10 (register DR-161 ae): the Integrations overview and More from Guestit.
+describe('Integrations overview and More from Guestit (FEAT-024 P10)', () => {
+  it('shows each channel with its real state; unbuilt connectors say so instead of a switch', async () => {
+    setup(
+      {
+        [`GET ${BASE}/integrations/google`]: () =>
+          ok(google({ status: 'connected', evidence: { firstAt: null, lastAt: null, thisMonth: 3 } })),
+        [`GET ${BASE}/reports/channels`]: () =>
+          ok({
+            from: '2026-09-01',
+            to: '2026-09-30',
+            origins: [
+              { origin: 'link', reservations: 3, guests: 8, cancellations: 0, noShows: 0 },
+              { origin: 'unknown', reservations: 2, guests: 4, cancellations: 0, noShows: 0 },
+            ],
+            weekdays: [0, 0, 0, 0, 0, 0, 0],
+            hours: Array.from({ length: 24 }, () => 0),
+            allReservations: 40,
+            revenue: null,
+          }),
+      },
+      [...MANAGER, 'integration.manage', 'report.read'],
+    );
+    renderApp(`/l/${LOC_A}/settings/intg`);
+    const googleRow = (
+      await screen.findByText('Ontvang rechtstreeks reserveringen via Google Search en Google Maps.')
+    ).closest('.intg') as HTMLElement;
+    expect(within(googleRow).getByText('Verbonden')).toBeInTheDocument();
+    expect(within(googleRow).getByRole('button', { name: 'Beheren' })).toBeInTheDocument();
+    for (const name of ['Instagram & Facebook', 'TheFork', 'Mollie · Pay.nl · Adyen']) {
+      const row = screen.getByText(name).closest('.intg') as HTMLElement;
+      expect(within(row).getByText('Nog niet beschikbaar')).toBeInTheDocument();
+      expect(within(row).queryByRole('button')).toBeNull();
+    }
+    // The month's Google bookings: all of them, and those through the link.
+    expect((await screen.findByText('Boekingen via Google deze maand')).nextSibling).toHaveTextContent('5');
+    expect(screen.getByText('Waarvan via je Google-link').nextSibling).toHaveTextContent('3');
+  });
+
+  it('More from Guestit offers no simulated advice or prices', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/settings/more`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Meer uit Guestit' })).toBeInTheDocument();
+    expect(screen.getByText('Eén gast, één dossier')).toBeInTheDocument();
+    expect(screen.queryByText(/€\s?0,00/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ik wil advies' })).toBeNull();
+    expect(screen.getAllByText('Nog niet beschikbaar').length).toBeGreaterThanOrEqual(7);
   });
 });

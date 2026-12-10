@@ -70,7 +70,7 @@ describe('the phone version (AC-1)', () => {
       within(nav)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Vandaag', 'Boekingen', 'Berichten', 'Rapportages']);
+    ).toEqual(['Vandaag', 'Boekingen', 'Berichten', 'Rapportage']);
     expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).toBeNull();
   });
 

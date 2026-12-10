@@ -10,7 +10,7 @@ import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { SlideOver } from '../../ui/SlideOver';
-import { BOOKING_PILL } from './labels';
+import { BOOKING_PILL, guestLabel } from './labels';
 import { isLive, seatIndex, totals } from './model';
 import { infoFacts, Paperclip } from './Paperclip';
 import { type EditorDefaults, ReservationEditor } from './ReservationEditor';
@@ -176,13 +176,14 @@ export function PhoneBookings() {
           />
         </SlideOver>
       ) : selectedReservation ? (
-        <SlideOver label={selectedReservation.guest?.name ?? t('day.title')} onClose={close} light>
+        <SlideOver label={guestLabel(t, selectedReservation.guest) ?? t('day.title')} onClose={close} light>
           <ReservationEditor
             reservation={selectedReservation}
             defaults={{ date }}
             floor={floor.data}
             onClose={close}
             onCreated={() => undefined}
+            onAdd={() => update({ r: 'new' })}
           />
         </SlideOver>
       ) : null}
@@ -196,7 +197,7 @@ function Line({ r, table, onOpen }: { r: Reservation; table: string | null; onOp
   return (
     <button type="button" className="pb-res" onClick={() => onOpen(r.id)} data-reservation={r.id}>
       <span className="pb-res-main">
-        <b>{r.guest?.name ?? t('res.noName')}</b>
+        <b>{guestLabel(t, r.guest) ?? t('res.noName')}</b>
         <Paperclip facts={infoFacts(r)} />
       </span>
       <span className="pb-res-meta">

@@ -110,8 +110,11 @@ export const LocationReport = z.object({
   /** Guests of live reservations per 30-minute arrival slot (local time), in time order; empty slots left out. */
   arrivals: z.array(z.object({ time: z.string().regex(/^\d{2}:\d{2}$/), guests: z.int() })),
   /** Arrived reservations per source, most first. */
-  sources: z.array(z.object({ source: ReservationSource, reservations: z.int() })),
+  /** Arrived reservations and their guests per source; FEAT-024 P12 adds the guests (the prototype's yield pane). */
+  sources: z.array(z.object({ source: ReservationSource, reservations: z.int(), guests: z.int() })),
   days: z.array(DayReport),
+  /** FEAT-024 P12: the party sizes of the settled no-shows. */
+  noShowGuests: z.int(),
 });
 export type LocationReport = z.infer<typeof LocationReport>;
 

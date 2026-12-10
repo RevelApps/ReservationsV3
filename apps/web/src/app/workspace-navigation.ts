@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCanChangeHq } from '../features/settings/queries';
+import { useCanChangeHq, useSetupSteps } from '../features/settings/queries';
 import { HQ_SECTION, SETTINGS_GROUPS } from '../features/settings/sections';
 import { useCan, useHqCan } from '../lib/session/permissions';
 import type { IconName } from '../ui/Icon';
@@ -18,45 +18,52 @@ export interface NavigationGroup {
   /** A badge on the module (Messages: unread texts). */
   count?: number;
   countLabel?: string;
+  /** FEAT-024 P1: false keeps the group out of the rail (head office and My account live in the user menu). */
+  rail?: boolean;
   sections: { label?: string; items: NavigationItem[] }[];
 }
 
-/** The existing routes and permission rules, presented in the CMS's two navigation levels. */
-export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0): NavigationGroup[] {
+/**
+ * The existing routes and permission rules as the prototype v48's navigation
+ * (FEAT-024 P1, DR-161): one flat rail — Today, Bookings, Assign, Tables,
+ * Waiting list, Guests, Messages, Reports, Settings — with badges; a second
+ * level only for Settings (and head office, reached from the user menu).
+ */
+export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0, waiting = 0): NavigationGroup[] {
   const { t } = useTranslation();
   const { location } = useCurrent();
   const can = useCan();
   const hqCan = useHqCan();
   const hq = useCanChangeHq();
+  const setup = useSetupSteps(can('settings.modify'));
   const base = `/l/${location.id}`;
   const item = (route: string, key: string): NavigationItem => ({ to: `${base}/${route}`, label: t(key) });
+  const module = (
+    id: string,
+    route: string,
+    key: string,
+    icon: IconName,
+    badge?: { count: number; label: string },
+  ): NavigationGroup => ({
+    id,
+    label: t(key),
+    icon,
+    ...(badge ? { count: badge.count, countLabel: badge.label } : {}),
+    sections: [{ items: [item(route, key)] }],
+  });
   const groups: NavigationGroup[] = [
     // FEAT-014 item 4, FEAT-017 (DR-144): Today, the reference's first module.
-    {
-      id: 'today',
-      label: t('shell.nav.today'),
-      icon: 'cal',
-      sections: [{ items: [item('today', 'shell.nav.today')] }],
-    },
-    {
-      id: 'reservations',
-      label: t('shell.nav.reservations'),
-      icon: 'calendar',
-      sections: [
-        {
-          items: [
-            item('reservations', 'shell.nav.dayPlanner'),
-            {
-              ...item('assign', 'shell.nav.assign'),
-              count: toAssign,
-              countLabel: t('shell.nav.assignCount', { count: toAssign }),
-            },
-            item('floor', 'shell.nav.floor'),
-            item('waitlist', 'shell.nav.waitlist'),
-          ],
-        },
-      ],
-    },
+    module('today', 'today', 'shell.nav.today', 'today'),
+    module('reservations', 'reservations', 'shell.nav.reservations', 'calendar'),
+    module('assign', 'assign', 'shell.nav.assign', 'clipboard', {
+      count: toAssign,
+      label: t('shell.nav.assignCount', { count: toAssign }),
+    }),
+    module('floor', 'floor', 'shell.nav.floor', 'layout'),
+    module('waitlist', 'waitlist', 'shell.nav.waitlist', 'clock', {
+      count: waiting,
+      label: t('shell.nav.waitingCount', { count: waiting }),
+    }),
   ];
   // FEAT-014 item 6 (DR-145): Guests, with New guest; the reference's module after the waitlist.
   if (can('guest.read'))
@@ -71,7 +78,7 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0): Na
     groups.push({
       id: 'messages',
       label: t('shell.nav.messages'),
-      icon: 'chat',
+      icon: 'bubble',
       count: unreadMessages,
       countLabel: t('messages.unread', { count: unreadMessages }),
       sections: [{ items: [item('messages', 'shell.nav.messages')] }],
@@ -97,23 +104,41 @@ export function useWorkspaceNavigation(toAssign: number, unreadMessages = 0): Na
       id: 'hq',
       label: t('shell.nav.hq'),
       icon: 'users',
+      rail: false,
       sections: [{ label: t('shell.nav.hq'), items: hqItems }],
     });
+  // FEAT-024 P10 (DR-161 ad): the open setup steps as a badge on Settings and on Getting started.
+  const open = setup.data ? setup.data.total - setup.data.done : 0;
+  const openLabel = t('settings.setup.openCount', { count: open });
   const settings = SETTINGS_GROUPS.map(({ group, sections }) => ({
     label: t(`settings.groups.${group}`),
-    items: sections.filter((s) => can(s.read)).map((s) => item(`settings/${s.key}`, `settings.nav.${s.key}`)),
+    items: sections
+      .filter((s) => can(s.read))
+      .map((s) => ({
+        ...item(`settings/${s.key}`, `settings.nav.${s.key}`),
+        ...(s.key === 'setup' && open ? { count: open, countLabel: openLabel } : {}),
+      })),
   })).filter((section) => section.items.length > 0);
-  if (hq)
-    settings.push({
-      label: t('settings.groups.organisation'),
-      items: [item(`settings/${HQ_SECTION.key}`, 'settings.nav.hq')],
-    });
+  if (hq) {
+    // Head office's defaults sit with Staff under Organisation.
+    const organisation = settings.find((section) => section.label === t('settings.groups.organisation'));
+    const hqItem = item(`settings/${HQ_SECTION.key}`, 'settings.nav.hq');
+    if (organisation) organisation.items.push(hqItem);
+    else settings.push({ label: t('settings.groups.organisation'), items: [hqItem] });
+  }
   if (settings.length)
-    groups.push({ id: 'settings', label: t('shell.nav.management'), icon: 'gear', sections: settings });
+    groups.push({
+      id: 'settings',
+      label: t('shell.nav.management'),
+      icon: 'gear',
+      ...(open ? { count: open, countLabel: openLabel } : {}),
+      sections: settings,
+    });
   groups.push({
     id: 'account',
     label: t('shell.nav.account'),
     icon: 'user',
+    rail: false,
     sections: [{ items: [item('account', 'shell.nav.account')] }],
   });
   return groups;

@@ -1,4 +1,4 @@
-import { type Guest, type GuestSummary, type Locale, SUPPORTED_LOCALES } from '@guestit/contracts';
+import { type Guest, type GuestListItem, type Locale, SUPPORTED_LOCALES } from '@guestit/contracts';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,9 +11,14 @@ import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
 import { PhoneField } from '../../ui/PhoneField';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { EmptyState, ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
+import { DownloadData } from '../hq/DownloadData';
+import { useTags } from '../settings/queries';
+import { businessDate, formatBusinessDateShort } from '../../lib/i18n';
+import { GuestEditor } from './GuestEditor';
 
 const guestsKey = (organisationId: string) => ['guests', organisationId] as const;
 
@@ -32,95 +37,159 @@ export function GuestsPage() {
   const search = useDeferredValue(q.trim());
   const filter = search.length >= 2 ? search : undefined;
   const list = useInfiniteQuery({
-    queryKey: [...guestsKey(location.organisationId), filter ?? ''],
-    queryFn: ({ pageParam }) => api.guests(location.organisationId, { q: filter, cursor: pageParam }),
+    queryKey: [...guestsKey(location.organisationId), location.id, filter ?? ''],
+    queryFn: ({ pageParam }) =>
+      api.guests(location.organisationId, { q: filter, cursor: pageParam, locationId: location.id }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const creating = params.get('g') === 'new' && can('guest.modify');
+  const total = list.data?.pages[0]?.total;
+  const selected = params.get('g');
+  const creating = selected === 'new' && can('guest.modify');
   const close = () => setParams({}, { replace: true });
+  const open = (guestId: string) => setParams({ g: guestId });
 
   return (
     <div className="resscreen guestspage">
       <div className="screenhead">
         <div>
           <h1>{t('guests.title')}</h1>
-          <p className="sub">{t('guests.sub')}</p>
+          <p className="sub">{total === undefined ? t('guests.sub') : t('guests.count', { count: total })}</p>
         </div>
-        {can('guest.modify') ? (
-          <button type="button" className="btn-primary" onClick={() => setParams({ g: 'new' })}>
-            {t('guests.new')} <Icon name="plus" />
-          </button>
-        ) : null}
-      </div>
-      <div className="srch guestsearch">
-        <Icon name="search" />
-        <input
-          type="search"
-          aria-label={t('guests.search.label')}
-          placeholder={t('guests.search.placeholder')}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-      {list.isPending ? (
-        <LoadingState />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-      ) : items.length === 0 ? (
-        <EmptyState title={t(filter ? 'guests.empty.searchTitle' : 'guests.empty.title')} icon={<Icon name="users" />}>
-          {t(filter ? 'guests.empty.searchBody' : 'guests.empty.body')}
-        </EmptyState>
-      ) : (
-        <>
-          <ul className="guestlist" aria-label={t('guests.title')}>
-            {items.map((guest) => (
-              <GuestRow key={guest.id} guest={guest} />
-            ))}
-          </ul>
-          {list.hasNextPage ? (
-            <button
-              type="button"
-              className="btn-secondary guestmore"
-              disabled={list.isFetchingNextPage}
-              onClick={() => void list.fetchNextPage()}
-            >
-              {t('guests.more')}
+        <div className="rowflex">
+          {/* The prototype's Export: the organisation's data download (guest.export, with the password). */}
+          <span className="tel-weg">
+            <DownloadData
+              className="btn-secondary"
+              label={
+                <>
+                  <Icon name="upload" /> {t('guests.export')}
+                </>
+              }
+            />
+          </span>
+          {can('guest.modify') ? (
+            <button type="button" className="btn-primary" onClick={() => setParams({ g: 'new' })}>
+              {t('guests.add')} <Icon name="plus" />
             </button>
           ) : null}
-        </>
-      )}
-      {creating ? (
-        <SlideOver label={t('guests.new')} onClose={close}>
-          <NewGuest onClose={close} onCreated={(guest) => setQ(guest.name ?? '')} />
-        </SlideOver>
-      ) : null}
+        </div>
+      </div>
+      <DockedLayout id="guests" empty={{ title: t('guests.dock.title'), body: t('guests.dock.body') }}>
+        <div className="srch guestsearch">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label={t('guests.search.label')}
+            placeholder={t('guests.search.placeholder')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </div>
+        {list.isPending ? (
+          <LoadingState />
+        ) : list.isError ? (
+          <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+        ) : items.length === 0 ? (
+          <EmptyState
+            title={t(filter ? 'guests.empty.searchTitle' : 'guests.empty.title')}
+            icon={<Icon name="users" />}
+          >
+            {t(filter ? 'guests.empty.searchBody' : 'guests.empty.body')}
+          </EmptyState>
+        ) : (
+          <>
+            <div className="card flush listscroll">
+              <table className="tbl gasttbl">
+                <caption className="sr-only">{t('guests.title')}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t('guests.col.guest')}</th>
+                    <th scope="col">{t('guests.col.visits')}</th>
+                    <th scope="col">{t('guests.col.spent')}</th>
+                    <th scope="col">{t('guests.col.last')}</th>
+                    <th scope="col">{t('guests.col.tags')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((guest) => (
+                    <GuestRow key={guest.id} guest={guest} on={selected === guest.id} onOpen={() => open(guest.id)} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {list.hasNextPage ? (
+              <button
+                type="button"
+                className="btn-secondary guestmore"
+                disabled={list.isFetchingNextPage}
+                onClick={() => void list.fetchNextPage()}
+              >
+                {t('guests.more')}
+              </button>
+            ) : null}
+          </>
+        )}
+        {creating ? (
+          <SlideOver label={t('guests.new')} onClose={close}>
+            <NewGuest onClose={close} onCreated={(guest) => setParams({ g: guest.id }, { replace: true })} />
+          </SlideOver>
+        ) : selected && selected !== 'new' ? (
+          <SlideOver label={t('guests.title')} onClose={close}>
+            <GuestEditor guestId={selected} onClose={close} />
+          </SlideOver>
+        ) : null}
+      </DockedLayout>
     </div>
   );
 }
 
-function GuestRow({ guest }: { guest: GuestSummary }) {
-  const { t } = useTranslation();
-  const contact = [guest.phone, guest.email].filter(Boolean).join(' · ');
+function GuestRow({ guest, on, onOpen }: { guest: GuestListItem; on: boolean; onOpen: () => void }) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const catalogue = useTags('guest').data?.items ?? [];
+  const colourOf = (name: string) => catalogue.find((x) => x.name === name)?.colour ?? null;
   return (
-    <li className="guestrow" data-guest={guest.id}>
-      <span className="guestavatar" aria-hidden="true">
-        {(guest.name ?? '?').trim().charAt(0).toUpperCase()}
-      </span>
-      <span className="guestmain">
-        <b>{guest.name ?? t('res.noName')}</b>
-        <span className="t-sm ink2">{contact || t('guests.noContact')}</span>
-      </span>
-      <span className="guesttags">
+    <tr className={on ? 'on' : undefined} data-guest={guest.id}>
+      <td>
+        {/* The row opens the profile; the name is the button for keyboard and screen readers. */}
+        <button type="button" className="rowlink" aria-pressed={on} onClick={onOpen}>
+          <b>{guest.name ?? t('res.noName')}</b>
+        </button>
+        <div className="t-sm ink3">{guest.phone ?? guest.email ?? t('guests.noContact')}</div>
+      </td>
+      <td className="mono" onClick={onOpen}>
+        {guest.here?.visits ?? 0}
+      </td>
+      <td className="mono ink3" title={t('guests.spentUnknown')} onClick={onOpen}>
+        —
+      </td>
+      <td className="ink2" onClick={onOpen}>
+        {guest.here?.lastVisit
+          ? formatBusinessDateShort(guest.here.lastVisit, locale, businessDate(new Date(), 'UTC'))
+          : '—'}
+      </td>
+      <td onClick={onOpen}>
         {guest.blocked ? <span className="pill neg">{t('guests.blocked')}</span> : null}
-        {guest.tags.map((tag) => (
-          <span key={tag} className="pill neu">
-            {tag}
-          </span>
-        ))}
-      </span>
-    </li>
+        {guest.tags.map((tag) => {
+          const colour = colourOf(tag);
+          return (
+            <span
+              key={tag}
+              className={`pill ${tag === 'VIP' ? 'sig' : tag.toLowerCase() === 'no-show' ? 'neg' : 'neu'}`}
+              style={
+                colour && tag !== 'VIP'
+                  ? { color: colour, borderColor: `${colour}44`, background: `${colour}14` }
+                  : undefined
+              }
+            >
+              {tag}
+            </span>
+          );
+        })}
+      </td>
+    </tr>
   );
 }
 
@@ -162,8 +231,8 @@ function NewGuest({ onClose, onCreated }: { onClose: () => void; onCreated: (gue
       submitKey.renew();
       await queryClient.invalidateQueries({ queryKey: guestsKey(location.organisationId) });
       toast.show(t('guests.created', { name: guest.name ?? '' }));
+      // The new profile opens in the pane (FEAT-024 P6), which also ends the form.
       onCreated(guest);
-      onClose();
     },
     onError: (error) => {
       if (error instanceof ApiError) submitKey.renew();

@@ -410,6 +410,8 @@ describe('offers (SET-004)', () => {
     // Tuesday 29 September.
     const ok = await booked({ date: '2026-09-29', time: '18:00', offerId: early.id });
     expect(ok.offerId).toBe(early.id);
+    // FEAT-024 P2: the booking carries the offer's name for the matrix.
+    expect(ok.offerName).toBe(early.name);
     for (const [change, code] of [
       [{ time: '19:00' }, 'time'],
       [{ date: '2026-10-03' }, 'weekday'],
@@ -435,6 +437,15 @@ describe('offers (SET-004)', () => {
     });
     expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
     expect(ReservationResult.parse(cleared.body).reservation.offerId).toBeNull();
+    expect(ReservationResult.parse(cleared.body).reservation.offerName).toBeNull();
+  });
+
+  it('the usage counts this month on the location’s calendar (FEAT-024 P9, the “Month” column)', async () => {
+    // The clock stands on 24 September; one booking of `early` remains on 29 September, and one
+    // in October counts as upcoming but not this month.
+    await booked({ date: '2026-10-06', time: '18:00', offerId: early.id });
+    const list = OfferList.parse((await send('get', r.path('/offers'))).body);
+    expect(list.items.find((o) => o.id === early.id)!.usage).toEqual({ upcoming: 2, total: 2, month: 1 });
   });
 
   it('an offer not for online booking is refused online and allowed for staff', async () => {

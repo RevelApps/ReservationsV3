@@ -78,7 +78,9 @@ for (const { lang, english } of LANGS) {
     await page.getByRole('button', { name: english ? 'User menu' : 'Gebruikersmenu' }).click();
     await shot('09-user-menu-open');
     await page.keyboard.press('Escape');
-    await page.getByRole('link', { name: english ? 'My account' : 'Mijn account' }).click();
+    // FEAT-024 P1: My account is in the user menu.
+    await page.getByRole('button', { name: english ? 'User menu' : 'Gebruikersmenu' }).click();
+    await page.getByRole('menuitem', { name: english ? 'My account' : 'Mijn account' }).click();
     await expect(page.getByRole('heading', { level: 1, name: english ? 'My account' : 'Mijn account' })).toBeVisible();
     await expect(page.getByText(english ? 'This session' : 'Deze sessie')).toBeVisible();
     await shot('10-account');

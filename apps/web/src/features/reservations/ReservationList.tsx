@@ -5,8 +5,9 @@ import { infoFacts, Paperclip, usePhone } from './Paperclip';
 import { useTranslation } from 'react-i18next';
 import type { Can } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
-import { BOOKING_PILL, originLabel } from './labels';
+import { BOOKING_PILL, guestLabel, originLabel } from './labels';
 import { isLive, isNextDay, nextVisit, type SeatInfo } from './model';
+import { topTag } from './block-colour';
 import { stackTable } from '../../ui/stackTable';
 
 /** A reservation type as the team sees it (block B29): the name and the colour. */
@@ -121,6 +122,7 @@ interface RowProps {
 }
 
 const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, actions, phone }: RowProps) {
+  const tag = topTag(r.tags);
   const { t } = useTranslation();
   const plus = isNextDay(r) ? (
     <span className="plus1" title={t('res.nextDayTitle')}>
@@ -129,7 +131,7 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
   ) : null;
   const next = nextVisit(r);
   const live = isLive(r);
-  const name = r.guest?.name ?? t('res.noName');
+  const name = guestLabel(t, r.guest) ?? t('res.noName');
   const stop = (event: React.MouseEvent) => event.stopPropagation();
   return (
     <tr
@@ -159,6 +161,11 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
         >
           {name}
         </button>
+        {tag ? (
+          <span className="btag" title={r.tags.join(', ')}>
+            {tag.icon}
+          </span>
+        ) : null}
         <Paperclip facts={infoFacts(r)} onOpen={phone ? undefined : () => actions.openInfo(r.id)} />
         <GiftMark r={r} />
         {r.occasion ? (
@@ -166,13 +173,15 @@ const Row = memo(function Row({ r, selected, seat, zone, type, showEnd, can, act
             {r.occasion}
           </span>
         ) : null}
+        {/* FEAT-024 P2 (prototype regelOnder): the type and the note on one line under the name. */}
         {type ? (
-          <span className="under">
+          <span className="under rsub">
             <TypeLabel type={type} />
+            {r.note ? ` · ${r.note}` : ''}
           </span>
+        ) : r.note ? (
+          <span className="under rsub">{r.note}</span>
         ) : null}
-        {r.tags.length ? <span className="under">{r.tags.join(' · ')}</span> : null}
-        {r.note ? <span className="under">{r.note}</span> : null}
       </td>
       <td className="mono c-party">
         <Icon name="users" className="cardicon" />

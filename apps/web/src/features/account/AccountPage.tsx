@@ -1,6 +1,6 @@
 import type { Locale } from '@guestit/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrent } from '../../app/LocationContext';
 import { useSaveLocale } from '../../app/StaffLayout';
@@ -23,16 +23,23 @@ function Section({
   title,
   intro,
   icon,
+  anchor,
   children,
 }: {
   title: string;
   intro?: string;
   icon: IconName;
+  /** FEAT-024 P1: the user menu's "Active sessions" opens `/account#sessions`. */
+  anchor?: string;
   children: ReactNode;
 }) {
   const id = useId();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (anchor && window.location.hash === `#${anchor}`) ref.current?.scrollIntoView?.({ block: 'start' });
+  }, [anchor]);
   return (
-    <section className="card account-card" aria-labelledby={id}>
+    <section ref={ref} id={anchor} className="card account-card" aria-labelledby={id}>
       <div className="account-card-heading">
         <span className="account-icon">
           <Icon name={icon} />
@@ -321,7 +328,7 @@ function SessionsSection({ locale }: { locale: Locale }) {
     );
   }
   return (
-    <Section title={t('account.sessions.title')} intro={t('account.sessions.intro')} icon="monitor">
+    <Section title={t('account.sessions.title')} intro={t('account.sessions.intro')} icon="monitor" anchor="sessions">
       {body}
     </Section>
   );

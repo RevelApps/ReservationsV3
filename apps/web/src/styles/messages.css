@@ -8,7 +8,8 @@
 .messagespage:not(.has-open) {
   grid-template-columns: minmax(260px, 560px);
 }
-.messages-list .state-empty svg {
+.messages-list .state-empty svg,
+.messagesscreen .state-empty svg {
   width: 40px;
   height: 40px;
   fill: none;
@@ -192,4 +193,80 @@
   .thread-head .iconbtn {
     display: inline-flex;
   }
+}
+
+/* FEAT-024 P12 (DR-161 aj): the prototype's Messages — a table of conversations
+   and the conversation in the docked pane (ui/Docked). */
+.msgtbl tbody tr {
+  cursor: pointer;
+}
+.msgtbl tbody tr.on {
+  background: var(--selected);
+}
+.msgav {
+  width: 30px;
+  height: 30px;
+  font-size: 12px;
+  flex: none;
+}
+.msgname {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.msgdot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal);
+  flex: none;
+}
+.msglast {
+  max-width: 34ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msgwhen {
+  white-space: nowrap;
+}
+.edcard .thread-messages {
+  padding: 0;
+  overflow: visible;
+  gap: 10px;
+}
+.edcard .bubble {
+  max-width: 74%;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.edcard .bubble.in {
+  align-self: flex-start;
+  border-top-left-radius: 4px;
+  border-color: var(--hairline);
+}
+.edcard .bubble.out {
+  background: var(--signal);
+  color: #fff;
+  border-top-right-radius: 4px;
+}
+.edcard .bubble.out .bubble-meta {
+  color: rgba(255, 255, 255, 0.8);
+  text-align: right;
+}
+.edcard .thread-blocked {
+  padding: 0;
+  border-top: none;
+}
+.msgquick {
+  margin-top: 10px;
+  flex-wrap: wrap;
+  gap: 6px;
 }

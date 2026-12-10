@@ -68,6 +68,16 @@ export function widgetAssetKey(ids: { organisationId: string; locationId: string
   return `org/${ids.organisationId}/loc/${ids.locationId}/widget/${ids.assetId}`;
 }
 
+/** FEAT-024 P9 (DR-161 ab): a menu card's PDF (`org/<o>/loc/<l>/menu/<menu>/<sha256>`); a new file gets a new key. */
+export function menuFileKey(ids: {
+  organisationId: string;
+  locationId: string;
+  menuId: string;
+  sha256: string;
+}): string {
+  return `org/${ids.organisationId}/loc/${ids.locationId}/menu/${ids.menuId}/${ids.sha256}`;
+}
+
 /** An S3-compatible store (path-style addressing, so emulators and EU providers work alike). */
 export function s3ObjectStore(config: ObjectStoreConfig): ObjectStore {
   const client = new S3Client({

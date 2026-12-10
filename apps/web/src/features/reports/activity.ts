@@ -50,6 +50,11 @@ const ACTION_TITLE: Record<string, string> = {
   'reservation.lock': 'locked',
   'reservation.unlock': 'unlocked',
   'reservation.relocated': 'relocated',
+  'reservation.hidden': 'hidden',
+  'reservation.confirmation_resent': 'resent',
+  'reservation.agreement_added': 'agreementAdded',
+  'reservation.agreement_used': 'agreementUsed',
+  'reservation.agreement_removed': 'agreementRemoved',
   'capacity.override': 'override',
 };
 

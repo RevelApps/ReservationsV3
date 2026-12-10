@@ -7,7 +7,9 @@ import {
   type ExperienceChoice,
   type ExperienceDecision,
   type InvoiceDetailsInput,
+  type CreateAgreementRequest,
   type PermissionKey,
+  type ReservationAgreement,
   type TableAttribute,
 } from '@guestit/contracts';
 import { NO_RESERVATION_TYPE } from '@guestit/contracts';
@@ -31,7 +33,13 @@ import type { CandidateReason } from '../constraints/constraint-engine';
 import { OVERRIDABLE, type OverridableCode } from '../constraints/capacity-rules';
 import { type BookingContact, GuestLinker, type LinkOutcome } from '../guests/guest-linker';
 import { loadExceptions, loadServices, toDateException, toWeekService } from '../services/service-records';
-import { addDays, type NotificationIntent, NotificationPlanner, syncDecisionOutcome } from '@guestit/backend';
+import {
+  addDays,
+  localDateAt,
+  type NotificationIntent,
+  NotificationPlanner,
+  syncDecisionOutcome,
+} from '@guestit/backend';
 import { serviceAt } from '../services/service-rules';
 import { analyse } from '../optimizer/explanation';
 import { effectiveConfig } from '../optimizer/optimizer-config.service';
@@ -108,6 +116,12 @@ export interface CreateReservationInput extends CapacityRequest {
   /** The server chooses the seat or zone under the capacity lock (public booking, block B15). */
   autoSeat?: boolean;
   /**
+   * FEAT-023 (DR-160 d), with `autoSeat`: when no table may be proposed, the
+   * booking is kept without a table in the first zone that accepts it
+   * (staff quick panel), instead of being refused.
+   */
+  autoSeatOrZone?: boolean;
+  /**
    * The guest is at the table already (block B17: an accepted waitlist offer):
    * the visit starts as seated, arrived and seated now. Needs a confirmed
    * booking at a table.
@@ -173,6 +187,11 @@ export interface UpdateReservationInput {
 export interface StatusOptions {
   /** When given, a stale version is refused with 409 STALE_VERSION. */
   version?: number;
+}
+
+interface ReleaseOptions extends StatusOptions {
+  /** FEAT-024 P5 ("Delete"): also hide the cancelled reservation from the day lists. */
+  hide?: boolean;
 }
 
 export interface ConfirmRequestInput extends StatusOptions {
@@ -257,7 +276,12 @@ export class ReservationsService extends ScopedRepository {
   list(scope: TenantContext, query: ReservationListQuery): Promise<Reservation[]> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
-      let select = trx.selectFrom('reservation as r').select('r.id').where('r.location_id', '=', location);
+      let select = trx
+        .selectFrom('reservation as r')
+        .select('r.id')
+        .where('r.location_id', '=', location)
+        // FEAT-024 P5: a deleted (cancelled and hidden) reservation is left out of the day lists.
+        .where('r.hidden_at', 'is', null);
       select =
         query.businessDate !== undefined
           ? select.where('r.business_date', '=', query.businessDate as never)
@@ -369,6 +393,44 @@ export class ReservationsService extends ScopedRepository {
   }
 
   /**
+   * FEAT-023 (register DR-160 d): the seats for a new staff booking before it
+   * is saved, best first, with the stay it gets — the quick panel's
+   * "Automatic" and its table list. Read only; the save checks again under
+   * the lock. The type's zones limit the list; its days and times are judged
+   * on save, as for a move.
+   */
+  async feasibleDraft(
+    scope: TenantContext,
+    draft: {
+      date: string;
+      time: string;
+      occurrence?: 'first' | 'second';
+      partySize: number;
+      durationMinutes?: number;
+      reservationTypeId?: string | null;
+    },
+    actor: AuditActor,
+  ): Promise<{ ranked: RankedSeat[]; reasons: CandidateReason[]; partySize: number; durationMinutes: number }> {
+    await this.authorise(scope, actor, 'table.assign');
+    const { set, ranked, candidate } = await this.capacity.feasible(scope, {
+      date: draft.date,
+      time: draft.time,
+      ...(draft.occurrence ? { occurrence: draft.occurrence } : {}),
+      partySize: draft.partySize,
+      channel: 'counter',
+      ...(draft.durationMinutes !== undefined ? { durationMinutes: draft.durationMinutes } : {}),
+      reservationTypeId: draft.reservationTypeId ?? null,
+      typeRules: { days: false, zones: true },
+    });
+    return {
+      ranked,
+      reasons: set.candidateReasons,
+      partySize: draft.partySize,
+      durationMinutes: candidate.durationMinutes,
+    };
+  }
+
+  /**
    * Locks or unlocks the active assignment (DR-71 b; `table.lock`, audited).
    * Locked is final; a locked table is not moved until it is unlocked.
    * `version` is the reservation's: the lock is part of what staff see.
@@ -426,6 +488,40 @@ export class ReservationsService extends ScopedRepository {
       const found = await loadReservation(trx, locationOf(scope), id);
       if (!found) throw ApiError.notFound();
       return found;
+    });
+  }
+
+  /**
+   * FEAT-024 P5: the reminder line (prototype `herinneringVoor`): whether a
+   * reminder is planned or sent (from the message log), and else why not —
+   * booked `daysAhead` days ahead against the threshold.
+   */
+  reminder(
+    scope: TenantContext,
+    id: string,
+  ): Promise<{ planned: boolean; sms: boolean; daysAhead: number; minDays: number; enabled: boolean }> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      const settings = await loadReservationSettings(trx, location);
+      const rows = await trx
+        .selectFrom('notification')
+        .select('channel')
+        .where('location_id', '=', location)
+        .where('reservation_id', '=', id)
+        .where('template', '=', 'reminder')
+        .where('status', 'in', ['queued', 'sent'])
+        .execute();
+      const booked = localDateAt(new Date(found.createdAt), found.timeZone);
+      const daysAhead = Math.round((Date.parse(found.businessDate) - Date.parse(booked)) / 86_400_000);
+      return {
+        planned: rows.some((row) => row.channel === 'email'),
+        sms: rows.some((row) => row.channel === 'sms'),
+        daysAhead,
+        minDays: settings.reminderMinDays,
+        enabled: settings.reminderEnabled,
+      };
     });
   }
 
@@ -510,6 +606,7 @@ export class ReservationsService extends ScopedRepository {
         groupRequest,
         bookingWindow: input.channel === 'online' ? settings : undefined,
         autoSeat: input.autoSeat,
+        autoSeatOrZone: input.autoSeatOrZone,
       });
     } catch (error) {
       // The same request committed while this one waited for the capacity lock: it is that reservation.
@@ -554,6 +651,10 @@ export class ReservationsService extends ScopedRepository {
         request_id: input.requestId ?? null,
         guest_id: guestId,
         guest_name: contact?.name ?? null,
+        guest_salutation: contact?.salutation ?? null,
+        guest_first_name: contact?.firstName ?? null,
+        guest_last_name: contact?.lastName ?? null,
+        guest_company_name: contact?.companyName ?? null,
         guest_email: contact?.email ?? null,
         guest_phone: contact?.phone ?? null,
         language: input.language ?? 'nl',
@@ -721,6 +822,10 @@ export class ReservationsService extends ScopedRepository {
         source_detail: null,
         guest_id: input.guestId,
         guest_name: contact?.name ?? null,
+        guest_salutation: contact?.salutation ?? null,
+        guest_first_name: contact?.firstName ?? null,
+        guest_last_name: contact?.lastName ?? null,
+        guest_company_name: contact?.companyName ?? null,
         guest_email: contact?.email ?? null,
         guest_phone: contact?.phone ?? null,
         language: input.language,
@@ -971,6 +1076,10 @@ export class ReservationsService extends ScopedRepository {
           ...(contact !== undefined
             ? {
                 guest_name: contact?.name ?? null,
+                guest_salutation: contact?.salutation ?? null,
+                guest_first_name: contact?.firstName ?? null,
+                guest_last_name: contact?.lastName ?? null,
+                guest_company_name: contact?.companyName ?? null,
                 guest_email: contact?.email ?? null,
                 guest_phone: contact?.phone ?? null,
               }
@@ -1077,6 +1186,105 @@ export class ReservationsService extends ScopedRepository {
       }
       return { ...after, overridden: [...(checked?.overridden ?? []), ...typeOverridden] };
     });
+  }
+
+  /**
+   * FEAT-024 P2 (prototype `wisselDoe`): dropping a booking on a table that
+   * another booking holds swaps the two, atomically. In one transaction both
+   * are locked and version-checked; the other booking's table is freed, the
+   * moved booking is checked by the capacity engine on that table (at its new
+   * time, when given) and seated there, then the other booking is checked and
+   * seated on the moved booking's old table at its own time. Any refusal rolls
+   * the whole swap back. Tables move only through the assignment service; each
+   * booking gets its own `reservation.update` audit entry with `swappedWith`.
+   */
+  async swap(
+    scope: TenantContext,
+    id: string,
+    move: { version: number; date?: string; time?: string; otherId: string; otherVersion: number },
+    actor: AuditActor,
+  ): Promise<{ moved: Reservation; other: Reservation }> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    await this.authorise(scope, actor, 'table.assign');
+    if (move.otherId === id) throw ApiError.validation([{ field: 'otherId', code: 'same' }]);
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      // Lock in id order so two opposite swaps cannot deadlock.
+      const [first, second] = [id, move.otherId].sort();
+      const rows = new Map<string, Reservation>();
+      for (const key of [first!, second!])
+        rows.set(key, await this.locked(trx, scope, key, key === id ? move.version : move.otherVersion));
+      const a = rows.get(id)!;
+      const b = rows.get(move.otherId)!;
+      for (const r of [a, b]) {
+        if (r.bookingStatus === 'cancelled' || r.bookingStatus === 'no_show')
+          throw ApiError.invalidTransition('bookingStatus', `${r.bookingStatus}->changed`);
+        if (r.visitStatus === 'done') throw ApiError.invalidTransition('visitStatus', 'visit-done');
+        if (r.assignment?.locked) throw assignmentLocked();
+      }
+      if (!a.seatId || !b.seatId) throw ApiError.validation([{ field: 'otherId', code: 'no_table' }]);
+      const now = this.clock.now();
+      // Free the other booking's table, so the moved one can take it.
+      await this.assignments.release(trx, withLocation(scope), b.id, now);
+      const checkedA = await this.capacity.lockAndCheck(
+        trx,
+        scope,
+        this.requestFor(a, { version: a.version, seatId: b.seatId, date: move.date, time: move.time }),
+        { reservationId: a.id },
+      );
+      await this.writeStay(trx, location, a.id, checkedA);
+      await this.assignments.release(trx, withLocation(scope), a.id, now);
+      if (checkedA.seat) await this.seat(trx, scope, a.id, checkedA, actor, 'manual');
+      const checkedB = await this.capacity.lockAndCheck(
+        trx,
+        scope,
+        this.requestFor(b, { version: b.version, seatId: a.seatId }),
+        { reservationId: b.id },
+      );
+      await this.writeStay(trx, location, b.id, checkedB);
+      if (checkedB.seat) await this.seat(trx, scope, b.id, checkedB, actor, 'manual');
+      const moved = (await loadReservation(trx, location, a.id))!;
+      const other = (await loadReservation(trx, location, b.id))!;
+      for (const [before, after, partner] of [
+        [a, moved, b.id],
+        [b, other, a.id],
+      ] as const) {
+        const changes = diff(snapshot(before), snapshot(after));
+        await this.record(trx, scope, actor, 'reservation.update', after.id, changes.before, {
+          ...changes.after,
+          swappedWith: partner,
+        });
+        if (after.startAt !== before.startAt)
+          await this.notify(trx, scope, { kind: 'changed', reservationId: after.id });
+      }
+      return { moved, other };
+    });
+  }
+
+  /** The checked stay of a move (swap): time, day, length, party, zone and the version. */
+  private async writeStay(trx: Transaction<DB>, location: string, id: string, checked: Checked): Promise<void> {
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({
+        version: eb('version', '+', 1),
+        start_at: checked.candidate.startsAt,
+        business_date: checked.businessDate as never,
+        duration_min: checked.candidate.durationMinutes,
+        party_size: checked.candidate.partySize,
+        zone_id: checked.zoneId,
+        manage_token_expires_at: sql<Date | null>`CASE WHEN manage_token_hash IS NULL THEN NULL ELSE ${plannedEnd(
+          checked,
+        )}::timestamptz END`,
+      }))
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .execute();
+    await trx
+      .updateTable('reservation_manage_token')
+      .set({ expires_at: plannedEnd(checked) })
+      .where('location_id', '=', location)
+      .where('reservation_id', '=', id)
+      .execute();
   }
 
   private seatChange(current: Reservation, patch: UpdateReservationInput): boolean {
@@ -1222,6 +1430,44 @@ export class ReservationsService extends ScopedRepository {
     return this.release(scope, id, actor, 'cancel', options);
   }
 
+  /**
+   * FEAT-024 P5 (register DR-161 e): "Delete" cancels a live reservation as
+   * Cancel does (capacity freed, the guest told) and hides it from the day
+   * lists, in one transaction. An already cancelled or no-show reservation is
+   * only hidden. Nothing is deleted: the reservation, its history and its
+   * audit records stay; audited as `reservation.hidden`.
+   */
+  async remove(scope: TenantContext, id: string, actor: AuditActor, options: StatusOptions = {}): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.cancel');
+    return this.release(scope, id, actor, 'cancel', { ...options, hide: true });
+  }
+
+  /**
+   * FEAT-024 P5: the confirmation (or "request received") queued once more by
+   * staff, through the one notification path; audited as
+   * `reservation.confirmation_resent`. Only a live, expected reservation with an
+   * e-mail address or phone number.
+   */
+  async resendConfirmation(scope: TenantContext, id: string, actor: AuditActor): Promise<Reservation> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const current = await loadReservation(trx, location, id);
+      if (!current) throw ApiError.notFound();
+      const live =
+        (current.bookingStatus === 'confirmed' || current.bookingStatus === 'request') &&
+        current.visitStatus === 'expected';
+      if (!live) throw ApiError.invalidTransition('bookingStatus', 'not-live');
+      if (!current.guest?.email && !current.guest?.phone)
+        throw ApiError.validation([{ field: 'guest', code: 'no-contact' }]);
+      await this.record(trx, scope, actor, 'reservation.confirmation_resent', id, undefined, {
+        bookingStatus: current.bookingStatus,
+      });
+      await this.notify(trx, scope, { kind: 'resend_confirmation', reservationId: id });
+      return current;
+    });
+  }
+
   /** A no-show frees the table and records the fee per guest × party size; nothing is charged (RES-005). */
   async markNoShow(
     scope: TenantContext,
@@ -1238,13 +1484,20 @@ export class ReservationsService extends ScopedRepository {
     id: string,
     actor: AuditActor,
     command: 'cancel' | 'no_show',
-    options: StatusOptions,
+    options: ReleaseOptions,
   ): Promise<Reservation> {
     const location = locationOf(scope);
     return this.inScope(scope, async (trx) => {
       const current = await loadReservation(trx, location, id);
       if (!current) throw ApiError.notFound();
       const first = bookingTransition(current.bookingStatus, current.visitStatus, command);
+      // "Delete" of a reservation that is already cancelled or a no-show only hides it.
+      if (options.hide && (current.bookingStatus === 'cancelled' || current.bookingStatus === 'no_show')) {
+        const before = await this.locked(trx, scope, id, options.version, true);
+        if (await this.hidden(trx, location, id)) return before;
+        await this.hide(trx, scope, actor, id, this.clock.now());
+        return (await loadReservation(trx, location, id))!;
+      }
       if (first.kind === 'noop') return current;
       if (first.kind === 'invalid') throw ApiError.invalidTransition('bookingStatus', first.code);
       await this.capacity.lockStay(trx, scope, new Date(current.startAt), current.durationMinutes);
@@ -1282,8 +1535,32 @@ export class ReservationsService extends ScopedRepository {
         },
       );
       await this.notify(trx, scope, { kind: command === 'cancel' ? 'cancelled' : 'no_show', reservationId: id });
+      if (options.hide) {
+        await this.hide(trx, scope, actor, id, now);
+        return (await loadReservation(trx, location, id))!;
+      }
       return after;
     });
+  }
+
+  private async hidden(trx: Transaction<DB>, location: string, id: string): Promise<boolean> {
+    const row = await trx
+      .selectFrom('reservation')
+      .select('hidden_at')
+      .where('location_id', '=', location)
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return row?.hidden_at != null;
+  }
+
+  private async hide(trx: Transaction<DB>, scope: TenantContext, actor: AuditActor, id: string, now: Date) {
+    await trx
+      .updateTable('reservation')
+      .set((eb) => ({ hidden_at: now, version: eb('version', '+', 1) }))
+      .where('location_id', '=', locationOf(scope))
+      .where('id', '=', id)
+      .execute();
+    await this.record(trx, scope, actor, 'reservation.hidden', id, { hidden: false }, { hidden: true });
   }
 
   /**
@@ -1547,6 +1824,186 @@ export class ReservationsService extends ScopedRepository {
    * EXPERIENCE_ALREADY_ISSUED; never on a cancelled or no-show reservation
    * (409 RESERVATION_NOT_LIVE) or a dropped agreement (409 EXPERIENCE_DROPPED).
    */
+  /**
+   * FEAT-024 P6: the visit history of one guest at this location (the guest
+   * profile's "Visit history"), newest first, at most 50; hidden (deleted)
+   * reservations are left out. A guest id with no reservations here is an
+   * empty list (the guest itself is checked by the guest routes).
+   */
+  forGuest(scope: TenantContext, guestId: string): Promise<Reservation[]> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const rows = await trx
+        .selectFrom('reservation')
+        .select('id')
+        .where('location_id', '=', location)
+        .where('guest_id', '=', guestId)
+        .where('hidden_at', 'is', null)
+        .orderBy('start_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(50)
+        .execute();
+      const found = await loadReservations(
+        trx,
+        location,
+        rows.map((row) => row.id),
+      );
+      return found.sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
+    });
+  }
+
+  // ---- agreements and benefits (FEAT-024 P5 part 3; register DR-161 o) ----
+
+  /** The agreements of one reservation that are not removed, oldest first (reservation.read on the route). */
+  agreements(scope: TenantContext, id: string): Promise<AgreementRow[]> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      return loadAgreements(trx, location, id, found.partySize);
+    });
+  }
+
+  /**
+   * A discount, a free product or another agreement for this reservation;
+   * audited `reservation.agreement_added`. Not on a cancelled or no-show one.
+   * The reservation's own version is not raised (the editor keeps saving).
+   */
+  async addAgreement(
+    scope: TenantContext,
+    id: string,
+    actor: AuditActor,
+    input: CreateAgreementRequest,
+  ): Promise<AgreementRow> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      if (found.bookingStatus === 'cancelled' || found.bookingStatus === 'no_show') {
+        throw ApiError.conflict('RESERVATION_NOT_LIVE', 'No agreements on a cancelled or no-show reservation.');
+      }
+      const now = this.clock.now();
+      const row = await trx
+        .insertInto('reservation_agreement')
+        .values({
+          organisation_id: scope.organisationId,
+          location_id: location,
+          reservation_id: id,
+          kind: input.kind,
+          product_group: input.kind === 'product' ? input.productGroup : null,
+          product_name: input.kind === 'product' ? (input.productName ?? null) : null,
+          quantity: input.kind === 'product' ? input.quantity : null,
+          per: input.kind === 'product' ? input.per : null,
+          discount_kind: input.kind === 'discount' ? input.discountKind : null,
+          discount_value: input.kind === 'discount' ? String(input.value) : null,
+          discount_group: input.kind === 'discount' ? (input.discountGroup ?? null) : null,
+          text: input.kind === 'other' ? input.text : null,
+          conditions: input.conditions ?? null,
+          created_by_user_id: staffId(actor),
+          created_at: now,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      // Free text (the agreement, the conditions) is not copied into the audit record.
+      await this.record(trx, scope, actor, 'reservation.agreement_added', id, undefined, {
+        agreementId: row.id,
+        kind: input.kind,
+      });
+      return (await loadAgreements(trx, location, id, found.partySize, row.id))[0]!;
+    });
+  }
+
+  /** Staff register the use: everything still open at once (prototype "Gebruikt"); `reservation.service`. */
+  async useAgreement(
+    scope: TenantContext,
+    id: string,
+    agreementId: string,
+    actor: AuditActor,
+    version: number,
+  ): Promise<AgreementRow> {
+    await this.authorise(scope, actor, 'reservation.service');
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      const current = (await loadAgreements(trx, location, id, found.partySize, agreementId, true))[0];
+      if (!current) throw ApiError.notFound();
+      if (current.version !== version)
+        throw ApiError.conflict('STALE_VERSION', 'The agreement was changed by someone else; reload and try again.');
+      if (found.bookingStatus === 'cancelled' || found.bookingStatus === 'no_show') {
+        throw ApiError.conflict('RESERVATION_NOT_LIVE', 'Nothing is used on a cancelled or no-show reservation.');
+      }
+      if (current.total === 0 || current.used >= current.total) {
+        throw ApiError.conflict('AGREEMENT_USED', 'Nothing is left to register on this agreement.');
+      }
+      await trx
+        .updateTable('reservation_agreement')
+        .set((eb) => ({
+          used_quantity: current.total,
+          used_at: this.clock.now(),
+          used_by_user_id: staffId(actor),
+          version: eb('version', '+', 1),
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', agreementId)
+        .execute();
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.agreement_used',
+        id,
+        { agreementId, used: current.used },
+        { agreementId, used: current.total },
+      );
+      return (await loadAgreements(trx, location, id, found.partySize, agreementId))[0]!;
+    });
+  }
+
+  /** Removed while nothing was used (`reservation.modify`); kept as removed, audited. */
+  async removeAgreement(
+    scope: TenantContext,
+    id: string,
+    agreementId: string,
+    actor: AuditActor,
+    version: number,
+  ): Promise<void> {
+    await this.authorise(scope, actor, 'reservation.modify');
+    const location = locationOf(scope);
+    await this.inScope(scope, async (trx) => {
+      const found = await loadReservation(trx, location, id);
+      if (!found) throw ApiError.notFound();
+      const current = (await loadAgreements(trx, location, id, found.partySize, agreementId, true))[0];
+      if (!current) throw ApiError.notFound();
+      if (current.version !== version)
+        throw ApiError.conflict('STALE_VERSION', 'The agreement was changed by someone else; reload and try again.');
+      if (current.used > 0) throw ApiError.conflict('AGREEMENT_USED', 'A used agreement stays.');
+      await trx
+        .updateTable('reservation_agreement')
+        .set((eb) => ({
+          removed_at: this.clock.now(),
+          removed_by_user_id: staffId(actor),
+          version: eb('version', '+', 1),
+        }))
+        .where('location_id', '=', location)
+        .where('id', '=', agreementId)
+        .execute();
+      await this.record(
+        trx,
+        scope,
+        actor,
+        'reservation.agreement_removed',
+        id,
+        { agreementId, kind: current.kind },
+        {
+          agreementId,
+          removed: true,
+        },
+      );
+    });
+  }
+
   async redeem(
     scope: TenantContext,
     id: string,
@@ -2001,4 +2458,78 @@ function experienceDecisionFor(current: Reservation, patch: UpdateReservationInp
     );
   }
   return patch.experienceDecision;
+}
+
+export type AgreementRow = ReservationAgreement;
+
+/** The agreements of a reservation (FEAT-024 P5 part 3); `forUpdate` locks the one row asked for. */
+async function loadAgreements(
+  trx: Transaction<DB>,
+  location: string,
+  reservationId: string,
+  partySize: number,
+  agreementId?: string,
+  forUpdate = false,
+): Promise<AgreementRow[]> {
+  let query = trx
+    .selectFrom('reservation_agreement as a')
+    .leftJoin('user_ as c', 'c.id', 'a.created_by_user_id')
+    .leftJoin('user_ as u', 'u.id', 'a.used_by_user_id')
+    .select([
+      'a.id',
+      'a.kind',
+      'a.product_group',
+      'a.product_name',
+      'a.quantity',
+      'a.per',
+      'a.discount_kind',
+      'a.discount_value',
+      'a.discount_group',
+      'a.text',
+      'a.conditions',
+      'a.used_quantity',
+      'a.used_at',
+      'a.created_at',
+      'a.version',
+      'c.name as created_by',
+      'u.name as used_by',
+    ])
+    .where('a.location_id', '=', location)
+    .where('a.reservation_id', '=', reservationId)
+    .where('a.removed_at', 'is', null)
+    .orderBy('a.created_at')
+    .orderBy('a.id');
+  if (agreementId) query = query.where('a.id', '=', agreementId);
+  if (forUpdate) query = query.forUpdate('a');
+  const rows = await query.execute();
+  return rows.map((row) => {
+    const quantity = row.quantity ?? null;
+    const total =
+      row.kind === 'product'
+        ? (quantity ?? 1) * (row.per === 'person' ? partySize : 1)
+        : row.kind === 'discount'
+          ? 1
+          : 0;
+    return {
+      id: row.id,
+      kind: row.kind as AgreementRow['kind'],
+      productGroup: (row.product_group ?? null) as AgreementRow['productGroup'],
+      productName: row.product_name ?? null,
+      quantity,
+      per: (row.per ?? null) as AgreementRow['per'],
+      discountKind: (row.discount_kind ?? null) as AgreementRow['discountKind'],
+      value: row.discount_value === null ? null : Number(row.discount_value),
+      discountGroup: (row.discount_group ?? null) as AgreementRow['discountGroup'],
+      text: row.text ?? null,
+      conditions: row.conditions ?? null,
+      total,
+      // Never above the total: a party that shrank after the use still shows it used in full.
+      used: Math.min(row.used_quantity, total),
+      usedAt: row.used_at ? new Date(row.used_at).toISOString() : null,
+      usedBy: row.used_by ?? null,
+      createdBy: row.created_by ?? null,
+      createdAt: new Date(row.created_at).toISOString(),
+      version: row.version,
+    };
+  });
 }

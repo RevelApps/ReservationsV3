@@ -13,7 +13,7 @@ import { StepUpCancelled, useStepUp } from '../auth/StepUp';
  * the password (step-up). Available in trial, grace and read-only and to
  * every customer; the server builds the file on request and stores nothing.
  */
-export function DownloadData({ className = 'btn' }: { className?: string }) {
+export function DownloadData({ className = 'btn', label }: { className?: string; label?: React.ReactNode }) {
   const { t } = useTranslation();
   const can = useHqCan();
   const { location } = useCurrent();
@@ -41,7 +41,7 @@ export function DownloadData({ className = 'btn' }: { className?: string }) {
   return (
     <>
       <button type="button" className={className} disabled={run.isPending} onClick={() => run.mutate()}>
-        {run.isPending ? t('export.preparing') : t('export.download')}
+        {run.isPending ? t('export.preparing') : (label ?? t('export.download'))}
       </button>
       {panel}
     </>

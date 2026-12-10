@@ -11,6 +11,9 @@ import {
   reservation,
 } from '../../test/reservation-fixtures';
 
+// FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
+const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+
 // Block B31 component tests: invoice details in the reservation editor
 // (FEAT-006 P1–P5, P8) and the paperclip (FEAT-004 P2–P6) against a fake API.
 // The end-to-end flows against the real API are in e2e/invoice-details.e2e.ts.
@@ -129,7 +132,8 @@ describe('the paperclip (FEAT-004)', () => {
     const line = await screen.findByTestId('info-line');
     expect(line).toHaveTextContent('opmerking · 1 bijlage · Panningenevents');
     fireEvent.click(line);
-    await waitFor(() => expect(screen.getByRole('heading', { name: '3. Details' })).toHaveFocus());
+    // FEAT-024 P5: the remark is in the prototype's "2. Note for the team".
+    await waitFor(() => expect(screen.getByRole('heading', { name: '2. Notitie voor het team' })).toHaveFocus());
   });
 });
 
@@ -148,8 +152,9 @@ describe('invoice details in the editor (FEAT-006)', () => {
     expect(screen.queryByLabelText('Omschrijving')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Factuurgegevens' }));
     fireEvent.change(screen.getByLabelText('Omschrijving'), { target: { value: 'Nieuwjaarsborrel' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
-    await screen.findByText('Wijzigingen opgeslagen.');
+    // FEAT-024 P5: the set saves itself when the focus leaves the invoice section.
+    fireEvent.blur(screen.getByLabelText('Omschrijving'));
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PATCH'))).toBe(true));
     const call = api.calls.find((c) => c.key.startsWith('PATCH'))!;
     expect(call.body).toEqual({
       version: 1,
@@ -169,8 +174,9 @@ describe('invoice details in the editor (FEAT-006)', () => {
     renderApp(page(`&r=${r.id}`));
     fireEvent.click(await screen.findByRole('button', { name: 'Factuurgegevens' }));
     fireEvent.click(screen.getByRole('button', { name: 'Wissen' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
-    await screen.findByText('Wijzigingen opgeslagen.');
+    // FEAT-024 P5: saved when the focus leaves the invoice section.
+    fireEvent.blur(screen.getByRole('button', { name: 'Factuurgegevens' }));
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PATCH'))).toBe(true));
     expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toEqual({
       version: 1,
       patch: { invoiceDetails: null },
@@ -181,8 +187,12 @@ describe('invoice details in the editor (FEAT-006)', () => {
     const created = withInvoice(7, { ...EMPTY, name: 'Bakker', email: 'bakker@example.test', vatNumber: 'BE0123' });
     const api = setup({ handlers: { [`POST ${BASE}/reservations`]: () => result(created) } });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
+    // FEAT-024 P5: the contact details are on the Guest tab (prototype).
+    fireEvent.click(screen.getByRole('tab', { name: 'Gast' }));
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'bakker@example.test' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Algemeen' }));
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 17:00`));
     fireEvent.click(screen.getByRole('button', { name: 'Factuurgegevens' }));
     // Nothing is filled in automatically (P4).
@@ -205,6 +215,7 @@ describe('invoice details in the editor (FEAT-006)', () => {
   it('a new reservation without invoice details sends none', async () => {
     const api = setup({ handlers: { [`POST ${BASE}/reservations`]: () => result(reservation(7)) } });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 17:00`));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));

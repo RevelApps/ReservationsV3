@@ -83,6 +83,8 @@ never reused.
 | FEAT-020 | Reservation type availability: zones, weekdays, arrival times (handover ID FEAT-010) | Reservations / Engine | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review (`feature/FEAT-020-reservation-type-availability`) |
 | FEAT-021 | Booking widget editor with draft and publish (handover ID FEAT-011) | Widget / Configuration | **Approved** — product owner 2026-12-03 | handover-003 | part (a) implemented, pending review: editor, draft, Publish, Restore, real preview (`feature/FEAT-021-widget-editor`; DR-157); part (b) implemented, pending review: images, direct editing, embed code, allowed domains (`feature/FEAT-021-widget-images-embed`; DR-158) |
 | FEAT-022 | Confirmation e-mail designed independently of the widget (handover ID FEAT-012) | Messaging | **Approved** — product owner 2026-12-03 | handover-003 | implemented, pending review: e-mail design in the widget editor, Change and Cancel buttons, guest change flow (`feature/FEAT-022-confirmation-email`; DR-159); AC-5 manual mail-client check open |
+| FEAT-023 | Quick "New reservation" panel as in the prototype v48 | Reservations | **Approved** — product owner 2026-12-09 | after handover-003 | implemented, pending review: floating panel, name in parts, automatic table, guest suggestions (`feature/FEAT-023-prototype-parity`; DR-160) |
+| FEAT-024 | The whole staff app as in the prototype v48 | All staff screens | **Approved** — product owner 2026-12-09 | after handover-003 | in progress on `feature/FEAT-024-prototype-parity` (DR-161); status per package in the feature prompt |
 
 **Version 2.0.** Each FEAT document now starts with a *v2.0 decision update*
 that takes precedence over the rest of the document. Handover status moves to

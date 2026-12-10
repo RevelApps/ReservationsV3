@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
 import { useCan } from '../../lib/session/permissions';
 import { NotFoundPage } from '../system/NotFoundPage';
-import { AvailabilityPanel } from './AvailabilityPanel';
+import { BookabilityPanel } from './BookabilityPanel';
 import { BookingExperiencesPanel } from './BookingExperiencesPanel';
-import { ArrivalPanel, RulesPanel, StayPanel } from './CapacityPanels';
+import { ArrivalPanel } from './ArrivalPanel';
+import { RulesPanel } from './RulesPanel';
+import { StayPanel } from './StayPanel';
 import { EmailsPanel, MessagesPanel } from './EmailsPanel';
 import { GeneralPanel } from './GeneralPanel';
 import { GooglePanel } from './GooglePanel';
@@ -20,12 +22,28 @@ import { useCanChangeHq, useFirstSection } from './queries';
 import { ALL_SECTIONS, type Section, type SectionKey } from './sections';
 import { StaffPanel } from './StaffPanel';
 import { TagsPanel } from './TagsPanel';
+import { MenusPanel } from './MenusPanel';
+import { SetupPanel } from './SetupPanel';
+import { IntegrationsPanel } from './IntegrationsPanel';
+import { ReviewsPanel } from './ReviewsPanel';
+import { MorePanel } from './MorePanel';
+import { WidgetOverview } from './WidgetOverview';
 import { WidgetPanel } from './WidgetPanel';
 import { ZonesPanel } from './ZonesPanel';
 
 /** The screens that bring their own heading (a list with an editor). */
 const OWN_HEADING = new Set<SectionKey>([
+  // FEAT-024 P8: as in the prototype, these screens bring their own heading and summary.
+  // The widget editor puts its status, Open preview and Publish on the heading's row (DR-161 ao).
+  'wed',
+  'general',
   'hours',
+  'avail',
+  'stay',
+  'arrival',
+  'rules',
+  'widget',
+  'emails',
   'zones',
   'gtags',
   'rtags',
@@ -33,10 +51,15 @@ const OWN_HEADING = new Set<SectionKey>([
   'rtypes',
   'offers',
   'bx',
+  'menus',
   'google',
   'pos',
   'import',
   'staff',
+  'setup',
+  'intg',
+  'more',
+  'reviews',
 ]);
 
 /**
@@ -83,7 +106,7 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
     case 'hours':
       return <HoursPanel readOnly={readOnly} />;
     case 'avail':
-      return <AvailabilityPanel readOnly={readOnly} />;
+      return <BookabilityPanel readOnly={readOnly} />;
     case 'zones':
       return <ZonesPanel readOnly={readOnly} />;
     case 'stay':
@@ -104,7 +127,19 @@ function Screen({ section, readOnly }: { section: Section; readOnly: boolean }) 
       return <OffersPanel readOnly={readOnly} />;
     case 'bx':
       return <BookingExperiencesPanel readOnly={readOnly} />;
+    case 'menus':
+      return <MenusPanel readOnly={readOnly} />;
+    case 'intg':
+      return <IntegrationsPanel />;
+    case 'more':
+      return <MorePanel />;
+    case 'reviews':
+      return <ReviewsPanel readOnly={readOnly} />;
+    case 'setup':
+      return <SetupPanel readOnly={readOnly} />;
     case 'widget':
+      return <WidgetOverview readOnly={readOnly} />;
+    case 'wed':
       return <WidgetPanel readOnly={readOnly} />;
     case 'emails':
       return <EmailsPanel readOnly={readOnly} />;

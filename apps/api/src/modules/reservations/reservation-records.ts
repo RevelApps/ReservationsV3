@@ -63,7 +63,16 @@ export interface Reservation {
   sourceDetail: string | null;
   guestId: string | null;
   /** The contact as the booker gave it (block B15). */
-  guest: { name: string; email: string | null; phone: string | null } | null;
+  guest: {
+    name: string;
+    email: string | null;
+    phone: string | null;
+    /** FEAT-023 (DR-160 b): the name in parts, when it was given so. */
+    salutation: 'mr' | 'mrs' | 'family' | 'company' | null;
+    firstName: string | null;
+    lastName: string | null;
+    companyName: string | null;
+  } | null;
   language: Language;
   occasion: string | null;
   note: string | null;
@@ -79,6 +88,8 @@ export interface Reservation {
   /** Block B31 (FEAT-006): the invoice details, or null; never shown on public pages or in e-mails. */
   invoiceDetails: InvoiceDetails | null;
   hasInvoiceDetails: boolean;
+  /** FEAT-024 P2: the booked offer's name, or null. */
+  offerName: string | null;
   /** Block B31 (FEAT-004): the attachments that are neither deleted nor purged. */
   attachmentCount: number;
   /** Block B32 (FEAT-007 P2): the frozen Booking Experience agreement with its redemptions, or null. */
@@ -152,6 +163,11 @@ function reservationRows(trx: Transaction<DB>, locationId: string) {
         WHERE a.reservation_id = r.id AND a.location_id = r.location_id
           AND a.deleted_at IS NULL AND a.purged_at IS NULL)`.as('attachment_count'),
       )
+      // FEAT-024 P2: the booked offer's name for the matrix block (offers themselves need settings.modify).
+      .select(
+        sql<string | null>`(SELECT o.name FROM offer o
+        WHERE o.id = r.offer_id AND o.organisation_id = r.organisation_id)`.as('offer_name'),
+      )
       // Block B32: the frozen agreement and its redemptions.
       .select(agreementJson.as('agreement'))
       .where('r.location_id', '=', locationId)
@@ -204,13 +220,25 @@ function toReservation(row: ReservationRow, locationId: string, seat: Assignment
     source: row.source as StoredSource,
     sourceDetail: row.source_detail,
     guestId: row.guest_id,
-    guest: row.guest_name === null ? null : { name: row.guest_name, email: row.guest_email, phone: row.guest_phone },
+    guest:
+      row.guest_name === null
+        ? null
+        : {
+            name: row.guest_name,
+            email: row.guest_email,
+            phone: row.guest_phone,
+            salutation: (row.guest_salutation as 'mr' | 'mrs' | 'family' | 'company' | null) ?? null,
+            firstName: row.guest_first_name ?? null,
+            lastName: row.guest_last_name ?? null,
+            companyName: row.guest_company_name ?? null,
+          },
     language: row.language as Language,
     occasion: row.occasion,
     note: row.note,
     tags: row.tags,
     reservationTypeId: row.reservation_type_id,
     offerId: row.offer_id,
+    offerName: row.offer_name ?? null,
     phaseId: row.phase_id,
     deposit: {
       status: row.deposit_status as Deposit['status'],

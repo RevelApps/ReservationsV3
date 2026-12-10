@@ -1,0 +1,514 @@
+import type { Guest, Locale, Reservation } from '@guestit/contracts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
+import { useCurrent } from '../../app/LocationContext';
+import { ApiError } from '../../lib/api/client';
+import { api } from '../../lib/api/endpoints';
+import { businessDate, formatBusinessDate, formatDateTime, formatTime } from '../../lib/i18n';
+import { useCan } from '../../lib/session/permissions';
+import { Icon } from '../../ui/Icon';
+import { PhoneField } from '../../ui/PhoneField';
+import { LoadingState, ErrorState } from '../../ui/States';
+import { useToast } from '../../ui/Toast';
+import { BOOKING_PILL, describeProblem } from '../reservations/labels';
+import { seatIndex } from '../reservations/model';
+import { useFloor, useScope } from '../reservations/queries';
+import { useTags } from '../settings/queries';
+
+/**
+ * FEAT-024 P6 (register DR-161; prototype `guestEditor`): the guest profile in
+ * the docked right pane. Every change is saved at once (a choice) or when the
+ * field is left (typed text), one request at a time with the version the
+ * previous one returned (DR-161 b); a stale version reloads and says so.
+ * "Delete" anonymises (DR-161 e), with a reason, for managers only.
+ */
+interface Form {
+  name: string;
+  phone: string;
+  email: string;
+  tags: string[];
+  notes: string;
+}
+
+const formOf = (g: Guest): Form => ({
+  name: g.name ?? '',
+  phone: g.phone ?? '',
+  email: g.email ?? '',
+  tags: g.tags,
+  notes: g.notes ?? '',
+});
+
+export const guestKey = (organisationId: string, id: string) => ['guest', organisationId, id] as const;
+
+export function GuestEditor({ guestId, onClose }: { guestId: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { location } = useCurrent();
+  const query = useQuery({
+    queryKey: guestKey(location.organisationId, guestId),
+    queryFn: () => api.guest(location.organisationId, guestId),
+  });
+  if (query.isPending) return <LoadingState />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
+  if (query.data.status !== 'live') {
+    return (
+      <div className="edcard">
+        <div className="edbar">
+          <span className="saved">{t('guests.empty.searchTitle')}</span>
+          <button type="button" className="icbtn" aria-label={t('guests.editor.close')} onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return <Profile key={query.data.id} guest={query.data} onClose={onClose} />;
+}
+
+function Profile({ guest, onClose }: { guest: Guest; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
+  const { location } = useCurrent();
+  const scope = useScope();
+  const can = useCan();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const id = useId();
+  const editable = can('guest.modify');
+  const [form, setForm] = useState<Form>(() => formOf(guest));
+  const [saving, setSaving] = useState(0);
+  const [problem, setProblem] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+  const [reason, setReason] = useState('');
+  // The newest server copy: each save starts from its version (one request at a time).
+  const latest = useRef(guest);
+  const formRef = useRef(form);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  useLayoutEffect(() => {
+    formRef.current = form;
+  });
+  useEffect(() => {
+    latest.current = guest;
+  }, [guest]);
+
+  const key = guestKey(location.organisationId, guest.id);
+  const refreshList = () => queryClient.invalidateQueries({ queryKey: ['guests', location.organisationId] });
+
+  /** Saves the form as it is now (queued); nothing when it equals the server copy. */
+  const save = () => {
+    queue.current = queue.current.then(async () => {
+      const current = latest.current;
+      const next = formRef.current;
+      const same = JSON.stringify(formOf(current)) === JSON.stringify(next);
+      if (same || !next.name.trim()) return;
+      setSaving((n) => n + 1);
+      try {
+        const saved = await api.updateGuest(location.organisationId, current.id, {
+          name: next.name.trim(),
+          email: next.email.trim() || null,
+          phone: next.phone.trim() || null,
+          language: current.language,
+          tags: next.tags,
+          notes: next.notes.trim() || null,
+          blocked: current.blocked,
+          version: current.version,
+        });
+        latest.current = saved;
+        queryClient.setQueryData(key, saved);
+        setProblem([]);
+        void refreshList();
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'STALE_VERSION') {
+          toast.show(t('guests.editor.conflict'));
+          const fresh = await api.guest(location.organisationId, current.id);
+          latest.current = fresh;
+          queryClient.setQueryData(key, fresh);
+          setForm(formOf(fresh));
+        } else {
+          setProblem(describeProblem(error, t).messages);
+        }
+      } finally {
+        setSaving((n) => n - 1);
+      }
+    });
+  };
+  // Leaving the profile saves what was typed.
+  const saveRef = useRef(save);
+  useLayoutEffect(() => {
+    saveRef.current = save;
+  });
+  useEffect(() => () => saveRef.current(), []);
+
+  const toggleTag = (name: string) => {
+    const next = form.tags.includes(name) ? form.tags.filter((x) => x !== name) : [...form.tags, name];
+    formRef.current = { ...form, tags: next };
+    setForm(formRef.current);
+    save();
+  };
+
+  // Guest tags: the active catalogue plus the tags the guest already has.
+  const tagData = useTags('guest').data;
+  const tagChoices = useMemo(() => {
+    const catalogue = tagData?.items ?? [];
+    const active = catalogue.filter((x) => x.active || form.tags.includes(x.name));
+    const extra = form.tags.filter((name) => !catalogue.some((x) => x.name === name));
+    return [
+      ...active.map((x) => ({ name: x.name, colour: x.colour, description: x.description })),
+      ...extra.map((name) => ({ name, colour: null as string | null, description: null as string | null })),
+    ];
+  }, [tagData, form.tags]);
+
+  const here = guest.locations.find((x) => x.locationId === location.id);
+  const history = useQuery({
+    queryKey: ['guest-history', scope.locationId, guest.id],
+    queryFn: () => api.guestReservations(scope, guest.id),
+    enabled: can('reservation.read'),
+  });
+  const visits: Reservation[] = history.data?.items ?? [];
+  const lastVisit = visits.find((r) => r.visitStatus === 'done');
+  const today = businessDate(new Date(), location.timezone);
+  const floor = useFloor(today);
+  const seats = useMemo(() => seatIndex(floor.data), [floor.data]);
+  const experiences = visits.filter((r) => r.experience).slice(0, 5);
+
+  const removeInvoice = useMutation({
+    mutationFn: () =>
+      api.saveGuestInvoiceDetails(location.organisationId, guest.id, {
+        version: latest.current.version,
+        invoiceDetails: null,
+      }),
+    onSuccess: (saved) => {
+      latest.current = saved;
+      queryClient.setQueryData(key, saved);
+      toast.show(t('guests.editor.invoiceRemoved'));
+    },
+    onError: (error) => setProblem(describeProblem(error, t).messages),
+  });
+  const anonymise = useMutation({
+    mutationFn: () =>
+      api.anonymiseGuest(location.organisationId, guest.id, { version: latest.current.version, reason: reason.trim() }),
+    onSuccess: () => {
+      toast.show(t('guests.delete.done', { name: guest.name ?? '' }));
+      void refreshList();
+      queryClient.removeQueries({ queryKey: key });
+      onClose();
+    },
+    onError: (error) => setProblem(describeProblem(error, t).messages),
+  });
+
+  const title = form.name.trim() || t('guests.newGuest');
+  const invoice = guest.invoiceDetails;
+  const invoiceRows = invoice
+    ? (
+        [
+          ['name', t('invoice.field.name')],
+          ['address', t('invoice.field.address')],
+          ['email', t('invoice.field.email')],
+          ['attn', t('invoice.field.attn')],
+          ['vatNumber', t('invoice.field.vatNumber')],
+          ['kvkNumber', t('invoice.field.kvkNumber')],
+          ['description', t('invoice.field.description')],
+        ] as const
+      ).filter(([field]) => invoice[field])
+    : [];
+
+  return (
+    <div className="edcard" aria-labelledby={`${id}-title`} role="region">
+      <div className="edbar">
+        <span className="saved">
+          {!form.name.trim() ? (
+            <span className="err">{t('guests.editor.nameMissing')}</span>
+          ) : saving > 0 ? (
+            t('guests.editor.saving')
+          ) : (
+            t('guests.editor.saved')
+          )}
+        </span>
+        {can('guest.merge') ? (
+          <button
+            type="button"
+            className="icbtn"
+            title={t('guests.editor.delete')}
+            aria-label={t('guests.editor.delete')}
+            aria-expanded={deleting}
+            onClick={() => setDeleting((v) => !v)}
+          >
+            <Icon name="trash" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="icbtn"
+          aria-label={t('guests.editor.close')}
+          title={t('guests.editor.close')}
+          onClick={onClose}
+        >
+          <Icon name="x" />
+        </button>
+      </div>
+      <div className="edtitle">
+        <div className="spread">
+          <div style={{ minWidth: 0 }}>
+            <h2 id={`${id}-title`}>{title}</h2>
+            <p className="meta">
+              {here && here.visits > 0
+                ? t('guests.editor.meta', {
+                    visits: here.visits,
+                    last: lastVisit ? formatBusinessDate(lastVisit.businessDate, locale) : '—',
+                  })
+                : t('guests.editor.noVisits')}
+            </p>
+          </div>
+          {form.tags.includes('VIP') ? (
+            <span className="pill sig">VIP</span>
+          ) : here && here.noShows > 0 ? (
+            <span className="pill neg">{t('guests.editor.noShows', { count: here.noShows })}</span>
+          ) : null}
+        </div>
+      </div>
+      <div className="pbody">
+        {problem.length ? (
+          <div className="vwrap" role="alert">
+            {problem.map((message) => (
+              <div key={message} className="vmsg fout">
+                <Icon name="x" />
+                <span>{message}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {deleting ? (
+          <div className="edsec guestdelete" role="group" aria-labelledby={`${id}-del`}>
+            <h3 id={`${id}-del`}>{t('guests.delete.title')}</h3>
+            <p className="sub">{t('guests.delete.body')}</p>
+            <div className="field">
+              <label htmlFor={`${id}-reason`}>{t('guests.delete.reason')}</label>
+              <input
+                id={`${id}-reason`}
+                type="text"
+                maxLength={500}
+                value={reason}
+                placeholder={t('guests.delete.reasonPlaceholder')}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </div>
+            <div className="rowflex" style={{ gap: 8 }}>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={reason.trim().length < 3 || anonymise.isPending}
+                onClick={() => anonymise.mutate()}
+              >
+                <Icon name="trash" /> {t('guests.delete.confirm')}
+              </button>
+              <button type="button" className="btn-text" onClick={() => setDeleting(false)}>
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        <div className="edsec" onBlur={editable ? save : undefined}>
+          <h3>
+            {t('guests.editor.contact')} <span className="pill sig">{t('guests.editor.required')}</span>
+          </h3>
+          <p className="sub">{t('guests.editor.contactSub')}</p>
+          <div className="fgrid2">
+            <div className="field">
+              <label htmlFor={`${id}-name`}>
+                {t('res.field.name')}
+                <span className="req">*</span>
+              </label>
+              <input
+                id={`${id}-name`}
+                type="text"
+                className={form.name.trim() ? undefined : 'bad'}
+                autoComplete="off"
+                autoCapitalize="words"
+                maxLength={200}
+                disabled={!editable}
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+            </div>
+            <PhoneField
+              label={t('res.field.phone')}
+              value={form.phone}
+              defaultCountry={location.address.country}
+              disabled={!editable}
+              onChange={(v) => setForm((f) => ({ ...f, phone: v }))}
+            />
+            <div className="field">
+              <label htmlFor={`${id}-email`}>{t('res.field.email')}</label>
+              <input
+                id={`${id}-email`}
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                maxLength={254}
+                disabled={!editable}
+                value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="field" style={{ margin: 0 }}>
+            <span className="label" id={`${id}-tags`}>
+              {t('guests.editor.tags')}
+            </span>
+            <div className="rowflex" role="group" aria-labelledby={`${id}-tags`} style={{ gap: 7, flexWrap: 'wrap' }}>
+              {tagChoices.map((tag) => {
+                const on = form.tags.includes(tag.name);
+                return (
+                  <button
+                    key={tag.name}
+                    type="button"
+                    className="tagbtn"
+                    aria-pressed={on}
+                    title={tag.description ?? undefined}
+                    disabled={!editable}
+                    onClick={() => toggleTag(tag.name)}
+                  >
+                    <span
+                      className="tagpill"
+                      style={
+                        on
+                          ? { color: colour(tag), borderColor: `${colour(tag)}44`, background: `${colour(tag)}14` }
+                          : undefined
+                      }
+                    >
+                      <i className="tagdot" style={{ background: on ? colour(tag) : 'var(--hairline)' }} />
+                      {tag.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="hint">
+              {t('guests.editor.tagsHint')}{' '}
+              <Link className="btn-text inline" to={`/l/${location.id}/settings/gtags`}>
+                {t('guests.editor.tagsLink')}
+              </Link>
+              .
+            </span>
+          </div>
+        </div>
+        <div className="edsec">
+          <h3>{t('guests.editor.note')}</h3>
+          <p className="sub">{t('guests.editor.noteSub')}</p>
+          <div className="field" style={{ margin: 0 }}>
+            <label className="sr-only" htmlFor={`${id}-notes`}>
+              {t('guests.editor.noteLabel')}
+            </label>
+            <textarea
+              id={`${id}-notes`}
+              maxLength={4000}
+              disabled={!editable}
+              value={form.notes}
+              onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
+              onBlur={editable ? save : undefined}
+            />
+          </div>
+        </div>
+        {can('reservation.read') ? (
+          <div className="edsec">
+            <h3>
+              {t('guests.editor.history')} <span className="pill neu">{visits.length}</span>
+            </h3>
+            <p className="sub">{t('guests.editor.historySub')}</p>
+            {visits.length ? (
+              visits.map((r) => (
+                <div className="linkrow" key={r.id}>
+                  <span className="mono t-sm guesthist-when">
+                    {formatBusinessDate(r.businessDate, locale)} · {formatTime(r.startAt, locale, r.timeZone)}
+                  </span>
+                  <span className="tx">
+                    <b>
+                      {t('guests.editor.historyRow', {
+                        party: r.partySize,
+                        table: (r.seatId ? seats.get(r.seatId)?.label : null) ?? '—',
+                      })}
+                    </b>
+                  </span>
+                  <span className={`pill ${BOOKING_PILL[r.bookingStatus]}`}>{t(`res.booking.${r.bookingStatus}`)}</span>
+                  <button
+                    type="button"
+                    className="btn-text"
+                    onClick={() =>
+                      navigate(`/l/${location.id}/reservations?date=${r.businessDate}&r=${encodeURIComponent(r.id)}`)
+                    }
+                  >
+                    {t('guests.editor.open')}
+                  </button>
+                </div>
+              ))
+            ) : (
+              <p className="t-sm ink3">{t('guests.editor.historyNone')}</p>
+            )}
+          </div>
+        ) : null}
+        {invoiceRows.length ? (
+          <div className="edsec">
+            <h3>
+              {t('guests.editor.invoice')} <span className="pill neu">{t('guests.editor.invoiceSaved')}</span>
+            </h3>
+            <p className="sub">{t('guests.editor.invoiceSub')}</p>
+            {invoiceRows.map(([field, label]) => (
+              <div className="spread guestinvoice-row" key={field}>
+                <span className="t-sm ink3">{label}</span>
+                <b className="t-sm">{invoice?.[field]}</b>
+              </div>
+            ))}
+            {editable ? (
+              <button
+                type="button"
+                className="btn-quiet"
+                style={{ marginTop: 8 }}
+                disabled={removeInvoice.isPending}
+                onClick={() => removeInvoice.mutate()}
+              >
+                <Icon name="trash" /> {t('guests.editor.invoiceRemove')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {experiences.length ? (
+          <div className="edsec">
+            <h3>
+              {t('guests.editor.bx')} <span className="pill neu">{experiences.length}×</span>
+            </h3>
+            <p className="sub">{t('guests.editor.bxSub')}</p>
+            {experiences.map((r) => (
+              <div className="linkrow" key={r.id}>
+                <span className="mono t-sm guesthist-when">{formatBusinessDate(r.businessDate, locale)}</span>
+                <span className="tx">
+                  <b>{r.experience!.experienceName}</b>
+                  <span>
+                    {r.experience!.rewardLabel} ·{' '}
+                    {r.experience!.used > 0 ? t('guests.editor.bxGiven') : t('guests.editor.bxNotGiven')}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="pfoot">
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => navigate(`/l/${location.id}/messages?guest=${encodeURIComponent(guest.id)}`)}
+        >
+          <Icon name="chat" /> {t('guests.editor.message')}
+        </button>
+        <span className="mtd">
+          {t('guests.editor.lastChanged', { at: formatDateTime(guest.updatedAt, locale, location.timezone) })}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** A tag's colour; a tag outside the catalogue is neutral olive (the prototype's accent). */
+const colour = (tag: { colour: string | null }) => tag.colour ?? '#7D7B57';

@@ -149,7 +149,9 @@ export interface LocationComputation {
   days: DayReport[];
   guestsPerWeekday: number[];
   arrivals: { time: string; guests: number }[];
-  sources: { source: string; reservations: number }[];
+  sources: { source: string; reservations: number; guests: number }[];
+  /** FEAT-024 P12: the party sizes of the settled no-shows (the prototype's "no-show guests"). */
+  noShowGuests: number;
 }
 
 /** Everything of one location over business dates `from`–`to`; `now` decides which arrivals are settled. */
@@ -164,7 +166,8 @@ export function computeLocation(
   const acc = emptyAccumulator();
   const weekday = [0, 0, 0, 0, 0, 0, 0];
   const slots = new Map<number, number>();
-  const sources = new Map<string, number>();
+  const sources = new Map<string, { reservations: number; guests: number }>();
+  let noShowGuests = 0;
   interface ServiceCell {
     report: ServiceReport;
     planned: number;
@@ -228,6 +231,7 @@ export function computeLocation(
       acc.settled += 1;
       if (row.bookingStatus === 'no_show') {
         acc.noShows += 1;
+        noShowGuests += row.partySize;
         if (day) day.report.noShows += 1;
       }
     }
@@ -241,7 +245,8 @@ export function computeLocation(
         acc.measuredVisits += 1;
       }
       if (row.guestId) acc.visits.set(row.guestId, (acc.visits.get(row.guestId) ?? 0) + 1);
-      sources.set(row.source, (sources.get(row.source) ?? 0) + 1);
+      const source = sources.get(row.source) ?? { reservations: 0, guests: 0 };
+      sources.set(row.source, { reservations: source.reservations + 1, guests: source.guests + row.partySize });
     }
     if (!isLive(row)) continue;
     acc.plannedSeatHours += seatHours(row);
@@ -290,8 +295,9 @@ export function computeLocation(
         guests,
       })),
     sources: [...sources.entries()]
-      .sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1))
-      .map(([source, reservations]) => ({ source, reservations })),
+      .sort(([a, x], [b, y]) => y.reservations - x.reservations || (a < b ? -1 : 1))
+      .map(([source, counts]) => ({ source, ...counts })),
+    noShowGuests,
   };
 }
 

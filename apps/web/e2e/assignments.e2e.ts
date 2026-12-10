@@ -16,7 +16,7 @@ const AMERSFOORT = env.locations.amersfoort;
 // A day of its own: two days after the B17 flows' day (B17 screenshots use the day after).
 const DATE = new Date(Date.parse(`${env.dates.flow}T12:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
 
-const workList = (page: Page) => page.getByRole('table', { name: /^(Nog toe te wijzen|To be assigned)$/ });
+const workList = (page: Page) => page.getByRole('table', { name: /^(Nog toe te wijzen|Still to assign)$/ });
 
 async function signedIn(page: Page, person: Person) {
   await signIn(page, person);
@@ -126,20 +126,19 @@ test.describe('the "to be assigned" work list (Dutch)', () => {
     ]);
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&r=${id}`);
     const editor = page.locator('.edcard');
-    const seat = editor.getByLabel('Tafel');
-    // The editor offers the engine's valid seats, the best one marked.
-    await expect(seat.locator('option', { hasText: 'Beste match' })).toHaveCount(1);
-    await seat.selectOption({
-      label: (await seat.locator('option', { hasText: 'Beste match' }).textContent())!.trim(),
-    });
-    await editor.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-    // The toast, not the editor's "Alle wijzigingen opgeslagen" status (both can show at once).
-    await expect(page.locator('.toast', { hasText: 'Wijzigingen opgeslagen.' })).toBeVisible();
+    // FEAT-024 P5: the editor offers the engine's valid seats as chips, the best one marked; a click saves.
+    const seat = editor.getByRole('group', { name: 'Tafel', exact: true }).getByRole('button', { name: /Beste match/ });
+    await expect(seat).toHaveCount(1);
+    await seat.click();
+    await expect(seat).toHaveAttribute('aria-pressed', 'true');
+    await expect(editor.getByText('Alle wijzigingen opgeslagen')).toBeVisible();
 
     await editor.getByRole('button', { name: 'Meer acties' }).click();
     await page.getByRole('menuitem', { name: 'Tafel vastzetten' }).click();
     await expect(page.getByText('Tafel vastgezet.')).toBeVisible();
-    await expect(seat).toBeDisabled();
+    await expect(
+      editor.getByRole('group', { name: 'Tafel', exact: true }).locator('button[aria-pressed="true"]'),
+    ).toBeDisabled();
     await expect(editor.getByText('Vastgezet', { exact: true })).toBeVisible();
     // The list behind the slide-over (the day opens as the matrix; DR-116).
     await page.goto(`/l/${UTRECHT}/reservations?date=${DATE}&view=list&r=${id}`);
@@ -189,7 +188,7 @@ test.describe('the floor overview and walk-ins', () => {
   test('a walk-in in three clicks, seated straight away on the floor overview; the card opens it', async ({ page }) => {
     await signedIn(page, env.people.admin);
     await page.goto(`/l/${AMERSFOORT}/floor`);
-    await expect(page.getByRole('heading', { name: 'Tafeloverzicht' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tafels' })).toBeVisible();
     const tiles = page.getByRole('list', { name: 'Tafels van Zaal' });
     await expect(tiles.getByRole('listitem')).toHaveCount(4);
     const before = await tiles.locator('.ftile.bezet').count();
@@ -205,7 +204,8 @@ test.describe('the floor overview and walk-ins', () => {
     await expect(tiles.locator('.ftile.bezet')).toHaveCount(before + 1);
     const tile = tiles.getByRole('button', { name: new RegExp(`^${table}, bezet: Walk-in, 3 gasten$`) });
     await tile.click();
-    await expect(page).toHaveURL(/\/reservations\?date=.*&r=/);
+    // FEAT-024 P4 (prototype SCR.floor): the reservation opens in the right pane of Tables itself.
+    await expect(page).toHaveURL(/\/floor\?.*r=/);
     await expect(page.locator('.edcard')).toContainText(/Aan tafel|Gezeten/);
   });
 
@@ -216,7 +216,8 @@ test.describe('the floor overview and walk-ins', () => {
     await expect(page.getByRole('button', { name: /^Walk-in/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'A3, vrij' }).click();
     await expect(page.getByRole('heading', { name: 'Nieuwe reservering' })).toBeVisible();
-    await expect(page.locator('.edcard').getByLabel('Tafel').locator('option:checked')).toContainText('A3');
+    // FEAT-023: the tile opens the quick panel with that table chosen; its status line names it.
+    await expect(page.locator('.qp').getByRole('status')).toContainText('tafel A3');
 
     await page.goto(`/l/${AMERSFOORT}/floor`);
     await page.getByRole('button', { name: /^Walk-in/ }).click();
@@ -232,8 +233,8 @@ test.describe('the floor overview and walk-ins', () => {
     await page.goto(`/l/${AMERSFOORT}/floor`);
     await language(page, 'English');
     try {
-      await expect(page.getByRole('heading', { name: 'Floor overview' })).toBeVisible();
-      await expect(page.getByRole('navigation').getByText('To be assigned')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Tables' })).toBeVisible();
+      await expect(page.getByRole('navigation').getByText('Assign', { exact: true })).toBeVisible();
       for (const width of [600, 1024]) {
         await page.setViewportSize({ width, height: 844 });
         for (const path of ['floor', 'assign?period=week']) {

@@ -114,22 +114,50 @@ function setup(
       ),
     [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
     [`GET ${BASE}/settings`]: () => ok(settings()),
+    // FEAT-024 P8: Bookability also shows the exceptions and the calendar of the services.
+    [`GET ${BASE}/services`]: () => ok({ items: [] }),
+    [`GET ${BASE}/service-exceptions`]: () => ok({ items: [] }),
+    // FEAT-024 P8: General and Reservation rules also read the capacity and stay records.
+    [`GET ${BASE}/capacity-settings`]: () =>
+      ok({
+        locationId: LOC_A,
+        serviceCap: null,
+        arrivalSlotMinutes: 15,
+        arrivalMaxPerSlot: 14,
+        overbookingEnabled: false,
+        holdMinutes: 10,
+        arrivalWindows: [],
+        version: 1,
+      }),
+    [`GET ${BASE}/service-settings`]: () =>
+      ok({
+        locationId: LOC_A,
+        defaultStayMinutes: 90,
+        turnMinutes: 15,
+        autoCheckoutMinutes: 0,
+        partySizeRules: [],
+        customRules: [],
+        version: 1,
+      }),
     ...handlers,
   });
 }
 
 describe('the settings menu', () => {
-  it('opens from the gear, shows the grouped screens and leads back to the reservations', async () => {
+  it('opens from the gear, shows the grouped screens and the rail leads back to the reservations', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/reservations?date=${DATE}`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Instellingen' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Beheer' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
     const restaurant = await screen.findByRole('group', { name: 'Restaurant' });
     expect(within(restaurant).getByRole('link', { name: 'Boekbaarheid' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Gast & reservering' })).toBeInTheDocument();
     // A location membership does not change HQ's defaults (register DR-72 b).
     expect(screen.queryByRole('link', { name: 'Hoofdkantoor' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('link', { name: 'Terug naar reserveringen' }));
+    // FEAT-024 P1: as in the prototype, the rail (not a back link) leads back.
+    fireEvent.click(
+      within(screen.getByRole('navigation', { name: 'Hoofdmenu' })).getByRole('link', { name: 'Boekingen' }),
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`));
   });
 
@@ -139,7 +167,8 @@ describe('the settings menu', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringsfases' })).toBeInTheDocument();
     await screen.findByText('Fase 1');
     expect(screen.queryByRole('button', { name: 'Fase' })).not.toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: 'Fase 1 actief' })).toBeDisabled();
+    // FEAT-024 P9: the switch is named as in v48 ("Fase <name> actief").
+    expect(screen.getByRole('switch', { name: 'Fase Fase 1 actief' })).toBeDisabled();
     expect(screen.queryByRole('group', { name: 'Restaurant' })).not.toBeInTheDocument();
   });
 
@@ -150,18 +179,18 @@ describe('the settings menu', () => {
   });
 });
 
-describe('bookability with HQ inheritance', () => {
+// FEAT-024 P8 part 4: HQ's defaults now live on Reservation rules → Online booking (and
+// General → Bookings), saved at once instead of with a Save button (DR-161 b, u).
+describe('reservation rules with HQ inheritance', () => {
   it('shows HQ’s value, lets the location choose its own, and saves the full set with the version', async () => {
     const api = setup({
       [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), version: 4, ...(body as object) }),
     });
-    renderApp(`/l/${LOC_A}/settings/avail`);
+    renderApp(`/l/${LOC_A}/settings/rules?part=online`);
     expect(await screen.findAllByText('Van het hoofdkantoor')).not.toHaveLength(0);
-    const save = screen.getByRole('button', { name: 'Opslaan' });
-    expect(save).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: 'Eigen waarde kiezen' })[0]!);
-    fireEvent.click(save);
-    await screen.findByText('Instelling opgeslagen');
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
     const put = api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!;
     expect(put.headers['Idempotency-Key']).toBeTruthy();
     expect(put.body).toMatchObject({
@@ -178,9 +207,8 @@ describe('bookability with HQ inheritance', () => {
 
   it('reloads and says so when someone else changed the settings first', async () => {
     setup({ [`PUT ${BASE}/settings`]: () => error(409, 'STALE_VERSION') });
-    renderApp(`/l/${LOC_A}/settings/avail`);
+    renderApp(`/l/${LOC_A}/settings/rules?part=online`);
     fireEvent.click((await screen.findAllByRole('button', { name: 'Eigen waarde kiezen' }))[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     expect(await screen.findByText(/Iemand anders heeft dit net gewijzigd/)).toBeInTheDocument();
   });
 });
@@ -215,58 +243,166 @@ describe('group headings that fold (register DR-126)', () => {
     [`GET ${BASE}/tables`]: () =>
       ok({ items: [table(11, id(1), 'R1'), table(12, id(1), 'R2'), table(13, id(2), 'S1')] }),
   });
+  const noCombos = { [`GET ${BASE}/table-combinations`]: () => ok({ items: [] }) };
 
-  it('a click on a zone hides only its tables; another click shows them', async () => {
-    setup(floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]));
-    renderApp(`/l/${LOC_A}/settings/zones`);
-    const heading = await screen.findByRole('button', { name: 'Restaurant' });
-    expect(heading).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(heading);
-    expect(heading).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('button', { name: 'R1' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'R2' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'S1' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.click(heading);
-    expect(screen.getByRole('button', { name: 'R1' })).toBeInTheDocument();
+  const combination = (n: number, zoneId: string, name: string, tableIds: string[]) => ({
+    ...common,
+    ...stamps,
+    id: id(n),
+    zoneId,
+    name,
+    tableIds,
+    seats: 8,
+    minParty: 5,
+    sortOrder: n,
   });
 
-  it('the pencil opens the zone and adding a table unfolds its zone', async () => {
-    setup(floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]));
+  // FEAT-024 P8: Tables & zones as in the prototype v48 — three tabs, inline
+  // Online switches, autosaving editors and the combinations editor.
+  it('shows the zones, tables and combinations as three tabs, the tables per zone', async () => {
+    setup({ ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]), ...noCombos });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Restaurant' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'R1' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Tafel toevoegen in Restaurant', hidden: true }));
-    expect(screen.getByRole('button', { name: 'R1', hidden: true })).toBeInTheDocument();
+    expect(await screen.findByText('12 plaatsen · 3 tafels · grootste groep 4 gasten')).toBeInTheDocument();
+    const zones = screen.getByRole('table', { name: 'Zones' });
+    expect(within(zones).getByText('Restaurant')).toBeInTheDocument();
+    expect(within(zones).getByText('· 8 pl.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hoe grote groepen bij je terechtkunnen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Tafels' }));
+    const tables = screen.getByRole('table', { name: 'Tafels' });
+    expect(within(tables).getByRole('button', { name: 'R1' })).toBeInTheDocument();
+    expect(within(tables).queryByRole('button', { name: 'S1' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Serre/ }));
+    expect(
+      within(screen.getByRole('table', { name: 'Tafels' })).getByRole('button', { name: 'S1' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Combinaties' }));
+    expect(screen.getByText('Geen combinaties in Serre')).toBeInTheDocument();
+    expect(screen.getByText('Zonder combinatie past hier geen groep groter dan 4.')).toBeInTheDocument();
   });
 
-  it('a single zone has a plain title: nothing to fold', async () => {
-    setup(floorOf([zone(1, 'Restaurant')]));
+  it('switches a zone online or off in the list, with its version and a key', async () => {
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
+      [`PUT ${BASE}/zones/${id(2)}`]: (body) => ok({ ...zone(2, 'Serre'), ...(body as object), version: 2 }),
+    });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    expect(await screen.findByRole('button', { name: 'R1' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Restaurant' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Zone Restaurant wijzigen' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Zone Serre online boekbaar' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/${id(2)}`)).toBe(1));
+    const put = api.calls.find((c) => c.key === `PUT ${BASE}/zones/${id(2)}`)!;
+    expect(put.body).toMatchObject({ name: 'Serre', onlineBookable: false, version: 1, archived: false });
+    expect(put.headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('saves each change of a table on its own and refuses a minimum above the maximum', async () => {
+    let version = 1;
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant')]),
+      ...noCombos,
+      [`PUT ${BASE}/tables/${id(11)}`]: (body) =>
+        ok({ ...table(11, id(1), 'R1'), ...(body as object), version: ++version }),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=tables`);
+    fireEvent.click(await screen.findByRole('button', { name: 'R1' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Tafel R1' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Soort' }), { target: { value: 'round' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tables/${id(11)}`)).toBe(1));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Maximaal hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tables/${id(11)}`)).toBe(2));
+    const puts = api.calls.filter((c) => c.key === `PUT ${BASE}/tables/${id(11)}`);
+    expect(puts[0]!.body).toMatchObject({ shape: 'round', version: 1 });
+    // The second change carries the version the first one returned.
+    expect(puts[1]!.body).toMatchObject({ seats: 5, shape: 'round', version: 2 });
+    expect(puts[0]!.headers['Idempotency-Key']).not.toBe(puts[1]!.headers['Idempotency-Key']);
+    // Minimum 2 → 6 passes the maximum of 5: shown, not sent.
+    for (let i = 0; i < 4; i++) fireEvent.click(within(dialog).getByRole('button', { name: 'Minimaal hoger' }));
+    expect(await within(dialog).findByText('Het minimum kan niet boven het maximum liggen.')).toBeInTheDocument();
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tables/${id(11)}`)).toBe(5));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/tables/${id(11)}`).at(-1)!.body).toMatchObject({
+      minParty: 5,
+    });
+  });
+
+  it('makes a combination once it has a name and two tables, and lists it on its tables', async () => {
+    const made = combination(30, id(1), 'Lange tafel', [id(11), id(12)]);
+    let saved: unknown[] = [];
+    const api = setup({
+      ...floorOf([zone(1, 'Restaurant')]),
+      [`GET ${BASE}/table-combinations`]: () => ok({ items: saved }),
+      [`POST ${BASE}/table-combinations`]: () => {
+        saved = [made];
+        return ok(made);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=combos`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Combinatie' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/^Naam/), { target: { value: 'Lange tafel' } });
+    fireEvent.blur(within(dialog).getByLabelText(/^Naam/));
+    expect(within(dialog).getByText('Kies minstens twee tafels')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tafel R1 toevoegen' }));
+    expect(api.count(`POST ${BASE}/table-combinations`)).toBe(0);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tafel R2 toevoegen' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/table-combinations`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/table-combinations`)!.body).toMatchObject({
+      zoneId: id(1),
+      name: 'Lange tafel',
+      tableIds: [id(11), id(12)],
+    });
+    // The editor goes on with the saved combination, and the list shows it.
+    expect(await screen.findByRole('heading', { name: 'Lange tafel' })).toBeInTheDocument();
+    expect(screen.getByText('Samen goed voor 8 plaatsen als je alle stoelen gebruikt.')).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: 'Combinaties' })).getByText('R1, R2')).toBeInTheDocument();
+  });
+
+  it('a table shows its combinations and a combination still in use is not deleted', async () => {
+    const used = combination(30, id(1), 'Lange tafel', [id(11), id(12)]);
+    setup({
+      ...floorOf([zone(1, 'Restaurant')]),
+      [`GET ${BASE}/table-combinations`]: () => ok({ items: [used] }),
+      [`DELETE ${BASE}/table-combinations/${id(30)}`]: () => error(409, 'COMBINATION_IN_USE'),
+    });
+    renderApp(`/l/${LOC_A}/settings/zones?tab=tables`);
+    fireEvent.click(await screen.findByRole('button', { name: 'R1' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Lange tafel')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Openen' }));
+    expect(await screen.findByRole('heading', { name: 'Lange tafel' })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Verwijderen' }));
+    expect(await screen.findByText('Deze combinatie is in gebruik.')).toBeInTheDocument();
+  });
+
+  it('a single zone cannot be dragged or removed', async () => {
+    setup({ ...floorOf([zone(1, 'Restaurant')]), ...noCombos });
+    renderApp(`/l/${LOC_A}/settings/zones`);
+    expect(await screen.findByRole('button', { name: 'Zone Restaurant wijzigen' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Restaurant verplaatsen/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Restaurant verwijderen' })).not.toBeInTheDocument();
   });
 
   // FEAT-013 (register DR-137, DR-140, DR-153): order, removal with relocation, undo.
-  it('the arrows put the zones in a new order; the first cannot go up', async () => {
+  it('the grip puts the zones in a new order with the arrow keys; the first cannot go up', async () => {
     const api = setup({
       ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
       [`PUT ${BASE}/zones/order`]: () => ok({ items: [zone(2, 'Serre'), zone(1, 'Restaurant')] }),
     });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    expect(await screen.findByRole('button', { name: 'Restaurant omhoog' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Serre omlaag' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Serre omhoog' }));
+    const first = await screen.findByRole('button', { name: /^Restaurant verplaatsen, positie 1 van 2/ });
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
+    expect(api.count(`PUT ${BASE}/zones/order`)).toBe(0);
+    fireEvent.keyDown(screen.getByRole('button', { name: /^Serre verplaatsen, positie 2 van 2/ }), { key: 'ArrowUp' });
     await waitFor(() => expect(api.count(`PUT ${BASE}/zones/order`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/order`)!.body).toEqual({ ids: [id(2), id(1)] });
+    expect(await screen.findByText('Serre staat nu op plaats 1 van 2')).toBeInTheDocument();
   });
 
   it('removing a zone shows what it touches first, then reports the relocation with Undo', async () => {
     const api = setup({
       ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
       [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
         ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 14, lastZone: false, undoMinutes: 15 }),
       [`POST ${BASE}/zones/${id(2)}/removal`]: () =>
@@ -274,9 +410,9 @@ describe('group headings that fold (register DR-126)', () => {
       [`POST ${BASE}/zone-removals/${id(90)}/undo`]: () => ok({ zoneId: id(2), restored: 14, notRestored: 0 }),
     });
     renderApp(`/l/${LOC_A}/settings/zones`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Zone Serre wijzigen' }));
+    // The trash in the list opens the zone with the check already shown.
+    fireEvent.click(await screen.findByRole('button', { name: 'Serre verwijderen' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Zone verwijderen' }));
     const check = await within(dialog).findByRole('region', { name: 'Serre verwijderen?' });
     expect(await within(check).findByText('14 komende reserveringen verplaatst')).toBeInTheDocument();
     expect(within(check).getByText('1 tafel gearchiveerd')).toBeInTheDocument();
@@ -294,6 +430,7 @@ describe('group headings that fold (register DR-126)', () => {
   it('cancel leaves the zone alone; the last zone cannot be removed (AC-6)', async () => {
     const api = setup({
       ...floorOf([zone(1, 'Restaurant'), zone(2, 'Serre')]),
+      ...noCombos,
       [`GET ${BASE}/zones/${id(2)}/removal`]: () =>
         ok({ zoneId: id(2), tables: 1, combinations: 0, reservations: 0, lastZone: false, undoMinutes: 15 }),
     });
@@ -309,20 +446,720 @@ describe('group headings that fold (register DR-126)', () => {
   });
 
   it('with one zone the remove button is off', async () => {
-    setup(floorOf([zone(1, 'Restaurant')]));
+    setup({ ...floorOf([zone(1, 'Restaurant')]), ...noCombos });
     renderApp(`/l/${LOC_A}/settings/zones`);
     fireEvent.click(await screen.findByRole('button', { name: 'Zone Restaurant wijzigen' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: 'Zone verwijderen' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Restaurant omhoog' })).not.toBeInTheDocument();
   });
 
-  it('a stage of the phases folds its phases', async () => {
+  // FEAT-024 P9: v48's two groups are fixed headings, not folds (the fold of block B22a is gone).
+  it('the kitchen-screen row in the phases explanation leads to More from Guestit (FEAT-024 P10)', async () => {
+    setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1)] }) });
+    renderApp(`/l/${LOC_A}/settings/phases`);
+    const row = (await screen.findByText('De keuken laten meelezen')).closest('.linkrow') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'Bekijken' }));
+    expect(await screen.findByRole('heading', { name: 'Meer uit Guestit', level: 1 })).toBeInTheDocument();
+  });
+
+  it('the phases stand in two fixed groups, before seating and at the table', async () => {
     setup({ [`GET ${BASE}/phases`]: () => ok({ items: [phase(1), phase(2, { stage: 'seated' })] }) });
     renderApp(`/l/${LOC_A}/settings/phases`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Voor aankomst' }));
-    expect(screen.queryByRole('button', { name: 'Fase 1' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fase 2' })).toBeInTheDocument();
+    const list = await screen.findByRole('table', { name: 'Reserveringsfases' });
+    const rows = within(list)
+      .getAllByRole('row')
+      .map((r) => r.textContent ?? '');
+    expect(rows.findIndex((r) => r.includes('Voor het zitten'))).toBeLessThan(
+      rows.findIndex((r) => r.includes('Fase 1')),
+    );
+    expect(rows.findIndex((r) => r.includes('Aan tafel'))).toBeLessThan(rows.findIndex((r) => r.includes('Fase 2')));
+    expect(rows.findIndex((r) => r.includes('Fase 1'))).toBeLessThan(rows.findIndex((r) => r.includes('Aan tafel')));
+    expect(within(list).queryByRole('button', { name: 'Voor het zitten' })).not.toBeInTheDocument();
+  });
+
+  it('the phase editor saves the icon and the moment on their own, with the version', async () => {
+    const p1 = phase(1);
+    const api = setup({
+      [`GET ${BASE}/phases`]: () => ok({ items: [p1] }),
+      [`PUT ${BASE}/phases/${p1.id}`]: (body) => ok({ ...p1, ...(body as object), version: p1.version + 1 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/phases`);
+    expect(await screen.findByRole('heading', { name: 'Wat fases doen' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fase 1' }));
+    expect(await screen.findByText('Tijdmatrix')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Moment' }), { target: { value: 'seated' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/phases/${p1.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/phases/${p1.id}`)!.body).toMatchObject({
+      stage: 'seated',
+      version: p1.version,
+    });
+  });
+});
+
+// FEAT-024 P8 part 2: Opening hours and Bookability as in the prototype v48.
+describe('opening hours, closing days and bookability (FEAT-024 P8)', () => {
+  const sid = (n: number) => `0192f0a0-0000-7000-8000-0000000007${String(n).padStart(2, '0')}`;
+  const stamps = { createdAt: '2026-09-20T10:00:00Z', updatedAt: '2026-09-20T10:00:00Z' };
+  const svc = (n: number, weekday: number, name: string, startTime: string, endTime: string, extra = {}) => ({
+    ...stamps,
+    id: sid(n),
+    locationId: LOC_A,
+    weekday,
+    name,
+    startTime,
+    endTime,
+    crossesMidnight: endTime <= startTime,
+    channels: { online: { mode: 'inherit' }, counter: { mode: 'inherit' } },
+    capacity: { mode: 'inherit' },
+    sortOrder: 0,
+    active: true,
+    archived: false,
+    archivedAt: null,
+    version: 1,
+    ...extra,
+  });
+  const exc = (n: number, extra = {}) => ({
+    ...stamps,
+    id: sid(50 + n),
+    locationId: LOC_A,
+    kind: 'close',
+    dateFrom: '2026-12-24',
+    dateTo: '2026-12-24',
+    online: true,
+    counter: true,
+    reason: null,
+    shifts: [],
+    name: 'Kerstavond',
+    closedFrom: null,
+    closedTo: null,
+    widgetNotice: true,
+    guestText: null,
+    note: null,
+    archived: false,
+    version: 1,
+    ...extra,
+  });
+  const week = [
+    svc(1, 2, 'Diner', '17:00', '22:00'),
+    svc(2, 2, 'Lunch', '12:00', '14:30'),
+    svc(3, 5, 'Nacht', '22:00', '01:00'),
+  ];
+
+  it('shows the services per day with (+1) past midnight, closes a day and copies a service', async () => {
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`GET ${BASE}/service-exceptions`]: () => ok({ items: [exc(1)] }),
+      [`GET ${BASE}/capacity-settings`]: () =>
+        ok({
+          locationId: LOC_A,
+          serviceCap: 80,
+          arrivalSlotMinutes: 15,
+          arrivalMaxPerSlot: null,
+          overbookingEnabled: false,
+          holdMinutes: 10,
+          arrivalWindows: [],
+          version: 1,
+        }),
+      [`PUT ${BASE}/services/${sid(1)}`]: (body) => ok({ ...week[0], ...(body as object), version: 2 }),
+      [`PUT ${BASE}/services/${sid(2)}`]: (body) => ok({ ...week[1], ...(body as object), version: 2 }),
+      [`POST ${BASE}/services`]: (body) => ok({ ...week[0], ...(body as object), id: sid(9) }),
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    const friday = await screen.findByRole('group', { name: 'Vrijdag' });
+    expect(within(friday).getByRole('button', { name: 'Nacht · 22:00–01:00 (+1)' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Maandag' })).getByText('Gesloten')).toBeInTheDocument();
+    expect(screen.getByText('Kerstavond')).toBeInTheDocument();
+    // Close Tuesday: both services switched off, each with its own version.
+    fireEvent.click(screen.getByRole('button', { name: 'Dinsdag sluiten' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)!.body).toMatchObject({
+      active: false,
+      version: 1,
+    });
+    // The service editor: an own online window is saved at once; Copy creates the service on Thursday.
+    fireEvent.click(within(screen.getByRole('group', { name: 'Dinsdag' })).getByRole('button', { name: /Diner/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Diner · Dinsdag' })).toBeInTheDocument();
+    expect(
+      await within(dialog).findByRole('option', { name: 'Volgt de algemene bovengrens (80 gasten)' }),
+    ).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText('Online'), { target: { value: 'own' } });
+    await waitFor(() => expect(api.count(`PUT ${BASE}/services/${sid(1)}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/services/${sid(1)}`)[1]!.body).toMatchObject({
+      channels: { online: { mode: 'own', from: '17:00', to: '22:00' } },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Donderdag' }));
+    await waitFor(() => expect(api.count(`POST ${BASE}/services`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/services`)!.body).toMatchObject({
+      weekday: 4,
+      name: 'Diner',
+      startTime: '17:00',
+      endTime: '22:00',
+    });
+    expect(await screen.findByText('Diner gekopieerd naar donderdag.')).toBeInTheDocument();
+  });
+
+  it('refuses a time that is not hh:mm instead of correcting it', async () => {
+    const api = setup({ [`GET ${BASE}/services`]: () => ok({ items: week }) });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunch · 12:00–14:30' }));
+    const dialog = await screen.findByRole('dialog');
+    const first = within(dialog).getByLabelText(/^Eerste aankomst/);
+    fireEvent.change(first, { target: { value: '25:00' } });
+    fireEvent.blur(first);
+    expect(await screen.findByText(/Tijden schrijf je als uu:mm/)).toBeInTheDocument();
+    expect(first).toHaveValue('12:00');
+    expect(api.count(`PUT ${BASE}/services/${sid(2)}`)).toBe(0);
+  });
+
+  it('a closing day can close part of the day, with a notice for guests and a preview', async () => {
+    let current = exc(1);
+    const api = setup({
+      [`GET ${BASE}/service-exceptions`]: () => ok({ items: [current] }),
+      [`PUT ${BASE}/service-exceptions/${sid(51)}`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/hours`);
+    fireEvent.click(await screen.findByRole('button', { name: /Kerstavond/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('We zijn op donderdag 24 december gesloten.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Hele dag gesloten' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-exceptions/${sid(51)}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-exceptions/${sid(51)}`)!.body).toMatchObject({
+      closedFrom: '14:00',
+      closedTo: '17:00',
+      version: 1,
+    });
+    // An end before the start is shown, not sent.
+    fireEvent.change(within(dialog).getByLabelText('Tot'), { target: { value: '13:00' } });
+    expect(within(dialog).getByText('De eindtijd moet na de begintijd liggen.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/service-exceptions/${sid(51)}`)).toBe(1);
+  });
+
+  it('bookability lists the exceptions, draws the calendar and refuses an exception without a channel', async () => {
+    const amend = exc(2, {
+      kind: 'amend',
+      dateFrom: '2026-12-29',
+      dateTo: '2026-12-29',
+      name: null,
+      reason: 'Personeelsuitje',
+      counter: false,
+      shifts: [{ serviceId: sid(1), mode: 'override', from: '18:00', to: '21:00' }],
+    });
+    const api = setup({
+      [`GET ${BASE}/services`]: () => ok({ items: week }),
+      [`GET ${BASE}/service-exceptions`]: () => ok({ items: [exc(1), amend] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/avail`);
+    const table = await screen.findByRole('table', { name: 'Uitzonderingen' });
+    expect(within(table).getByText('Andere tijden')).toBeInTheDocument();
+    expect(within(table).getByText('Personeelsuitje')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Beschikbaarheidskalender' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Beschikbaarheid' })).toBeInTheDocument();
+    fireEvent.click(within(table).getByText('Personeelsuitje'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('tab', { name: 'Tijden aanpassen' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByLabelText('Diner eerste aankomst')).toHaveValue('18:00');
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Online' }));
+    expect(within(dialog).getByText('Kies minstens één kanaal')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/service-exceptions/${sid(52)}`)).toBe(0);
+  });
+});
+
+// FEAT-024 P8 part 3: Length of stay and Arrival management as in the prototype v48.
+describe('length of stay and arrival management (FEAT-024 P8)', () => {
+  const stay = {
+    locationId: LOC_A,
+    defaultStayMinutes: 90,
+    turnMinutes: 15,
+    autoCheckoutMinutes: 0,
+    partySizeRules: [{ partySize: 6, minMinutes: 120, maxMinutes: 150 }],
+    customRules: [
+      { partySize: 2, weekdays: [1, 2, 3, 4, 5], from: '12:00', to: '15:00', minMinutes: 60, maxMinutes: 75 },
+    ],
+    version: 4,
+  };
+  const capacity = {
+    locationId: LOC_A,
+    serviceCap: 100,
+    arrivalSlotMinutes: 15,
+    arrivalMaxPerSlot: 14,
+    overbookingEnabled: false,
+    holdMinutes: 10,
+    arrivalWindows: [
+      { weekday: 2, from: '17:30', to: '17:59', maxGuests: 60 },
+      { weekday: 2, from: '18:00', to: '18:29', maxGuests: 48 },
+    ],
+    version: 7,
+  };
+
+  it('shows a row for 1 to 14 guests, edits a range and refuses a second custom rule for one size', async () => {
+    let current = stay;
+    const api = setup({
+      [`GET ${BASE}/service-settings`]: () => ok(current),
+      [`GET ${BASE}/capacity-settings`]: () => ok(capacity),
+      [`PUT ${BASE}/service-settings`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/stay`);
+    const table = await screen.findByRole('table', { name: 'Verblijfsduur' });
+    expect(within(table).getAllByRole('row')).toHaveLength(1 + 14 + 1);
+    expect(within(table).getByText('(aangepast)')).toBeInTheDocument();
+    expect(screen.getByText('Standaard 1,5 u · 1 aangepaste regel')).toBeInTheDocument();
+    // Row 4 follows the default; it gets its own range.
+    fireEvent.click(within(table).getByRole('button', { name: 'Verblijfsduur voor 4 gasten bewerken' }));
+    fireEvent.change(within(table).getByLabelText('Langste verblijf voor 4 gasten'), { target: { value: '120' } });
+    fireEvent.click(within(table).getByRole('button', { name: 'Verblijfsduur voor 4 gasten opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-settings`)!.body).toMatchObject({
+      partySizeRules: [
+        { partySize: 4, minMinutes: 90, maxMinutes: 120 },
+        { partySize: 6, minMinutes: 120, maxMinutes: 150 },
+      ],
+      version: 4,
+    });
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste tijd toevoegen voor 2 gasten' }));
+    expect(await screen.findByText(/Er is al een aangepaste regel voor 2 gasten/)).toBeInTheDocument();
+    // The turnover time steps by 5 minutes and is saved at once.
+    fireEvent.click(screen.getByRole('button', { name: 'Omdektijd hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/service-settings`)[1]!.body).toMatchObject({
+      turnMinutes: 20,
+      version: 5,
+    });
+  });
+
+  it('a custom rule needs a day and must not overlap; the bulk change sets several sizes', async () => {
+    let current = { ...stay, customRules: [] };
+    const api = setup({
+      [`GET ${BASE}/service-settings`]: () => ok(current),
+      [`GET ${BASE}/capacity-settings`]: () => ok(capacity),
+      [`PUT ${BASE}/service-settings`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/stay`);
+    const table = await screen.findByRole('table', { name: 'Verblijfsduur' });
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste tijd toevoegen voor 3 gasten' }));
+    for (const day of ['Maandag', 'Dinsdag', 'Woensdag', 'Donderdag', 'Vrijdag']) {
+      fireEvent.click(within(table).getByRole('button', { name: day }));
+    }
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste regel opslaan' }));
+    expect(await screen.findByText('Kies minstens één dag waarop deze regel geldt.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/service-settings`)).toBe(0);
+    fireEvent.click(within(table).getByRole('button', { name: 'Zaterdag' }));
+    fireEvent.click(within(table).getByRole('button', { name: 'Aangepaste regel opslaan' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/service-settings`)!.body).toMatchObject({
+      customRules: [{ partySize: 3, weekdays: [6], from: '12:00', to: '15:00' }],
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Meerdere groepsgroottes tegelijk aanpassen/ }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Van groepsgrootte' }), { target: { value: '8' } });
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Tot en met' }), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verblijfsduur bijwerken' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/service-settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/service-settings`)[1]!.body).toMatchObject({
+      partySizeRules: [
+        { partySize: 6, minMinutes: 120, maxMinutes: 150 },
+        { partySize: 8, minMinutes: 90, maxMinutes: 120 },
+        { partySize: 9, minMinutes: 90, maxMinutes: 120 },
+      ],
+    });
+    expect(await screen.findByText('Verblijfsduur bijgewerkt voor 8 t/m 9 gasten.')).toBeInTheDocument();
+  });
+
+  it('arrival: the week grid, the day total over the upper limit, a new window and a copy', async () => {
+    let current = capacity;
+    const api = setup({
+      [`GET ${BASE}/capacity-settings`]: () => ok(current),
+      [`PUT ${BASE}/capacity-settings`]: (body) => {
+        current = { ...current, ...(body as object), version: current.version + 1 };
+        return ok(current);
+      },
+    });
+    renderApp(`/l/${LOC_A}/settings/arrival`);
+    const tuesday = await screen.findByRole('group', { name: 'Dinsdag' });
+    expect(within(tuesday).getByText('108 gasten in 2 vensters')).toBeInTheDocument();
+    expect(screen.getByText(/op dinsdag tellen je vensters samen boven de bovengrens van 100/)).toBeInTheDocument();
+    expect(screen.getByText('2 vensters over 1 dag')).toBeInTheDocument();
+    // "+ Window" starts after the last one, 29 minutes long, with the same guests.
+    fireEvent.click(within(tuesday).getByRole('button', { name: 'Venster toevoegen op Dinsdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/capacity-settings`)!.body).toMatchObject({
+      arrivalWindows: [
+        { weekday: 2, from: '17:30' },
+        { weekday: 2, from: '18:00' },
+        { weekday: 2, from: '18:30', to: '18:59', maxGuests: 48 },
+      ],
+      serviceCap: 100,
+      version: 7,
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: '18:30 – 18:59' })).toBeInTheDocument();
+    // An end before the start is shown, not sent.
+    const last = within(dialog).getByLabelText(/^Laatste aankomst/);
+    fireEvent.change(last, { target: { value: '18:00' } });
+    fireEvent.blur(last);
+    expect(within(dialog).getByText('Eindtijd moet na de starttijd liggen')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(1);
+    fireEvent.change(last, { target: { value: '18:59' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kopiëren naar Vrijdag' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/capacity-settings`)[1]!.body).toMatchObject({
+      arrivalWindows: expect.arrayContaining([{ weekday: 5, from: '18:30', to: '18:59', maxGuests: 48 }]),
+    });
+  });
+});
+
+// FEAT-024 P8 part 4: General and Reservation rules as parts lists, as in the prototype v48.
+describe('general and reservation rules as parts (FEAT-024 P8)', () => {
+  const zone = {
+    id: '0192f0a0-0000-7000-8000-000000000801',
+    locationId: LOC_A,
+    name: 'Terras',
+    onlineBookable: true,
+    overbookPct: 0,
+    priority: 1,
+    sortOrder: 1,
+    archived: false,
+    archivedAt: null,
+    createdAt: '2026-09-20T10:00:00Z',
+    updatedAt: '2026-09-20T10:00:00Z',
+    version: 3,
+  };
+
+  it('lists the parts with what is set now and opens one from the address', async () => {
+    setup({ [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')) });
+    const { router } = renderApp(`/l/${LOC_A}/settings/general?part=wait`);
+    const list = await screen.findByRole('table', { name: 'Algemeen' });
+    expect(within(list).getAllByRole('row')).toHaveLength(1 + 9);
+    expect(within(list).getByText('sloten van 15 min · max 8 gasten')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Wachtlijst' })).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: 'Boekingen' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?part=book'));
+    const book = screen.getByRole('region', { name: 'Boekingen' });
+    // What this version does not have is shown as such, never as a working switch (DR-161 u).
+    expect(within(book).getAllByText('Nog niet beschikbaar').length).toBeGreaterThan(0);
+  });
+
+  it('the overbooking margin of a zone is saved with its version', async () => {
+    const api = setup({
+      [`GET ${BASE}`]: () => ok(location(LOC_A, 'Noord Utrecht')),
+      [`GET ${BASE}/capacity-settings`]: () =>
+        ok({
+          locationId: LOC_A,
+          serviceCap: null,
+          arrivalSlotMinutes: 15,
+          arrivalMaxPerSlot: 14,
+          overbookingEnabled: true,
+          holdMinutes: 10,
+          arrivalWindows: [],
+          version: 1,
+        }),
+      [`GET ${BASE}/zones`]: () => ok({ items: [zone] }),
+      [`GET ${BASE}/tables`]: () => ok({ items: [] }),
+      [`PUT ${BASE}/zones/${zone.id}/overbooking`]: (body) => ok({ ...zone, ...(body as object), version: 4 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/general?part=floor`);
+    const margin = await screen.findByLabelText('Overboekmarge voor Terras in procenten');
+    fireEvent.change(margin, { target: { value: '40' } });
+    fireEvent.blur(margin);
+    expect(await screen.findByText('Kies een hele marge van 0 tot 30%.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/zones/${zone.id}/overbooking`)).toBe(0);
+    fireEvent.change(margin, { target: { value: '10' } });
+    fireEvent.blur(margin);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/zones/${zone.id}/overbooking`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/zones/${zone.id}/overbooking`)!.body).toEqual({
+      overbookPct: 10,
+      version: 3,
+    });
+  });
+
+  it('rules: spread saves the arrivals per quarter, no-shows the deposit with the full settings', async () => {
+    const api = setup({
+      [`PUT ${BASE}/capacity-settings`]: (body) => ok({ ...(body as object), locationId: LOC_A, version: 2 }),
+      [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), version: 4, ...(body as object) }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/settings/rules`);
+    const spread = await screen.findByRole('region', { name: 'Spreiding' });
+    expect(within(spread).getByRole('heading', { name: /Aankomsten per kwartier/ })).toBeInTheDocument();
+    fireEvent.click(within(spread).getByRole('button', { name: 'Maximaal aantal gasten hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/capacity-settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/capacity-settings`)!.body).toMatchObject({
+      arrivalMaxPerSlot: 16,
+      version: 1,
+    });
+    fireEvent.click(within(spread).getAllByRole('button', { name: 'Instellen' })[0]!);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
+    expect(router.state.location.search).toBe('?part=book');
+
+    router.navigate(`/l/${LOC_A}/settings/rules?part=noshow`);
+    const noshow = await screen.findByRole('region', { name: 'No-shows en annuleren' });
+    fireEvent.click(within(noshow).getByRole('switch', { name: 'Aanbetaling' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
+      deposit: { fromParty: 8, perGuest: '15', currency: 'EUR' },
+      version: 3,
+    });
+  });
+});
+
+// FEAT-024 P9: the tag catalogues with colour, explanation and the active switch, as in v48.
+describe('tag catalogues as in the prototype (FEAT-024 P9)', () => {
+  const tag = (over: Record<string, unknown> = {}) => ({
+    id: '0192f0a0-0000-7000-8000-000000000901',
+    kind: 'guest',
+    name: 'Notenallergie',
+    colour: '#C84B4B',
+    description: 'Altijd doorgeven aan de keuken.',
+    active: true,
+    usage: 2,
+    version: 4,
+    ...over,
+  });
+
+  it('lists the tags with colour, explanation and a switch that saves at once', async () => {
+    const api = setup({
+      [`GET ${BASE}/tags`]: () =>
+        ok({
+          items: [
+            tag(),
+            tag({
+              id: '0192f0a0-0000-7000-8000-000000000902',
+              name: 'Vaste gast',
+              active: false,
+              usage: 0,
+              description: null,
+            }),
+          ],
+        }),
+      [`PUT ${BASE}/tags/${tag().id}`]: (body) => ok({ ...tag(), ...(body as object), version: 5 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/gtags`);
+    const list = await screen.findByRole('table', { name: 'Gastkenmerken' });
+    expect(screen.getByText('2 kenmerken · 1 in gebruik')).toBeInTheDocument();
+    expect(screen.getByText(/Een kenmerk hoort bij de gast/)).toBeInTheDocument();
+    expect(within(list).getByText('Altijd doorgeven aan de keuken.')).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('switch', { name: 'Gastkenmerk Notenallergie actief' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tags/${tag().id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/tags/${tag().id}`)!.body).toEqual({
+      name: 'Notenallergie',
+      colour: '#C84B4B',
+      description: 'Altijd doorgeven aan de keuken.',
+      active: false,
+      version: 4,
+    });
+    expect(await screen.findByText('Notenallergie staat uit.')).toBeInTheDocument();
+  });
+
+  it('the editor saves the colour and the name on their own, lists the guests with the tag and refuses to delete one in use', async () => {
+    const api = setup(
+      {
+        [`GET ${BASE}/tags`]: () => ok({ items: [tag()] }),
+        [`PUT ${BASE}/tags/${tag().id}`]: (body) => ok({ ...tag(), ...(body as object), version: 5 }),
+        [`GET /orgs/${ORG}/guests`]: () =>
+          ok({
+            items: [
+              {
+                id: '0192f0a0-0000-7000-8000-000000000911',
+                name: 'Karin Kenmerk',
+                email: null,
+                phone: null,
+                phoneShared: false,
+                blocked: false,
+                tags: ['Notenallergie'],
+                here: { visits: 3, noShows: 0, lastVisit: '2026-11-02' },
+              },
+            ],
+            nextCursor: null,
+            total: 1,
+          }),
+      },
+      // The guest list needs guest.read; without it the editor leaves the list out.
+      { permissions: [...MANAGER, 'guest.read'] },
+    );
+    const { router } = renderApp(`/l/${LOC_A}/settings/gtags`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Notenallergie' }));
+    const colour = await screen.findByRole('button', { name: 'Kleur #3E8E5A' });
+    fireEvent.click(colour);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tags/${tag().id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/tags/${tag().id}`)!.body).toMatchObject({
+      colour: '#3E8E5A',
+      version: 4,
+    });
+    // An empty name is shown, not sent.
+    const name = screen.getByLabelText(/^Naam/);
+    fireEvent.change(name, { target: { value: ' ' } });
+    fireEvent.blur(name);
+    expect(screen.getAllByText(/Naam mag niet leeg zijn/).length).toBeGreaterThan(0);
+    fireEvent.change(name, { target: { value: 'Pinda-allergie' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/tags/${tag().id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/tags/${tag().id}`)[1]!.body).toMatchObject({
+      name: 'Pinda-allergie',
+      colour: '#3E8E5A',
+      version: 5,
+    });
+    // The guests that carry it, asked by the tag's name.
+    expect(await screen.findByText('Karin Kenmerk')).toBeInTheDocument();
+    const asked = vi
+      .mocked(fetch)
+      .mock.calls.map(([u]) => String(u))
+      .find((u) => u.includes('/guests?'));
+    expect(asked).toContain('tag=Notenallergie');
+    // In use: refused with "switch it off instead", nothing deleted.
+    fireEvent.click(screen.getByRole('button', { name: /Verwijderen/ }));
+    expect(await screen.findByText(/Zet hem op uit in plaats van te verwijderen/)).toBeInTheDocument();
+    expect(api.count(`DELETE ${BASE}/tags/${tag().id}`)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Karin Kenmerk openen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/guests`));
+    expect(router.state.location.search).toBe('?g=0192f0a0-0000-7000-8000-000000000911');
+  });
+
+  it('a new tag is made once it has a name; reservation tags show the explanation when none is open', async () => {
+    const api = setup({
+      [`GET ${BASE}/tags`]: () => ok({ items: [] }),
+      [`POST ${BASE}/tags`]: (body) =>
+        ok({ ...tag({ kind: 'reservation', usage: 0 }), ...(body as object), version: 1 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtags`);
+    expect(await screen.findByRole('heading', { name: 'Hoe kenmerken werken' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Kenmerk/ }));
+    const name = await screen.findByLabelText(/^Naam/);
+    fireEvent.blur(name);
+    expect(api.count(`POST ${BASE}/tags`)).toBe(0);
+    fireEvent.change(name, { target: { value: 'Taart' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(api.count(`POST ${BASE}/tags`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/tags`)!.body).toEqual({
+      kind: 'reservation',
+      name: 'Taart',
+      colour: '#7D7B57',
+      description: null,
+      active: true,
+    });
+  });
+});
+
+// FEAT-024 P9 (DR-161 ab): menu cards as PDF.
+describe('menus (FEAT-024 P9)', () => {
+  const M1 = '0192f0a0-0000-7000-8000-00000000a0e1';
+  const M2 = '0192f0a0-0000-7000-8000-00000000a0e2';
+  const menu = (id: string, overrides: Record<string, unknown> = {}) => ({
+    id,
+    name: 'Lunchkaart',
+    description: null,
+    position: 0,
+    published: false,
+    file: null,
+    viewsMonth: 0,
+    updatedAt: '2026-11-20T09:00:00.000Z',
+    version: 1,
+    ...overrides,
+  });
+  const clean = {
+    name: 'lunch.pdf',
+    sizeBytes: 2_400_000,
+    scanStatus: 'clean',
+    uploadedAt: '2026-11-20T09:00:00.000Z',
+  };
+
+  it('lists the cards in order, moves one, and publishes a card with a clean file with its version', async () => {
+    const api = setup({
+      [`GET ${BASE}/menus`]: () =>
+        ok({ items: [menu(M1, { file: clean }), menu(M2, { name: 'Dinerkaart', position: 1 })] }),
+      [`PUT ${BASE}/menus/order`]: (body) =>
+        ok({
+          items: (body as { ids: string[] }).ids.map((id, i) =>
+            menu(id, id === M1 ? { position: i, file: clean } : { name: 'Dinerkaart', position: i }),
+          ),
+        }),
+      [`PUT ${BASE}/menus/${M1}`]: (body) => ok(menu(M1, { ...(body as object), file: clean, version: 2 })),
+    });
+    renderApp(`/l/${LOC_A}/settings/menus`);
+    expect(await screen.findByRole('heading', { name: "Menu's", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('2 kaarten · 0 gepubliceerd')).toBeInTheDocument();
+    expect(screen.getByText('nog geen bestand')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dinerkaart omhoog' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/menus/order`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/menus/order`)!.body).toEqual({ ids: [M2, M1] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lunchkaart' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Menu Lunchkaart gepubliceerd' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/menus/${M1}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/menus/${M1}`)!.body).toEqual({
+      name: 'Lunchkaart',
+      description: null,
+      published: true,
+      version: 1,
+    });
+  });
+
+  it('cannot publish without a checked PDF, and refuses a non-PDF before uploading', async () => {
+    const api = setup({
+      [`GET ${BASE}/menus`]: () =>
+        ok({ items: [menu(M1, { file: { ...clean, scanStatus: 'quarantined' } }), menu(M2, { name: 'Dinerkaart' })] }),
+    });
+    renderApp(`/l/${LOC_A}/settings/menus`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lunchkaart' }));
+    expect(await screen.findByRole('switch', { name: 'Menu Lunchkaart gepubliceerd' })).toBeDisabled();
+    expect(screen.getByText(/wordt op virussen gecontroleerd/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dinerkaart' }));
+    const input = await screen.findByLabelText('Kies een pdf');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'kaart.docx', { type: 'application/msword' })] } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Alleen pdf-bestanden');
+    expect(api.calls.some((c) => c.key.startsWith('POST'))).toBe(false);
+  });
+});
+
+// FEAT-024 P9: the booking widget overview, with the visual editor as its own entry.
+describe('booking widget overview (FEAT-024 P9)', () => {
+  const design = defaultWidgetDesign({ accent: '#7D7B57', headings: 'serif', corners: 12 });
+  const widget = {
+    [`GET ${BASE}/widget-design`]: () =>
+      ok({
+        draft: design,
+        published: design,
+        everPublished: true,
+        changed: true,
+        version: 3,
+        draftSavedAt: null,
+        publishedAt: null,
+        publishedBy: null,
+      }),
+    [`GET ${BASE}/widget-embed`]: () =>
+      ok({ domains: [], version: 0, slug: 'noord', baseUrl: 'https://book.guestit.nl' }),
+    [`GET ${BASE}/widget-assets`]: () => ok({ items: [] }),
+  };
+
+  it('shows the code, the design at a glance and saves a question at once', async () => {
+    const api = setup({
+      ...widget,
+      [`PUT ${BASE}/settings`]: (body) => ok({ ...settings(), ...(body as object), version: 4 }),
+    });
+    const { router } = renderApp(`/l/${LOC_A}/settings/widget`);
+    expect(await screen.findByRole('heading', { name: 'Boekingswidget', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText(/data-guestit="noord"/)).toBeInTheDocument();
+    expect(screen.getByText('book.guestit.nl/book/noord')).toBeInTheDocument();
+    expect(screen.getByText('Concept wacht op publiceren')).toBeInTheDocument();
+    // The fuller-times hint is not on the booking page yet: shown as not available, not as a switch.
+    expect(screen.getByText('Vollere tijden eerlijk benoemen').closest('.linkrow')!.textContent).toContain(
+      'Nog niet beschikbaar',
+    );
+    fireEvent.click(
+      screen.getByRole('switch', { name: screen.getAllByRole('switch')[0]!.getAttribute('aria-label')! }),
+    );
+    await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({ version: 3 });
+    fireEvent.click(screen.getByRole('button', { name: /Ontwerp aanpassen/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/wed`));
   });
 });
 
@@ -349,10 +1186,46 @@ describe('phases and offers', () => {
     });
     renderApp(`/l/${LOC_A}/settings/offers`);
     fireEvent.click(await screen.findByRole('switch', { name: 'Vroege vogel aan voor deze vestiging' }));
-    await screen.findByText('Instelling opgeslagen');
+    // FEAT-024 P9: saved at once with a toast, as v48.
+    await screen.findByText('Vroege vogel staat uit.');
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/offers/${hq.id}/state`)!.body).toEqual({ enabled: false });
-    // Only HQ offers have the switch; the location's own offer is changed in its editor.
-    expect(screen.queryByRole('switch', { name: /Aanbieding 2/ })).not.toBeInTheDocument();
+    // FEAT-024 P9: as in v48 the location's own offer has its active switch in the list too.
+    expect(screen.getByRole('switch', { name: 'Aanbieding Aanbieding 2 actief' })).toBeInTheDocument();
+  });
+
+  it('the offer editor saves each change with the version, holds what is not in order, and archives a booked offer (FEAT-024 P9)', async () => {
+    const own = offer(2, { usage: { upcoming: 1, total: 3, month: 2 } });
+    const api = setup({
+      [`GET ${BASE}/offers`]: () => ok({ items: [own] }),
+      [`PUT ${BASE}/offers/${own.id}`]: (body) => ok({ ...own, ...(body as object), version: own.version + 1 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/offers`);
+    const list = await screen.findByRole('table', { name: 'Aanbiedingen' });
+    expect(within(list).getByText('2')).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: 'Aanbieding 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Minimaal aantal gasten hoger' }));
+    await waitFor(() => expect(api.count(`PUT ${BASE}/offers/${own.id}`)).toBe(1));
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/offers/${own.id}`)!.body).toMatchObject({
+      minParty: own.minParty + 1,
+      archived: false,
+      version: own.version,
+    });
+    // Only one arrival time: shown as not in order, nothing sent.
+    const from = screen.getByLabelText('Aankomst vanaf');
+    fireEvent.change(from, { target: { value: '17:00' } });
+    fireEvent.blur(from);
+    expect(await screen.findByText('Nog niet in orde.')).toBeInTheDocument();
+    expect(api.count(`PUT ${BASE}/offers/${own.id}`)).toBe(1);
+    fireEvent.change(from, { target: { value: '' } });
+    fireEvent.blur(from);
+    // Booked, so it is archived rather than deleted.
+    expect(screen.queryByRole('button', { name: /Verwijderen/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /Archiveren/ }).at(-1)!);
+    await waitFor(() => expect(api.count(`PUT ${BASE}/offers/${own.id}`)).toBe(2));
+    expect(api.calls.filter((c) => c.key === `PUT ${BASE}/offers/${own.id}`)[1]!.body).toMatchObject({
+      archived: true,
+      version: own.version + 1,
+    });
   });
 
   it('creates an offer with what the form says', async () => {
@@ -366,9 +1239,11 @@ describe('phases and offers', () => {
     fireEvent.change(screen.getByLabelText(/^Omschrijving\b(?! ·)/), { target: { value: 'Twee gangen voor 18:30' } });
     // FEAT-019 item 4: the offer as English guests read it.
     fireEvent.change(screen.getByLabelText('Naam · English'), { target: { value: 'Early dinner' } });
-    fireEvent.click(screen.getByRole('button', { name: 'vr' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await screen.findByText('Instelling opgeslagen');
+    fireEvent.click(screen.getByRole('button', { name: 'Vrijdag' }));
+    // FEAT-024 P9: no Save button; the offer is made once name and description are in order.
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.blur(screen.getByLabelText(/^Omschrijving\b(?! ·)/));
+    await waitFor(() => expect(api.count(`POST ${BASE}/offers`)).toBe(1));
     expect(api.calls.find((c) => c.key === `POST ${BASE}/offers`)!.body).toMatchObject({
       name: 'Vroeg diner',
       description: 'Twee gangen voor 18:30',
@@ -426,8 +1301,9 @@ describe('the reservation editor (block B22a)', () => {
       [`POST ${BASE}/reservations/${r.id}/phase`]: () => ok({ ...r, phaseId: p.id, version: r.version + 1 }),
     });
     renderApp(`/l/${LOC_A}/reservations?date=${DATE}&r=${r.id}`);
-    const picker = await screen.findByRole('combobox', { name: 'Reserveringsfase' });
-    fireEvent.change(picker, { target: { value: p.id } });
+    // FEAT-024 P5: the phases are chips in the editor (prototype), no longer a header select.
+    const picker = await screen.findByRole('group', { name: 'Fase' });
+    fireEvent.click(within(picker).getByRole('button', { name: 'Bevestiging gebeld' }));
     await screen.findByText('Fase bijgewerkt');
     expect(api.calls.find((c) => c.key === `POST ${BASE}/reservations/${r.id}/phase`)!.body).toEqual({
       phaseId: p.id,
@@ -474,7 +1350,9 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     const api = typesApi({ [`DELETE ${BASE}/reservation-types/${T2}`]: () => ok() });
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringstypes' })).toBeInTheDocument();
-    expect(screen.getByText('2 types · 2 actief')).toBeInTheDocument();
+    // FEAT-024 P9: the venue in the summary and today's count per type, as in the prototype.
+    expect(screen.getByText('2 types · 2 actief · Noord Utrecht')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Vandaag' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lunch' }));
     expect(await screen.findByText(/dus het kan niet weg/)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Verwijderen' })).toBeNull();
@@ -483,21 +1361,28 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     await waitFor(() => expect(api.count(`DELETE ${BASE}/reservation-types/${T2}`)).toBe(1));
   });
 
+  // FEAT-024 P9 (DR-161 b): the editor saves on its own; a name in use is shown as you type and nothing is sent.
   it('adds a type with a name and a colour; a name in use is shown at the field', async () => {
     const api = typesApi({
-      [`POST ${BASE}/reservation-types`]: () => error(422, 'VALIDATION_FAILED', [{ field: 'name', code: 'taken' }]),
+      [`POST ${BASE}/reservation-types`]: (body) =>
+        ok({ ...types[1], ...(body as object), id: '0192f0a0-0000-7000-8000-00000000c023', usage: 0, version: 1 }),
     });
     renderApp(`/l/${LOC_A}/settings/rtypes`);
     fireEvent.click(await screen.findByRole('button', { name: /^Type/ }));
-    fireEvent.change(screen.getByLabelText(/^Naam\b(?! ·)/), { target: { value: 'lunch' } });
     // FEAT-019 item 4: the name for guests booking in another language (Dutch is the location's own).
     expect(screen.queryByLabelText('Naam · Nederlands')).toBeNull();
     fireEvent.change(screen.getByLabelText('Naam · Deutsch'), { target: { value: 'Mittagessen' } });
     fireEvent.click(screen.getByRole('button', { name: '#5B7290' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    expect(await screen.findByText(/bestaat al|al in gebruik/)).toBeVisible();
+    const name = screen.getByLabelText(/^Naam\b(?! ·)/);
+    fireEvent.change(name, { target: { value: 'lunch' } });
+    fireEvent.blur(name);
+    expect(screen.getByText('Deze naam bestaat al')).toBeVisible();
+    expect(api.count(`POST ${BASE}/reservation-types`)).toBe(0);
+    fireEvent.change(name, { target: { value: 'High Wine' } });
+    fireEvent.blur(name);
+    await waitFor(() => expect(api.count(`POST ${BASE}/reservation-types`)).toBe(1));
     expect(api.calls.find((c) => c.key === `POST ${BASE}/reservation-types`)!.body).toEqual({
-      name: 'lunch',
+      name: 'High Wine',
       colour: '#5B7290',
       active: true,
       translations: { de: { name: 'Mittagessen' } },
@@ -540,12 +1425,17 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
       target: { value: '20:00' },
     });
     expect(screen.getByRole('alert')).toHaveTextContent('De eerste aankomst moet vóór de laatste liggen.');
-    expect(screen.getByRole('button', { name: 'Opslaan' })).toBeDisabled();
+    // FEAT-024 P9: each valid change saved on its own; the invalid one is not sent.
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBeGreaterThan(0));
+    const sent = api.count(`PUT ${BASE}/reservation-types/${T1}`);
+    expect(
+      api.calls
+        .filter((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)
+        .some((c) => JSON.stringify(c.body).includes('"from":"20:00"')),
+    ).toBe(false);
     fireEvent.change(screen.getByRole('combobox', { name: 'maandag: eerste aankomst' }), { target: { value: '' } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBe(1));
-    const body = api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`)!.body as {
+    await waitFor(() => expect(api.count(`PUT ${BASE}/reservation-types/${T1}`)).toBeGreaterThan(sent));
+    const body = api.calls.filter((c) => c.key === `PUT ${BASE}/reservation-types/${T1}`).at(-1)!.body as {
       availability: unknown;
     };
     expect(body.availability).toEqual({
@@ -570,6 +1460,7 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         colour: '#A8761F',
         active: false,
         translations: {},
+        availability: NONE,
         version: 1,
       }),
     );
@@ -577,6 +1468,30 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     await waitFor(() =>
       expect(api.calls.find((c) => c.key === `PUT ${BASE}/reservation-types/order`)!.body).toEqual({ ids: [T2, T1] }),
     );
+  });
+
+  it('FEAT-024 P9: today’s count and list per type; the last type off tells that the question goes away', async () => {
+    const lunch = reservation(1, { reservationTypeId: T1, time: '12:30', partySize: 4 });
+    const gone = reservation(2, { reservationTypeId: T1, bookingStatus: 'cancelled' });
+    const one = [
+      { ...types[0]!, active: true },
+      { ...types[1]!, active: false },
+    ];
+    typesApi({
+      [`GET ${BASE}/reservation-types`]: () => ok({ items: one }),
+      [`GET ${BASE}/reservations`]: () => ok({ items: [lunch, gone] }),
+      [`GET ${BASE}/settings`]: () => ok(settings({ widgetAskReservationType: true })),
+      [`PUT ${BASE}/reservation-types/${T1}`]: () => ok({ ...one[0], active: false, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/rtypes`);
+    const row = (await screen.findByRole('button', { name: 'Lunch' })).closest('tr')!;
+    // The cancelled reservation does not count.
+    await waitFor(() => expect(within(row).getAllByRole('cell')[2]).toHaveTextContent('1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lunch' }));
+    expect(await screen.findByText('1 reservering op vandaag')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `${lunch.guest!.name} openen` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('switch', { name: 'Reserveringstype Lunch actief' }));
+    expect(await screen.findByText('Geen type staat meer aan; de widget stelt de vraag niet meer.')).toBeVisible();
   });
 
   it('floor staff see the list read only', async () => {
@@ -605,12 +1520,67 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
         });
       },
     });
-    renderApp(`/l/${LOC_A}/settings/widget`);
+    // FEAT-024 P9: the visual editor is its own entry (`wed`); its Questions tab stays.
+    renderApp(`/l/${LOC_A}/settings/wed`);
     // FEAT-021: the questions moved to their own tab of the widget editor.
-    fireEvent.click(await screen.findByRole('tab', { name: 'Vragen' }));
+    // FEAT-024 (DR-161 ao): they sit under "More settings" in the Layout tab.
+    fireEvent.click(await screen.findByRole('button', { name: 'Meer instellingen' }));
     fireEvent.click(await screen.findByRole('switch', { name: 'Vraag naar het reserveringstype' }));
     fireEvent.click(screen.getByRole('button', { name: /Opslaan/ }));
     expect(await screen.findByText('Zet eerst minstens één reserveringstype aan.')).toBeVisible();
+  });
+});
+
+describe('setup steps (FEAT-024 P10; register DR-161 ad)', () => {
+  const steps = (done: string[], marked: Record<string, string> = {}) => ({
+    items: ['zones', 'hours', 'widget', 'emails', 'users'].map((key) => ({
+      key,
+      done: done.includes(key),
+      manual: key === 'widget' || key === 'emails',
+      doneAt: marked[key] ?? null,
+    })),
+    done: done.length,
+    total: 5,
+  });
+
+  it('shows the next step as the hero, the others in order, progress and a badge on Settings', async () => {
+    setup({ [`GET ${BASE}/setup-steps`]: () => ok(steps(['zones', 'hours'])) });
+    renderApp(`/l/${LOC_A}/settings/setup`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reserveringen' })).toBeInTheDocument();
+    expect(screen.getByText('Volgende stap')).toBeInTheDocument();
+    expect(document.querySelector('.hmhero')).toHaveTextContent('Boekingswidget koppelen');
+    const rows = [...document.querySelectorAll('.hmstep')].map((row) => row.querySelector('b')!.textContent);
+    expect(rows).toEqual([
+      'Tafels & zones instellen',
+      'Boekbaarheid instellen',
+      'Bevestigings- en herinneringsmails',
+      'Medewerkers toegang geven',
+    ]);
+    expect(screen.getByText('2 van 5 stappen afgerond')).toBeInTheDocument();
+    expect(screen.getByText('40% afgerond')).toBeInTheDocument();
+    // The open steps as a badge in the settings menu.
+    expect(screen.getAllByLabelText('3 instapstappen open').length).toBeGreaterThan(0);
+    // Staff is read from the data: no hand mark.
+    const staffRow = screen.getByText('Medewerkers toegang geven').closest('.hmstep')!;
+    expect(within(staffRow as HTMLElement).getByText('Nog niet gedaan')).toBeInTheDocument();
+  });
+
+  it('marks the e-mail step on the server and says how many steps are left', async () => {
+    const api = setup({
+      [`GET ${BASE}/setup-steps`]: () => ok(steps(['zones', 'hours'])),
+      [`POST ${BASE}/setup-steps/emails/done`]: () =>
+        ok(steps(['zones', 'hours', 'emails'], { emails: '2026-09-22T10:00:00.000Z' })),
+    });
+    renderApp(`/l/${LOC_A}/settings/setup`);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Bevestigings- en herinneringsmails: markeer als klaar' }),
+    );
+    expect(await screen.findByText('Opgeslagen. Nog 2 stappen te gaan.')).toBeVisible();
+    expect(
+      api.calls.find((c) => c.key === `POST ${BASE}/setup-steps/emails/done`)!.headers['Idempotency-Key'],
+    ).toBeTruthy();
+    const row = screen.getByText('Bevestigings- en herinneringsmails').closest('.hmstep') as HTMLElement;
+    expect(within(row).getByText('Klaar')).toBeInTheDocument();
   });
 });
 
@@ -674,14 +1644,15 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
     bxApi();
     renderApp(`/l/${LOC_A}/settings/bx`);
     expect(await screen.findByRole('heading', { name: 'Booking Experiences', level: 1 })).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Booking Experiences op de boekingspagina' })).toHaveAttribute(
+    // FEAT-024 P9: as in v48 the master switch sits in the header ("In de widget").
+    expect(screen.getByRole('switch', { name: 'Booking Experiences in de widget aan' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
     const row = screen.getByRole('button', { name: /Vroege vogels/ }).closest('tr')!;
-    expect(within(row).getByText('3 / 10')).toBeVisible();
+    expect(row.textContent).toContain('3 / 10');
     expect(within(row).getByText('vr za · 17:00–18:00')).toBeVisible();
-    expect(within(row).getByRole('switch', { name: 'Vroege vogels publiceren' })).toHaveAttribute(
+    expect(within(row).getByRole('switch', { name: 'Experience Vroege vogels actief' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
@@ -692,7 +1663,7 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
       [`PUT ${BASE}/settings`]: () => ok(settings({ widgetBookingExperiences: false, version: 4 })),
     });
     renderApp(`/l/${LOC_A}/settings/bx`);
-    fireEvent.click(await screen.findByRole('switch', { name: 'Booking Experiences op de boekingspagina' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Booking Experiences in de widget aan' }));
     await waitFor(() => expect(api.count(`PUT ${BASE}/settings`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/settings`)!.body).toMatchObject({
       widgetBookingExperiences: false,
@@ -706,13 +1677,16 @@ describe('Booking Experiences (block B32; EXP-001; FEAT-007 S5, P15, P16, P18)',
         error(422, 'VALIDATION_FAILED', [{ field: 'fixedTimes.0', code: 'invalid' }]),
     });
     renderApp(`/l/${LOC_A}/settings/bx`);
-    fireEvent.click(await screen.findByRole('button', { name: /Nieuwe experience/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Experience/ }));
     expect(screen.getByText('Een nieuwe experience start gepauzeerd.')).toBeVisible();
     expect(screen.getByText('Kies minstens één tijd of verschuiving om te kunnen publiceren.')).toBeVisible();
     fireEvent.change(screen.getByLabelText(/^Naam/), { target: { value: 'Vroeg op vrijdag' } });
     fireEvent.click(within(screen.getByRole('group', { name: 'Vaste tijden' })).getByRole('button', { name: '17:30' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+    // FEAT-024 P9: no Save button; it is created when a field is left, and a refusal is shown in the editor.
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).not.toBeInTheDocument();
+    fireEvent.blur(screen.getByLabelText(/^Naam/));
     await waitFor(() => expect(api.count(`POST ${BASE}/booking-experiences`)).toBe(1));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
     const body = api.calls.find((c) => c.key === `POST ${BASE}/booking-experiences`)!.body as Record<string, unknown>;
     expect(body).toMatchObject({ name: 'Vroeg op vrijdag', fixedTimes: ['17:30'], dailyCap: 10, mode: 'manual' });
     expect(body).not.toHaveProperty('status');
@@ -779,7 +1753,8 @@ describe('restaurant details linked to the restaurant system (block B34; DR-98 b
     const email = screen.getByLabelText(/^E-mail/);
     expect(email).toBeEnabled();
     fireEvent.change(email, { target: { value: 'zon@test.invalid' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Opslaan' })[0]!);
+    // FEAT-024 P8 (DR-161 b): saved when the field is left.
+    fireEvent.blur(email);
     await waitFor(() => expect(api.count(`PUT ${BASE}`)).toBe(1));
     expect(api.calls.find((c) => c.key === `PUT ${BASE}`)!.body).toMatchObject({
       name: 'Brasserie De Zon',
@@ -832,6 +1807,7 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     overrides: [],
     different: 0,
     editable: true,
+    hasPin: true,
     version: 1,
     ...extra,
   });
@@ -865,7 +1841,9 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     expect(rows[1]).toHaveTextContent('Hoofdkantoor');
     expect(rows[2]).toHaveTextContent('Gastvrouw/-heer');
     expect(rows[3]).toHaveTextContent('Bediening');
-    expect(rows[3]).toHaveTextContent('1 afwijkend van de functie');
+    // FEAT-024 P11: the prototype's "n/20" count with an "afwijkend" pill, and the active count in the subtitle.
+    expect(rows[3]).toHaveTextContent('afwijkend');
+    expect(screen.getByText('3 actief · 3 in totaal')).toBeInTheDocument();
   });
 
   it('without user.manage there is no staff screen', async () => {
@@ -875,7 +1853,8 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     expect(screen.queryByRole('heading', { level: 1, name: 'Medewerkers' })).toBeNull();
   });
 
-  it('switches a permission away from the role, counts it, saves it after step-up; back to the default', async () => {
+  // FEAT-024 P11 (DR-161 b): autosave — each switch is its own request (was: switches, then Save).
+  it('a permission switch is saved at once, after the step-up', async () => {
     let calls = 0;
     const api = staffApi({
       [`PUT ${BASE}/staff/${host.membershipId}/permissions`]: () => {
@@ -886,23 +1865,30 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     renderApp(`/l/${LOC_A}/settings/staff`);
     fireEvent.click(await screen.findByRole('button', { name: 'Hanna Host' }));
     expect(await screen.findByText('volgt de functie')).toBeInTheDocument();
+    // A permission the manager does not hold cannot be switched.
+    expect(screen.getByRole('switch', { name: 'Medewerkers beheren' })).toBeDisabled();
     const exportSwitch = screen.getByRole('switch', { name: 'Gastgegevens exporteren' });
     expect(exportSwitch).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(exportSwitch);
-    fireEvent.click(screen.getByRole('switch', { name: 'Annuleren en no-show' }));
-    expect(screen.getByText('2 afwijkend van de functie')).toBeInTheDocument();
-    // A permission the manager does not hold cannot be switched.
-    expect(screen.getByRole('switch', { name: 'Medewerkers beheren' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Terug naar de standaard van Gastvrouw/-heer' }));
-    expect(screen.getByText('volgt de functie')).toBeInTheDocument();
-    fireEvent.click(exportSwitch);
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
     // The step-up panel asks for fresh proof before the change goes through.
     expect(await screen.findByRole('region', { name: /bevestig/i })).toBeInTheDocument();
     expect(api.calls.find((c) => c.key === `PUT ${BASE}/staff/${host.membershipId}/permissions`)!.body).toEqual({
       version: 1,
       overrides: [{ permission: 'guest.export', granted: true }],
     });
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+  });
+
+  it('back to the default of the role sends no overrides', async () => {
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${floorStaff.membershipId}/permissions`]: () =>
+        ok({ ...floorStaff, overrides: [], permissions: FLOOR_ROLE, different: 0, version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Terug naar de standaard van Bediening' }));
+    expect(await screen.findByText('volgt de functie')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key.endsWith('/permissions'))!.body).toEqual({ version: 1, overrides: [] });
   });
 
   it('floor staff never get change or cancel; head office is read only', async () => {
@@ -916,21 +1902,107 @@ describe('Settings → Staff (FEAT-015; register DR-133, DR-152)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Olaf Owner' }));
     expect(await screen.findByText(/Het hoofdkantoor beheert de eigenaar/)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Functie' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+    // Read only: no PIN, no delete.
+    expect(screen.queryByRole('button', { name: 'Verwijderen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Nieuwe pincode' })).toBeNull();
   });
 
-  it('a role change keeps the overrides and names the ones that now equal the role', async () => {
+  it('a role change is saved at once, keeps the overrides and names the ones that now equal the role', async () => {
     const api = staffApi({
       [`PUT ${BASE}/staff/${floorStaff.membershipId}/role`]: () =>
-        ok({ ...floorStaff, role: { key: 'host', name: 'Host' }, version: 2 }),
+        ok({
+          ...floorStaff,
+          role: { key: 'host', name: 'Host' },
+          roleDefaults: HOST_ROLE,
+          permissions: HOST_ROLE,
+          overrides: [{ permission: 'report.read', granted: true, redundant: true }],
+          different: 0,
+          version: 2,
+        }),
     });
     renderApp(`/l/${LOC_A}/settings/staff`);
     fireEvent.click(await screen.findByRole('button', { name: 'Femke Floor' }));
     fireEvent.change(await screen.findByRole('combobox', { name: 'Functie' }), { target: { value: 'host' } });
-    expect(screen.getByText(/Nu gelijk aan de functie: Rapportage\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
-    await waitFor(() => expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/role`)).toBe(1));
+    expect(await screen.findByText(/Nu gelijk aan de functie: Rapportage\./)).toBeInTheDocument();
+    expect(screen.getByText('Femke Floor volgt nu de rechten van Gastvrouw/-heer.')).toBeInTheDocument();
     expect(api.calls.find((c) => c.key.endsWith('/role'))!.body).toEqual({ version: 1, roleKey: 'host' });
     expect(api.count(`PUT ${BASE}/staff/${floorStaff.membershipId}/permissions`)).toBe(0);
+  });
+
+  it('the Active switch in the list turns access off (FEAT-024 P11)', async () => {
+    const api = staffApi({
+      [`PUT ${BASE}/staff/${host.membershipId}/active`]: () => ok({ ...host, status: 'suspended', version: 2 }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    const access = await screen.findByRole('switch', { name: 'Toegang Hanna Host actief' });
+    expect(access).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(access);
+    expect(await screen.findByText('Hanna Host kan niet meer inloggen.')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key.endsWith('/active'))!.body).toEqual({ active: false, version: 1 });
+    expect(screen.getByRole('switch', { name: 'Toegang Hanna Host actief' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByText('2 actief · 3 in totaal')).toBeInTheDocument();
+    // Head office has no switch here.
+    expect(screen.queryByRole('switch', { name: 'Toegang Olaf Owner actief' })).toBeNull();
+  });
+
+  it('a new PIN is shown once; "no PIN" shows in the list (FEAT-024 P11)', async () => {
+    const noPin = { ...host, hasPin: false };
+    staffApi({
+      [`GET ${BASE}/staff`]: () => ok({ ...list, items: [owner, noPin, floorStaff] }),
+      [`POST ${BASE}/staff/${host.membershipId}/pin`]: () =>
+        ok({ pin: '482913', member: { ...noPin, hasPin: true, version: 2 } }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    expect(await screen.findByText('geen pincode')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Hanna Host' }));
+    expect(await screen.findByText('Pincode ontbreekt')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Nieuwe pincode' })[0]!);
+    expect(await screen.findByText('482913')).toBeInTheDocument();
+    expect(screen.getByText(/maar één keer getoond/)).toBeInTheDocument();
+    expect(screen.getByText('Pincode ingesteld')).toBeInTheDocument();
+    expect(screen.queryByText('geen pincode')).toBeNull();
+  });
+
+  it('Delete asks first, then revokes the access (FEAT-024 P11)', async () => {
+    const api = staffApi({ [`DELETE /memberships/${host.membershipId}`]: () => ok() });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Hanna Host' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Verwijderen' }));
+    expect(api.count(`DELETE /memberships/${host.membershipId}`)).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, verwijderen' }));
+    expect(await screen.findByText('Hanna Host verwijderd.')).toBeInTheDocument();
+    expect(api.count(`DELETE /memberships/${host.membershipId}`)).toBe(1);
+  });
+
+  it('"Staff member +" invites by e-mail with the role (FEAT-024 P11)', async () => {
+    const api = staffApi({
+      [`POST /orgs/${ORG}/users/invite`]: (body) =>
+        ok({
+          id: id(9),
+          userId: id(59),
+          organisationId: ORG,
+          locationId: LOC_A,
+          role: { key: (body as { roleKey: string }).roleKey, name: 'Floor staff' },
+          status: 'invited',
+          invitedAt: '2026-12-09T10:00:00.000Z',
+          acceptedAt: null,
+        }),
+    });
+    renderApp(`/l/${LOC_A}/settings/staff`);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Medewerker' }))[0]!);
+    expect(await screen.findByText('Vul voor- en achternaam in')).toBeInTheDocument();
+    const send = screen.getByRole('button', { name: 'Uitnodiging versturen' });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Voornaam/), { target: { value: 'Ivo' } });
+    fireEvent.change(screen.getByLabelText(/Achternaam/), { target: { value: 'Invite' } });
+    fireEvent.change(screen.getByLabelText(/E-mailadres/), { target: { value: 'ivo@example.nl' } });
+    fireEvent.click(send);
+    expect(await screen.findByText('Uitnodiging verstuurd naar ivo@example.nl.')).toBeInTheDocument();
+    expect(api.calls.find((c) => c.key.endsWith('/users/invite'))!.body).toMatchObject({
+      email: 'ivo@example.nl',
+      name: 'Ivo Invite',
+      roleKey: 'floor_staff',
+      locationId: LOC_A,
+    });
   });
 });

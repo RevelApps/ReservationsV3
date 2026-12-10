@@ -1577,3 +1577,1554 @@ tr[draggable='true'] .grouprow {
   border-radius: 8px;
   background: #ffffff;
 }
+
+/* FEAT-024 P1: a settings card in a stack takes the height of its content
+   (the POS "Add a connection" form was cut off by the card's fixed height). */
+.setstack > .edcard.setcard {
+  height: auto;
+  flex: none;
+}
+/* The widget editor's tabs as the prototype's full-width segmented control;
+   they share the width, so none is cut off. */
+.wde-tabs {
+  gap: 0;
+  margin: 12px 16px 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-btn);
+  overflow: hidden;
+}
+.wde-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  border-bottom: 0;
+  border-radius: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wde-tabs button + button {
+  border-left: 1px solid var(--hairline);
+}
+.wde-tabs button.on {
+  background: var(--signal);
+  color: var(--action-text, #fff);
+}
+
+/* FEAT-024 P8: Tables & zones as in the prototype v48 (zone grip, table tiles, combination chips). */
+.zgrip {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  border-radius: var(--r-btn);
+  cursor: grab;
+  color: var(--ink-3);
+}
+.zgrip:hover {
+  color: var(--ink);
+  background: var(--surface-0);
+}
+.zgrip:active {
+  cursor: grabbing;
+}
+.zgrip svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.tbl tr.dragging {
+  opacity: 0.5;
+}
+.zacts {
+  display: inline-flex;
+  gap: 4px;
+}
+.zonechips {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.tbtile {
+  width: 64px;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.tbtile:hover {
+  border-color: var(--ink-3);
+}
+.tbtile b {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.tbtile small {
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+}
+.tpick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--input-bg);
+  padding: 8px;
+  min-height: var(--ctl-h2);
+  align-items: center;
+}
+.tchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.tchip button {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  cursor: pointer;
+  color: var(--ink-3);
+  min-width: 24px;
+  min-height: 24px;
+}
+.tchip button:hover {
+  color: var(--critical);
+}
+
+/* FEAT-024 P8: Opening hours as in the prototype v48 (services per day). */
+.wk {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 8px 14px;
+  align-items: center;
+}
+.wk .wkrow {
+  display: contents;
+}
+.wk .d {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.svc {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+button.svc:hover {
+  border-color: var(--ink-3);
+}
+.svc.on {
+  border-color: var(--signal);
+  background: var(--signal-soft);
+  color: var(--signal);
+}
+.svc.closed {
+  color: var(--ink-3);
+  font-weight: 500;
+  cursor: default;
+}
+
+/* FEAT-024 P8: Bookability as in the prototype v48 (availability calendar, exception editor). */
+.avcal {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  overflow: auto;
+  box-shadow: var(--shadow-card);
+}
+.avhead {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--hairline);
+}
+.avcorner,
+.avaxis {
+  width: 52px;
+  flex: none;
+  position: sticky;
+  left: 0;
+  background: var(--surface-1);
+  border-right: 1px solid var(--hairline);
+}
+.avcorner {
+  z-index: 4;
+}
+.avaxis {
+  z-index: 2;
+}
+.avdh {
+  flex: 1;
+  min-width: 74px;
+  padding: 8px 4px;
+  text-align: center;
+  border-right: 1px solid var(--divider);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.avdh small {
+  display: block;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.avdh.today {
+  background: var(--color-brand-tint);
+  color: #5e5c40;
+}
+.avbody {
+  display: flex;
+  position: relative;
+}
+.avaxis i {
+  display: block;
+  height: 34px;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  font-style: normal;
+  text-align: right;
+  padding: 0 6px;
+  transform: translateY(-6px);
+}
+.avcol {
+  flex: 1;
+  min-width: 74px;
+  position: relative;
+  border-right: 1px solid var(--divider);
+}
+.avcol .hr {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--divider);
+}
+.avblk {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  border-radius: 6px;
+  padding: 4px 5px;
+  font-size: var(--fs-cap);
+  font-weight: 600;
+  overflow: hidden;
+  border: 1px solid transparent;
+  text-align: left;
+}
+.avblk.res {
+  background: #e4f1e3;
+  border-color: #a3cba1;
+  color: #234f27;
+}
+.avblk.dicht {
+  background: #f2f2ee;
+  border-color: #e2e2db;
+  color: #7a7a72;
+}
+.avblk.spopen,
+.avblk.spclose {
+  left: auto;
+  right: 3px;
+  width: 46%;
+  cursor: pointer;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.avblk.spopen {
+  background: rgba(217, 164, 65, 0.18);
+  border-color: rgba(217, 164, 65, 0.55);
+  color: #8a6013;
+}
+.avblk.spclose {
+  background: rgba(200, 75, 75, 0.12);
+  border-color: rgba(200, 75, 75, 0.42);
+  color: #93393b;
+}
+.avlegend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-top: 1px solid var(--divider);
+  font-size: 12.5px;
+  color: var(--ink-2);
+  position: sticky;
+  left: 0;
+}
+.avlegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.avlegend i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: block;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+.chkrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  margin-right: 22px;
+}
+.chk {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1.5px solid var(--hairline);
+  background: var(--surface-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex: none;
+  cursor: pointer;
+}
+.chk.on {
+  border-color: var(--signal);
+  background: var(--signal);
+}
+.chk.on::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #fff;
+}
+.shiftcard {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  overflow: hidden;
+}
+.shiftcard .sh-h {
+  padding: 9px 12px;
+  background: var(--surface-0);
+  border-bottom: 1px solid var(--divider);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.shiftcard .sh-b {
+  padding: 10px 12px;
+}
+.shiftcard input {
+  min-height: 36px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  background: var(--input-bg);
+  padding: 0 9px;
+  font-size: 13.5px;
+  width: 100%;
+}
+
+/* FEAT-024 P8: Length of stay and Arrival management as in the prototype v48. */
+.stayrow td {
+  white-space: nowrap;
+}
+.stayrow.cust {
+  background: var(--color-brand-tint);
+}
+.stayrow.cust td {
+  border-color: #dedecb;
+}
+.daybox {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1.5px solid var(--hairline);
+  background: var(--surface-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.daybox.on {
+  border-color: var(--signal);
+  background: var(--signal);
+}
+.daybox.on::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #fff;
+}
+.daybox.fixed {
+  border: none;
+  background: none;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.bulkbar {
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.bulkbar .bf {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bulkbar .bf > span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.amwrap {
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+  overflow: auto;
+}
+.amgrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(136px, 1fr);
+  min-width: max-content;
+}
+.amcol {
+  border-right: 1px solid var(--divider);
+  min-width: 136px;
+}
+.amcol:last-child {
+  border-right: none;
+}
+.amday {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--surface-1);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.amday small {
+  display: block;
+  font-size: var(--fs-cap);
+  font-weight: 500;
+  color: var(--ink-3);
+  margin-top: 1px;
+}
+.ambody {
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+}
+.amslot {
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  background: var(--surface-0);
+  padding: 9px 10px;
+  text-align: left;
+  width: 100%;
+  transition: all var(--m-fast) var(--ease);
+}
+.amslot:hover {
+  border-color: var(--signal);
+  background: var(--surface-1);
+}
+.amslot.on {
+  border-color: var(--signal);
+  background: var(--selected);
+  box-shadow: inset 0 0 0 1px var(--signal);
+}
+.amslot b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.amslot span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 1px;
+}
+.amslot.vol span {
+  color: var(--caution);
+  font-weight: 600;
+}
+.amadd {
+  border: 1.5px dashed var(--hairline);
+  border-radius: 9px;
+  padding: 9px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  background: none;
+}
+.amadd:hover {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+.hmnum {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--color-brand-primary);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.hmnum.q {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+  background: var(--color-brand-tint);
+  color: var(--color-brand-primary);
+}
+.hmbar {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  overflow: hidden;
+}
+.hmbar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-brand-primary);
+  border-radius: 99px;
+  transition: width var(--m-base) var(--ease);
+}
+
+/* FEAT-024 P9: a description cell on one line (the prototype's tag lists). */
+.tbl td.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* FEAT-024 P9: the widget overview (prototype `.bw-kl`, the code line). */
+.bw-kl {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.bw-kl i {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  outline: 1px solid var(--hairline);
+  flex: none;
+}
+.codebox {
+  background: var(--surface-0);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-input);
+  padding: 11px 13px;
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+}
+
+/* FEAT-024 P9: the e-mail fields as the prototype's tokens. */
+.token {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  padding: 4px 9px;
+  min-height: 32px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--hairline);
+  background: var(--surface-1);
+  color: var(--ink-2);
+}
+.token:hover {
+  border-color: var(--signal);
+  color: var(--signal);
+}
+
+/* FEAT-024 P9 (DR-161 ab): the menu file — drop area and file row as in the prototype. */
+.drop {
+  border: 1.5px dashed var(--hairline);
+  border-radius: var(--r-card);
+  padding: 24px 18px;
+  text-align: center;
+  background: var(--surface-0);
+  display: block;
+  width: 100%;
+  cursor: pointer;
+}
+.drop:hover,
+.drop:focus-within {
+  border-color: var(--signal);
+}
+.drop b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.drop span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.drop svg {
+  width: 22px;
+  height: 22px;
+  margin-bottom: 8px;
+}
+.filerow {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+.fileic {
+  width: 36px;
+  height: 44px;
+  border-radius: 5px;
+  background: var(--critical-soft);
+  color: var(--critical);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  flex: none;
+}
+.filerow .fx {
+  flex: 1;
+  min-width: 0;
+}
+.filerow .fx b {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filerow .fx span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 1px;
+}
+
+/* FEAT-024 P10: the setup steps (prototype v48 `SCR.setup`). */
+.work-main .hmgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(288px, 24vw, 340px);
+  gap: 20px;
+}
+.hmgrid > * {
+  min-width: 0;
+}
+@media (max-width: 1240px) {
+  .work-main .hmgrid {
+    grid-template-columns: 1fr;
+  }
+}
+.hmside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hmside .card {
+  padding: 16px 18px;
+}
+.hmside .card + .card {
+  margin-top: 0;
+}
+.hmside h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+.hmhero {
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--surface-1);
+  box-shadow: var(--shadow-card);
+  padding: 20px 24px;
+}
+.hmsteps {
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.hmstep {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 18px;
+  border-bottom: 1px solid var(--divider);
+}
+.hmstep:last-child {
+  border-bottom: none;
+}
+.hmstep .hs-txt {
+  flex: 1;
+  min-width: 0;
+}
+.hmstep .hs-txt b {
+  font-size: 14.5px;
+  font-weight: 600;
+  display: block;
+}
+.hmstep .hs-txt span {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  display: block;
+  margin-top: 1px;
+}
+.hmstep > button.act {
+  flex: 0 1 196px;
+  width: 196px;
+  min-width: 128px;
+  justify-content: center;
+}
+.hmstep > .st {
+  flex: 0 1 124px;
+  width: 124px;
+  justify-content: center;
+}
+@media (max-width: 1100px) {
+  .hmstep > button.act,
+  .hmstep > .st {
+    flex: none;
+    width: auto;
+  }
+}
+@media (max-width: 860px) {
+  .hmstep {
+    flex-wrap: wrap;
+  }
+  .hmstep .hs-txt {
+    flex: 1 1 100%;
+    order: 3;
+  }
+}
+.hmtile {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.hmtile svg {
+  width: 20px;
+  height: 20px;
+}
+.hmqa {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 500;
+  background: none;
+}
+.hmqa:hover {
+  color: var(--color-brand-primary);
+}
+.hmqa svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+  flex: none;
+}
+.hmqa:hover svg {
+  color: var(--color-brand-primary);
+}
+.hmgrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background: var(--surface-1);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  margin-top: 14px;
+}
+.hmgrow .em {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--color-brand-tint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  flex: none;
+}
+.hmgrow.almost {
+  margin: 0 0 16px;
+  border-color: color-mix(in srgb, var(--color-brand-primary) 30%, var(--hairline));
+  background: var(--color-brand-tint);
+}
+.botcard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-1);
+  text-align: left;
+  width: 100%;
+  box-shadow: var(--shadow-card);
+}
+.botcard:hover {
+  border-color: var(--color-brand-primary);
+}
+.botcard .ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--color-brand-tint);
+  color: var(--color-brand-primary);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.botcard .tx {
+  flex: 1;
+  min-width: 0;
+}
+.botcard .tx b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.botcard .tx small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 1px;
+}
+
+/* FEAT-024 P10: Integrations and More from Guestit (prototype v48 `SCR.intg`, `SCR.more`). */
+.intg {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--divider);
+}
+.intg:last-child {
+  border-bottom: none;
+}
+.intg .lg {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  flex: none;
+}
+.intg .tx {
+  flex: 1;
+  min-width: 0;
+}
+.intg .tx b {
+  font-size: 14.5px;
+  font-weight: 600;
+  display: block;
+}
+.intg .tx span {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  display: block;
+  margin-top: 1px;
+  line-height: 1.4;
+}
+@media (max-width: 700px) {
+  .intg {
+    flex-wrap: wrap;
+  }
+  .intg .tx {
+    flex: 1 1 calc(100% - 60px);
+  }
+}
+.card.dark {
+  background: var(--nav-bg);
+  border-color: transparent;
+  color: #f0f0ec;
+}
+.card.dark h3 {
+  color: #fff;
+}
+.card.dark p {
+  color: #9c9c93;
+}
+.ups-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 37px;
+  border-radius: 9px;
+  background: var(--color-brand-primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.g-kruim {
+  font-size: 13px;
+  color: var(--ink-3);
+  margin: 0 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.g-kruim .btn-text {
+  padding: 0;
+  min-height: 0;
+}
+
+/* FEAT-024 P10 (DR-161 af): Settings → Reviews (prototype `SCR.reviews`). */
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--hairline);
+}
+.stars i {
+  font-style: normal;
+}
+.stars i.on {
+  color: #d9a400;
+}
+.revsum {
+  gap: 16px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.revavg {
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.revdist {
+  flex: 1;
+  min-width: 160px;
+}
+.revdist .rowflex {
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.revtopics {
+  flex: 1;
+  min-width: 200px;
+}
+.revtopics .spread {
+  padding: 5px 0;
+}
+.rev {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.rev:hover {
+  background: var(--surface-0);
+}
+.rev.on {
+  background: var(--selected);
+}
+.rev .revtxt {
+  display: block;
+  line-height: 1.55;
+}
+.rev .revreply {
+  display: block;
+  margin: 10px 0 0;
+}
+
+/* FEAT-024 P11 (DR-161 ah): the new PIN, shown once. */
+.staffpin {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+.staffpin-code {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--ink);
+}
+
+/* FEAT-024 (DR-161 ao): the widget editor laid out as the prototype's `SCR.wed`. */
+.wed-acties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider, var(--hairline));
+}
+.wed-acties .wde-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.wed-acties .wde-status svg {
+  width: 16px;
+  height: 16px;
+  color: #2e7d46;
+}
+.wed-acties .btn-primary {
+  min-width: 120px;
+  justify-content: center;
+}
+.wde-wrap .wde {
+  grid-template-columns: minmax(300px, min(470px, 44%)) minmax(0, 1fr);
+  gap: 0;
+  height: calc(100dvh - var(--wde-top, 240px));
+  min-height: 360px;
+}
+.wde-wrap .wde.wde-full {
+  grid-template-areas: 'preview';
+  grid-template-columns: minmax(0, 1fr);
+}
+.wde-wrap .wde-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 28px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.wde-wrap .wde-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+.wde-wrap .wde-tabs button.on {
+  background: #1f1f1e;
+  color: #fff;
+}
+.wed-panel,
+.wed-panel > .wde-fields,
+.wed-meerin {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wed-panel .card {
+  margin: 0;
+  padding: 16px;
+}
+.wed-panel h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.wed-panel .card .sub {
+  margin: 10px 0 0;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+.wed-panel .card h3 + .sub {
+  margin: 0 0 12px;
+}
+.wed-panel .field {
+  margin-top: 10px;
+}
+.wed-panel .edsec {
+  padding: 0;
+  border: 0;
+}
+.wed-kop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.wed-kop h3 {
+  margin: 0;
+}
+.wed-lay {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.wed-lay button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.wed-lay .th {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-0);
+}
+.wed-lay button.on .th {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.wed-lay svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wed-lay.groot svg {
+  max-height: 128px;
+}
+.wed-lay .vink {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1f1f1e;
+  color: #fff;
+}
+.wed-lay .vink svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+}
+.wed-f {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+}
+.wed-f > label,
+.wed-f > .l {
+  font-size: var(--fs-cap);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.wed-f select,
+.wed-lijn select {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+  font: inherit;
+  color: var(--ink);
+}
+.wed-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.wed-seg button,
+.wed-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--surface-1);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.wed-seg button[aria-pressed='true'],
+.wed-pills button[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.wed-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.wed-pills svg {
+  width: 18px;
+  height: 18px;
+}
+.wed-lijn {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.wed-lijn label {
+  font-size: 14px;
+  color: var(--ink);
+}
+.wed-lijn input[type='range'] {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--ink);
+}
+.wed-lijn output {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wed-meer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  flex: none;
+  cursor: pointer;
+}
+.wed-meer.klein {
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.wed-meer svg {
+  width: 18px;
+  height: 18px;
+}
+.wed-kl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wed-kl label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wed-kl input {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.wed-lbg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.wed-lbg input {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+  cursor: pointer;
+}
+.wed-arr {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.wed-arr .twee {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.wed-arr .field {
+  margin: 0;
+}
+.wed-rowbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wed-inline {
+  padding: 0;
+  min-height: 0;
+}
+.wed-panel .wde-pkglist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* The stage: the bar, the dotted viewport, the note under it. */
+.wde-wrap .wde-preview {
+  border: 0;
+  border-left: 1px solid var(--divider, var(--hairline));
+  border-radius: 0;
+  background: none;
+}
+.wde-wrap .wde-previewbar {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 18px 12px;
+  border-bottom: 0;
+  background: none;
+}
+.wde-wrap .wed-vp {
+  padding: 22px 18px 28px;
+  background: #f3f1ec radial-gradient(rgb(0 0 0 / 9%) 1px, transparent 1.2px) 0 0 / 18px 18px;
+  border-top: 1px solid var(--divider, var(--hairline));
+}
+.wde-wrap .wde-device {
+  border-radius: 18px;
+  box-shadow:
+    0 10px 34px rgb(0 0 0 / 14%),
+    0 0 0 1px rgb(0 0 0 / 6%);
+}
+.wed-noot {
+  flex: none;
+  margin: 0;
+  padding: 8px 18px 12px;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  text-align: center;
+  border-top: 1px solid var(--divider, var(--hairline));
+}
+@container wde (max-width: 700px) {
+  .wde-wrap .wde {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wde-wrap .wde-preview {
+    border-left: 0;
+  }
+}
+.wed-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wed-opt button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-1);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.wed-opt button.on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.wed-opt b {
+  display: block;
+  font-size: 15px;
+}
+.wed-opt span span {
+  display: block;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+}
+.wed-opt svg {
+  flex: none;
+  width: 40px;
+  height: 32px;
+}
+.wed-meerin .card .edsec {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wed-meerin .card .edsec + .edsec {
+  margin-top: 16px;
+}
+.wed-panel textarea {
+  font: inherit;
+}
+.wde-wrap .wde-edit {
+  padding-top: 0;
+}
+.wde-wrap .wde-tabs {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .wde-wrap .wde > :not(.wde-phone-note),
+  .wde-wrap .wed-acties {
+    display: none;
+  }
+  .wde-wrap .wde {
+    height: auto;
+    min-height: 0;
+  }
+}
+/* The preview scrolls without a visible scroll bar, as in the prototype (product owner, 2026-12-10). */
+.wde-device {
+  scrollbar-width: none;
+}
+.wde-device::-webkit-scrollbar {
+  display: none;
+}
+/* FEAT-024 (DR-161 ao): the prototype's top of the editor — the actions on the heading's row, one row of pills. */
+.wed-head {
+  align-items: flex-start;
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider, var(--hairline));
+}
+.wed-head > div:first-child {
+  flex: 1 1 auto;
+}
+.wed-head .wed-acties {
+  margin-left: auto;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.wde-wrap .wde-previewbar {
+  flex-wrap: nowrap;
+  padding: 10px 16px;
+}
+.wde-wrap .wde-previewbar .wed-pills {
+  flex-wrap: nowrap;
+}
+.wde-wrap .wde-previewbar .wed-pills button {
+  font-size: 15px;
+  padding: 0 16px;
+}
+.wde-wrap .wde-previewbar .wed-pills + .wed-pills {
+  margin-left: auto;
+}
+/* The widget's preview note is for screen readers; the line under the stage says it on screen (as the prototype). */
+.wde-preview .pub-preview-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.wde-wrap .wde-preview .wde-previewbar {
+  flex-direction: row;
+  align-items: center;
+}

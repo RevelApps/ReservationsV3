@@ -25,42 +25,80 @@ function setup(permissions = ['location.read', 'reservation.read', 'settings.mod
   });
 }
 
+// FEAT-024 P1 (DR-161): the prototype's shell — a flat rail; only Settings
+// (and head office) has a page menu; the page search sits under Help.
+const openHelp = () => fireEvent.click(screen.getByRole('button', { name: 'Hulp' }));
+
 describe('CMS navigation in the reservation workspace', () => {
-  it('keeps the module rail in settings and returns to the last visited page of a module', async () => {
+  it('shows the prototype rail with the other Guestit products at the bottom', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/reservations`);
+    const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
+    const names = within(rail)
+      .getAllByRole('link')
+      .map((a) => a.textContent);
+    // Guests and Messages need permissions this user lacks; the products follow.
+    expect(names).toEqual([
+      'Vandaag',
+      'Boekingen',
+      'Toewijzen',
+      'Tafels',
+      'Wachtlijst',
+      'Rapportage',
+      'Control',
+      'Teams',
+    ]);
+    expect(within(rail).getByRole('button', { name: 'Beheer' })).toBeInTheDocument();
+    const products = within(rail).getByRole('group', { name: 'Naar een andere Guestit-omgeving' });
+    expect(within(products).getByRole('link', { name: 'Naar Guestit Control' })).toHaveAttribute(
+      'href',
+      'https://guestitcms.netlify.app/',
+    );
+    expect(within(products).getByRole('link', { name: 'Naar Guestit Teams' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Gebruikersmenu' })).toHaveTextContent('MMMila ManagerManager');
+  });
+
+  it('keeps the module rail in settings and returns to the last visited settings page', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/floor`);
     const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    fireEvent.click(within(rail).getByRole('button', { name: 'Instellingen' }));
+    fireEvent.click(within(rail).getByRole('button', { name: 'Beheer' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`));
-    expect(within(rail).getByRole('button', { name: 'Instellingen' })).toHaveAttribute('aria-current', 'true');
-    expect(within(rail).getByRole('link', { name: 'Rapportages' })).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('navigation', { name: 'Paginamenu' })).getByRole('link', { name: 'Restaurantgegevens' }),
-    ).toHaveAttribute('aria-current', 'page');
-    fireEvent.click(within(rail).getByRole('button', { name: 'Boekingen' }));
+    expect(within(rail).getByRole('button', { name: 'Beheer' })).toHaveAttribute('aria-current', 'true');
+    expect(within(rail).getByRole('link', { name: 'Rapportage' })).toBeInTheDocument();
+    const pages = screen.getByRole('navigation', { name: 'Paginamenu' });
+    expect(within(pages).getByRole('link', { name: 'Restaurantgegevens' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(within(pages).getByRole('link', { name: 'Reserveringsfases' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/phases`));
+    fireEvent.click(within(rail).getByRole('link', { name: 'Tafels' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/floor`));
-    expect(screen.getByRole('link', { name: 'Tafeloverzicht' })).toHaveAttribute('aria-current', 'page');
+    expect(within(rail).getByRole('link', { name: 'Tafels' })).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(within(rail).getByRole('button', { name: 'Beheer' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/phases`));
     await act(() => router.navigate(-1));
-    expect(within(rail).getByRole('button', { name: 'Instellingen' })).toHaveAttribute('aria-current', 'true');
+    expect(within(rail).getByRole('link', { name: 'Tafels' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('opens a section with one page straight from the rail, without a page menu', async () => {
     setup();
     const { router } = renderApp(`/l/${LOC_A}/floor`);
     const rail = await screen.findByRole('navigation', { name: 'Hoofdmenu' });
-    fireEvent.click(within(rail).getByRole('link', { name: 'Rapportages' }));
+    fireEvent.click(within(rail).getByRole('link', { name: 'Rapportage' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reports`));
-    expect(within(rail).getByRole('link', { name: 'Rapportages' })).toHaveAttribute('aria-current', 'page');
+    expect(within(rail).getByRole('link', { name: 'Rapportage' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).not.toBeInTheDocument();
   });
 
-  it('searches only permitted pages and lets the keyboard open the result', async () => {
+  it('searches only permitted pages from Help and lets the keyboard open the result', async () => {
     setup(['location.read', 'reservation.read']);
     const { router } = renderApp(`/l/${LOC_A}/reservations`);
-    const search = await screen.findByRole('searchbox', { name: 'Zoek een pagina' });
+    await screen.findByRole('navigation', { name: 'Hoofdmenu' });
+    openHelp();
+    const search = screen.getByRole('searchbox', { name: 'Zoek een pagina' });
     fireEvent.change(search, { target: { value: 'rapport' } });
     expect(within(screen.getByRole('search')).getByRole('status')).toHaveTextContent('0 pagina’s gevonden');
-    expect(screen.queryByRole('link', { name: 'Rapportages' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Rapportage' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hoofdkantoor' })).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'fases' } });
     fireEvent.keyDown(search, { key: 'ArrowDown' });
@@ -68,24 +106,23 @@ describe('CMS navigation in the reservation workspace', () => {
     expect(result).toHaveFocus();
     fireEvent.click(result);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/phases`));
-    expect(search).toHaveValue('');
-    expect(within(screen.getByRole('search')).queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Zoek een pagina' })).not.toBeInTheDocument();
   });
 
   it('collapses the compact page menu after navigation and restores focus on Escape', async () => {
     setup(undefined, true);
-    const { router } = renderApp(`/l/${LOC_A}/reservations`);
+    const { router } = renderApp(`/l/${LOC_A}/settings/general`);
     const toggle = await screen.findByRole('button', { name: 'Paginamenu' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).not.toBeInTheDocument();
     fireEvent.click(toggle);
-    const link = screen.getByRole('link', { name: 'Wachtlijst' });
+    const link = screen.getByRole('link', { name: 'Openingstijden' });
     link.focus();
     fireEvent.keyDown(link, { key: 'Escape' });
     expect(toggle).toHaveFocus();
     fireEvent.click(toggle);
-    fireEvent.click(screen.getByRole('link', { name: 'Wachtlijst' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/waitlist`));
+    fireEvent.click(screen.getByRole('link', { name: 'Openingstijden' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/hours`));
     expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).not.toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveFocus();
   });
@@ -117,7 +154,7 @@ describe('layout on a tablet', () => {
 
   it('keeps the page menu beside the screen, as on a laptop', async () => {
     tablet();
-    renderApp(`/l/${LOC_A}/reservations`);
+    renderApp(`/l/${LOC_A}/settings/general`);
     expect(await screen.findByRole('navigation', { name: 'Paginamenu' })).toBeInTheDocument();
     expect(document.documentElement.dataset.layout).toBe('desktop');
     expect(document.documentElement.dataset.nav).toBeUndefined();
@@ -125,8 +162,9 @@ describe('layout on a tablet', () => {
 
   it('switches to the adapted tablet view and back, keeping the screen and its state (AC-3)', async () => {
     tablet();
-    const { router } = renderApp(`/l/${LOC_A}/waitlist`);
+    const { router } = renderApp(`/l/${LOC_A}/settings/general`);
     await screen.findByRole('navigation', { name: 'Paginamenu' });
+    openHelp();
     const search = within(screen.getByRole('search')).getByRole('searchbox');
     fireEvent.change(search, { target: { value: 'wacht' } });
 
@@ -139,7 +177,7 @@ describe('layout on a tablet', () => {
     expect(document.documentElement.dataset.nav).toBe('overlay');
     expect(localStorage.getItem('guestit.layoutMode')).toBe('touch');
     expect(screen.queryByRole('navigation', { name: 'Paginamenu' })).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/waitlist`);
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`);
     expect(search).toHaveValue('wacht');
 
     fireEvent.click(screen.getByRole('button', { name: 'Gebruikersmenu' }));
@@ -149,7 +187,7 @@ describe('layout on a tablet', () => {
     expect(document.documentElement.dataset.layout).toBe('desktop');
     expect(localStorage.getItem('guestit.layoutMode')).toBeNull();
     expect(screen.getByRole('navigation', { name: 'Paginamenu' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/waitlist`);
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/settings/general`);
     expect(within(screen.getByRole('search')).getByRole('searchbox')).toBe(search);
     expect(search).toHaveValue('wacht');
   });

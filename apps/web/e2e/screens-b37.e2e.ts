@@ -54,21 +54,20 @@ for (const view of VIEWS) {
     };
 
     await page.goto(`/book/${slug}?date=${amsterdam(view.days)}`);
-    const next = page.getByRole('button', { name: t('Kies een tijd', 'Choose a time') });
-    await expect(next).toBeEnabled();
-    await shot('01-party-and-date');
-    await next.click();
+    // FEAT-024: party, date and times on one first screen; a tapped time is selected, Continue takes it.
     const times = page.getByRole('group', { name: t('Beschikbare tijden', 'Available times') });
     await expect(times.getByRole('button').first()).toBeVisible();
-    await shot('02-times');
+    await shot('01-party-and-date');
     await times.getByRole('button').nth(2).click();
-    await expect(page.getByRole('heading', { name: t('Bijna klaar', 'Almost done') })).toBeVisible();
+    const next = page.getByRole('button', { name: t('Verder', 'Continue') });
+    await expect(next).toBeEnabled();
+    await shot('02-times');
+    await next.click();
+    await expect(page.getByRole('heading', { name: t('Je gegevens', 'Your details') })).toBeVisible();
     await fill(page, view.english, `screens-${view.tag}-${view.lang}-${Date.now()}@e2e.invalid`);
     await shot('03-details');
-    await page.getByRole('button', { name: t('Reservering bevestigen', 'Confirm reservation') }).click();
-    await expect(
-      page.getByRole('heading', { name: t('Je tafel is gereserveerd', 'Your table is booked') }),
-    ).toBeVisible();
+    await page.getByRole('button', { name: t('Reserveren', 'Reserve') }).click();
+    await expect(page.getByRole('heading', { name: t('Je tafel staat klaar.', 'Your table is ready.') })).toBeVisible();
     await shot('04-confirmation');
 
     const manage = await page

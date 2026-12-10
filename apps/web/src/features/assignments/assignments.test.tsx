@@ -194,7 +194,7 @@ describe('the "to be assigned" work list', () => {
   it('in English', async () => {
     setup({ rows: [unassigned(1)], locale: 'en' });
     renderApp(`/l/${LOC_A}/assign`);
-    expect(await screen.findByRole('heading', { name: 'To be assigned' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Still to assign' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Give Gast 1 the best free table' })).toBeInTheDocument();
   });
 });
@@ -225,13 +225,15 @@ describe('the floor overview', () => {
     expect(screen.queryByRole('button', { name: /Walk-in/ })).toBeNull();
   });
 
-  it('an occupied table opens its reservation; a free one starts a new reservation there', async () => {
+  it('an occupied table opens its reservation; a free one starts a new reservation there (on Tables itself)', async () => {
     const rows = [reservation(1, { time: '17:00', seatId: K1, visitStatus: 'seated' })];
     setup({ rows });
     const { router } = renderApp(`/l/${LOC_A}/floor?date=${DATE}`);
     fireEvent.click(await screen.findByRole('button', { name: 'K1, bezet: Gast 1, 2 gasten' }));
     await waitFor(() => expect(router.state.location.search).toContain(`r=${rows[0]!.id}`));
-    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/reservations`);
+    // FEAT-024 P4 (prototype SCR.floor): the reservation opens in the right pane of Tables itself.
+    expect(router.state.location.pathname).toBe(`/l/${LOC_A}/floor`);
+    expect(await screen.findByRole('dialog', { name: 'Gast 1' })).toBeInTheDocument();
     await router.navigate(`/l/${LOC_A}/floor?date=${DATE}`);
     fireEvent.click(await screen.findByRole('button', { name: 'K2, vrij' }));
     await waitFor(() => expect(router.state.location.search).toContain(`r=new&table=${K2}`));
@@ -308,7 +310,7 @@ describe('placing a walk-in (today)', () => {
   it('without table.assign there is no walk-in button', async () => {
     setup({ permissions: ['location.read', 'reservation.read', 'reservation.create'] });
     renderApp(`/l/${LOC_A}/floor`);
-    await screen.findByRole('heading', { name: 'Tafeloverzicht' });
+    await screen.findByRole('heading', { name: 'Tafels' });
     expect(screen.queryByRole('button', { name: /^Walk-in/ })).toBeNull();
   });
 });
@@ -358,20 +360,17 @@ describe('provisional and locked tables in the reservation screens (DR-71)', () 
       },
     });
     renderApp(page(`&r=${r.id}`));
-    const select = await screen.findByLabelText('Tafel');
-    await waitFor(() =>
-      expect(
-        within(select)
-          .getAllByRole('option')
-          .map((o) => o.textContent),
-      ).toContain('K1 · 4 plaatsen · Kamer · Beste match'),
-    );
+    // FEAT-024 P5: the tables are chips (prototype), the server's best one marked "Beste match".
+    const seats = await screen.findByRole('group', { name: 'Tafel' });
+    const chip = (label: string) => within(seats).getByText(label).closest('button')!;
+    await waitFor(() => expect(chip('K1')).toHaveTextContent('K1 4pBeste match'));
+    expect(chip('K2')).toHaveAttribute('title', 'Kamer · 4 plaatsen');
     expect(screen.getAllByText('Voorlopig').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Tafel vastzetten' }));
     await screen.findByText('Tafel vastgezet.');
     expect(api.calls.find((c) => c.key.endsWith('/lock'))!.body).toEqual({ version: 1 });
-    await waitFor(() => expect(screen.getByLabelText('Tafel')).toBeDisabled());
+    await waitFor(() => expect(chip('K2')).toBeDisabled());
     expect(screen.getByText(/Ontgrendel hem om tafel, tijd, duur of gezelschap te wijzigen/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Meer acties' }));
     expect(screen.getByRole('menuitem', { name: 'Tafel ontgrendelen' })).toBeInTheDocument();

@@ -17,7 +17,7 @@ async function signedIn(page: Page, person: Person) {
 test.describe('reports', () => {
   test('a manager opens the reports: figures, charts, days; another period; English', async ({ page }) => {
     await signedIn(page, env.people.manager);
-    await page.getByRole('link', { name: 'Rapportages' }).click();
+    await page.getByRole('link', { name: 'Rapportage' }).click();
     await expect(page).toHaveURL(new RegExp(`/l/${UTRECHT}/reports$`));
     const tiles = page.getByRole('list', { name: 'Kerncijfers' });
     await expect(tiles.getByRole('listitem')).toHaveCount(8);
@@ -26,7 +26,8 @@ test.describe('reports', () => {
     await expect(page.getByRole('note')).toContainText('RevPASH');
 
     const asked = page.waitForResponse((r) => r.url().includes('/reports/summary') && r.status() === 200);
-    await page.getByRole('button', { name: '90 dagen' }).click();
+    // FEAT-024 P12: the pane repeats the period; the header's switch.
+    await page.getByRole('group', { name: 'Periode' }).getByRole('button', { name: '90 dagen' }).click();
     await asked;
     await expect(page).toHaveURL(/days=90/);
     await expect(page.getByText(/Laatste 90 dagen/)).toBeVisible();
@@ -48,7 +49,7 @@ test.describe('reports', () => {
   test('Floor Staff have no reports in the menu, and the server refuses them', async ({ page }) => {
     await signedIn(page, env.people.floorStaff);
     await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Rapportages' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Rapportage' })).toHaveCount(0);
     await page.goto(`/l/${UTRECHT}/reports`);
     await expect(page.getByRole('alert')).toBeVisible();
   });

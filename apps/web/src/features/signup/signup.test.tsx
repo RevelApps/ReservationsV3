@@ -237,26 +237,32 @@ describe('the trial in the workspace (decision B5; ONB-006)', () => {
   });
   const scope = `/orgs/${ORG}/locations/${LOC_A}`;
 
-  it('shows the days left and a checklist read from the location; the widget is ticked off by hand', async () => {
+  // FEAT-024 P10 (DR-161 ad): the checklist became the prototype's "almost there" banner over the five server-kept steps.
+  it('shows the days left and how many setup steps are open, with Get started and Later', async () => {
+    const steps = (done: string[]) => ({
+      items: ['zones', 'hours', 'widget', 'emails', 'users'].map((key) => ({
+        key,
+        done: done.includes(key),
+        manual: key === 'widget' || key === 'emails',
+        doneAt: null,
+      })),
+      done: done.length,
+      total: 5,
+    });
     fakeApi({
       'GET /me': () => ok(trialMe()),
       [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Café Zonnig')] }),
-      [`GET ${scope}/tables`]: () => ok({ items: [] }),
-      [`GET ${scope}/services`]: () => ok({ items: [] }),
+      [`GET ${scope}/setup-steps`]: () => ok(steps(['zones'])),
     });
+    window.sessionStorage.clear();
     renderApp(`/l/${LOC_A}/reservations`);
-    expect(await screen.findByText('Nog 12 dagen in je proefperiode.')).toBeInTheDocument();
-    const list = await screen.findByRole('region', { name: 'Aan de slag' });
-    expect(list).toHaveTextContent('0 van 3 gedaan');
-    expect(within(list).getByRole('link', { name: 'Voeg je tafels en zones toe' })).toHaveAttribute(
-      'href',
-      `/l/${LOC_A}/settings/zones`,
-    );
-    fireEvent.click(within(list).getByRole('button', { name: 'Markeer als gedaan' }));
-    expect(list).toHaveTextContent('1 van 3 gedaan');
-    expect(within(list).queryByRole('button', { name: 'Markeer als gedaan' })).not.toBeInTheDocument();
-    fireEvent.click(within(list).getByRole('button', { name: 'Verberg deze lijst' }));
+    // FEAT-024 P1: the trial is a badge in the top bar, as in the prototype.
+    expect(await screen.findByText('Proefperiode · nog 12 dagen')).toBeInTheDocument();
+    const banner = await screen.findByRole('region', { name: 'Aan de slag' });
+    expect(banner).toHaveTextContent('Je bent er bijna — 4 van de 5 stappen open');
+    fireEvent.click(within(banner).getByRole('button', { name: 'Later' }));
     expect(screen.queryByRole('region', { name: 'Aan de slag' })).not.toBeInTheDocument();
+    window.sessionStorage.clear();
   });
 
   it('a customer sees neither the banner nor the checklist', async () => {
@@ -266,7 +272,7 @@ describe('the trial in the workspace (decision B5; ONB-006)', () => {
     });
     renderApp(`/l/${LOC_A}/reservations`);
     expect(await screen.findByRole('button', { name: 'Gebruikersmenu' })).toBeInTheDocument();
-    expect(screen.queryByText(/proefperiode/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/proefperiode/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Aan de slag' })).not.toBeInTheDocument();
     expect(api.count(`GET ${scope}/tables`)).toBe(0);
   });

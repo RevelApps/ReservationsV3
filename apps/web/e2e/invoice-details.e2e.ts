@@ -69,10 +69,16 @@ test.describe('invoice details and the paperclip', () => {
   }) => {
     await signedIn(page, env.people.manager);
     await page.goto(`${list()}&r=new`);
+    // FEAT-023: the full editor is behind Advanced → "Open all options" in the quick panel.
+    await page.locator('.qp-adv summary').click();
+    await page.getByRole('button', { name: /^(Alle opties openen|Open all options)$/ }).click();
     // Wait until the floor has loaded and the zone is chosen before typing (see register DR-94).
-    await expect(page.getByRole('combobox', { name: 'Tafel', exact: true })).not.toHaveValue('');
+    await expect(page.getByLabel('Zone zonder tafel')).not.toHaveValue('');
     await page.getByLabel(/^Naam/).first().fill('Factuur Femke');
+    // FEAT-024 P5: the contact details are on the Guest tab (prototype).
+    await page.getByRole('tab', { name: 'Gast' }).click();
     await page.getByLabel('E-mail', { exact: true }).fill('femke@panningenevents.test');
+    await page.getByRole('tab', { name: 'Algemeen' }).click();
     await page.getByRole('button', { name: 'Factuurgegevens', exact: true }).click();
     // Nothing is filled in by itself; one click takes the guest's name and e-mail over.
     await expect(page.getByLabel('Naam (bedrijf)')).toHaveValue('');
@@ -93,10 +99,12 @@ test.describe('invoice details and the paperclip', () => {
 
     await page.goto(list());
     const table = page.getByRole('table', { name: 'Reserveringen' });
-    await page.getByLabel('Zoek een gast of tafel').fill('haton');
+    // FEAT-024 P2: the search opens from its icon.
+    await page.getByRole('button', { name: 'Zoek een gast of tafel' }).click();
+    await page.getByRole('searchbox', { name: 'Zoek een gast of tafel' }).fill('haton');
     await expect(table.getByRole('row')).toHaveCount(2);
     await expect(table).toContainText('Factuur Femke');
-    await page.getByLabel('Zoek een gast of tafel').fill('');
+    await page.getByRole('searchbox', { name: 'Zoek een gast of tafel' }).fill('');
 
     await book(page, { name: 'Zonder Factuur' }, '18:00');
     await page.reload();
@@ -132,8 +140,9 @@ test.describe('invoice details and the paperclip', () => {
     await expect(page.getByLabel('Naam (bedrijf)')).toHaveValue('');
     await page.getByRole('button', { name: 'Opgeslagen gegevens van Profiel Pieter gebruiken' }).click();
     await expect(page.getByLabel('Naam (bedrijf)')).toHaveValue('Pieter Advies B.V.');
-    await page.getByRole('button', { name: 'Wijzigingen opslaan' }).click();
-    await expect(page.getByText('Wijzigingen opgeslagen.')).toBeVisible();
+    // FEAT-024 P5: the set saves itself once the focus leaves the invoice section.
+    await page.getByRole('tab', { name: 'Algemeen' }).click();
+    await expect(page.locator('.edcard').getByText('Alle wijzigingen opgeslagen')).toBeVisible();
     await expect(page.getByTestId('info-line')).toContainText('Pieter Advies B.V.');
   });
 
@@ -182,11 +191,10 @@ test.describe('invoice details and the paperclip', () => {
       const description = page.getByLabel('Omschrijving');
       await description.scrollIntoViewIfNeeded();
       await description.fill('Teamuitje voorjaar');
-      // The save button stays on screen at the bottom.
-      const save = page.getByRole('button', { name: 'Wijzigingen opslaan' });
-      await expect(save).toBeInViewport();
-      await save.click();
-      await expect(page.getByText('Wijzigingen opgeslagen.')).toBeVisible();
+      // FEAT-024 P5: the footer stays on screen at the bottom; leaving the section saves the set.
+      await expect(page.getByRole('button', { name: 'Toevoegen', exact: true })).toBeInViewport();
+      await page.getByRole('tab', { name: 'Algemeen' }).click();
+      await expect(card.getByText('Alle wijzigingen opgeslagen')).toBeVisible();
       const overflow = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     });

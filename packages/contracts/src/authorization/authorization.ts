@@ -31,7 +31,8 @@ export const InviteRequest = z.strictObject({
 });
 export type InviteRequest = z.infer<typeof InviteRequest>;
 
-export const MembershipStatus = z.enum(['invited', 'active', 'revoked']);
+/** FEAT-024 P11 (DR-161 ah): suspended = access switched off at the location, history kept. */
+export const MembershipStatus = z.enum(['invited', 'active', 'suspended', 'revoked']);
 
 export const Membership = z.object({
   id: z.uuid(),

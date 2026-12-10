@@ -16,6 +16,14 @@ import { ErrorState, LoadingState } from '../../ui/States';
 import { useScope } from '../reservations/queries';
 
 const PLACEMENTS: WidgetPlacement[] = ['floating', 'own_button', 'embedded'];
+const PICTURES: Record<WidgetPlacement, string> = {
+  floating:
+    '<rect x="1" y="1" width="38" height="30" rx="4" fill="none" stroke="currentColor"/><rect x="22" y="21" width="14" height="7" rx="3.5" fill="currentColor"/>',
+  own_button:
+    '<rect x="1" y="1" width="38" height="30" rx="4" fill="none" stroke="currentColor"/><rect x="6" y="12" width="16" height="7" rx="3.5" fill="none" stroke="currentColor"/>',
+  embedded:
+    '<rect x="1" y="1" width="38" height="30" rx="4" fill="none" stroke="currentColor"/><rect x="12" y="6" width="16" height="20" rx="2" fill="currentColor"/>',
+};
 
 const attr = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -26,14 +34,15 @@ export function embedSnippet(options: {
   slug: string;
   placement: WidgetPlacement;
   label: string;
-  design: Pick<WidgetDesign, 'palette' | 'buttonText'>;
+  design: Pick<WidgetDesign, 'palette' | 'buttonText'> & Partial<Pick<WidgetDesign, 'floatingCorner'>>;
   language: Locale;
 }): string {
   const { base, slug, placement, label, design, language } = options;
   const common = `src="${attr(base)}/embed.js" data-guestit="${attr(slug)}" data-placement="${placement}" data-lang="${language}"`;
   if (placement === 'floating') {
     const ink = buttonTextColour(design);
-    return `<script ${common} data-label="${attr(label)}" data-colour="${design.palette.button}" data-ink="${ink}" async></script>`;
+    const corner = design.floatingCorner === 'left' ? ' data-position="left"' : '';
+    return `<script ${common} data-label="${attr(label)}" data-colour="${design.palette.button}" data-ink="${ink}"${corner} async></script>`;
   }
   if (placement === 'own_button') {
     return `<script ${common} async></script>\n<button type="button" data-guestit-open>${attr(label)}</button>`;
@@ -112,24 +121,62 @@ export function WidgetEmbedTab({
         <h3>{t('settings.widgetEditor.embed.placement')}</h3>
         <p className="sub">{t('settings.widgetEditor.embed.placementSub')}</p>
         <fieldset className="wde-fields" disabled={readOnly}>
-          <div className="wde-thumbs" role="group" aria-label={t('settings.widgetEditor.embed.placement')}>
+          <div className="wed-opt" role="group" aria-label={t('settings.widgetEditor.embed.placement')}>
             {PLACEMENTS.map((placement) => (
               <button
                 key={placement}
                 type="button"
-                className="wde-thumb"
+                className={design.placement === placement ? 'on' : ''}
                 aria-pressed={design.placement === placement}
                 onClick={() => set({ placement })}
               >
-                <span className={`wde-pic wde-place-${placement}`} aria-hidden="true">
-                  <i />
-                  <i />
-                  <i />
+                {/* A fixed drawing from this file (prototype `wedPlaats`), never user input. */}
+                <svg viewBox="0 0 40 32" aria-hidden="true" dangerouslySetInnerHTML={{ __html: PICTURES[placement] }} />
+                <span>
+                  <b>{t(`settings.wed.place.${placement}`)}</b>
+                  <span>{t(`settings.wed.place.about.${placement}`)}</span>
                 </span>
-                <span>{t(`settings.widgetEditor.embed.${placement}`)}</span>
               </button>
             ))}
           </div>
+          {design.placement === 'floating' ? (
+            <>
+              <label className="field">
+                <span>{t('settings.wed.texts.floatingButton')}</span>
+                <input
+                  lang={language}
+                  value={design.texts[language]?.floatingButton ?? ''}
+                  maxLength={24}
+                  placeholder={standard('pub.date.choose')}
+                  onChange={(e) =>
+                    set({
+                      texts: {
+                        ...design.texts,
+                        [language]: { ...design.texts[language], floatingButton: e.target.value },
+                      },
+                    })
+                  }
+                />
+              </label>
+              <div className="wed-f">
+                <span className="l" id={`${id}-corner`}>
+                  {t('settings.wed.place.corner')}
+                </span>
+                <span className="seg wed-seg" role="group" aria-labelledby={`${id}-corner`}>
+                  {(['right', 'left'] as const).map((corner) => (
+                    <button
+                      key={corner}
+                      type="button"
+                      aria-pressed={design.floatingCorner === corner}
+                      onClick={() => set({ floatingCorner: corner })}
+                    >
+                      {t(`settings.wed.place.${corner}`)}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            </>
+          ) : null}
         </fieldset>
       </div>
       <div className="edsec">

@@ -44,9 +44,34 @@ export const SeatChoice = z.discriminatedUnion('type', [
 ]);
 export type SeatChoice = z.infer<typeof SeatChoice>;
 
+/**
+ * FEAT-023 (register DR-160 b): the seat of a new staff booking may be left to
+ * the server — the table an online booking would get, or no table (assigned
+ * later) when none is free.
+ */
+export const CreateSeatChoice = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('table'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('combination'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('zone'), id: z.uuid() }),
+  z.strictObject({ type: z.literal('auto') }),
+]);
+export type CreateSeatChoice = z.infer<typeof CreateSeatChoice>;
+
+/** FEAT-023 (DR-160 b): Mr, Mrs, Fam., Company — display only. */
+export const Salutation = z.enum(['mr', 'mrs', 'family', 'company']);
+export type Salutation = z.infer<typeof Salutation>;
+
 /** The contact as the booker gives it; matched to a guest profile on email or phone, never on the name. */
 export const GuestContact = z.strictObject({
   name: z.string().trim().min(1).max(200),
+  /**
+   * FEAT-023: the name in parts. With a last name the server stores
+   * `first last` as the name; the company counts only with salutation company.
+   */
+  salutation: Salutation.nullable().optional(),
+  firstName: z.string().trim().max(100).nullable().optional(),
+  lastName: z.string().trim().max(200).nullable().optional(),
+  companyName: z.string().trim().max(200).nullable().optional(),
   email: z.email().max(254).optional(),
   phone: z.string().trim().min(6).max(32).optional(),
   /** Recorded as a consent event of the guest profile it links to (GUEST-004). */
@@ -98,7 +123,7 @@ export const CreateReservationRequest = z.strictObject({
   partySize: z.int().min(1).max(1000),
   /** Default: the stay the location's rules assign. */
   durationMinutes: z.int().min(1).max(1440).optional(),
-  seat: SeatChoice,
+  seat: CreateSeatChoice,
   requiredAttributes: z.array(TableAttribute).max(3).optional(),
   /** Block B19: attributes the guest would like (a preference in the optimizer score, never a restriction). */
   preferredAttributes: z.array(TableAttribute).max(3).optional(),
@@ -182,8 +207,142 @@ export const UpdateReservationRequest = z.strictObject({
 export type UpdateReservationRequest = z.infer<typeof UpdateReservationRequest>;
 
 /** POST /reservations/{id}/cancel — cancelling twice is one cancellation (RES-004). */
+/**
+ * FEAT-024 P2: POST /reservations/{id}/swap — the booking takes the table of
+ * `otherId` (at a new date and time, when given) and the other booking takes
+ * this one's table, in one transaction; both versions are checked.
+ */
+export const SwapTablesRequest = z.strictObject({
+  version: z.int().min(1),
+  otherId: z.uuid(),
+  otherVersion: z.int().min(1),
+  date: LocalDateString.optional(),
+  time: LocalTimeOfDay.optional(),
+});
+export type SwapTablesRequest = z.infer<typeof SwapTablesRequest>;
+
 export const CancelReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
 export type CancelReservationRequest = z.infer<typeof CancelReservationRequest>;
+
+/**
+ * FEAT-024 P5: POST /reservations/{id}/delete — "Delete" in the editor
+ * (register DR-161 e): a live reservation is cancelled (the guest gets the
+ * cancellation as with Cancel) and the reservation is hidden from the day
+ * lists; it and its history stay. A seated or finished visit is refused.
+ */
+export const DeleteReservationRequest = z.strictObject({ version: z.int().min(1).optional() });
+export type DeleteReservationRequest = z.infer<typeof DeleteReservationRequest>;
+
+/**
+ * FEAT-024 P5: POST /reservations/{id}/resend-confirmation — the
+ * confirmation (or "request received") queued again for a live reservation
+ * that has an e-mail address or phone number.
+ */
+export const ResendConfirmationRequest = z.strictObject({});
+export type ResendConfirmationRequest = z.infer<typeof ResendConfirmationRequest>;
+
+/**
+ * FEAT-024 P5: GET /reservations/{id}/reminder — the reminder line of the
+ * editor (prototype `herinneringVoor`). `planned`: a reminder is in the
+ * message log (queued or sent); `sms`: also as a text. `daysAhead`: business
+ * date minus the local date it was booked; `minDays`: the location's
+ * threshold; `enabled`: the location sends reminders at all.
+ */
+export const ReservationReminder = z.strictObject({
+  planned: z.boolean(),
+  sms: z.boolean(),
+  daysAhead: z.int(),
+  minDays: z.int().min(0),
+  enabled: z.boolean(),
+});
+export type ReservationReminder = z.infer<typeof ReservationReminder>;
+
+// ---- agreements and benefits (FEAT-024 P5 part 3; register DR-161 o) ----
+
+/** The prototype's product groups (POS_GROEPEN); the system holds no POS catalogue, so the product itself is free text. */
+export const AgreementProductGroup = z.enum([
+  'welcome',
+  'soft_drinks',
+  'beer',
+  'wine',
+  'coffee',
+  'starters',
+  'mains',
+  'desserts',
+]);
+export type AgreementProductGroup = z.infer<typeof AgreementProductGroup>;
+export const AgreementDiscountKind = z.enum(['pct_bill', 'eur_bill', 'pct_group']);
+export type AgreementDiscountKind = z.infer<typeof AgreementDiscountKind>;
+
+const agreementConditions = z.string().trim().min(1).max(160).nullable().optional();
+
+/**
+ * POST /reservations/{id}/agreements (reservation.modify): a free product
+ * (group, optional name, quantity per person or per reservation), a discount
+ * (% or € off the bill, or % off a product group) or another agreement (text).
+ * Nothing is charged or sent to a POS; staff register the use.
+ */
+export const CreateAgreementRequest = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('product'),
+    productGroup: AgreementProductGroup,
+    productName: z.string().trim().min(1).max(80).nullable().optional(),
+    quantity: z.int().min(1).max(20),
+    per: z.enum(['person', 'reservation']),
+    conditions: agreementConditions,
+  }),
+  z
+    .strictObject({
+      kind: z.literal('discount'),
+      discountKind: AgreementDiscountKind,
+      value: z.number().positive().max(500),
+      discountGroup: AgreementProductGroup.nullable().optional(),
+      conditions: agreementConditions,
+    })
+    .refine((d) => d.discountKind === 'eur_bill' || d.value <= 100, { path: ['value'], message: 'max 100%' })
+    .refine((d) => (d.discountKind === 'pct_group') === (d.discountGroup != null), {
+      path: ['discountGroup'],
+      message: 'a group exactly for % off a product group',
+    }),
+  z.strictObject({
+    kind: z.literal('other'),
+    text: z.string().trim().min(1).max(80),
+    conditions: agreementConditions,
+  }),
+]);
+export type CreateAgreementRequest = z.infer<typeof CreateAgreementRequest>;
+
+/**
+ * One agreement. `total`: what may be used — a product's quantity (× the
+ * party size per person), 1 for a discount, 0 for another agreement (nothing
+ * to register). `used`: registered so far.
+ */
+export const ReservationAgreement = z.object({
+  id: z.uuid(),
+  kind: z.enum(['product', 'discount', 'other']),
+  productGroup: AgreementProductGroup.nullable(),
+  productName: z.string().nullable(),
+  quantity: z.int().nullable(),
+  per: z.enum(['person', 'reservation']).nullable(),
+  discountKind: AgreementDiscountKind.nullable(),
+  value: z.number().nullable(),
+  discountGroup: AgreementProductGroup.nullable(),
+  text: z.string().nullable(),
+  conditions: z.string().nullable(),
+  total: z.int(),
+  used: z.int(),
+  usedAt: z.iso.datetime({ offset: true }).nullable(),
+  usedBy: z.string().nullable(),
+  createdBy: z.string().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  version: z.int(),
+});
+export type ReservationAgreement = z.infer<typeof ReservationAgreement>;
+export const ReservationAgreementList = z.object({ items: z.array(ReservationAgreement) });
+export type ReservationAgreementList = z.infer<typeof ReservationAgreementList>;
+/** POST …/agreements/{agreementId}/use (reservation.service) and …/remove (reservation.modify; only while unused). */
+export const AgreementVersionRequest = z.strictObject({ version: z.int().min(1) });
+export type AgreementVersionRequest = z.infer<typeof AgreementVersionRequest>;
 
 /** POST /reservations/{id}/no-show — frees the table and records the fee, if any; nothing is charged (RES-005). */
 export const NoShowRequest = z.strictObject({ version: z.int().min(1).optional() });
@@ -303,7 +462,18 @@ export const Reservation = z.object({
   source: ReservationSource,
   sourceDetail: z.string().nullable(),
   guestId: z.uuid().nullable(),
-  guest: z.object({ name: z.string(), email: z.string().nullable(), phone: z.string().nullable() }).nullable(),
+  guest: z
+    .object({
+      name: z.string(),
+      email: z.string().nullable(),
+      phone: z.string().nullable(),
+      /** FEAT-023 (DR-160 b): the name in parts, when it was given so (always sent; optional for older readers). */
+      salutation: Salutation.nullable().optional(),
+      firstName: z.string().nullable().optional(),
+      lastName: z.string().nullable().optional(),
+      companyName: z.string().nullable().optional(),
+    })
+    .nullable(),
   language: ReservationLanguage,
   occasion: z.string().nullable(),
   note: z.string().nullable(),
@@ -311,6 +481,8 @@ export const Reservation = z.object({
   reservationTypeId: z.uuid().nullable(),
   /** Block B22a: the offer booked (SET-004) and the phase staff set (SET-006; a label, DR-73 b). */
   offerId: z.uuid().nullable(),
+  /** FEAT-024 P2: the offer's name for the time-matrix block (optional for older readers). */
+  offerName: z.string().nullable().optional(),
   phaseId: z.uuid().nullable(),
   deposit: z.object({
     status: z.enum(['none', 'required', 'waived']),
@@ -348,6 +520,9 @@ export const ReservationResult = z.object({
   guestLink: z.enum(['given', 'matched', 'created', 'unlinked', 'none']).optional(),
 });
 export type ReservationResult = z.infer<typeof ReservationResult>;
+
+export const SwapTablesResult = z.object({ moved: Reservation, other: Reservation });
+export type SwapTablesResult = z.infer<typeof SwapTablesResult>;
 
 export const ReservationList = z.object({ items: z.array(Reservation) });
 export type ReservationList = z.infer<typeof ReservationList>;

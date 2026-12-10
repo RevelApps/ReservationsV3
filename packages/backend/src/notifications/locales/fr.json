@@ -38,7 +38,8 @@
     "footer": "Vous recevez ce message car vous avez été en contact avec {restaurant}. Envoyé via Guestit.",
     "change": "Modifier la réservation",
     "cancel": "Annuler",
-    "confirmationHeading": "Votre réservation est confirmée"
+    "confirmationHeading": "Votre réservation est confirmée",
+    "rate": "Évaluer votre visite"
   },
   "sms": {
     "confirmation": "{restaurant} : votre réservation pour {party} personnes le {date} à {time} est enregistrée. Modifier ou annuler : {link}",

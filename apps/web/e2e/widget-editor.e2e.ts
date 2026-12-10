@@ -41,7 +41,7 @@ async function open(browser: Browser, viewport = { width: 1280, height: 800 }) {
   const page = await (await browser.newContext({ locale: 'nl-NL', viewport })).newPage();
   await signIn(page, env.people.manager);
   await expect(page).not.toHaveURL(/\/login/);
-  await page.goto(`/l/${UTRECHT}/settings/widget`);
+  await page.goto(`/l/${UTRECHT}/settings/wed`);
   return page;
 }
 
@@ -74,18 +74,21 @@ test('draft, publish and restore: the guest page changes only after Publish (AC-
   await guest.goto(`/book/${slug}`);
   await expect(guest.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(guest.locator('.pub')).toHaveAttribute('data-layout', 'compact');
-  await expect(guest.locator('.pub-banner')).toHaveCount(0);
+  // FEAT-024: the atmosphere banner is the photo band at the top of the widget (empty: the accent colour).
+  await expect(guest.locator('.pub-top')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Publiceren' }).click();
   await expect(status(page)).toHaveText(/^Gepubliceerd /);
   await guest.reload();
   await expect(guest.locator('.pub')).toHaveAttribute('data-layout', 'banner');
-  await expect(guest.locator('.pub-banner')).toBeVisible();
+  await expect(guest.locator('.pub-top')).toBeVisible();
 
   // AC-3: a new change, then Restore returns the draft to what guests see.
   await page.getByRole('button', { name: 'Compact' }).click();
   await expect(status(page)).toHaveText('Concept opgeslagen · nog niet gepubliceerd');
-  await page.getByRole('button', { name: 'Herstellen' }).click();
+  // FEAT-024 (DR-161 ao): Restore sits under "More settings", as in the prototype.
+  await page.getByRole('button', { name: 'Meer instellingen' }).click();
+  await page.getByRole('button', { name: 'Terug naar gepubliceerde versie' }).click();
   await page.getByRole('button', { name: 'Ja, herstellen' }).click();
   await expect(page.getByRole('button', { name: 'Sfeerbanner' })).toHaveAttribute('aria-pressed', 'true');
   await expect(status(page)).toHaveText(/^Gepubliceerd /);
@@ -110,17 +113,17 @@ test('the preview is the real booking page and books nothing (item 3)', async ({
   const page = await open(browser);
   const preview = page.getByRole('region', { name: 'Voorbeeld' });
   await expect(preview.getByRole('note')).toHaveText('Voorbeeld — er wordt niets geboekt of verstuurd.');
-  const next = preview.getByRole('button', { name: 'Kies een tijd' });
+  await preview.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button').first().click();
+  const next = preview.getByRole('button', { name: 'Verder' });
   await expect(next).toBeEnabled();
   await next.click();
-  await preview.locator('.pub-opts button').first().click();
-  await expect(preview.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await expect(preview.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await preview.getByLabel('Naam').fill('Voorbeeld Gast');
   await preview.getByLabel('E-mailadres').fill(EMAIL);
   const phone = preview.getByLabel('Mobiel nummer');
   if (await phone.count()) await phone.fill('0612345678');
-  await preview.getByRole('button', { name: /bevestigen|aanvraag/i }).click();
-  await expect(preview.getByRole('heading', { level: 1 })).toHaveText(/gereserveerd|ontvangen/i);
+  await preview.getByRole('button', { name: /^Reserveren$|aanvraag/i }).click();
+  await expect(preview.getByRole('heading', { level: 1 })).toHaveText(/staat klaar|aanvraag is binnen/i);
   const found = await sql<{ n: string }>(env.ownerUrl, `SELECT count(*) AS n FROM guest WHERE email = $1`, [EMAIL]);
   expect(Number(found[0]!.n)).toBe(0);
   const holds = await sql<{ n: string }>(
@@ -136,8 +139,8 @@ test('editor and preview scroll on their own from 761 px; a phone gets no editor
     const page = await open(browser, { width, height: 720 });
     await expect(previewShell(page)).toBeVisible();
     await page.getByRole('tab', { name: 'Huisstijl' }).click();
-    // The editor's body scrolls; its bar (Publish, Restore) and tabs stay in view.
-    const edit = page.locator('.wde-edit .pbody');
+    // The editor's controls scroll; the bar (Publish) and the tabs stay in view.
+    const edit = page.locator('.wde-edit');
     const previewBox = await page.locator('.wde-preview').boundingBox();
     const scrollable = await edit.evaluate((el) => el.scrollHeight > el.clientHeight);
     expect(scrollable, `the Branding tab is longer than the screen at ${width}`).toBe(true);
@@ -151,7 +154,7 @@ test('editor and preview scroll on their own from 761 px; a phone gets no editor
     await expect(page.getByRole('tab', { name: 'Huisstijl' })).toBeInViewport();
     // The preview scrolls inside its own frame.
     const device = page.locator('.wde-device');
-    await expect(device.getByRole('button', { name: 'Kies een tijd' })).toBeVisible();
+    await expect(device.getByRole('button', { name: 'Verder' })).toBeVisible();
     await shot(page, `branding-${width}`);
     await page.context().close();
   }

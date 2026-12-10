@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 import { createI18n } from '../lib/i18n';
-import { flagOf, joinPhone, PhoneField, splitPhone } from './PhoneField';
+import { flagOf, joinPhone, PhoneField, phoneState, splitPhone } from './PhoneField';
 
 // The phone field with a country code (flag and calling code in front).
 
@@ -23,6 +23,15 @@ describe('joining and splitting a number', () => {
   it('opens a stored number in its own country, and anything else in the default', () => {
     expect(splitPhone('+32470123456', 'NL')).toEqual({ country: 'BE', national: '0470 12 34 56' });
     expect(splitPhone('', 'DE')).toEqual({ country: 'DE', national: '' });
+  });
+
+  it('judges a number valid for its country, as the server does (owner 2026-12-10)', () => {
+    expect(phoneState('NL', '06 12345678')).toBe('valid');
+    expect(phoneState('NL', '06 1234')).toBe('invalid'); // too short
+    expect(phoneState('NL', '06 123456789')).toBe('invalid'); // too long
+    expect(phoneState('BE', '0470 12 34 56')).toBe('valid');
+    expect(phoneState('NL', '+32 470 12 34 56')).toBe('valid'); // its own country code
+    expect(phoneState('NL', '')).toBe('empty');
   });
 
   it('shows the flag of a country code', () => {
@@ -69,5 +78,59 @@ describe('the field', () => {
     render(<Harness initial="+32470123456" />);
     expect(screen.getByRole('combobox', { name: 'Landcode' })).toHaveValue('BE');
     expect(screen.getByLabelText('Telefoon')).toHaveValue('0470 12 34 56');
+  });
+
+  it('a valid number shows a check; the placeholder is an example of the country (owner 2026-12-10)', () => {
+    render(<Harness country="NL" />);
+    const input = screen.getByLabelText('Telefoon');
+    expect(input.getAttribute('placeholder')).toMatch(/^06 /);
+    expect(screen.queryByRole('img', { name: 'Geldig nummer' })).toBeNull();
+    fireEvent.change(input, { target: { value: '06 12345678' } });
+    expect(screen.getByRole('img', { name: 'Geldig nummer' })).toBeInTheDocument();
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('a wrong number is marked once the field is left, then follows every keystroke', () => {
+    render(<Harness country="NL" />);
+    const input = screen.getByLabelText('Telefoon');
+    fireEvent.change(input, { target: { value: '06 1234' } });
+    // Not while the number is still being typed.
+    expect(screen.queryByText('Geen geldig nummer voor Nederland')).toBeNull();
+    fireEvent.blur(input);
+    expect(screen.getByText('Geen geldig nummer voor Nederland')).toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAccessibleDescription('Geen geldig nummer voor Nederland');
+    fireEvent.change(input, { target: { value: '06 12345678' } });
+    expect(screen.queryByText('Geen geldig nummer voor Nederland')).toBeNull();
+    expect(screen.getByRole('img', { name: 'Geldig nummer' })).toBeInTheDocument();
+  });
+
+  it("a server error wins over the field's own message", () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <PhoneField label="Telefoon" value="+3161" onChange={() => {}} errors={['Ongeldig telefoonnummer.']} />
+      </I18nextProvider>,
+    );
+    expect(screen.getByText('Ongeldig telefoonnummer.')).toBeInTheDocument();
+    expect(screen.queryByText(/Geen geldig nummer/)).toBeNull();
+  });
+
+  it('a number set from outside (a chosen guest) replaces what the field shows', () => {
+    function Outside() {
+      const [value, setValue] = useState('');
+      return (
+        <I18nextProvider i18n={i18n}>
+          <PhoneField label="Telefoon" value={value} onChange={setValue} defaultCountry="NL" />
+          <button type="button" onClick={() => setValue('+32470123456')}>
+            choose
+          </button>
+        </I18nextProvider>
+      );
+    }
+    render(<Outside />);
+    fireEvent.click(screen.getByRole('button', { name: 'choose' }));
+    expect(screen.getByRole('combobox', { name: 'Landcode' })).toHaveValue('BE');
+    expect(screen.getByLabelText('Telefoon')).toHaveValue('0470 12 34 56');
+    expect(screen.getByRole('img', { name: 'Geldig nummer' })).toBeInTheDocument();
   });
 });

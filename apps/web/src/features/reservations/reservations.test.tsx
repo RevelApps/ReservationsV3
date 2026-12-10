@@ -14,6 +14,9 @@ import {
   ZONE_KAMER,
 } from '../../test/reservation-fixtures';
 
+// FEAT-023: "+ Reservering" opens the quick panel; the full editor is behind "Alle opties openen".
+const openAllOptions = async () => fireEvent.click(await screen.findByRole('button', { name: 'Alle opties openen' }));
+
 // Block B17 component tests: the reservations screen against a fake API.
 // The end-to-end flows against the real API are in e2e/reservations.e2e.ts.
 
@@ -130,8 +133,9 @@ describe('the day and the service (acceptances 4 and 6)', () => {
     const occasion = await screen.findByLabelText('Gelegenheid');
     expect(occasion).toHaveValue('Verjaardag');
     fireEvent.change(occasion, { target: { value: 'Jubileum' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
-    await screen.findByText('Wijzigingen opgeslagen.');
+    // FEAT-024 P5 (DR-161 b): typed text saves itself when the field is left.
+    fireEvent.blur(occasion);
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PATCH'))).toBe(true));
     const call = api.calls.find((c) => c.key.startsWith('PATCH'))!;
     expect(call.body).toEqual({ version: 1, patch: { occasion: 'Jubileum' } });
   });
@@ -173,6 +177,7 @@ describe('a new reservation', () => {
     });
     const { router } = renderApp(page());
     fireEvent.click((await screen.findAllByRole('button', { name: 'Reservering' }))[0]!);
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Bakker' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).toHaveValue(`${DATE} 17:00`));
     const save = screen.getByRole('button', { name: 'Opslaan als reservering' });
@@ -201,6 +206,7 @@ describe('a new reservation', () => {
   it('needs a name before anything is sent', async () => {
     const api = setup();
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.click(await screen.findByRole('button', { name: 'Opslaan als reservering' }));
     expect(await screen.findByText('Vul de naam van de gast in.')).toBeInTheDocument();
     expect(api.count(`POST ${BASE}/reservations`)).toBe(0);
@@ -234,6 +240,7 @@ describe('a new reservation', () => {
       },
     });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Nacht' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
@@ -260,6 +267,7 @@ describe('a new reservation', () => {
       },
     });
     renderApp(page('&r=new'));
+    await openAllOptions();
     fireEvent.change(await screen.findByLabelText(/^Naam/), { target: { value: 'Groot' } });
     await waitFor(() => expect(screen.getByLabelText(/^Tijd\*?$/)).not.toHaveValue(''));
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan als reservering' }));
@@ -286,13 +294,15 @@ describe('a refused change (acceptance 2)', () => {
     renderApp(page(`&r=${r.id}`));
     const party = await screen.findByLabelText(/^Personen/);
     fireEvent.change(party, { target: { value: '6' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
+    // FEAT-024 P5: the change saves itself when the field is left; the refusal says why.
+    fireEvent.blur(party);
     expect(await screen.findByText('Deze tafel is te klein voor dit gezelschap.')).toBeInTheDocument();
+    expect(screen.getByText('Niet opgeslagen')).toBeInTheDocument();
     const row = within(screen.getByRole('table', { name: 'Reserveringen' })).getAllByRole('row')[1]!;
     expect(within(row).getAllByRole('cell')[2]).toHaveTextContent('2');
     expect(screen.getByRole('heading', { level: 2, name: 'Gast 1' }).nextSibling).toHaveTextContent('2 gasten');
-    // Discarding brings the form back to what the server has.
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen ongedaan maken' }));
+    // Undoing the change brings the form back to what the server has.
+    fireEvent.click(screen.getByRole('button', { name: 'Wijziging terugdraaien' }));
     expect(screen.getByLabelText(/^Personen/)).toHaveValue(2);
   });
 
@@ -426,6 +436,41 @@ describe('status actions in the editor', () => {
     expect(new URL(call, 'http://localhost').searchParams.get('reservation')).toBe(r.id);
     expect(api.count(`GET /orgs/${ORG}/audit`)).toBe(0);
   });
+
+  it('your own entry made through head office says "jij" and keeps "via het hoofdkantoor"', async () => {
+    const r = reservation(1);
+    setup({
+      rows: [r],
+      permissions: [...ALL_PERMISSIONS, 'audit.activity_read'],
+      handlers: {
+        [`GET /orgs/${ORG}/locations/${LOC_A}/activity`]: () =>
+          ok({
+            items: [
+              {
+                id: '0192f0a0-0000-7000-8000-000000000a03',
+                occurredAt: '2026-09-21T11:00:00.000Z',
+                action: 'reservation.lock',
+                kinds: ['table'],
+                actor: {
+                  type: 'staff',
+                  id: '0192f0a0-0000-7000-8000-0000000000d1',
+                  name: 'Mila Manager',
+                  via: null,
+                  viaHq: true,
+                },
+                reservation: null,
+                changes: [],
+              },
+            ],
+            nextCursor: null,
+          }),
+      },
+    });
+    renderApp(page(`&r=${r.id}`));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Historie' }));
+    expect(await screen.findByText('Tafel vastgezet')).toBeInTheDocument();
+    expect(screen.getByText('jij · via het hoofdkantoor')).toBeInTheDocument();
+  });
 });
 
 describe('the time matrix', () => {
@@ -470,6 +515,8 @@ describe('the time matrix', () => {
     setup({ rows: [reservation(1, { time: '19:00' })] });
     renderApp(page('&view=matrix'));
     fireEvent.click(await screen.findByRole('button', { name: 'Kamer', expanded: true }));
+    // FEAT-024 P2: the search opens from its icon.
+    fireEvent.click(screen.getByRole('button', { name: /gast of/i }));
     const search = screen.getByRole('searchbox', { name: /gast of/i });
     fireEvent.change(search, { target: { value: 'Gast 1' } });
     expect(await screen.findByRole('button', { name: 'Gast 1, 19:00, 2 gasten' })).toBeInTheDocument();
@@ -504,7 +551,9 @@ describe('English (acceptance 9)', () => {
     expect(screen.getByText('Confirmed')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Gast 1' }));
     expect(await screen.findByLabelText('Occasion')).toHaveValue('Birthday');
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    // FEAT-024 P5: no Save button — a saved reservation saves each change itself.
+    expect(screen.getByText('All changes saved')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 });
 
@@ -585,9 +634,9 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     expect(within(group).getByRole('button', { name: 'Geen type' })).toHaveAttribute('aria-pressed', 'true');
     // A switched-off type is not offered for a reservation that does not carry it.
     expect(within(group).queryByRole('button', { name: /Proeverij/ })).toBeNull();
+    // FEAT-024 P5: a choice saves itself at once.
     fireEvent.click(within(group).getByRole('button', { name: 'Borrel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
-    await screen.findByText('Wijzigingen opgeslagen.');
+    await waitFor(() => expect(api.calls.some((c) => c.key.startsWith('PATCH'))).toBe(true));
     expect(api.calls.find((c) => c.key.startsWith('PATCH'))!.body).toEqual({
       version: 1,
       patch: { reservationTypeId: BORREL },
@@ -624,12 +673,11 @@ describe('reservation types (block B29; FEAT-003 C5, C9–C12)', () => {
     // DATE is a Tuesday: the weekend brunch is not offered (AC-1).
     expect(within(group).queryByRole('button', { name: /Brunch/ })).toBeNull();
     fireEvent.click(within(group).getByRole('button', { name: /Serre-diner/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wijzigingen opslaan' }));
     expect(await screen.findByText('Dit reserveringstype is in deze zone niet te reserveren.')).toBeVisible();
     expect(screen.getByText('Serre-diner is te reserveren: in Serre.')).toBeVisible();
     fireEvent.change(screen.getByLabelText('Reden om toch te boeken'), { target: { value: 'Gast wil binnen zitten' } });
     fireEvent.click(screen.getByRole('button', { name: 'Toch boeken' }));
-    await screen.findByText('Wijzigingen opgeslagen.');
+    await waitFor(() => expect(api.calls.filter((c) => c.key.startsWith('PATCH'))).toHaveLength(2));
     const sent = api.calls.filter((c) => c.key.startsWith('PATCH')).at(-1)!.body as {
       patch: { override?: { codes: string[] } };
     };

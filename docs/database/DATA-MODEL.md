@@ -227,6 +227,10 @@ the organisation, that the role is a standard role or the organisation's own,
 never a platform role, and that the role's scope type fits (a location role
 needs a location, an organisation role none). Tenant table with row-level
 security; the application role cannot delete memberships.
+**FEAT-024 P11 (DR-161 ah):** `status` also takes `suspended` (access switched
+off at the location: accepted, not revoked, `suspended_at` set), with
+`suspended_at` and `suspended_by`; every access check reads `status = 'active'`,
+so a suspended membership grants nothing and keeps its history.
 `platform_membership` (`user_id`, `role_id`, `reason`, `granted_by`,
 `granted_at`, `expires_at`, `revoked_at`, `revoked_by`) holds the Guestit
 roles; read-only for the application (DR-45; granted by the owner until a
@@ -328,6 +332,11 @@ location_id, mode (inherit|override|closed), start_time, end_time)` (times
 exactly when `mode = override`; a service not listed in an amend is closed).
 Takes precedence over the week policy (PRODUCT-DECISIONS §2). CHECKs: ordered
 dates, at most 366 days, at least one channel. Archived, never deleted.
+FEAT-024 P8 (register DR-161 s; migration `20261231150000`): a closing day as
+in the prototype — `name` (1–100), `closed_from`/`closed_to` (both or neither,
+only for `close`, end after start: no arrivals in that part of each day of the
+period; null = the whole day), `widget_notice` (default false), `guest_text`
+(≤ 500, shown on the booking page) and `note` (≤ 1000, team only).
 
 ### LocationServiceSettings, StayPartyRule, StayCustomRule (block B09; SVC-007)
 `location_service_settings`: one row per location — `default_stay_minutes`
@@ -403,6 +412,30 @@ language, `url`, https only). No new table: it is published with the widget.
 location), `storage_key`, `scan_status` (`quarantined|clean|infected|failed`),
 `scan_detail`, `scanned_at`, `created_at`, `created_by`. The bytes are in the
 object store (`org/<o>/loc/<l>/widget/<id>`). Never deleted (DELETE revoked).
+
+`location_menu` (FEAT-024 P9; DR-161 ab): `id`, `organisation_id`,
+`location_id`, `name` (1–80), `description` (≤ 200), `position`, `published`,
+the file (`file_name`, `content_type` = `application/pdf`, `size_bytes`,
+`sha256`, `storage_key` `org/<o>/loc/<l>/menu/<id>/<sha256>`, `scan_status`
+`quarantined|clean|infected|failed`, `scan_detail`, `scanned_at`,
+`file_uploaded_at` — all or none), `removed_at`, `version`, `created_at`,
+`created_by`, `updated_at`. CHECK: published only with `scan_status = clean`.
+Never deleted (DELETE revoked); removing sets `removed_at`. RLS by
+organisation and location.
+
+`location_menu_view`: primary key (`menu_id`, `month`), `organisation_id`,
+`location_id`, `views`: guest opens of a card's file per calendar month of the
+location (first day of the month, CHECK). RLS by organisation and location.
+
+`location_setup_step` (FEAT-024 P10; DR-161 ad): primary key (`location_id`,
+`step`), `organisation_id`, `step` (`widget|emails`, CHECK), `done_at`,
+`done_by`: the setup steps a restaurant marked as done by hand. The other three
+steps (tables, opening hours, staff) are read from the location's data and not
+stored. Never deleted (DELETE revoked). RLS by organisation and location.
+
+`guest_review` (FEAT-024 P10; DR-161 af): one review per reservation (`reservation_id` unique), with `organisation_id`, `location_id`, `guest_id` (nullable), `score` 1–5, `liked` and `disliked` (text arrays, subsets of service, food, waiting, atmosphere, never overlapping), `body` and `reply` (each up to 2000 characters), `replied_at`, `replied_by` (user, set null), `redacted_at`, `created_at`, `updated_at`, `version`. Row-level security on organisation and location; no `DELETE` for the application role. Written by the guest through the manage token once the visit is done; staff only set the reply. Guest anonymisation and retention clear `body` and `reply` and set `redacted_at`; the score stays for the figures.
+
+`conversation_archive` (FEAT-024 P12; DR-161 aj): one row per guest conversation at a location (primary key `location_id`, `guest_id`), with `organisation_id`, `archived_at` and `archived_by` (user, set null). Archiving again replaces the moment. The Messages list leaves a conversation out while its latest message is not after `archived_at`, so a new message from the guest brings it back; the messages themselves stay. Row-level security on organisation and location; no `DELETE` for the application role; deleted with the guest (cascade).
 
 `widget_embed`: primary key `location_id`, `organisation_id`, `domains`
 (text[], at most 20, CHECK), `version`, `updated_at`, `updated_by`: the hosts
@@ -493,6 +526,15 @@ payment statuses arrive with online payments after launch, decision B19), `no_sh
   token and the import and external ids arrive with the blocks that use them.
   A visit given free before its planned end frees the table from `left_at`
   plus turn time; the capacity check counts it until then.
+- **Added in FEAT-024 P5 (register DR-161 e, n):** `hidden_at` — set by
+  "Delete" in the reservation editor, which always cancels first; a hidden
+  reservation is left out of the day lists but stays readable by id, with its
+  history and audit records. Nullable; null = shown. Nothing is deleted.
+- **Added in FEAT-023 (register DR-160 b):** `guest_salutation` (mr, mrs,
+  family, company), `guest_first_name`, `guest_last_name`,
+  `guest_company_name` — the name in parts beside `guest_name`, which stays
+  the full name; the same four on `guest` as `salutation`, `first_name`,
+  `last_name`, `company_name`. Nullable; retention anonymisation clears them.
 - **Added in block B15 (register DR-64, DR-67):** `guest_name`, `guest_email`
   (citext) and `guest_phone` (E.164) — the contact the booker gave, kept even
   when no guest profile is linked; `note` (up to 1000 characters); `tags`
@@ -729,6 +771,20 @@ security like every tenant table; every row carries `organisation_id` and
   deleted; only the reversal columns can be updated. Used = the sum of the
   applied quantities; the reward's total is derived (`rewardTotal`: per person
   × the current party, never below what was used; decision B16).
+- `reservation_agreement` (FEAT-024 P5 part 3; register DR-161 o) — the
+  agreements and benefits staff make for one reservation, beside the frozen
+  experience agreement: `kind` (`product`, `discount`, `other`); for a product
+  `product_group` (welcome, soft_drinks, beer, wine, coffee, starters, mains,
+  desserts), `product_name` (optional free text; there is no POS catalogue),
+  `quantity` 1–20 and `per` (`person`, `reservation`); for a discount
+  `discount_kind` (`pct_bill`, `eur_bill`, `pct_group`), `discount_value`
+  (≤ 100 %, ≤ € 500) and `discount_group` (exactly for `pct_group`); for
+  another agreement `text` (≤ 80); `conditions` (≤ 160); `used_quantity`,
+  `used_at`, `used_by_user_id`; `created_by_user_id`, `created_at`;
+  `removed_at`, `removed_by_user_id` (only while unused); `redacted_at`;
+  `version`. Never deleted by the application (only with its reservation);
+  guest retention clears `text`, `conditions` and `product_name`. Nothing is
+  charged or sent to a POS.
 - `booking_experience_event` — the booking page's `shown` and `selected`
   signals (P13; DR-19): `experience_id`, `session_id` (random, per widget
   session), `stat_date`, `chosen_time`, `alternative_time`, `party_size`,
@@ -1182,6 +1238,8 @@ Redemption (FEAT-007 v1.1 § 6; built in block B32, above). Their fields live in
   reservations and a trial deletion removes the files from storage first.
   Since block B31, guest anonymisation also deletes the invoice details of that
   guest's reservations and clears the guest's saved copy.
+- **Reviews:** since FEAT-024 P10 (DR-161 af), guest anonymisation and retention
+  clear the text and the reply of that guest's reviews; the score stays.
 - **Sessions, holds, one-time tokens:** removed after expiry by a job.
 
 ## Differences from the prototype model

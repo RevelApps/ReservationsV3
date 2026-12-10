@@ -79,7 +79,21 @@ export class MessagesService extends ScopedRepository {
           LEFT JOIN notification n ON n.location_id = m.location_id AND n.id = m.notification_id
          WHERE m.location_id = ${location}
          ORDER BY m.guest_id, m.occurred_at DESC, m.id DESC`.execute(trx);
+      // FEAT-024 P12: an archived conversation stays out of the list until a message comes after the archive.
+      const archived = new Map(
+        (
+          await trx
+            .selectFrom('conversation_archive')
+            .select(['guest_id', 'archived_at'])
+            .where('location_id', '=', location)
+            .execute()
+        ).map((row) => [row.guest_id, new Date(row.archived_at).getTime()]),
+      );
       const items: Conversation[] = rows
+        .filter((row) => {
+          const at = archived.get(row.guest_id);
+          return at === undefined || new Date(row.occurred_at).getTime() > at;
+        })
         .map((row) => ({
           guestId: row.guest_id,
           name: row.name ?? '',
@@ -175,13 +189,40 @@ export class MessagesService extends ScopedRepository {
     });
   }
 
+  /**
+   * FEAT-024 P12 (prototype `msgEditor` Archive; DR-161 aj): the conversation
+   * leaves the list until the guest writes again; the messages stay. Archiving
+   * again moves the moment forward. Audited without any text.
+   */
+  archive(scope: TenantContext, guestId: string, actor: AuditActor): Promise<void> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      await this.load(trx, scope, guestId);
+      const now = this.clock.now();
+      await trx
+        .insertInto('conversation_archive')
+        .values({
+          organisation_id: scope.organisationId,
+          location_id: location,
+          guest_id: guestId,
+          archived_at: now,
+          archived_by: actor.actorId,
+        })
+        .onConflict((oc) =>
+          oc.columns(['location_id', 'guest_id']).doUpdateSet({ archived_at: now, archived_by: actor.actorId }),
+        )
+        .execute();
+      await this.record(trx, scope, actor, 'guest.conversation_archived', guestId, { archived: true });
+    });
+  }
+
   // --------------------------------------------------------------- helpers
 
   private async load(trx: Transaction<DB>, scope: TenantContext, guestId: string): Promise<ConversationThread> {
     const location = locationOf(scope);
-    const { rows } = await sql<Row>`
+    const { rows } = await sql<Row & { reservation_id: string | null }>`
       SELECT m.id, m.guest_id, m.direction, m.channel, m.body, m.address, m.occurred_at, m.read_at,
-             u.name AS sent_by_name, n.status AS notification_status
+             m.reservation_id, u.name AS sent_by_name, n.status AS notification_status
         FROM guest_message m
         LEFT JOIN user_ u ON u.id = m.sent_by
         LEFT JOIN notification n ON n.location_id = m.location_id AND n.id = m.notification_id
@@ -190,7 +231,7 @@ export class MessagesService extends ScopedRepository {
     if (rows.length === 0) throw ApiError.notFound();
     const guest = await trx
       .selectFrom('guest')
-      .select(['name'])
+      .select(['name', 'tags'])
       .where('organisation_id', '=', scope.organisationId)
       .where('id', '=', guestId)
       .executeTakeFirstOrThrow();
@@ -202,6 +243,26 @@ export class MessagesService extends ScopedRepository {
       .executeTakeFirstOrThrow();
     const optedOut = await smsOptedOut(trx, scope.organisationId, inbound.address, guestId);
     const replyBlocked = !settings.sms_enabled ? 'sms_off' : optedOut ? 'opted_out' : null;
+    // FEAT-024 P12: the guest at this location and the reservation the conversation is about.
+    const data = await trx
+      .selectFrom('guest_location_data')
+      .select('visits')
+      .where('organisation_id', '=', scope.organisationId)
+      .where('location_id', '=', location)
+      .where('guest_id', '=', guestId)
+      .executeTakeFirst();
+    const { rows: last } = await sql<{ last: string | null }>`
+      SELECT to_char(max(business_date), 'YYYY-MM-DD') AS last FROM reservation
+       WHERE location_id = ${location} AND guest_id = ${guestId} AND visit_status = 'done'`.execute(trx);
+    const named = [...rows].reverse().find((row) => row.reservation_id)?.reservation_id ?? null;
+    const { rows: picked } = await sql<{ id: string; date: string }>`
+      SELECT id, to_char(business_date, 'YYYY-MM-DD') AS date FROM reservation
+       WHERE location_id = ${location} AND guest_id = ${guestId}
+       ORDER BY (id = ${named}::uuid) DESC NULLS LAST,
+                (start_at >= ${this.clock.now()}) DESC,
+                CASE WHEN start_at >= ${this.clock.now()} THEN start_at END ASC,
+                start_at DESC, id DESC
+       LIMIT 1`.execute(trx);
     return {
       guestId,
       name: guest.name ?? '',
@@ -210,6 +271,8 @@ export class MessagesService extends ScopedRepository {
       canReply: replyBlocked === null,
       replyBlocked,
       messages: rows.map(toMessage),
+      profile: { visits: data?.visits ?? 0, lastVisit: last[0]?.last ?? null, tags: guest.tags ?? [] },
+      reservation: picked[0] ?? null,
     };
   }
 

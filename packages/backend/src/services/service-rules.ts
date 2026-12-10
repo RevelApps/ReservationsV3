@@ -35,6 +35,13 @@ export interface DateException {
   online: boolean;
   counter: boolean;
   shifts: ExceptionShift[];
+  /**
+   * FEAT-024 P8 (DR-161 s): a `close` for part of the day — no arrivals from
+   * `closedFrom` up to (not including) `closedTo` on each calendar day of the
+   * period; outside it the normal windows apply. Absent or null = whole day.
+   */
+  closedFrom?: string | null;
+  closedTo?: string | null;
 }
 
 export type WindowSource = 'exception' | 'policy' | 'service' | 'inactive';
@@ -130,7 +137,7 @@ export function channelWindow(
   if (service.archived) return closed('service');
   if (!service.active) return closed('inactive');
   const inForce = exceptionsOn(date, exceptions).filter((exception) => appliesTo(exception, channel));
-  const closing = inForce.find((exception) => exception.kind === 'close');
+  const closing = inForce.find((exception) => exception.kind === 'close' && !isPartDay(exception));
   if (closing) return closed('exception', [closing.id]);
   const amend = inForce.find((exception) => exception.kind === 'amend');
   if (amend) {
@@ -147,6 +154,23 @@ export function channelWindow(
   if (policy.mode === 'own')
     return { ...clampWindow(span, policy.from, policy.to), source: 'policy', exceptionIds: [] };
   return { open: true, from: span.from, to: span.to, source: 'service', clamped: false, exceptionIds: [] };
+}
+
+const isPartDay = (exception: DateException) => Boolean(exception.closedFrom && exception.closedTo);
+
+/**
+ * FEAT-024 P8 (DR-161 s): whether a part-day closure stops a channel taking an
+ * arrival at this calendar date and wall-clock minute (the end is exclusive).
+ */
+export function closedAt(date: string, minute: number, exceptions: DateException[], channel: ChannelKey): boolean {
+  return exceptionsOn(date, exceptions).some(
+    (exception) =>
+      exception.kind === 'close' &&
+      isPartDay(exception) &&
+      appliesTo(exception, channel) &&
+      minute >= minutesOf(exception.closedFrom!) &&
+      minute < minutesOf(exception.closedTo!),
+  );
 }
 
 /**
@@ -211,6 +235,7 @@ export function serviceAt(
   channel?: ChannelKey,
 ): Classification | null {
   const minute = minutesOf(time);
+  if (channel && closedAt(date, minute, exceptions, channel)) return null;
   const candidates: { day: DayService; from: number; to: number; service: WeekService }[] = [];
   for (const [serviceDay, offset] of [
     [addDays(date, -1), -1440],

@@ -1,15 +1,25 @@
-import type { Locale, ReservationType, ReservationTypeAvailability, ReservationTypeDay } from '@guestit/contracts';
-import { useState } from 'react';
+import type {
+  Locale,
+  Reservation,
+  ReservationType,
+  ReservationTypeAvailability,
+  ReservationTypeDay,
+} from '@guestit/contracts';
+import { useMutation } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
 import { api } from '../../lib/api/endpoints';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useCurrent } from '../../app/LocationContext';
 import { businessDate } from '../../lib/i18n';
-import { useFloor, useScope } from '../reservations/queries';
-import { invalidFields, Switch, TextInput } from './controls';
+import { useToast } from '../../ui/Toast';
+import { useFloor, useReservations, useScope } from '../reservations/queries';
+import { useAutosave } from './autosave';
+import { Problems, SavedState, settingsProblem, Switch } from './controls';
 import { useLocationSettings, useReservationTypes, useSettingsMutation } from './queries';
 import { TranslationFields } from './TranslationFields';
 import {
@@ -76,14 +86,21 @@ function useZones() {
  * register DR-78 c): the location's own list. Add, rename, recolour, switch
  * on or off and order; a type no reservation carries can be deleted, a used
  * one only switched off. The colour is for the team; guests see the name.
+ * FEAT-024 P9 (DR-161 ac): as the prototype v48 — today's count per type,
+ * the explanation with its links, an editor that saves every change on its
+ * own (DR-161 b) and today's reservations of the type.
  */
 export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? 'nl';
+  const toast = useToast();
   const zones = useZones();
   const scope = useScope();
+  const { location } = useCurrent();
   const query = useReservationTypes();
   const settings = useLocationSettings();
+  const today = businessDate(new Date(), location.timezone);
+  const day = useReservations(today);
   const [selected, setSelected] = useState<string | 'new' | null>(null);
   const reorder = useSettingsMutation((ids: string[]) => api.reorderReservationTypes(scope, ids));
   const toggle = useSettingsMutation((type: ReservationType) =>
@@ -92,6 +109,7 @@ export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
       colour: type.colour,
       active: !type.active,
       translations: type.translations,
+      availability: type.availability,
       version: type.version,
     }),
   );
@@ -99,6 +117,8 @@ export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
   if (query.error || !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const types = query.data.items;
   const asked = settings.data?.widgetAskReservationType ?? false;
+  const live = (day.data?.items ?? []).filter(isLive);
+  const count = (id: string) => live.filter((r) => r.reservationTypeId === id).length;
   const current = selected === 'new' ? null : (types.find((x) => x.id === selected) ?? null);
   const move = (type: ReservationType, step: number) => {
     const ids = types.map((x) => x.id);
@@ -108,13 +128,25 @@ export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
     [ids[at], ids[target]] = [ids[target]!, ids[at]!];
     reorder.mutate(ids);
   };
+  const flip = (type: ReservationType) =>
+    toggle.mutate(type, {
+      onSuccess: () => {
+        // The prototype: the last active type off while the widget asks — the question goes away.
+        if (type.active && asked && types.filter((x) => x.active).length === 1)
+          toast.show(t('settings.rtypes.lastOff'));
+      },
+    });
   return (
     <>
       <div className="screenhead">
         <div>
           <h1>{t('settings.rtypes.title')}</h1>
           <p className="sub">
-            {t('settings.rtypes.count', { total: types.length, active: types.filter((x) => x.active).length })}
+            {t('settings.rtypes.countAt', {
+              total: types.length,
+              active: types.filter((x) => x.active).length,
+              venue: location.name,
+            })}
           </p>
         </div>
         {readOnly ? (
@@ -125,112 +157,148 @@ export function ReservationTypesPanel({ readOnly }: { readOnly: boolean }) {
           </button>
         )}
       </div>
-      <div className="modegrid">
-        <div className="card flush listscroll">
-          {types.length === 0 ? (
-            <div className="empty">
-              <b>{t('settings.rtypes.emptyTitle')}</b>
-              {t('settings.rtypes.empty')}
-            </div>
-          ) : (
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th aria-label={t('settings.phases.order')} />
-                  <th>{t('settings.rtypes.type')}</th>
-                  <th>{t('settings.tags.used')}</th>
-                  <th>{t('settings.rtypes.inWidget')}</th>
-                  <th>{t('settings.tags.on')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {types.map((type, i) => (
-                  <tr key={type.id} className={selected === type.id ? 'on' : undefined}>
-                    <td style={{ width: 40 }}>
-                      {readOnly ? null : (
-                        <span className="ordbtn">
-                          <button
-                            type="button"
-                            disabled={i === 0 || reorder.isPending}
-                            aria-label={t('settings.phases.up', { name: type.name })}
-                            onClick={() => move(type, -1)}
-                          >
-                            <Icon name="chevup" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={i === types.length - 1 || reorder.isPending}
-                            aria-label={t('settings.phases.down', { name: type.name })}
-                            onClick={() => move(type, 1)}
-                          >
-                            <Icon name="chev" />
-                          </button>
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <button type="button" className="btn-link rowname" onClick={() => setSelected(type.id)}>
-                        <TypePill name={type.name} colour={type.colour} />
-                      </button>
-                      {availabilitySummary(t, type.availability, zones, locale) ? (
-                        <span className="typesum">{availabilitySummary(t, type.availability, zones, locale)}</span>
-                      ) : null}
-                    </td>
-                    <td className={`mono${type.usage ? '' : ' ink3'}`}>{type.usage || '—'}</td>
-                    <td className={`t-sm${type.active && asked ? '' : ' ink3'}`}>
-                      {!type.active
-                        ? t('settings.rtypes.hidden')
-                        : asked
-                          ? t('settings.rtypes.visible')
-                          : t('settings.rtypes.questionOff')}
-                    </td>
-                    <td style={{ width: 66 }}>
-                      <Switch
-                        label={t('settings.rtypes.activeLabel', { name: type.name })}
-                        checked={type.active}
-                        disabled={readOnly || toggle.isPending}
-                        onChange={() => toggle.mutate(type)}
-                      />
-                    </td>
+      <DockedLayout id="set-rtypes" empty={{ title: t('dock.rtypes.title'), body: t('dock.rtypes.body') }}>
+        <div className="modegrid">
+          <div className="card flush listscroll">
+            {types.length === 0 ? (
+              <div className="empty">
+                <b>{t('settings.rtypes.emptyTitle')}</b>
+                {t('settings.rtypes.empty')}
+              </div>
+            ) : (
+              <table className="tbl">
+                <thead>
+                  <tr>
+                    <th aria-label={t('settings.phases.order')} />
+                    <th>{t('settings.rtypes.type')}</th>
+                    <th>{t('settings.rtypes.today')}</th>
+                    <th>{t('settings.rtypes.inWidget')}</th>
+                    <th>{t('settings.tags.on')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        {selected === null ? (
-          <div className="introwrap">
-            <TypeIntro asked={asked} />
+                </thead>
+                <tbody>
+                  {types.map((type, i) => (
+                    <tr
+                      key={type.id}
+                      className={selected === type.id ? 'on' : undefined}
+                      onClick={() => setSelected(type.id)}
+                    >
+                      <td style={{ width: 40 }} onClick={(e) => e.stopPropagation()}>
+                        {readOnly ? null : (
+                          <span className="ordbtn">
+                            <button
+                              type="button"
+                              disabled={i === 0 || reorder.isPending}
+                              aria-label={t('settings.phases.up', { name: type.name })}
+                              onClick={() => move(type, -1)}
+                            >
+                              <Icon name="chevup" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={i === types.length - 1 || reorder.isPending}
+                              aria-label={t('settings.phases.down', { name: type.name })}
+                              onClick={() => move(type, 1)}
+                            >
+                              <Icon name="chev" />
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn-link rowname"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelected(type.id);
+                          }}
+                        >
+                          <TypePill name={type.name} colour={type.colour} />
+                        </button>
+                        {availabilitySummary(t, type.availability, zones, locale) ? (
+                          <span className="typesum">{availabilitySummary(t, type.availability, zones, locale)}</span>
+                        ) : null}
+                      </td>
+                      <td className={`mono${count(type.id) ? '' : ' ink3'}`}>{count(type.id) || '—'}</td>
+                      <td className={`t-sm${type.active && asked ? '' : ' ink3'}`}>
+                        {!type.active
+                          ? t('settings.rtypes.hidden')
+                          : asked
+                            ? t('settings.rtypes.visible')
+                            : t('settings.rtypes.questionOff')}
+                      </td>
+                      <td style={{ width: 66 }} onClick={(e) => e.stopPropagation()}>
+                        <Switch
+                          label={t('settings.rtypes.activeLabel', { name: type.name })}
+                          checked={type.active}
+                          disabled={readOnly || toggle.isPending}
+                          onChange={() => flip(type)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
+          {selected === null ? (
+            <div className="introwrap">
+              <TypeIntro asked={asked} />
+            </div>
+          ) : null}
+        </div>
+        {selected !== null ? (
+          <SlideOver label={t('settings.rtypes.title')} onClose={() => setSelected(null)}>
+            <TypeEditor
+              key={selected}
+              type={current}
+              others={types.filter((x) => x.id !== selected)}
+              asked={asked}
+              today={today}
+              todays={current ? live.filter((r) => r.reservationTypeId === current.id) : []}
+              readOnly={readOnly}
+              onCreated={(id) => setSelected(id)}
+              onClose={() => setSelected(null)}
+            />
+          </SlideOver>
         ) : null}
-      </div>
-      {selected !== null ? (
-        <SlideOver label={t('settings.rtypes.title')} onClose={() => setSelected(null)}>
-          <TypeEditor
-            key={selected}
-            type={current}
-            readOnly={readOnly}
-            onDone={() => setSelected(null)}
-            onClose={() => setSelected(null)}
-          />
-        </SlideOver>
-      ) : null}
+      </DockedLayout>
     </>
   );
 }
 
+/** A reservation that still counts for the day (not cancelled, not a no-show). */
+const isLive = (r: Reservation) => r.bookingStatus !== 'cancelled' && r.bookingStatus !== 'no_show';
+
+/** The explanation beside the list when no type is open (prototype `typeIntro`). */
 function TypeIntro({ asked }: { asked: boolean }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { location } = useCurrent();
+  const go = (path: string) => navigate(`/l/${location.id}/${path}`);
+  const row = (title: string, text: string, label: string, path: string, first = false) => (
+    <div className="linkrow" style={first ? { borderTop: 'none' } : undefined}>
+      <span className="tx">
+        <b>{title}</b>
+        <span>{text}</span>
+      </span>
+      <button type="button" className="btn-secondary" onClick={() => go(path)}>
+        {label}
+      </button>
+    </div>
+  );
   return (
     <div className="edcard">
       <div className="edbar">
         <span className="saved">{t('settings.rtypes.introBar')}</span>
-        <Link className="btn-secondary" to="../widget">
+        <button type="button" className="btn-secondary" onClick={() => go('settings/widget')}>
           <Icon name="monitor" /> {t('settings.rtypes.toWidget')}
-        </Link>
+        </button>
       </div>
       <div className="edtitle">
         <h2>{t('settings.rtypes.introTitle')}</h2>
+        <p className="meta">{t('settings.rtypes.introMeta', { venue: location.name })}</p>
       </div>
       <div className="pbody">
         <div className="edsec">
@@ -239,79 +307,201 @@ function TypeIntro({ asked }: { asked: boolean }) {
         </div>
         <div className="edsec">
           <h3>{t('settings.rtypes.widgetTitle')}</h3>
-          <p className="t-sm ink2">{asked ? t('settings.rtypes.widgetOn') : t('settings.rtypes.widgetOff')}</p>
+          <p className="sub">{t(asked ? 'settings.rtypes.questionIsOn' : 'settings.rtypes.questionIsOff')}</p>
+          {row(
+            t('settings.widget.widgetAskReservationType.title'),
+            asked ? t('settings.rtypes.widgetOn') : t('settings.rtypes.widgetOff'),
+            t('settings.rtypes.setUp'),
+            'settings/widget',
+            true,
+          )}
         </div>
         <div className="edsec">
           <h3>{t('settings.rtypes.notTagsTitle')}</h3>
-          <p className="t-sm ink2">{t('settings.rtypes.notTags')}</p>
+          <p className="sub">{t('settings.rtypes.threeTerms')}</p>
+          {row(
+            t('settings.rtypes.tagsRow'),
+            t('settings.rtypes.tagsRowHint'),
+            t('settings.rtypes.tagsRow'),
+            'settings/rtags',
+            true,
+          )}
+          {row(
+            t('settings.rtypes.offersRow'),
+            t('settings.rtypes.offersRowHint'),
+            t('settings.rtypes.offersButton'),
+            'settings/offers',
+          )}
         </div>
+        <div className="edsec">
+          <h3>{t('settings.rtypes.countsTitle')}</h3>
+          <p className="sub">{t('settings.rtypes.countsSub')}</p>
+          {row(
+            t('settings.rtypes.perDay'),
+            t('settings.rtypes.perDayHint'),
+            t('settings.rtypes.view'),
+            'reservations',
+            true,
+          )}
+          {row(
+            t('settings.rtypes.perPeriod'),
+            t('settings.rtypes.perPeriodHint'),
+            t('settings.rtypes.view'),
+            'reports',
+          )}
+        </div>
+      </div>
+      <div className="pfoot">
+        <span className="mtd">{t('settings.rtypes.introFoot')}</span>
       </div>
     </div>
   );
 }
 
+const bodyOf = (d: Draft) => ({
+  name: d.name.trim(),
+  colour: d.colour,
+  active: d.active,
+  translations: d.translations,
+  availability: normalised(d.availability),
+});
+
+/**
+ * One type (FEAT-024 P9, prototype `typeEditor`): every change saves on its
+ * own with the version — name when the field is left, colour, on/off, zones
+ * and days at once, translations when their section is left. A new type is
+ * created once it has a name no other type has.
+ */
 function TypeEditor({
   type,
+  others,
+  asked,
+  today,
+  todays,
   readOnly,
-  onDone,
+  onCreated,
   onClose,
 }: {
   type: ReservationType | null;
+  others: ReservationType[];
+  asked: boolean;
+  today: string;
+  todays: Reservation[];
   readOnly: boolean;
-  onDone: (id: string | null) => void;
+  onCreated: (id: string) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const scope = useScope();
+  const navigate = useNavigate();
+  const { location } = useCurrent();
+  const auto = useAutosave(type);
   const [draft, setDraft] = useState<Draft>(
     type
       ? { ...type }
       : { name: '', colour: TYPE_COLOURS[0]!, active: true, translations: {}, availability: { zoneIds: [], days: [] } },
   );
-  const save = useSettingsMutation((d: Draft) => {
-    const body = {
-      name: d.name.trim(),
-      colour: d.colour,
-      active: d.active,
-      translations: d.translations,
-      availability: normalised(d.availability),
-    };
-    return d.id
-      ? api.updateReservationType(scope, d.id, { ...body, version: d.version! })
-      : api.createReservationType(scope, body);
+  // The newest draft, so changes made while the new type is being created are not lost.
+  const newest = useRef(draft);
+  const create = useMutation({
+    mutationFn: async (d: Draft) => {
+      const saved = await api.createReservationType(scope, bodyOf(d));
+      const latest = newest.current;
+      const valid = latest.name.trim() !== '' && !latest.availability.days.some(badWindow);
+      return valid && JSON.stringify(bodyOf(latest)) !== JSON.stringify(bodyOf(d))
+        ? api.updateReservationType(scope, saved.id, { ...bodyOf(latest), version: saved.version })
+        : saved;
+    },
+    // The list holds the new type before the editor reopens on it.
+    onSuccess: async (saved) => {
+      await auto.refresh();
+      onCreated(saved.id);
+    },
   });
   const remove = useSettingsMutation((id: string) => api.deleteReservationType(scope, id));
-  const bad = invalidFields(save.error);
-  const used = (type?.usage ?? 0) > 0;
   const zones = useZones();
-  const windowsBad = draft.availability.days.some(badWindow);
-  const setAvailability = (availability: ReservationTypeAvailability) => setDraft({ ...draft, availability });
+  const name = draft.name.trim();
+  const empty = name === '';
+  const taken = !empty && others.some((x) => x.name.trim().toLowerCase() === name.toLowerCase());
+  const used = (type?.usage ?? 0) > 0;
+  const commit = (next: Draft) => {
+    if (readOnly || next.name.trim() === '' || next.availability.days.some(badWindow)) return;
+    if (others.some((x) => x.name.trim().toLowerCase() === next.name.trim().toLowerCase())) return;
+    if (!type) {
+      if (!create.isPending) create.mutate(next);
+      return;
+    }
+    const stored = auto.latest.current ?? type;
+    if (JSON.stringify(bodyOf(next)) === JSON.stringify(bodyOf({ ...stored }))) return;
+    void auto.save((current) =>
+      api.updateReservationType(scope, current.id, { ...bodyOf(next), version: current.version }),
+    );
+  };
+  const change = (patch: Partial<Draft>, now = true) => {
+    const next = { ...draft, ...patch };
+    newest.current = next;
+    setDraft(next);
+    if (now) commit(next);
+  };
+  const problem = [...auto.problem, ...(create.error ? settingsProblem(create.error, t) : [])];
   return (
     <div className="edcard">
       <div className="edbar">
-        <span className="saved">{type ? t('settings.rtypes.edit') : t('settings.rtypes.new')}</span>
+        {empty ? (
+          <span className="saved err">{t('settings.rtypes.nameEmpty')}</span>
+        ) : taken ? (
+          <span className="saved err">{t('settings.rtypes.nameExists')}</span>
+        ) : (
+          <SavedState saving={auto.saving || create.isPending} error={null} creating={!type} />
+        )}
         <button type="button" className="icbtn" aria-label={t('common.close')} onClick={onClose}>
           <Icon name="x" />
         </button>
       </div>
       <div className="edtitle">
-        <TypePill name={draft.name.trim() || t('settings.rtypes.unnamed')} colour={draft.colour} />
-        {type ? <p className="meta">{t('settings.usage', { count: type.usage })}</p> : null}
+        <div className="spread">
+          <div style={{ minWidth: 0 }}>
+            <h2>{name || t('settings.rtypes.unnamed')}</h2>
+            {type ? (
+              <p className="meta">
+                {t('settings.rtypes.onDay', { count: todays.length, day: t('settings.rtypes.todayLower') })}
+              </p>
+            ) : null}
+          </div>
+          <span className={`pill ${draft.active && !empty ? 'pos' : 'neu'}`}>
+            {t(draft.active && !empty ? 'settings.rtypes.activePill' : 'settings.rtypes.offPill')}
+          </span>
+        </div>
       </div>
       <div className="pbody">
+        <Problems messages={problem} />
         <div className="edsec">
-          <h3>{t('settings.rtypes.nameColour')}</h3>
+          <h3>
+            {t('settings.rtypes.nameColour')} <span className="pill sig">{t('settings.emails.required')}</span>
+          </h3>
           <p className="sub">{t('settings.rtypes.nameColourSub')}</p>
-          <TextInput
-            label={t('settings.tags.name')}
-            required
-            maxLength={60}
-            value={draft.name}
-            disabled={readOnly}
-            invalid={bad.has('name')}
-            onChange={(v) => setDraft({ ...draft, name: v })}
-          />
-          {bad.has('name') ? <p className="field-error">{t('settings.nameTaken')}</p> : null}
+          <div className="field">
+            <label htmlFor="type-name">
+              {t('settings.tags.name')}
+              <span className="req">*</span>
+            </label>
+            <input
+              id="type-name"
+              type="text"
+              maxLength={60}
+              value={draft.name}
+              disabled={readOnly}
+              placeholder={t('settings.rtypes.namePlaceholder')}
+              className={empty || taken ? 'bad' : undefined}
+              aria-invalid={empty || taken || undefined}
+              onChange={(e) => change({ name: e.target.value }, false)}
+              onBlur={() => commit(draft)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commit(draft);
+              }}
+            />
+            {taken ? <p className="field-error">{t('settings.nameTaken')}</p> : null}
+          </div>
           <div className="field">
             <span className="flabel">{t('settings.tags.colour')}</span>
             <div className="rowflex wrap" role="group" aria-label={t('settings.tags.colour')}>
@@ -324,58 +514,107 @@ function TypeEditor({
                   aria-pressed={draft.colour === colour}
                   aria-label={colour}
                   disabled={readOnly}
-                  onClick={() => setDraft({ ...draft, colour })}
+                  onClick={() => change({ colour })}
                 />
               ))}
             </div>
           </div>
         </div>
         <div className="edsec">
-          <div className="linkrow">
+          <h3>{t('settings.rtypes.activeSec')}</h3>
+          <p className="sub">{t('settings.rtypes.activeHint')}</p>
+          <div className="linkrow" style={{ borderTop: 'none' }}>
             <span className="tx">
               <b>{t('settings.tags.inUse')}</b>
-              <span>{t('settings.rtypes.activeHint')}</span>
+              <span>
+                {!draft.active || empty
+                  ? t('settings.rtypes.isOff')
+                  : asked
+                    ? t('settings.rtypes.guestsSee')
+                    : t('settings.rtypes.editorOnly')}
+              </span>
             </span>
             <Switch
               label={t('settings.tags.inUse')}
               checked={draft.active}
               disabled={readOnly}
-              onChange={(v) => setDraft({ ...draft, active: v })}
+              onChange={(v) => change({ active: v })}
             />
           </div>
-          {type && used ? <div className="secguide">{t('settings.rtypes.usedNote')}</div> : null}
         </div>
-        <TypeZones value={draft.availability} zones={zones} readOnly={readOnly} onChange={setAvailability} />
-        <TypeDays value={draft.availability} readOnly={readOnly} onChange={setAvailability} />
-        <TranslationFields
-          fields={[{ key: 'name', label: t('settings.tags.name'), maxLength: 60 }]}
-          value={draft.translations}
+        <TypeZones
+          value={draft.availability}
+          zones={zones}
           readOnly={readOnly}
-          onChange={(translations) => setDraft({ ...draft, translations })}
+          onChange={(availability) => change({ availability })}
         />
+        <TypeDays
+          value={draft.availability}
+          readOnly={readOnly}
+          onChange={(availability) => change({ availability })}
+        />
+        <div onBlur={() => commit(draft)}>
+          <TranslationFields
+            fields={[{ key: 'name', label: t('settings.tags.name'), maxLength: 60 }]}
+            value={draft.translations}
+            readOnly={readOnly}
+            onChange={(translations) => change({ translations }, false)}
+          />
+        </div>
+        {type ? (
+          <div className="edsec">
+            <h3>{t('settings.rtypes.onDaySec', { day: t('settings.rtypes.todayLower') })}</h3>
+            <p className="sub">{t('settings.rtypes.onDaySub')}</p>
+            {todays.length ? (
+              <>
+                {todays.slice(0, 12).map((r) => (
+                  <div key={r.id} className="linkrow">
+                    <span className="mono t-sm" style={{ width: 42, flex: 'none', fontWeight: 600 }}>
+                      {r.time.slice(0, 5)}
+                    </span>
+                    <span className="tx">
+                      <b>{r.guest?.name ?? t('res.noName')}</b>
+                      <span>{t('settings.rtags.bookingLine', { count: r.partySize })}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-text"
+                      aria-label={t('settings.tags.openNamed', { name: r.guest?.name ?? t('res.noName') })}
+                      onClick={() => navigate(`/l/${location.id}/reservations?date=${today}&r=${r.id}`)}
+                    >
+                      {t('settings.tags.open')}
+                    </button>
+                  </div>
+                ))}
+                {todays.length > 12 ? (
+                  <p className="t-sm ink3" style={{ marginTop: 8 }}>
+                    {t('settings.rtypes.andMore', { count: todays.length - 12 })}
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <p className="t-sm ink3">{t('settings.rtypes.noneOnDay')}</p>
+            )}
+          </div>
+        ) : null}
       </div>
-      {readOnly ? null : (
+      {readOnly || !type ? null : (
         <div className="pfoot">
-          {type && !used ? (
-            <button
-              type="button"
-              className="btn-danger"
-              disabled={remove.isPending}
-              onClick={() => remove.mutate(type.id, { onSuccess: () => onDone(null) })}
-            >
-              <Icon name="trash" /> {t('settings.delete')}
-            </button>
+          {used ? (
+            <span className="mtd">{t('settings.rtypes.usedNote')}</span>
           ) : (
-            <span />
+            <>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(type.id, { onSuccess: onClose })}
+              >
+                <Icon name="trash" /> {t('settings.delete')}
+              </button>
+              <span className="mtd">{t('settings.rtypes.neverUsed')}</span>
+            </>
           )}
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={save.isPending || draft.name.trim() === '' || windowsBad}
-            onClick={() => save.mutate(draft, { onSuccess: (saved) => onDone(saved.id) })}
-          >
-            {t('settings.save')}
-          </button>
         </div>
       )}
     </div>

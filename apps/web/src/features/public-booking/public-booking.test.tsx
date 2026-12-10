@@ -26,17 +26,29 @@ function api(overrides: Record<string, Parameters<typeof fakeApi>[0][string]> = 
   });
 }
 
-/** A button once it can be used: "Kies een tijd" waits for the month's availability. */
+/** A button once it can be used: "Verder" waits for a chosen time. */
 async function cta(name: RegExp | string) {
   const button = await screen.findByRole('button', { name });
   await waitFor(() => expect(button).toBeEnabled());
   return button;
 }
 
+/** The first screen (FEAT-024): tapping a time selects it; Continue takes it (the hold, or the request). */
+async function chooseTime(time: RegExp | string = '19:00', next = 'Verder') {
+  fireEvent.click(await screen.findByRole('button', { name: time }));
+  fireEvent.click(await cta(next));
+}
+
 async function toDetails() {
-  fireEvent.click(await cta('Kies een tijd'));
-  fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
-  await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+  await chooseTime();
+  await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
+}
+
+/** The date list of the first screen, once the months' availability has chosen a date. */
+async function dateSelect(value = TODAY) {
+  const select = await screen.findByRole('combobox', { name: 'Datum' });
+  await waitFor(() => expect(select).toHaveValue(value));
+  return select;
 }
 
 function fillGuest(name = 'Sanne de Vries', email = 'sanne@example.nl') {
@@ -49,14 +61,39 @@ beforeEach(() => {
 });
 
 describe('the booking page', () => {
+  // FEAT-024 P8 (register DR-161 s): the restaurant's coming closures, as in the prototype.
+  it('shows a coming closure with its own text; a part-day closure names its hours', async () => {
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(
+          publicLocation({
+            notices: [
+              {
+                dateFrom: '2026-12-24',
+                dateTo: '2026-12-24',
+                closedFrom: null,
+                closedTo: null,
+                text: 'Fijne feestdagen!',
+              },
+              { dateFrom: '2026-11-28', dateTo: '2026-11-28', closedFrom: '14:00', closedTo: '17:00', text: null },
+            ],
+          }),
+        ),
+    });
+    renderPublic(`/book/${SLUG}`);
+    expect(await screen.findByText('We zijn op donderdag 24 december 2026 gesloten.')).toBeVisible();
+    expect(screen.getByText('Fijne feestdagen!')).toBeVisible();
+    expect(screen.getByText('We zijn op zaterdag 28 november 2026 gesloten van 14:00 tot 17:00 uur.')).toBeVisible();
+  });
+
   it('renders Dutch by default and English after switching; the page language follows', async () => {
     api();
     renderPublic(`/book/${SLUG}`);
-    expect(await screen.findByRole('heading', { name: 'Reserveer een tafel', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Reserveer je tafel', level: 1 })).toBeVisible();
     expect(screen.getByText('De Gouden Lepel')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Nederlands' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'English' }));
-    expect(await screen.findByRole('heading', { name: 'Book a table', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Reserve your table', level: 1 })).toBeVisible();
     expect(document.documentElement.lang).toBe('en');
   });
 
@@ -69,19 +106,22 @@ describe('the booking page', () => {
       expect(screen.getByRole('button', { name })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Deutsch' })).toHaveTextContent('DE');
     fireEvent.click(screen.getByRole('button', { name: 'Français' }));
-    expect(await screen.findByRole('heading', { name: /réserver une table/i, level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: /réservez votre table/i, level: 1 })).toBeVisible();
     expect(document.documentElement.lang).toBe('fr');
   });
 
-  it('books end to end: a time takes a hold, confirming consumes it, the manage link is shown once', async () => {
+  it('books end to end: Continue on a time takes a hold, confirming consumes it, the manage link is shown once', async () => {
     const calls = api();
     renderPublic(`/book/${SLUG}`);
-    // The first date with room is preselected; its status is part of the accessible name.
-    expect(await screen.findByRole('button', { name: /vrijdag 20 november 2026, beschikbaar/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await toDetails();
+    // The first date with room is preselected in the date list.
+    await dateSelect(TODAY);
+    // Tapping a time only selects it; Continue takes the hold.
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    expect(screen.getByRole('button', { name: '19:00' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('2 personen · 19:00')).toBeVisible();
+    expect(calls.count(HOLDS)).toBe(0);
+    fireEvent.click(await cta('Verder'));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     const holdCall = calls.calls.find((c) => c.key === HOLDS)!;
     expect(holdCall.body).toEqual({ date: TODAY, time: '19:00', occurrence: null, partySize: 2 });
     expect(holdCall.headers[IDEMPOTENCY_KEY_HEADER]).toMatch(/^[0-9a-f-]{36}$/);
@@ -90,9 +130,9 @@ describe('the booking page', () => {
 
     fillGuest();
     fireEvent.click(screen.getByLabelText('Houd me op de hoogte van nieuws en aanbiedingen'));
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
 
-    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
     const reserve = calls.calls.find((c) => c.key === RESERVE)!;
     expect(reserve.body).toEqual({
       holdId: hold('19:00', 2).id,
@@ -114,12 +154,11 @@ describe('the booking page', () => {
   it('a booking in English sends the language the guest used', async () => {
     const calls = api();
     renderPublic(`/book/${SLUG}`, 'en');
-    fireEvent.click(await cta('Choose a time'));
-    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    await chooseTime('19:00', 'Continue');
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Sam Smith' } });
     fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'sam@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
-    expect(await screen.findByRole('heading', { name: 'Your table is booked' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserve' }));
+    expect(await screen.findByRole('heading', { name: 'Your table is ready.' })).toBeVisible();
     expect((calls.calls.find((c) => c.key === RESERVE)!.body as { language: string }).language).toBe('en');
   });
 
@@ -134,12 +173,12 @@ describe('the booking page', () => {
     renderPublic(`/book/${SLUG}`);
     await toDetails();
     fillGuest();
-    const confirm = screen.getByRole('button', { name: 'Reservering bevestigen' });
+    const confirm = screen.getByRole('button', { name: 'Reserveren' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     fireEvent.submit(confirm.closest('form')!);
     release();
-    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
     expect(calls.count(RESERVE)).toBe(1);
   });
 
@@ -148,21 +187,22 @@ describe('the booking page', () => {
     renderPublic(`/book/${SLUG}`);
     await toDetails();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'De gekozen tijd wordt niet meer voor je vastgehouden en er is niets geboekt.',
     );
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('vrijdag 20 november 2026');
+    // Back on the first screen, on the same date.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Reserveer je tafel');
+    expect(screen.getByRole('combobox', { name: 'Datum' })).toHaveValue(TODAY);
     await waitFor(() => expect(calls.count(DAY)).toBe(2));
     expect(screen.getByRole('button', { name: '18:30' })).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Je tafel staat klaar.' })).toBeNull();
   });
 
   it('a time taken meanwhile asks for another time', async () => {
     api({ [HOLDS]: () => error(409, 'CAPACITY_CHANGED') });
     renderPublic(`/book/${SLUG}`);
-    fireEvent.click(await cta('Kies een tijd'));
-    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    await chooseTime();
     expect(await screen.findByRole('alert')).toHaveTextContent('Die tijd is net bezet. Kies een andere tijd.');
   });
 
@@ -174,8 +214,7 @@ describe('the booking page', () => {
     });
     renderPublic(`/book/${SLUG}?pax=10`);
     expect(await screen.findByText(/Groepen van meer dan 8 gasten doen een aanvraag/)).toBeVisible();
-    fireEvent.click(await cta('Kies een tijd'));
-    fireEvent.click(await screen.findByRole('button', { name: /19:00/ }));
+    await chooseTime(/19:00/);
     expect(await screen.findByText(/Je boeking gaat als aanvraag naar het restaurant/)).toBeVisible();
     fillGuest();
     fireEvent.click(screen.getByRole('button', { name: 'Aanvraag versturen' }));
@@ -193,7 +232,7 @@ describe('the booking page', () => {
     expect(
       await screen.findByText('Voor groepen van meer dan 8 gasten bel je het restaurant: 030 123 4567.'),
     ).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verder' })).toBeNull();
   });
 
   it('on a full date the group’s other locations and the next free date appear; no unified search (acceptance 5)', async () => {
@@ -205,23 +244,29 @@ describe('the booking page', () => {
       'href',
       '/book/de-gouden-lepel-amersfoort?date=2026-11-21&pax=2',
     );
-    expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeDisabled();
+    expect(screen.getByText('Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum.')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Verder' })).toBeDisabled();
     fireEvent.click(within(box).getByRole('button', { name: 'zondag 22 november 2026' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeEnabled());
+    await dateSelect('2026-11-22');
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Verder' })).toBeEnabled());
   });
 
-  it('a closed or past date cannot be chosen; arrow keys move between dates', async () => {
+  it('a closed or past date cannot be chosen; another open date can', async () => {
     api({ [MONTH]: () => ok(month(2, { closed: ['2026-11-23'] })) });
     renderPublic(`/book/${SLUG}`);
-    const closed = await screen.findByRole('button', { name: /maandag 23 november 2026, gesloten/ });
-    expect(closed).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(closed);
-    expect(closed).toHaveAttribute('aria-pressed', 'false');
-    const friday = screen.getByRole('button', { name: /vrijdag 20 november 2026/ });
-    expect(friday).toHaveAttribute('tabindex', '0');
-    friday.focus();
-    fireEvent.keyDown(friday, { key: 'ArrowRight' });
-    expect(screen.getByRole('button', { name: /zaterdag 21 november 2026/ })).toHaveFocus();
+    const select = await dateSelect(TODAY);
+    const options = within(select).getAllByRole('option') as HTMLOptionElement[];
+    // Past dates are not offered: the list starts today.
+    expect(options[0]).toHaveValue(TODAY);
+    expect(options.some((o) => o.value < TODAY)).toBe(false);
+    const closed = options.find((o) => o.value === '2026-11-23')!;
+    expect(closed).toBeDisabled();
+    expect(closed).toHaveTextContent(/gesloten$/);
+    fireEvent.change(select, { target: { value: '2026-11-23' } });
+    expect(select).toHaveValue(TODAY);
+    fireEvent.change(select, { target: { value: '2026-11-21' } });
+    expect(select).toHaveValue('2026-11-21');
   });
 
   it('an ordinary booking that the server challenges completes after the captcha is solved (acceptance 7)', async () => {
@@ -238,10 +283,10 @@ describe('the booking page', () => {
     renderPublic(`/book/${SLUG}`);
     await toDetails();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByRole('heading', { name: 'Bevestig dat je geen robot bent' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Ik ben geen robot' }));
-    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
     const tries = calls.calls.filter((c) => c.key === RESERVE);
     expect(tries).toHaveLength(2);
     expect(tries[0]!.headers[CAPTCHA_HEADER]).toBeUndefined();
@@ -260,10 +305,9 @@ describe('the booking page', () => {
       },
     });
     renderPublic(`/book/${SLUG}`);
-    fireEvent.click(await cta('Kies een tijd'));
-    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    await chooseTime();
     fireEvent.click(await screen.findByRole('button', { name: 'Ik ben geen robot' }));
-    expect(await screen.findByRole('heading', { name: 'Bijna klaar' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Je gegevens' })).toBeVisible();
     expect(calls.calls.filter((c) => c.key === HOLDS)[1]!.headers[CAPTCHA_HEADER]).toBe('captcha-test-pass');
   });
 
@@ -275,7 +319,7 @@ describe('the booking page', () => {
     renderPublic(`/book/${SLUG}`);
     await toDetails();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(
       await screen.findByText('We kunnen dit nu niet online bevestigen. Bel het restaurant: 030 123 4567.'),
     ).toBeVisible();
@@ -291,7 +335,7 @@ describe('the booking page', () => {
     await toDetails();
     expect(screen.queryByLabelText('Gelegenheid (optioneel)')).toBeNull();
     fireEvent.change(screen.getByLabelText('E-mailadres'), { target: { value: 'geen-adres' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByText('Vul een geldig e-mailadres in.')).toBeVisible();
     expect(screen.getAllByText('Vul dit in.')).toHaveLength(2); // name and the required phone
     expect(screen.getByLabelText('Naam')).toHaveAttribute('aria-invalid', 'true');
@@ -302,7 +346,7 @@ describe('the booking page', () => {
     api();
     renderPublic(`/book/${SLUG}`);
     await toDetails();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findAllByText('Vul dit in.')).toHaveLength(2);
     fireEvent.change(screen.getByLabelText('Naam'), { target: { value: 'Sanne' } });
     // The name is fine now: its red border and message go; the e-mail stays marked, with its message.
@@ -323,7 +367,7 @@ describe('the booking page', () => {
     fillGuest();
     fireEvent.change(screen.getByLabelText('Allergie of voorkeur (optioneel)'), { target: { value: 'Notenallergie' } });
     fireEvent.click(screen.getByLabelText('Houd me op de hoogte van nieuws en aanbiedingen'));
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     await waitFor(() => expect(on.count(RESERVE)).toBe(1));
     const sent = on.calls.find((c) => c.key === RESERVE)!.body as {
       note?: string;
@@ -342,7 +386,7 @@ describe('the booking page', () => {
     expect(screen.queryByLabelText('Allergie of voorkeur (optioneel)')).toBeNull();
     expect(screen.queryByLabelText('Houd me op de hoogte van nieuws en aanbiedingen')).toBeNull();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     await waitFor(() => expect(off.count(RESERVE)).toBe(1));
     const quiet = off.calls.find((c) => c.key === RESERVE)!.body as Record<string, unknown> & {
       guest: Record<string, unknown>;
@@ -359,7 +403,7 @@ describe('the booking page', () => {
         ok(publicLocation({ widget: { ...publicLocation().widget, ...look }, design: defaultWidgetDesign(look) })),
     });
     const { container } = renderPublic(`/book/${SLUG}`);
-    await cta('Kies een tijd');
+    await screen.findByRole('button', { name: '19:00' });
     const shell = container.querySelector<HTMLElement>('.pub')!;
     expect(shell.style.getPropertyValue('--pub-accent')).toBe('#1F5F4A');
     expect(shell.style.getPropertyValue('--pub-radius')).toBe('16px');
@@ -371,7 +415,7 @@ describe('the booking page', () => {
     renderPublic(`/book/${SLUG}?ref=google`);
     await toDetails();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Je hebt al een reservering op dit tijdstip.');
     expect((calls.calls.find((c) => c.key === RESERVE)!.body as { ref: string }).ref).toBe('google');
   });
@@ -410,8 +454,8 @@ describe('the booking page', () => {
     expect(screen.getByText(/aanbetaling van € 12,50 per gast. Online betaal je niets./)).toBeVisible();
     fireEvent.click(screen.getByRole('radio', { name: 'Vrijdagmenu' }));
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
-    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await screen.findByRole('heading', { name: 'Je tafel staat klaar.' });
     expect((calls.calls.find((c) => c.key === RESERVE)!.body as { offerId: string }).offerId).toBe(
       '0192f0a0-0000-7000-8000-000000000a01',
     );
@@ -422,7 +466,7 @@ describe('the booking page', () => {
     renderPublic(`/book/${SLUG}`);
     expect(await screen.findByRole('heading', { name: 'Online reserveren is gesloten' })).toBeVisible();
     expect(screen.getByText('Je kunt het restaurant bellen: 030 123 4567.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verder' })).toBeNull();
     expect(calls.count(MONTH)).toBe(0);
   });
 
@@ -430,7 +474,7 @@ describe('the booking page', () => {
     const calls = api({ [`GET ${BOOK}`]: () => ok(publicLocation({ bookingClosed: true })) });
     renderPublic(`/book/${SLUG}`);
     expect(await screen.findByRole('heading', { name: 'Online reserveren is gesloten' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verder' })).toBeNull();
     expect(calls.count(MONTH)).toBe(0);
   });
 
@@ -439,11 +483,11 @@ describe('the booking page', () => {
     const view = renderPublic(`/book/${SLUG}?ref=google`);
     expect(await screen.findByRole('heading', { name: 'Reserveren via Google kan nu niet' })).toBeVisible();
     expect(screen.getByText('Je kunt het restaurant bellen: 030 123 4567.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Kies een tijd' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Verder' })).toBeNull();
     expect(calls.count(MONTH)).toBe(0);
     view.unmount();
     renderPublic(`/book/${SLUG}`);
-    expect(await screen.findByRole('button', { name: 'Kies een tijd' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Verder' })).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Reserveren via Google kan nu niet' })).toBeNull();
   });
 
@@ -452,9 +496,9 @@ describe('the booking page', () => {
     renderPublic(`/book/${SLUG}?ref=google`);
     await toDetails();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Reserveren via Google kan op dit moment niet.');
-    expect(screen.queryByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Je tafel staat klaar.' })).toBeNull();
   });
 
   it('an unknown slug shows a neutral page, never another restaurant', async () => {
@@ -490,34 +534,39 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
   it('without the question the page asks nothing and sends no type', async () => {
     const calls = api();
     renderPublic(`/book/${SLUG}`);
-    await screen.findByRole('heading', { name: 'Reserveer een tafel', level: 1 });
-    expect(screen.queryByRole('group', { name: /Waarvoor kom je/ })).toBeNull();
+    await screen.findByRole('heading', { name: 'Reserveer je tafel', level: 1 });
+    expect(screen.queryByRole('radiogroup', { name: /Waar kom je voor/ })).toBeNull();
     await toDetails();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
-    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 });
     expect(calls.calls.find((c) => c.key === RESERVE)!.body).not.toHaveProperty('reservationTypeId');
   });
 
-  it('with the question the guest must choose one name before a time; the choice is sent and summarised', async () => {
+  it('with the question the guest must choose one name before continuing; the choice is sent and summarised', async () => {
     const calls = withTypes();
     renderPublic(`/book/${SLUG}`);
-    const group = await screen.findByRole('group', { name: /Waarvoor kom je/ });
-    const next = screen.getByRole('button', { name: 'Kies een tijd' });
+    const group = await screen.findByRole('radiogroup', { name: /Waar kom je voor/ });
+    const next = screen.getByRole('button', { name: 'Verder' });
+    // A time without a type: Continue stays disabled and says why.
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
     await screen.findByText('Kies waarvoor je komt om verder te gaan.');
     expect(next).toBeDisabled();
     // Names only: the guest never sees a colour (decision B13).
     expect(
       within(group)
-        .getAllByRole('button')
+        .getAllByRole('radio')
         .map((b) => b.textContent),
     ).toEqual(['Lunch', 'High Wine']);
-    fireEvent.click(within(group).getByRole('button', { name: 'High Wine' }));
-    expect(within(group).getByRole('button', { name: 'High Wine' })).toHaveAttribute('aria-pressed', 'true');
-    await toDetails();
+    fireEvent.click(within(group).getByRole('radio', { name: 'High Wine' }));
+    expect(within(group).getByRole('radio', { name: 'High Wine' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+    expect(screen.getByText('2 personen · 19:00 · High Wine')).toBeVisible();
+    fireEvent.click(await cta('Verder'));
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
-    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await screen.findByRole('heading', { name: 'Je tafel staat klaar.', level: 1 });
     expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({ reservationTypeId: HIGH_WINE });
     expect(screen.getByText('Waarvoor').nextSibling).toHaveTextContent('High Wine');
   });
@@ -557,15 +606,16 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     expect(shell.style.getPropertyValue('--pub-heading')).toBe('#1E3A5F');
     // A light button gets black text (AC-5).
     expect(shell.style.getPropertyValue('--pub-btn-ink')).toBe('#000000');
-    const group = screen.getByRole('group', { name: /Kies je arrangement/ });
-    const lunch = within(group).getByRole('button', { name: /Lunch/ });
+    const group = screen.getByRole('radiogroup', { name: /Kies je arrangement/ });
+    const lunch = within(group).getByRole('radio', { name: /Lunch/ });
     expect(lunch).toHaveTextContent('Drie gangen');
     expect(lunch).toHaveTextContent(/€\s?39,50/);
-    expect(group.querySelector('.pub-pkgs')).toHaveAttribute('data-cols', '2');
+    expect(group).toHaveClass('pub-pkgs');
+    expect(group).toHaveAttribute('data-cols', '2');
     fireEvent.click(lunch);
-    expect(lunch).toHaveAttribute('aria-pressed', 'true');
+    expect(lunch).toHaveAttribute('aria-checked', 'true');
     // A text left empty keeps the standard one.
-    expect(screen.getByRole('button', { name: 'Kies een tijd' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Verder' })).toBeInTheDocument();
   });
 
   it('FEAT-021 part (b): the logo, the top photo and package photos come from the public image route', async () => {
@@ -598,6 +648,9 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     expect(shell.dataset.top).toBe('photo_above_logo');
     expect(shell.style.getPropertyValue('--pub-top-h')).toBe('200px');
     expect(container.querySelector('.pub-logo img')).toHaveAttribute('src', image(LOGO));
+    // FEAT-024 (DR-161 ao): as in the prototype, the logo takes the place of the name, which becomes its text.
+    expect(container.querySelector('.pub-logo img')).toHaveAttribute('alt', 'De Gouden Lepel');
+    expect(container.querySelector('.pub-name')).toBeNull();
     const photo = container.querySelector<HTMLImageElement>('.pub-top img')!;
     expect(photo).toHaveAttribute('src', image(PHOTO));
     expect(photo.style.objectPosition).toBe('30% 70%');
@@ -607,8 +660,22 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(container.querySelector('.pub-edit')).toBeNull();
-    const lunch = await screen.findByRole('button', { name: /Lunch/ });
+    const lunch = await screen.findByRole('radio', { name: /Lunch/ });
     expect(lunch.querySelector('img')).toHaveAttribute('src', image(DISH));
+  });
+
+  it('FEAT-024 P9: the published menu cards are buttons under the name that open the PDF', async () => {
+    const MENU = '0192f0a0-0000-7000-8000-00000000a0f1';
+    api({
+      [`GET ${BOOK}`]: () =>
+        ok(publicLocation({ menus: [{ id: MENU, name: 'Dinerkaart 2026', description: 'Vanaf 17:00' }] })),
+    });
+    renderPublic(`/book/${SLUG}`);
+    const menus = await screen.findByRole('navigation', { name: 'Menukaarten' });
+    const link = within(menus).getByRole('link', { name: 'Dinerkaart 2026' });
+    expect(link).toHaveAttribute('href', `/api/public/book/${SLUG}/menus/${MENU}`);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('FEAT-021 part (b): /embed/<slug> is the same page, and tells the frame its height', async () => {
@@ -636,16 +703,16 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
         ),
     });
     renderPublic(`/book/${SLUG}`);
-    const group = await screen.findByRole('group', { name: /Waarvoor kom je/ });
+    const group = await screen.findByRole('radiogroup', { name: /Waar kom je voor/ });
     // TODAY (20 November 2026) is a Friday: the weekend lunch is not offered.
     await waitFor(() =>
       expect(
         within(group)
-          .getAllByRole('button')
+          .getAllByRole('radio')
           .map((b) => b.textContent),
       ).toEqual(['High Wine']),
     );
-    fireEvent.click(within(group).getByRole('button', { name: 'High Wine' }));
+    fireEvent.click(within(group).getByRole('radio', { name: 'High Wine' }));
     const urls = (path: string) =>
       vi
         .mocked(fetch)
@@ -661,8 +728,8 @@ describe('the reservation type question (block B29; FEAT-003 C1, C2, C6, C7)', (
     withTypes();
     renderPublic(`/book/${SLUG}`, 'de');
     await screen.findByRole('heading', { name: 'Tisch reservieren', level: 1 });
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Mittagessen' })).toBeVisible());
-    expect(screen.getByRole('button', { name: 'High Wine' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Lunch' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Mittagessen' })).toBeVisible());
+    expect(screen.getByRole('radio', { name: 'High Wine' })).toBeVisible();
+    expect(screen.queryByRole('radio', { name: 'Lunch' })).toBeNull();
   });
 });

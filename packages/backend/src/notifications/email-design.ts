@@ -29,6 +29,7 @@ export const MESSAGES_WITH_ACTIONS: readonly NotificationTemplateKey[] = [
 /** E-mail-safe font stacks for the widget fonts (no web fonts in e-mail). */
 const FONTS: Record<WidgetFont, string> = {
   sans: 'Helvetica,Arial,sans-serif',
+  rounded: "'Trebuchet MS','Segoe UI',Arial,sans-serif",
   classic_serif: "Georgia,'Times New Roman',serif",
   modern_serif: "'Palatino Linotype',Palatino,Georgia,serif",
   geometric: "'Trebuchet MS',Verdana,sans-serif",
@@ -51,10 +52,12 @@ export function emailLayout(input: EmailLayoutInput): EmailLayout {
     input.manageLink && MESSAGES_WITH_ACTIONS.includes(template)
       ? { change: `${input.manageLink}#change`, cancel: `${input.manageLink}#cancel` }
       : null;
+  // FEAT-024 P10 (DR-161 af): the review request leads to the guest's own review page.
+  const rate = input.manageLink && template === 'review_request' ? `${input.manageLink}/review` : null;
   if (!design) {
     // Before the first Publish: the standard look, still with the heading and both buttons.
     const heading = template === 'confirmation' ? NOTIFICATION_LOCALES[locale].layout.confirmationHeading : null;
-    return { look: null, logo: null, heading, promotion: null, actions };
+    return { look: null, logo: null, heading, promotion: null, actions, rate };
   }
   const palette = design.palette;
   const email = design.email;
@@ -73,7 +76,8 @@ export function emailLayout(input: EmailLayoutInput): EmailLayout {
     ? {
         url: input.imageUrl(email.logo.image),
         height: email.logo.height,
-        background: email.logo.background,
+        // FEAT-024 (DR-161 ao): a bar without its own colour takes the Kopbalk colour, as in the prototype.
+        background: email.logo.background ?? (email.logo.bar ? palette.bar : null),
         bar: email.logo.bar,
         centred: email.logo.centred,
       }
@@ -85,8 +89,11 @@ export function emailLayout(input: EmailLayoutInput): EmailLayout {
     logo,
     // AC-3: an empty own heading shows the standard one, in the guest's language.
     heading: email.heading[locale]?.trim() || NOTIFICATION_LOCALES[locale].layout.confirmationHeading,
+    // FEAT-024 (DR-161 ao): the restaurant's own opening line, when it wrote one.
+    intro: email.intro[locale]?.trim() || null,
     promotion: promotion ? { ...promotion, photoUrl: promotion.photo ? input.imageUrl(promotion.photo) : null } : null,
     actions,
+    rate,
   };
 }
 

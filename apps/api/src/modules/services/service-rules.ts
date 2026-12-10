@@ -4,6 +4,7 @@ export {
   interval,
   clampWindow,
   exceptionsOn,
+  closedAt,
   channelWindow,
   servicesOfDay,
   serviceAt,

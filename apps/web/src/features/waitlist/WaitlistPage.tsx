@@ -3,7 +3,7 @@ import type { Locale, WaitlistEntry, WaitlistResult } from '@guestit/contracts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { useCurrent } from '../../app/LocationContext';
 import { ApiError } from '../../lib/api/client';
 import { api } from '../../lib/api/endpoints';
@@ -12,6 +12,7 @@ import { useCan } from '../../lib/session/permissions';
 import { PhoneField } from '../../ui/PhoneField';
 import { Icon } from '../../ui/Icon';
 import { SlideOver } from '../../ui/SlideOver';
+import { DockedLayout } from '../../ui/Docked';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { useToast } from '../../ui/Toast';
 import { describeProblem } from '../reservations/labels';
@@ -37,6 +38,9 @@ export function WaitlistPage() {
   const requested = params.get('date');
   const date = isBusinessDate(requested) ? requested : today;
   const selected = params.get('w');
+  // FEAT-024 P5: "To waiting list" in the reservation editor hands the guest over in the router state,
+  // never in the address (personal data).
+  const prefill = (useLocation().state as { waitlistPrefill?: Partial<Form> } | null)?.waitlistPrefill;
   const list = useQuery({
     queryKey: ['waitlist', scope.locationId, date],
     queryFn: () => api.waitlist(scope, date),
@@ -98,116 +102,132 @@ export function WaitlistPage() {
           ) : null}
         </div>
       </div>
-      <div className="secguide" style={{ marginBottom: 14 }}>
-        {t('wait.guide')}
-      </div>
-      <div className="modegrid">
-        <div className="planbody desk">
-          {list.isPending ? (
-            <LoadingState />
-          ) : list.isError ? (
-            <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-          ) : (
-            <div className="card flush listscroll">
-              <table className="tbl rowcards" ref={stackTable} aria-label={t('wait.title')}>
-                <thead>
-                  <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">{t('wait.col.guest')}</th>
-                    <th scope="col">{t('wait.col.party')}</th>
-                    <th scope="col">{t('wait.col.wanted')}</th>
-                    <th scope="col">{t('wait.col.since')}</th>
-                    <th scope="col">{t('wait.col.phone')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.length === 0 ? (
-                    <tr>
-                      <td colSpan={6}>
-                        <div className="empty">
-                          <b>{t('wait.emptyTitle')}</b>
-                          {t('wait.emptyBody')}
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    items.map((e, index) => (
-                      <tr key={e.id} className={e.id === selected ? 'on' : undefined} onClick={() => go({ w: e.id })}>
-                        <td className="mono ink3">{index + 1}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="rowlink"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              go({ w: e.id });
-                            }}
-                          >
-                            {e.name}
-                          </button>
-                          {e.status === 'waiting' ? (
-                            <>
-                              {' '}
-                              <span className="pill cau">{t('wait.waiting')}</span>
-                            </>
-                          ) : null}
-                          {e.priority === 'high' ? (
-                            <>
-                              {' '}
-                              <span className="pill cau">{t('wait.priority.high')}</span>
-                            </>
-                          ) : null}
-                          {e.status === 'offered' ? (
-                            <>
-                              {' '}
-                              <span className={`pill ${e.offer?.expired ? 'neg' : 'info'}`}>
-                                {e.offer?.expired ? t('wait.offerExpired') : t('wait.offered')}
-                              </span>
-                            </>
-                          ) : null}
-                        </td>
-                        <td className="mono">{e.partySize}</td>
-                        <td className="mono">{e.wantedTime ?? '—'}</td>
-                        <td className="ink2">{formatTime(e.createdAt, locale, location.timezone)}</td>
-                        <td className="ink2">{e.phone ?? '—'}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
+      <DockedLayout
+        id="wait"
+        empty={{
+          title: t('wait.dock.title'),
+          body: t('wait.dock.body'),
+          action: can('reservation.create') ? (
+            <button type="button" className="btn-secondary" onClick={() => go({ w: 'new' })}>
+              {t('wait.dock.add')} <Icon name="plus" />
+            </button>
+          ) : undefined,
+        }}
+      >
+        <div className="secguide" style={{ marginBottom: 14 }}>
+          {t('wait.guide')}
         </div>
-      </div>
-      {selected === 'new' && can('reservation.create') ? (
-        <SlideOver label={t('wait.new')} onClose={() => go({ w: null })}>
-          <WaitlistEditor
-            entry={null}
-            date={date}
-            position={0}
-            seatLabel={() => ''}
-            onClose={() => go({ w: null })}
-            onCreated={(e) => go({ w: e.id })}
-          />
-        </SlideOver>
-      ) : entry ? (
-        <SlideOver label={entry.name} onClose={() => go({ w: null })} light>
-          <WaitlistEditor
-            entry={entry}
-            date={date}
-            position={items.indexOf(entry) + 1}
-            seatLabel={(id) => seats.get(id)?.label ?? ''}
-            onClose={() => go({ w: null })}
-            onCreated={() => undefined}
-          />
-        </SlideOver>
-      ) : null}
+        <div className="modegrid">
+          <div className="planbody desk">
+            {list.isPending ? (
+              <LoadingState />
+            ) : list.isError ? (
+              <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+            ) : (
+              <div className="card flush listscroll">
+                <table className="tbl rowcards" ref={stackTable} aria-label={t('wait.title')}>
+                  <thead>
+                    <tr>
+                      <th scope="col">#</th>
+                      <th scope="col">{t('wait.col.guest')}</th>
+                      <th scope="col">{t('wait.col.party')}</th>
+                      <th scope="col">{t('wait.col.wanted')}</th>
+                      <th scope="col">{t('wait.col.since')}</th>
+                      <th scope="col">{t('wait.col.phone')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.length === 0 ? (
+                      <tr>
+                        <td colSpan={6}>
+                          <div className="empty">
+                            <b>{t('wait.emptyTitle')}</b>
+                            {t('wait.emptyBody')}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      items.map((e, index) => (
+                        <tr key={e.id} className={e.id === selected ? 'on' : undefined} onClick={() => go({ w: e.id })}>
+                          <td className="mono ink3">{index + 1}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="rowlink"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                go({ w: e.id });
+                              }}
+                            >
+                              {e.name}
+                            </button>
+                            {e.status === 'waiting' ? (
+                              <>
+                                {' '}
+                                <span className="pill cau">{t('wait.waiting')}</span>
+                              </>
+                            ) : null}
+                            {e.priority === 'high' ? (
+                              <>
+                                {' '}
+                                <span className="pill cau">{t('wait.priority.high')}</span>
+                              </>
+                            ) : null}
+                            {e.status === 'offered' ? (
+                              <>
+                                {' '}
+                                <span className={`pill ${e.offer?.expired ? 'neg' : 'info'}`}>
+                                  {e.offer?.expired ? t('wait.offerExpired') : t('wait.offered')}
+                                </span>
+                              </>
+                            ) : null}
+                          </td>
+                          <td className="mono">{e.partySize}</td>
+                          <td className="mono">{e.wantedTime ?? '—'}</td>
+                          <td className="ink2">{formatTime(e.createdAt, locale, location.timezone)}</td>
+                          <td className="ink2">{e.phone ?? '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+        {selected === 'new' && can('reservation.create') ? (
+          <SlideOver label={t('wait.new')} onClose={() => go({ w: null })}>
+            <WaitlistEditor
+              entry={null}
+              prefill={prefill}
+              date={date}
+              position={0}
+              seatLabel={() => ''}
+              onClose={() => go({ w: null })}
+              onCreated={(e) => go({ w: e.id })}
+            />
+          </SlideOver>
+        ) : entry ? (
+          <SlideOver label={entry.name} onClose={() => go({ w: null })} light>
+            <WaitlistEditor
+              entry={entry}
+              date={date}
+              position={items.indexOf(entry) + 1}
+              seatLabel={(id) => seats.get(id)?.label ?? ''}
+              onClose={() => go({ w: null })}
+              onCreated={() => undefined}
+            />
+          </SlideOver>
+        ) : null}
+      </DockedLayout>
     </div>
   );
 }
 
 interface EditorProps {
   entry: WaitlistEntry | null;
+  /** FEAT-024 P5: a new entry filled from a reservation ("To waiting list"). */
+  prefill?: Partial<Form>;
   date: string;
   position: number;
   seatLabel: (seatId: string) => string;
@@ -227,18 +247,21 @@ interface Form {
   note: string;
 }
 
-const formOf = (e: WaitlistEntry | null): Form => ({
-  name: e?.name ?? '',
-  phone: e?.phone ?? '',
-  email: e?.email ?? '',
-  language: e?.language ?? 'nl',
-  partySize: e?.partySize ?? 2,
-  wantedTime: e?.wantedTime ?? '',
-  priority: e?.priority ?? 'normal',
-  note: e?.note ?? '',
+const formOf = (e: WaitlistEntry | null, prefill: Partial<Form> = {}): Form => ({
+  ...{
+    name: e?.name ?? '',
+    phone: e?.phone ?? '',
+    email: e?.email ?? '',
+    language: e?.language ?? 'nl',
+    partySize: e?.partySize ?? 2,
+    wantedTime: e?.wantedTime ?? '',
+    priority: e?.priority ?? 'normal',
+    note: e?.note ?? '',
+  },
+  ...(e ? {} : prefill),
 });
 
-function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }: EditorProps) {
+function WaitlistEditor({ entry, prefill, date, position, seatLabel, onClose, onCreated }: EditorProps) {
   const { t, i18n } = useTranslation();
   const locale = (i18n.resolvedLanguage ?? 'nl') as Locale;
   const { location } = useCurrent();
@@ -250,7 +273,7 @@ function WaitlistEditor({ entry, date, position, seatLabel, onClose, onCreated }
   const id = useId();
   const isNew = entry === null;
   const editable = can('reservation.create');
-  const [form, setForm] = useState<Form>(() => formOf(entry));
+  const [form, setForm] = useState<Form>(() => formOf(entry, prefill));
   const [baseline, setBaseline] = useState<Form>(form);
   const [messages, setMessages] = useState<string[]>([]);
   const dirty = JSON.stringify(form) !== JSON.stringify(baseline);

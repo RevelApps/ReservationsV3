@@ -2,6 +2,12 @@ import {
   type SaveWidgetDraftRequest,
   type SaveWidgetEmbedRequest,
   WidgetAssetList,
+  Menu,
+  MenuList,
+  SetupSteps,
+  type ManualSetupStep,
+  type CreateMenuRequest,
+  type UpdateMenuRequest,
   WidgetAssetUploadResult,
   WidgetEmbed,
   WidgetDesignState,
@@ -94,6 +100,7 @@ import {
   type UpdateTableRequest,
   type UpdateTagRequest,
   type UpdateZoneRequest,
+  type UpdateZoneOverbookingRequest,
   Zone,
   ZoneList,
   ZoneRemovalImpact,
@@ -108,6 +115,8 @@ import {
   ApplyPlanResult,
   type IgnoreRecommendationRequest,
   Explanation,
+  FeasibleDraftList,
+  type FeasibleDraftRequest,
   FeasibleList,
   LocationReport,
   TodayOverview,
@@ -123,9 +132,22 @@ import {
   RecommendationList,
   Floor,
   OperationalDay,
+  DaySummaryList,
+  type SwapTablesRequest,
+  SwapTablesResult,
   Reservation,
   ReservationList,
+  Combination,
+  CombinationList,
+  type CreateCombinationRequest,
+  type UpdateCombinationRequest,
   ReservationResult,
+  ReservationReminder,
+  type UpdateGuestRequest,
+  type AnonymiseGuestRequest,
+  ReservationAgreement,
+  ReservationAgreementList,
+  type CreateAgreementRequest,
   type UpdateReservationRequest,
   type UpdateWaitlistEntryRequest,
   type VisitRequest,
@@ -167,6 +189,14 @@ import {
   type CommitImportRequest,
   type RollbackImportRequest,
   type MapImportRequest,
+  type ReplyReviewRequest,
+  Review,
+  ReviewList,
+  type StaffActiveRequest,
+  type StaffPinRequest,
+  StaffPinResult,
+  type InviteRequest,
+  Membership,
 } from '@guestit/contracts';
 import { apiDownload, apiRequest, apiUpload } from './client';
 
@@ -361,11 +391,21 @@ export const api = {
   // ---- block B17: the reservation workflow (contracts of blocks B11, B13, B15, B17) ----
   operationalDay: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/operational-day${query({ businessDate })}`), { schema: OperationalDay }),
+  /** FEAT-024 P3: the figures per day of the Week and Month views. */
+  daySummary: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/day-summary${query({ from, to })}`), { schema: DaySummaryList }),
   floor: (scope: Scope, date: string) => apiRequest('GET', at(scope, `/floor${query({ date })}`), { schema: Floor }),
   reservations: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/reservations${query({ businessDate })}`), { schema: ReservationList }),
   createReservation: (scope: Scope, body: CreateReservationRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, '/reservations'), { body, schema: ReservationResult, ...keyed }),
+  /** FEAT-024 P2: swap the tables of two bookings in one change. */
+  swapTables: (scope: Scope, id: string, body: SwapTablesRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/swap`), {
+      body,
+      schema: SwapTablesResult,
+      ...keyed,
+    }),
   updateReservation: (scope: Scope, id: string, body: UpdateReservationRequest, keyed: Keyed = {}) =>
     apiRequest('PATCH', at(scope, `/reservations/${encodeURIComponent(id)}`), {
       body,
@@ -374,6 +414,38 @@ export const api = {
     }),
   cancelReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>
     apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/cancel`), { body, schema: Reservation }),
+  /** FEAT-024 P5: "Delete" — cancel and hide (DR-161 e). */
+  deleteReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/delete`), { body, schema: Reservation }),
+  resendConfirmation: (scope: Scope, id: string) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/resend-confirmation`), {
+      body: {},
+      schema: Reservation,
+    }),
+  agreements: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(id)}/agreements`), {
+      schema: ReservationAgreementList,
+    }),
+  addAgreement: (scope: Scope, id: string, body: CreateAgreementRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/agreements`), {
+      body,
+      schema: ReservationAgreement,
+      ...keyed,
+    }),
+  useAgreement: (scope: Scope, id: string, agreementId: string, version: number) =>
+    apiRequest(
+      'POST',
+      at(scope, `/reservations/${encodeURIComponent(id)}/agreements/${encodeURIComponent(agreementId)}/use`),
+      { body: { version }, schema: ReservationAgreement },
+    ),
+  removeAgreement: (scope: Scope, id: string, agreementId: string, version: number) =>
+    apiRequest(
+      'POST',
+      at(scope, `/reservations/${encodeURIComponent(id)}/agreements/${encodeURIComponent(agreementId)}/remove`),
+      { body: { version } },
+    ),
+  reservationReminder: (scope: Scope, id: string) =>
+    apiRequest('GET', at(scope, `/reservations/${encodeURIComponent(id)}/reminder`), { schema: ReservationReminder }),
   noShow: (scope: Scope, id: string, body: CancelReservationRequest) =>
     apiRequest('POST', at(scope, `/reservations/${encodeURIComponent(id)}/no-show`), { body, schema: Reservation }),
   restoreReservation: (scope: Scope, id: string, body: CancelReservationRequest) =>
@@ -397,6 +469,9 @@ export const api = {
   /** The seats the engine accepts for one reservation, best first (read only). */
   feasible: (scope: Scope, reservationId: string) =>
     apiRequest('POST', at(scope, '/assignments/feasible'), { body: { reservationId }, schema: FeasibleList }),
+  /** FEAT-023 (DR-160 d): the seats for a booking not saved yet, best first, with its stay (read only). */
+  feasibleDraft: (scope: Scope, body: FeasibleDraftRequest) =>
+    apiRequest('POST', at(scope, '/assignments/feasible-draft'), { body, schema: FeasibleDraftList }),
   lockAssignment: (scope: Scope, assignmentId: string, version: number) =>
     apiRequest('POST', at(scope, `/assignments/${encodeURIComponent(assignmentId)}/lock`), {
       body: { version },
@@ -458,6 +533,24 @@ export const api = {
   widgetAssets: (scope: Scope) => apiRequest('GET', at(scope, '/widget-assets'), { schema: WidgetAssetList }),
   uploadWidgetAsset: (scope: Scope, file: Blob) =>
     apiUpload(at(scope, '/widget-assets'), file, WidgetAssetUploadResult),
+  // ---- FEAT-024 P9: menu cards as PDF (register DR-161 ab) ----
+  menus: (scope: Scope) => apiRequest('GET', at(scope, '/menus'), { schema: MenuList }),
+  /** FEAT-024 P10 (DR-161 ad): the five setup steps, and marking the widget or e-mail step. */
+  reviews: (scope: Scope) => apiRequest('GET', at(scope, '/reviews'), { schema: ReviewList }),
+  replyToReview: (scope: Scope, id: string, body: ReplyReviewRequest) =>
+    apiRequest('PUT', at(scope, `/reviews/${encodeURIComponent(id)}/reply`), { body, schema: Review }),
+  setupSteps: (scope: Scope) => apiRequest('GET', at(scope, '/setup-steps'), { schema: SetupSteps }),
+  markSetupStep: (scope: Scope, step: ManualSetupStep) =>
+    apiRequest('POST', at(scope, `/setup-steps/${step}/done`), { schema: SetupSteps }),
+  createMenu: (scope: Scope, body: CreateMenuRequest) =>
+    apiRequest('POST', at(scope, '/menus'), { body, schema: Menu }),
+  updateMenu: (scope: Scope, id: string, body: UpdateMenuRequest) =>
+    apiRequest('PUT', at(scope, `/menus/${encodeURIComponent(id)}`), { body, schema: Menu }),
+  removeMenu: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/menus/${encodeURIComponent(id)}`)),
+  reorderMenus: (scope: Scope, ids: string[]) =>
+    apiRequest('PUT', at(scope, '/menus/order'), { body: { ids }, schema: MenuList }),
+  uploadMenuFile: (scope: Scope, id: string, file: File) =>
+    apiUpload(at(scope, `/menus/${encodeURIComponent(id)}/file?filename=${encodeURIComponent(file.name)}`), file, Menu),
   widgetEmbed: (scope: Scope) => apiRequest('GET', at(scope, '/widget-embed'), { schema: WidgetEmbed }),
   saveWidgetEmbed: (scope: Scope, body: SaveWidgetEmbedRequest) =>
     apiRequest('PUT', at(scope, '/widget-embed'), { body, schema: WidgetEmbed }),
@@ -550,6 +643,14 @@ export const api = {
       body,
       schema: StaffMember,
     }),
+  // FEAT-024 P11 (DR-161 ah, c): access switch, a new PIN shown once, invite and delete.
+  setStaffActive: (scope: Scope, membershipId: string, body: StaffActiveRequest) =>
+    apiRequest('PUT', at(scope, `/staff/${encodeURIComponent(membershipId)}/active`), { body, schema: StaffMember }),
+  newStaffPin: (scope: Scope, membershipId: string, body: StaffPinRequest) =>
+    apiRequest('POST', at(scope, `/staff/${encodeURIComponent(membershipId)}/pin`), { body, schema: StaffPinResult }),
+  inviteStaff: (organisationId: string, body: InviteRequest) =>
+    apiRequest('POST', `${org(organisationId)}/users/invite`, { body, schema: Membership }),
+  revokeMembership: (membershipId: string) => apiRequest('DELETE', `/memberships/${encodeURIComponent(membershipId)}`),
   // ---- block B32: Booking Experiences (FEAT-007; DR-95) ----
   bookingExperiences: (scope: Scope) =>
     apiRequest('GET', at(scope, '/booking-experiences'), { schema: BookingExperienceList }),
@@ -597,6 +698,9 @@ export const api = {
       body: {},
       schema: ConversationThread,
     }),
+  /** FEAT-024 P12: archive the conversation until the guest writes again (guest.modify). */
+  archiveConversation: (scope: Scope, guestId: string) =>
+    apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/archive`), { body: {} }),
   replyToGuest: (scope: Scope, guestId: string, body: string) =>
     apiRequest('POST', at(scope, `/messages/${encodeURIComponent(guestId)}/reply`), {
       body: { body },
@@ -651,10 +755,24 @@ export const api = {
   deleteAttachment: (scope: Scope, attachmentId: string) =>
     apiRequest('DELETE', at(scope, `/attachments/${encodeURIComponent(attachmentId)}`)),
   // ---- FEAT-014 item 6: Guests, with New guest (DR-145) ----
-  guests: (organisationId: string, filter: { q?: string; cursor?: string }) =>
-    apiRequest('GET', `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor })}`, {
-      schema: GuestPage,
+  guests: (organisationId: string, filter: { q?: string; cursor?: string; locationId?: string; tag?: string }) =>
+    apiRequest(
+      'GET',
+      `${org(organisationId)}/guests${query({ q: filter.q, cursor: filter.cursor, locationId: filter.locationId, tag: filter.tag })}`,
+      { schema: GuestPage },
+    ),
+  /** FEAT-024 P6: the profile editor saves the full set of editable fields with the version. */
+  updateGuest: (organisationId: string, guestId: string, body: UpdateGuestRequest, keyed: Keyed = {}) =>
+    apiRequest('PUT', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}`, {
+      body,
+      schema: Guest,
+      ...keyed,
     }),
+  /** FEAT-024 P6 (DR-161 e): "Delete" anonymises. */
+  anonymiseGuest: (organisationId: string, guestId: string, body: AnonymiseGuestRequest) =>
+    apiRequest('POST', `${org(organisationId)}/guests/${encodeURIComponent(guestId)}/anonymise`, { body }),
+  guestReservations: (scope: Scope, guestId: string) =>
+    apiRequest('GET', at(scope, `/reservations/guest/${encodeURIComponent(guestId)}`), { schema: ReservationList }),
   createGuest: (organisationId: string, body: CreateGuestRequest, keyed: Keyed = {}) =>
     apiRequest('POST', `${org(organisationId)}/guests`, { body, schema: Guest, ...keyed }),
   // ---- block B31: invoice details saved on the guest (FEAT-006 P4; register DR-93) ----
@@ -704,6 +822,9 @@ export const api = {
   updateZone: (scope: Scope, id: string, body: UpdateZoneRequest) =>
     apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}`), { body, schema: Zone }),
   deleteZone: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/zones/${encodeURIComponent(id)}`)),
+  /** The zone's overbooking margin, 0–30 % (block B12; capacity.modify). */
+  updateZoneOverbooking: (scope: Scope, id: string, body: UpdateZoneOverbookingRequest) =>
+    apiRequest('PUT', at(scope, `/zones/${encodeURIComponent(id)}/overbooking`), { body, schema: Zone }),
   // ---- FEAT-013: zone order, removal with relocation, undo (DR-137, DR-140, DR-153) ----
   reorderZones: (scope: Scope, ids: string[]) =>
     apiRequest('PUT', at(scope, '/zones/order'), { body: { ids }, schema: ZoneList }),
@@ -725,6 +846,14 @@ export const api = {
   updateTable: (scope: Scope, id: string, body: UpdateTableRequest) =>
     apiRequest('PUT', at(scope, `/tables/${encodeURIComponent(id)}`), { body, schema: Table }),
   deleteTable: (scope: Scope, id: string) => apiRequest('DELETE', at(scope, `/tables/${encodeURIComponent(id)}`)),
+  // ---- FEAT-024 P8: table combinations (API of block B11) ----
+  combinations: (scope: Scope) => apiRequest('GET', at(scope, '/table-combinations'), { schema: CombinationList }),
+  createCombination: (scope: Scope, body: CreateCombinationRequest) =>
+    apiRequest('POST', at(scope, '/table-combinations'), { body, schema: Combination }),
+  updateCombination: (scope: Scope, id: string, body: UpdateCombinationRequest) =>
+    apiRequest('PUT', at(scope, `/table-combinations/${encodeURIComponent(id)}`), { body, schema: Combination }),
+  deleteCombination: (scope: Scope, id: string) =>
+    apiRequest('DELETE', at(scope, `/table-combinations/${encodeURIComponent(id)}`)),
 
   waitlist: (scope: Scope, businessDate: string) =>
     apiRequest('GET', at(scope, `/waitlist${query({ businessDate })}`), { schema: WaitlistList }),
