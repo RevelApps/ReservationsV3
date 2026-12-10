@@ -126,10 +126,12 @@ test('images: upload, virus check, preview, direct editing and public delivery (
   await expect(field.getByText(/Wordt op virussen gecontroleerd/)).toHaveCount(0);
 
   // The top photo: a variant with a photo shows a place to add one; a click on it opens the field.
-  await page.getByRole('button', { name: 'Foto boven logo' }).click();
+  // FEAT-024 (DR-161 ao): the top photo is a switch in Layout (prototype "Bovenfoto").
   await page.getByRole('tab', { name: 'Indeling' }).click();
+  await page.getByRole('switch', { name: 'Bovenfoto tonen' }).click();
+  await page.getByRole('tab', { name: 'Teksten' }).click();
   await page.locator('.wde-preview').getByRole('button', { name: 'Foto bovenaan wijzigen' }).click();
-  await expect(page.getByRole('tab', { name: 'Huisstijl' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Indeling' })).toHaveAttribute('aria-selected', 'true');
   const photoField = page.getByRole('group', { name: 'Foto bovenaan' });
   await expect(photoField).toBeFocused();
   await photoField.getByLabel('Uploaden').setInputFiles({ name: 'zaal.png', mimeType: 'image/png', buffer: png(9) });
@@ -180,7 +182,8 @@ test('the embed code of each placement loads the published widget on an allowed 
 }) => {
   test.setTimeout(120_000);
   const page = await editor(browser);
-  await page.getByRole('tab', { name: 'Insluiten' }).click();
+  // FEAT-024 (DR-161 ao): placement and code are under "More settings", as in the prototype.
+  await page.getByRole('button', { name: 'Meer instellingen' }).click();
   await page.getByLabel('Website toevoegen').fill('restaurant.test');
   await page.getByRole('button', { name: 'Toevoegen' }).click();
   await page.getByRole('button', { name: 'Websites opslaan' }).click();
@@ -189,25 +192,25 @@ test('the embed code of each placement loads the published widget on an allowed 
   const codes: Record<string, string> = {};
   for (const [placement, button] of [
     ['floating', 'Zwevende knop'],
-    ['own_button', 'Achter eigen knop'],
-    ['embedded', 'In de pagina'],
+    ['own_button', 'Achter je eigen knop'],
+    ['embedded', 'Ingebed op de pagina'],
   ] as const) {
-    await page.getByRole('button', { name: button, exact: true }).click();
+    await page.getByRole('button', { name: new RegExp(`^${button}`) }).click();
     const code = (await page.locator('.wde-code').textContent())!;
     expect(code).toContain(`src="${WEB_BASE_URL}/embed.js"`);
     expect(code).toContain(`data-placement="${placement}"`);
     codes[placement] = code;
   }
   // Publish (the placement and the label follow Publish; the code itself names its placement).
-  await page.getByRole('tab', { name: 'Teksten' }).click();
-  await page.getByLabel('Zwevende knop').fill('Reserveer nu');
+  // FEAT-024 (DR-161 ao): the floating button's text is asked with the floating placement (prototype).
+  await page.getByRole('button', { name: /^Zwevende knop/ }).click();
+  await page.getByLabel('Tekst op de zwevende knop').fill('Reserveer nu');
   await expect(page.locator('.wde-status')).toHaveText('Concept opgeslagen · nog niet gepubliceerd');
   await page.getByRole('button', { name: 'Publiceren' }).click();
   await expect(page.locator('.wde-status')).toHaveText(/^Gepubliceerd /);
   await page.context().close();
 
-  const bookingIn = (p: Page) =>
-    p.frameLocator('iframe[data-guestit-frame]').getByRole('button', { name: 'Kies een tijd' });
+  const bookingIn = (p: Page) => p.frameLocator('iframe[data-guestit-frame]').getByRole('button', { name: 'Verder' });
 
   // Floating: a button in the corner, with the published label, opens the widget in a panel.
   const floating = await site(browser, ALLOWED, codes.floating!);

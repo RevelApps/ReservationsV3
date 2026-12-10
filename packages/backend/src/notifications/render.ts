@@ -109,6 +109,8 @@ export interface EmailLayout {
   logo: { url: string; height: number; background: string | null; bar: boolean; centred: boolean } | null;
   /** The confirmation's heading (own text or the standard one); null for no heading. */
   heading: string | null;
+  /** FEAT-024 (DR-161 ao): the confirmation's own opening line under the heading; absent or null for none. */
+  intro?: string | null;
   promotion: { title: string; text: string; button: string; url: string; photoUrl: string | null } | null;
   /** The two self-service buttons (one manage token, two sections of the manage page). */
   actions: { change: string; cancel: string } | null;
@@ -175,6 +177,9 @@ export function renderMessage(
   const heading = extra?.heading
     ? `<h1 style="font-size:22px;line-height:1.3;margin:0 0 16px;color:${look.heading}">${escapeHtml(extra.heading)}</h1>`
     : '';
+  const intro = extra?.intro
+    ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.5">${escapeHtml(extra.intro)}</p>`
+    : '';
   const strings = LOCALES[locale].layout;
   const actions =
     extra?.actions && safeUrl(extra.actions.change) && safeUrl(extra.actions.cancel)
@@ -205,6 +210,7 @@ export function renderMessage(
     `<div style="max-width:560px;margin:0 auto;background:${look.card};border-radius:${corners}px;padding:28px 28px 12px">` +
     header +
     heading +
+    intro +
     `<div style="font-size:15px;line-height:1.5">${paragraphs}</div>` +
     actions +
     rate +
@@ -219,7 +225,7 @@ export function renderMessage(
   const textPromotion = promo ? `\n\n${promo.title}${promo.text ? `\n${promo.text}` : ''}\n${promo.url}` : '';
   return {
     subject,
-    text: `${extra?.heading ? `${extra.heading}\n\n` : ''}${fill(template.body, values)}${textActions}${textRate}${textPromotion}\n\n-- \n${footer}\n`,
+    text: `${extra?.heading ? `${extra.heading}\n\n` : ''}${extra?.intro ? `${extra.intro}\n\n` : ''}${fill(template.body, values)}${textActions}${textRate}${textPromotion}\n\n-- \n${footer}\n`,
     html,
     fromName: fill(layout.from, values).replace(/["\r\n<>]/g, ''),
   };

@@ -49,6 +49,35 @@ describe('the e-mail layout (FEAT-022)', () => {
     expect(renderMessage('nl', defaultTemplate('nl', 'change'), values, layout).html).toContain('height:64px');
   });
 
+  it('FEAT-024 (DR-161 ao): the own opening line follows the heading, escaped; empty shows none', () => {
+    const design = designed({ intro: { nl: 'Fijn dat je komt <b>!</b>', en: ' ' } });
+    const nl = emailLayout({ design, locale: 'nl', template: 'confirmation', imageUrl: image, manageLink: link });
+    expect(nl.intro).toBe('Fijn dat je komt <b>!</b>');
+    const rendered = renderMessage('nl', defaultTemplate('nl', 'confirmation'), values, nl);
+    expect(rendered.html).toContain('Fijn dat je komt &lt;b&gt;!&lt;/b&gt;');
+    expect(rendered.html.indexOf('Fijn dat je komt')).toBeGreaterThan(rendered.html.indexOf('<h1'));
+    expect(rendered.text).toContain('Fijn dat je komt <b>!</b>');
+    expect(
+      emailLayout({ design, locale: 'en', template: 'confirmation', imageUrl: image, manageLink: link }).intro,
+    ).toBeNull();
+    // Only the confirmation has it.
+    expect(
+      emailLayout({ design, locale: 'nl', template: 'change', imageUrl: image, manageLink: link }).intro,
+    ).toBeUndefined();
+  });
+
+  it('FEAT-024 (DR-161 ao): a logo bar without its own colour takes the Kopbalk colour', () => {
+    const design = designed({ logo: { height: 40, background: null, bar: true, centred: false, image: 'a1' } });
+    design.palette.bar = '#2B2B2B';
+    expect(
+      emailLayout({ design, locale: 'nl', template: 'change', imageUrl: image, manageLink: link }).logo?.background,
+    ).toBe('#2B2B2B');
+    design.email.logo.bar = false;
+    expect(
+      emailLayout({ design, locale: 'nl', template: 'change', imageUrl: image, manageLink: link }).logo?.background,
+    ).toBeNull();
+  });
+
   it('the promotion card shows only when switched on and complete (AC-4)', () => {
     const complete = {
       enabled: true,

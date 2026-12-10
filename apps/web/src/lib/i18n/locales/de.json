@@ -1082,7 +1082,8 @@
       "bx": "Eine Belohnung für eine ruhigere Zeit.",
       "google": "Reservierungen über Google Suche und Maps.",
       "pos": "Walk-ins aus Ihrer Kasse.",
-      "staff": "Wer hier arbeitet, mit Rolle und Rechten."
+      "staff": "Wer hier arbeitet, mit Rolle und Rechten.",
+      "wed": "Passen Sie Ihr Design an. Sehen Sie sofort, was Ihr Gast sieht."
     },
     "inherit": {
       "own": "Eigener Wert",
@@ -3022,7 +3023,8 @@
         "sans": "Serifenlos",
         "classic_serif": "Klassische Serife",
         "modern_serif": "Moderne Serife",
-        "geometric": "Geometrisch"
+        "geometric": "Geometrisch",
+        "rounded": "Rund"
       },
       "texts": {
         "heading": "Eigene Texte",
@@ -3943,6 +3945,145 @@
       "report": "Bei Google melden",
       "reportSub": "Nur wenn die Bewertung gegen die Richtlinien verstößt.",
       "source": "Quelle: Bewertungsanfrage"
+    },
+    "wed": {
+      "openPreview": "Vorschau öffnen",
+      "parts": "Teile des Designs",
+      "viewing": "Was Sie ansehen",
+      "device": {
+        "mobile": "Mobil",
+        "desktop": "Desktop",
+        "tablet": "Tablet"
+      },
+      "note": "Live-Vorschau: Tippen Sie auf ein Foto, um eines hochzuladen, oder auf das Logo für ein Logo und dessen Hintergrundfarbe. Es wird nichts gebucht oder versendet.",
+      "layout": {
+        "title": "Layout wählen",
+        "about": {
+          "compact": "Kurz und ruhig: Optionen untereinander mit kleinem Foto.",
+          "cards": "Foto bei jedem Arrangement, zwei nebeneinander.",
+          "banner": "Ein Titelfoto mit ruhigen Auswahlmöglichkeiten darunter."
+        }
+      },
+      "top": {
+        "title": "Titelfoto",
+        "show": "Titelfoto anzeigen",
+        "off": "Aus: Das Widget beginnt mit Ihrem Logo oder Namen.",
+        "crop": "Zuschneiden",
+        "cropTop": "Oben",
+        "cropMiddle": "Mitte",
+        "cropBottom": "Unten",
+        "logoPlace": "Position des Logos",
+        "place": {
+          "logo_above_photo": "Über dem Foto",
+          "photo_above_logo": "Unter dem Foto",
+          "photo": "Auf dem Foto",
+          "logo_on_edge": "Auf dem Rand"
+        },
+        "cropOwn": "Eigener Ausschnitt",
+        "zoomMove": "Zoomen und verschieben",
+        "zoom": "Zoom",
+        "x": "Links – rechts",
+        "y": "Oben – unten",
+        "resetCrop": "Ausschnitt zurücksetzen"
+      },
+      "photos": {
+        "title": "Fotos bei Arrangements",
+        "placing": "Platzierung",
+        "stacked": "Untereinander",
+        "twoWide": "2 nebeneinander",
+        "where": "Die Fotos selbst und die Beschreibungen findest du unter"
+      },
+      "more": "Weitere Einstellungen",
+      "startOver": {
+        "title": "Neu beginnen",
+        "sub": "Entwurf zurücksetzen. Das veröffentlichte Widget ändert sich erst, wenn Sie danach veröffentlichen.",
+        "standard": "Standard wiederherstellen",
+        "published": "Zurück zur veröffentlichten Version",
+        "standardConfirm": "Den Entwurf auf das Standarddesign zurücksetzen?"
+      },
+      "logo": {
+        "in": {
+          "widget": "Im Widget",
+          "email": "In der Bestätigungs-E-Mail"
+        },
+        "editing": "Was Sie bearbeiten",
+        "nameSize": "Größe des Namens",
+        "bgNone": "Keine: Das Logo steht frei oder in der Farbe der Kopfleiste, wenn diese an ist.",
+        "none": "Keine",
+        "bar": "Balken hinter dem Logo",
+        "barHint": "Über die volle Breite, im Logo-Hintergrund oder sonst in der Farbe der Kopfleiste.",
+        "centred": "Logo zentriert",
+        "size": "Größe",
+        "standardSize": "Standardgröße",
+        "bgOwn": "Eigene Farbe hinter dem Logo.",
+        "forWidget": "Diese Einstellungen gelten nur für das Widget. Die Vorschau rechts wechselt mit.",
+        "forEmail": "Diese Einstellungen gelten nur für die Bestätigungs-E-Mail. Die Vorschau rechts wechselt mit."
+      },
+      "colours": {
+        "sub": "Schaltflächen: Weiter, die gewählte Zeit, die schwebende Schaltfläche und die Schaltfläche in der E-Mail. Akzent: die ausgewählte Option und die Linie unter Ihrem Namen. Wählen Sie unten, ob der Text auf den Schaltflächen weiß oder schwarz ist.",
+        "button": "Schaltflächen",
+        "accent": "Akzent",
+        "page": "Hintergrund",
+        "card": "Karten",
+        "text": "Text",
+        "bar": "Kopfleiste",
+        "buttonText": "Text auf Schaltflächen",
+        "buttonLow": "Der Text auf dem Button ist schlecht lesbar (Kontrast {ratio}:1). Wähle die andere Textfarbe oder eine dunklere Buttonfarbe.",
+        "textLow": "Text auf dem Hintergrund ist schlecht lesbar (Kontrast {ratio}:1, mindestens 4,5:1)."
+      },
+      "font": {
+        "title": "Schrift und Ecken",
+        "corners": "Abgerundete Ecken"
+      },
+      "name": {
+        "title": "Name",
+        "name": "Name",
+        "sub": "Zeile darunter",
+        "subPlaceholder": "Zum Beispiel der Ort"
+      },
+      "texts": {
+        "title": "Titel",
+        "sub": "Leer lassen für den Standardtext.",
+        "packageQuestion": "Über den Arrangements",
+        "timesHeading": "Über den Zeiten",
+        "button": "Schaltfläche zum nächsten Schritt",
+        "floatingButton": "Text auf der schwebenden Schaltfläche",
+        "heading": "Texte im Widget"
+      },
+      "packages": {
+        "sub": "Pro Arrangement ein Foto, eine kurze Beschreibung und ein Preis. Lassen Sie den Preis leer, wenn er nicht zutrifft.",
+        "optional": "Optional",
+        "fromTypes": "Die Arrangements sind Ihre aktiven Reservierungstypen.",
+        "manage": "Reservierungstypen verwalten",
+        "noTypes": "Es sind keine Reservierungsarten aktiv.",
+        "photosOff": "Bilder sind ausgeschaltet."
+      },
+      "email": {
+        "title": "Text der Bestätigungs-E-Mail",
+        "sub": "Leer lassen für den Standardtext. Die Reservierungsdaten und die Schaltflächen Reservierung ändern und Stornieren sind immer enthalten.",
+        "heading": "Überschrift",
+        "intro": "Einleitung",
+        "introPlaceholder": "Danke für deine Reservierung bei {name}. Wir freuen uns auf deinen Besuch."
+      },
+      "promotion": {
+        "title": "Aktionskarte in der Bestätigungs-E-Mail",
+        "sub": "Eine Karte mit Foto, Text und Button unter den Reservierungsdetails. Optional. Die Buttons Reservierung ändern und Stornieren stehen immer in der E-Mail und lassen sich nicht ausschalten."
+      },
+      "backToEdit": "Zurück zum Bearbeiten",
+      "noteEmail": "Live-Vorschau der Bestätigungs-E-Mail mit Beispieldaten. Es wird nichts versendet.",
+      "place": {
+        "floating": "Schwebende Schaltfläche",
+        "own_button": "Hinter Ihrer eigenen Schaltfläche",
+        "embedded": "In die Seite eingebettet",
+        "about": {
+          "floating": "Eine Schaltfläche, die auf jeder Seite in der Ecke bleibt.",
+          "own_button": "Das Widget öffnet sich als Fenster, sobald jemand auf Ihre Schaltfläche klickt.",
+          "embedded": "Das Widget ist in der Seite sichtbar, zum Beispiel auf Ihrer Startseite."
+        },
+        "corner": "Ecke",
+        "right": "Unten rechts",
+        "left": "Unten links"
+      }
     }
   },
   "notify": {
@@ -4057,17 +4198,16 @@
       "body": "{name} nimmt derzeit keine Online-Reservierungen an.",
       "phone": "Sie können das Restaurant anrufen: {phone}."
     },
-    "stepOf": "Schritt {step} von {total}",
     "party": {
       "title": "Tisch reservieren",
-      "intro": "Wir freuen uns auf Ihren Besuch.",
-      "label": "Anzahl Gäste",
+      "label": "Anzahl Personen",
       "less": "Ein Gast weniger",
       "more": "Ein Gast mehr",
       "guests": "{count, plural, one {# Gast} other {# Gäste}}",
       "request": "Gruppen mit mehr als {max} Gästen senden eine Anfrage; das Restaurant bestätigt sie, sobald es den Raum geplant hat.",
       "tooLarge": "Für Gruppen mit mehr als {max} Gästen wenden Sie sich bitte an das Restaurant.",
-      "tooLargePhone": "Für Gruppen mit mehr als {max} Gästen rufen Sie bitte das Restaurant an: {phone}."
+      "tooLargePhone": "Für Gruppen mit mehr als {max} Gästen rufen Sie bitte das Restaurant an: {phone}.",
+      "persons": "{count, plural, one {# Person} other {# Personen}}"
     },
     "calendar": {
       "label": "Datum",
@@ -4085,9 +4225,10 @@
     "date": {
       "full": "Am {date} ist online nichts frei für {guests}.",
       "next": "Erstes verfügbares Datum:",
-      "noneThisMonth": "Diesen Monat ist online nichts frei für {guests}.",
-      "nextMonth": "Nächsten Monat ansehen",
-      "choose": "Uhrzeit wählen"
+      "choose": "Uhrzeit wählen",
+      "label": "Datum",
+      "closed": "geschlossen",
+      "noneInRange": "In nächster Zeit ist kein Datum mehr frei für {guests}."
     },
     "siblings": {
       "title": "Unsere anderen Standorte",
@@ -4099,8 +4240,8 @@
       "stay": "Tisch für {minutes} Minuten reserviert",
       "shortened": "Um {time} gehört der Tisch {minutes} Minuten lang Ihnen, bis {until}.",
       "request": "Anfrage",
-      "back": "Anderes Datum",
-      "holding": "Tisch wird gehalten…"
+      "holding": "Tisch wird gehalten…",
+      "noneDay": "An diesem Tag ist für diese Gruppe nichts frei. Wählen Sie ein anderes Datum."
     },
     "offers": {
       "label": "Geltende Angebote",
@@ -4116,8 +4257,7 @@
       "partDay": "Wir haben {when} von {from} bis {to} Uhr geschlossen."
     },
     "details": {
-      "title": "Fast geschafft",
-      "summary": "{date} um {time} · {guests}",
+      "title": "Ihre Angaben",
       "heldUntil": "Wir halten diese Zeit bis {time} für Sie frei.",
       "request": "Ihre Reservierung wird als Anfrage gesendet; das Restaurant bestätigt sie später.",
       "name": "Name",
@@ -4128,10 +4268,10 @@
       "marketing": "Halten Sie mich über Neuigkeiten und Angebote auf dem Laufenden",
       "cancelPolicy": "Kostenlose Stornierung bis {hours} Stunden vor Ankunft.",
       "deposit": "Für Gruppen ab {from} Gästen verlangt das Restaurant eine Anzahlung von {amount} pro Gast. Online wird nichts bezahlt.",
-      "confirm": "Reservierung bestätigen",
+      "confirm": "Reservieren",
       "sendRequest": "Anfrage senden",
       "busy": "Wird bearbeitet…",
-      "back": "Andere Zeit",
+      "back": "Zurück",
       "required": "Bitte füllen Sie dieses Feld aus.",
       "invalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
       "invalidPhone": "Geben Sie eine gültige Telefonnummer ein.",
@@ -4154,7 +4294,7 @@
       "back": "Zurück"
     },
     "done": {
-      "booked": "Ihr Tisch ist reserviert",
+      "booked": "Ihr Tisch ist reserviert.",
       "request": "Ihre Anfrage ist eingegangen",
       "bookedBody": "Sie erhalten eine Bestätigung per E-Mail.",
       "requestBody": "Das Restaurant meldet sich bei Ihnen, sobald es bestätigen kann.",
@@ -4164,7 +4304,7 @@
       "stayValue": "{minutes} Minuten, bis {until}",
       "manage": "Reservierung verwalten",
       "manageHint": "Bewahren Sie diesen Link auf: Damit können Sie Ihre Reservierung ansehen oder stornieren.",
-      "again": "Weiteren Tisch reservieren"
+      "again": "Neu beginnen"
     },
     "manage": {
       "title": "Ihre Reservierung",
@@ -4215,7 +4355,7 @@
       }
     },
     "type": {
-      "label": "Weswegen kommen Sie?",
+      "label": "Wofür kommen Sie?",
       "required": "(erforderlich)",
       "choose": "Wählen Sie, weswegen Sie kommen, um fortzufahren.",
       "summary": "Gebucht für",
@@ -4243,7 +4383,9 @@
       "note": "Vorschau — es wird nichts gebucht oder gesendet.",
       "addPhoto": "Klicken, um ein Foto hinzuzufügen",
       "editPhoto": "Foto oben ändern",
-      "editLogo": "Logo ändern"
+      "editLogo": "Logo ändern",
+      "photo": "Foto",
+      "changePhoto": "Foto ändern"
     },
     "menus": "Speisekarten",
     "review": {
@@ -4277,7 +4419,9 @@
         "title": "Dieser Link ist abgelaufen",
         "body": "Eine Bewertung kann bis zu 30 Tage nach der Anfrage abgegeben werden."
       }
-    }
+    },
+    "continue": "Weiter",
+    "poweredBy": "bereitgestellt von"
   },
   "admin": {
     "title": "Guestit Admin",

@@ -16858,7 +16858,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 24,
-                    "maximum": 96
+                    "maximum": 200
                   },
                   "background": {
                     "anyOf": [
@@ -16904,7 +16904,7 @@
                 "default": {
                   "variant": "logo",
                   "photo": null,
-                  "height": 160,
+                  "height": 200,
                   "zoom": 100,
                   "x": 50,
                   "y": 50
@@ -16936,7 +16936,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 80,
-                    "maximum": 320
+                    "maximum": 480
                   },
                   "zoom": {
                     "type": "integer",
@@ -17109,6 +17109,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "bar": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -17117,7 +17129,8 @@
                   "page",
                   "card",
                   "text",
-                  "heading"
+                  "heading",
+                  "bar"
                 ],
                 "additionalProperties": false
               },
@@ -17138,6 +17151,7 @@
                 "type": "string",
                 "enum": [
                   "sans",
+                  "rounded",
                   "classic_serif",
                   "modern_serif",
                   "geometric"
@@ -17189,6 +17203,50 @@
                   "embedded"
                 ]
               },
+              "floatingCorner": {
+                "default": "right",
+                "type": "string",
+                "enum": [
+                  "right",
+                  "left"
+                ]
+              },
+              "identity": {
+                "default": {
+                  "name": null,
+                  "sub": null
+                },
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sub": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "sub"
+                ],
+                "additionalProperties": false
+              },
               "email": {
                 "default": {
                   "logo": {
@@ -17199,6 +17257,7 @@
                     "image": null
                   },
                   "heading": {},
+                  "intro": {},
                   "promotion": {
                     "enabled": false,
                     "photo": null,
@@ -17216,7 +17275,7 @@
                       "height": {
                         "type": "integer",
                         "minimum": 24,
-                        "maximum": 96
+                        "maximum": 200
                       },
                       "background": {
                         "anyOf": [
@@ -17271,6 +17330,23 @@
                     "additionalProperties": {
                       "type": "string",
                       "maxLength": 80
+                    }
+                  },
+                  "intro": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "nl",
+                        "en",
+                        "de",
+                        "fr"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 280
                     }
                   },
                   "promotion": {
@@ -17366,6 +17442,7 @@
                 "required": [
                   "logo",
                   "heading",
+                  "intro",
                   "promotion"
                 ],
                 "additionalProperties": false
@@ -17382,6 +17459,8 @@
               "font",
               "texts",
               "placement",
+              "floatingCorner",
+              "identity",
               "email"
             ],
             "additionalProperties": false
@@ -33039,7 +33118,7 @@
               "height": {
                 "type": "integer",
                 "minimum": 24,
-                "maximum": 96
+                "maximum": 200
               },
               "background": {
                 "anyOf": [
@@ -33085,7 +33164,7 @@
             "default": {
               "variant": "logo",
               "photo": null,
-              "height": 160,
+              "height": 200,
               "zoom": 100,
               "x": 50,
               "y": 50
@@ -33117,7 +33196,7 @@
               "height": {
                 "type": "integer",
                 "minimum": 80,
-                "maximum": 320
+                "maximum": 480
               },
               "zoom": {
                 "type": "integer",
@@ -33290,6 +33369,18 @@
                     "type": "null"
                   }
                 ]
+              },
+              "bar": {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -33298,7 +33389,8 @@
               "page",
               "card",
               "text",
-              "heading"
+              "heading",
+              "bar"
             ],
             "additionalProperties": false
           },
@@ -33319,6 +33411,7 @@
             "type": "string",
             "enum": [
               "sans",
+              "rounded",
               "classic_serif",
               "modern_serif",
               "geometric"
@@ -33370,6 +33463,50 @@
               "embedded"
             ]
           },
+          "floatingCorner": {
+            "default": "right",
+            "type": "string",
+            "enum": [
+              "right",
+              "left"
+            ]
+          },
+          "identity": {
+            "default": {
+              "name": null,
+              "sub": null
+            },
+            "type": "object",
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "sub": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "sub"
+            ],
+            "additionalProperties": false
+          },
           "email": {
             "default": {
               "logo": {
@@ -33380,6 +33517,7 @@
                 "image": null
               },
               "heading": {},
+              "intro": {},
               "promotion": {
                 "enabled": false,
                 "photo": null,
@@ -33397,7 +33535,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 24,
-                    "maximum": 96
+                    "maximum": 200
                   },
                   "background": {
                     "anyOf": [
@@ -33452,6 +33590,23 @@
                 "additionalProperties": {
                   "type": "string",
                   "maxLength": 80
+                }
+              },
+              "intro": {
+                "default": {},
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "enum": [
+                    "nl",
+                    "en",
+                    "de",
+                    "fr"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 280
                 }
               },
               "promotion": {
@@ -33547,6 +33702,7 @@
             "required": [
               "logo",
               "heading",
+              "intro",
               "promotion"
             ],
             "additionalProperties": false
@@ -33563,6 +33719,8 @@
           "font",
           "texts",
           "placement",
+          "floatingCorner",
+          "identity",
           "email"
         ],
         "additionalProperties": false
@@ -33587,7 +33745,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 24,
-                    "maximum": 96
+                    "maximum": 200
                   },
                   "background": {
                     "anyOf": [
@@ -33633,7 +33791,7 @@
                 "default": {
                   "variant": "logo",
                   "photo": null,
-                  "height": 160,
+                  "height": 200,
                   "zoom": 100,
                   "x": 50,
                   "y": 50
@@ -33665,7 +33823,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 80,
-                    "maximum": 320
+                    "maximum": 480
                   },
                   "zoom": {
                     "type": "integer",
@@ -33838,6 +33996,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "bar": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -33846,7 +34016,8 @@
                   "page",
                   "card",
                   "text",
-                  "heading"
+                  "heading",
+                  "bar"
                 ],
                 "additionalProperties": false
               },
@@ -33867,6 +34038,7 @@
                 "type": "string",
                 "enum": [
                   "sans",
+                  "rounded",
                   "classic_serif",
                   "modern_serif",
                   "geometric"
@@ -33918,6 +34090,50 @@
                   "embedded"
                 ]
               },
+              "floatingCorner": {
+                "default": "right",
+                "type": "string",
+                "enum": [
+                  "right",
+                  "left"
+                ]
+              },
+              "identity": {
+                "default": {
+                  "name": null,
+                  "sub": null
+                },
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sub": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "sub"
+                ],
+                "additionalProperties": false
+              },
               "email": {
                 "default": {
                   "logo": {
@@ -33928,6 +34144,7 @@
                     "image": null
                   },
                   "heading": {},
+                  "intro": {},
                   "promotion": {
                     "enabled": false,
                     "photo": null,
@@ -33945,7 +34162,7 @@
                       "height": {
                         "type": "integer",
                         "minimum": 24,
-                        "maximum": 96
+                        "maximum": 200
                       },
                       "background": {
                         "anyOf": [
@@ -34000,6 +34217,23 @@
                     "additionalProperties": {
                       "type": "string",
                       "maxLength": 80
+                    }
+                  },
+                  "intro": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "nl",
+                        "en",
+                        "de",
+                        "fr"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 280
                     }
                   },
                   "promotion": {
@@ -34095,6 +34329,7 @@
                 "required": [
                   "logo",
                   "heading",
+                  "intro",
                   "promotion"
                 ],
                 "additionalProperties": false
@@ -34111,6 +34346,8 @@
               "font",
               "texts",
               "placement",
+              "floatingCorner",
+              "identity",
               "email"
             ],
             "additionalProperties": false
@@ -34132,7 +34369,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 24,
-                    "maximum": 96
+                    "maximum": 200
                   },
                   "background": {
                     "anyOf": [
@@ -34178,7 +34415,7 @@
                 "default": {
                   "variant": "logo",
                   "photo": null,
-                  "height": 160,
+                  "height": 200,
                   "zoom": 100,
                   "x": 50,
                   "y": 50
@@ -34210,7 +34447,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 80,
-                    "maximum": 320
+                    "maximum": 480
                   },
                   "zoom": {
                     "type": "integer",
@@ -34383,6 +34620,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "bar": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -34391,7 +34640,8 @@
                   "page",
                   "card",
                   "text",
-                  "heading"
+                  "heading",
+                  "bar"
                 ],
                 "additionalProperties": false
               },
@@ -34412,6 +34662,7 @@
                 "type": "string",
                 "enum": [
                   "sans",
+                  "rounded",
                   "classic_serif",
                   "modern_serif",
                   "geometric"
@@ -34463,6 +34714,50 @@
                   "embedded"
                 ]
               },
+              "floatingCorner": {
+                "default": "right",
+                "type": "string",
+                "enum": [
+                  "right",
+                  "left"
+                ]
+              },
+              "identity": {
+                "default": {
+                  "name": null,
+                  "sub": null
+                },
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sub": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "sub"
+                ],
+                "additionalProperties": false
+              },
               "email": {
                 "default": {
                   "logo": {
@@ -34473,6 +34768,7 @@
                     "image": null
                   },
                   "heading": {},
+                  "intro": {},
                   "promotion": {
                     "enabled": false,
                     "photo": null,
@@ -34490,7 +34786,7 @@
                       "height": {
                         "type": "integer",
                         "minimum": 24,
-                        "maximum": 96
+                        "maximum": 200
                       },
                       "background": {
                         "anyOf": [
@@ -34545,6 +34841,23 @@
                     "additionalProperties": {
                       "type": "string",
                       "maxLength": 80
+                    }
+                  },
+                  "intro": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "nl",
+                        "en",
+                        "de",
+                        "fr"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 280
                     }
                   },
                   "promotion": {
@@ -34640,6 +34953,7 @@
                 "required": [
                   "logo",
                   "heading",
+                  "intro",
                   "promotion"
                 ],
                 "additionalProperties": false
@@ -34656,6 +34970,8 @@
               "font",
               "texts",
               "placement",
+              "floatingCorner",
+              "identity",
               "email"
             ],
             "additionalProperties": false
@@ -34739,7 +35055,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 24,
-                    "maximum": 96
+                    "maximum": 200
                   },
                   "background": {
                     "anyOf": [
@@ -34785,7 +35101,7 @@
                 "default": {
                   "variant": "logo",
                   "photo": null,
-                  "height": 160,
+                  "height": 200,
                   "zoom": 100,
                   "x": 50,
                   "y": 50
@@ -34817,7 +35133,7 @@
                   "height": {
                     "type": "integer",
                     "minimum": 80,
-                    "maximum": 320
+                    "maximum": 480
                   },
                   "zoom": {
                     "type": "integer",
@@ -34990,6 +35306,18 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "bar": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9A-Fa-f]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -34998,7 +35326,8 @@
                   "page",
                   "card",
                   "text",
-                  "heading"
+                  "heading",
+                  "bar"
                 ],
                 "additionalProperties": false
               },
@@ -35019,6 +35348,7 @@
                 "type": "string",
                 "enum": [
                   "sans",
+                  "rounded",
                   "classic_serif",
                   "modern_serif",
                   "geometric"
@@ -35070,6 +35400,50 @@
                   "embedded"
                 ]
               },
+              "floatingCorner": {
+                "default": "right",
+                "type": "string",
+                "enum": [
+                  "right",
+                  "left"
+                ]
+              },
+              "identity": {
+                "default": {
+                  "name": null,
+                  "sub": null
+                },
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sub": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "sub"
+                ],
+                "additionalProperties": false
+              },
               "email": {
                 "default": {
                   "logo": {
@@ -35080,6 +35454,7 @@
                     "image": null
                   },
                   "heading": {},
+                  "intro": {},
                   "promotion": {
                     "enabled": false,
                     "photo": null,
@@ -35097,7 +35472,7 @@
                       "height": {
                         "type": "integer",
                         "minimum": 24,
-                        "maximum": 96
+                        "maximum": 200
                       },
                       "background": {
                         "anyOf": [
@@ -35152,6 +35527,23 @@
                     "additionalProperties": {
                       "type": "string",
                       "maxLength": 80
+                    }
+                  },
+                  "intro": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "enum": [
+                        "nl",
+                        "en",
+                        "de",
+                        "fr"
+                      ]
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 280
                     }
                   },
                   "promotion": {
@@ -35247,6 +35639,7 @@
                 "required": [
                   "logo",
                   "heading",
+                  "intro",
                   "promotion"
                 ],
                 "additionalProperties": false
@@ -35263,6 +35656,8 @@
               "font",
               "texts",
               "placement",
+              "floatingCorner",
+              "identity",
               "email"
             ],
             "additionalProperties": false

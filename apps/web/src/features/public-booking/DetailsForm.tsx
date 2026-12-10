@@ -203,13 +203,13 @@ export function DetailsForm({
           {notice}
         </p>
       ) : null}
-      <p className="pub-intro">
-        {t('pub.details.summary', {
-          date: formatBusinessDate(date, locale),
-          time: slot.time,
-          guests: t('pub.party.guests', { count: pax }),
-        })}
-      </p>
+      {/* The prototype's summary box (`ww-sam`): when, and for how many. */}
+      <div className="pub-sam">
+        <b>
+          {formatBusinessDate(date, locale)} · {slot.time}
+        </b>
+        <span>{t('pub.party.persons', { count: pax })}</span>
+      </div>
       {reward ? (
         <p className="pub-bx-summary">
           <GiftIcon /> {t('pub.experience.summary', { reward })}

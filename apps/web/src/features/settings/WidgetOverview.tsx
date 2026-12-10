@@ -114,7 +114,13 @@ export function WidgetOverview({ readOnly }: { readOnly: boolean }) {
               {t('settings.widgetOverview.again')}
             </button>
           </div>
-          <WidgetPreview key={again} design={server.published} language={language} images={{ url: assets.url }} />
+          <WidgetPreview
+            key={again}
+            design={server.published}
+            language={language}
+            images={{ url: assets.url }}
+            device="mobile"
+          />
           <p className="t-sm ink3" style={{ textAlign: 'center', marginTop: 8 }}>
             {`${window.location.host}/book/${location.publicSlug}`}
           </p>

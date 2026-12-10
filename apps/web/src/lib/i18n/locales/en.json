@@ -1082,7 +1082,8 @@
       "bx": "A reward for a quieter time.",
       "google": "Bookings from Google Search and Maps.",
       "pos": "Walk-ins from your POS.",
-      "staff": "Who works here, their role and their permissions."
+      "staff": "Who works here, their role and their permissions.",
+      "wed": "Adjust your design. See right away what your guest sees."
     },
     "inherit": {
       "own": "Own value",
@@ -3022,7 +3023,8 @@
         "sans": "Sans serif",
         "classic_serif": "Classic serif",
         "modern_serif": "Modern serif",
-        "geometric": "Geometric"
+        "geometric": "Geometric",
+        "rounded": "Rounded"
       },
       "texts": {
         "heading": "Own texts",
@@ -3943,6 +3945,145 @@
       "report": "Report to Google",
       "reportSub": "Only if the review breaks the guidelines.",
       "source": "Source: review request"
+    },
+    "wed": {
+      "openPreview": "Open preview",
+      "parts": "Parts of the design",
+      "viewing": "What you are viewing",
+      "device": {
+        "mobile": "Mobile",
+        "desktop": "Desktop",
+        "tablet": "Tablet"
+      },
+      "note": "Live preview: tap a photo to upload one, or the logo for a logo and its background colour. Nothing is booked or sent.",
+      "layout": {
+        "title": "Choose a layout",
+        "about": {
+          "compact": "Short and calm: choices below each other with a small photo.",
+          "cards": "Photo with each package, two side by side.",
+          "banner": "A top photo with calm choices below it."
+        }
+      },
+      "top": {
+        "title": "Top photo",
+        "show": "Show top photo",
+        "off": "Off: the widget starts with your logo or name.",
+        "crop": "Crop",
+        "cropTop": "Top",
+        "cropMiddle": "Centre",
+        "cropBottom": "Bottom",
+        "logoPlace": "Logo position",
+        "place": {
+          "logo_above_photo": "Above the photo",
+          "photo_above_logo": "Below the photo",
+          "photo": "On the photo",
+          "logo_on_edge": "On the edge"
+        },
+        "cropOwn": "Custom crop",
+        "zoomMove": "Zoom and move",
+        "zoom": "Zoom",
+        "x": "Left – right",
+        "y": "Top – bottom",
+        "resetCrop": "Reset crop"
+      },
+      "photos": {
+        "title": "Photos with packages",
+        "placing": "Placement",
+        "stacked": "Stacked",
+        "twoWide": "2 side by side",
+        "where": "The photos themselves and the descriptions are under"
+      },
+      "more": "More settings",
+      "startOver": {
+        "title": "Start again",
+        "sub": "Restore the draft. The published widget only changes when you publish afterwards.",
+        "standard": "Restore default",
+        "published": "Back to the published version",
+        "standardConfirm": "Reset the draft to the standard design?"
+      },
+      "logo": {
+        "in": {
+          "widget": "In the widget",
+          "email": "In the confirmation email"
+        },
+        "editing": "What you are editing",
+        "nameSize": "Name size",
+        "bgNone": "None: the logo stands alone, or in the Header bar colour when the bar is on.",
+        "none": "None",
+        "bar": "Bar behind the logo",
+        "barHint": "Across the full width, in the logo background or otherwise the Header bar colour.",
+        "centred": "Logo centred",
+        "size": "Size",
+        "standardSize": "Standard size",
+        "bgOwn": "Own colour behind the logo.",
+        "forWidget": "These settings apply to the widget only. The preview on the right follows.",
+        "forEmail": "These settings apply to the confirmation e-mail only. The preview on the right follows."
+      },
+      "colours": {
+        "sub": "Buttons: the Continue button, the chosen time, the floating button and the button in the email. Accent: the selected choice and the line under your name. Choose below whether the text on the buttons is white or black.",
+        "button": "Buttons",
+        "accent": "Accent",
+        "page": "Background",
+        "card": "Cards",
+        "text": "Text",
+        "bar": "Header bar",
+        "buttonText": "Text on buttons",
+        "buttonLow": "The text on the button is hard to read (contrast {ratio}:1). Choose the other text colour or a darker button colour.",
+        "textLow": "Text on the background is hard to read (contrast {ratio}:1, at least 4.5:1)."
+      },
+      "font": {
+        "title": "Font and corners",
+        "corners": "Rounded corners"
+      },
+      "name": {
+        "title": "Name",
+        "name": "Name",
+        "sub": "Line below",
+        "subPlaceholder": "For example the town"
+      },
+      "texts": {
+        "title": "Title",
+        "sub": "Leave empty for the default text.",
+        "packageQuestion": "Above the packages",
+        "timesHeading": "Above the times",
+        "button": "Button to the next step",
+        "floatingButton": "Text on the floating button",
+        "heading": "Texts in the widget"
+      },
+      "packages": {
+        "sub": "Per package a photo, a short description and a price. Leave the price empty if it does not apply.",
+        "optional": "Optional",
+        "fromTypes": "The packages are your active reservation types.",
+        "manage": "Manage reservation types",
+        "noTypes": "No reservation types are switched on.",
+        "photosOff": "Images are switched off."
+      },
+      "email": {
+        "title": "Text of the confirmation email",
+        "sub": "Leave empty for the default text. The reservation details and the buttons Change reservation and Cancel are always included.",
+        "heading": "Heading",
+        "intro": "Introduction",
+        "introPlaceholder": "Thank you for your reservation at {name}. We look forward to welcoming you."
+      },
+      "promotion": {
+        "title": "Promotion card in the confirmation email",
+        "sub": "A card with a photo, text and button under the reservation details. Optional. The Change reservation and Cancel buttons are always in the e-mail and cannot be switched off."
+      },
+      "backToEdit": "Back to editing",
+      "noteEmail": "Live preview of the confirmation e-mail with sample details. Nothing is sent.",
+      "place": {
+        "floating": "Floating button",
+        "own_button": "Behind your own button",
+        "embedded": "Embedded in the page",
+        "about": {
+          "floating": "A button that stays in the corner on every page.",
+          "own_button": "The widget opens as a window as soon as someone clicks your button.",
+          "embedded": "The widget is visible in the page, for example on your homepage."
+        },
+        "corner": "Corner",
+        "right": "Bottom right",
+        "left": "Bottom left"
+      }
     }
   },
   "notify": {
@@ -4044,7 +4185,7 @@
     }
   },
   "pub": {
-    "documentTitle": "Book a table · {name}",
+    "documentTitle": "Reserve your table · {name}",
     "loading": "Loading the booking page…",
     "loadFailed": "The booking page could not be loaded.",
     "retry": "Try again",
@@ -4057,17 +4198,16 @@
       "body": "{name} does not take online bookings at the moment.",
       "phone": "You can call the restaurant: {phone}."
     },
-    "stepOf": "Step {step} of {total}",
     "party": {
-      "title": "Book a table",
-      "intro": "We look forward to welcoming you.",
-      "label": "Number of guests",
+      "title": "Reserve your table",
+      "label": "Party size",
       "less": "One guest fewer",
       "more": "One guest more",
       "guests": "{count, plural, one {# guest} other {# guests}}",
       "request": "Groups of more than {max} guests send a request; the restaurant confirms it once it has planned the room.",
       "tooLarge": "For groups of more than {max} guests, please contact the restaurant.",
-      "tooLargePhone": "For groups of more than {max} guests, please call the restaurant: {phone}."
+      "tooLargePhone": "For groups of more than {max} guests, please call the restaurant: {phone}.",
+      "persons": "{count, plural, one {# person} other {# people}}"
     },
     "calendar": {
       "label": "Date",
@@ -4085,9 +4225,10 @@
     "date": {
       "full": "Nothing is free online on {date} for {guests}.",
       "next": "First available date:",
-      "noneThisMonth": "Nothing is free online this month for {guests}.",
-      "nextMonth": "Look at next month",
-      "choose": "Choose a time"
+      "choose": "Choose a time",
+      "label": "Date",
+      "closed": "closed",
+      "noneInRange": "No date is free soon for {guests}."
     },
     "siblings": {
       "title": "Our other locations",
@@ -4099,8 +4240,8 @@
       "stay": "Table reserved for {minutes} minutes",
       "shortened": "At {time} the table can be yours for {minutes} minutes, until {until}.",
       "request": "request",
-      "back": "Other date",
-      "holding": "Holding the table…"
+      "holding": "Holding the table…",
+      "noneDay": "Nothing is free on this day for this party. Choose another date."
     },
     "offers": {
       "label": "Offers that apply",
@@ -4116,8 +4257,7 @@
       "partDay": "We are closed {when} from {from} to {to}."
     },
     "details": {
-      "title": "Almost done",
-      "summary": "{date} at {time} · {guests}",
+      "title": "Your details",
       "heldUntil": "We hold this time for you until {time}.",
       "request": "Your booking is sent as a request; the restaurant confirms it later.",
       "name": "Name",
@@ -4128,10 +4268,10 @@
       "marketing": "Keep me informed about news and offers",
       "cancelPolicy": "Free cancellation up to {hours} hours before arrival.",
       "deposit": "For groups of {from} or more guests the restaurant asks a deposit of {amount} per guest. Nothing is paid online.",
-      "confirm": "Confirm reservation",
+      "confirm": "Reserve",
       "sendRequest": "Send request",
       "busy": "Busy…",
-      "back": "Other time",
+      "back": "Back",
       "required": "Please fill this in.",
       "invalidEmail": "Enter a valid email address.",
       "invalidPhone": "Enter a valid phone number.",
@@ -4154,7 +4294,7 @@
       "back": "Back"
     },
     "done": {
-      "booked": "Your table is booked",
+      "booked": "Your table is ready.",
       "request": "Your request has been received",
       "bookedBody": "You will receive a confirmation by email.",
       "requestBody": "The restaurant contacts you as soon as it can confirm.",
@@ -4164,7 +4304,7 @@
       "stayValue": "{minutes} minutes, until {until}",
       "manage": "Manage your reservation",
       "manageHint": "Keep this link: with it you can view or cancel your reservation.",
-      "again": "Book another table"
+      "again": "Start again"
     },
     "manage": {
       "title": "Your reservation",
@@ -4215,7 +4355,7 @@
       }
     },
     "type": {
-      "label": "What do you come for?",
+      "label": "What are you coming for?",
       "required": "(required)",
       "choose": "Choose what you come for to continue.",
       "summary": "Booked for",
@@ -4243,7 +4383,9 @@
       "note": "Preview — nothing is booked or sent.",
       "addPhoto": "Click to add a photo",
       "editPhoto": "Change the top photo",
-      "editLogo": "Change the logo"
+      "editLogo": "Change the logo",
+      "photo": "Photo",
+      "changePhoto": "Change photo"
     },
     "menus": "Menus",
     "review": {
@@ -4277,7 +4419,9 @@
         "title": "This link has expired",
         "body": "A review can be left up to 30 days after the request."
       }
-    }
+    },
+    "continue": "Continue",
+    "poweredBy": "powered by"
   },
   "admin": {
     "title": "Guestit Admin",

@@ -1082,7 +1082,8 @@
       "bx": "Een beloning voor een rustiger tijd.",
       "google": "Reserveringen via Google Zoeken en Maps.",
       "pos": "Walk-ins uit je kassa.",
-      "staff": "Wie hier werkt, met functie en rechten."
+      "staff": "Wie hier werkt, met functie en rechten.",
+      "wed": "Pas je ontwerp aan. Bekijk direct wat je gast ziet."
     },
     "inherit": {
       "own": "Eigen waarde",
@@ -3022,7 +3023,8 @@
         "sans": "Schreefloos",
         "classic_serif": "Klassieke schreef",
         "modern_serif": "Moderne schreef",
-        "geometric": "Geometrisch"
+        "geometric": "Geometrisch",
+        "rounded": "Rond"
       },
       "texts": {
         "heading": "Eigen teksten",
@@ -3943,6 +3945,145 @@
       "report": "Melden bij Google",
       "reportSub": "Alleen als de review de richtlijnen schendt.",
       "source": "Bron: reviewverzoek"
+    },
+    "wed": {
+      "openPreview": "Voorbeeld openen",
+      "parts": "Onderdelen van het ontwerp",
+      "viewing": "Wat je bekijkt",
+      "device": {
+        "mobile": "Mobiel",
+        "desktop": "Desktop",
+        "tablet": "Tablet"
+      },
+      "note": "Live voorbeeld: tik op een foto om er een te uploaden, of op het logo voor een logo en zijn achtergrondkleur. Er wordt niets geboekt of verstuurd.",
+      "layout": {
+        "title": "Kies een layout",
+        "about": {
+          "compact": "Kort en rustig: keuzes onder elkaar met een kleine foto.",
+          "cards": "Foto bij elk arrangement, twee naast elkaar.",
+          "banner": "Een bovenfoto met rustige keuzes eronder."
+        }
+      },
+      "top": {
+        "title": "Bovenfoto",
+        "show": "Bovenfoto tonen",
+        "off": "Uit: de widget begint met je logo of naam.",
+        "crop": "Uitsnede",
+        "cropTop": "Boven",
+        "cropMiddle": "Midden",
+        "cropBottom": "Onder",
+        "logoPlace": "Plaats van het logo",
+        "place": {
+          "logo_above_photo": "Boven de foto",
+          "photo_above_logo": "Onder de foto",
+          "photo": "Op de foto",
+          "logo_on_edge": "Op de rand"
+        },
+        "cropOwn": "Eigen uitsnede",
+        "zoomMove": "Inzoomen en verschuiven",
+        "zoom": "Inzoomen",
+        "x": "Links – rechts",
+        "y": "Boven – onder",
+        "resetCrop": "Uitsnede herstellen"
+      },
+      "photos": {
+        "title": "Foto's bij arrangementen",
+        "placing": "Plaatsing",
+        "stacked": "Onder elkaar",
+        "twoWide": "2 naast elkaar",
+        "where": "De foto's zelf en de omschrijvingen staan bij"
+      },
+      "more": "Meer instellingen",
+      "startOver": {
+        "title": "Opnieuw beginnen",
+        "sub": "Zet het concept terug. De gepubliceerde widget verandert pas als je daarna publiceert.",
+        "standard": "Standaard herstellen",
+        "published": "Terug naar gepubliceerde versie",
+        "standardConfirm": "Het concept terugzetten naar het standaardontwerp?"
+      },
+      "logo": {
+        "in": {
+          "widget": "In de widget",
+          "email": "In de bevestigingsmail"
+        },
+        "editing": "Wat je bewerkt",
+        "nameSize": "Grootte naam",
+        "bgNone": "Geen: het logo staat los, of in de kleur Kopbalk als de balk aan staat.",
+        "none": "Geen",
+        "bar": "Balk achter het logo",
+        "barHint": "Over de volle breedte, in de logo-achtergrond of anders de kleur Kopbalk.",
+        "centred": "Logo gecentreerd",
+        "size": "Grootte",
+        "standardSize": "Standaardgrootte",
+        "bgOwn": "Eigen kleur achter het logo.",
+        "forWidget": "Deze instellingen gelden alleen voor de widget. Het voorbeeld rechts wisselt mee.",
+        "forEmail": "Deze instellingen gelden alleen voor de bevestigingsmail. Het voorbeeld rechts wisselt mee."
+      },
+      "colours": {
+        "sub": "Knoppen: de knop Verder, de gekozen tijd, de zwevende knop en de knop in de mail. Accent: de gekozen keuze en de regel onder je naam. Of de tekst op de knoppen wit of zwart is, kies je hieronder.",
+        "button": "Knoppen",
+        "accent": "Accent",
+        "page": "Achtergrond",
+        "card": "Kaarten",
+        "text": "Tekst",
+        "bar": "Kopbalk",
+        "buttonText": "Tekst op knoppen",
+        "buttonLow": "De tekst op de knop is slecht leesbaar (contrast {ratio}:1). Kies de andere tekstkleur of een donkerdere knopkleur.",
+        "textLow": "Tekst op de achtergrond is slecht leesbaar (contrast {ratio}:1, minimaal 4,5:1)."
+      },
+      "font": {
+        "title": "Lettertype en hoeken",
+        "corners": "Ronde hoeken"
+      },
+      "name": {
+        "title": "Naam",
+        "name": "Naam",
+        "sub": "Regel eronder",
+        "subPlaceholder": "Bijvoorbeeld de plaats"
+      },
+      "texts": {
+        "title": "Titel",
+        "sub": "Leeg laten geeft de standaardtekst.",
+        "packageQuestion": "Boven de arrangementen",
+        "timesHeading": "Boven de tijden",
+        "button": "Knop naar de volgende stap",
+        "floatingButton": "Tekst op de zwevende knop",
+        "heading": "Teksten in de widget"
+      },
+      "packages": {
+        "sub": "Per arrangement een foto, een korte omschrijving en een prijs. Laat de prijs leeg als die niet van toepassing is.",
+        "optional": "Optioneel",
+        "fromTypes": "De arrangementen zijn je actieve reserveringstypes.",
+        "manage": "Reserveringstypes beheren",
+        "noTypes": "Er staan geen reserveringstypes aan.",
+        "photosOff": "Afbeeldingen staan uit."
+      },
+      "email": {
+        "title": "Tekst van de bevestigingsmail",
+        "sub": "Leeg laten geeft de standaardtekst. De reserveringsdetails en de knoppen Reservering wijzigen en Annuleren staan er altijd in.",
+        "heading": "Kop",
+        "intro": "Inleiding",
+        "introPlaceholder": "Bedankt voor je reservering bij {name}. We kijken ernaar uit je te ontvangen."
+      },
+      "promotion": {
+        "title": "Actiekaart in de bevestigingsmail",
+        "sub": "Een kaart met foto, tekst en knop onder de reserveringsdetails. Optioneel. De knoppen Reservering wijzigen en Annuleren staan altijd in de mail en zijn niet uit te zetten."
+      },
+      "backToEdit": "Terug naar bewerken",
+      "noteEmail": "Live voorbeeld van de bevestigingsmail met voorbeeldgegevens. Er wordt niets verstuurd.",
+      "place": {
+        "floating": "Zwevende knop",
+        "own_button": "Achter je eigen knop",
+        "embedded": "Ingebed op de pagina",
+        "about": {
+          "floating": "Een knop die op elke pagina in de hoek blijft staan.",
+          "own_button": "De widget opent als venster zodra iemand op jouw knop klikt.",
+          "embedded": "De widget staat zichtbaar in de pagina, bijvoorbeeld op je homepage."
+        },
+        "corner": "Hoek",
+        "right": "Rechtsonder",
+        "left": "Linksonder"
+      }
     }
   },
   "notify": {
@@ -4044,7 +4185,7 @@
     }
   },
   "pub": {
-    "documentTitle": "Reserveer een tafel · {name}",
+    "documentTitle": "Reserveer je tafel · {name}",
     "loading": "De reserveringspagina wordt geladen…",
     "loadFailed": "De reserveringspagina kon niet worden geladen.",
     "retry": "Opnieuw proberen",
@@ -4057,17 +4198,16 @@
       "body": "{name} neemt op dit moment geen online reserveringen aan.",
       "phone": "Je kunt het restaurant bellen: {phone}."
     },
-    "stepOf": "Stap {step} van {total}",
     "party": {
-      "title": "Reserveer een tafel",
-      "intro": "We kijken ernaar uit je te ontvangen.",
-      "label": "Aantal gasten",
+      "title": "Reserveer je tafel",
+      "label": "Aantal personen",
       "less": "Eén gast minder",
       "more": "Eén gast meer",
       "guests": "{count, plural, one {# gast} other {# gasten}}",
       "request": "Groepen van meer dan {max} gasten doen een aanvraag; het restaurant bevestigt die zodra de ruimte is ingedeeld.",
       "tooLarge": "Voor groepen van meer dan {max} gasten neem je contact op met het restaurant.",
-      "tooLargePhone": "Voor groepen van meer dan {max} gasten bel je het restaurant: {phone}."
+      "tooLargePhone": "Voor groepen van meer dan {max} gasten bel je het restaurant: {phone}.",
+      "persons": "{count, plural, one {# persoon} other {# personen}}"
     },
     "calendar": {
       "label": "Datum",
@@ -4085,9 +4225,10 @@
     "date": {
       "full": "Op {date} is er online niets vrij voor {guests}.",
       "next": "Eerstvolgende mogelijkheid:",
-      "noneThisMonth": "Deze maand is er online niets vrij voor {guests}.",
-      "nextMonth": "Bekijk volgende maand",
-      "choose": "Kies een tijd"
+      "choose": "Kies een tijd",
+      "label": "Datum",
+      "closed": "gesloten",
+      "noneInRange": "Er is binnenkort geen datum meer vrij voor {guests}."
     },
     "siblings": {
       "title": "Onze andere locaties",
@@ -4099,8 +4240,8 @@
       "stay": "Tafel {minutes} minuten voor je gereserveerd",
       "shortened": "Om {time} kan de tafel {minutes} minuten voor je vrij blijven, tot {until}.",
       "request": "aanvraag",
-      "back": "Andere datum",
-      "holding": "De tafel wordt vastgehouden…"
+      "holding": "De tafel wordt vastgehouden…",
+      "noneDay": "Op deze dag is voor dit gezelschap niets vrij. Kies een andere datum."
     },
     "offers": {
       "label": "Aanbiedingen die gelden",
@@ -4116,8 +4257,7 @@
       "partDay": "We zijn {when} gesloten van {from} tot {to} uur."
     },
     "details": {
-      "title": "Bijna klaar",
-      "summary": "{date} om {time} · {guests}",
+      "title": "Je gegevens",
       "heldUntil": "We houden deze tijd tot {time} voor je vast.",
       "request": "Je boeking gaat als aanvraag naar het restaurant; het restaurant bevestigt die later.",
       "name": "Naam",
@@ -4128,10 +4268,10 @@
       "marketing": "Houd me op de hoogte van nieuws en aanbiedingen",
       "cancelPolicy": "Gratis annuleren tot {hours} uur van tevoren.",
       "deposit": "Voor groepen vanaf {from} gasten vraagt het restaurant een aanbetaling van {amount} per gast. Online betaal je niets.",
-      "confirm": "Reservering bevestigen",
+      "confirm": "Reserveren",
       "sendRequest": "Aanvraag versturen",
       "busy": "Bezig…",
-      "back": "Andere tijd",
+      "back": "Terug",
       "required": "Vul dit in.",
       "invalidEmail": "Vul een geldig e-mailadres in.",
       "invalidPhone": "Vul een geldig telefoonnummer in.",
@@ -4154,7 +4294,7 @@
       "back": "Terug"
     },
     "done": {
-      "booked": "Je tafel is gereserveerd",
+      "booked": "Je tafel staat klaar.",
       "request": "Je aanvraag is binnen",
       "bookedBody": "Je krijgt een bevestiging per e-mail.",
       "requestBody": "Het restaurant neemt contact met je op zodra het kan bevestigen.",
@@ -4164,7 +4304,7 @@
       "stayValue": "{minutes} minuten, tot {until}",
       "manage": "Reservering beheren",
       "manageHint": "Bewaar deze link: hiermee bekijk of annuleer je je reservering.",
-      "again": "Nog een tafel reserveren"
+      "again": "Opnieuw beginnen"
     },
     "manage": {
       "title": "Je reservering",
@@ -4215,7 +4355,7 @@
       }
     },
     "type": {
-      "label": "Waarvoor kom je?",
+      "label": "Waar kom je voor?",
       "required": "(verplicht)",
       "choose": "Kies waarvoor je komt om verder te gaan.",
       "summary": "Waarvoor",
@@ -4243,7 +4383,9 @@
       "note": "Voorbeeld — er wordt niets geboekt of verstuurd.",
       "addPhoto": "Klik om een foto toe te voegen",
       "editPhoto": "Foto bovenaan wijzigen",
-      "editLogo": "Logo wijzigen"
+      "editLogo": "Logo wijzigen",
+      "photo": "Foto",
+      "changePhoto": "Foto wijzigen"
     },
     "menus": "Menukaarten",
     "review": {
@@ -4277,7 +4419,9 @@
         "title": "Deze link is verlopen",
         "body": "Een review kan tot 30 dagen na het verzoek worden achtergelaten."
       }
-    }
+    },
+    "continue": "Verder",
+    "poweredBy": "mogelijk gemaakt door"
   },
   "admin": {
     "title": "Guestit Beheer",

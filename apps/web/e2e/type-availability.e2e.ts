@@ -87,14 +87,14 @@ test('a weekend type with a last arrival: set in the settings, followed by the b
 
   const guest = await guestPage(browser, `198.51.100.${200 + (Date.now() % 50)}`);
   await guest.goto(`/book/${slug}?date=${WEDNESDAY}`);
-  await expect(guest.getByRole('heading', { name: 'Reserveer een tafel', level: 1 })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Reserveer je tafel', level: 1 })).toBeVisible();
   // AC-1: not offered on a Wednesday.
-  await expect(guest.getByRole('button', { name: TYPE })).toHaveCount(0);
+  await expect(guest.getByRole('radio', { name: TYPE })).toHaveCount(0);
 
   await guest.goto(`/book/${slug}?date=${SATURDAY}`);
-  const question = guest.getByRole('group', { name: /Waarvoor kom je/ });
-  await question.getByRole('button', { name: TYPE }).click();
-  await guest.getByRole('button', { name: 'Kies een tijd' }).click();
+  const question = guest.getByRole('radiogroup', { name: /Waar kom je voor/ });
+  await question.getByRole('radio', { name: TYPE }).click();
+  await expect(question.getByRole('radio', { name: TYPE })).toHaveAttribute('aria-checked', 'true');
   const times = guest.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button');
   await expect(times.first()).toBeVisible();
   const offered = (await times.allTextContents()).map((text) => text.trim().slice(0, 5));
@@ -103,14 +103,15 @@ test('a weekend type with a last arrival: set in the settings, followed by the b
   expect(offered).not.toContain('20:15');
 
   await times.filter({ hasText: '19:00' }).first().click();
-  await expect(guest.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await guest.getByRole('button', { name: 'Verder' }).click();
+  await expect(guest.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   const address = `brunch-${run}@e2e.invalid`;
   await guest.getByLabel('Naam', { exact: true }).fill('Brunch Bram');
   await guest.getByLabel('E-mailadres').fill(address);
   const phone = guest.getByLabel('Mobiel nummer');
   if (await phone.count()) await phone.fill('06 1234 5678');
-  await guest.getByRole('button', { name: 'Reservering bevestigen' }).click();
-  await expect(guest.getByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+  await guest.getByRole('button', { name: 'Reserveren' }).click();
+  await expect(guest.getByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
   const [stored] = await sql<{ name: string }>(
     env.ownerUrl,
     `SELECT t.name FROM reservation r JOIN reservation_type t ON t.id = r.reservation_type_id WHERE r.guest_email = $1`,

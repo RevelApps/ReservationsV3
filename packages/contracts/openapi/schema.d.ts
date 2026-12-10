@@ -6925,7 +6925,7 @@ export interface components {
                  * @default {
                  *       "variant": "logo",
                  *       "photo": null,
-                 *       "height": 160,
+                 *       "height": 200,
                  *       "zoom": 100,
                  *       "x": 50,
                  *       "y": 50
@@ -6962,12 +6962,14 @@ export interface components {
                     card: string | null;
                     text: string | null;
                     heading: string | null;
+                    /** @default null */
+                    bar: string | null;
                 };
                 /** @enum {string} */
                 buttonText: "white" | "black" | "auto";
                 corners: number;
                 /** @enum {string} */
-                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                font: "sans" | "rounded" | "classic_serif" | "modern_serif" | "geometric";
                 texts: {
                     [key: string]: {
                         title?: string;
@@ -6980,6 +6982,21 @@ export interface components {
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
+                 * @default right
+                 * @enum {string}
+                 */
+                floatingCorner: "right" | "left";
+                /**
+                 * @default {
+                 *       "name": null,
+                 *       "sub": null
+                 *     }
+                 */
+                identity: {
+                    name: string | null;
+                    sub: string | null;
+                };
+                /**
                  * @default {
                  *       "logo": {
                  *         "height": 36,
@@ -6989,6 +7006,7 @@ export interface components {
                  *         "image": null
                  *       },
                  *       "heading": {},
+                 *       "intro": {},
                  *       "promotion": {
                  *         "enabled": false,
                  *         "photo": null,
@@ -7008,6 +7026,10 @@ export interface components {
                         image: string | null;
                     };
                     heading: {
+                        [key: string]: string;
+                    };
+                    /** @default {} */
+                    intro: {
                         [key: string]: string;
                     };
                     promotion: {
@@ -9807,7 +9829,7 @@ export interface components {
              * @default {
              *       "variant": "logo",
              *       "photo": null,
-             *       "height": 160,
+             *       "height": 200,
              *       "zoom": 100,
              *       "x": 50,
              *       "y": 50
@@ -9844,12 +9866,14 @@ export interface components {
                 card: string | null;
                 text: string | null;
                 heading: string | null;
+                /** @default null */
+                bar: string | null;
             };
             /** @enum {string} */
             buttonText: "white" | "black" | "auto";
             corners: number;
             /** @enum {string} */
-            font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+            font: "sans" | "rounded" | "classic_serif" | "modern_serif" | "geometric";
             texts: {
                 [key: string]: {
                     title?: string;
@@ -9862,6 +9886,21 @@ export interface components {
             /** @enum {string} */
             placement: "floating" | "own_button" | "embedded";
             /**
+             * @default right
+             * @enum {string}
+             */
+            floatingCorner: "right" | "left";
+            /**
+             * @default {
+             *       "name": null,
+             *       "sub": null
+             *     }
+             */
+            identity: {
+                name: string | null;
+                sub: string | null;
+            };
+            /**
              * @default {
              *       "logo": {
              *         "height": 36,
@@ -9871,6 +9910,7 @@ export interface components {
              *         "image": null
              *       },
              *       "heading": {},
+             *       "intro": {},
              *       "promotion": {
              *         "enabled": false,
              *         "photo": null,
@@ -9890,6 +9930,10 @@ export interface components {
                     image: string | null;
                 };
                 heading: {
+                    [key: string]: string;
+                };
+                /** @default {} */
+                intro: {
                     [key: string]: string;
                 };
                 promotion: {
@@ -9924,7 +9968,7 @@ export interface components {
                  * @default {
                  *       "variant": "logo",
                  *       "photo": null,
-                 *       "height": 160,
+                 *       "height": 200,
                  *       "zoom": 100,
                  *       "x": 50,
                  *       "y": 50
@@ -9961,12 +10005,14 @@ export interface components {
                     card: string | null;
                     text: string | null;
                     heading: string | null;
+                    /** @default null */
+                    bar: string | null;
                 };
                 /** @enum {string} */
                 buttonText: "white" | "black" | "auto";
                 corners: number;
                 /** @enum {string} */
-                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                font: "sans" | "rounded" | "classic_serif" | "modern_serif" | "geometric";
                 texts: {
                     [key: string]: {
                         title?: string;
@@ -9979,6 +10025,21 @@ export interface components {
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
+                 * @default right
+                 * @enum {string}
+                 */
+                floatingCorner: "right" | "left";
+                /**
+                 * @default {
+                 *       "name": null,
+                 *       "sub": null
+                 *     }
+                 */
+                identity: {
+                    name: string | null;
+                    sub: string | null;
+                };
+                /**
                  * @default {
                  *       "logo": {
                  *         "height": 36,
@@ -9988,6 +10049,7 @@ export interface components {
                  *         "image": null
                  *       },
                  *       "heading": {},
+                 *       "intro": {},
                  *       "promotion": {
                  *         "enabled": false,
                  *         "photo": null,
@@ -10007,6 +10069,10 @@ export interface components {
                         image: string | null;
                     };
                     heading: {
+                        [key: string]: string;
+                    };
+                    /** @default {} */
+                    intro: {
                         [key: string]: string;
                     };
                     promotion: {
@@ -10040,7 +10106,7 @@ export interface components {
                  * @default {
                  *       "variant": "logo",
                  *       "photo": null,
-                 *       "height": 160,
+                 *       "height": 200,
                  *       "zoom": 100,
                  *       "x": 50,
                  *       "y": 50
@@ -10077,12 +10143,14 @@ export interface components {
                     card: string | null;
                     text: string | null;
                     heading: string | null;
+                    /** @default null */
+                    bar: string | null;
                 };
                 /** @enum {string} */
                 buttonText: "white" | "black" | "auto";
                 corners: number;
                 /** @enum {string} */
-                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                font: "sans" | "rounded" | "classic_serif" | "modern_serif" | "geometric";
                 texts: {
                     [key: string]: {
                         title?: string;
@@ -10095,6 +10163,21 @@ export interface components {
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
+                 * @default right
+                 * @enum {string}
+                 */
+                floatingCorner: "right" | "left";
+                /**
+                 * @default {
+                 *       "name": null,
+                 *       "sub": null
+                 *     }
+                 */
+                identity: {
+                    name: string | null;
+                    sub: string | null;
+                };
+                /**
                  * @default {
                  *       "logo": {
                  *         "height": 36,
@@ -10104,6 +10187,7 @@ export interface components {
                  *         "image": null
                  *       },
                  *       "heading": {},
+                 *       "intro": {},
                  *       "promotion": {
                  *         "enabled": false,
                  *         "photo": null,
@@ -10123,6 +10207,10 @@ export interface components {
                         image: string | null;
                     };
                     heading: {
+                        [key: string]: string;
+                    };
+                    /** @default {} */
+                    intro: {
                         [key: string]: string;
                     };
                     promotion: {
@@ -10165,7 +10253,7 @@ export interface components {
                  * @default {
                  *       "variant": "logo",
                  *       "photo": null,
-                 *       "height": 160,
+                 *       "height": 200,
                  *       "zoom": 100,
                  *       "x": 50,
                  *       "y": 50
@@ -10202,12 +10290,14 @@ export interface components {
                     card: string | null;
                     text: string | null;
                     heading: string | null;
+                    /** @default null */
+                    bar: string | null;
                 };
                 /** @enum {string} */
                 buttonText: "white" | "black" | "auto";
                 corners: number;
                 /** @enum {string} */
-                font: "sans" | "classic_serif" | "modern_serif" | "geometric";
+                font: "sans" | "rounded" | "classic_serif" | "modern_serif" | "geometric";
                 texts: {
                     [key: string]: {
                         title?: string;
@@ -10220,6 +10310,21 @@ export interface components {
                 /** @enum {string} */
                 placement: "floating" | "own_button" | "embedded";
                 /**
+                 * @default right
+                 * @enum {string}
+                 */
+                floatingCorner: "right" | "left";
+                /**
+                 * @default {
+                 *       "name": null,
+                 *       "sub": null
+                 *     }
+                 */
+                identity: {
+                    name: string | null;
+                    sub: string | null;
+                };
+                /**
                  * @default {
                  *       "logo": {
                  *         "height": 36,
@@ -10229,6 +10334,7 @@ export interface components {
                  *         "image": null
                  *       },
                  *       "heading": {},
+                 *       "intro": {},
                  *       "promotion": {
                  *         "enabled": false,
                  *         "photo": null,
@@ -10248,6 +10354,10 @@ export interface components {
                         image: string | null;
                     };
                     heading: {
+                        [key: string]: string;
+                    };
+                    /** @default {} */
+                    intro: {
                         [key: string]: string;
                     };
                     promotion: {

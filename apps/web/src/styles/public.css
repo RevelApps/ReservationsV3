@@ -953,3 +953,829 @@
 .pub-stars .pub-dim {
   color: var(--hairline);
 }
+
+/* ------------------------------------------------------------------------
+   FEAT-024 (DR-161 an): the guest page as the prototype's widget (`.ww`,
+   reserveringen.html): one card of at most 460 px on the page colour, full
+   width on a phone; the name and town at the top, the language buttons and
+   "powered by guestit." at the bottom. The design variables keep working.
+   ------------------------------------------------------------------------ */
+.pub {
+  --pub-field: #fff;
+  --pub-line: rgb(0 0 0 / 0.16);
+  padding: 0;
+}
+.pub-widget {
+  position: relative;
+  max-width: 460px;
+  margin: 28px auto 40px;
+  background: var(--pub-surface, #f8f7f5);
+  color: var(--pub-ink, #1f1f1c);
+  border-radius: calc(var(--pub-radius) * 1.4);
+  overflow: hidden;
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.14);
+  font-size: 15px;
+  line-height: 1.4;
+}
+@container pub (max-width: 520px) {
+  .pub-widget {
+    margin: 0;
+    max-width: none;
+    min-height: 100vh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+.pub-preview-note {
+  margin: 0;
+}
+/* The photo band runs edge to edge inside the card. */
+.pub-widget .pub-top,
+.pub-widget > .pub-edit {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+}
+.pub[data-top='photo_above_logo'] .pub-top,
+.pub[data-top='photo'] .pub-top,
+.pub[data-top='logo_on_edge'] .pub-top {
+  margin-top: 0;
+}
+.pub-head,
+.pub[data-logo-bar] .pub-head {
+  max-width: none;
+  margin: 0;
+  padding: 20px 22px 0;
+  justify-content: flex-start;
+}
+.pub[data-logo-bar] .pub-head {
+  padding-bottom: 16px;
+}
+.pub-brand {
+  align-items: center;
+  gap: 12px;
+}
+.pub-name {
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.pub-town,
+.pub[data-layout] .pub-town {
+  color: var(--pub-accent);
+  font-size: 14px;
+}
+.pub-logo-add {
+  border: 2px dashed var(--pub-accent);
+  background: transparent !important;
+  color: var(--pub-accent) !important;
+}
+.pub-menus {
+  max-width: none;
+  margin: 12px 22px 0;
+}
+.pub-banner {
+  max-width: none;
+  margin: 12px 0 0;
+  border-radius: 0;
+}
+.pub-card,
+.pub[data-layout='cards'] .pub-card {
+  max-width: none;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 14px 22px 4px;
+}
+@container pub (min-width: 600px) {
+  .pub-card {
+    padding: 14px 22px 4px;
+  }
+}
+.pub-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pub-flow > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.pub-card h1 {
+  font-size: 25px;
+  line-height: 1.15;
+  font-weight: 700;
+  margin: 0;
+}
+.pub-h,
+.pub-card h2.pub-h {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  margin: 2px 0 -4px;
+}
+/* Party and date: two lists side by side (`ww-rij`, `ww-sel`). */
+.pub-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.pub-sel {
+  position: relative;
+  display: block;
+}
+.pub-sel select {
+  width: 100%;
+  min-height: 48px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  padding: 0 34px 0 12px;
+  cursor: pointer;
+}
+.pub-sel::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+/* What the guest comes for: radio cards (`ww-arr`, `ww-it`). */
+.pub-pkgs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: inherit;
+}
+@container pub (min-width: 360px) {
+  .pub-pkgs[data-cols='2'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.pub-pkg,
+.pub-pkgs[data-photo='left'] .pub-pkg:has(.pub-pkg-photo) {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 14px;
+  border: 1.5px solid rgb(0 0 0 / 0.1);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+}
+.pub-pkg:has(.pub-pkg-photo) {
+  padding: 10px;
+}
+.pub-pkg[aria-checked='true'] {
+  border-color: var(--pub-accent);
+  box-shadow: 0 0 0 1px var(--pub-accent);
+}
+.pub-pkgs[data-photo='left'] .pub-pkg-photo {
+  width: 92px;
+  height: 84px;
+  border-radius: calc(var(--pub-radius) * 0.7);
+}
+.pub-pkgs[data-photo='top'] .pub-pkg:has(.pub-pkg-photo) {
+  flex-wrap: wrap;
+  padding: 6px 6px 10px;
+}
+.pub-pkgs[data-photo='top'] .pub-pkg-photo {
+  flex: 1 0 100%;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+}
+.pub-dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgb(0 0 0 / 0.4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.pub-pkg[aria-checked='true'] .pub-dot {
+  border-color: var(--pub-accent);
+}
+.pub-pkg[aria-checked='true'] .pub-dot::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pub-accent);
+}
+.pub-pkg-body {
+  flex: 1 1 0;
+  gap: 2px;
+}
+.pub-pkg-name {
+  font-size: 16.5px;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.pub-pkg-desc {
+  font-size: 13.5px;
+  opacity: 0.75;
+}
+/* The times: four to a row (`ww-tijden`, `ww-tijd`). */
+.pub-times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.pub-time {
+  min-height: 46px;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--pub-line);
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.pub-time small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.1;
+  opacity: 0.75;
+}
+.pub-time[aria-pressed='true'] {
+  background: var(--pub-btn, var(--pub-accent));
+  border-color: var(--pub-btn, var(--pub-accent));
+  color: var(--pub-btn-ink, #fff);
+  font-weight: 600;
+}
+.pub-time:disabled {
+  cursor: default;
+}
+.pub-none {
+  grid-column: 1 / -1;
+}
+.pub-choice {
+  text-align: center;
+  font-size: 14.5px;
+  opacity: 0.85;
+}
+.pub-cta,
+.pub[data-layout] .pub-cta {
+  min-height: 52px;
+  margin-top: 0;
+  border-radius: var(--pub-radius);
+  background: var(--pub-btn, var(--pub-accent));
+  color: var(--pub-btn-ink, #fff);
+  font-size: 17px;
+}
+.pub-back {
+  align-self: center;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* The summary of the choice (`ww-sam`), on the details step and the confirmation. */
+.pub-sam,
+.pub-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--pub-radius);
+  background: rgb(0 0 0 / 0.045);
+  font-size: 15px;
+}
+.pub-sam b {
+  font-weight: 600;
+}
+.pub-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pub-form > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.pub-form .field input,
+.pub-form .phonefield {
+  min-height: 48px;
+  border-radius: var(--pub-radius);
+  background: var(--pub-field);
+  font-size: 16px;
+}
+/* The bottom: language buttons and the signature (`ww-taal`, `ww-door`). */
+.pub-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 22px 18px;
+}
+.pub-foot .seg {
+  display: flex;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.pub-foot .seg button,
+.pub-foot .seg button + button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid rgb(0 0 0 / 0.08);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.04);
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.pub-foot .seg button[aria-pressed='true'] {
+  background: var(--pub-btn, var(--pub-accent));
+  border-color: var(--pub-btn, var(--pub-accent));
+  color: var(--pub-btn-ink, #fff);
+}
+.pub-foot .lang-full {
+  display: none;
+}
+.pub-foot .lang-short {
+  display: inline;
+}
+.pub-door {
+  margin: 0;
+  font-size: 12.5px;
+  text-align: center;
+  opacity: 0.75;
+}
+.pub-door b {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+/* /embed/<slug>: the restaurant's site gives the space; the card sits at the top of its frame. */
+.pub-embed .pub-widget {
+  margin: 0 auto;
+}
+/* The photo band before a photo is chosen: the accent colour (`ww-banner leeg`); in the editor a button to add one. */
+.pub-widget .pub-top[data-empty] {
+  border: 0;
+  background: linear-gradient(135deg, rgb(255 255 255 / 0.28), rgb(0 0 0 / 0.28)), var(--pub-accent);
+}
+.pub-top-add {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.75);
+  border-radius: 10px;
+  background: rgb(20 20 18 / 0.72);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* Owner 2026-12-10: wider on a tablet and a desktop, with more times per row, so the widget fits one screen
+   (100vh) instead of a long column of times. A phone keeps the prototype's full-width card of four. */
+@container pub (min-width: 640px) {
+  .pub-widget {
+    max-width: 720px;
+    margin: 16px auto;
+  }
+  .pub-times {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .pub-pkgs[data-cols='2'],
+  .pub-pkgs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@container pub (min-width: 1000px) {
+  .pub-widget {
+    max-width: 960px;
+    margin: 12px auto;
+  }
+  .pub-times {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .pub-time {
+    min-height: 42px;
+  }
+  .pub-flow {
+    gap: 12px;
+  }
+  .pub-head {
+    padding-top: 16px;
+  }
+  .pub-foot {
+    padding: 10px 22px 14px;
+  }
+}
+
+/* FEAT-024 (DR-161 ao): the widget editor's further settings. */
+.pub[data-font='rounded'] :is(h1, h2, .pub-name) {
+  font-family: ui-rounded, 'SF Pro Rounded', Nunito, 'Varela Round', 'Segoe UI', system-ui, sans-serif;
+}
+.pub[data-logo-bar] .pub-head {
+  background: var(--pub-bar, var(--pub-surface, var(--surface-1)));
+}
+.pub[data-logo-bar] .pub-head :is(.pub-name, .pub-town) {
+  color: var(--pub-bar-ink, inherit);
+}
+/* The logo on the photo: centred over it. */
+.pub-top .pub-logo-on {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: auto;
+  height: auto;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.pub-top .pub-logo-on img {
+  height: var(--pub-logo-h, 36px);
+  max-width: 80%;
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 35%));
+}
+
+/* FEAT-024 (DR-161 ao): the widget's top exactly as the prototype draws it (`ww-kop`, `ww-banner`, `ww-rand`, `ww-logo`). */
+.pub .pub-widget .pub-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+.pub .pub-widget .pub-logo {
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.pub .pub-widget .pub-logo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-height: 54px;
+  max-width: 220px;
+  object-fit: contain;
+  object-position: left center;
+}
+.pub .pub-widget .pub-name {
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: inherit;
+}
+.pub .pub-widget .pub-town {
+  font-size: 14px;
+  color: var(--pub-accent);
+}
+/* The logo with its own background colour (prototype `ww-logo.metbg`). */
+.pub .pub-widget .pub-brand-bg {
+  padding: 10px 16px;
+  border-radius: var(--pub-radius);
+  max-width: 100%;
+}
+.pub .pub-widget :is(.pub-brand-bg, .pub-kop, .pub-randin) .pub-town {
+  color: inherit;
+  opacity: 0.8;
+}
+/* In the card: the logo or name at the top. */
+.pub .pub-widget .pub-head {
+  display: block;
+  margin: 0;
+  padding: 20px 22px 0;
+  background: none;
+  border: 0;
+}
+.pub[data-logo-centred] .pub-widget :is(.pub-head, .pub-kop, .pub-top-brand) .pub-brand {
+  align-items: center;
+  text-align: center;
+  margin: 0 auto;
+}
+.pub[data-logo-centred] .pub-widget .pub-head > .pub-edit {
+  margin: 0 auto;
+}
+.pub[data-logo-centred] .pub-widget .pub-logo img {
+  object-position: center;
+}
+/* A bar of its own over the full width (prototype `ww-kop`; light when the bar is off but the logo is above the photo). */
+.pub .pub-widget .pub-kop {
+  padding: 18px 22px;
+}
+.pub .pub-widget .pub-kop-light {
+  background: var(--pub-surface, #fff);
+  color: var(--pub-ink, inherit);
+}
+.pub .pub-widget .pub-kop-light .pub-town {
+  color: var(--pub-accent);
+  opacity: 1;
+}
+/* The photo band (prototype `ww-banner`): the accent colour until a photo is chosen. */
+.pub .pub-widget .pub-top {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: var(--pub-top-h, 200px);
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--pub-accent);
+}
+.pub .pub-widget .pub-top[data-empty] {
+  background-image: linear-gradient(135deg, rgb(255 255 255 / 28%), rgb(0 0 0 / 28%));
+}
+.pub .pub-widget .pub-top > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* The logo on the photo (prototype `ww-banner.metlogo`): centred, white, on a darkening gradient. */
+.pub .pub-widget .pub-top[data-logo]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgb(0 0 0 / 20%), rgb(0 0 0 / 50%));
+}
+.pub .pub-widget .pub-top-brand {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 45%);
+}
+.pub .pub-widget .pub-top-brand .pub-brand {
+  align-items: center;
+}
+.pub .pub-widget .pub-top-brand .pub-name {
+  font-size: 34px;
+}
+.pub .pub-widget .pub-top-brand .pub-town {
+  color: rgb(255 255 255 / 90%);
+}
+.pub .pub-widget .pub-top-brand .pub-logo img {
+  max-width: 70%;
+  margin: 0 auto;
+  object-position: center;
+}
+/* The editor's photo button (prototype `ww-bew`): in the corner, centred while the band is empty. */
+.pub .pub-widget .pub-top .pub-top-add {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 10px;
+  background: rgb(20 20 18 / 72%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: none;
+}
+.pub .pub-widget .pub-top[data-empty]:not([data-logo]) .pub-top .pub-top-add,
+.pub .pub-widget .pub-top[data-empty]:not([data-logo]) > .pub-top-add {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+/* The logo on the photo's lower edge (prototype `ww-rand`). */
+.pub .pub-widget .pub-rand {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  margin-top: -30px;
+  padding: 0 16px;
+}
+.pub .pub-widget .pub-randin {
+  max-width: 100%;
+  padding: 12px 20px;
+  border-radius: calc(var(--pub-radius) + 2px);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 22%);
+}
+.pub .pub-widget .pub-randin .pub-brand {
+  align-items: center;
+  text-align: center;
+}
+.pub .pub-widget .pub-randin .pub-logo img {
+  object-position: center;
+}
+/* In the editor the logo is a button that keeps the look. */
+.pub .pub-widget .pub-edit {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-shadow: inherit;
+}
+.pub .pub-widget .pub-edit:hover > .pub-brand,
+.pub .pub-widget .pub-edit:focus-visible > .pub-brand {
+  outline: 1.5px dashed currentColor;
+  outline-offset: 4px;
+}
+/* The whole widget in the chosen font (prototype `--wf`). */
+.pub[data-font='sans'] .pub-widget {
+  font-family:
+    Inter,
+    'Segoe UI',
+    -apple-system,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+}
+.pub[data-font='rounded'] .pub-widget {
+  font-family: ui-rounded, 'SF Pro Rounded', Nunito, 'Varela Round', 'Segoe UI', system-ui, sans-serif;
+}
+.pub[data-font='geometric'] .pub-widget {
+  font-family: 'Avenir Next', 'Century Gothic', Futura, Montserrat, 'Segoe UI', sans-serif;
+}
+.pub[data-font='classic_serif'] .pub-widget {
+  font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
+}
+.pub[data-font='modern_serif'] .pub-widget {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+.pub[data-font] .pub-widget :is(h1, h2, .pub-name, input, select, textarea, button) {
+  font-family: inherit;
+}
+
+/* FEAT-024 (DR-161 ao): the package cards exactly as the prototype's `ww-it` (photo left / on top / none; 1 or 2 per row). */
+.pub .pub-widget .pub-pkgs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pub .pub-widget .pub-pkgs[data-cols='2'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.pub .pub-widget .pub-pkg {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px;
+  border: 1.5px solid rgb(0 0 0 / 10%);
+  border-radius: var(--pub-radius);
+  background: var(--pub-surface, #fff);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pub .pub-widget .pub-pkg[aria-checked='true'] {
+  border-color: var(--pub-accent);
+  box-shadow: 0 0 0 1px var(--pub-accent);
+}
+.pub .pub-widget .pub-pkg-photo {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 84px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: calc(var(--pub-radius) * 0.7);
+  background: #ddd8cf;
+  color: rgb(0 0 0 / 40%);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pub .pub-widget .pub-pkg-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pub-preview .pub-widget .pub-pkg-photo {
+  cursor: pointer;
+}
+.pub-preview .pub-widget .pub-pkg-photo:hover {
+  outline: 2px solid var(--pub-accent);
+  outline-offset: 1px;
+}
+.pub .pub-widget .pub-pkg-body {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pub .pub-widget .pub-pkg-name {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+.pub .pub-widget .pub-pkg-desc {
+  display: block;
+  font-size: 13.5px;
+  opacity: 0.75;
+}
+.pub .pub-widget .pub-pkg-price {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pub .pub-widget .pub-pkgs[data-cols='2'] .pub-pkg {
+  align-items: flex-start;
+}
+.pub .pub-widget .pub-pkgs[data-cols='2'] .pub-pkg-name {
+  font-size: 15px;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.pub .pub-widget .pub-pkgs[data-photo='top'] .pub-pkg {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 6px 6px 10px;
+}
+.pub .pub-widget .pub-pkgs[data-photo='top'] .pub-pkg-photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.pub .pub-widget .pub-pkgs[data-photo='top'][data-cols='1'] .pub-pkg-photo {
+  aspect-ratio: 16 / 8;
+}
+.pub .pub-widget .pub-pkg-o {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 4px;
+}
+.pub .pub-widget .pub-pkgs[data-photo='none'] .pub-pkg {
+  padding: 12px 14px;
+}
+.pub .pub-widget .pub-pkgs[data-cols='2'][data-photo='left'] .pub-pkg {
+  gap: 9px;
+  padding: 8px;
+}
+.pub .pub-widget .pub-pkgs[data-cols='2'][data-photo='left'] .pub-pkg-photo {
+  width: 44px;
+  height: 44px;
+}
+.pub .pub-widget .pub-pkgs[data-cols='2'][data-photo='left'] .pub-pkg-name {
+  font-size: 14px;
+}
+.pub .pub-widget .pub-pkgs[data-cols='2'][data-photo='left'] .pub-dot {
+  display: none;
+}

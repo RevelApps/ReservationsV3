@@ -46,7 +46,35 @@ export function designStyle(design: WidgetDesign): CSSProperties {
   vars['--pub-top-h'] = `${design.top.height}px`;
   // An image logo keeps a transparent background unless the restaurant chose one.
   if (design.logo.background) vars['--pub-logo-img-bg'] = design.logo.background;
+  // FEAT-024 (DR-161 ao): the bar behind the logo takes the logo's background, else the Kopbalk colour (prototype `wedVlak`).
+  const bar = design.logo.background ?? design.palette.bar;
+  if (bar) {
+    vars['--pub-bar'] = bar;
+    vars['--pub-bar-ink'] = buttonTextColour({ buttonText: 'auto', palette: { ...design.palette, button: bar } });
+  }
   return vars as CSSProperties;
+}
+
+/** The logo size that means "standard" (the editor's Standard size button). */
+const STANDARD_LOGO_HEIGHT = 36;
+
+/** The plate behind the logo on a bar or on the photo's edge: the logo's background, else Kopbalk (prototype `wedVlak`). */
+function designPlate(design: WidgetDesign): CSSProperties {
+  const background = design.logo.background ?? design.palette.bar ?? '#1F1F1E';
+  return {
+    background,
+    color: buttonTextColour({ buttonText: 'auto', palette: { ...design.palette, button: background } }),
+  };
+}
+
+/** Before the first Publish: the name and town as the page always showed them. */
+function LegacyBrand({ name, town }: { name: string; town: string }) {
+  return (
+    <span className="pub-brand">
+      <span className="pub-name">{name}</span>
+      <span className="pub-town">{town}</span>
+    </span>
+  );
 }
 
 /**
@@ -66,10 +94,14 @@ export function PublicShell({ location, preview = false, embed = false, children
   useEmbedHeight(embed);
   // Part (b): the logo image and the top photo, when the design has them and they can be shown.
   const logoUrl = images.url(design?.logo.image);
+  // FEAT-024 (DR-161 ao): the top as the prototype's `wedWidget` draws it. The variants are its `top` values:
+  // logo (none), logo_above_photo (logofoto), photo_above_logo (foto), photo (fotologo, on the photo), logo_on_edge (rand).
   const variant = design?.top.variant ?? 'logo';
   const photoUrl = variant === 'logo' ? null : images.url(design?.top.photo);
-  // In the editor's preview a top variant with a photo but none chosen yet shows a place to add one.
-  const showBand = Boolean(photoUrl) || (variant !== 'logo' && Boolean(images.edit));
+  const showBand = Boolean(design) && variant !== 'logo';
+  const bar = Boolean(design?.logo.bar);
+  const name = design?.identity.name?.trim() || location?.name || '';
+  const sub = design?.identity.sub?.trim() || location?.town || '';
   const editable = (slot: EditSlot, node: ReactNode, label: string) =>
     images.edit ? (
       <button
@@ -84,28 +116,70 @@ export function PublicShell({ location, preview = false, embed = false, children
     ) : (
       node
     );
+  /** The prototype's `wedLogo`: the logo image instead of the name (the name is its text), the line under it. */
+  const brand = (onPlate: boolean, onPhoto = false) => {
+    if (!design) return null;
+    const height = design.logo.height;
+    // The standard size follows the prototype's defaults: a 54 px logo (110 px on the photo), the name at 28 px.
+    const standard = height === STANDARD_LOGO_HEIGHT;
+    const imageHeight = standard ? (onPhoto ? 110 : 54) : height;
+    const own = design.logo.background && !onPlate ? design.logo.background : null;
+    const style: CSSProperties | undefined = own
+      ? {
+          background: own,
+          color: buttonTextColour({ buttonText: 'auto', palette: { ...design.palette, button: own } }),
+        }
+      : undefined;
+    return editable(
+      'logo',
+      <span className={`pub-brand${own ? ' pub-brand-bg' : ''}`} style={style}>
+        {logoUrl ? (
+          <span className="pub-logo">
+            <img
+              src={logoUrl}
+              alt={name}
+              style={{ maxHeight: imageHeight, maxWidth: `min(92%, ${imageHeight * 5}px)` }}
+            />
+          </span>
+        ) : (
+          <span className="pub-name" style={standard ? undefined : { fontSize: Math.round(height * 0.52) }}>
+            {name}
+          </span>
+        )}
+        {sub ? <span className="pub-town">{sub}</span> : null}
+      </span>,
+      t('pub.preview.editLogo'),
+    );
+  };
+  const plate = design ? designPlate(design) : undefined;
   const band =
-    design && showBand
-      ? editable(
-          'top',
-          <div className="pub-top" data-empty={photoUrl ? undefined : true}>
-            {photoUrl ? (
-              <img
-                src={photoUrl}
-                alt=""
-                style={{
-                  objectPosition: `${design.top.x}% ${design.top.y}%`,
-                  transformOrigin: `${design.top.x}% ${design.top.y}%`,
-                  transform: design.top.zoom > 100 ? `scale(${design.top.zoom / 100})` : undefined,
-                }}
-              />
-            ) : (
-              <span>{t('pub.preview.addPhoto')}</span>
-            )}
-          </div>,
-          t('pub.preview.editPhoto'),
-        )
-      : null;
+    design && showBand ? (
+      <div className="pub-top" data-empty={photoUrl ? undefined : true} data-logo={variant === 'photo' || undefined}>
+        {photoUrl ? (
+          <img
+            src={photoUrl}
+            alt=""
+            style={{
+              objectPosition: `${design.top.x}% ${design.top.y}%`,
+              transformOrigin: `${design.top.x}% ${design.top.y}%`,
+              transform: design.top.zoom > 100 ? `scale(${design.top.zoom / 100})` : undefined,
+            }}
+          />
+        ) : null}
+        {variant === 'photo' ? <div className="pub-top-brand">{brand(true, true)}</div> : null}
+        {images.edit ? (
+          <button
+            type="button"
+            className="pub-edit pub-top-add"
+            data-slot="top"
+            aria-label={t('pub.preview.editPhoto')}
+            onClick={() => images.edit?.('top')}
+          >
+            {photoUrl ? t('pub.preview.changePhoto') : t('pub.preview.addPhoto')}
+          </button>
+        ) : null}
+      </div>
+    ) : null;
   const widget = location?.widget;
   const style = design
     ? designStyle(design)
@@ -116,12 +190,15 @@ export function PublicShell({ location, preview = false, embed = false, children
     ? {
         'data-layout': design.layout,
         'data-font': design.font,
-        'data-logo-bar': design.logo.bar || undefined,
+        'data-logo-bar': bar || undefined,
         'data-logo-centred': design.logo.centred || undefined,
         'data-top': showBand ? variant : undefined,
         'data-logo-image': logoUrl ? true : undefined,
       }
     : {};
+  // Where the logo goes (prototype `wedWidget`): on a bar of its own, on the photo, on its edge, or at the top of the card.
+  const inCard =
+    !design || !(bar || variant === 'photo' || variant === 'logo_above_photo' || variant === 'logo_on_edge');
   return (
     <div
       className={`pub${preview ? ' pub-preview' : ''}${embed ? ' pub-embed' : ''}`}
@@ -134,54 +211,64 @@ export function PublicShell({ location, preview = false, embed = false, children
           {t('pub.preview.note')}
         </p>
       ) : null}
-      {variant === 'photo_above_logo' || variant === 'photo' || variant === 'logo_on_edge' ? band : null}
-      <header className="pub-head">
-        {location ? (
-          <div className="pub-brand">
-            {showBand && variant === 'photo'
-              ? null
-              : editable(
-                  'logo',
-                  <span className="pub-logo" aria-hidden="true">
-                    {logoUrl ? <img src={logoUrl} alt="" /> : location.name.slice(0, 1).toUpperCase()}
-                  </span>,
-                  t('pub.preview.editLogo'),
-                )}
-            <span>
-              <span className="pub-name">{location.name}</span>
-              <span className="pub-town">{location.town}</span>
-            </span>
+      <div className="pub-widget">
+        {design && (variant === 'logo_above_photo' || (variant === 'logo' && bar)) ? (
+          <div className={`pub-kop${bar ? '' : ' pub-kop-light'}`} style={bar ? plate : undefined}>
+            {brand(bar)}
           </div>
-        ) : (
-          <Wordmark />
-        )}
-        <LanguageSwitch codes remember={!preview} />
-      </header>
-      {location?.menus?.length && slug ? (
-        <nav className="pub-menus" aria-label={t('pub.menus')}>
-          {location.menus.map((menu) => (
-            <a
-              key={menu.id}
-              className="pub-menu"
-              href={`${API_BASE}/public/book/${encodeURIComponent(slug)}/menus/${menu.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={menu.description ?? undefined}
-            >
-              {menu.name}
-            </a>
-          ))}
-        </nav>
-      ) : null}
-      {variant === 'logo_above_photo' ? band : null}
-      {design?.layout === 'banner' && location && !photoUrl ? (
-        <div className="pub-banner" aria-hidden="true">
-          <span>{location.name}</span>
-        </div>
-      ) : null}
-      <main className="pub-card" id={preview ? undefined : 'main'}>
-        {children}
-      </main>
+        ) : null}
+        {band}
+        {design && variant === 'logo_on_edge' ? (
+          <div className="pub-rand">
+            <div className="pub-randin" style={plate}>
+              {brand(true)}
+            </div>
+          </div>
+        ) : null}
+        {design && variant === 'photo_above_logo' && bar ? (
+          <div className="pub-kop" style={plate}>
+            {brand(true)}
+          </div>
+        ) : null}
+        {inCard ? (
+          <header className="pub-head">
+            {location ? (
+              design ? (
+                brand(false)
+              ) : (
+                <LegacyBrand name={location.name} town={location.town} />
+              )
+            ) : (
+              <Wordmark />
+            )}
+          </header>
+        ) : null}
+        {location?.menus?.length && slug ? (
+          <nav className="pub-menus" aria-label={t('pub.menus')}>
+            {location.menus.map((menu) => (
+              <a
+                key={menu.id}
+                className="pub-menu"
+                href={`${API_BASE}/public/book/${encodeURIComponent(slug)}/menus/${menu.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={menu.description ?? undefined}
+              >
+                {menu.name}
+              </a>
+            ))}
+          </nav>
+        ) : null}
+        <main className="pub-card" id={preview ? undefined : 'main'}>
+          {children}
+        </main>
+        <footer className="pub-foot">
+          <LanguageSwitch codes remember={!preview} />
+          <p className="pub-door">
+            {t('pub.poweredBy')} <b>guestit.</b>
+          </p>
+        </footer>
+      </div>
     </div>
   );
 }

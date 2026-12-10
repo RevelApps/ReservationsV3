@@ -1523,7 +1523,8 @@ describe('reservation types (block B29; FEAT-003 C4, C8, C13; register DR-78 c)'
     // FEAT-024 P9: the visual editor is its own entry (`wed`); its Questions tab stays.
     renderApp(`/l/${LOC_A}/settings/wed`);
     // FEAT-021: the questions moved to their own tab of the widget editor.
-    fireEvent.click(await screen.findByRole('tab', { name: 'Vragen' }));
+    // FEAT-024 (DR-161 ao): they sit under "More settings" in the Layout tab.
+    fireEvent.click(await screen.findByRole('button', { name: 'Meer instellingen' }));
     fireEvent.click(await screen.findByRole('switch', { name: 'Vraag naar het reserveringstype' }));
     fireEvent.click(screen.getByRole('button', { name: /Opslaan/ }));
     expect(await screen.findByText('Zet eerst minstens één reserveringstype aan.')).toBeVisible();

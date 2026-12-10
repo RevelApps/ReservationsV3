@@ -79,11 +79,12 @@ function api(overrides: Record<string, Parameters<typeof fakeApi>[0][string]> = 
   });
 }
 
+/** FEAT-024: tapping 19:00 selects it; Continue asks for offers (or holds when there are none). */
 async function chooseSeven() {
-  const next = await screen.findByRole('button', { name: 'Kies een tijd' });
+  fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
+  const next = screen.getByRole('button', { name: 'Verder' });
   await waitFor(() => expect(next).toBeEnabled());
   fireEvent.click(next);
-  fireEvent.click(await screen.findByRole('button', { name: '19:00' }));
 }
 
 function fillGuest() {
@@ -139,7 +140,7 @@ describe('the Booking Experience card', () => {
     );
     fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
 
-    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     expect(calls.calls.find((c) => c.key === HOLDS)!.body).toEqual({
       date: TODAY,
       time: '17:30',
@@ -149,8 +150,8 @@ describe('the Booking Experience card', () => {
     });
     expect(screen.getByText('Inclusief een gratis welkomstdrankje per persoon.')).toBeVisible();
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
-    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
     expect(calls.calls.find((c) => c.key === RESERVE)!.body).toMatchObject({
       time: '17:30',
       experience: { id: EXPERIENCE_ID, originalTime: '19:00' },
@@ -167,7 +168,7 @@ describe('the Booking Experience card', () => {
     fireEvent.click(
       within(await screen.findByRole('group', { name: 'Kom iets eerder' })).getByRole('button', { name: 'Verder' }),
     );
-    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     expect(calls.calls.find((c) => c.key === HOLDS)!.body).toEqual({
       date: TODAY,
       time: '19:00',
@@ -175,8 +176,8 @@ describe('the Booking Experience card', () => {
       partySize: 2,
     });
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
-    await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    await screen.findByRole('heading', { name: 'Je tafel staat klaar.' });
     expect(Object.keys(calls.calls.find((c) => c.key === RESERVE)!.body as object)).not.toContain('experience');
     expect(screen.queryByText(/gratis welkomstdrankje/)).toBeNull();
   });
@@ -197,9 +198,9 @@ describe('the Booking Experience card', () => {
     const card = await screen.findByRole('group', { name: 'Kom iets eerder' });
     fireEvent.click(within(card).getByRole('button', { name: /17:30 – Inclusief/ }));
     fireEvent.click(within(card).getByRole('button', { name: 'Verder' }));
-    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     fillGuest();
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Het aanbod om 17:30 is net niet meer beschikbaar. Je eigen tijd 19:00 is weer gekozen; je gegevens staan er nog.',
@@ -215,8 +216,8 @@ describe('the Booking Experience card', () => {
     expect(screen.queryByText('Inclusief een gratis welkomstdrankje per persoon.')).toBeNull();
     // Booking the alternative silently without the reward is never done: the guest confirms again.
     expect(attempts).toBe(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Reservering bevestigen' }));
-    expect(await screen.findByRole('heading', { name: 'Je tafel is gereserveerd' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Reserveren' }));
+    expect(await screen.findByRole('heading', { name: 'Je tafel staat klaar.' })).toBeVisible();
     expect(calls.calls.filter((c) => c.key === RESERVE)[1]!.body).toMatchObject({ time: '19:00' });
   });
 
@@ -224,7 +225,7 @@ describe('the Booking Experience card', () => {
     const calls = api({ [OFFERS]: () => ok({ chosenTime: '19:00', offers: [] }) });
     renderPublic(`/book/${SLUG}`);
     await chooseSeven();
-    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     expect(calls.count(HOLDS)).toBe(1);
     expect(screen.queryByRole('group', { name: 'Kom iets eerder' })).toBeNull();
   });
@@ -233,7 +234,7 @@ describe('the Booking Experience card', () => {
     const calls = api({ [`GET ${BOOK}`]: () => ok(publicLocation({ bookingExperiences: false })) });
     renderPublic(`/book/${SLUG}`);
     await chooseSeven();
-    await screen.findByRole('heading', { name: 'Bijna klaar', level: 1 });
+    await screen.findByRole('heading', { name: 'Je gegevens', level: 1 });
     expect(calls.count(OFFERS)).toBe(0);
     expect(calls.count(EVENTS)).toBe(0);
   });

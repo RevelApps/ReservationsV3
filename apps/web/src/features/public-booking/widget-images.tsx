@@ -3,8 +3,11 @@ import { API_BASE } from '../../lib/api/client';
 
 /** A widget image's address, or null when it cannot be shown (FEAT-021 part (b)). */
 export type ImageUrl = (id: string | null | undefined) => string | null;
-/** The parts of the top a click in the editor's preview opens for editing (FEAT-021 behaviour 5). */
-export type EditSlot = 'logo' | 'top';
+/**
+ * The parts a click in the editor's preview opens for editing (FEAT-021 behaviour 5): the logo, the top photo,
+ * and (FEAT-024, DR-161 ao) a package's photo by its reservation type.
+ */
+export type EditSlot = 'logo' | 'top' | `package:${string}`;
 
 interface WidgetImagesValue {
   url: ImageUrl;

@@ -50,10 +50,12 @@ const saved = (page: Page) =>
 test('the e-mail logo and the widget logo keep their own heights after a reload (AC-1)', async ({ browser }) => {
   const page = await editor(browser);
   await page.getByRole('tab', { name: 'Huisstijl' }).click();
-  await page.getByRole('slider', { name: 'Hoogte', exact: true }).first().fill('50');
-  await page.getByRole('button', { name: 'Bevestigingsmail' }).click();
-  await page.getByRole('slider', { name: 'Hoogte logo in de mail' }).fill('70');
-  await page.getByLabel('Kop van de bevestigingsmail').fill('Tot snel bij ons!');
+  // FEAT-024 (DR-161 ao): one Logo card, for the widget or (chosen) the confirmation e-mail; the words under Texts.
+  await page.getByRole('slider', { name: /^Grootte/ }).fill('50');
+  await page.getByRole('button', { name: 'In de bevestigingsmail' }).click();
+  await page.getByRole('slider', { name: /^Grootte/ }).fill('70');
+  await page.getByRole('tab', { name: 'Teksten' }).click();
+  await page.getByLabel('Kop', { exact: true }).fill('Tot snel bij ons!');
   await saved(page);
   // The preview is the server's e-mail of the saved draft.
   const mail = page.frameLocator('iframe.wde-mail');
@@ -64,9 +66,9 @@ test('the e-mail logo and the widget logo keep their own heights after a reload 
   await page.reload();
   await expect(page.locator('.wde-status')).toBeVisible();
   await page.getByRole('tab', { name: 'Huisstijl' }).click();
-  await expect(page.getByRole('slider', { name: 'Hoogte', exact: true }).first()).toHaveValue('50');
-  await page.getByRole('button', { name: 'Bevestigingsmail' }).click();
-  await expect(page.getByRole('slider', { name: 'Hoogte logo in de mail' })).toHaveValue('70');
+  await expect(page.getByRole('slider', { name: /^Grootte/ })).toHaveValue('50');
+  await page.getByRole('button', { name: 'In de bevestigingsmail' }).click();
+  await expect(page.getByRole('slider', { name: /^Grootte/ })).toHaveValue('70');
   await page.getByRole('button', { name: 'Publiceren' }).click();
   await expect(page.locator('.wde-status')).toHaveText(/^Gepubliceerd /);
   await page.context().close();
@@ -84,17 +86,18 @@ test('the confirmation has Change and Cancel with working links; the guest chang
   const page = await context.newPage();
   const address = `wijzig-${run}@e2e.invalid`;
   await page.goto(`/book/${slug}?date=${amsterdam(37)}`);
-  await page.getByRole('button', { name: 'Kies een tijd' }).click();
   const times = page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button');
   await expect(times.first()).toBeVisible();
   const booked = (await times.first().textContent())!.trim().slice(0, 5);
   await times.first().click();
+  await page.getByRole('button', { name: 'Verder' }).click();
+  await expect(page.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await page.getByLabel('Naam', { exact: true }).fill('Wim Wijzig');
   await page.getByLabel('E-mailadres').fill(address);
   const phone = page.getByLabel('Mobiel nummer');
   if (await phone.count()) await phone.fill('06 1234 5678');
-  await page.getByRole('button', { name: 'Reservering bevestigen' }).click();
-  await expect(page.getByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Reserveren' }).click();
+  await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
 
   // AC-2: both buttons, on this message's own link; the design's heading (published in the test above).
   const message = await confirmationTo(address);

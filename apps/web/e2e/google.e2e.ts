@@ -128,17 +128,20 @@ test('at 600 px the Google page fits', async ({ browser }) => {
 test('a guest books through the link on a phone: Google · link, and only then "Verbonden"', async ({ browser }) => {
   const guest = await guestPage(browser, '10.33.0.1', { width: 390, height: 844 });
   await guest.goto(`/book/${slug}?ref=google&date=${amsterdam(73)}`);
-  await guest.getByRole('button', { name: 'Kies een tijd' }).click();
   await guest.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button', { name: '19:00' }).click();
-  const keep = guest.getByRole('button', { name: 'Verder' });
-  if (await keep.isVisible().catch(() => false)) await keep.click();
-  await expect(guest.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await guest.getByRole('button', { name: 'Verder' }).click();
+  // A Booking Experience offer may come first: the guest keeps their own time.
+  const details = guest.getByRole('heading', { name: 'Je gegevens', level: 1 });
+  const offer = guest.locator('.pub-bx');
+  await expect(details.or(offer)).toBeVisible();
+  if (await offer.isVisible()) await offer.getByRole('button', { name: 'Verder' }).click();
+  await expect(details).toBeVisible();
   await guest.getByLabel('Naam', { exact: true }).fill('Gijs Google');
   await guest.getByLabel('E-mailadres').fill(address);
   const phone = guest.getByLabel('Mobiel nummer');
   if (await phone.count()) await phone.fill('06 1234 5678');
-  await guest.getByRole('button', { name: 'Reservering bevestigen' }).click();
-  await expect(guest.getByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+  await guest.getByRole('button', { name: 'Reserveren' }).click();
+  await expect(guest.getByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
   await shot(guest, '03-booked-via-google.390.nl');
   await guest.context().close();
   const [row] = await sql<{ source: string; source_detail: string | null; channel: string }>(
@@ -174,10 +177,10 @@ test('paused, a visitor from Google gets the phone page; the plain link books; r
   await visitor.goto(`/book/${slug}?ref=google&date=${amsterdam(74)}`);
   await expect(visitor.getByRole('heading', { name: 'Reserveren via Google kan nu niet', level: 1 })).toBeVisible();
   await expect(visitor.getByText('Je kunt het restaurant bellen: 030 123 4567.')).toBeVisible();
-  await expect(visitor.getByRole('button', { name: 'Kies een tijd' })).toHaveCount(0);
+  await expect(visitor.getByRole('button', { name: 'Verder' })).toHaveCount(0);
   await shot(visitor, '07-google-paused.390.nl');
   await visitor.goto(`/book/${slug}?date=${amsterdam(74)}`);
-  await expect(visitor.getByRole('button', { name: 'Kies een tijd' })).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'Verder' })).toBeVisible();
   await visitor.context().close();
 
   await page.getByRole('button', { name: 'Weer aanzetten' }).click();

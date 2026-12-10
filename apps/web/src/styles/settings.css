@@ -2624,3 +2624,458 @@ button.svc:hover {
   letter-spacing: 0.2em;
   color: var(--ink);
 }
+
+/* FEAT-024 (DR-161 ao): the widget editor laid out as the prototype's `SCR.wed`. */
+.wed-acties {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider, var(--hairline));
+}
+.wed-acties .wde-status {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.wed-acties .wde-status svg {
+  width: 16px;
+  height: 16px;
+  color: #2e7d46;
+}
+.wed-acties .btn-primary {
+  min-width: 120px;
+  justify-content: center;
+}
+.wde-wrap .wde {
+  grid-template-columns: minmax(300px, min(470px, 44%)) minmax(0, 1fr);
+  gap: 0;
+  height: calc(100dvh - var(--wde-top, 240px));
+  min-height: 360px;
+}
+.wde-wrap .wde.wde-full {
+  grid-template-areas: 'preview';
+  grid-template-columns: minmax(0, 1fr);
+}
+.wde-wrap .wde-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 28px 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.wde-wrap .wde-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+}
+.wde-wrap .wde-tabs button.on {
+  background: #1f1f1e;
+  color: #fff;
+}
+.wed-panel,
+.wed-panel > .wde-fields,
+.wed-meerin {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.wed-panel .card {
+  margin: 0;
+  padding: 16px;
+}
+.wed-panel h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.wed-panel .card .sub {
+  margin: 10px 0 0;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  line-height: 1.4;
+}
+.wed-panel .card h3 + .sub {
+  margin: 0 0 12px;
+}
+.wed-panel .field {
+  margin-top: 10px;
+}
+.wed-panel .edsec {
+  padding: 0;
+  border: 0;
+}
+.wed-kop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.wed-kop h3 {
+  margin: 0;
+}
+.wed-lay {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+.wed-lay button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.wed-lay .th {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-0);
+}
+.wed-lay button.on .th {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.wed-lay svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wed-lay.groot svg {
+  max-height: 128px;
+}
+.wed-lay .vink {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #1f1f1e;
+  color: #fff;
+}
+.wed-lay .vink svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+}
+.wed-f {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+}
+.wed-f > label,
+.wed-f > .l {
+  font-size: var(--fs-cap);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.wed-f select,
+.wed-lijn select {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+  font: inherit;
+  color: var(--ink);
+}
+.wed-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.wed-seg button,
+.wed-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: var(--surface-1);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.wed-seg button[aria-pressed='true'],
+.wed-pills button[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.wed-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.wed-pills svg {
+  width: 18px;
+  height: 18px;
+}
+.wed-lijn {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.wed-lijn label {
+  font-size: 14px;
+  color: var(--ink);
+}
+.wed-lijn input[type='range'] {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--ink);
+}
+.wed-lijn output {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wed-meer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+  flex: none;
+  cursor: pointer;
+}
+.wed-meer.klein {
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.wed-meer svg {
+  width: 18px;
+  height: 18px;
+}
+.wed-kl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.wed-kl label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.wed-kl input {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.wed-lbg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.wed-lbg input {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--surface-1);
+  cursor: pointer;
+}
+.wed-arr {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.wed-arr .twee {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.wed-arr .field {
+  margin: 0;
+}
+.wed-rowbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wed-inline {
+  padding: 0;
+  min-height: 0;
+}
+.wed-panel .wde-pkglist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* The stage: the bar, the dotted viewport, the note under it. */
+.wde-wrap .wde-preview {
+  border: 0;
+  border-left: 1px solid var(--divider, var(--hairline));
+  border-radius: 0;
+  background: none;
+}
+.wde-wrap .wde-previewbar {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 18px 12px;
+  border-bottom: 0;
+  background: none;
+}
+.wde-wrap .wed-vp {
+  padding: 22px 18px 28px;
+  background: #f3f1ec radial-gradient(rgb(0 0 0 / 9%) 1px, transparent 1.2px) 0 0 / 18px 18px;
+  border-top: 1px solid var(--divider, var(--hairline));
+}
+.wde-wrap .wde-device {
+  border-radius: 18px;
+  box-shadow:
+    0 10px 34px rgb(0 0 0 / 14%),
+    0 0 0 1px rgb(0 0 0 / 6%);
+}
+.wed-noot {
+  flex: none;
+  margin: 0;
+  padding: 8px 18px 12px;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+  text-align: center;
+  border-top: 1px solid var(--divider, var(--hairline));
+}
+@container wde (max-width: 700px) {
+  .wde-wrap .wde {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wde-wrap .wde-preview {
+    border-left: 0;
+  }
+}
+.wed-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.wed-opt button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-1);
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.wed-opt button.on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.wed-opt b {
+  display: block;
+  font-size: 15px;
+}
+.wed-opt span span {
+  display: block;
+  font-size: var(--fs-cap);
+  color: var(--ink-3);
+}
+.wed-opt svg {
+  flex: none;
+  width: 40px;
+  height: 32px;
+}
+.wed-meerin .card .edsec {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.wed-meerin .card .edsec + .edsec {
+  margin-top: 16px;
+}
+.wed-panel textarea {
+  font: inherit;
+}
+.wde-wrap .wde-edit {
+  padding-top: 0;
+}
+.wde-wrap .wde-tabs {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .wde-wrap .wde > :not(.wde-phone-note),
+  .wde-wrap .wed-acties {
+    display: none;
+  }
+  .wde-wrap .wde {
+    height: auto;
+    min-height: 0;
+  }
+}

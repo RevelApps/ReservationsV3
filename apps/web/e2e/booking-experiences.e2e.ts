@@ -63,18 +63,18 @@ async function guestPage(browser: Browser, ip: string, viewport: { width: number
 
 async function pickSeven(page: Page, days: number) {
   await page.goto(`/book/${slug}?date=${amsterdam(days)}`);
-  await page.getByRole('button', { name: 'Kies een tijd' }).click();
   await page.getByRole('group', { name: 'Beschikbare tijden' }).getByRole('button', { name: '19:00' }).click();
+  await page.getByRole('button', { name: 'Verder' }).click();
 }
 
 async function details(page: Page, name: string, address: string) {
-  await expect(page.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await page.getByLabel('Naam', { exact: true }).fill(name);
   await page.getByLabel('E-mailadres').fill(address);
   const phone = page.getByLabel('Mobiel nummer');
   if (await phone.count()) await phone.fill('06 1234 5678');
-  await page.getByRole('button', { name: 'Reservering bevestigen' }).click();
-  await expect(page.getByRole('heading', { name: 'Je tafel is gereserveerd', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Reserveren' }).click();
+  await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
 }
 
 const agreementOf = async (address: string) =>
@@ -236,7 +236,7 @@ test('with the master switch off the booking page asks for no offers (P18)', asy
     if (request.url().includes('/experiences')) asked.push(request.url());
   });
   await pickSeven(guest, 72);
-  await expect(guest.getByRole('heading', { name: 'Bijna klaar', level: 1 })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Je gegevens', level: 1 })).toBeVisible();
   await expect(guest.getByRole('group', { name: 'Kom iets eerder' })).toHaveCount(0);
   expect(asked).toEqual([]);
   await guest.context().close();

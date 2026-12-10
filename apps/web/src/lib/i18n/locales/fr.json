@@ -1082,7 +1082,8 @@
       "bx": "Une récompense pour un moment plus calme.",
       "google": "Réservations via Google Recherche et Maps.",
       "pos": "Clients sans réservation depuis votre caisse.",
-      "staff": "Qui travaille ici, avec fonction et droits."
+      "staff": "Qui travaille ici, avec fonction et droits.",
+      "wed": "Ajustez votre design. Voyez tout de suite ce que voit votre client."
     },
     "inherit": {
       "own": "Valeur propre",
@@ -3022,7 +3023,8 @@
         "sans": "Sans empattement",
         "classic_serif": "Empattement classique",
         "modern_serif": "Empattement moderne",
-        "geometric": "Géométrique"
+        "geometric": "Géométrique",
+        "rounded": "Arrondi"
       },
       "texts": {
         "heading": "Textes personnalisés",
@@ -3943,6 +3945,145 @@
       "report": "Signaler à Google",
       "reportSub": "Seulement si l’avis enfreint les règles.",
       "source": "Source : demande d’avis"
+    },
+    "wed": {
+      "openPreview": "Ouvrir l'aperçu",
+      "parts": "Éléments du design",
+      "viewing": "Ce que vous consultez",
+      "device": {
+        "mobile": "Mobile",
+        "desktop": "Ordinateur",
+        "tablet": "Tablette"
+      },
+      "note": "Aperçu en direct : touchez une photo pour en téléverser une, ou le logo pour un logo et sa couleur de fond. Rien n'est réservé ni envoyé.",
+      "layout": {
+        "title": "Choisissez une disposition",
+        "about": {
+          "compact": "Court et sobre : choix les uns sous les autres avec une petite photo.",
+          "cards": "Photo pour chaque formule, deux côte à côte.",
+          "banner": "Une photo en haut avec des choix sobres en dessous."
+        }
+      },
+      "top": {
+        "title": "Photo d'en-tête",
+        "show": "Afficher la photo d'en-tête",
+        "off": "Désactivé : le widget commence par votre logo ou votre nom.",
+        "crop": "Recadrer",
+        "cropTop": "Haut",
+        "cropMiddle": "Centre",
+        "cropBottom": "Bas",
+        "logoPlace": "Position du logo",
+        "place": {
+          "logo_above_photo": "Au-dessus de la photo",
+          "photo_above_logo": "Sous la photo",
+          "photo": "Sur la photo",
+          "logo_on_edge": "Sur le bord"
+        },
+        "cropOwn": "Recadrage personnalisé",
+        "zoomMove": "Zoomer et déplacer",
+        "zoom": "Zoom",
+        "x": "Gauche – droite",
+        "y": "Haut – bas",
+        "resetCrop": "Réinitialiser le recadrage"
+      },
+      "photos": {
+        "title": "Photos des formules",
+        "placing": "Emplacement",
+        "stacked": "L'un sous l'autre",
+        "twoWide": "2 côte à côte",
+        "where": "Les photos elles-mêmes et les descriptions se trouvent sous"
+      },
+      "more": "Plus de réglages",
+      "startOver": {
+        "title": "Recommencer",
+        "sub": "Rétablir le brouillon. Le widget publié ne change que lorsque vous publiez ensuite.",
+        "standard": "Rétablir la valeur par défaut",
+        "published": "Revenir à la version publiée",
+        "standardConfirm": "Rétablir le brouillon sur le design standard ?"
+      },
+      "logo": {
+        "in": {
+          "widget": "Dans le widget",
+          "email": "Dans l'e-mail de confirmation"
+        },
+        "editing": "Ce que vous modifiez",
+        "nameSize": "Taille du nom",
+        "bgNone": "Aucun : le logo est seul, ou dans la couleur du bandeau d'en-tête lorsqu'il est activé.",
+        "none": "Aucun",
+        "bar": "Bandeau derrière le logo",
+        "barHint": "Sur toute la largeur, dans le fond du logo ou sinon dans la couleur du bandeau.",
+        "centred": "Logo centré",
+        "size": "Taille",
+        "standardSize": "Taille standard",
+        "bgOwn": "Couleur personnalisée derrière le logo.",
+        "forWidget": "Ces réglages ne s'appliquent qu'au widget. L'aperçu à droite suit.",
+        "forEmail": "Ces réglages ne s'appliquent qu'à l'e-mail de confirmation. L'aperçu à droite suit."
+      },
+      "colours": {
+        "sub": "Boutons : le bouton Continuer, l'heure choisie, le bouton flottant et le bouton dans l'e-mail. Accent : le choix sélectionné et la ligne sous votre nom. Choisissez ci-dessous si le texte des boutons est blanc ou noir.",
+        "button": "Boutons",
+        "accent": "Accent",
+        "page": "Arrière-plan",
+        "card": "Cartes",
+        "text": "Texte",
+        "bar": "Bandeau d'en-tête",
+        "buttonText": "Texte des boutons",
+        "buttonLow": "Le texte du bouton est peu lisible (contraste {ratio}:1). Choisissez l'autre couleur de texte ou un bouton plus foncé.",
+        "textLow": "Le texte sur le fond est peu lisible (contraste {ratio}:1, au moins 4,5:1)."
+      },
+      "font": {
+        "title": "Police et coins",
+        "corners": "Coins arrondis"
+      },
+      "name": {
+        "title": "Nom",
+        "name": "Nom",
+        "sub": "Ligne en dessous",
+        "subPlaceholder": "Par exemple la ville"
+      },
+      "texts": {
+        "title": "Titre",
+        "sub": "Laisser vide pour le texte par défaut.",
+        "packageQuestion": "Au-dessus des formules",
+        "timesHeading": "Au-dessus des horaires",
+        "button": "Bouton vers l'étape suivante",
+        "floatingButton": "Texte du bouton flottant",
+        "heading": "Textes du widget"
+      },
+      "packages": {
+        "sub": "Par formule : une photo, une courte description et un prix. Laissez le prix vide s'il ne s'applique pas.",
+        "optional": "Facultatif",
+        "fromTypes": "Les formules sont vos types de réservation actifs.",
+        "manage": "Gérer les types de réservation",
+        "noTypes": "Aucun type de réservation n'est activé.",
+        "photosOff": "Les images sont désactivées."
+      },
+      "email": {
+        "title": "Texte de l'e-mail de confirmation",
+        "sub": "Laisser vide pour le texte par défaut. Les détails de la réservation et les boutons Modifier la réservation et Annuler sont toujours inclus.",
+        "heading": "Titre",
+        "intro": "Introduction",
+        "introPlaceholder": "Merci pour votre réservation chez {name}. Nous avons hâte de vous accueillir."
+      },
+      "promotion": {
+        "title": "Carte promotionnelle dans l'e-mail de confirmation",
+        "sub": "Une carte avec photo, texte et bouton sous les détails de la réservation. Facultatif. Les boutons Modifier la réservation et Annuler figurent toujours dans l'e-mail et ne peuvent pas être désactivés."
+      },
+      "backToEdit": "Retour à l'édition",
+      "noteEmail": "Aperçu en direct de l'e-mail de confirmation avec des données d'exemple. Rien n'est envoyé.",
+      "place": {
+        "floating": "Bouton flottant",
+        "own_button": "Derrière votre propre bouton",
+        "embedded": "Intégré dans la page",
+        "about": {
+          "floating": "Un bouton qui reste dans le coin sur chaque page.",
+          "own_button": "Le widget s'ouvre en fenêtre dès que quelqu'un clique sur votre bouton.",
+          "embedded": "Le widget est visible dans la page, par exemple sur votre page d'accueil."
+        },
+        "corner": "Coin",
+        "right": "En bas à droite",
+        "left": "En bas à gauche"
+      }
     }
   },
   "notify": {
@@ -4044,7 +4185,7 @@
     }
   },
   "pub": {
-    "documentTitle": "Réserver une table · {name}",
+    "documentTitle": "Réservez votre table · {name}",
     "loading": "Chargement de la page de réservation…",
     "loadFailed": "La page de réservation n’a pas pu être chargée.",
     "retry": "Réessayer",
@@ -4057,17 +4198,16 @@
       "body": "{name} n’accepte pas de réservations en ligne pour le moment.",
       "phone": "Vous pouvez appeler le restaurant : {phone}."
     },
-    "stepOf": "Étape {step} sur {total}",
     "party": {
-      "title": "Réserver une table",
-      "intro": "Nous nous réjouissons de vous accueillir.",
-      "label": "Nombre de personnes",
+      "title": "Réservez votre table",
+      "label": "Taille du groupe",
       "less": "Une personne de moins",
       "more": "Une personne de plus",
       "guests": "{count, plural, one {# personne} other {# personnes}}",
       "request": "Les groupes de plus de {max} personnes envoient une demande ; le restaurant la confirme une fois la salle organisée.",
       "tooLarge": "Pour les groupes de plus de {max} personnes, veuillez contacter le restaurant.",
-      "tooLargePhone": "Pour les groupes de plus de {max} personnes, veuillez appeler le restaurant : {phone}."
+      "tooLargePhone": "Pour les groupes de plus de {max} personnes, veuillez appeler le restaurant : {phone}.",
+      "persons": "{count, plural, one {# personne} other {# personnes}}"
     },
     "calendar": {
       "label": "Date",
@@ -4085,9 +4225,10 @@
     "date": {
       "full": "Rien n’est disponible en ligne le {date} pour {guests}.",
       "next": "Première date disponible :",
-      "noneThisMonth": "Rien n’est disponible en ligne ce mois-ci pour {guests}.",
-      "nextMonth": "Voir le mois suivant",
-      "choose": "Choisir un horaire"
+      "choose": "Choisir un horaire",
+      "label": "Date",
+      "closed": "fermé",
+      "noneInRange": "Aucune date n’est libre prochainement pour {guests}."
     },
     "siblings": {
       "title": "Nos autres établissements",
@@ -4099,8 +4240,8 @@
       "stay": "Table réservée pour {minutes} minutes",
       "shortened": "À {time}, la table peut être à vous pendant {minutes} minutes, jusqu’à {until}.",
       "request": "demande",
-      "back": "Autre date",
-      "holding": "Réservation temporaire de la table…"
+      "holding": "Réservation temporaire de la table…",
+      "noneDay": "Rien n’est libre ce jour-là pour ce groupe. Choisissez une autre date."
     },
     "offers": {
       "label": "Offres applicables",
@@ -4116,8 +4257,7 @@
       "partDay": "Nous sommes fermés {when} de {from} à {to}."
     },
     "details": {
-      "title": "Presque terminé",
-      "summary": "{date} à {time} · {guests}",
+      "title": "Vos coordonnées",
       "heldUntil": "Nous vous réservons cet horaire jusqu’à {time}.",
       "request": "Votre réservation est envoyée sous forme de demande ; le restaurant la confirmera plus tard.",
       "name": "Nom",
@@ -4128,10 +4268,10 @@
       "marketing": "Tenez-moi informé(e) des nouveautés et des offres",
       "cancelPolicy": "Annulation gratuite jusqu’à {hours} heures avant l’arrivée.",
       "deposit": "Pour les groupes de {from} personnes ou plus, le restaurant demande un acompte de {amount} par personne. Rien n’est payé en ligne.",
-      "confirm": "Confirmer la réservation",
+      "confirm": "Réserver",
       "sendRequest": "Envoyer la demande",
       "busy": "En cours…",
-      "back": "Autre horaire",
+      "back": "Retour",
       "required": "Veuillez remplir ce champ.",
       "invalidEmail": "Saisissez une adresse e-mail valide.",
       "invalidPhone": "Saisissez un numéro de téléphone valide.",
@@ -4154,7 +4294,7 @@
       "back": "Retour"
     },
     "done": {
-      "booked": "Votre table est réservée",
+      "booked": "Votre table est réservée.",
       "request": "Votre demande a bien été reçue",
       "bookedBody": "Vous recevrez une confirmation par e-mail.",
       "requestBody": "Le restaurant vous contactera dès qu’il pourra confirmer.",
@@ -4164,7 +4304,7 @@
       "stayValue": "{minutes} minutes, jusqu’à {until}",
       "manage": "Gérer votre réservation",
       "manageHint": "Conservez ce lien : il vous permet de consulter ou d’annuler votre réservation.",
-      "again": "Réserver une autre table"
+      "again": "Recommencer"
     },
     "manage": {
       "title": "Votre réservation",
@@ -4243,7 +4383,9 @@
       "note": "Aperçu — rien n’est réservé ni envoyé.",
       "addPhoto": "Cliquez pour ajouter une photo",
       "editPhoto": "Modifier la photo du haut",
-      "editLogo": "Modifier le logo"
+      "editLogo": "Modifier le logo",
+      "photo": "Photo",
+      "changePhoto": "Changer la photo"
     },
     "menus": "Menus",
     "review": {
@@ -4277,7 +4419,9 @@
         "title": "Ce lien a expiré",
         "body": "Un avis peut être laissé jusqu’à 30 jours après la demande."
       }
-    }
+    },
+    "continue": "Continuer",
+    "poweredBy": "propulsé par"
   },
   "admin": {
     "title": "Guestit Admin",
