@@ -3086,3 +3086,45 @@ button.svc:hover {
 .wde-device::-webkit-scrollbar {
   display: none;
 }
+/* FEAT-024 (DR-161 ao): the prototype's top of the editor — the actions on the heading's row, one row of pills. */
+.wed-head {
+  align-items: flex-start;
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--divider, var(--hairline));
+}
+.wed-head > div:first-child {
+  flex: 1 1 auto;
+}
+.wed-head .wed-acties {
+  margin-left: auto;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.wde-wrap .wde-previewbar {
+  flex-wrap: nowrap;
+  padding: 10px 16px;
+}
+.wde-wrap .wde-previewbar .wed-pills {
+  flex-wrap: nowrap;
+}
+.wde-wrap .wde-previewbar .wed-pills button {
+  font-size: 15px;
+  padding: 0 16px;
+}
+.wde-wrap .wde-previewbar .wed-pills + .wed-pills {
+  margin-left: auto;
+}
+/* The widget's preview note is for screen readers; the line under the stage says it on screen (as the prototype). */
+.wde-preview .pub-preview-note {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.wde-wrap .wde-preview .wde-previewbar {
+  flex-direction: row;
+  align-items: center;
+}

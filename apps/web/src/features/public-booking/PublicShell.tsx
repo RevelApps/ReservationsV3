@@ -3,6 +3,7 @@ import { type CSSProperties, type ReactNode, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { API_BASE } from '../../lib/api/client';
+import { Icon } from '../../ui/Icon';
 import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import { Wordmark } from '../../ui/Wordmark';
 import { type EditSlot, useWidgetImages } from './widget-images';
@@ -175,6 +176,7 @@ export function PublicShell({ location, preview = false, embed = false, children
             aria-label={t('pub.preview.editPhoto')}
             onClick={() => images.edit?.('top')}
           >
+            <Icon name="upload" />
             {photoUrl ? t('pub.preview.changePhoto') : t('pub.preview.addPhoto')}
           </button>
         ) : null}

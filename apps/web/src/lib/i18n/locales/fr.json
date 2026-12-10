@@ -4381,7 +4381,7 @@
     },
     "preview": {
       "note": "Aperçu — rien n’est réservé ni envoyé.",
-      "addPhoto": "Cliquez pour ajouter une photo",
+      "addPhoto": "Importer une photo",
       "editPhoto": "Modifier la photo du haut",
       "editLogo": "Modifier le logo",
       "photo": "Photo",

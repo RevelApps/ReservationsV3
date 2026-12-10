@@ -167,9 +167,31 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
     return () => window.removeEventListener('resize', fit);
   });
 
-  if (w.query.isPending) return <LoadingState />;
+  // The prototype's heading row: title and line on the left, status and actions on the right.
+  const head = (actions?: ReactNode) => (
+    <div className="screenhead wed-head">
+      <div>
+        <h1>{t('settings.nav.wed')}</h1>
+        <p className="sub">{t('settings.sub.wed')}</p>
+      </div>
+      {readOnly ? <span className="pill neu">{t('settings.readOnly')}</span> : null}
+      {actions}
+    </div>
+  );
+  if (w.query.isPending)
+    return (
+      <>
+        {head()}
+        <LoadingState />
+      </>
+    );
   if (w.query.isError || !w.design || !w.server)
-    return <ErrorState error={w.query.error} onRetry={() => void w.query.refetch()} />;
+    return (
+      <>
+        {head()}
+        <ErrorState error={w.query.error} onRetry={() => void w.query.refetch()} />
+      </>
+    );
   const design = w.design;
   const server = w.server;
   const set = (patch: Partial<WidgetDesign>) => w.change({ ...design, ...patch });
@@ -179,27 +201,29 @@ export function WidgetPanel({ readOnly }: { readOnly: boolean }) {
 
   return (
     <div className="wde-wrap">
-      <div className="wed-acties">
-        <span className={`wde-status${bad ? ' bad' : ''}`} role="status">
-          {bad ? null : <Icon name="check" />}
-          <SaveState w={w} />
-        </span>
-        {w.status === 'stale' ? (
-          <button type="button" className="btn-secondary" onClick={w.reload}>
-            {t('settings.widgetEditor.reload')}
+      {head(
+        <div className="wed-acties">
+          <span className={`wde-status${bad ? ' bad' : ''}`} role="status">
+            {bad ? null : <Icon name="check" />}
+            <SaveState w={w} />
+          </span>
+          {w.status === 'stale' ? (
+            <button type="button" className="btn-secondary" onClick={w.reload}>
+              {t('settings.widgetEditor.reload')}
+            </button>
+          ) : w.status === 'failed' ? (
+            <button type="button" className="btn-secondary" onClick={w.retry}>
+              {t('settings.widgetEditor.retry')}
+            </button>
+          ) : null}
+          <button type="button" className="btn-secondary" aria-pressed={full} onClick={() => setFull(!full)}>
+            {full ? t('settings.wed.backToEdit') : t('settings.wed.openPreview')}
           </button>
-        ) : w.status === 'failed' ? (
-          <button type="button" className="btn-secondary" onClick={w.retry}>
-            {t('settings.widgetEditor.retry')}
+          <button type="button" className="btn-primary" disabled={!canPublish} onClick={() => void w.publish()}>
+            {w.acting === 'publish' ? t('settings.widgetEditor.publishing') : t('settings.widgetEditor.publish')}
           </button>
-        ) : null}
-        <button type="button" className="btn-secondary" aria-pressed={full} onClick={() => setFull(!full)}>
-          {full ? t('settings.wed.backToEdit') : t('settings.wed.openPreview')}
-        </button>
-        <button type="button" className="btn-primary" disabled={!canPublish} onClick={() => void w.publish()}>
-          {w.acting === 'publish' ? t('settings.widgetEditor.publishing') : t('settings.widgetEditor.publish')}
-        </button>
-      </div>
+        </div>,
+      )}
       <div ref={grid} className={`wde${full ? ' wde-full' : ''}`}>
         <p className="wde-phone-note" role="note">
           {t('settings.widgetEditor.phone')}

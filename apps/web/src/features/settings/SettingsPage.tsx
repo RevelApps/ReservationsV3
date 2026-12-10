@@ -34,6 +34,8 @@ import { ZonesPanel } from './ZonesPanel';
 /** The screens that bring their own heading (a list with an editor). */
 const OWN_HEADING = new Set<SectionKey>([
   // FEAT-024 P8: as in the prototype, these screens bring their own heading and summary.
+  // The widget editor puts its status, Open preview and Publish on the heading's row (DR-161 ao).
+  'wed',
   'general',
   'hours',
   'avail',
