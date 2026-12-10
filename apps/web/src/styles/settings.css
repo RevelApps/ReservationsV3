@@ -3079,3 +3079,10 @@ button.svc:hover {
     min-height: 0;
   }
 }
+/* The preview scrolls without a visible scroll bar, as in the prototype (product owner, 2026-12-10). */
+.wde-device {
+  scrollbar-width: none;
+}
+.wde-device::-webkit-scrollbar {
+  display: none;
+}
