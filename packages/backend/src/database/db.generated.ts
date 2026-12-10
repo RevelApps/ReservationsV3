@@ -541,6 +541,25 @@ export interface IdempotencyRecord {
   status_code: number | null;
 }
 
+export interface ImportAiCall {
+  cache_read_tokens: Generated<number>;
+  cache_write_tokens: Generated<number>;
+  cost_micros: Int8 | null;
+  created_at: Timestamp;
+  duration_ms: Generated<number>;
+  id: Generated<string>;
+  import_job_id: string;
+  inference_geo: string | null;
+  input_tokens: Generated<number>;
+  location_id: string;
+  model: string;
+  organisation_id: string;
+  outcome: string;
+  output_tokens: Generated<number>;
+  provider: string;
+  purpose: string;
+}
+
 export interface ImportJob {
   ai_enabled: Generated<boolean>;
   ai_outcome: Generated<string>;
@@ -581,6 +600,9 @@ export interface ImportJob {
   rollback_reason: string | null;
   rollback_started_at: Timestamp | null;
   rolled_back_by: string | null;
+  source_confidence: Numeric | null;
+  source_json: Json | null;
+  source_platform: string | null;
   source_type: string;
   status: Generated<string>;
   stop_reason: string | null;
@@ -1905,6 +1927,7 @@ export interface DB {
   guest_message: GuestMessage;
   guest_review: GuestReview;
   idempotency_record: IdempotencyRecord;
+  import_ai_call: ImportAiCall;
   import_job: ImportJob;
   import_mapping: ImportMapping;
   import_record: ImportRecord;

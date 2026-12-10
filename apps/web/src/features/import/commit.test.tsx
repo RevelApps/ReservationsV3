@@ -79,7 +79,14 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
     fileHash: 'c'.repeat(64),
     sameFileAs: null,
     failure: null,
-    ai: { outcome: 'off', provider: null, modelVersion: null, rejection: null },
+    ai: {
+      outcome: 'off',
+      provider: null,
+      modelVersion: null,
+      rejection: null,
+      usage: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null },
+    },
+    source: null,
     schema: {
       sourceType: 'csv',
       encoding: 'utf-8',

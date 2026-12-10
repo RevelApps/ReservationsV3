@@ -37280,15 +37280,130 @@
                     "type": "null"
                   }
                 ]
+              },
+              "usage": {
+                "type": "object",
+                "properties": {
+                  "calls": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "inputTokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "outputTokens": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "costUsd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "calls",
+                  "inputTokens",
+                  "outputTokens",
+                  "costUsd"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
               "outcome",
               "provider",
               "modelVersion",
-              "rejection"
+              "rejection",
+              "usage"
             ],
             "additionalProperties": false
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "evidence": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "ambiguities": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 200
+                    }
+                  },
+                  "categories": {
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "guests",
+                        "reservations",
+                        "tables",
+                        "zones",
+                        "opening_hours",
+                        "reservation_types",
+                        "other"
+                      ]
+                    }
+                  },
+                  "recognised": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "platform",
+                  "confidence",
+                  "evidence",
+                  "ambiguities",
+                  "categories",
+                  "recognised"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "schema": {
             "anyOf": [
@@ -38212,6 +38327,7 @@
           "sameFileAs",
           "failure",
           "ai",
+          "source",
           "schema",
           "mapping",
           "preview",
@@ -38360,15 +38476,130 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "calls": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "inputTokens": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "outputTokens": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "costUsd": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "calls",
+                        "inputTokens",
+                        "outputTokens",
+                        "costUsd"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "outcome",
                     "provider",
                     "modelVersion",
-                    "rejection"
+                    "rejection",
+                    "usage"
                   ],
                   "additionalProperties": false
+                },
+                "source": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "platform": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 60
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "confidence": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        },
+                        "evidence": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "ambiguities": {
+                          "maxItems": 10,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 200
+                          }
+                        },
+                        "categories": {
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "guests",
+                              "reservations",
+                              "tables",
+                              "zones",
+                              "opening_hours",
+                              "reservation_types",
+                              "other"
+                            ]
+                          }
+                        },
+                        "recognised": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "platform",
+                        "confidence",
+                        "evidence",
+                        "ambiguities",
+                        "categories",
+                        "recognised"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "createdAt": {
                   "type": "string",
@@ -38405,6 +38636,7 @@
                 "sameFileAs",
                 "failure",
                 "ai",
+                "source",
                 "createdAt",
                 "analyzedAt",
                 "version"

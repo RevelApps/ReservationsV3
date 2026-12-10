@@ -10687,7 +10687,21 @@ export interface components {
                 provider: string | null;
                 modelVersion: string | null;
                 rejection: ("invalid_answer" | "unknown_field" | "unknown_column" | "duplicate_target" | "invalid_value_mapping") | null;
+                usage: {
+                    calls: number;
+                    inputTokens: number;
+                    outputTokens: number;
+                    costUsd: number | null;
+                };
             };
+            source: {
+                platform: string | null;
+                confidence: number;
+                evidence: string[];
+                ambiguities: string[];
+                categories: ("guests" | "reservations" | "tables" | "zones" | "opening_hours" | "reservation_types" | "other")[];
+                recognised: string | null;
+            } | null;
             schema: {
                 /** @enum {string} */
                 sourceType: "csv" | "xlsx" | "json" | "xml";
@@ -10848,7 +10862,21 @@ export interface components {
                     provider: string | null;
                     modelVersion: string | null;
                     rejection: ("invalid_answer" | "unknown_field" | "unknown_column" | "duplicate_target" | "invalid_value_mapping") | null;
+                    usage: {
+                        calls: number;
+                        inputTokens: number;
+                        outputTokens: number;
+                        costUsd: number | null;
+                    };
                 };
+                source: {
+                    platform: string | null;
+                    confidence: number;
+                    evidence: string[];
+                    ambiguities: string[];
+                    categories: ("guests" | "reservations" | "tables" | "zones" | "opening_hours" | "reservation_types" | "other")[];
+                    recognised: string | null;
+                } | null;
                 /** Format: date-time */
                 createdAt: string;
                 analyzedAt: string | null;

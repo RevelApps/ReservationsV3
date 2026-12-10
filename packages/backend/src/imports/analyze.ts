@@ -1,4 +1,5 @@
 import type {
+  AiSourceRecognition,
   ImportAiOutcome,
   ImportAiRejection,
   ImportFailure,
@@ -12,7 +13,8 @@ import type { Database } from '../database/database.ts';
 import type { DB } from '../database/db.generated.ts';
 import { withTenantContext } from '../database/tenant-context.ts';
 import type { ObjectStore } from '../files/object-store.ts';
-import type { ImportAiProvider } from './ai.ts';
+import type { AiUsage, ImportAiProvider } from './ai.ts';
+import { estimateCostMicros } from './anthropic.ts';
 import { ImportFileError } from './errors.ts';
 import { evaluateMapping, validateProposal } from './mapping.ts';
 import { assertMasked, buildAiRequest } from './masking.ts';
@@ -36,6 +38,8 @@ export interface ImportAnalysisDeps {
   ai: ImportAiProvider | null;
   logger: Logger;
   now: () => Date;
+  /** FEAT-025: the estimated cost of one AI call in millionths of a dollar (default: the price table). */
+  costOf?: (usage: AiUsage) => number | null;
 }
 
 export type ImportAnalysisOutcome = 'analyzed' | 'failed' | 'skipped';
@@ -88,13 +92,15 @@ export async function analyzeImport(
   let outcome: ImportAiOutcome = 'off';
   let rejection: ImportAiRejection | null = null;
   let mapping: ImportMapping | null = null;
+  let source: AiSourceRecognition | null = null;
+  const usages: AiUsage[] = [];
   if (deps.ai) {
     const { request, names } = buildAiRequest(document, schema);
     // Throws before anything is sent when a value slipped through the masking.
     assertMasked(request);
     let answer: unknown;
     try {
-      answer = await deps.ai.propose(request);
+      answer = await deps.ai.propose(request, (usage) => usages.push(usage));
     } catch (error) {
       logger.warn('import AI call failed; the mapping is manual', { ...fields, error: (error as Error).name });
       outcome = 'unavailable';
@@ -103,6 +109,7 @@ export async function analyzeImport(
       const result = validateProposal(answer, names, document.header);
       if (result.ok) {
         outcome = 'proposed';
+        source = result.source;
         mapping = evaluateMapping(document, schema, result.choices, result.valueMappings, 'ai', {
           country: job.country,
           version: job.mapping_version + 1,
@@ -127,6 +134,9 @@ export async function analyzeImport(
         model_version: deps.ai?.modelVersion ?? null,
         ai_rejection: rejection,
         mapping_version: mapping ? mapping.version : job.mapping_version,
+        source_platform: source?.platform ?? null,
+        source_confidence: source ? source.confidence.toFixed(3) : null,
+        source_json: source ? JSON.stringify(source) : null,
         analyzed_at: now,
         updated_at: now,
         version: job.version + 1,
@@ -146,6 +156,7 @@ export async function analyzeImport(
       })
       .where('import_job_id', '=', job.id)
       .execute();
+    await insertAiCalls(trx, { ...scope, locationId: job.location_id }, job.id, deps, usages, now);
     if (mapping) {
       await insertMapping(
         trx,
@@ -184,6 +195,44 @@ export async function analyzeImport(
     aiOutcome: outcome,
   });
   return 'analyzed';
+}
+
+/** FEAT-025: one append-only row per AI call, with its tokens and estimated cost (never content). */
+export async function insertAiCalls(
+  trx: Transaction<DB>,
+  scope: { organisationId: string; locationId: string },
+  importJobId: string,
+  deps: Pick<ImportAnalysisDeps, 'ai' | 'costOf'>,
+  usages: readonly AiUsage[],
+  now: Date,
+): Promise<void> {
+  if (usages.length === 0) return;
+  const costOf = deps.costOf ?? ((usage: AiUsage) => estimateCostMicros(usage));
+  await trx
+    .insertInto('import_ai_call')
+    .values(
+      usages.map((usage) => {
+        const cost = costOf(usage);
+        return {
+          organisation_id: scope.organisationId,
+          location_id: scope.locationId,
+          import_job_id: importJobId,
+          purpose: usage.purpose,
+          provider: deps.ai?.name ?? 'unknown',
+          model: usage.model.slice(0, 80),
+          input_tokens: usage.inputTokens,
+          output_tokens: usage.outputTokens,
+          cache_read_tokens: usage.cacheReadTokens,
+          cache_write_tokens: usage.cacheWriteTokens,
+          cost_micros: cost === null ? null : String(cost),
+          duration_ms: Math.max(0, Math.round(usage.durationMs)),
+          outcome: usage.outcome,
+          inference_geo: usage.inferenceGeo?.slice(0, 40) ?? null,
+          created_at: now,
+        };
+      }),
+    )
+    .execute();
 }
 
 /** Stores one mapping version: one row per column, in the file's order (append-only). */

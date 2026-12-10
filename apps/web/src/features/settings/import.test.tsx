@@ -58,7 +58,14 @@ function job(overrides: Partial<ImportJob> = {}): ImportJob {
     fileHash: 'a'.repeat(64),
     sameFileAs: null,
     failure: null,
-    ai: { outcome: 'proposed', provider: 'simulated', modelVersion: 'simulated-1', rejection: null },
+    ai: {
+      outcome: 'proposed',
+      provider: 'simulated',
+      modelVersion: 'simulated-1',
+      rejection: null,
+      usage: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null },
+    },
+    source: null,
     schema,
     mapping: {
       version: 1,
@@ -201,7 +208,18 @@ describe('data import (block B23; AIMIG-001..004)', () => {
   it('with the AI off, every column starts unmapped; saving sends every column once with the version read', async () => {
     const api = setup({
       [`GET ${BASE}/imports/${JOB}`]: () =>
-        ok(job({ ai: { outcome: 'off', provider: null, modelVersion: null, rejection: null }, mapping: null })),
+        ok(
+          job({
+            ai: {
+              outcome: 'off',
+              provider: null,
+              modelVersion: null,
+              rejection: null,
+              usage: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null },
+            },
+            mapping: null,
+          }),
+        ),
       [`POST ${BASE}/imports/${JOB}/map`]: () => ok(job({ status: 'mapped', version: 3 })),
     });
     await open();

@@ -7,3 +7,8 @@ export class ImportFileError extends Error {
     this.name = 'ImportFileError';
   }
 }
+
+/** The model declined the request (`stop_reason: refusal`, FEAT-025): the mapping stays manual. */
+export class AiRefusedError extends Error {
+  override readonly name = 'AiRefusedError';
+}

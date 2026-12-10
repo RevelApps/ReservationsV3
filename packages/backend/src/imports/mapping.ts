@@ -1,5 +1,6 @@
 import {
   AiMappingProposal,
+  AiSourceRecognition,
   type ImportAiRejection,
   IMPORT_LIMITS,
   IMPORT_THRESHOLDS,
@@ -38,7 +39,8 @@ export interface ColumnChoice {
 }
 
 export type ProposalResult =
-  { ok: true; choices: ColumnChoice[]; valueMappings: ValueMapping[] } | { ok: false; rejection: ImportAiRejection };
+  | { ok: true; choices: ColumnChoice[]; valueMappings: ValueMapping[]; source: AiSourceRecognition | null }
+  | { ok: false; rejection: ImportAiRejection };
 
 const ALLOWED = new Set<string>(TARGET_FIELD_KEYS);
 const VALUE_TARGETS: Record<(typeof VALUE_MAPPED_FIELDS)[number], readonly string[]> = {
@@ -87,8 +89,11 @@ export function validateProposal(
     if (mapping.confidence < IMPORT_THRESHOLDS.medium) continue;
     valueMappings.push({ sourceColumn: column!, sourceValue: mapping.sourceValue, targetValue: mapping.targetValue });
   }
+  // FEAT-025: the source recognition is checked on its own; an invalid one is dropped and the mapping stays.
+  const recognition = AiSourceRecognition.safeParse(proposal.source);
   return {
     ok: true,
+    source: recognition.success ? recognition.data : null,
     choices: columns.map(
       (column) => choices.get(column) ?? { sourceColumn: column, targetField: null, confidence: null, rationale: null },
     ),

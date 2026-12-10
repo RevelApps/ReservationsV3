@@ -57,7 +57,8 @@ describe('model output never reaches a query (acceptance 1, static)', () => {
     );
     expect(uses).toHaveLength(3);
     expect(uses[0]).toMatch(/let answer: unknown/);
-    expect(uses[1]).toMatch(/answer = await deps\.ai\.propose\(request\)/);
+    // FEAT-025: a second argument, the usage meter (tokens only), may follow; the window shows 40 characters.
+    expect(uses[1]).toMatch(/answer = await deps\.ai\.propose\(request(\)|, )/);
     expect(uses[2]).toMatch(/validateProposal\(answer, names, document\.header\)/);
   });
 

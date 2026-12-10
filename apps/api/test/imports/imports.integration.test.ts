@@ -1,6 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { ErrorEnvelope, IMPORT_LIMITS, ImportJob, ImportJobList } from '@guestit/contracts';
-import { createDatabase, type Database, memoryObjectStore, simulatedImportAi } from '@guestit/backend';
+import {
+  anthropicConfigFromEnv,
+  anthropicImportAi,
+  createDatabase,
+  type Database,
+  memoryObjectStore,
+  simulatedImportAi,
+} from '@guestit/backend';
 import { Client } from 'pg';
 import type request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -172,6 +179,8 @@ describe('analysis with the simulated AI provider (AIMIG-002, AIMIG-003)', () =>
       provider: 'simulated',
       modelVersion: 'simulated-1',
       rejection: null,
+      // FEAT-025: the simulated provider reports no calls to a model.
+      usage: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: null },
     });
     expect(job.schema).toMatchObject({ sourceType: 'csv', encoding: 'utf-8', recordCount: 6 });
     expect(job.schema!.columns.map((c) => c.name)).toContain('Telefoon');
@@ -285,6 +294,104 @@ describe('AI answers from fixtures (acceptance 1, 2)', () => {
     const down = await analysed(deps(fixtureAi(new Error('503 model overloaded'))), r, 'reservations-semicolon.csv');
     expect(down).toMatchObject({ status: 'analyzed', mapping: null });
     expect(down.ai.outcome).toBe('unavailable');
+  });
+});
+
+describe('FEAT-025: the Claude provider through the analysis (ADR 0020; mocked SDK client)', () => {
+  /** A fake SDK client: answers every mapping call with all columns unmapped and the given source. */
+  function claude(stop: 'end_turn' | 'refusal', source: object) {
+    const sent: string[] = [];
+    const client = {
+      messages: {
+        create: (params: { messages: { content: string }[] }) => {
+          const content = params.messages[0]!.content;
+          sent.push(content);
+          const structure = JSON.parse(
+            content.split('<import_structure>\n')[1]!.split('\n</import_structure>')[0]!,
+          ) as {
+            columns: { name: string }[];
+          };
+          const text = JSON.stringify({
+            mappings: [],
+            unmapped: structure.columns.map((c) => c.name),
+            valueMappings: [],
+            source,
+          });
+          return Promise.resolve({
+            id: 'msg_test',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-opus-5-5',
+            content: [{ type: 'text', text, citations: null }],
+            stop_reason: stop,
+            stop_sequence: null,
+            usage: {
+              input_tokens: 2000,
+              output_tokens: 500,
+              cache_read_input_tokens: 0,
+              cache_creation_input_tokens: 0,
+            },
+          });
+        },
+      },
+    } as unknown as Parameters<typeof anthropicImportAi>[1];
+    return { ai: anthropicImportAi(anthropicConfigFromEnv({ ANTHROPIC_API_KEY: 'test-key-not-real' }), client), sent };
+  }
+
+  it('the recognised source, the tokens and the estimated cost are stored on the job; no file value is sent', async () => {
+    const { ai, sent } = claude('end_turn', {
+      platform: 'Example Platform',
+      confidence: 0.84,
+      evidence: ['column naming'],
+      ambiguities: [],
+      categories: ['reservations', 'guests'],
+    });
+    const job = await analysed(deps(ai), r, 'reservations-semicolon.csv');
+    expect(job.ai).toMatchObject({ outcome: 'proposed', provider: 'anthropic', modelVersion: 'claude-opus-5-5' });
+    expect(job.ai.usage).toEqual({ calls: 1, inputTokens: 2000, outputTokens: 500, costUsd: 0.018 });
+    expect(job.source).toMatchObject({
+      platform: 'Example Platform',
+      recognised: 'Example Platform',
+      confidence: 0.84,
+    });
+    const { rows } = await owner.query(
+      'SELECT purpose, provider, model, input_tokens, output_tokens, cost_micros, outcome FROM import_ai_call WHERE import_job_id = $1',
+      [job.id],
+    );
+    expect(rows).toEqual([
+      {
+        purpose: 'mapping',
+        provider: 'anthropic',
+        model: 'claude-opus-5-5',
+        input_tokens: 2000,
+        output_tokens: 500,
+        cost_micros: '18000',
+        outcome: 'ok',
+      },
+    ]);
+    // Names, emails and phone numbers of the fixture never leave (masking, decision B12).
+    expect(sent.join('')).not.toMatch(/@example|\+31|06-?\d{8}/);
+  });
+
+  it('a weak recognition shows as unknown; a refusal leaves a manual mapping and is still counted', async () => {
+    const weak = await analysed(
+      deps(
+        claude('end_turn', {
+          platform: 'Maybe',
+          confidence: 0.3,
+          evidence: [],
+          ambiguities: ['generic'],
+          categories: [],
+        }).ai,
+      ),
+      r,
+      'reservations-semicolon.csv',
+    );
+    expect(weak.source).toMatchObject({ platform: 'Maybe', recognised: null });
+    const refused = await analysed(deps(claude('refusal', {}).ai), r, 'reservations-semicolon.csv');
+    expect(refused).toMatchObject({ status: 'analyzed', mapping: null, source: null });
+    expect(refused.ai).toMatchObject({ outcome: 'unavailable' });
+    expect(refused.ai.usage.calls).toBe(1);
   });
 });
 

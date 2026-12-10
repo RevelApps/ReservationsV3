@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
+  AiSourceRecognition,
+  SOURCE_THRESHOLD,
   type DryRunImportRequest,
   EXCEPTION_CAUSES,
   type ExceptionCause,
@@ -46,6 +48,7 @@ import {
   readSource,
 } from '@guestit/backend';
 import { sql, type Transaction } from 'kysely';
+import { jsonBuildObject } from 'kysely/helpers/postgres';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -780,6 +783,21 @@ export class ImportService extends ScopedRepository {
         's.file_ref',
         's.schema_json',
         'o.country',
+        'j.source_json',
+        // FEAT-025: the job's AI calls, summed (tokens and the estimated cost in millionths of a dollar).
+        (eb) =>
+          eb
+            .selectFrom('import_ai_call as c')
+            .whereRef('c.import_job_id', '=', 'j.id')
+            .select((e) =>
+              jsonBuildObject({
+                calls: e.fn.countAll<number>(),
+                input: e.fn.coalesce(e.fn.sum<number>('c.input_tokens'), e.lit(0)),
+                output: e.fn.coalesce(e.fn.sum<number>('c.output_tokens'), e.lit(0)),
+                cost: e.fn.sum<string | null>('c.cost_micros'),
+              }).as('usage'),
+            )
+            .as('ai_usage'),
       ])
       .where('j.organisation_id', '=', scope.organisationId);
   }
@@ -888,11 +906,26 @@ function summaryOf(row: JobRow, sameFileAs: string | null): ImportJobSummary {
       provider: row.ai_provider,
       modelVersion: row.model_version,
       rejection: row.ai_rejection as ImportAiRejection | null,
+      usage: {
+        calls: Number(row.ai_usage?.calls ?? 0),
+        inputTokens: Number(row.ai_usage?.input ?? 0),
+        outputTokens: Number(row.ai_usage?.output ?? 0),
+        costUsd: row.ai_usage?.cost == null ? null : Number(row.ai_usage.cost) / 1_000_000,
+      },
     },
+    source: sourceOf(row.source_json),
     createdAt: row.created_at.toISOString(),
     analyzedAt: row.analyzed_at?.toISOString() ?? null,
     version: row.version,
   };
+}
+
+/** FEAT-025: the stored recognition, re-checked; below SOURCE_THRESHOLD the platform shows as unknown. */
+function sourceOf(json: unknown): ImportJobSummary['source'] {
+  const parsed = AiSourceRecognition.safeParse(json);
+  if (!parsed.success) return null;
+  const recognised = parsed.data.platform && parsed.data.confidence >= SOURCE_THRESHOLD ? parsed.data.platform : null;
+  return { ...parsed.data, recognised };
 }
 
 /** The file's own name without a path, without control characters, at most 200 characters. */

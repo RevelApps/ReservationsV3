@@ -15,6 +15,10 @@ const workspaces = execFileSync('git', ['ls-files', '*package.json'], { cwd: ROO
   .split('\n')
   .filter((path) => path && !path.includes('node_modules') && !path.startsWith('prototype/'));
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+// FEAT-025 (register DR-164 c): SheetJS publishes its maintained releases only on its own CDN (the npm
+// registry copy, 0.18.5, has known advisories). The one allowed tarball: that host, an exact version in the
+// URL, and an integrity hash in the lockfile (checked below). Nothing else may come from a URL.
+const PINNED_TARBALLS = { xlsx: /^https:\/\/cdn\.sheetjs\.com\/xlsx-(\d+\.\d+\.\d+)\/xlsx-\1\.tgz$/ };
 
 test('every dependency is an exact version (no ^, ~, ranges or tags); workspaces by version', () => {
   assert.ok(workspaces.length >= 6, `found ${workspaces.length} manifests`);
@@ -23,11 +27,22 @@ test('every dependency is an exact version (no ^, ~, ranges or tags); workspaces
     const manifest = json(path);
     for (const group of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
       for (const [name, version] of Object.entries(manifest[group] ?? {})) {
-        if (!EXACT.test(version)) loose.push(`${path} ${group} ${name}@${version}`);
+        if (!EXACT.test(version) && !PINNED_TARBALLS[name]?.test(version))
+          loose.push(`${path} ${group} ${name}@${version}`);
       }
     }
   }
   assert.deepEqual(loose, []);
+});
+
+test('an allowed tarball is locked with its integrity hash and the same exact URL', () => {
+  const lock = json('package-lock.json');
+  for (const [name, pattern] of Object.entries(PINNED_TARBALLS)) {
+    const entry = lock.packages[`node_modules/${name}`];
+    if (!entry) continue;
+    assert.match(entry.resolved ?? '', pattern, `${name} resolved from its pinned URL`);
+    assert.match(entry.integrity ?? '', /^sha512-/, `${name} has an integrity hash`);
+  }
 });
 
 test('the lockfile is committed and names every workspace', () => {
