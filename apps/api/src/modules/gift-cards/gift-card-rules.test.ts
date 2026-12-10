@@ -1,0 +1,127 @@
+import {
+  formatGiftCardCode,
+  GIFT_CARD_CODE_ALPHABET,
+  LookupGiftCardRequest,
+  normaliseGiftCardCode,
+  CreateGiftCardProductRequest,
+} from '@guestit/contracts';
+import { describe, expect, it } from 'vitest';
+import { GiftCardCodes } from './gift-card-codes';
+import { addMonths, decodeCursor, encodeCursor, likePattern, monthOf } from './gift-card-rules';
+
+describe('gift card dates (FEAT-025 § 3.5)', () => {
+  it('adds months to a local date and clamps to the last day of a short month', () => {
+    expect(addMonths('2026-12-10', 12)).toBe('2027-12-10');
+    expect(addMonths('2026-12-10', 1)).toBe('2027-01-10');
+    expect(addMonths('2027-01-31', 1)).toBe('2027-02-28');
+    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
+    expect(addMonths('2026-08-31', 120)).toBe('2036-08-31');
+  });
+
+  it('gives the first and last day of the month', () => {
+    expect(monthOf('2026-12-10')).toEqual({ first: '2026-12-01', last: '2026-12-31' });
+    expect(monthOf('2028-02-03')).toEqual({ first: '2028-02-01', last: '2028-02-29' });
+  });
+});
+
+describe('gift card codes (FEAT-025 § 3.2)', () => {
+  const codes = new GiftCardCodes('a-test-key-that-is-long-enough-for-hmac');
+
+  it('draws 16 characters from the unambiguous alphabet, never 0, O, 1 or I', () => {
+    for (let i = 0; i < 200; i++) {
+      const code = codes.newCode();
+      expect(code).toHaveLength(16);
+      for (const c of code) expect(GIFT_CARD_CODE_ALPHABET).toContain(c);
+      expect(code).not.toMatch(/[01OI]/);
+    }
+  });
+
+  it('keys the lookup value: the same code gives the same HMAC, another key another one', () => {
+    const code = codes.newCode();
+    expect(codes.hmac(code).equals(codes.hmac(code))).toBe(true);
+    expect(codes.hmac(code)).toHaveLength(32);
+    const other = new GiftCardCodes('another-test-key-that-is-long-enough!!');
+    expect(other.hmac(code).equals(codes.hmac(code))).toBe(false);
+  });
+
+  it('refuses a short key', () => {
+    expect(() => new GiftCardCodes('short')).toThrow(/at least 32/);
+  });
+
+  it('reads a typed code in any case, with spaces or dashes, and prints it in groups of four', () => {
+    expect(normaliseGiftCardCode(' abcd-efgh jkLM-npqr ')).toBe('ABCDEFGHJKLMNPQR');
+    expect(formatGiftCardCode('ABCDEFGHJKLMNPQR')).toBe('ABCD-EFGH-JKLM-NPQR');
+    expect(LookupGiftCardRequest.parse({ code: 'abcd efgh jklm npqr' }).code).toBe('ABCDEFGHJKLMNPQR');
+    expect(LookupGiftCardRequest.safeParse({ code: 'ABCD-EFGH-JKLM-NPQ0' }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ code: 'ABCD' }).success).toBe(false);
+  });
+});
+
+describe('product shape (the database check, with a field to point at)', () => {
+  const base = {
+    name: 'Bon',
+    description: null,
+    amountsCents: [],
+    customMinCents: null,
+    customMaxCents: null,
+    priceCents: null,
+    guests: null,
+    includes: null,
+    validityMonths: 12,
+  };
+
+  it('a gift card needs an amount or a free range, and no package fields', () => {
+    expect(CreateGiftCardProductRequest.safeParse({ ...base, kind: 'gift_card', amountsCents: [2500] }).success).toBe(
+      true,
+    );
+    expect(
+      CreateGiftCardProductRequest.safeParse({ ...base, kind: 'gift_card', customMinCents: 1000, customMaxCents: 5000 })
+        .success,
+    ).toBe(true);
+    expect(CreateGiftCardProductRequest.safeParse({ ...base, kind: 'gift_card' }).success).toBe(false);
+    expect(
+      CreateGiftCardProductRequest.safeParse({ ...base, kind: 'gift_card', amountsCents: [2500], priceCents: 100 })
+        .success,
+    ).toBe(false);
+    expect(
+      CreateGiftCardProductRequest.safeParse({ ...base, kind: 'gift_card', customMinCents: 5000, customMaxCents: 1000 })
+        .success,
+    ).toBe(false);
+  });
+
+  it('a package needs a price and guests, and no amounts', () => {
+    expect(
+      CreateGiftCardProductRequest.safeParse({ ...base, kind: 'package', priceCents: 9900, guests: 2 }).success,
+    ).toBe(true);
+    expect(CreateGiftCardProductRequest.safeParse({ ...base, kind: 'package', priceCents: 9900 }).success).toBe(false);
+    expect(
+      CreateGiftCardProductRequest.safeParse({
+        ...base,
+        kind: 'package',
+        priceCents: 9900,
+        guests: 2,
+        amountsCents: [1],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('the validity is required: there is no preset (DR-164, O3)', () => {
+    const { validityMonths: _, ...withoutValidity } = base;
+    expect(
+      CreateGiftCardProductRequest.safeParse({ ...withoutValidity, kind: 'gift_card', amountsCents: [2500] }).success,
+    ).toBe(false);
+  });
+});
+
+describe('list helpers', () => {
+  it('escapes LIKE wildcards', () => {
+    expect(likePattern('50%_off\\')).toBe('%50\\%\\_off\\\\%');
+  });
+
+  it('round-trips a cursor and refuses anything else', () => {
+    const cursor = { createdAt: '2026-12-10T10:00:00.000Z', id: '0193c2a4-0000-7000-8000-000000000001' };
+    expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
+    expect(decodeCursor('not-a-cursor')).toBeNull();
+    expect(decodeCursor(Buffer.from('["x","y"]').toString('base64url'))).toBeNull();
+  });
+});

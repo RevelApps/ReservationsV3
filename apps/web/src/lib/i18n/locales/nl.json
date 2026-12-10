@@ -2771,7 +2771,8 @@
         "service": "Tijdens de dienst",
         "guests": "Gasten",
         "setup": "Inrichting",
-        "management": "Beheer"
+        "management": "Beheer",
+        "giftcards": "Cadeaubonnen"
       },
       "roles": {
         "floor_staff": "Bediening",
@@ -2873,6 +2874,26 @@
         "user_manage": {
           "name": "Medewerkers beheren",
           "hint": "Collega’s uitnodigen en functies en rechten wijzigen."
+        },
+        "giftcard_read": {
+          "name": "Cadeaubonnen bekijken",
+          "hint": "Verkochte bonnen en arrangementen, het saldo en de geschiedenis."
+        },
+        "giftcard_sell": {
+          "name": "Cadeaubonnen verkopen",
+          "hint": "Een bon of arrangement aan de balie verkopen."
+        },
+        "giftcard_redeem": {
+          "name": "Cadeaubonnen inwisselen",
+          "hint": "Een bedrag afboeken of een arrangement gebruiken, en dat dezelfde dag terugdraaien."
+        },
+        "giftcard_adjust": {
+          "name": "Cadeaubonnen corrigeren",
+          "hint": "Een bon verlengen of annuleren."
+        },
+        "giftcard_manage": {
+          "name": "Cadeaubonnen inrichten",
+          "hint": "Bepalen welke bonnen en arrangementen je verkoopt."
         }
       },
       "add": "Medewerker",

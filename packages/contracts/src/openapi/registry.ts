@@ -328,6 +328,25 @@ import {
   ReorderMenusRequest,
   UpdateMenuRequest,
 } from '../settings/menus.ts';
+import {
+  ArchiveGiftCardProductRequest,
+  CancelGiftCardRequest,
+  CreateGiftCardProductRequest,
+  ExtendGiftCardRequest,
+  GiftCard,
+  GiftCardDetail,
+  GiftCardEntry,
+  GiftCardList,
+  GiftCardProduct,
+  GiftCardProductList,
+  GiftCardTotals,
+  LookupGiftCardRequest,
+  RedeemGiftCardRequest,
+  ReverseGiftCardEntryRequest,
+  SellGiftCardRequest,
+  SoldGiftCard,
+  UpdateGiftCardProductRequest,
+} from '../gift-cards/gift-cards.ts';
 import { SetupStep, SetupSteps } from '../settings/setup.ts';
 import { ManageReview, ReplyReviewRequest, Review, ReviewList, SubmitReviewRequest } from '../guests/reviews.ts';
 import {
@@ -590,6 +609,7 @@ export function buildRegistry(): OpenAPIRegistry {
   registerImports(registry);
   registerAdmin(registry);
   registerOnboarding(registry);
+  registerGiftCards(registry);
   return registry;
 }
 
@@ -5716,4 +5736,265 @@ function registerMenus(registry: OpenAPIRegistry): void {
       429: err('RATE_LIMITED'),
     } as never,
   });
+}
+
+/**
+ * Gift cards and packages (FEAT-025 P1; register DR-164). Sold at the
+ * restaurant's own till — no payment through Guestit (B19). The code is in
+ * the answer to a sale only, and travels to the lookup in the body, never in a
+ * URL. Changes take an Idempotency-Key and the CSRF token, and are audited
+ * without the code or the buyer's contact details.
+ */
+function registerGiftCards(registry: OpenAPIRegistry): void {
+  for (const [name, schema] of Object.entries({
+    GiftCardProduct,
+    GiftCardProductList,
+    CreateGiftCardProductRequest,
+    UpdateGiftCardProductRequest,
+    ArchiveGiftCardProductRequest,
+    GiftCardEntry,
+    GiftCard,
+    GiftCardDetail,
+    GiftCardTotals,
+    GiftCardList,
+    SellGiftCardRequest,
+    SoldGiftCard,
+    LookupGiftCardRequest,
+    RedeemGiftCardRequest,
+    ReverseGiftCardEntryRequest,
+    ExtendGiftCardRequest,
+    CancelGiftCardRequest,
+  })) {
+    registry.registerComponent('schemas', name, component(schema));
+  }
+  for (const [component_, name] of [
+    ['GiftCardProductId', 'productId'],
+    ['GiftCardId', 'giftCardId'],
+  ] as const) {
+    registry.registerComponent('parameters', component_, {
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string', format: 'uuid' },
+    });
+  }
+  const err = (description: string) => withRequestId(description, 'ErrorEnvelope');
+  const params = (...names: string[]) => names.map((name) => ({ $ref: `#/components/parameters/${name}` })) as never;
+  const json = (name: string) => ({ 'application/json': { schema: { $ref: `#/components/schemas/${name}` } } });
+  const security = [{ session: [] }];
+  const products = '/orgs/{orgId}/locations/{locationId}/gift-card-products';
+  const cards = '/orgs/{orgId}/locations/{locationId}/gift-cards';
+  const read = (permission: string) => ({
+    401: err('No valid session (UNAUTHENTICATED)'),
+    403: err(`In scope, but without ${permission} (FORBIDDEN)`),
+    404: err('Location, product or card outside the caller’s scope, or unknown (NOT_FOUND)'),
+  });
+  const write = (permission: string) => ({
+    ...read(permission),
+    400: err('Idempotency-Key missing or malformed (IDEMPOTENCY_KEY_REQUIRED)'),
+    403: err(`FORBIDDEN (without ${permission}), CSRF_INVALID or TRIAL_READ_ONLY`),
+    409: err('STALE_VERSION, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    422: err('VALIDATION_FAILED'),
+  });
+  const change = params('OrgId', 'LocationId', 'IdempotencyKey', 'CsrfToken');
+  const oneProduct = params('OrgId', 'LocationId', 'GiftCardProductId', 'IdempotencyKey', 'CsrfToken');
+  const oneCard = params('OrgId', 'LocationId', 'GiftCardId', 'IdempotencyKey', 'CsrfToken');
+  const tags = ['gift-cards'];
+
+  registry.registerPath({
+    method: 'get',
+    path: products,
+    operationId: 'listGiftCardProducts',
+    tags,
+    summary:
+      'The gift cards and packages this location sells, its own and the shared ones of the organisation, in ' +
+      'their order; archived ones left out (giftcard.read).',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    responses: { 200: withRequestId('The products', 'GiftCardProductList'), ...read('giftcard.read') } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: products,
+    operationId: 'createGiftCardProduct',
+    tags,
+    summary:
+      'A new gift card (fixed amounts and/or a free amount) or package (price, guests, contents) at the end of ' +
+      'the list (giftcard.manage; at most 50). The validity in months is required. Audited gift_card_product.create.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('CreateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      201: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${products}/{productId}`,
+    operationId: 'updateGiftCardProduct',
+    tags,
+    summary:
+      'Changes a product of this location (giftcard.manage), version-checked; the kind stays. Cards already ' +
+      'sold keep what they were sold with. A shared product is changed by HQ only (404 here). Audited ' +
+      'gift_card_product.update.',
+    security,
+    parameters: oneProduct,
+    request: { body: { required: true, content: json('UpdateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${products}/{productId}/archive`,
+    operationId: 'archiveGiftCardProduct',
+    tags,
+    summary:
+      'Stops selling a product (giftcard.manage); it is kept for the cards already sold, never deleted. ' +
+      'Audited gift_card_product.archive.',
+    security,
+    parameters: oneProduct,
+    request: { body: { required: true, content: json('ArchiveGiftCardProductRequest') } as never },
+    responses: { 200: withRequestId('The product', 'GiftCardProduct'), ...write('giftcard.manage') } as never,
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: cards,
+    operationId: 'listGiftCards',
+    tags,
+    summary:
+      'Cards sold here, and shared cards of the organisation, newest first, 50 per page, with the totals of ' +
+      'the month and the outstanding balance (giftcard.read). q matches the last four of the code or part of ' +
+      'the buyer’s or recipient’s name.',
+    security,
+    parameters: [
+      ...(params('OrgId', 'LocationId') as unknown as object[]),
+      { name: 'q', in: 'query', required: false, schema: { type: 'string', maxLength: 80 } },
+      {
+        name: 'status',
+        in: 'query',
+        required: false,
+        schema: { type: 'string', enum: ['active', 'used', 'expired', 'cancelled'] },
+      },
+      { name: 'kind', in: 'query', required: false, schema: { type: 'string', enum: ['gift_card', 'package'] } },
+      { name: 'cursor', in: 'query', required: false, schema: { type: 'string', maxLength: 200 } },
+    ] as never,
+    responses: {
+      200: withRequestId('One page of cards', 'GiftCardList'),
+      ...read('giftcard.read'),
+      422: err('VALIDATION_FAILED (a bad cursor or filter)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: cards,
+    operationId: 'sellGiftCard',
+    tags,
+    summary:
+      'Records a sale paid at the restaurant (giftcard.sell): the card and its issue entry in one transaction. ' +
+      'The answer is the only one that carries the code. Audited gift_card.sell (no code, no e-mail address).',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('SellGiftCardRequest') } as never },
+    responses: {
+      200: withRequestId('The card and its code', 'SoldGiftCard'),
+      201: withRequestId('The card and its code', 'SoldGiftCard'),
+      ...write('giftcard.sell'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE'),
+      503: err('No code key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${cards}/lookup`,
+    operationId: 'lookupGiftCard',
+    tags,
+    summary:
+      'Finds a card by its code, sent in the body (giftcard.redeem). Unknown, or sold elsewhere and not ' +
+      'shared, is the same 404. A POST, so it takes an Idempotency-Key and the CSRF token like every POST, although it changes nothing.',
+    security,
+    parameters: change,
+    request: { body: { required: true, content: json('LookupGiftCardRequest') } as never },
+    responses: {
+      200: withRequestId('The card', 'GiftCardDetail'),
+      ...read('giftcard.redeem'),
+      422: err('VALIDATION_FAILED (not a code)'),
+      503: err('No code key is configured (GIFT_CARDS_UNAVAILABLE)'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: `${cards}/{giftCardId}`,
+    operationId: 'getGiftCard',
+    tags,
+    summary: 'One card with its ledger, who and when (giftcard.read).',
+    security,
+    parameters: params('OrgId', 'LocationId', 'GiftCardId'),
+    responses: { 200: withRequestId('The card', 'GiftCardDetail'), ...read('giftcard.read') } as never,
+  });
+  const cardAction = (
+    path: string,
+    operationId: string,
+    permission: string,
+    body: string,
+    summary: string,
+    codes: string,
+  ) =>
+    registry.registerPath({
+      method: 'post',
+      path: `${cards}/{giftCardId}/${path}`,
+      operationId,
+      tags,
+      summary,
+      security,
+      parameters: oneCard,
+      request: { body: { required: true, content: json(body) } as never },
+      responses: {
+        200: withRequestId('The card', 'GiftCardDetail'),
+        ...write(permission),
+        409: err(`STALE_VERSION, ${codes}, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS`),
+      } as never,
+    });
+  cardAction(
+    'redemptions',
+    'redeemGiftCard',
+    'giftcard.redeem',
+    'RedeemGiftCardRequest',
+    'Takes an amount off a gift card, at most its balance, or uses a package whole (giftcard.redeem), ' +
+      'under a lock on the card. Audited gift_card.redeem.',
+    'GIFT_CARD_NOT_ACTIVE, GIFT_CARD_EXPIRED, GIFT_CARD_BALANCE_TOO_LOW',
+  );
+  cardAction(
+    'reversals',
+    'reverseGiftCardEntry',
+    'giftcard.redeem',
+    'ReverseGiftCardEntryRequest',
+    'Undoes one redemption with a reason: the same business day with giftcard.redeem, later with ' +
+      'giftcard.adjust. Each redemption is undone at most once. Audited gift_card.reverse.',
+    'GIFT_CARD_ENTRY_NOT_REVERSIBLE, GIFT_CARD_NOT_ACTIVE',
+  );
+  cardAction(
+    'extend',
+    'extendGiftCard',
+    'giftcard.adjust',
+    'ExtendGiftCardRequest',
+    'A later expiry date (giftcard.adjust), also for a card that expired; its balance comes back. ' +
+      'Audited gift_card.extend.',
+    'GIFT_CARD_NOT_EXTENDABLE',
+  );
+  cardAction(
+    'cancel',
+    'cancelGiftCard',
+    'giftcard.adjust',
+    'CancelGiftCardRequest',
+    'Cancels a card with a reason (giftcard.adjust): the remaining balance is written off. Refunding the ' +
+      'buyer happens at the restaurant’s till. Audited gift_card.cancel.',
+    'GIFT_CARD_NOT_ACTIVE',
+  );
 }

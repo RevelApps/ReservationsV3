@@ -1,0 +1,305 @@
+import type { INestApplication } from '@nestjs/common';
+import { ErrorEnvelope, GiftCardDetail, GiftCardList, GiftCardProduct, GiftCardProductList } from '@guestit/contracts';
+import { Client } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { idempotency } from '../support/authz';
+import { FakeClock, startTestApp } from '../support/test-app';
+import { startTestDatabase, type TestDatabase } from '../support/test-database';
+import {
+  createProduct,
+  detail,
+  giftCardProduct,
+  type GiftCardRestaurant,
+  giftCardRestaurant,
+  packageProduct,
+  redeem,
+  sell,
+} from './gift-cards-setup';
+
+// FEAT-025 P1 (register DR-164) against the real api and database:
+//   - products: a gift card (fixed and free amounts) and a package, the
+//     validity required, the kind fixed, archived instead of deleted;
+//   - a sale paid at the till issues a card with an issue entry; the code is
+//     answered once and found again only through the lookup;
+//   - partial redemption of a gift card, whole redemption of a package (once);
+//   - reversal the same day by the redeemer, later only with giftcard.adjust;
+//   - extend and cancel by a manager; totals of the month and the balance owed;
+//   - the ledger cannot be changed, not even by the migration role.
+
+let tdb: TestDatabase;
+let app: INestApplication;
+let owner: Client;
+let r: GiftCardRestaurant;
+let card: GiftCardProduct;
+let pkg: GiftCardProduct;
+const clock = new FakeClock(new Date('2026-12-10T11:00:00.000Z'));
+
+const err = (res: { body: unknown }) => ErrorEnvelope.parse(res.body).error;
+const reload = (id: string) => detail(r, id);
+
+beforeAll(async () => {
+  tdb = await startTestDatabase();
+  app = await startTestApp({ url: tdb.appUrl, memberships: false, clock });
+  r = await giftCardRestaurant(app, 'gc-int');
+  owner = new Client({ connectionString: tdb.migrationUrl });
+  await owner.connect();
+}, 180_000);
+
+afterAll(async () => {
+  await owner?.end();
+  await app?.close();
+  await tdb?.stop();
+});
+
+describe('products (FEAT-025 § 3.1)', () => {
+  it('creates a gift card and a package; the validity is required and the shape is checked', async () => {
+    card = await createProduct(r, giftCardProduct);
+    expect(card).toMatchObject({ kind: 'gift_card', amountsCents: [2500, 5000, 10000], shared: false, active: true });
+    pkg = await createProduct(r, packageProduct);
+    expect(pkg).toMatchObject({ kind: 'package', priceCents: 17900, guests: 2, validityMonths: 6 });
+
+    const { validityMonths: _, ...noValidity } = giftCardProduct;
+    for (const body of [noValidity, { ...packageProduct, guests: null }, { ...giftCardProduct, priceCents: 100 }]) {
+      const res = await r.admin.send('post', r.path('/gift-card-products'), body, { headers: idempotency() });
+      expect(res.status, JSON.stringify(body)).toBe(422);
+    }
+    const list = GiftCardProductList.parse((await r.admin.send('get', r.path('/gift-card-products'))).body);
+    expect(list.items.map((p) => p.name)).toEqual(['Cadeaubon', 'Chef’s table voor twee']);
+  });
+
+  it('changes a product with its version; the kind stays; archiving keeps it for sold cards', async () => {
+    const extra = await createProduct(r, { ...giftCardProduct, name: 'Lunchbon' });
+    const body = { ...giftCardProduct, name: 'Lunchbon 2027', active: true, version: extra.version };
+    const changed = await r.admin.send('put', r.path(`/gift-card-products/${extra.id}`), body, {
+      headers: idempotency(),
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(GiftCardProduct.parse(changed.body)).toMatchObject({ name: 'Lunchbon 2027', version: 2 });
+    const stale = await r.admin.send('put', r.path(`/gift-card-products/${extra.id}`), body, {
+      headers: idempotency(),
+    });
+    expect(stale.status).toBe(409);
+    const kind = await r.admin.send(
+      'put',
+      r.path(`/gift-card-products/${extra.id}`),
+      { ...packageProduct, active: true, version: 2 },
+      { headers: idempotency() },
+    );
+    expect(err(kind).code).toBe('GIFT_CARD_KIND_FIXED');
+    const archived = await r.admin.send(
+      'post',
+      r.path(`/gift-card-products/${extra.id}/archive`),
+      { version: 2 },
+      { headers: idempotency() },
+    );
+    expect(archived.status).toBe(200);
+    const list = GiftCardProductList.parse((await r.admin.send('get', r.path('/gift-card-products'))).body);
+    expect(list.items.map((p) => p.id)).not.toContain(extra.id);
+    const { rows } = await owner.query(`SELECT archived_at FROM gift_card_product WHERE id = $1`, [extra.id]);
+    expect(rows[0].archived_at).not.toBeNull();
+  });
+});
+
+describe('selling (FEAT-025 § 3.3)', () => {
+  it('issues a card with an issue entry; the expiry is the validity in the location calendar', async () => {
+    const sold = await sell(r, card.id, { amountCents: 5000 });
+    expect(sold.card).toMatchObject({
+      kind: 'gift_card',
+      status: 'active',
+      initialCents: 5000,
+      balanceCents: 5000,
+      issuedOn: '2026-12-10',
+      expiresOn: '2027-12-10',
+      codeLast4: sold.code.slice(-4),
+      paymentMethod: 'card',
+    });
+    expect(sold.card.entries).toMatchObject([{ kind: 'issue', amountCents: 5000, balanceAfterCents: 5000 }]);
+    // A free amount within the range is offered; one outside it is not.
+    expect((await sell(r, card.id, { amountCents: 1234 })).card.balanceCents).toBe(1234);
+    for (const amountCents of [999, 25001]) {
+      const res = await r.admin.send(
+        'post',
+        r.path('/gift-cards'),
+        { productId: card.id, amountCents, buyerName: 'X', paymentMethod: 'cash' },
+        { headers: idempotency() },
+      );
+      expect(err(res).code).toBe('GIFT_CARD_AMOUNT_NOT_OFFERED');
+    }
+  });
+
+  it('answers the code once: a repeat of the same sale gives the same card without it', async () => {
+    const key = idempotency();
+    const body = { productId: card.id, amountCents: 2500, buyerName: 'Jan', paymentMethod: 'till' };
+    const first = await r.admin.send('post', r.path('/gift-cards'), body, { headers: key });
+    const again = await r.admin.send('post', r.path('/gift-cards'), body, { headers: key });
+    expect(first.status).toBe(201);
+    expect(first.body.code).toMatch(/^[A-Z2-9-]{19}$/);
+    expect(again.body.card.id).toBe(first.body.card.id);
+    expect(again.body.code).toBeNull();
+    expect((await r.admin.send('get', r.path(`/gift-cards/${first.body.card.id}`))).body.code).toBeUndefined();
+  });
+
+  it('looks a card up by its code, typed in any form, and never by a wrong one', async () => {
+    const sold = await sell(r, card.id, { amountCents: 10000 });
+    const typed = sold.code.toLowerCase().replace(/-/g, ' ');
+    const found = await r.admin.send('post', r.path('/gift-cards/lookup'), { code: typed }, { headers: idempotency() });
+    expect(found.status, JSON.stringify(found.body)).toBe(200);
+    expect(GiftCardDetail.parse(found.body).id).toBe(sold.card.id);
+    const wrong = `${sold.code.slice(0, -1)}${sold.code.endsWith('A') ? 'B' : 'A'}`;
+    const miss = await r.admin.send('post', r.path('/gift-cards/lookup'), { code: wrong }, { headers: idempotency() });
+    expect(miss.status).toBe(404);
+  });
+});
+
+describe('redeeming (FEAT-025 § 3.4)', () => {
+  it('takes amounts off a gift card until it is used up, never below zero', async () => {
+    const sold = await sell(r, card.id, { amountCents: 5000 });
+    const first = await redeem(r, sold.card, 3000);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    const after = GiftCardDetail.parse(first.body);
+    expect(after).toMatchObject({ balanceCents: 2000, status: 'active' });
+    const tooMuch = await redeem(r, after, 2001);
+    expect(err(tooMuch).code).toBe('GIFT_CARD_BALANCE_TOO_LOW');
+    expect((await redeem(r, sold.card, 100)).status).toBe(409); // stale version
+    const rest = GiftCardDetail.parse((await redeem(r, after, 2000)).body);
+    expect(rest).toMatchObject({ balanceCents: 0, status: 'used' });
+    expect(err(await redeem(r, rest, 1)).code).toBe('GIFT_CARD_NOT_ACTIVE');
+  });
+
+  it('uses a package whole, once', async () => {
+    const sold = await sell(r, pkg.id);
+    expect(sold.card).toMatchObject({
+      kind: 'package',
+      initialCents: 17900,
+      packageGuests: 2,
+      expiresOn: '2027-06-10',
+    });
+    const part = await redeem(r, sold.card, 5000);
+    expect(part.status).toBe(422);
+    const used = GiftCardDetail.parse((await redeem(r, sold.card, undefined)).body);
+    expect(used).toMatchObject({ balanceCents: 0, status: 'used' });
+    expect(err(await redeem(r, used, undefined)).code).toBe('GIFT_CARD_NOT_ACTIVE');
+  });
+
+  it('a host undoes a redemption the same day; the next day it needs giftcard.adjust', async () => {
+    const host = await r.staff('host');
+    const sold = await sell(r, card.id, { amountCents: 5000 });
+    const redeemed = GiftCardDetail.parse((await redeem(r, sold.card, 2000, host)).body);
+    const entry = redeemed.entries.find((e) => e.kind === 'redeem')!;
+    const undo = await host.send(
+      'post',
+      r.path(`/gift-cards/${sold.card.id}/reversals`),
+      { entryId: entry.id, reason: 'Verkeerd bedrag', version: redeemed.version },
+      { headers: idempotency() },
+    );
+    expect(undo.status, JSON.stringify(undo.body)).toBe(200);
+    const back = GiftCardDetail.parse(undo.body);
+    expect(back.balanceCents).toBe(5000);
+    expect(back.entries.find((e) => e.id === entry.id)?.reversedByEntryId).not.toBeNull();
+    // Twice is refused.
+    const twice = await host.send(
+      'post',
+      r.path(`/gift-cards/${sold.card.id}/reversals`),
+      { entryId: entry.id, reason: 'Nog eens', version: back.version },
+      { headers: idempotency() },
+    );
+    expect(err(twice).code).toBe('GIFT_CARD_ENTRY_NOT_REVERSIBLE');
+
+    const again = GiftCardDetail.parse((await redeem(r, back, 1000, host)).body);
+    const later = again.entries.filter((e) => e.kind === 'redeem').at(-1)!;
+    clock.advance(24 * 3600_000);
+    try {
+      const body = { entryId: later.id, reason: 'Correctie', version: again.version };
+      const byHost = await host.send('post', r.path(`/gift-cards/${sold.card.id}/reversals`), body, {
+        headers: idempotency(),
+      });
+      expect(byHost.status).toBe(403);
+      const byManager = await r.admin.send('post', r.path(`/gift-cards/${sold.card.id}/reversals`), body, {
+        headers: idempotency(),
+      });
+      expect(byManager.status, JSON.stringify(byManager.body)).toBe(200);
+    } finally {
+      clock.advance(-24 * 3600_000);
+    }
+  });
+});
+
+describe('extend, cancel and totals (FEAT-025 § 3.5)', () => {
+  it('a manager extends a card to a later date and cancels another; both are audited', async () => {
+    const sold = await sell(r, card.id, { amountCents: 2500 });
+    const earlier = await r.admin.send(
+      'post',
+      r.path(`/gift-cards/${sold.card.id}/extend`),
+      { expiresOn: '2027-01-01', version: sold.card.version },
+      { headers: idempotency() },
+    );
+    expect(earlier.status).toBe(422);
+    const extended = await r.admin.send(
+      'post',
+      r.path(`/gift-cards/${sold.card.id}/extend`),
+      { expiresOn: '2028-06-30', reason: 'Gesloten wegens verbouwing', version: sold.card.version },
+      { headers: idempotency() },
+    );
+    expect(extended.status, JSON.stringify(extended.body)).toBe(200);
+    const card2 = GiftCardDetail.parse(extended.body);
+    expect(card2.expiresOn).toBe('2028-06-30');
+    const cancelled = await r.admin.send(
+      'post',
+      r.path(`/gift-cards/${sold.card.id}/cancel`),
+      { reason: 'Terugbetaald aan de kassa', version: card2.version },
+      { headers: idempotency() },
+    );
+    expect(GiftCardDetail.parse(cancelled.body)).toMatchObject({ status: 'cancelled', balanceCents: 0 });
+    expect((await reload(sold.card.id)).entries.map((e) => e.kind)).toEqual(['issue', 'extend', 'cancel']);
+    const { rows } = await owner.query(`SELECT action FROM audit_event WHERE entity_id = $1 ORDER BY occurred_at`, [
+      sold.card.id,
+    ]);
+    expect(rows.map((row) => row.action)).toEqual(['gift_card.sell', 'gift_card.extend', 'gift_card.cancel']);
+  });
+
+  it('lists newest first with search on the last four, and totals that add up', async () => {
+    const sold = await sell(r, card.id, { amountCents: 2500 });
+    const list = GiftCardList.parse((await r.admin.send('get', r.path(`/gift-cards?q=${sold.card.codeLast4}`))).body);
+    expect(list.items.map((c) => c.id)).toContain(sold.card.id);
+    const all = GiftCardList.parse((await r.admin.send('get', r.path('/gift-cards'))).body);
+    expect(all.items[0]!.id).toBe(sold.card.id);
+    const { rows } = await owner.query(
+      `SELECT
+         coalesce(sum(amount_cents) FILTER (WHERE kind = 'issue'), 0)::int AS sold,
+         coalesce(-sum(amount_cents) FILTER (WHERE kind IN ('redeem', 'reverse')), 0)::int AS redeemed
+       FROM gift_card_entry WHERE location_id = $1 AND business_date >= '2026-12-01'`,
+      [r.scope.locationId],
+    );
+    expect(all.totals).toMatchObject({
+      currency: 'EUR',
+      soldMonthCents: rows[0].sold,
+      redeemedMonthCents: rows[0].redeemed,
+    });
+    const open = await owner.query(
+      `SELECT coalesce(sum((SELECT balance_after_cents FROM gift_card_entry e WHERE e.gift_card_id = c.id
+                            ORDER BY seq DESC LIMIT 1)), 0)::int AS open
+       FROM gift_card c WHERE c.location_id = $1 AND c.status = 'active'`,
+      [r.scope.locationId],
+    );
+    expect(all.totals.outstandingCents).toBe(open.rows[0].open);
+  });
+});
+
+describe('the ledger is append-only (FEAT-025 § 3.2)', () => {
+  it('refuses an update or delete of an entry, even for the migration role', async () => {
+    const sold = await sell(r, card.id, { amountCents: 2500 });
+    const entryId = sold.card.entries[0]!.id;
+    await expect(
+      owner.query(`UPDATE gift_card_entry SET amount_cents = 99999 WHERE id = $1`, [entryId]),
+    ).rejects.toThrow(/append-only/);
+    await expect(owner.query(`DELETE FROM gift_card_entry WHERE id = $1`, [entryId])).rejects.toThrow(/append-only/);
+    await expect(
+      owner.query(
+        `INSERT INTO gift_card_entry (organisation_id, location_id, gift_card_id, seq, kind, amount_cents,
+                     balance_after_cents, business_date, occurred_at)
+                   VALUES ($1, $2, $3, 2, 'redeem', -9999, -7499, '2026-12-10', now())`,
+        [r.scope.organisationId, r.scope.locationId, sold.card.id],
+      ),
+    ).rejects.toThrow(/balance_check/);
+  });
+});

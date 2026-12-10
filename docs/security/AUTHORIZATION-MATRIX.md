@@ -75,6 +75,11 @@ mandatory)
 | `support.manage` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ● |
 | `import.dietary` | ○ | ○ | ○ | ○ | ● | ○ | ○ | ○ |
 | `audit.activity_read` | ○ | ○ | ● | ● | ● | ○ | ● | ● |
+| `giftcard.read` | ● | ● | ● | ● | ● | ● | ● | ● |
+| `giftcard.sell` | ○ | ● | ● | ● | ● | ○ | ○ | ○ |
+| `giftcard.redeem` | ● | ● | ● | ● | ● | ○ | ○ | ○ |
+| `giftcard.adjust` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
+| `giftcard.manage` | ○ | ○ | ○ | ● | ● | ○ | ○ | ○ |
 
 `reservation.service` covers the floor work of decision B3: visit status
 (arrived, seated, finished) and recording a reward as a redemption. Changing
@@ -108,6 +113,16 @@ of an import need `import.execute`; a commit that carries out a merge planned
 in the dry run needs `guest.merge` as well (otherwise `403`, nothing starts).
 The rollback needs a reason and reverts only what no person changed since the
 import (ADR 0006).
+*Since FEAT-025 (register DR-164):* gift cards and packages. `giftcard.read`
+shows the sold cards, their balance and ledger; `giftcard.sell` records a sale
+at the counter (no money moves through Guestit, decision B19);
+`giftcard.redeem` takes an amount off a card or uses a package, and reverses
+such a redemption on the same business day; `giftcard.adjust` extends,
+cancels or corrects later; `giftcard.manage` sets up the products. Guestit
+roles only read: selling and redeeming are the restaurant's own acts. The
+code of a card is never shown again after the sale, never logged and never
+part of a URL.
+
 *Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
 opens Reports → Log and the History tab of the reservation panel: every change
 to a reservation at the location with who did it and the old → new values

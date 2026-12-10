@@ -1,0 +1,168 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import {
+  ArchiveGiftCardProductRequest,
+  CancelGiftCardRequest,
+  CreateGiftCardProductRequest,
+  ExtendGiftCardRequest,
+  type GiftCardDetail,
+  type GiftCardList,
+  GiftCardListQuery,
+  type GiftCardProduct,
+  type GiftCardProductList,
+  LookupGiftCardRequest,
+  RedeemGiftCardRequest,
+  ReverseGiftCardEntryRequest,
+  SellGiftCardRequest,
+  type SoldGiftCard,
+  UpdateGiftCardProductRequest,
+} from '@guestit/contracts';
+import type { z } from 'zod';
+import { ZodBody } from '../../common/zod-body';
+import type { AuditActor } from '../audit/audit-writer';
+import { IdempotentReplay } from '../idempotency/idempotency';
+import { RequirePermission } from '../tenancy/access';
+import { Ctx, type RequestContext } from '../tenancy/request-context';
+import { GIFT_CARD_SALE_REPLAY, GiftCardsService } from './gift-cards.service';
+
+const staff = (ctx: RequestContext): AuditActor => ({ actorType: 'staff', actorId: ctx.userId });
+const uuid = new ParseUUIDPipe({ version: undefined, errorHttpStatusCode: HttpStatus.NOT_FOUND });
+
+/** The products a location sells (FEAT-025 P1; register DR-164). Reading needs giftcard.read, changing giftcard.manage. */
+@Controller('orgs/:orgId/locations/:locationId/gift-card-products')
+export class GiftCardProductsController {
+  constructor(@Inject(GiftCardsService) private readonly giftCards: GiftCardsService) {}
+
+  @Get()
+  @RequirePermission('giftcard.read')
+  list(@Ctx() ctx: RequestContext): Promise<GiftCardProductList> {
+    return this.giftCards.listProducts(ctx.scope);
+  }
+
+  @Post()
+  @RequirePermission('giftcard.manage')
+  create(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(CreateGiftCardProductRequest)) body: CreateGiftCardProductRequest,
+  ): Promise<GiftCardProduct> {
+    return this.giftCards.createProduct(ctx.scope, body, staff(ctx));
+  }
+
+  @Put(':productId')
+  @RequirePermission('giftcard.manage')
+  update(
+    @Ctx() ctx: RequestContext,
+    @Param('productId', uuid) id: string,
+    @Body(new ZodBody(UpdateGiftCardProductRequest)) body: UpdateGiftCardProductRequest,
+  ): Promise<GiftCardProduct> {
+    return this.giftCards.updateProduct(ctx.scope, id, body, staff(ctx));
+  }
+
+  @Post(':productId/archive')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.manage')
+  archive(
+    @Ctx() ctx: RequestContext,
+    @Param('productId', uuid) id: string,
+    @Body(new ZodBody(ArchiveGiftCardProductRequest)) body: ArchiveGiftCardProductRequest,
+  ): Promise<GiftCardProduct> {
+    return this.giftCards.archiveProduct(ctx.scope, id, body, staff(ctx));
+  }
+}
+
+/** Sold cards (FEAT-025 P1; register DR-164): read, sell, look up, redeem, reverse, extend, cancel. */
+@Controller('orgs/:orgId/locations/:locationId/gift-cards')
+export class GiftCardsController {
+  constructor(@Inject(GiftCardsService) private readonly giftCards: GiftCardsService) {}
+
+  @Get()
+  @RequirePermission('giftcard.read')
+  list(
+    @Ctx() ctx: RequestContext,
+    @Query(new ZodBody(GiftCardListQuery)) query: GiftCardListQuery,
+  ): Promise<GiftCardList> {
+    return this.giftCards.list(ctx.scope, query);
+  }
+
+  @Post()
+  @RequirePermission('giftcard.sell')
+  @IdempotentReplay(GIFT_CARD_SALE_REPLAY)
+  sell(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(SellGiftCardRequest)) body: z.output<typeof SellGiftCardRequest>,
+  ): Promise<SoldGiftCard> {
+    return this.giftCards.sell(ctx.scope, body, staff(ctx));
+  }
+
+  /** A POST so the code travels in the body, never in a URL or an access log. */
+  @Post('lookup')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.redeem')
+  lookup(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(LookupGiftCardRequest)) body: z.output<typeof LookupGiftCardRequest>,
+  ): Promise<GiftCardDetail> {
+    return this.giftCards.lookup(ctx.scope, body);
+  }
+
+  @Get(':giftCardId')
+  @RequirePermission('giftcard.read')
+  get(@Ctx() ctx: RequestContext, @Param('giftCardId', uuid) id: string): Promise<GiftCardDetail> {
+    return this.giftCards.get(ctx.scope, id);
+  }
+
+  @Post(':giftCardId/redemptions')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.redeem')
+  redeem(
+    @Ctx() ctx: RequestContext,
+    @Param('giftCardId', uuid) id: string,
+    @Body(new ZodBody(RedeemGiftCardRequest)) body: z.output<typeof RedeemGiftCardRequest>,
+  ): Promise<GiftCardDetail> {
+    return this.giftCards.redeem(ctx.scope, id, body, staff(ctx));
+  }
+
+  @Post(':giftCardId/reversals')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.redeem')
+  reverse(
+    @Ctx() ctx: RequestContext,
+    @Param('giftCardId', uuid) id: string,
+    @Body(new ZodBody(ReverseGiftCardEntryRequest)) body: ReverseGiftCardEntryRequest,
+  ): Promise<GiftCardDetail> {
+    return this.giftCards.reverse(ctx.scope, id, body, staff(ctx));
+  }
+
+  @Post(':giftCardId/extend')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.adjust')
+  extend(
+    @Ctx() ctx: RequestContext,
+    @Param('giftCardId', uuid) id: string,
+    @Body(new ZodBody(ExtendGiftCardRequest)) body: z.output<typeof ExtendGiftCardRequest>,
+  ): Promise<GiftCardDetail> {
+    return this.giftCards.extend(ctx.scope, id, body, staff(ctx));
+  }
+
+  @Post(':giftCardId/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.adjust')
+  cancel(
+    @Ctx() ctx: RequestContext,
+    @Param('giftCardId', uuid) id: string,
+    @Body(new ZodBody(CancelGiftCardRequest)) body: CancelGiftCardRequest,
+  ): Promise<GiftCardDetail> {
+    return this.giftCards.cancel(ctx.scope, id, body, staff(ctx));
+  }
+}

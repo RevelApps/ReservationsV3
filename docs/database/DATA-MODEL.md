@@ -1218,6 +1218,32 @@ values), `reservation_id` (set exactly when seated or unassigned),
 `processed_at`. No guest data. Row-level security; the application cannot
 delete events.
 
+### Gift cards and packages (FEAT-025 P1; register DR-164, DR-168)
+
+Migration `20261231210000_gift_cards.sql`. Amounts are integer cents; all three tables
+carry `organisation_id` and row-level security.
+
+- `gift_card_product`: what a location sells — `kind` `gift_card` (fixed
+  `amounts_cents` and/or a free range `custom_min_cents`–`custom_max_cents`) or `package`
+  (`price_cents`, `guests`, `includes`), `validity_months` (required, 1–120, no preset),
+  `position`, `active`, `archived_at` (never deleted), `version`. `location_id` is null for
+  a shared product made by HQ: a location sees its own and the shared ones.
+- `gift_card`: one sold card with a frozen snapshot (`kind`, `product_name`,
+  `package_guests`, `package_includes`), `initial_cents`, `currency`, `issued_on` and
+  `expires_on` (local business dates; valid up to and including `expires_on`), `status`
+  (`active | used | expired | cancelled`), buyer name and e-mail, recipient, message,
+  `payment_method` (a label: no money moves through Guestit, decision B19), `shared`, `version`.
+  The code is stored only as `code_hmac` (HMAC-SHA-256 under `GIFT_CARD_CODE_SECRET`, unique)
+  and `code_last4`; the public link as `public_token_hash`. `location_id` is where it was
+  sold; a shared card is visible in every location of its organisation.
+- `gift_card_entry`: the ledger, numbered per card (`seq`, unique with the card): `kind`
+  (`issue | redeem | reverse | extend | expire | cancel`), `amount_cents` (sign fixed per
+  kind), `balance_after_cents` (never negative), `business_date`, `location_id` (where it
+  happened), optional `reservation_id`, `reverses_entry_id` (unique: a redemption is undone
+  once), `reason`, `expires_on` (extend), `actor_user_id`, `occurred_at`. The balance of a
+  card is the `balance_after_cents` of its highest `seq`, written under a row lock on the
+  card. Append-only: no UPDATE or DELETE grant, and a trigger refuses both for every role.
+
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object
 key (FEAT-005 P1, T12; built in block B30, above) · ReservationInvoiceDetails and the details saved

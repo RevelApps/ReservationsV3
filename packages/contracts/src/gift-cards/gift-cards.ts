@@ -1,0 +1,300 @@
+import { z } from 'zod';
+
+/**
+ * Gift cards and packages (FEAT-025 P1; register DR-164). A location sells a
+ * card at its own till — no money moves through Guestit (decision B19) — and
+ * redeems it later. The balance is never stored: it follows from the card's
+ * ledger, which only grows. Amounts are integer cents.
+ *
+ * The code is a bearer secret. It is returned once, in the answer to the sale,
+ * and never again: lists and details show only its last four characters, and
+ * a lookup sends it in the body, never in a URL.
+ */
+
+export const GIFT_CARD_LIMITS = {
+  /** Highest value of one card or package: € 100,000.00. */
+  maxCents: 10_000_000,
+  fixedAmounts: 8,
+  maxGuests: 50,
+  maxValidityMonths: 120,
+  productsPerLocation: 50,
+  pageSize: 50,
+} as const;
+
+/** 32 characters without 0/O and 1/I, so a code read aloud or typed is unambiguous. */
+export const GIFT_CARD_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const GIFT_CARD_CODE_LENGTH = 16;
+
+/** Upper case, spaces and dashes removed: what a person typed, as stored. */
+export function normaliseGiftCardCode(input: string): string {
+  return input.toUpperCase().replace(/[\s-]/g, '');
+}
+
+/** The code in four groups of four, as printed: ABCD-EFGH-JKLM-NPQR. */
+export function formatGiftCardCode(code: string): string {
+  return normaliseGiftCardCode(code).replace(/(.{4})(?=.)/g, '$1-');
+}
+
+export const GiftCardKind = z.enum(['gift_card', 'package']);
+export type GiftCardKind = z.infer<typeof GiftCardKind>;
+
+export const GiftCardStatus = z.enum(['active', 'used', 'expired', 'cancelled']);
+export type GiftCardStatus = z.infer<typeof GiftCardStatus>;
+
+/** How the restaurant was paid. A label only: Guestit takes no payment (B19). */
+export const GiftCardPaymentMethod = z.enum(['till', 'card', 'cash', 'invoice', 'other']);
+export type GiftCardPaymentMethod = z.infer<typeof GiftCardPaymentMethod>;
+
+export const GiftCardEntryKind = z.enum(['issue', 'redeem', 'reverse', 'extend', 'expire', 'cancel']);
+export type GiftCardEntryKind = z.infer<typeof GiftCardEntryKind>;
+
+const Cents = z.int().min(1).max(GIFT_CARD_LIMITS.maxCents);
+const LocalDate = z.iso.date();
+const Instant = z.iso.datetime({ offset: true });
+
+// ── Products ────────────────────────────────────────────────────────────────
+
+export const GiftCardProduct = z.object({
+  id: z.uuid(),
+  kind: GiftCardKind,
+  name: z.string(),
+  description: z.string().nullable(),
+  currency: z.string(),
+  /** Gift card: the fixed amounts offered, ascending. */
+  amountsCents: z.array(z.int()),
+  /** Gift card: a free amount between these two, or none. */
+  customMinCents: z.int().nullable(),
+  customMaxCents: z.int().nullable(),
+  /** Package: its price, the guests it covers and what it includes. */
+  priceCents: z.int().nullable(),
+  guests: z.int().nullable(),
+  includes: z.string().nullable(),
+  validityMonths: z.int(),
+  /** Organisation-wide (made by HQ): valid in every location. */
+  shared: z.boolean(),
+  active: z.boolean(),
+  position: z.int(),
+  version: z.int(),
+  updatedAt: Instant,
+});
+export type GiftCardProduct = z.infer<typeof GiftCardProduct>;
+
+export const GiftCardProductList = z.object({ items: z.array(GiftCardProduct) });
+export type GiftCardProductList = z.infer<typeof GiftCardProductList>;
+
+const ProductName = z.string().trim().min(1).max(80);
+const OptionalText = (max: number) => z.string().trim().max(max).nullable();
+
+const ProductFields = {
+  name: ProductName,
+  description: OptionalText(500),
+  amountsCents: z.array(Cents).max(GIFT_CARD_LIMITS.fixedAmounts),
+  customMinCents: Cents.nullable(),
+  customMaxCents: Cents.nullable(),
+  priceCents: Cents.nullable(),
+  guests: z.int().min(1).max(GIFT_CARD_LIMITS.maxGuests).nullable(),
+  includes: OptionalText(500),
+  /** Required and chosen by the location: there is no preset (DR-164, O3). */
+  validityMonths: z.int().min(1).max(GIFT_CARD_LIMITS.maxValidityMonths),
+  active: z.boolean(),
+};
+
+type ProductShape = {
+  kind: GiftCardKind;
+  amountsCents: number[];
+  customMinCents: number | null;
+  customMaxCents: number | null;
+  priceCents: number | null;
+  guests: number | null;
+  includes: string | null;
+};
+
+/** The same rules as the database check gift_card_product_shape_check, with a field to point at. */
+function checkShape(value: ProductShape, ctx: z.RefinementCtx): void {
+  const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+  if (value.kind === 'gift_card') {
+    if (value.priceCents !== null) issue('priceCents', 'a gift card has no package price');
+    if (value.guests !== null) issue('guests', 'a gift card covers no number of guests');
+    if (value.includes) issue('includes', 'a gift card includes nothing');
+    if ((value.customMinCents === null) !== (value.customMaxCents === null)) {
+      issue('customMaxCents', 'give both a minimum and a maximum, or neither');
+    } else if (value.customMinCents !== null && value.customMaxCents! < value.customMinCents) {
+      issue('customMaxCents', 'the maximum is below the minimum');
+    }
+    if (value.amountsCents.length === 0 && value.customMinCents === null) {
+      issue('amountsCents', 'offer at least one amount or a free amount');
+    }
+    if (new Set(value.amountsCents).size !== value.amountsCents.length)
+      issue('amountsCents', 'an amount is listed twice');
+  } else {
+    if (value.priceCents === null) issue('priceCents', 'a package needs a price');
+    if (value.guests === null) issue('guests', 'a package needs a number of guests');
+    if (value.amountsCents.length > 0) issue('amountsCents', 'a package has one price, not amounts');
+    if (value.customMinCents !== null || value.customMaxCents !== null) {
+      issue('customMinCents', 'a package has no free amount');
+    }
+  }
+}
+
+export const CreateGiftCardProductRequest = z
+  .strictObject({ kind: GiftCardKind, ...ProductFields, active: z.boolean().default(true) })
+  .superRefine(checkShape);
+export type CreateGiftCardProductRequest = z.infer<typeof CreateGiftCardProductRequest>;
+
+/** The kind cannot change once made: sold cards carry it. */
+export const UpdateGiftCardProductRequest = z
+  .strictObject({ kind: GiftCardKind, ...ProductFields, version: z.int().min(1) })
+  .superRefine(checkShape);
+export type UpdateGiftCardProductRequest = z.infer<typeof UpdateGiftCardProductRequest>;
+
+export const ArchiveGiftCardProductRequest = z.strictObject({ version: z.int().min(1) });
+export type ArchiveGiftCardProductRequest = z.infer<typeof ArchiveGiftCardProductRequest>;
+
+// ── Issued cards ────────────────────────────────────────────────────────────
+
+export const GiftCardEntry = z.object({
+  id: z.uuid(),
+  kind: GiftCardEntryKind,
+  /** Positive adds to the balance, negative takes from it; extend moves nothing. */
+  amountCents: z.int(),
+  balanceAfterCents: z.int(),
+  businessDate: LocalDate,
+  /** The location where it happened (a shared card is used in several). */
+  locationId: z.uuid(),
+  reservationId: z.uuid().nullable(),
+  reversesEntryId: z.uuid().nullable(),
+  /** Set once the entry has been reversed. */
+  reversedByEntryId: z.uuid().nullable(),
+  reason: z.string().nullable(),
+  /** extend: the new expiry date. */
+  expiresOn: LocalDate.nullable(),
+  actorUserId: z.uuid().nullable(),
+  actorName: z.string().nullable(),
+  occurredAt: Instant,
+});
+export type GiftCardEntry = z.infer<typeof GiftCardEntry>;
+
+export const GiftCard = z.object({
+  id: z.uuid(),
+  kind: GiftCardKind,
+  productId: z.uuid(),
+  productName: z.string(),
+  /** The last four characters of the code: enough to recognise, never to use. */
+  codeLast4: z.string(),
+  status: GiftCardStatus,
+  currency: z.string(),
+  initialCents: z.int(),
+  balanceCents: z.int(),
+  issuedOn: LocalDate,
+  expiresOn: LocalDate,
+  buyerName: z.string(),
+  recipientName: z.string().nullable(),
+  shared: z.boolean(),
+  /** The location that sold it. */
+  locationId: z.uuid(),
+  version: z.int(),
+  createdAt: Instant,
+});
+export type GiftCard = z.infer<typeof GiftCard>;
+
+export const GiftCardDetail = GiftCard.extend({
+  buyerEmail: z.string().nullable(),
+  message: z.string().nullable(),
+  packageGuests: z.int().nullable(),
+  packageIncludes: z.string().nullable(),
+  paymentMethod: GiftCardPaymentMethod,
+  entries: z.array(GiftCardEntry),
+});
+export type GiftCardDetail = z.infer<typeof GiftCardDetail>;
+
+export const GiftCardTotals = z.object({
+  currency: z.string(),
+  /** Value sold in the location's current calendar month. */
+  soldMonthCents: z.int(),
+  /** Value redeemed in the location's current calendar month (net of reversals). */
+  redeemedMonthCents: z.int(),
+  /** Open balance of every active card: what the location still owes in food and drink. */
+  outstandingCents: z.int(),
+});
+export type GiftCardTotals = z.infer<typeof GiftCardTotals>;
+
+export const GiftCardList = z.object({
+  items: z.array(GiftCard),
+  nextCursor: z.string().nullable(),
+  totals: GiftCardTotals,
+});
+export type GiftCardList = z.infer<typeof GiftCardList>;
+
+export const GiftCardListQuery = z.strictObject({
+  /** Last four of the code, or part of the buyer's or recipient's name. */
+  q: z.string().trim().min(1).max(80).optional(),
+  status: GiftCardStatus.optional(),
+  kind: GiftCardKind.optional(),
+  cursor: z.string().max(200).optional(),
+});
+export type GiftCardListQuery = z.infer<typeof GiftCardListQuery>;
+
+const PersonName = z.string().trim().min(1).max(120);
+
+export const SellGiftCardRequest = z.strictObject({
+  productId: z.uuid(),
+  /** Gift card: one of the product's amounts or a free amount within its range. Package: leave out. */
+  amountCents: Cents.optional(),
+  buyerName: PersonName,
+  buyerEmail: z.email().max(254).nullable().default(null),
+  recipientName: PersonName.nullable().default(null),
+  message: z.string().trim().min(1).max(500).nullable().default(null),
+  paymentMethod: GiftCardPaymentMethod,
+});
+export type SellGiftCardRequest = z.input<typeof SellGiftCardRequest>;
+
+/**
+ * The only answer that carries the code, formatted ABCD-EFGH-JKLM-NPQR. A
+ * repeat of the same sale (same Idempotency-Key) answers the same card with
+ * `code: null`: the stored answer never holds the code (register DR-168).
+ */
+export const SoldGiftCard = z.object({ code: z.string().nullable(), card: GiftCardDetail });
+export type SoldGiftCard = z.infer<typeof SoldGiftCard>;
+
+export const LookupGiftCardRequest = z.strictObject({
+  code: z
+    .string()
+    .max(40)
+    .transform(normaliseGiftCardCode)
+    .pipe(
+      z
+        .string()
+        .length(GIFT_CARD_CODE_LENGTH)
+        .regex(/^[A-HJ-NP-Z2-9]+$/),
+    ),
+});
+export type LookupGiftCardRequest = z.input<typeof LookupGiftCardRequest>;
+
+export const RedeemGiftCardRequest = z.strictObject({
+  /** Gift card: the amount used, at most the balance. Package: leave out — it is used whole. */
+  amountCents: Cents.optional(),
+  /** Today's reservation of the guest, when known. */
+  reservationId: z.uuid().nullable().default(null),
+  version: z.int().min(1),
+});
+export type RedeemGiftCardRequest = z.input<typeof RedeemGiftCardRequest>;
+
+const Reason = z.string().trim().min(1).max(300);
+
+/** Undo one redemption. The same business day needs giftcard.redeem; later, giftcard.adjust. */
+export const ReverseGiftCardEntryRequest = z.strictObject({
+  entryId: z.uuid(),
+  reason: Reason,
+  version: z.int().min(1),
+});
+export type ReverseGiftCardEntryRequest = z.infer<typeof ReverseGiftCardEntryRequest>;
+
+export const ExtendGiftCardRequest = z.strictObject({
+  expiresOn: LocalDate,
+  reason: Reason.nullable().default(null),
+  version: z.int().min(1),
+});
+export type ExtendGiftCardRequest = z.input<typeof ExtendGiftCardRequest>;
+
+export const CancelGiftCardRequest = z.strictObject({ reason: Reason, version: z.int().min(1) });
+export type CancelGiftCardRequest = z.infer<typeof CancelGiftCardRequest>;

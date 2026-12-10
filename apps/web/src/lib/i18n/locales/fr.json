@@ -2771,7 +2771,8 @@
         "service": "Pendant le service",
         "guests": "Clients",
         "setup": "Configuration",
-        "management": "Gestion"
+        "management": "Gestion",
+        "giftcards": "Bons cadeaux"
       },
       "roles": {
         "floor_staff": "Personnel de salle",
@@ -2873,6 +2874,26 @@
         "user_manage": {
           "name": "Gérer le personnel",
           "hint": "Inviter des collègues et changer les fonctions et les droits."
+        },
+        "giftcard_read": {
+          "name": "Voir les bons cadeaux",
+          "hint": "Les bons et formules vendus, leur solde et leur historique."
+        },
+        "giftcard_sell": {
+          "name": "Vendre des bons cadeaux",
+          "hint": "Vendre un bon ou une formule au comptoir."
+        },
+        "giftcard_redeem": {
+          "name": "Utiliser des bons cadeaux",
+          "hint": "Débiter un montant ou utiliser une formule, et l’annuler le jour même."
+        },
+        "giftcard_adjust": {
+          "name": "Corriger des bons cadeaux",
+          "hint": "Prolonger ou annuler un bon."
+        },
+        "giftcard_manage": {
+          "name": "Configurer les bons cadeaux",
+          "hint": "Choisir les bons et formules que vous vendez."
         }
       },
       "add": "Collaborateur",

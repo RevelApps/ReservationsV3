@@ -38,6 +38,7 @@ const READ_ONLY_KEEPS: ReadonlySet<PermissionKey> = new Set<PermissionKey>([
   'audit.read',
   'audit.activity_read',
   'organisation.read',
+  'giftcard.read',
 ]);
 
 /** True when the organisation's trial ended its grace period (the server answers changes 403 TRIAL_READ_ONLY). */

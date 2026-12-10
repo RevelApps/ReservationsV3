@@ -2771,7 +2771,8 @@
         "service": "During service",
         "guests": "Guests",
         "setup": "Setup",
-        "management": "Management"
+        "management": "Management",
+        "giftcards": "Gift cards"
       },
       "roles": {
         "floor_staff": "Floor staff",
@@ -2873,6 +2874,26 @@
         "user_manage": {
           "name": "Manage staff",
           "hint": "Invite colleagues and change roles and permissions."
+        },
+        "giftcard_read": {
+          "name": "View gift cards",
+          "hint": "Sold cards and packages, their balance and history."
+        },
+        "giftcard_sell": {
+          "name": "Sell gift cards",
+          "hint": "Sell a card or package at the counter."
+        },
+        "giftcard_redeem": {
+          "name": "Redeem gift cards",
+          "hint": "Take off an amount or use a package, and undo that the same day."
+        },
+        "giftcard_adjust": {
+          "name": "Correct gift cards",
+          "hint": "Extend or cancel a card."
+        },
+        "giftcard_manage": {
+          "name": "Set up gift cards",
+          "hint": "Choose which cards and packages you sell."
         }
       },
       "add": "Staff member",

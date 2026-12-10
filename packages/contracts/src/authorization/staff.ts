@@ -45,6 +45,11 @@ export const PERMISSION_GROUPS = [
     group: 'management',
     keys: ['report.read', 'prediction.read', 'audit.activity_read', 'audit.read', 'user.manage'],
   },
+  // FEAT-025 (register DR-164): a manager can let a waiter sell or redeem gift cards.
+  {
+    group: 'giftcards',
+    keys: ['giftcard.read', 'giftcard.sell', 'giftcard.redeem', 'giftcard.adjust', 'giftcard.manage'],
+  },
 ] as const satisfies readonly { group: string; keys: readonly Key[] }[];
 
 export const OVERRIDABLE_PERMISSIONS: readonly Key[] = PERMISSION_GROUPS.flatMap((g) => g.keys);

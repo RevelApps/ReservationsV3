@@ -1,5 +1,6 @@
 import type { ObjectStore } from '@guestit/backend';
 import { AttachmentLinks } from '../../src/modules/files/attachment-links';
+import { GiftCardCodes } from '../../src/modules/gift-cards/gift-card-codes';
 import { OBJECT_STORE } from '../../src/modules/files/attachments.service';
 import { IMPORT_STORE } from '../../src/modules/import/import.service';
 import { API_JOBS_CONFIG } from '../../src/modules/import/import-jobs.runner';
@@ -8,6 +9,7 @@ import type { INestApplication, Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Request } from 'express';
 import { AppModule } from '../../src/app.module';
+import { randomBytes } from 'node:crypto';
 import { Writable } from 'node:stream';
 import { createLogger } from '@guestit/observability/node';
 import { Clock } from '../../src/common/clock';
@@ -150,6 +152,9 @@ export class TestCaptcha extends CaptchaVerifier {
 
 export async function startTestApp(options: TestAppOptions): Promise<INestApplication> {
   let builder = Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
+    // FEAT-025: every test app can sell gift cards, with a key of its own.
+    .overrideProvider(GiftCardCodes)
+    .useValue(new GiftCardCodes(randomBytes(32).toString('base64url')))
     .overrideProvider(DATABASE)
     .useValue(createDatabase(options.url, { maxConnections: options.maxConnections ?? 4 }))
     .overrideProvider(JOBS_CONNECTION)

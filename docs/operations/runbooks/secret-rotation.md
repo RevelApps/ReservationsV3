@@ -8,6 +8,7 @@ never in the repository (`DEPLOYMENT-AND-OPERATIONS.md` § Configuration).
 |---|---|---|
 | `DATABASE_URL` / `DATABASE_MIGRATION_URL` passwords | none for users | set a new password on the login, update the secret, restart api and worker one instance at a time |
 | `ATTACHMENT_LINK_SECRET` | open download links (5 minutes) stop working | new random value (≥ 32 characters), restart api |
+| `GIFT_CARD_CODE_SECRET` | every sold gift card code stops being found (lookup answers 404) | **do not rotate** while cards are valid; only after a leak, with a re-keying plan agreed with the product owner (FEAT-025) |
 | `MESSAGING_WEBHOOK_SECRET`, `EMAIL_WEBHOOK_SECRET` | webhooks with the old signature are refused | rotate at the provider and here at the same time |
 | `ENCRYPTION_KEY` | stored POS signing secrets become unreadable: those connections answer 401 until the restaurant issues a new secret | only when it leaked; plan with the restaurants that use a POS |
 | Provider API keys (email, SMS, storage, AI) | none if done in order | create the new key at the provider, update the secret, restart, then revoke the old key |

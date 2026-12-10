@@ -1,0 +1,915 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import {
+  type ArchiveGiftCardProductRequest,
+  type CancelGiftCardRequest,
+  type CreateGiftCardProductRequest,
+  type ExtendGiftCardRequest,
+  formatGiftCardCode,
+  GIFT_CARD_LIMITS,
+  type GiftCard,
+  type GiftCardDetail,
+  type GiftCardEntry,
+  type GiftCardEntryKind,
+  type GiftCardKind,
+  type GiftCardList,
+  type GiftCardListQuery,
+  type GiftCardPaymentMethod,
+  type GiftCardProduct,
+  type GiftCardProductList,
+  type GiftCardStatus,
+  type LookupGiftCardRequest,
+  type RedeemGiftCardRequest,
+  type ReverseGiftCardEntryRequest,
+  type SellGiftCardRequest,
+  type SoldGiftCard,
+  type UpdateGiftCardProductRequest,
+} from '@guestit/contracts';
+import { currentBusinessDate } from '@guestit/backend';
+import { type Selectable, sql, type Transaction } from 'kysely';
+import { ApiError } from '../../common/api-error';
+import { Clock } from '../../common/clock';
+import { DATABASE } from '../../database/database.module';
+import type { Database } from '../../database/database';
+import type { DB } from '../../database/db.generated';
+import type { TenantContext } from '../../database/tenant-context';
+import { type AuditActor, AuditWriter } from '../audit/audit-writer';
+import type { IdempotencyCaller, IdempotencyReplayer } from '../idempotency/idempotency';
+import { IdempotencyReplayers } from '../idempotency/idempotency';
+import { PermissionChecker } from '../tenancy/access';
+import { ScopedRepository } from '../tenancy/scoped-repository';
+import { GiftCardCodes } from './gift-card-codes';
+import { addMonths, decodeCursor, encodeCursor, likePattern, monthOf } from './gift-card-rules';
+
+export const GIFT_CARD_SALE_REPLAY = 'gift-card-sale';
+
+/** A card row with its current balance (the balance_after of its highest seq). */
+type CardRow = Awaited<ReturnType<ReturnType<GiftCardsService['cardRows']>['executeTakeFirstOrThrow']>>;
+
+/**
+ * Gift cards and packages (FEAT-025 P1; register DR-164). The rules:
+ * - no money moves through Guestit (decision B19): a sale records how the
+ *   restaurant was paid;
+ * - the balance is never stored: every change is a new ledger entry, numbered
+ *   per card and written under a row lock on the card, and the database
+ *   refuses a negative balance and any change to an entry;
+ * - the code is returned once, by the sale; it is never logged, audited,
+ *   stored in clear or answered again (register DR-168);
+ * - a shared card (from an organisation-wide product) is valid in every
+ *   location of its organisation and is 404 everywhere else.
+ */
+@Injectable()
+export class GiftCardsService extends ScopedRepository implements IdempotencyReplayer {
+  constructor(
+    @Inject(DATABASE) database: Database | null,
+    @Inject(Clock) private readonly clock: Clock,
+    @Inject(AuditWriter) private readonly audit: AuditWriter,
+    @Inject(PermissionChecker) private readonly permissions: PermissionChecker,
+    @Inject(GiftCardCodes) private readonly codes: GiftCardCodes | null,
+    @Inject(IdempotencyReplayers) replayers: IdempotencyReplayers,
+  ) {
+    super(database);
+    replayers.register(GIFT_CARD_SALE_REPLAY, this);
+  }
+
+  // ── Products ──────────────────────────────────────────────────────────────
+
+  listProducts(scope: TenantContext): Promise<GiftCardProductList> {
+    return this.inScope(scope, async (trx) => {
+      await ownLocation(trx, scope);
+      const rows = await this.productRows(trx, scope).where('archived_at', 'is', null).execute();
+      return { items: rows.map(toProduct) };
+    });
+  }
+
+  createProduct(scope: TenantContext, body: CreateGiftCardProductRequest, actor: AuditActor): Promise<GiftCardProduct> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const { currency } = await ownLocation(trx, scope);
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${`gift-card-products:${location}`}))`.execute(trx);
+      const count = await trx
+        .selectFrom('gift_card_product')
+        .select((eb) => [eb.fn.countAll<string>().as('n'), sql<number>`coalesce(max(position), -1)::int`.as('last')])
+        .where('organisation_id', '=', scope.organisationId)
+        .where('location_id', '=', location)
+        .where('archived_at', 'is', null)
+        .executeTakeFirstOrThrow();
+      if (Number(count.n) >= GIFT_CARD_LIMITS.productsPerLocation) {
+        throw ApiError.conflict(
+          'GIFT_CARD_PRODUCT_LIMIT',
+          `A location can sell at most ${GIFT_CARD_LIMITS.productsPerLocation} gift cards and packages.`,
+        );
+      }
+      const now = this.clock.now();
+      const row = await trx
+        .insertInto('gift_card_product')
+        .values({
+          organisation_id: scope.organisationId,
+          location_id: location,
+          kind: body.kind,
+          currency,
+          position: count.last + 1,
+          created_at: now,
+          updated_at: now,
+          created_by: actor.actorId,
+          ...productColumns(body),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const product = await this.product(trx, scope, row.id);
+      await this.write(trx, scope, actor, 'gift_card_product.create', 'gift_card_product', row.id, null, product);
+      return product;
+    });
+  }
+
+  updateProduct(
+    scope: TenantContext,
+    id: string,
+    body: UpdateGiftCardProductRequest,
+    actor: AuditActor,
+  ): Promise<GiftCardProduct> {
+    return this.inScope(scope, async (trx) => {
+      const before = await this.product(trx, scope, id, { own: true, lock: true });
+      if (before.version !== body.version) throw stale('product');
+      if (before.kind !== body.kind) {
+        throw new ApiError(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'validation',
+          'GIFT_CARD_KIND_FIXED',
+          'A gift card stays a gift card and a package a package; make a new product instead.',
+          [{ field: 'kind', code: 'GIFT_CARD_KIND_FIXED' }],
+        );
+      }
+      await trx
+        .updateTable('gift_card_product')
+        .set((eb) => ({ ...productColumns(body), updated_at: this.clock.now(), version: eb('version', '+', 1) }))
+        .where('organisation_id', '=', scope.organisationId)
+        .where('location_id', '=', locationOf(scope))
+        .where('id', '=', id)
+        .execute();
+      const after = await this.product(trx, scope, id);
+      await this.write(trx, scope, actor, 'gift_card_product.update', 'gift_card_product', id, before, after);
+      return after;
+    });
+  }
+
+  archiveProduct(
+    scope: TenantContext,
+    id: string,
+    body: ArchiveGiftCardProductRequest,
+    actor: AuditActor,
+  ): Promise<GiftCardProduct> {
+    return this.inScope(scope, async (trx) => {
+      const before = await this.product(trx, scope, id, { own: true, lock: true });
+      if (before.version !== body.version) throw stale('product');
+      const now = this.clock.now();
+      await trx
+        .updateTable('gift_card_product')
+        .set((eb) => ({ archived_at: now, active: false, updated_at: now, version: eb('version', '+', 1) }))
+        .where('organisation_id', '=', scope.organisationId)
+        .where('location_id', '=', locationOf(scope))
+        .where('id', '=', id)
+        .execute();
+      const after = await this.product(trx, scope, id, { archived: true });
+      await this.write(trx, scope, actor, 'gift_card_product.archive', 'gift_card_product', id, before, after);
+      return after;
+    });
+  }
+
+  // ── Cards ─────────────────────────────────────────────────────────────────
+
+  list(scope: TenantContext, query: GiftCardListQuery): Promise<GiftCardList> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const { zone, currency } = await ownLocation(trx, scope);
+      let rows = this.cardRows(trx, scope);
+      if (query.status) rows = rows.where('c.status', '=', query.status);
+      if (query.kind) rows = rows.where('c.kind', '=', query.kind);
+      if (query.q) {
+        const q = query.q;
+        const pattern = likePattern(q);
+        rows = rows.where((eb) =>
+          eb.or([
+            eb('c.code_last4', '=', q.toUpperCase()),
+            eb('c.buyer_name', 'ilike', pattern),
+            eb('c.recipient_name', 'ilike', pattern),
+          ]),
+        );
+      }
+      if (query.cursor) {
+        const cursor = decodeCursor(query.cursor);
+        if (!cursor) throw ApiError.validation([{ field: 'cursor', code: 'invalid' }]);
+        rows = rows.where((eb) =>
+          eb.or([
+            eb('c.created_at', '<', new Date(cursor.createdAt)),
+            eb.and([eb('c.created_at', '=', new Date(cursor.createdAt)), eb('c.id', '<', cursor.id)]),
+          ]),
+        );
+      }
+      const page = await rows
+        .orderBy('c.created_at', 'desc')
+        .orderBy('c.id', 'desc')
+        .limit(GIFT_CARD_LIMITS.pageSize + 1)
+        .execute();
+      const items = page.slice(0, GIFT_CARD_LIMITS.pageSize).map(toCard);
+      const last = items[items.length - 1];
+      const nextCursor =
+        page.length > GIFT_CARD_LIMITS.pageSize && last
+          ? encodeCursor({ createdAt: last.createdAt, id: last.id })
+          : null;
+
+      const today = await currentBusinessDate(trx, location, zone, this.clock.now());
+      const month = monthOf(today);
+      const flows = await trx
+        .selectFrom('gift_card_entry')
+        .select([
+          sql<string>`coalesce(sum(amount_cents) FILTER (WHERE kind = 'issue'), 0)`.as('sold'),
+          sql<string>`coalesce(-sum(amount_cents) FILTER (WHERE kind IN ('redeem', 'reverse')), 0)`.as('redeemed'),
+        ])
+        .where('organisation_id', '=', scope.organisationId)
+        .where('location_id', '=', location)
+        .where('business_date', '>=', sql<Date>`${month.first}::date`)
+        .where('business_date', '<=', sql<Date>`${month.last}::date`)
+        .executeTakeFirstOrThrow();
+      const outstanding = await trx
+        .selectFrom('gift_card as c')
+        .select(sql<string>`coalesce(sum(${balanceOf()}), 0)`.as('open'))
+        .where('c.organisation_id', '=', scope.organisationId)
+        .where('c.location_id', '=', location)
+        .where('c.status', '=', 'active')
+        .executeTakeFirstOrThrow();
+      return {
+        items,
+        nextCursor,
+        totals: {
+          currency,
+          soldMonthCents: Number(flows.sold),
+          redeemedMonthCents: Number(flows.redeemed),
+          outstandingCents: Number(outstanding.open),
+        },
+      };
+    });
+  }
+
+  get(scope: TenantContext, id: string): Promise<GiftCardDetail> {
+    return this.inScope(scope, async (trx) => {
+      await ownLocation(trx, scope);
+      return this.detail(trx, scope, await this.card(trx, scope, id));
+    });
+  }
+
+  lookup(scope: TenantContext, body: LookupGiftCardRequest): Promise<GiftCardDetail> {
+    const codes = this.codesOrUnavailable();
+    return this.inScope(scope, async (trx) => {
+      await ownLocation(trx, scope);
+      const row = await this.cardRows(trx, scope).where('c.code_hmac', '=', codes.hmac(body.code)).executeTakeFirst();
+      // Unknown and "sold elsewhere, not shared" are the same answer.
+      if (!row) throw ApiError.notFound();
+      return this.detail(trx, scope, row);
+    });
+  }
+
+  sell(scope: TenantContext, body: SellGiftCardRequest, actor: AuditActor): Promise<SoldGiftCard> {
+    const codes = this.codesOrUnavailable();
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const { zone } = await ownLocation(trx, scope);
+      const product = await this.product(trx, scope, body.productId);
+      if (!product.active) {
+        throw new ApiError(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          'validation',
+          'GIFT_CARD_PRODUCT_INACTIVE',
+          'This gift card or package is not on sale.',
+          [{ field: 'productId', code: 'GIFT_CARD_PRODUCT_INACTIVE' }],
+        );
+      }
+      const value = saleValue(product, body.amountCents);
+      const now = this.clock.now();
+      const today = await currentBusinessDate(trx, location, zone, now);
+      const code = codes.newCode();
+      const token = codes.newToken();
+      const card = await trx
+        .insertInto('gift_card')
+        .values({
+          organisation_id: scope.organisationId,
+          location_id: location,
+          product_id: product.id,
+          kind: product.kind,
+          product_name: product.name,
+          package_guests: product.guests,
+          package_includes: product.includes,
+          currency: product.currency,
+          initial_cents: value,
+          shared: product.shared,
+          code_hmac: codes.hmac(code),
+          code_last4: code.slice(-4),
+          public_token_hash: token.hash,
+          issued_on: today,
+          expires_on: addMonths(today, product.validityMonths),
+          buyer_name: body.buyerName,
+          buyer_email: body.buyerEmail ?? null,
+          recipient_name: body.recipientName ?? null,
+          message: body.message ?? null,
+          payment_method: body.paymentMethod,
+          created_at: now,
+          created_by: actor.actorId,
+          updated_at: now,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await this.entry(trx, scope, card.id, 1, {
+        kind: 'issue',
+        amount: value,
+        balanceAfter: value,
+        businessDate: today,
+        actor,
+        now,
+      });
+      const detail = await this.detail(trx, scope, await this.card(trx, scope, card.id));
+      await this.write(trx, scope, actor, 'gift_card.sell', 'gift_card', card.id, null, auditView(detail));
+      // P1 slice 1: the voucher e-mail follows with register DR-168.
+      return { code: formatGiftCardCode(code), card: detail };
+    });
+  }
+
+  redeem(scope: TenantContext, id: string, body: RedeemGiftCardRequest, actor: AuditActor): Promise<GiftCardDetail> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const { zone } = await ownLocation(trx, scope);
+      const card = await this.card(trx, scope, id, true);
+      if (card.version !== body.version) throw stale('card');
+      const now = this.clock.now();
+      const today = await currentBusinessDate(trx, location, zone, now);
+      if (card.status !== 'active') throw notActive(card.status as GiftCardStatus);
+      if (localDate(card.expires_on) < today) {
+        throw ApiError.conflict('GIFT_CARD_EXPIRED', 'This card has expired; a manager can extend it.');
+      }
+      const balance = Number(card.balance);
+      let amount: number;
+      if (card.kind === 'package') {
+        if (body.amountCents !== undefined) {
+          throw ApiError.validation([{ field: 'amountCents', code: 'GIFT_CARD_PACKAGE_WHOLE' }]);
+        }
+        amount = balance;
+      } else {
+        if (body.amountCents === undefined) throw ApiError.validation([{ field: 'amountCents', code: 'required' }]);
+        amount = body.amountCents;
+        if (amount > balance) {
+          throw ApiError.conflict('GIFT_CARD_BALANCE_TOO_LOW', 'The amount is more than the balance of the card.');
+        }
+      }
+      const reservationId = body.reservationId ?? null;
+      if (reservationId) await ownReservation(trx, scope, reservationId);
+      const after = balance - amount;
+      await this.entry(trx, scope, id, Number(card.seq) + 1, {
+        kind: 'redeem',
+        amount: -amount,
+        balanceAfter: after,
+        businessDate: today,
+        reservationId,
+        actor,
+        now,
+      });
+      await this.bump(trx, scope, id, after === 0 ? 'used' : 'active', now);
+      const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
+      await this.write(trx, scope, actor, 'gift_card.redeem', 'gift_card', id, null, {
+        amountCents: amount,
+        balanceAfterCents: after,
+        reservationId,
+      });
+      return detail;
+    });
+  }
+
+  reverse(
+    scope: TenantContext,
+    id: string,
+    body: ReverseGiftCardEntryRequest,
+    actor: AuditActor,
+  ): Promise<GiftCardDetail> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const { zone } = await ownLocation(trx, scope);
+      const card = await this.card(trx, scope, id, true);
+      if (card.version !== body.version) throw stale('card');
+      if (card.status !== 'active' && card.status !== 'used') throw notActive(card.status as GiftCardStatus);
+      const target = await trx
+        .selectFrom('gift_card_entry as e')
+        .select(['e.id', 'e.kind', 'e.amount_cents', sql<string>`to_char(e.business_date, 'YYYY-MM-DD')`.as('day')])
+        .select((eb) =>
+          eb
+            .exists(eb.selectFrom('gift_card_entry as r').select('r.id').whereRef('r.reverses_entry_id', '=', 'e.id'))
+            .as('reversed'),
+        )
+        .where('e.organisation_id', '=', scope.organisationId)
+        .where('e.gift_card_id', '=', id)
+        .where('e.id', '=', body.entryId)
+        .executeTakeFirst();
+      if (!target || target.kind !== 'redeem' || target.reversed) {
+        throw ApiError.conflict('GIFT_CARD_ENTRY_NOT_REVERSIBLE', 'Only a redemption can be undone, and only once.');
+      }
+      const now = this.clock.now();
+      const today = await currentBusinessDate(trx, location, zone, now);
+      // The same business day is part of redeeming; later it is a correction (FEAT-025 § 3.4).
+      if (target.day !== today && actor.actorId) {
+        const decision = await this.permissions.decide(actor.actorId, 'giftcard.adjust', {
+          organisationId: scope.organisationId,
+          locationId: location,
+        });
+        if (decision !== 'granted') throw ApiError.forbidden();
+      }
+      const amount = -target.amount_cents;
+      const after = Number(card.balance) + amount;
+      await this.entry(trx, scope, id, Number(card.seq) + 1, {
+        kind: 'reverse',
+        amount,
+        balanceAfter: after,
+        businessDate: today,
+        reversesEntryId: target.id,
+        reason: body.reason,
+        actor,
+        now,
+      });
+      await this.bump(trx, scope, id, 'active', now);
+      const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
+      await this.write(trx, scope, actor, 'gift_card.reverse', 'gift_card', id, null, {
+        entryId: target.id,
+        amountCents: amount,
+        balanceAfterCents: after,
+        reason: body.reason,
+      });
+      return detail;
+    });
+  }
+
+  extend(scope: TenantContext, id: string, body: ExtendGiftCardRequest, actor: AuditActor): Promise<GiftCardDetail> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const { zone } = await ownLocation(trx, scope);
+      const card = await this.card(trx, scope, id, true);
+      if (card.version !== body.version) throw stale('card');
+      if (card.status !== 'active' && card.status !== 'expired') {
+        throw ApiError.conflict(
+          'GIFT_CARD_NOT_EXTENDABLE',
+          'Only a card that is valid or has expired can be extended.',
+        );
+      }
+      const now = this.clock.now();
+      const today = await currentBusinessDate(trx, location, zone, now);
+      const current = localDate(card.expires_on);
+      if (body.expiresOn <= current || body.expiresOn < today) {
+        throw ApiError.validation([{ field: 'expiresOn', code: 'GIFT_CARD_EXPIRY_NOT_LATER' }]);
+      }
+      // An expired card gets back what its expiry wrote off.
+      let restore = 0;
+      if (card.status === 'expired') {
+        const expiry = await trx
+          .selectFrom('gift_card_entry')
+          .select('amount_cents')
+          .where('organisation_id', '=', scope.organisationId)
+          .where('gift_card_id', '=', id)
+          .where('kind', '=', 'expire')
+          .orderBy('seq', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        restore = -(expiry?.amount_cents ?? 0);
+      }
+      const after = Number(card.balance) + restore;
+      await this.entry(trx, scope, id, Number(card.seq) + 1, {
+        kind: 'extend',
+        amount: restore,
+        balanceAfter: after,
+        businessDate: today,
+        expiresOn: body.expiresOn,
+        reason: body.reason ?? null,
+        actor,
+        now,
+      });
+      await trx
+        .updateTable('gift_card')
+        .set((eb) => ({
+          expires_on: body.expiresOn,
+          status: after > 0 ? 'active' : 'used',
+          updated_at: now,
+          version: eb('version', '+', 1),
+        }))
+        .where('organisation_id', '=', scope.organisationId)
+        .where('id', '=', id)
+        .execute();
+      const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
+      await this.write(trx, scope, actor, 'gift_card.extend', 'gift_card', id, null, {
+        expiresOnBefore: current,
+        expiresOn: body.expiresOn,
+        restoredCents: restore,
+        reason: body.reason ?? null,
+      });
+      return detail;
+    });
+  }
+
+  cancel(scope: TenantContext, id: string, body: CancelGiftCardRequest, actor: AuditActor): Promise<GiftCardDetail> {
+    const location = locationOf(scope);
+    return this.inScope(scope, async (trx) => {
+      const { zone } = await ownLocation(trx, scope);
+      const card = await this.card(trx, scope, id, true);
+      if (card.version !== body.version) throw stale('card');
+      if (card.status !== 'active') throw notActive(card.status as GiftCardStatus);
+      const now = this.clock.now();
+      const today = await currentBusinessDate(trx, location, zone, now);
+      const balance = Number(card.balance);
+      await this.entry(trx, scope, id, Number(card.seq) + 1, {
+        kind: 'cancel',
+        amount: -balance,
+        balanceAfter: 0,
+        businessDate: today,
+        reason: body.reason,
+        actor,
+        now,
+      });
+      await this.bump(trx, scope, id, 'cancelled', now);
+      const detail = await this.detail(trx, scope, await this.card(trx, scope, id));
+      await this.write(trx, scope, actor, 'gift_card.cancel', 'gift_card', id, null, {
+        writtenOffCents: balance,
+        reason: body.reason,
+      });
+      return detail;
+    });
+  }
+
+  // ── Replay of a sale (IdempotencyReplayer) ───────────────────────────────
+
+  /** The stored answer never holds the code. */
+  strip(body: unknown): unknown {
+    return { ...(body as SoldGiftCard), code: null };
+  }
+
+  replay(body: unknown, _caller: IdempotencyCaller): Promise<unknown> {
+    return Promise.resolve(body);
+  }
+
+  // ── Reading ───────────────────────────────────────────────────────────────
+
+  private codesOrUnavailable(): GiftCardCodes {
+    if (!this.codes) {
+      throw new ApiError(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'server',
+        'GIFT_CARDS_UNAVAILABLE',
+        'Gift cards are not available at the moment.',
+      );
+    }
+    return this.codes;
+  }
+
+  private productRows(trx: Transaction<DB>, scope: TenantContext) {
+    const location = locationOf(scope);
+    return trx
+      .selectFrom('gift_card_product')
+      .selectAll()
+      .where('organisation_id', '=', scope.organisationId)
+      .where((eb) => eb.or([eb('location_id', '=', location), eb('location_id', 'is', null)]))
+      .orderBy(sql`location_id IS NOT NULL`)
+      .orderBy('position')
+      .orderBy('id');
+  }
+
+  private async product(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    options: { own?: boolean; lock?: boolean; archived?: boolean } = {},
+  ): Promise<GiftCardProduct> {
+    let query = this.productRows(trx, scope).where('id', '=', id);
+    if (!options.archived) query = query.where('archived_at', 'is', null);
+    // A shared product belongs to HQ: a location cannot change it.
+    if (options.own) query = query.where('location_id', '=', locationOf(scope));
+    if (options.lock) query = query.forUpdate();
+    const row = await query.executeTakeFirst();
+    if (!row) throw ApiError.notFound();
+    return toProduct(row);
+  }
+
+  /** Cards visible at the location: sold here, or shared within the organisation. */
+  cardRows(trx: Transaction<DB>, scope: TenantContext) {
+    const location = locationOf(scope);
+    return trx
+      .selectFrom('gift_card as c')
+      .select([
+        'c.id',
+        'c.location_id',
+        'c.product_id',
+        'c.kind',
+        'c.product_name',
+        'c.package_guests',
+        'c.package_includes',
+        'c.currency',
+        'c.initial_cents',
+        'c.code_last4',
+        'c.status',
+        'c.shared',
+        sql<string>`to_char(c.issued_on, 'YYYY-MM-DD')`.as('issued_on'),
+        sql<string>`to_char(c.expires_on, 'YYYY-MM-DD')`.as('expires_on'),
+        'c.buyer_name',
+        'c.buyer_email',
+        'c.recipient_name',
+        'c.message',
+        'c.payment_method',
+        'c.version',
+        'c.created_at',
+        balanceOf().as('balance'),
+        sql<number>`(SELECT max(e.seq) FROM gift_card_entry e WHERE e.gift_card_id = c.id)`.as('seq'),
+      ])
+      .where('c.organisation_id', '=', scope.organisationId)
+      .where((eb) => eb.or([eb('c.location_id', '=', location), eb('c.shared', '=', true)]));
+  }
+
+  private async card(trx: Transaction<DB>, scope: TenantContext, id: string, lock = false): Promise<CardRow> {
+    let query = this.cardRows(trx, scope).where('c.id', '=', id);
+    if (lock) query = query.forUpdate();
+    const row = await query.executeTakeFirst();
+    if (!row) throw ApiError.notFound();
+    return row;
+  }
+
+  private async detail(trx: Transaction<DB>, scope: TenantContext, row: CardRow): Promise<GiftCardDetail> {
+    const entries = await trx
+      .selectFrom('gift_card_entry as e')
+      .leftJoin('user_ as u', 'u.id', 'e.actor_user_id')
+      .leftJoin('gift_card_entry as r', 'r.reverses_entry_id', 'e.id')
+      .select([
+        'e.id',
+        'e.kind',
+        'e.amount_cents',
+        'e.balance_after_cents',
+        'e.location_id',
+        'e.reservation_id',
+        'e.reverses_entry_id',
+        'e.reason',
+        'e.actor_user_id',
+        'e.occurred_at',
+        'u.name as actor_name',
+        'r.id as reversed_by',
+        sql<string>`to_char(e.business_date, 'YYYY-MM-DD')`.as('day'),
+        sql<string | null>`to_char(e.expires_on, 'YYYY-MM-DD')`.as('expires'),
+      ])
+      .where('e.organisation_id', '=', scope.organisationId)
+      .where('e.gift_card_id', '=', row.id)
+      .orderBy('e.seq')
+      .execute();
+    return {
+      ...toCard(row),
+      buyerEmail: row.buyer_email,
+      message: row.message,
+      packageGuests: row.package_guests,
+      packageIncludes: row.package_includes,
+      paymentMethod: row.payment_method as GiftCardPaymentMethod,
+      entries: entries.map((e): GiftCardEntry => ({
+        id: e.id,
+        kind: e.kind as GiftCardEntryKind,
+        amountCents: e.amount_cents,
+        balanceAfterCents: e.balance_after_cents,
+        businessDate: e.day,
+        locationId: e.location_id,
+        reservationId: e.reservation_id,
+        reversesEntryId: e.reverses_entry_id,
+        reversedByEntryId: e.reversed_by,
+        reason: e.reason,
+        expiresOn: e.expires,
+        actorUserId: e.actor_user_id,
+        actorName: e.actor_name,
+        occurredAt: new Date(e.occurred_at).toISOString(),
+      })),
+    };
+  }
+
+  // ── Writing ───────────────────────────────────────────────────────────────
+
+  private async entry(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    cardId: string,
+    seq: number,
+    entry: {
+      kind: GiftCardEntryKind;
+      amount: number;
+      balanceAfter: number;
+      businessDate: string;
+      actor: AuditActor;
+      now: Date;
+      reservationId?: string | null;
+      reversesEntryId?: string;
+      reason?: string | null;
+      expiresOn?: string;
+    },
+  ): Promise<void> {
+    await trx
+      .insertInto('gift_card_entry')
+      .values({
+        organisation_id: scope.organisationId,
+        location_id: locationOf(scope),
+        gift_card_id: cardId,
+        seq,
+        kind: entry.kind,
+        amount_cents: entry.amount,
+        balance_after_cents: entry.balanceAfter,
+        business_date: entry.businessDate,
+        reservation_id: entry.reservationId ?? null,
+        reverses_entry_id: entry.reversesEntryId ?? null,
+        reason: entry.reason ?? null,
+        expires_on: entry.expiresOn ?? null,
+        actor_user_id: entry.actor.actorType === 'staff' ? entry.actor.actorId : null,
+        occurred_at: entry.now,
+      })
+      .execute();
+  }
+
+  private async bump(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    id: string,
+    status: GiftCardStatus,
+    now: Date,
+  ): Promise<void> {
+    await trx
+      .updateTable('gift_card')
+      .set((eb) => ({ status, updated_at: now, version: eb('version', '+', 1) }))
+      .where('organisation_id', '=', scope.organisationId)
+      .where('id', '=', id)
+      .execute();
+  }
+
+  private async write(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    actor: AuditActor,
+    action: string,
+    entityType: 'gift_card' | 'gift_card_product',
+    id: string,
+    before: unknown,
+    after: unknown,
+  ): Promise<void> {
+    await this.audit.tenant(
+      trx,
+      {
+        organisationId: scope.organisationId,
+        locationId: locationOf(scope),
+        ...actor,
+        action,
+        entityType,
+        entityId: id,
+        before: (before ?? null) as never,
+        after: (after ?? null) as never,
+      },
+      this.clock.now(),
+    );
+  }
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+/** The balance of card c: the balance_after of its highest seq. */
+function balanceOf() {
+  return sql<number>`(SELECT e.balance_after_cents FROM gift_card_entry e WHERE e.gift_card_id = c.id ORDER BY e.seq DESC LIMIT 1)`;
+}
+
+function productColumns(body: CreateGiftCardProductRequest | UpdateGiftCardProductRequest) {
+  return {
+    name: body.name,
+    description: body.description || null,
+    amounts_cents: [...body.amountsCents].sort((a, b) => a - b),
+    custom_min_cents: body.customMinCents,
+    custom_max_cents: body.customMaxCents,
+    price_cents: body.priceCents,
+    guests: body.guests,
+    includes: body.includes || null,
+    validity_months: body.validityMonths,
+    active: body.active,
+  };
+}
+
+function toProduct(r: Selectable<DB['gift_card_product']>): GiftCardProduct {
+  return {
+    id: r.id,
+    kind: r.kind as GiftCardKind,
+    name: r.name,
+    description: r.description,
+    currency: r.currency,
+    amountsCents: r.amounts_cents,
+    customMinCents: r.custom_min_cents,
+    customMaxCents: r.custom_max_cents,
+    priceCents: r.price_cents,
+    guests: r.guests,
+    includes: r.includes,
+    validityMonths: r.validity_months,
+    shared: r.location_id === null,
+    active: r.active,
+    position: r.position,
+    version: r.version,
+    updatedAt: new Date(r.updated_at).toISOString(),
+  };
+}
+
+function toCard(row: CardRow): GiftCard {
+  return {
+    id: row.id,
+    kind: row.kind as GiftCardKind,
+    productId: row.product_id,
+    productName: row.product_name,
+    codeLast4: row.code_last4,
+    status: row.status as GiftCardStatus,
+    currency: row.currency,
+    initialCents: row.initial_cents,
+    balanceCents: Number(row.balance),
+    issuedOn: localDate(row.issued_on),
+    expiresOn: localDate(row.expires_on),
+    buyerName: row.buyer_name,
+    recipientName: row.recipient_name,
+    shared: row.shared,
+    locationId: row.location_id,
+    version: row.version,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+/** What the audit keeps of a sale: no code, no buyer contact, no names (FEAT-025 § 7). */
+function auditView(card: GiftCardDetail) {
+  return {
+    kind: card.kind,
+    productId: card.productId,
+    productName: card.productName,
+    codeLast4: card.codeLast4,
+    initialCents: card.initialCents,
+    currency: card.currency,
+    issuedOn: card.issuedOn,
+    expiresOn: card.expiresOn,
+    paymentMethod: card.paymentMethod,
+    shared: card.shared,
+  };
+}
+
+/** The value of a sale: a gift card amount on offer, or the package price. */
+function saleValue(product: GiftCardProduct, amount: number | undefined): number {
+  const notOffered = () =>
+    new ApiError(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'validation',
+      'GIFT_CARD_AMOUNT_NOT_OFFERED',
+      'This amount is not offered for this gift card.',
+      [{ field: 'amountCents', code: 'GIFT_CARD_AMOUNT_NOT_OFFERED' }],
+    );
+  if (product.kind === 'package') {
+    if (amount !== undefined && amount !== product.priceCents) throw notOffered();
+    return product.priceCents!;
+  }
+  if (amount === undefined) throw ApiError.validation([{ field: 'amountCents', code: 'required' }]);
+  const fixed = product.amountsCents.includes(amount);
+  const free =
+    product.customMinCents !== null &&
+    product.customMaxCents !== null &&
+    amount >= product.customMinCents &&
+    amount <= product.customMaxCents;
+  if (!fixed && !free) throw notOffered();
+  return amount;
+}
+
+async function ownLocation(trx: Transaction<DB>, scope: TenantContext): Promise<{ zone: string; currency: string }> {
+  const location = await trx
+    .selectFrom('location')
+    .select(['timezone'])
+    .where('organisation_id', '=', scope.organisationId)
+    .where('id', '=', locationOf(scope))
+    .executeTakeFirst();
+  if (!location) throw ApiError.notFound();
+  // P1: euro only (Guestit's markets); the column keeps room for more.
+  return { zone: location.timezone, currency: 'EUR' };
+}
+
+async function ownReservation(trx: Transaction<DB>, scope: TenantContext, id: string): Promise<void> {
+  const row = await trx
+    .selectFrom('reservation')
+    .select('id')
+    .where('organisation_id', '=', scope.organisationId)
+    .where('location_id', '=', locationOf(scope))
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (!row) throw ApiError.validation([{ field: 'reservationId', code: 'not_found' }]);
+}
+
+function locationOf(scope: TenantContext): string {
+  if (!scope.locationId) throw new Error('gift cards need a location scope');
+  return scope.locationId;
+}
+
+/** Dates are read with to_char (YYYY-MM-DD), so no zone can shift them. */
+function localDate(value: string): string {
+  return value;
+}
+
+function stale(what: 'card' | 'product'): ApiError {
+  return ApiError.conflict('STALE_VERSION', `The ${what} was changed by someone else; reload and try again.`);
+}
+
+function notActive(status: GiftCardStatus): ApiError {
+  const why = { used: 'is used up', expired: 'has expired', cancelled: 'was cancelled', active: 'is active' }[status];
+  return ApiError.conflict('GIFT_CARD_NOT_ACTIVE', `This card ${why}.`);
+}

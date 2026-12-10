@@ -2771,7 +2771,8 @@
         "service": "Während der Schicht",
         "guests": "Gäste",
         "setup": "Einrichtung",
-        "management": "Verwaltung"
+        "management": "Verwaltung",
+        "giftcards": "Gutscheine"
       },
       "roles": {
         "floor_staff": "Service",
@@ -2873,6 +2874,26 @@
         "user_manage": {
           "name": "Mitarbeitende verwalten",
           "hint": "Kolleginnen und Kollegen einladen, Rollen und Rechte ändern."
+        },
+        "giftcard_read": {
+          "name": "Gutscheine ansehen",
+          "hint": "Verkaufte Gutscheine und Arrangements, Guthaben und Verlauf."
+        },
+        "giftcard_sell": {
+          "name": "Gutscheine verkaufen",
+          "hint": "Einen Gutschein oder ein Arrangement an der Theke verkaufen."
+        },
+        "giftcard_redeem": {
+          "name": "Gutscheine einlösen",
+          "hint": "Einen Betrag abbuchen oder ein Arrangement nutzen und das am selben Tag rückgängig machen."
+        },
+        "giftcard_adjust": {
+          "name": "Gutscheine korrigieren",
+          "hint": "Einen Gutschein verlängern oder stornieren."
+        },
+        "giftcard_manage": {
+          "name": "Gutscheine einrichten",
+          "hint": "Festlegen, welche Gutscheine und Arrangements Sie verkaufen."
         }
       },
       "add": "Mitarbeiter",

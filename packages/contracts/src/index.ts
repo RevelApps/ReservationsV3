@@ -43,6 +43,7 @@ export * from './attachments/attachments.ts';
 export * from './settings/settings.ts';
 export * from './settings/offer-rules.ts';
 export * from './settings/menus.ts';
+export * from './gift-cards/gift-cards.ts';
 export * from './settings/setup.ts';
 export * from './tenancy/location.ts';
 export * from './waitlist/waitlist.ts';

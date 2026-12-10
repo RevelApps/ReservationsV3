@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | Specification status | **Approved** — product owner 2026-12-10 (O1–O7 answered; SMS provider CM.com with a shared 097 number) |
-| Handover status | Not handed over |
+| Handover status | Handed over 2026-12-10 (product owner in chat) |
 | Implementation status | Not started |
 | Register | DR-165 (scope and phasing), DR-166 (SMS provider), DR-06 (providers) |
 | Provider research | `../../integrations/SMS-PROVIDER-SELECTION.md` |

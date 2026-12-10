@@ -29,6 +29,7 @@ import { ReportingModule } from './modules/reporting/reporting.module';
 import { MessagesModule } from './modules/messages/messages.module';
 import { WidgetDesignModule } from './modules/widget-design/widget-design.module';
 import { MenusModule } from './modules/menus/menus.module';
+import { GiftCardsModule } from './modules/gift-cards/gift-cards.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ReservationTypesModule } from './modules/reservation-types/reservation-types.module';
@@ -68,6 +69,7 @@ import { ServicesModule } from './modules/services/services.module';
     MessagesModule,
     WidgetDesignModule,
     MenusModule,
+    GiftCardsModule,
     SetupModule,
     ReviewsModule,
     PredictionsModule,

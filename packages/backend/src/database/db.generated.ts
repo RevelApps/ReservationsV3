@@ -373,6 +373,77 @@ export interface FloorTable {
   zone_id: string;
 }
 
+export interface GiftCard {
+  buyer_email: string | null;
+  buyer_name: string;
+  code_hmac: Buffer;
+  code_last4: string;
+  created_at: Timestamp;
+  created_by: string | null;
+  currency: string;
+  expires_on: Timestamp;
+  id: Generated<string>;
+  initial_cents: number;
+  issued_on: Timestamp;
+  kind: string;
+  location_id: string;
+  message: string | null;
+  organisation_id: string;
+  package_guests: number | null;
+  package_includes: string | null;
+  payment_method: string;
+  product_id: string;
+  product_name: string;
+  public_token_hash: Buffer;
+  recipient_name: string | null;
+  shared: Generated<boolean>;
+  status: Generated<string>;
+  updated_at: Timestamp;
+  version: Generated<number>;
+}
+
+export interface GiftCardEntry {
+  actor_user_id: string | null;
+  amount_cents: number;
+  balance_after_cents: number;
+  business_date: Timestamp;
+  expires_on: Timestamp | null;
+  gift_card_id: string;
+  id: Generated<string>;
+  kind: string;
+  location_id: string;
+  occurred_at: Timestamp;
+  organisation_id: string;
+  reason: string | null;
+  reservation_id: string | null;
+  reverses_entry_id: string | null;
+  seq: number;
+}
+
+export interface GiftCardProduct {
+  active: Generated<boolean>;
+  amounts_cents: Generated<number[]>;
+  archived_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  currency: Generated<string>;
+  custom_max_cents: number | null;
+  custom_min_cents: number | null;
+  description: string | null;
+  guests: number | null;
+  id: Generated<string>;
+  includes: string | null;
+  kind: string;
+  location_id: string | null;
+  name: string;
+  organisation_id: string;
+  position: Generated<number>;
+  price_cents: number | null;
+  updated_at: Generated<Timestamp>;
+  validity_months: number;
+  version: Generated<number>;
+}
+
 export interface GoogleIntegration {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -1898,6 +1969,9 @@ export interface DB {
   external_restaurant_link: ExternalRestaurantLink;
   external_sync_run: ExternalSyncRun;
   floor_table: FloorTable;
+  gift_card: GiftCard;
+  gift_card_entry: GiftCardEntry;
+  gift_card_product: GiftCardProduct;
   google_integration: GoogleIntegration;
   guest: Guest;
   guest_location_data: GuestLocationData;
