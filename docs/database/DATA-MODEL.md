@@ -1233,8 +1233,9 @@ carry `organisation_id` and row-level security.
   `expires_on` (local business dates; valid up to and including `expires_on`), `status`
   (`active | used | expired | cancelled`), buyer name and e-mail, recipient, message,
   `payment_method` (a label: no money moves through Guestit, decision B19), `shared`, `version`.
-  The code is stored only as `code_hmac` (HMAC-SHA-256 under `GIFT_CARD_CODE_SECRET`, unique)
-  and `code_last4`; the public link as `public_token_hash`. `location_id` is where it was
+  The code is looked up by `code_hmac` (HMAC-SHA-256 under `GIFT_CARD_CODE_SECRET`, unique)
+  and shown as `code_last4`; `code_sealed` keeps it encrypted (AES-256-GCM under
+  `ENCRYPTION_KEY`, bound to the card id) only for the voucher e-mail and PDF (DR-168); the public link as `public_token_hash`. `location_id` is where it was
   sold; a shared card is visible in every location of its organisation.
 - `gift_card_entry`: the ledger, numbered per card (`seq`, unique with the card): `kind`
   (`issue | redeem | reverse | extend | expire | cancel`), `amount_cents` (sign fixed per

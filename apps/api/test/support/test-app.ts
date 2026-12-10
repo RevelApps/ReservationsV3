@@ -154,7 +154,7 @@ export async function startTestApp(options: TestAppOptions): Promise<INestApplic
   let builder = Test.createTestingModule({ imports: [AppModule], controllers: options.controllers ?? [] })
     // FEAT-025: every test app can sell gift cards, with a key of its own.
     .overrideProvider(GiftCardCodes)
-    .useValue(new GiftCardCodes(randomBytes(32).toString('base64url')))
+    .useValue(new GiftCardCodes(randomBytes(32).toString('base64url'), randomBytes(32)))
     .overrideProvider(DATABASE)
     .useValue(createDatabase(options.url, { maxConnections: options.maxConnections ?? 4 }))
     .overrideProvider(JOBS_CONNECTION)

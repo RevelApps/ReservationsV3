@@ -378,6 +378,7 @@ export interface GiftCard {
   buyer_name: string;
   code_hmac: Buffer;
   code_last4: string;
+  code_sealed: string;
   created_at: Timestamp;
   created_by: string | null;
   currency: string;

@@ -5,6 +5,7 @@ import {
   normaliseGiftCardCode,
   CreateGiftCardProductRequest,
 } from '@guestit/contracts';
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { GiftCardCodes } from './gift-card-codes';
 import { addMonths, decodeCursor, encodeCursor, likePattern, monthOf } from './gift-card-rules';
@@ -25,7 +26,8 @@ describe('gift card dates (FEAT-025 § 3.5)', () => {
 });
 
 describe('gift card codes (FEAT-025 § 3.2)', () => {
-  const codes = new GiftCardCodes('a-test-key-that-is-long-enough-for-hmac');
+  const key = randomBytes(32);
+  const codes = new GiftCardCodes('a-test-key-that-is-long-enough-for-hmac', key);
 
   it('draws 16 characters from the unambiguous alphabet, never 0, O, 1 or I', () => {
     for (let i = 0; i < 200; i++) {
@@ -40,12 +42,30 @@ describe('gift card codes (FEAT-025 § 3.2)', () => {
     const code = codes.newCode();
     expect(codes.hmac(code).equals(codes.hmac(code))).toBe(true);
     expect(codes.hmac(code)).toHaveLength(32);
-    const other = new GiftCardCodes('another-test-key-that-is-long-enough!!');
+    const other = new GiftCardCodes('another-test-key-that-is-long-enough!!', key);
     expect(other.hmac(code).equals(codes.hmac(code))).toBe(false);
   });
 
   it('refuses a short key', () => {
-    expect(() => new GiftCardCodes('short')).toThrow(/at least 32/);
+    expect(() => new GiftCardCodes('short', key)).toThrow(/at least 32/);
+    expect(() => new GiftCardCodes('a-test-key-that-is-long-enough-for-hmac', randomBytes(16))).toThrow(/32 bytes/);
+  });
+
+  it('seals the code for its own card only, never in clear (DR-168)', () => {
+    const code = codes.newCode();
+    const card = '0193c2a4-0000-7000-8000-000000000001';
+    const sealed = codes.seal(card, code);
+    expect(sealed).toMatch(/^v1\.[\w-]+\.[\w-]+\.[\w-]+$/);
+    expect(sealed).not.toContain(code);
+    expect(codes.open(card, sealed)).toBe(code);
+    // Another card, another key or a changed byte does not open it.
+    expect(codes.open('0193c2a4-0000-7000-8000-000000000002', sealed)).toBeNull();
+    expect(new GiftCardCodes('a-test-key-that-is-long-enough-for-hmac', randomBytes(32)).open(card, sealed)).toBeNull();
+    const parts = sealed.split('.');
+    parts[3] = `${parts[3]!.startsWith('A') ? 'B' : 'A'}${parts[3]!.slice(1)}`;
+    expect(codes.open(card, parts.join('.'))).toBeNull();
+    // Two seals of the same code differ (a fresh IV each time).
+    expect(codes.seal(card, code)).not.toBe(sealed);
   });
 
   it('reads a typed code in any case, with spaces or dashes, and prints it in groups of four', () => {

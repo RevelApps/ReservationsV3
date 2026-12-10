@@ -1,4 +1,5 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { encryptionKeyFromEnv, openValue, sealValue } from '@guestit/backend';
 import { HttpStatus } from '@nestjs/common';
 import { posSigningInput } from '@guestit/contracts';
 import { ApiError } from '../../../common/api-error';
@@ -36,14 +37,10 @@ export function posWalkInsFromEnv(env: Record<string, string | undefined>): PosW
     }
     provider = 'simulated';
   }
-  const raw = env.ENCRYPTION_KEY;
-  if (raw !== undefined && raw !== '' && raw.length < 32) {
-    throw new Error('ENCRYPTION_KEY must be at least 32 characters');
-  }
   return {
     enabled: env.POS_WALKINS === 'on',
     provider,
-    key: raw ? createHash('sha256').update(raw).digest() : null,
+    key: encryptionKeyFromEnv(env),
   };
 }
 
@@ -69,30 +66,9 @@ export function newPosSecret(): string {
   return `gpos_${randomBytes(32).toString('base64url')}`;
 }
 
-/** `v1.<iv>.<tag>.<ciphertext>`, base64url; the connection id is bound as additional data. */
-export function sealSecret(key: Buffer, connectionId: string, secret: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  cipher.setAAD(Buffer.from(connectionId));
-  const body = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
-  return ['v1', iv, cipher.getAuthTag(), body]
-    .map((part) => (typeof part === 'string' ? part : part.toString('base64url')))
-    .join('.');
-}
-
-/** The secret, or null when the value cannot be opened with this key (another key, tampered, another connection). */
-export function openSecret(key: Buffer, connectionId: string, sealed: string): string | null {
-  const [version, iv, tag, body] = sealed.split('.');
-  if (version !== 'v1' || !iv || !tag || body === undefined) return null;
-  try {
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64url'));
-    decipher.setAAD(Buffer.from(connectionId));
-    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
-    return Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8');
-  } catch {
-    return null;
-  }
-}
+/** Sealing lives once in @guestit/backend (shared with gift card codes, FEAT-025); the same v1 format. */
+export const sealSecret = sealValue;
+export const openSecret = openValue;
 
 /** `v1=<hex>`: HMAC-SHA256 over `<timestamp>.<raw body>`. */
 export function posSignature(secret: string, timestamp: string, rawBody: string): string {

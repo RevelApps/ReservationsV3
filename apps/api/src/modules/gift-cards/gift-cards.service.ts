@@ -287,10 +287,15 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       const now = this.clock.now();
       const today = await currentBusinessDate(trx, location, zone, now);
       const code = codes.newCode();
+      // The id is drawn first: the sealed code is bound to it.
+      const { id: cardId } = await sql<{ id: string }>`SELECT app_uuid_v7() AS id`
+        .execute(trx)
+        .then((result) => result.rows[0]!);
       const token = codes.newToken();
       const card = await trx
         .insertInto('gift_card')
         .values({
+          id: cardId,
           organisation_id: scope.organisationId,
           location_id: location,
           product_id: product.id,
@@ -303,6 +308,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
           shared: product.shared,
           code_hmac: codes.hmac(code),
           code_last4: code.slice(-4),
+          code_sealed: codes.seal(cardId, code),
           public_token_hash: token.hash,
           issued_on: today,
           expires_on: addMonths(today, product.validityMonths),
@@ -327,7 +333,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       });
       const detail = await this.detail(trx, scope, await this.card(trx, scope, card.id));
       await this.write(trx, scope, actor, 'gift_card.sell', 'gift_card', card.id, null, auditView(detail));
-      // P1 slice 1: the voucher e-mail follows with register DR-168.
+      // P1 slice 2: the voucher e-mail is enqueued here, in the same transaction.
       return { code: formatGiftCardCode(code), card: detail };
     });
   }

@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { normaliseGiftCardCode } from '@guestit/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { GiftCardCodes } from '../../src/modules/gift-cards/gift-card-codes';
 import { idempotency } from '../support/authz';
 import { startTestApp } from '../support/test-app';
 import { startTestDatabase, type TestDatabase } from '../support/test-database';
@@ -70,6 +71,11 @@ describe('the code is a bearer secret (FEAT-025 AC-6)', () => {
     }
     const card = await owner.query(`SELECT row_to_json(c)::text AS row FROM gift_card c WHERE id = $1`, [sold.card.id]);
     expect(card.rows[0].row).not.toContain(plain);
+    // DR-168: the sealed copy opens to the code with the app's key, bound to this card only.
+    const sealed = await owner.query(`SELECT code_sealed FROM gift_card WHERE id = $1`, [sold.card.id]);
+    const codes = app.get(GiftCardCodes);
+    expect(codes.open(sold.card.id, sealed.rows[0].code_sealed)).toBe(plain);
+    expect(codes.open(r.scope.locationId, sealed.rows[0].code_sealed)).toBeNull();
   });
 
   it('a lookup with a malformed code answers 422 without echoing it', async () => {

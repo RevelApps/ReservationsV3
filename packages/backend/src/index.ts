@@ -7,6 +7,7 @@
 export * from './database/database.ts';
 export * from './database/tenant-context.ts';
 export * from './links/links.ts';
+export * from './crypto/sealed.ts';
 export * from './jobs/catalogue.ts';
 export * from './jobs/boss.ts';
 export * from './jobs/queue.ts';

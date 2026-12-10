@@ -10,9 +10,11 @@
 --    wide, made by HQ) has no location; its cards are valid in every location
 --    of the organisation, so the policies show a shared card everywhere there.
 -- 3. gift_card: one issued voucher with a frozen snapshot of its product.
---    The code is a bearer secret: only its keyed HMAC (GIFT_CARD_CODE_SECRET)
---    and its last four characters are stored; the public link has its own random token, also
---    stored as a hash. Money is never taken through Guestit in P1 (decision
+--    The code is a bearer secret. It is looked up by its keyed HMAC
+--    (GIFT_CARD_CODE_SECRET) and kept encrypted (code_sealed: AES-256-GCM under
+--    ENCRYPTION_KEY, bound to the card id) only so the voucher can be e-mailed
+--    and printed again (DR-168); never in clear, never logged. The public link
+--    has its own random token, stored as a hash. Money is never taken through Guestit in P1 (decision
 --    B19): payment_method only records how the restaurant was paid.
 -- 4. gift_card_entry: the ledger. Append-only: no UPDATE or DELETE grant, and a
 --    trigger refuses both for every role; the balance is the balance_after of the entry with the highest seq (1, 2, 3 … per card, written under a row lock on the card) and can
@@ -115,6 +117,7 @@ CREATE TABLE gift_card (
   shared boolean NOT NULL DEFAULT false,
   code_hmac bytea NOT NULL,
   code_last4 text NOT NULL,
+  code_sealed text NOT NULL,
   public_token_hash bytea NOT NULL,
   status text NOT NULL DEFAULT 'active',
   issued_on date NOT NULL,
@@ -141,6 +144,7 @@ CREATE TABLE gift_card (
   CONSTRAINT gift_card_code_hmac_check CHECK (octet_length(code_hmac) = 32),
   CONSTRAINT gift_card_token_hash_check CHECK (octet_length(public_token_hash) = 32),
   CONSTRAINT gift_card_last4_check CHECK (code_last4 ~ '^[A-Z2-9]{4}$'),
+  CONSTRAINT gift_card_sealed_check CHECK (code_sealed ~ '^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'),
   CONSTRAINT gift_card_status_check CHECK (status IN ('active', 'used', 'expired', 'cancelled')),
   CONSTRAINT gift_card_dates_check CHECK (expires_on > issued_on),
   CONSTRAINT gift_card_buyer_check CHECK (char_length(buyer_name) BETWEEN 1 AND 120),
@@ -151,7 +155,7 @@ CREATE TABLE gift_card (
   CONSTRAINT gift_card_version_check CHECK (version >= 1)
 );
 COMMENT ON TABLE gift_card IS
-  'FEAT-025: a sold gift card or package with a frozen product snapshot; code (HMAC) and link token stored as hashes only; location_id is where it was sold, shared cards are valid in the whole organisation (DR-164). Scope: organisation_id, location_id.';
+  'FEAT-025: a sold gift card or package with a frozen product snapshot; code as HMAC for lookup and sealed (AES-256-GCM) for the voucher only, link token as a hash (DR-168); location_id is where it was sold, shared cards are valid in the whole organisation (DR-164). Scope: organisation_id, location_id.';
 CREATE INDEX gift_card_location_idx ON gift_card (location_id, created_at DESC);
 CREATE INDEX gift_card_organisation_idx ON gift_card (organisation_id);
 CREATE INDEX gift_card_product_idx ON gift_card (product_id);

@@ -8,7 +8,7 @@
 |---|---|
 | Specification status | **Approved** — product owner 2026-12-10 (O1, O2 PAY., O3 set by the location, O5 answered; O4 VAT and O6 fee open, not blocking) |
 | Handover status | Handed over 2026-12-10 (product owner in chat: "Ja, begin fase 1") |
-| Implementation status | P1 in progress (`feature/FEAT-025-gift-cards`): slice 1 (data, permissions, core API, tests) committed, not merged; integration suites not yet run; slice 2 waits for DR-168 |
+| Implementation status | P1 in progress (`feature/FEAT-025-gift-cards`): slice 1 (data, permissions, core API, tests) committed, not merged; integration suites not yet run; DR-168 resolved (code also stored encrypted); slice 2 (voucher e-mail, PDF, resend) next |
 | Register | DR-164 (scope, phasing and payments for P2) |
 | Required ADR | P2 only: "Payments adapter" with PAY. as the first provider (lifts decision B19 for gift-card sales only) |
 
