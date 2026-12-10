@@ -159,6 +159,15 @@ button[disabled] {
   border-color: var(--signal);
   box-shadow: 0 0 0 3px var(--signal-soft);
 }
+/* The whole control carries the focus ring; the number input inside draws no second one. */
+.phonefield input:focus-visible,
+.cms-shell .phonefield input:focus-visible {
+  outline: none;
+}
+.cms-shell .phonefield:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
 .field-invalid .phonefield {
   border-color: var(--critical);
 }
@@ -181,6 +190,21 @@ button[disabled] {
   border-right: 1.5px solid var(--ink-3);
   border-bottom: 1.5px solid var(--ink-3);
   transform: translateY(-2px) rotate(45deg);
+}
+/* A number valid for its country: green edge and a check at the end. */
+.phonefield.phone-ok {
+  border-color: var(--positive);
+}
+.phone-state {
+  display: flex;
+  align-items: center;
+  padding: 0 12px 0 4px;
+  color: var(--positive);
+}
+.phone-state svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
 }
 .phone-flag {
   font-size: 18px;

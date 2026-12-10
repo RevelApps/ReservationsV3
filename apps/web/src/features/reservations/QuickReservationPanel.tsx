@@ -19,6 +19,7 @@ import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate } from '../../lib/i18n';
 import { useCan } from '../../lib/session/permissions';
 import { Icon } from '../../ui/Icon';
+import { PhoneField } from '../../ui/PhoneField';
 import { useToast } from '../../ui/Toast';
 import { daysText, offeredOn, weekdayOf } from '../settings/type-availability';
 import { useReservationTypes } from '../settings/queries';
@@ -606,21 +607,18 @@ export function QuickReservationPanel({ date, slot, seat, tap, floor, onClose, o
         </div>
       ) : null}
 
-      <input
-        ref={phoneField}
-        type="tel"
-        required
-        aria-required="true"
-        className={missing === 'phone' && digits(phone).length < 8 ? 'bad' : ''}
-        value={phone}
-        placeholder={t('res.quick.phone')}
-        aria-label={t('res.quick.phoneRequired')}
-        aria-invalid={missing === 'phone' && digits(phone).length < 8 ? true : undefined}
-        autoComplete="off"
-        inputMode="tel"
-        maxLength={32}
-        onChange={(e) => setPhone(e.target.value)}
-      />
+      <div className="qp-phone">
+        <PhoneField
+          label={t('res.quick.phoneRequired')}
+          hideLabel
+          inputRef={phoneField}
+          required
+          value={phone}
+          defaultCountry={location.address.country}
+          invalid={missing === 'phone' && digits(phone).length < 8}
+          onChange={setPhone}
+        />
+      </div>
       <input
         type="email"
         value={email}

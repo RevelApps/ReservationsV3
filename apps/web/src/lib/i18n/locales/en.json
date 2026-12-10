@@ -5027,7 +5027,9 @@
     },
     "noReservations": "No reservations",
     "unplaced": "To be placed",
-    "upright": "Hold your phone upright to use Guestit."
+    "upright": "Hold your phone upright to use Guestit.",
+    "valid": "Valid number",
+    "invalid": "Not a valid number for {country}"
   },
   "activity": {
     "tabsLabel": "Section",

@@ -5027,7 +5027,9 @@
     },
     "noReservations": "Geen reserveringen",
     "unplaced": "Nog te plaatsen",
-    "upright": "Houd je telefoon rechtop om Guestit te gebruiken."
+    "upright": "Houd je telefoon rechtop om Guestit te gebruiken.",
+    "valid": "Geldig nummer",
+    "invalid": "Geen geldig nummer voor {country}"
   },
   "activity": {
     "tabsLabel": "Onderdeel",

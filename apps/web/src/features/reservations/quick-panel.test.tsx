@@ -114,7 +114,7 @@ describe('the quick panel (FEAT-023)', () => {
         firstName: 'Jan',
         lastName: 'Jansen',
         companyName: 'Aegon',
-        phone: '06 1234 5678',
+        phone: '+31612345678', // sent international (E.164); typed as 06 1234 5678 in the Netherlands
       },
     });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nieuwe reservering' })).toBeNull());
@@ -172,7 +172,9 @@ describe('the quick panel (FEAT-023)', () => {
     fireEvent.click(option);
     expect(await within(dlg).findByText('Bestaande gast')).toBeInTheDocument();
     expect(within(dlg).getByText(/3 bezoeken/)).toBeInTheDocument();
-    expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('+31612345678');
+    // Shown in the country's own format behind the country picker (NL, +31).
+    expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('06 12345678');
+    expect(within(dlg).getByLabelText('Landcode')).toHaveValue('NL');
     expect(api.count(`GET /orgs/${ORG}/guests/${GUEST_ID}`)).toBe(1);
   });
 
@@ -215,7 +217,7 @@ describe('the quick panel (FEAT-023)', () => {
     expect(await within(dlg).findByText('Bestaande gast')).toBeInTheDocument();
     expect(within(dlg).getByLabelText('Voornaam')).toHaveValue('Lucas');
     expect(within(dlg).getByLabelText('Achternaam, verplicht')).toHaveValue('Jansen');
-    expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('+31612341023');
+    expect(within(dlg).getByLabelText('Telefoon, verplicht')).toHaveValue('06 12341023');
     expect(within(dlg).getByLabelText(/^E-mail/)).toHaveValue('lucas@example.invalid');
     expect(api.count(`GET /orgs/${ORG}/guests`)).toBeGreaterThan(0);
   });

@@ -2797,6 +2797,24 @@ body:has(.toast) .planbody .mx-wrap {
   min-height: 76px;
   resize: vertical;
 }
+.qp-phone .field {
+  gap: 0;
+  margin: 0;
+}
+.qp-phone .phonefield {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--surface-0);
+}
+.qp .qp-phone .phonefield input[type='tel'] {
+  min-height: 46px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.qp-phone .field-error {
+  margin: 4px 0 0;
+}
 .qp input.bad {
   border-color: var(--critical);
   box-shadow: 0 0 0 1px var(--critical);

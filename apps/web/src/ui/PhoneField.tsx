@@ -2,10 +2,13 @@ import {
   type CountryCode,
   getCountries,
   getCountryCallingCode,
+  getExampleNumber,
   parsePhoneNumberFromString,
-} from 'libphonenumber-js/min';
-import { useId, useMemo, useState } from 'react';
+} from 'libphonenumber-js/max';
+import examples from 'libphonenumber-js/mobile/examples';
+import { type Ref, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Icon } from './Icon';
 
 /** Shown first in the country list; the rest follows alphabetically. */
 const PREFERRED: CountryCode[] = ['NL', 'BE', 'DE', 'GB', 'FR', 'ES', 'IT', 'MK'];
@@ -36,6 +39,19 @@ export function joinPhone(country: CountryCode, national: string): string {
   return `+${getCountryCallingCode(country)}${typed.replace(/\D/g, '').replace(/^0/, '')}`;
 }
 
+export type PhoneState = 'empty' | 'valid' | 'invalid';
+
+/**
+ * Whether a number is valid for its country, with the full metadata — the same
+ * rule as the server's `normalisePhone`, so the field and the API agree. Advisory
+ * only: the server still decides.
+ */
+export function phoneState(country: CountryCode, national: string): PhoneState {
+  const joined = joinPhone(country, national);
+  if (!joined) return 'empty';
+  return parsePhoneNumberFromString(joined)?.isValid() ? 'valid' : 'invalid';
+}
+
 interface PhoneFieldProps {
   label: string;
   value: string;
@@ -50,6 +66,10 @@ interface PhoneFieldProps {
   /** Marks the field invalid without a message of its own (a form that lists problems elsewhere). */
   invalid?: boolean;
   disabled?: boolean;
+  /** The label stays for screen readers only (a compact form with placeholders). */
+  hideLabel?: boolean;
+  /** The number input itself, for a form that moves focus to it. */
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /** A phone number with a country code picker (flag and calling code) in front. */
@@ -64,6 +84,8 @@ export function PhoneField({
   errors = [],
   invalid = false,
   disabled = false,
+  hideLabel = false,
+  inputRef,
 }: PhoneFieldProps) {
   const { t, i18n } = useTranslation();
   const id = useId();
@@ -72,6 +94,22 @@ export function PhoneField({
   const [initial] = useState(() => splitPhone(value, fallback));
   const [country, setCountry] = useState<CountryCode>(initial.country);
   const [national, setNational] = useState(initial.national);
+  // The state shows once the field was left (or held a number from the start); after that it follows every keystroke.
+  const [touched, setTouched] = useState(() => Boolean(value.trim()));
+  // The last value this field sent (or adopted). A different value from outside — a chosen guest,
+  // a reset form — replaces what the field shows, in the same render.
+  const [synced, setSynced] = useState(value);
+  const emit = (next: string) => {
+    setSynced(next);
+    onChange(next);
+  };
+  if (value !== synced) {
+    setSynced(value);
+    const next = splitPhone(value, fallback);
+    setCountry(next.country);
+    setNational(next.national);
+    setTouched(Boolean(value.trim()));
+  }
 
   const countries = useMemo(() => {
     const names = new Intl.DisplayNames([i18n.resolvedLanguage ?? 'nl'], { type: 'region' });
@@ -82,8 +120,15 @@ export function PhoneField({
     return [...PREFERRED, ...rest].map((c) => ({ code: c, name: name(c), dial: getCountryCallingCode(c) }));
   }, [i18n.resolvedLanguage]);
 
+  const state = phoneState(country, national);
+  const shownInvalid = errors.length === 0 && state === 'invalid' && (touched || invalid);
+  const countryName = countries.find((c) => c.code === country)?.name ?? country;
+  const example = getExampleNumber(country, examples)?.formatNational();
+  const bad = errors.length > 0 || invalid || shownInvalid;
+
   const describedBy =
-    [hint ? `${id}-hint` : null, errors.length ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
+    [hint ? `${id}-hint` : null, errors.length || shownInvalid ? `${id}-error` : null].filter(Boolean).join(' ') ||
+    undefined;
 
   const typeNumber = (next: string) => {
     setNational(next);
@@ -92,16 +137,18 @@ export function PhoneField({
     if (parsed?.country) {
       setCountry(parsed.country);
       setNational(parsed.formatNational());
-      onChange(parsed.number);
+      emit(parsed.number);
       return;
     }
-    onChange(joinPhone(country, next));
+    emit(joinPhone(country, next));
   };
 
   return (
-    <div className={`field${errors.length || invalid ? ' field-invalid' : ''}`}>
-      <label htmlFor={`${id}-number`}>{label}</label>
-      <div className="phonefield">
+    <div className={`field${bad ? ' field-invalid' : ''}`}>
+      <label htmlFor={`${id}-number`} className={hideLabel ? 'sr-only' : undefined}>
+        {label}
+      </label>
+      <div className={`phonefield${state === 'valid' && !bad ? ' phone-ok' : ''}`}>
         <span className="phone-cc">
           <span aria-hidden="true">
             <span className="phone-flag">{flagOf(country)}</span> +{getCountryCallingCode(country)}
@@ -113,7 +160,7 @@ export function PhoneField({
             onChange={(e) => {
               const next = e.target.value as CountryCode;
               setCountry(next);
-              onChange(joinPhone(next, national));
+              emit(joinPhone(next, national));
             }}
           >
             {countries.map((c) => (
@@ -124,6 +171,7 @@ export function PhoneField({
           </select>
         </span>
         <input
+          ref={inputRef}
           id={`${id}-number`}
           type="tel"
           inputMode="tel"
@@ -132,19 +180,26 @@ export function PhoneField({
           disabled={disabled}
           maxLength={32}
           value={national}
-          aria-invalid={errors.length > 0 || invalid || undefined}
+          placeholder={hideLabel ? (example ? `${label} · ${example}` : label) : example}
+          aria-invalid={bad || undefined}
           aria-describedby={describedBy}
           onChange={(e) => typeNumber(e.target.value)}
+          onBlur={() => setTouched(true)}
         />
+        {state === 'valid' && !bad ? (
+          <span className="phone-state" role="img" aria-label={t('phone.valid')}>
+            <Icon name="check" />
+          </span>
+        ) : null}
       </div>
       {hint ? (
         <p id={`${id}-hint`} className="field-hint">
           {hint}
         </p>
       ) : null}
-      {errors.length ? (
+      {errors.length || shownInvalid ? (
         <ul id={`${id}-error`} className="field-error">
-          {errors.map((e) => (
+          {(errors.length ? errors : [t('phone.invalid', { country: countryName })]).map((e) => (
             <li key={e}>{e}</li>
           ))}
         </ul>
