@@ -1,8 +1,9 @@
 # FEAT-025 — Gift cards and packages (Cadeaubonnen & arrangementen)
 
 Status: **requested** by the product owner on 2026-12-10 ("voeg cadeaubonnen en
-arrangementen toe … iedere aanvulling moet een eigen feature zijn met uitleg").
-Not approved, not handed over, not implemented. Register: DR-164.
+arrangementen toe … iedere aanvulling moet een eigen feature zijn met uitleg");
+**approved** the same day with the answers in the decision update below. Not
+handed over, not implemented. Register: DR-164.
 
 Origin: a feature comparison with Zenchef on 2026-12-10. Zenchef sells gift
 cards and packages from a "Shop" module and shares gift cards across
@@ -11,10 +12,19 @@ its own** next to reservations, without rebuilding anything that exists.
 
 ---
 
-## v2.0 decision update
+## v2.0 decision update (2026-12-10)
 
-> Empty until the product owner approves. When approved, the answers to the
-> open points (§ 10) go here and take precedence over the text below.
+> **This section takes precedence** over anything below that differs from it.
+> Answered by the product owner on 2026-12-10 (register DR-164).
+
+| Open point | Answer (2026-12-10) |
+|---|---|
+| O1 menu name | **One menu item "Cadeaubonnen" with two tabs**: Cadeaubonnen and Arrangementen |
+| O2 payment provider for P2 | **PAY.** — the P2 payments adapter is built for PAY. first (provider-neutral interface, one implementation) |
+| O3 validity | **Set by the location** per product: a required field without a preset value (no system default of 24 months); the legal check of DR-09 still applies before the first sale |
+| O4 VAT | **Open** — to confirm with an accountant; does not block building P1 |
+| O5 packages without buying | **No** — a package is always bought first; booking without paying stays an offer (SET-004) |
+| O6 Guestit fee on sales | **Open** — commercial decision; does not block building P1 |
 
 ---
 
@@ -60,7 +70,7 @@ feature is therefore split so that the first phase is useful without one.
 
 - **Gift card product**: name, fixed amounts (e.g. 25 / 50 / 75 / 100) and/or a
   free amount between a minimum and maximum; currency of the location;
-  validity in months (default 24, see § 10 O3); design (image from the
+  validity in months (required, chosen by the location; no preset — decision update O3); design (image from the
   existing file storage of FEAT-005 rules, colour, message field on/off).
 - **Package product**: name, description (plain text, no HTML — THREAT-MODEL
   T13), price, number of guests it covers, what it includes (free text shown

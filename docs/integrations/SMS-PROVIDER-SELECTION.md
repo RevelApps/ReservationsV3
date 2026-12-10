@@ -51,7 +51,13 @@ reported**, price, and support.
 | Inbound / STOP | Inbound webhook (JSON) with a 097 number | **to verify** | Inbound with a long code | Not found for SMS | Yes, with a number; EU numbers have rules |
 | Marketing campaigns built in | Yes (Mobile Marketing Cloud) — we build our own (FEAT-026) | No | Yes | Yes — its core | No |
 
-## 4. Recommendation (for the product owner to confirm)
+## Decision (2026-12-10)
+
+The product owner chose **CM.com**, with **Bird** as the fallback, and **one
+shared Guestit 097 number** for STOP (register DR-166). The two adaptations in
+§ 4 are approved with that choice. Next: test account, quote and DPA (§ 5).
+
+## 4. Recommendation (as presented)
 
 **Shortlist CM.com first, Bird second; ask both for a test account and a
 quote.**

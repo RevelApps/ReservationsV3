@@ -6,7 +6,7 @@
 
 | | |
 |---|---|
-| Specification status | **Requested** — product owner 2026-12-10; awaiting approval of the open points O1–O7 |
+| Specification status | **Approved** — product owner 2026-12-10 (O1–O7 answered; SMS provider CM.com with a shared 097 number) |
 | Handover status | Not handed over |
 | Implementation status | Not started |
 | Register | DR-165 (scope and phasing), DR-166 (SMS provider), DR-06 (providers) |

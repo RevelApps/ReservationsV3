@@ -6,11 +6,11 @@
 
 | | |
 |---|---|
-| Specification status | **Requested** — product owner 2026-12-10; awaiting approval of the open points O1–O6 |
+| Specification status | **Approved** — product owner 2026-12-10 (O1, O2 PAY., O3 set by the location, O5 answered; O4 VAT and O6 fee open, not blocking) |
 | Handover status | Not handed over |
 | Implementation status | Not started |
 | Register | DR-164 (scope, phasing and payments for P2) |
-| Required ADR | P2 only: "Payments adapter" (lifts decision B19 for gift-card sales only) |
+| Required ADR | P2 only: "Payments adapter" with PAY. as the first provider (lifts decision B19 for gift-card sales only) |
 
 ## 1. Items
 

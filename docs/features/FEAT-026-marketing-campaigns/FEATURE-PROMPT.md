@@ -1,7 +1,8 @@
 # FEAT-026 — Marketing and campaigns (Marketing & campagnes)
 
 Status: **requested** by the product owner on 2026-12-10 ("Maak dus Marketing of
-campagnes als tweede module"). Not approved, not handed over, not implemented.
+campagnes als tweede module"); **approved** the same day with the answers in the
+decision update below. Not handed over, not implemented.
 Register: DR-165. SMS provider: DR-166 and
 `../../integrations/SMS-PROVIDER-SELECTION.md`.
 
@@ -13,10 +14,21 @@ adds marketing **as a module of its own** on top of what exists.
 
 ---
 
-## v2.0 decision update
+## v2.0 decision update (2026-12-10)
 
-> Empty until the product owner approves. When approved, the answers to the
-> open points (§ 11) go here and take precedence over the text below.
+> **This section takes precedence** over anything below that differs from it.
+> Answered by the product owner on 2026-12-10 (registers DR-165, DR-166).
+
+| Open point | Answer (2026-12-10) |
+|---|---|
+| O1 menu name | **Marketing**, with Campagnes as the first tab |
+| O2 soft opt-in | **Built, off by default**; only the owner can switch it on, after a legal review; e-mail only |
+| O3 open tracking | **Off by default**; the restaurant can switch it on |
+| O4 defaults | **Quiet hours 21:00–09:00, at most 4 marketing messages per guest per 30 days**; both adjustable per organisation |
+| O5 e-mail provider | **The same provider as transactional mail**, with a separate marketing stream and sending subdomain |
+| O6 pricing | **E-mail campaigns included; SMS charged per message** (cost plus margin) through the existing manual monthly billing (decision B18) |
+| O7 WhatsApp | **Later, as a separate feature**; not part of FEAT-026 |
+| SMS provider (DR-166) | **CM.com**, Bird as the fallback; one shared Guestit **097 number** so STOP works for marketing SMS, next to the opt-out link that is always included |
 
 ---
 
