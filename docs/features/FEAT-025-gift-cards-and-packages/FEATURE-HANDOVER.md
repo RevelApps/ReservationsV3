@@ -1,0 +1,56 @@
+# FEAT-025 — Handover specification
+
+**Feature ID:** FEAT-025 — Gift cards and packages (Cadeaubonnen & arrangementen)
+**Version:** 0.1 (requested 2026-12-10)
+**Implementation prompt:** `FEATURE-PROMPT.md` (same directory)
+
+| | |
+|---|---|
+| Specification status | **Requested** — product owner 2026-12-10; awaiting approval of the open points O1–O6 |
+| Handover status | Not handed over |
+| Implementation status | Not started |
+| Register | DR-164 (scope, phasing and payments for P2) |
+| Required ADR | P2 only: "Payments adapter" (lifts decision B19 for gift-card sales only) |
+
+## 1. Items
+
+| # | Item | Kind | Detail |
+|---|---|---|---|
+| 1 | Gift card and package products (settings) | NEW | `gift_card_product`; Beheer › Cadeaubonnen & arrangementen |
+| 2 | Issued cards with hashed code and public token | NEW | `gift_card` |
+| 3 | Append-only ledger; balance derived | NEW | `gift_card_entry`; same principle as `ConsentEvent`, `benefit_redemption` |
+| 4 | Selling at the counter (payment recorded, not taken) | NEW | B19 unchanged in P1 |
+| 5 | Voucher e-mail and PDF | NEW (template) | fixed layout of FEAT-022; e-mail adapter and outbox EXISTING |
+| 6 | Public voucher page `/bon/<token>` | NEW | public module next to `public-booking` |
+| 7 | Redemption screen in Guestit Book | NEW | |
+| 8 | Code field and package flow in the booking widget | MODIFIED | widget (SET-003, FEAT-021); public booking path EXISTING |
+| 9 | Package claim on a reservation | NEW | `reservation_gift_card`; reservation write path UNCHANGED |
+| 10 | Availability for package bookings | UNCHANGED | read through the existing availability service; FEAT-020 rules |
+| 11 | Expiry job and reminder e-mail | NEW | pg-boss job in the worker |
+| 12 | Gift card reports and outstanding liability | NEW | reporting module |
+| 13 | Permissions `giftcard.*` | NEW | FEAT-015 overrides apply |
+| 14 | Shared (organisation-wide) products | NEW | HQ inheritance as in `MULTI-TENANT-ARCHITECTURE.md` |
+| 15 | Online shop with payment | NEW — **P2**, blocked | DR-164 (b) provider, ADR "Payments adapter" |
+| 16 | POS redemption | NEW — **P3**, blocked | FEAT-008 POS-facing API |
+| 17 | Capacity, table assignment, offers, Booking Experiences | UNCHANGED | read only |
+
+## 2. Order of work (P1)
+
+1. Contracts and migrations (products, cards, entries, claim) with RLS and the
+   append-only trigger.
+2. Backend: sell, lookup, redeem, reverse, extend, cancel; expiry job;
+   concurrency and tenant-isolation tests.
+3. Voucher e-mail, PDF, public page.
+4. Staff screens: settings, list, detail, sell, redeem; reservation editor line.
+5. Widget code field and package flow.
+6. Reports.
+7. Screenshot sign-off (nl and en, desktop, tablet, 390 px phone).
+
+## 3. Risks
+
+- **Bearer codes**: brute force and leakage — mitigated by 16-character codes,
+  HMAC storage, rate limits and no code in URLs or logs.
+- **Money without payments**: P1 records "paid at the restaurant"; a sold card
+  that was never paid is the restaurant's risk, shown in the audit.
+- **Legal and VAT**: validity and VAT treatment need confirmation (O3, O4)
+  before the first restaurant sells.
