@@ -1,0 +1,49 @@
+# FEAT-025 — Handover specification
+
+**Feature ID:** FEAT-025 — Universal AI-powered data import
+**Version:** 1.0 (2026-12-10)
+**Implementation prompt:** `FEATURE-PROMPT.md` (same directory)
+
+| | |
+|---|---|
+| Specification status | **Approved** by the product owner, 2026-12-10 |
+| Handover status | Handed over 2026-12-10 (product owner in chat: "proceed with the complete implementation") |
+| Implementation status | in progress (`feature/FEAT-025-ai-data-import`) |
+| Builds on | blocks B23, B24, B25 (`../../ai/AI-MIGRATION-ARCHITECTURE.md`, `../../ai/IMPORT-PIPELINE.md`) |
+| Register | DR-164 (with DR-23, DR-24, DR-101, DR-102, DR-103) |
+| ADR | 0020 — Anthropic Claude as the import AI provider |
+
+## 1. Items
+
+| # | Item | Kind | Detail |
+|---|---|---|---|
+| 1 | Import job, source, mapping versions, dry run, commit, rollback, report | EXISTING | B23–B25; reused for every new format |
+| 2 | Masking of personal identifiers before an AI call (B12) | EXISTING | structured files; unchanged |
+| 3 | AI provider port with strict validation of the answer | EXISTING | `imports/ai.ts`, `mapping.ts` |
+| 4 | Anthropic Claude provider (official SDK), model and token limits by configuration, retries with backoff, refusal handling | NEW | ADR 0020; DR-164 a |
+| 5 | Token and estimated-cost record per AI call | NEW | migration `import_ai_call` |
+| 6 | Production gate: Claude stays off in production until DR-23 is verified | NEW | `AI_PROVIDER_VERIFIED` |
+| 7 | Source recognition (platform, confidence, evidence, ambiguities, categories) | NEW | part of the mapping answer |
+| 8 | Import batch: several files, sheets, tables or ZIP entries in one upload | NEW | migration `import_batch` |
+| 9 | Relations between files of one batch (guest reference) | NEW | dry run reads the batch's guest job |
+| 10 | Readers: TSV, TXT, XLS, ODS (SheetJS), all XLSX sheets, HTML and DOCX tables, SQL `INSERT` data | NEW | DR-164 c, e |
+| 11 | Document extraction by Claude: PDF, scans, images, unstructured text, with page references | NEW | per-import confirmation; DR-164 b |
+| 12 | Learning templates by structure fingerprint, versioned, drift detection | NEW | migration `import_template` |
+| 13 | Template sharing with other restaurants only with the organisation's permission, structure only | NEW | organisation setting |
+| 14 | Cancel an analysis or a dry run | NEW | status `cancelled` |
+| 15 | Capacity overbooking shown in the preview | MODIFIED | DR-164 d; DR-103 c unchanged |
+| 16 | Import screens: multi-file upload, stages, source card, results, consent, history with tokens and cost | MODIFIED | `ImportPanel.tsx` and `features/import/` |
+| 17 | Guestit Admin: templates, AI usage and cost, failed imports, AI import switch | NEW | admin console |
+| 18 | Duplicate handling, identity resolution, table-clash choice | EXISTING | B24 |
+| 19 | No guest messages, reminders, payments or rewards on import | UNCHANGED | DR-103 b |
+| 20 | Allergy and dietary data permission | UNCHANGED | DR-102 |
+| 21 | Old binary Word `.doc` | REFUSED | advice to save as `.docx`; DR-164 c |
+| 22 | Importing restaurant configuration (tables, zones, hours, types) | DEFERRED | reported as found but not imported; DR-164 g |
+
+## 2. External dependencies
+
+- DR-23: Anthropic's EU processing, zero data retention and processor
+  agreement must be verified before `AI_PROVIDER_VERIFIED=true` in production.
+- DR-24: real export files from at least two platforms, to accept the feature
+  against real data and to seed verified templates.
+- An Anthropic API key for staging.
