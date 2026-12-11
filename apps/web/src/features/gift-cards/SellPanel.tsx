@@ -75,6 +75,7 @@ function SellForm({ products, onSold }: { products: GiftCardProduct[]; onSold: (
   const [language, setLanguage] = useState<Locale | ''>('');
   const [problem, setProblem] = useState<string | null>(null);
   const product = products.find((p) => p.id === productId);
+  const messageAllowed = product?.messageEnabled ?? true;
   const freeCents = parseCents(free);
   const amountCents = product?.kind === 'gift_card' ? (free.trim() ? freeCents : fixed) : null;
   const freeOutOfRange =
@@ -94,7 +95,7 @@ function SellForm({ products, onSold }: { products: GiftCardProduct[]; onSold: (
           buyerName: buyerName.trim(),
           buyerEmail: buyerEmail.trim() || null,
           recipientName: recipientName.trim() || null,
-          message: message.trim() || null,
+          message: messageAllowed ? message.trim() || null : null,
           paymentMethod,
           ...(language ? { language } : {}),
         },
@@ -243,15 +244,18 @@ function SellForm({ products, onSold }: { products: GiftCardProduct[]; onSold: (
               onChange={(e) => setRecipientName(e.target.value)}
             />
           </div>
-          <div className="field">
-            <label htmlFor={`${id}-message`}>{t('gc.sell.message')}</label>
-            <textarea
-              id={`${id}-message`}
-              maxLength={500}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
-          </div>
+          {/* DR-171 e: a product without the message field takes no message (the server refuses one too). */}
+          {messageAllowed ? (
+            <div className="field">
+              <label htmlFor={`${id}-message`}>{t('gc.sell.message')}</label>
+              <textarea
+                id={`${id}-message`}
+                maxLength={500}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+            </div>
+          ) : null}
           <div className="field" style={{ margin: 0 }}>
             <label htmlFor={`${id}-language`}>{t('gc.sell.language')}</label>
             <select id={`${id}-language`} value={language} onChange={(e) => setLanguage(e.target.value as Locale | '')}>

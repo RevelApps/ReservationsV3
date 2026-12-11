@@ -11,6 +11,8 @@ import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
 import { Switch } from '../settings/controls';
 import { useReservationTypes } from '../settings/queries';
+import { useWidgetAssets } from '../settings/useWidgetAssets';
+import { WidgetImageField } from '../settings/WidgetImageField';
 import {
   centsText,
   giftCardProblem,
@@ -193,6 +195,11 @@ export function ProductEditor({
   const [typeId, setTypeId] = useState(product?.reservationTypeId ?? '');
   const [reminder, setReminder] = useState(product?.expiryReminder ?? true);
   const [active, setActive] = useState(product?.active ?? true);
+  // The voucher design (DR-171 e): no colour follows the widget accent; head office has no images.
+  const [ownColour, setOwnColour] = useState(product?.designColour !== null && product?.designColour !== undefined);
+  const [colour, setColour] = useState(product?.designColour ?? '#7D7B57');
+  const [imageId, setImageId] = useState<string | null>(product?.designImageId ?? null);
+  const [messageOn, setMessageOn] = useState(product?.messageEnabled ?? true);
   const [problem, setProblem] = useState<string | null>(null);
 
   const amountList = amounts
@@ -214,6 +221,9 @@ export function ProductEditor({
     active,
     reservationTypeId: kind === 'package' && !hq ? typeId || null : null,
     expiryReminder: reminder,
+    designColour: ownColour ? colour.toUpperCase() : null,
+    designImageId: hq ? null : imageId,
+    messageEnabled: messageOn,
   };
   const ready =
     body.name !== '' &&
@@ -408,6 +418,50 @@ export function ProductEditor({
             <Switch label={t('gc.products.onSale')} checked={active} disabled={readOnly} onChange={setActive} />
           </div>
         </div>
+        <div className="edsec" data-section="design">
+          <h3>{t('gc.products.design')}</h3>
+          <p className="hint">{t('gc.products.designHint')}</p>
+          <div className="linkrow" style={{ borderTop: 'none' }}>
+            <span className="tx">
+              <b>{t('gc.products.colourWidget')}</b>
+              <span>{t('gc.products.colourWidgetHint')}</span>
+            </span>
+            <Switch
+              label={t('gc.products.colourWidget')}
+              checked={!ownColour}
+              disabled={readOnly}
+              onChange={(on) => setOwnColour(!on)}
+            />
+          </div>
+          {ownColour ? (
+            <div className="field">
+              <label htmlFor={`${id}-colour`}>{t('gc.products.colour')}</label>
+              <span className="rowflex" style={{ gap: 8, alignItems: 'center' }}>
+                <input
+                  id={`${id}-colour`}
+                  type="color"
+                  value={colour.toLowerCase()}
+                  disabled={readOnly}
+                  onChange={(e) => setColour(e.target.value)}
+                  style={{ width: 56, height: 40, padding: 2 }}
+                />
+                <span className="mono ink2 t-sm">{colour.toUpperCase()}</span>
+              </span>
+            </div>
+          ) : null}
+          {hq ? (
+            <p className="hint">{t('gc.hq.noImage')}</p>
+          ) : (
+            <ProductImageField value={imageId} onChange={setImageId} disabled={readOnly} />
+          )}
+          <div className="linkrow">
+            <span className="tx">
+              <b>{t('gc.products.message')}</b>
+              <span>{t('gc.products.messageHint')}</span>
+            </span>
+            <Switch label={t('gc.products.message')} checked={messageOn} disabled={readOnly} onChange={setMessageOn} />
+          </div>
+        </div>
         {problem ? (
           <p className="field-error" role="alert">
             {problem}
@@ -432,5 +486,60 @@ export function ProductEditor({
         </div>
       )}
     </form>
+  );
+}
+
+/**
+ * The voucher image (DR-171 e): one of the location's widget images, or a new
+ * upload through the same flow as the widget editor (scanned before guests
+ * see it). Only for a location's own products; head office has no images.
+ */
+function ProductImageField({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string | null;
+  onChange: (id: string | null) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const assets = useWidgetAssets();
+  const choices = (assets.query.data?.items ?? []).filter((a) => a.scanStatus === 'clean' && a.id !== value);
+  return (
+    <>
+      <WidgetImageField
+        label={t('gc.products.image')}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        assets={assets}
+      />
+      {choices.length ? (
+        <div className="field" style={{ marginTop: 8 }}>
+          <span className="lbl">{t('gc.products.imageChoose')}</span>
+          <div
+            className="rowflex"
+            role="group"
+            aria-label={t('gc.products.imageChoose')}
+            style={{ flexWrap: 'wrap', gap: 6 }}
+          >
+            {choices.map((asset, index) => (
+              <button
+                key={asset.id}
+                type="button"
+                className="wde-image-thumb"
+                data-asset={asset.id}
+                aria-label={t('gc.products.imagePick', { n: index + 1 })}
+                disabled={disabled}
+                onClick={() => onChange(asset.id)}
+              >
+                <img src={assets.url(asset.id) ?? undefined} alt="" />
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }

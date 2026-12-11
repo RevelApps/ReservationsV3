@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AvailabilityMonthQuery,
   AvailabilityQuery,
+  CreateGiftCardProductRequest,
   CreateLocationRequest,
   CreateReservationRequest,
   DayAvailability,
@@ -15,10 +16,12 @@ import {
   LoginRequest,
   PinSwitchRequest,
   PublicReservationRequest,
+  PublicVoucher,
   ReadinessResponse,
   RequestId,
   SetPinRequest,
   TrustDeviceRequest,
+  UpdateGiftCardProductRequest,
   UpdateLocationRequest,
   UpdateReservationRequest,
 } from './index.ts';
@@ -293,6 +296,7 @@ describe('contracts smoke', () => {
       '/public/book/{slug}/reservations',
       '/public/frame-policy/{slug}',
       '/public/vouchers/{token}',
+      '/public/vouchers/{token}/image',
       '/public/vouchers/{token}/qr.png',
     ]);
     expect(doc.paths?.['/health/ready']?.get?.responses).toHaveProperty('503');
@@ -551,5 +555,71 @@ describe('contracts smoke', () => {
     expect(JSON.stringify(shared?.post?.responses)).toContain('GIFT_CARD_SHARED_NO_TYPE');
     const listParams = JSON.stringify(doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-cards']?.get?.parameters);
     expect(listParams).toContain('productId');
+  });
+
+  it('gift cards: the voucher design — colour #RRGGBB, an image, the message switch (FEAT-025, DR-171 e)', () => {
+    const card = {
+      kind: 'gift_card',
+      name: 'Bon',
+      description: null,
+      amountsCents: [2500],
+      customMinCents: null,
+      customMaxCents: null,
+      priceCents: null,
+      guests: null,
+      includes: null,
+      validityMonths: 12,
+    };
+    const created = CreateGiftCardProductRequest.parse(card);
+    // Left out: follow the widget accent, no image, the message field on.
+    expect(created).toMatchObject({ designColour: null, designImageId: null, messageEnabled: true });
+    const image = '0192f0a0-0000-7000-8000-0000000000bb';
+    expect(
+      CreateGiftCardProductRequest.safeParse({ ...card, designColour: '#A1b2C3', designImageId: image }).success,
+    ).toBe(true);
+    for (const colour of ['red', '#abc', '#12345G', '#1234567', 'url(x)', '']) {
+      expect(CreateGiftCardProductRequest.safeParse({ ...card, designColour: colour }).success, colour).toBe(false);
+    }
+    expect(CreateGiftCardProductRequest.safeParse({ ...card, designImageId: 'logo.png' }).success).toBe(false);
+    expect(CreateGiftCardProductRequest.safeParse({ ...card, messageEnabled: 'no' }).success).toBe(false);
+    // An update leaves each design field unchanged when it is left out.
+    const update = UpdateGiftCardProductRequest.parse({ ...card, active: true, version: 1 });
+    expect(update.designColour).toBeUndefined();
+    expect(update.designImageId).toBeUndefined();
+    expect(update.messageEnabled).toBeUndefined();
+    expect(
+      UpdateGiftCardProductRequest.safeParse({ ...card, active: true, version: 1, designColour: null }).success,
+    ).toBe(true);
+    // The shared (HQ) routes refuse an image: HQ has no image store; the database checks it too.
+    const doc = buildOpenApiDocument('0.0.0-test');
+    expect(JSON.stringify(doc.paths?.['/orgs/{orgId}/gift-card-products']?.post?.responses)).toContain(
+      'GIFT_CARD_SHARED_NO_IMAGE',
+    );
+    expect(JSON.stringify(doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-cards']?.post?.responses)).toContain(
+      'GIFT_CARD_MESSAGE_OFF',
+    );
+    expect(Object.keys(doc.paths?.['/public/vouchers/{token}/image']?.get?.responses ?? {}).sort()).toEqual([
+      '200',
+      '404',
+      '429',
+    ]);
+    expect(
+      PublicVoucher.safeParse({
+        restaurant: 'De Haven',
+        kind: 'gift_card',
+        productName: 'Bon',
+        packageGuests: null,
+        packageIncludes: null,
+        currency: 'EUR',
+        initialCents: 2500,
+        balanceCents: 2500,
+        status: 'active',
+        expiresOn: '2027-12-31',
+        recipientName: null,
+        message: null,
+        language: 'nl',
+        bookingUrl: null,
+      }).success,
+    ).toBe(false);
   });
 });

@@ -1,7 +1,34 @@
+import { HttpStatus } from '@nestjs/common';
+import { ApiError } from '../../common/api-error';
+
 /**
  * Small pure rules of gift cards (FEAT-025 P1), kept apart so they are unit
  * tested without a database.
  */
+
+/** Voucher design (DR-171 e): a sale carries a message only when the product allows one (else 422 on `message`). */
+export function checkSaleMessage(messageEnabled: boolean, message: string | null | undefined): void {
+  if (messageEnabled || !message) return;
+  throw new ApiError(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'validation',
+    'GIFT_CARD_MESSAGE_OFF',
+    'This gift card or package does not take a personal message.',
+    [{ field: 'message', code: 'GIFT_CARD_MESSAGE_OFF' }],
+  );
+}
+
+/** Voucher design (DR-171 e): HQ has no image store, so a shared product (no location) has no image. */
+export function checkSharedImage(locationId: string | null, designImageId: string | null | undefined): void {
+  if (locationId !== null || !designImageId) return;
+  throw new ApiError(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'validation',
+    'GIFT_CARD_SHARED_NO_IMAGE',
+    'A gift card or package for all locations cannot have an image; images belong to one location.',
+    [{ field: 'designImageId', code: 'GIFT_CARD_SHARED_NO_IMAGE' }],
+  );
+}
 
 /**
  * A local date plus whole months. A day that the target month lacks becomes

@@ -4244,6 +4244,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/vouchers/{token}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The design image of the voucher’s product (a widget image of the location that sold it), for the voucher page and e-mail: only a clean image; no image, or one not (yet) clean, is 404. Cacheable, nosniff, sandboxed. */
+        get: operations["getPublicVoucherImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12210,6 +12227,9 @@ export interface components {
             validityMonths: number;
             reservationTypeId: string | null;
             expiryReminder: boolean;
+            designColour: string | null;
+            designImageId: string | null;
+            messageEnabled: boolean;
             shared: boolean;
             active: boolean;
             position: number;
@@ -12235,6 +12255,9 @@ export interface components {
                 validityMonths: number;
                 reservationTypeId: string | null;
                 expiryReminder: boolean;
+                designColour: string | null;
+                designImageId: string | null;
+                messageEnabled: boolean;
                 shared: boolean;
                 active: boolean;
                 position: number;
@@ -12261,6 +12284,12 @@ export interface components {
             reservationTypeId: string | null;
             /** @default true */
             expiryReminder: boolean;
+            /** @default null */
+            designColour: string | null;
+            /** @default null */
+            designImageId: string | null;
+            /** @default true */
+            messageEnabled: boolean;
         };
         UpdateGiftCardProductRequest: {
             /** @enum {string} */
@@ -12277,6 +12306,9 @@ export interface components {
             active: boolean;
             reservationTypeId?: string | null;
             expiryReminder?: boolean;
+            designColour?: string | null;
+            designImageId?: string | null;
+            messageEnabled?: boolean;
             version: number;
         };
         ArchiveGiftCardProductRequest: {
@@ -12584,6 +12616,8 @@ export interface components {
             /** @enum {string} */
             language: "nl" | "en" | "de" | "fr";
             bookingUrl: string | null;
+            designColour: string | null;
+            hasImage: boolean;
         };
         GiftCardClaim: {
             /** Format: uuid */
@@ -34362,7 +34396,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED */
+            /** @description VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -34456,7 +34490,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, GIFT_CARD_KIND_FIXED */
+            /** @description VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -34705,7 +34739,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE */
+            /** @description VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -34798,7 +34832,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE */
+            /** @description VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -35065,7 +35099,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE */
+            /** @description VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE, GIFT_CARD_MESSAGE_OFF (a message for a product without the message field) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -36074,6 +36108,52 @@ export interface operations {
                 };
                 content: {
                     "image/png": string;
+                };
+            };
+            /** @description Unknown or cancelled (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description RATE_LIMITED (per IP, Retry-After) */
+            429: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getPublicVoucherImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The 256-bit token of the public voucher link (base64url, 43 characters); never the code. */
+                token: components["parameters"]["VoucherToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
                 };
             };
             /** @description Unknown or cancelled (NOT_FOUND) */

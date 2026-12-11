@@ -51,8 +51,17 @@ import type { IdempotencyCaller, IdempotencyReplayer } from '../idempotency/idem
 import { IdempotencyReplayers } from '../idempotency/idempotency';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
+import { WidgetAssetsService } from '../widget-design/widget-assets.service';
 import { GiftCardCodes } from './gift-card-codes';
-import { addMonths, decodeCursor, encodeCursor, likePattern, monthOf } from './gift-card-rules';
+import {
+  addMonths,
+  checkSaleMessage,
+  checkSharedImage,
+  decodeCursor,
+  encodeCursor,
+  likePattern,
+  monthOf,
+} from './gift-card-rules';
 
 export const GIFT_CARD_SALE_REPLAY = 'gift-card-sale';
 
@@ -84,6 +93,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     @Inject(GiftCardCodes) private readonly codes: GiftCardCodes | null,
     @Inject(IdempotencyReplayers) replayers: IdempotencyReplayers,
     @Inject(NotificationPlanner) private readonly notifications: NotificationPlanner,
+    @Inject(WidgetAssetsService) private readonly assets: WidgetAssetsService,
   ) {
     super(database);
     replayers.register(GIFT_CARD_SALE_REPLAY, this);
@@ -110,6 +120,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       const { currency } = await productHome(trx, scope);
       if (location === null) refuseSharedType(body.reservationTypeId);
       else await ownReservationType(trx, scope, body.reservationTypeId);
+      await this.checkImage(trx, scope, body.designImageId);
       const lockKey = `gift-card-products:${location ?? `shared:${scope.organisationId}`}`;
       await sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`.execute(trx);
       const count = await trx
@@ -170,6 +181,10 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       }
       if (scope.locationId) await ownReservationType(trx, scope, body.reservationTypeId);
       else refuseSharedType(body.reservationTypeId);
+      // Left out: unchanged; the image is checked only when one is (re)chosen.
+      if (body.designImageId !== undefined && body.designImageId !== before.designImageId) {
+        await this.checkImage(trx, scope, body.designImageId);
+      }
       await trx
         .updateTable('gift_card_product')
         .set((eb) => ({ ...productColumns(body), updated_at: this.clock.now(), version: eb('version', '+', 1) }))
@@ -317,6 +332,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         );
       }
       const value = saleValue(product, body.amountCents);
+      checkSaleMessage(product.messageEnabled, body.message);
       const now = this.clock.now();
       const today = await currentBusinessDate(trx, location, zone, now);
       const code = codes.newCode();
@@ -648,7 +664,10 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       // Another ENCRYPTION_KEY than at the sale: the card still works, its voucher cannot be shown.
       if (!code || !token) throw unavailable();
       const { name } = await ownLocation(trx, scope);
+      // Voucher design (DR-171 e): the colour for the band and frame; the PDF carries no image.
+      const design = await this.voucherDesign(trx, scope, row.product_id);
       const bytes = voucherPdf({
+        colour: design.colour,
         locale: row.language as Locale,
         restaurant: name,
         kind: row.kind as GiftCardKind,
@@ -685,6 +704,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       const today = await currentBusinessDate(trx, scope.locationId, location.timezone, this.clock.now());
       const expired = row.status === 'active' && row.expires_on < today;
       const base = (process.env.PUBLIC_BOOKING_BASE_URL ?? '').replace(/\/+$/, '');
+      const design = await this.voucherDesign(trx, scope as TenantContext, row.product_id);
       return {
         restaurant: location.name,
         kind: row.kind as GiftCardKind,
@@ -700,8 +720,72 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         message: row.message,
         language: row.language as Locale,
         bookingUrl: base ? `${base}/book/${location.public_slug}` : null,
+        designColour: design.colour,
+        hasImage: design.imageId !== null,
       };
     });
+  }
+
+  /**
+   * The design image of a voucher's product, for the public page and the
+   * e-mail (DR-171 e): only a clean image of the location that sold the card;
+   * anything else (no image, being scanned, refused) is 404.
+   */
+  async publicVoucherImage(
+    scope: { organisationId: string; locationId: string },
+    id: string,
+  ): Promise<{ bytes: Buffer; contentType: string }> {
+    const imageId = await this.inScope(scope as TenantContext, async (trx) => {
+      const row = await this.card(trx, scope as TenantContext, id);
+      return (await this.voucherDesign(trx, scope as TenantContext, row.product_id)).imageId;
+    });
+    if (!imageId) throw ApiError.notFound();
+    return this.assets.voucherContent(scope as TenantContext, imageId);
+  }
+
+  /**
+   * A product's voucher design, as guests see it: its colour, and its image
+   * only when that is a clean image of the location in scope (the one that
+   * sold the card). The design is read from the product, not frozen on the
+   * card: a changed design shows on vouchers already sold.
+   */
+  private async voucherDesign(
+    trx: Transaction<DB>,
+    scope: TenantContext,
+    productId: string,
+  ): Promise<{ colour: string | null; imageId: string | null }> {
+    const product = await trx
+      .selectFrom('gift_card_product')
+      .select(['design_colour', 'design_image_id', 'location_id'])
+      .where('organisation_id', '=', scope.organisationId)
+      .where('id', '=', productId)
+      .executeTakeFirst();
+    if (!product) return { colour: null, imageId: null };
+    const imageId =
+      product.design_image_id && product.location_id === scope.locationId
+        ? (await this.assets.cleanIds(trx, scope, [product.design_image_id])).has(product.design_image_id)
+          ? product.design_image_id
+          : null
+        : null;
+    return { colour: product.design_colour, imageId };
+  }
+
+  /** Voucher design: a shared product has no image; a location's product one of its own widget images (else 422). */
+  private async checkImage(trx: Transaction<DB>, scope: TenantContext, imageId: string | null | undefined) {
+    checkSharedImage(scope.locationId ?? null, imageId);
+    if (!imageId) return;
+    try {
+      await this.assets.checkUsable(trx, scope, [imageId]);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      throw new ApiError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'validation',
+        'WIDGET_IMAGE_UNKNOWN',
+        'The image is not one of this location’s widget images, or the virus check refused it.',
+        [{ field: 'designImageId', code: 'WIDGET_IMAGE_UNKNOWN' }],
+      );
+    }
   }
 
   strip(body: unknown): unknown {
@@ -1127,6 +1211,10 @@ function productColumns(body: CreateGiftCardProductRequest | UpdateGiftCardProdu
     // Slice 3: left out of an update = unchanged.
     ...(body.reservationTypeId !== undefined ? { reservation_type_id: body.reservationTypeId } : {}),
     ...(body.expiryReminder !== undefined ? { expiry_reminder: body.expiryReminder } : {}),
+    // Voucher design (DR-171 e): left out of an update = unchanged.
+    ...(body.designColour !== undefined ? { design_colour: body.designColour?.toUpperCase() ?? null } : {}),
+    ...(body.designImageId !== undefined ? { design_image_id: body.designImageId } : {}),
+    ...(body.messageEnabled !== undefined ? { message_enabled: body.messageEnabled } : {}),
   };
 }
 
@@ -1146,6 +1234,9 @@ function toProduct(r: Selectable<DB['gift_card_product']>): GiftCardProduct {
     validityMonths: r.validity_months,
     reservationTypeId: r.reservation_type_id,
     expiryReminder: r.expiry_reminder,
+    designColour: r.design_colour,
+    designImageId: r.design_image_id,
+    messageEnabled: r.message_enabled,
     shared: r.location_id === null,
     active: r.active,
     position: r.position,

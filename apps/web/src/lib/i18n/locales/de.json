@@ -4210,6 +4210,7 @@
   },
   "pub": {
     "voucher": {
+      "image": "Bild zum Gutschein von {restaurant}",
       "documentTitle": "Ihr Gutschein",
       "loading": "Ihr Gutschein wird geladen…",
       "invalid": {
@@ -5873,6 +5874,16 @@
       "redeem": "Einlösen"
     },
     "products": {
+      "design": "Gestaltung des Gutscheins",
+      "designHint": "So sieht der Gutschein auf der Gutscheinseite und in der E-Mail aus. Das PDF zeigt nur die Farbe.",
+      "colourWidget": "Farbe des Buchungswidgets verwenden",
+      "colourWidgetHint": "Aus: Wählen Sie eine eigene Farbe für den Gutschein.",
+      "colour": "Farbe des Gutscheins",
+      "image": "Bild",
+      "imageChoose": "Oder wählen Sie ein Bild Ihres Buchungswidgets",
+      "imagePick": "Bild {n} wählen",
+      "message": "Persönliche Nachricht erlauben",
+      "messageHint": "Aus: Beim Verkauf kann keine Nachricht mitgegeben werden.",
       "guide": "Jedes Produkt hat eine eigene Gültigkeit. Ein Produkt, das Sie nicht mehr verkaufen, archivieren Sie: verkaufte Gutscheine bleiben gültig.",
       "addGiftCard": "Gutschein hinzufügen",
       "addPackage": "Arrangement hinzufügen",
@@ -5921,12 +5932,16 @@
       "archived": "{name} wurde archiviert."
     },
     "hq": {
+      "noImage": "Ein Produkt für alle Standorte hat kein Bild: Bilder gehören zu einem Standort. Eine eigene Farbe ist möglich.",
       "title": "Gutscheine & Arrangements für alle Standorte",
       "sub": "Gutscheine und Arrangements, die an jedem Standort gelten. Jeder Standort verkauft und löst sie ein; nur die Zentrale ändert sie.",
       "editorHint": "Gilt an jedem Standort der Organisation.",
       "noType": "Ein Arrangement für alle Standorte hat keinen Reservierungstyp: Typen gehören zu einem Standort."
     },
     "errors": {
+      "GIFT_CARD_MESSAGE_OFF": "Bei diesem Produkt kann keine persönliche Nachricht mitgegeben werden.",
+      "GIFT_CARD_SHARED_NO_IMAGE": "Ein Produkt für alle Standorte kann kein Bild haben.",
+      "WIDGET_IMAGE_UNKNOWN": "Dieses Bild gehört nicht zu diesem Standort oder wurde von der Virenprüfung abgelehnt. Wählen Sie ein anderes.",
       "GIFT_CARD_NOT_FOUND": "Dieser Code ist hier nicht bekannt. Prüfen Sie die Zeichen.",
       "GIFT_CARD_NOT_ACTIVE": "Dieser Gutschein ist nicht mehr gültig.",
       "GIFT_CARD_EXPIRED": "Dieser Gutschein ist abgelaufen.",

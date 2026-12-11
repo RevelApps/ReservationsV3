@@ -434,12 +434,24 @@ export interface GiftCardProduct {
   custom_max_cents: number | null;
   custom_min_cents: number | null;
   description: string | null;
+  /**
+   * FEAT-025: the voucher card colour (#RRGGBB); null = the location's widget accent (DR-171 e).
+   */
+  design_colour: string | null;
+  /**
+   * FEAT-025: a widget image of the product's own location shown on the voucher; never on a shared product (DR-171 e).
+   */
+  design_image_id: string | null;
   expiry_reminder: Generated<boolean>;
   guests: number | null;
   id: Generated<string>;
   includes: string | null;
   kind: string;
   location_id: string | null;
+  /**
+   * FEAT-025: whether a sale of this product may carry a personal message (default on).
+   */
+  message_enabled: Generated<boolean>;
   name: string;
   organisation_id: string;
   position: Generated<number>;

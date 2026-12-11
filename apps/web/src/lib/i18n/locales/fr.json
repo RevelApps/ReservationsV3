@@ -4210,6 +4210,7 @@
   },
   "pub": {
     "voucher": {
+      "image": "Image du bon de {restaurant}",
       "documentTitle": "Votre bon cadeau",
       "loading": "Chargement de votre bon…",
       "invalid": {
@@ -5873,6 +5874,16 @@
       "redeem": "Utiliser"
     },
     "products": {
+      "design": "Présentation du bon",
+      "designHint": "L’aspect du bon sur la page du bon et dans l’e-mail. Le PDF ne reprend que la couleur.",
+      "colourWidget": "Utiliser la couleur du widget de réservation",
+      "colourWidgetHint": "Désactivé : choisissez une couleur propre au bon.",
+      "colour": "Couleur du bon",
+      "image": "Image",
+      "imageChoose": "Ou choisissez une image de votre widget de réservation",
+      "imagePick": "Choisir l’image {n}",
+      "message": "Autoriser un message personnel",
+      "messageHint": "Désactivé : aucun message ne peut être ajouté lors de la vente.",
       "guide": "Chaque produit a sa propre validité. Archivez un produit que vous ne vendez plus : les bons vendus restent valables.",
       "addGiftCard": "Ajouter un bon cadeau",
       "addPackage": "Ajouter une formule",
@@ -5921,12 +5932,16 @@
       "archived": "{name} a été archivé."
     },
     "hq": {
+      "noImage": "Un produit pour tous les établissements n’a pas d’image : les images appartiennent à un établissement. Une couleur propre est possible.",
       "title": "Bons cadeaux & formules pour tous les établissements",
       "sub": "Des bons et des formules valables dans chaque établissement. Chaque établissement les vend et les encaisse ; seul le siège les modifie.",
       "editorHint": "Valable dans chaque établissement de l'organisation.",
       "noType": "Une formule pour tous les établissements n'a pas de type de réservation : les types appartiennent à un établissement."
     },
     "errors": {
+      "GIFT_CARD_MESSAGE_OFF": "Ce produit n’accepte pas de message personnel.",
+      "GIFT_CARD_SHARED_NO_IMAGE": "Un produit pour tous les établissements ne peut pas avoir d’image.",
+      "WIDGET_IMAGE_UNKNOWN": "Cette image n’appartient pas à cet établissement ou a été refusée par le contrôle antivirus. Choisissez-en une autre.",
       "GIFT_CARD_NOT_FOUND": "Ce code n'est pas connu ici. Vérifiez les caractères.",
       "GIFT_CARD_NOT_ACTIVE": "Ce bon n'est plus valable.",
       "GIFT_CARD_EXPIRED": "Ce bon a expiré.",

@@ -36,6 +36,7 @@ import { hasSms, renderMessage, renderReplySms, renderSms, type MessageValues } 
 import { effectiveTemplate } from './templates.ts';
 import { openValue } from '../crypto/sealed.ts';
 import {
+  voucherImageUrl,
   voucherLinkBinding,
   voucherMessage,
   voucherPageUrl,
@@ -309,7 +310,17 @@ export class NotificationSender {
     const card = await trx
       .selectFrom('gift_card as c')
       .innerJoin('location as l', 'l.id', 'c.location_id')
+      // Voucher design (DR-171 e): the product's colour, and its image only while clean and of this location.
+      .leftJoin('gift_card_product as p', 'p.id', 'c.product_id')
+      .leftJoin('widget_asset as a', (join) =>
+        join
+          .onRef('a.id', '=', 'p.design_image_id')
+          .onRef('a.location_id', '=', 'c.location_id')
+          .on('a.scan_status', '=', 'clean'),
+      )
       .select([
+        'p.design_colour',
+        'a.id as design_image_id',
         'c.id',
         'c.kind',
         'c.status',
@@ -372,6 +383,8 @@ export class NotificationSender {
         code: formatGiftCardCode(code),
         pageUrl: voucherPageUrl(base, token),
         balanceCents: Number(card.balance),
+        colour: card.design_colour,
+        imageUrl: card.design_image_id ? voucherImageUrl(base, token) : null,
       },
       card.buyer_name,
       voucherQrUrl(base, token),

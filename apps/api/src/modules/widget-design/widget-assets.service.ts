@@ -190,6 +190,19 @@ export class WidgetAssetsService extends ScopedRepository {
     return this.bytesOf(row);
   }
 
+  /**
+   * A clean image of this location for a gift card voucher (FEAT-025, DR-171 e):
+   * the caller has checked that the voucher's product uses it. Not clean, or
+   * not this location's: unknown (404).
+   */
+  async voucherContent(scope: TenantContext, assetId: string): Promise<{ bytes: Buffer; contentType: ImageType }> {
+    const row = await this.inScope(scope, (trx) =>
+      this.rows(trx, scope).where('id', '=', assetId).where('scan_status', '=', 'clean').executeTakeFirst(),
+    );
+    if (!row) throw ApiError.notFound();
+    return this.bytesOf(row);
+  }
+
   /** The ids among `ids` that are clean images of this location (what guests may see). */
   async cleanIds(trx: Transaction<DB>, scope: TenantContext, ids: string[]): Promise<Set<string>> {
     if (!ids.length) return new Set();

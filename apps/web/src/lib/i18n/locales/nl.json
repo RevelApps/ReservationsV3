@@ -4210,6 +4210,7 @@
   },
   "pub": {
     "voucher": {
+      "image": "Afbeelding bij de bon van {restaurant}",
       "documentTitle": "Je cadeaubon",
       "loading": "Je bon wordt geladen…",
       "invalid": {
@@ -5873,6 +5874,16 @@
       "redeem": "Inwisselen"
     },
     "products": {
+      "design": "Ontwerp van de bon",
+      "designHint": "Zo ziet de bon eruit op de bonpagina en in de e-mail. Op de pdf komt alleen de kleur.",
+      "colourWidget": "Kleur van de boekingswidget gebruiken",
+      "colourWidgetHint": "Uit: kies een eigen kleur voor de bon.",
+      "colour": "Kleur van de bon",
+      "image": "Afbeelding",
+      "imageChoose": "Of kies een afbeelding van je boekingswidget",
+      "imagePick": "Afbeelding {n} kiezen",
+      "message": "Persoonlijk bericht toestaan",
+      "messageHint": "Uit: bij de verkoop kan geen boodschap worden meegegeven.",
       "guide": "Elk product heeft een eigen geldigheid. Een product dat je niet meer verkoopt, archiveer je: verkochte bonnen blijven geldig.",
       "addGiftCard": "Cadeaubon toevoegen",
       "addPackage": "Arrangement toevoegen",
@@ -5921,12 +5932,16 @@
       "archived": "{name} is gearchiveerd."
     },
     "hq": {
+      "noImage": "Een product voor alle locaties heeft geen afbeelding: afbeeldingen horen bij één locatie. Een eigen kleur kan wel.",
       "title": "Cadeaubonnen & arrangementen voor alle locaties",
       "sub": "Bonnen en arrangementen die in elke locatie gelden. Elke locatie verkoopt ze en wisselt ze in; alleen het hoofdkantoor wijzigt ze.",
       "editorHint": "Geldt in elke locatie van de organisatie.",
       "noType": "Een arrangement voor alle locaties heeft geen reserveringstype: types horen bij één locatie."
     },
     "errors": {
+      "GIFT_CARD_MESSAGE_OFF": "Bij dit product kan geen persoonlijk bericht worden meegegeven.",
+      "GIFT_CARD_SHARED_NO_IMAGE": "Een product voor alle locaties kan geen afbeelding hebben.",
+      "WIDGET_IMAGE_UNKNOWN": "Deze afbeelding hoort niet bij deze locatie of is afgekeurd door de viruscontrole. Kies een andere.",
       "GIFT_CARD_NOT_FOUND": "Deze code is hier niet bekend. Controleer de tekens.",
       "GIFT_CARD_NOT_ACTIVE": "Deze bon is niet meer geldig.",
       "GIFT_CARD_EXPIRED": "Deze bon is verlopen.",

@@ -1,5 +1,6 @@
 import { defaultWidgetDesign } from '@guestit/contracts';
 import { expect, test, type Page } from '@playwright/test';
+import { crc32, deflateSync } from 'node:zlib';
 
 // FEAT-025 P1 slice 3c: the guest's side — the code on the booking page and
 // the public voucher page /bon/<token> — on the built app with contract-shaped
@@ -86,6 +87,9 @@ const voucher = {
   message: 'Gefeliciteerd met jullie jubileum!\nGeniet ervan.',
   language: 'nl',
   bookingUrl: `http://127.0.0.1:4183/book/${SLUG}`,
+  // The voucher design (DR-171 e): the product's colour and image.
+  designColour: '#8C2F39',
+  hasImage: true,
 };
 // A 1×1 PNG stands in for the QR image.
 const PNG = Buffer.from(
@@ -93,10 +97,44 @@ const PNG = Buffer.from(
   'base64',
 );
 
+/** The product's design image: a 600×300 warm gradient PNG, written here so no file is needed. */
+function photo(): Buffer {
+  const [w, h] = [600, 300];
+  const raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const at = y * (w * 3 + 1) + 1 + x * 3;
+      raw[at] = 200 + Math.round((55 * x) / w);
+      raw[at + 1] = 120 + Math.round((80 * y) / h);
+      raw[at + 2] = 60;
+    }
+  }
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body) >>> 0, 8 + data.length);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(w, 0);
+  header.writeUInt32BE(h, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+const PHOTO = photo();
+
 async function scenario(page: Page) {
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api/, '');
     if (path.endsWith('/qr.png')) return route.fulfill({ contentType: 'image/png', body: PNG });
+    if (path === `/public/vouchers/${TOKEN}/image`) return route.fulfill({ contentType: 'image/png', body: PHOTO });
     let body: unknown;
     if (path === `/public/vouchers/${TOKEN}`) body = voucher;
     else if (path === `/public/book/${SLUG}`) body = location;
@@ -144,6 +182,13 @@ for (const width of [390, 768]) {
     await page.goto(`/bon/${TOKEN}`);
     await expect(page.getByRole('heading', { name: 'Je cadeaubon van De Gouden Lepel' })).toBeVisible();
     await expect(page.getByRole('img', { name: 'QR-code van je bon' })).toBeVisible();
+    const image = page.getByRole('img', { name: 'Afbeelding bij de bon van De Gouden Lepel' });
+    await expect(image).toBeVisible();
+    expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(600);
+    // The card takes the product's colour, with white text on this dark red.
+    const card = page.locator('.pub-voucher-card');
+    await expect(card).toHaveCSS('background-color', 'rgb(140, 47, 57)');
+    await expect(card).toHaveCSS('color', 'rgb(255, 255, 255)');
     await expect(page.getByRole('link', { name: 'Reserveer' })).toBeVisible();
     await noSidewaysScroll(page);
     await page.screenshot({ path: `test-results/cms-ui/gift-card-public/voucher-${width}.png`, fullPage: true });

@@ -7,8 +7,17 @@ import {
 } from '@guestit/contracts';
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import type { ApiError } from '../../common/api-error';
 import { GiftCardCodes } from './gift-card-codes';
-import { addMonths, decodeCursor, encodeCursor, likePattern, monthOf } from './gift-card-rules';
+import {
+  addMonths,
+  checkSaleMessage,
+  checkSharedImage,
+  decodeCursor,
+  encodeCursor,
+  likePattern,
+  monthOf,
+} from './gift-card-rules';
 
 describe('gift card dates (FEAT-025 § 3.5)', () => {
   it('adds months to a local date and clamps to the last day of a short month', () => {
@@ -130,6 +139,41 @@ describe('product shape (the database check, with a field to point at)', () => {
     expect(
       CreateGiftCardProductRequest.safeParse({ ...withoutValidity, kind: 'gift_card', amountsCents: [2500] }).success,
     ).toBe(false);
+  });
+});
+
+describe('voucher design (DR-171 e)', () => {
+  const IMAGE = '0193c2a4-0000-7000-8000-0000000000aa';
+  const problem = (run: () => void) => {
+    try {
+      run();
+      return null;
+    } catch (error) {
+      const e = error as ApiError;
+      return { status: e.status, code: e.code, field: e.details?.[0]?.field };
+    }
+  };
+
+  it('a sale takes a message only when the product allows one', () => {
+    expect(problem(() => checkSaleMessage(true, 'Gefeliciteerd!'))).toBeNull();
+    expect(problem(() => checkSaleMessage(false, null))).toBeNull();
+    expect(problem(() => checkSaleMessage(false, undefined))).toBeNull();
+    expect(problem(() => checkSaleMessage(false, 'Gefeliciteerd!'))).toEqual({
+      status: 422,
+      code: 'GIFT_CARD_MESSAGE_OFF',
+      field: 'message',
+    });
+  });
+
+  it('a shared product (HQ, no location) cannot have an image; a location product can', () => {
+    expect(problem(() => checkSharedImage(null, IMAGE))).toEqual({
+      status: 422,
+      code: 'GIFT_CARD_SHARED_NO_IMAGE',
+      field: 'designImageId',
+    });
+    expect(problem(() => checkSharedImage(null, null))).toBeNull();
+    expect(problem(() => checkSharedImage(null, undefined))).toBeNull();
+    expect(problem(() => checkSharedImage('0193c2a4-0000-7000-8000-000000000001', IMAGE))).toBeNull();
   });
 });
 

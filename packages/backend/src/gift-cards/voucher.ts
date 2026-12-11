@@ -41,7 +41,16 @@ export interface Voucher {
   pageUrl: string;
   /** Slice 3: the balance today, for the expiry reminder (left out: the voucher itself). */
   balanceCents?: number;
+  /**
+   * Voucher design (DR-171 e): the product's colour (#RRGGBB) — the e-mail card's accent and the PDF's
+   * band and frame. Null or left out: the e-mail follows the widget look, the PDF stays grey.
+   */
+  colour?: string | null;
+  /** Voucher design: the product's image for the e-mail (never in the PDF); null or left out: none. */
+  imageUrl?: string | null;
 }
+
+const COLOUR = /^#[0-9A-Fa-f]{6}$/;
 
 /**
  * What a sealed value of a card is bound to (DR-168): the code to the card id,
@@ -59,6 +68,11 @@ export function voucherPageUrl(publicBaseUrl: string, token: string): string {
 /** The QR image of the public page, served by the api behind the same address. */
 export function voucherQrUrl(publicBaseUrl: string, token: string): string {
   return `${publicBaseUrl.replace(/\/+$/, '')}/api/public/vouchers/${token}/qr.png`;
+}
+
+/** Voucher design (DR-171 e): the product's image, served by the api behind the same address. */
+export function voucherImageUrl(publicBaseUrl: string, token: string): string {
+  return `${publicBaseUrl.replace(/\/+$/, '')}/api/public/vouchers/${token}/image`;
 }
 
 const PLACEHOLDER = /\{([a-z]+)\}/g;
@@ -103,6 +117,10 @@ export interface VoucherBlock {
   code: string;
   qrUrl: string;
   button: { label: string; url: string };
+  /** Voucher design (DR-171 e): the product's image on top of the card, or null. */
+  imageUrl: string | null;
+  /** Voucher design: the product's colour as the card's accent, or null (the widget look's accent). */
+  accent: string | null;
 }
 
 /** The voucher e-mail's text and card; `qrUrl` is the public QR image of the page. */
@@ -142,6 +160,8 @@ export function voucherMessage(
       code: voucher.code,
       qrUrl,
       button: { label: texts.show, url: voucher.pageUrl },
+      imageUrl: voucher.imageUrl ?? null,
+      accent: voucher.colour && COLOUR.test(voucher.colour) ? voucher.colour : null,
     },
   };
 }
@@ -308,6 +328,8 @@ function wrap(text: string, font: Font, size: number, width: number, maxLines: n
 
 const hex = (text: string) => `<${winAnsi(text).toString('hex').toUpperCase()}>`;
 const num = (value: number) => (Math.round(value * 100) / 100).toString();
+/** "#RRGGBB" as the three 0–1 components of a PDF colour operator. */
+const rgb = (colour: string) => [1, 3, 5].map((i) => num(Number.parseInt(colour.slice(i, i + 2), 16) / 255)).join(' ');
 
 /** One A4 page with the voucher in a card at the top, to print and cut or fold. */
 export function voucherPdf(voucher: Voucher): Buffer {
@@ -377,10 +399,18 @@ export function voucherPdf(voucher: Voucher): Buffer {
     ops.push(`0.42 g BT /F1 8 Tf 1 0 0 1 ${num(qrLeft)} ${num(scanY)} Tm ${hex(line)} Tj ET`);
   }
 
-  // The card's border, around whatever is lowest; the footer under it.
+  // The card's border, around whatever is lowest; the footer under it. With a design colour
+  // (DR-171 e) the frame is drawn in it, with a band along the top edge; no image is embedded.
   const bottom = Math.min(y, scanY) - pad;
   const cardTop = page.height - margin;
-  ops.push(`0.8 G 1 w ${num(margin)} ${num(bottom)} ${num(page.width - 2 * margin)} ${num(cardTop - bottom)} re S`);
+  const cardWidth = page.width - 2 * margin;
+  const colour = voucher.colour && COLOUR.test(voucher.colour) ? rgb(voucher.colour) : null;
+  if (colour) {
+    ops.push(`${colour} rg ${num(margin)} ${num(cardTop - 10)} ${num(cardWidth)} 10 re f`);
+    ops.push(`${colour} RG 2 w ${num(margin)} ${num(bottom)} ${num(cardWidth)} ${num(cardTop - bottom)} re S`);
+  } else {
+    ops.push(`0.8 G 1 w ${num(margin)} ${num(bottom)} ${num(cardWidth)} ${num(cardTop - bottom)} re S`);
+  }
   ops.push(
     `0.42 g BT /F1 9 Tf 1 0 0 1 ${num(margin)} ${num(bottom - 18)} Tm ${hex(fillText(texts.issuedBy, { restaurant: voucher.restaurant }))} Tj ET`,
   );

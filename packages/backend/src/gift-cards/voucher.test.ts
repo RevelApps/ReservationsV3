@@ -9,6 +9,7 @@ import {
   qrPng,
   type Voucher,
   VOUCHER_LOCALES,
+  voucherImageUrl,
   voucherMessage,
   voucherPageUrl,
   voucherPdf,
@@ -229,5 +230,65 @@ describe('the expiry reminder (FEAT-025 slice 3; DR-170)', () => {
     const body = fillText(message.text.body, message.values);
     expect(body).toContain('Chef’s menu met wijn voor 2 personen');
     expect(body).toContain('Voor: Sanne');
+  });
+});
+
+describe('the voucher design (FEAT-025; DR-171 e)', () => {
+  const layout = { look: null, logo: null, heading: null, promotion: null, actions: null };
+  const imageUrl = voucherImageUrl('https://book.example.test/', TOKEN);
+  const read = (pdf: Buffer) => pdf.toString('latin1');
+
+  it('serves the image behind the same base address as the QR', () => {
+    expect(imageUrl).toBe(`https://book.example.test/api/public/vouchers/${TOKEN}/image`);
+  });
+
+  it('puts the image on top of the e-mail card and uses the colour as its accent', () => {
+    const message = voucherMessage(
+      { ...giftCard, colour: '#AA3366', imageUrl },
+      'Jan',
+      'https://qr.example.test/q.png',
+    );
+    expect(message.block.imageUrl).toBe(imageUrl);
+    expect(message.block.accent).toBe('#AA3366');
+    const html = renderMessage('nl', message.text, message.values, { ...layout, voucher: message.block }).html;
+    expect(html).toContain('border:2px solid #AA3366');
+    expect(html).toContain(`<img src="${imageUrl}"`);
+    expect(html.indexOf(`<img src="${imageUrl}"`)).toBeLessThan(html.indexOf('ABCD-EFGH-JKLM-NPQR'));
+  });
+
+  it('without a design the card follows the look and shows no image', () => {
+    const message = voucherMessage(giftCard, 'Jan', 'https://qr.example.test/q.png');
+    expect(message.block.imageUrl).toBeNull();
+    expect(message.block.accent).toBeNull();
+    const html = renderMessage('nl', message.text, message.values, { ...layout, voucher: message.block }).html;
+    expect(html).toContain('border:2px solid #1f5f4a');
+    expect(html).not.toContain('/image"');
+  });
+
+  it('never lets a colour or an address break out of the fixed layout', () => {
+    const message = voucherMessage(
+      { ...giftCard, colour: 'red;background:url(x)', imageUrl: 'javascript:alert(1)' },
+      'Jan',
+      'https://qr.example.test/q.png',
+    );
+    expect(message.block.accent).toBeNull();
+    const forced = { ...message.block, accent: 'red;x:y' };
+    const html = renderMessage('nl', message.text, message.values, { ...layout, voucher: forced }).html;
+    expect(html).not.toContain('red;');
+    expect(html).not.toContain('javascript:');
+  });
+
+  it('the PDF draws its band and frame in the colour and embeds no image', () => {
+    const plain = read(voucherPdf(giftCard));
+    const coloured = read(voucherPdf({ ...giftCard, colour: '#FF0000', imageUrl }));
+    expect(plain).toContain('0.8 G 1 w');
+    expect(plain).not.toMatch(/ rg | RG /);
+    expect(coloured).toContain('1 0 0 rg');
+    expect(coloured).toContain('1 0 0 RG 2 w');
+    expect(coloured).not.toContain('/XObject');
+    expect(coloured).not.toContain('/Image');
+    expect(coloured).not.toContain(winAnsi(imageUrl).toString('hex').toUpperCase());
+    // An invalid colour is ignored: the grey frame of a voucher without a design.
+    expect(read(voucherPdf({ ...giftCard, colour: 'nope' }))).toBe(plain);
   });
 });

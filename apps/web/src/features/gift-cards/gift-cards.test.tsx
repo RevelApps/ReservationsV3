@@ -18,6 +18,15 @@ const PRODUCT_ID = '00000000-0000-7000-8000-00000000d001';
 const PACKAGE_ID = '00000000-0000-7000-8000-00000000d002';
 const TYPE_ID = '00000000-0000-7000-8000-00000000e001';
 const CLAIM_ID = '00000000-0000-7000-8000-00000000f001';
+const IMAGE_ID = '00000000-0000-7000-8000-0000000aa001';
+const OTHER_IMAGE_ID = '00000000-0000-7000-8000-0000000aa002';
+const asset = (id: string) => ({
+  id,
+  contentType: 'image/png',
+  sizeBytes: 1200,
+  scanStatus: 'clean',
+  createdAt: '2026-12-01T10:00:00.000Z',
+});
 
 beforeEach(() => {
   localStorage.clear();
@@ -41,6 +50,9 @@ function product(overrides: Partial<GiftCardProduct> = {}): GiftCardProduct {
     validityMonths: 12,
     reservationTypeId: null,
     expiryReminder: true,
+    designColour: null,
+    designImageId: null,
+    messageEnabled: true,
     shared: false,
     active: true,
     position: 0,
@@ -147,6 +159,7 @@ function setup(handlers: Record<string, Handler> = {}, permissions = OWNER) {
     [`GET ${BASE}/gift-cards`]: () => ok(list([card()])),
     [`GET ${BASE}/gift-card-products`]: () => ok({ items: [product(), pkg] }),
     [`GET ${BASE}/gift-cards/${CARD_ID}`]: () => ok(detail()),
+    [`GET ${BASE}/widget-assets`]: () => ok({ items: [asset(IMAGE_ID), asset(OTHER_IMAGE_ID)] }),
     [`GET ${BASE}/reservation-types`]: () =>
       ok({
         items: [
@@ -282,6 +295,33 @@ describe('selling at the counter (§ 3.3)', () => {
     expect(call.headers['Idempotency-Key']).toBeTruthy();
   });
 
+  it('hides the message field for a product that takes no message, and sends none (DR-171 e)', async () => {
+    const api = setup({
+      [`GET ${BASE}/gift-card-products`]: () => ok({ items: [product({ messageEnabled: false }), pkg] }),
+      [`POST ${BASE}/gift-cards`]: () =>
+        ok({ code: 'ABCD-EFGH-JKLM-NPQR', card: detail({ balanceCents: 2500, entries: [], version: 1 }) }),
+    });
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Bon verkopen' }));
+    const panel = await screen.findByRole('dialog', { name: 'Bon verkopen' });
+    await within(panel).findByRole('group', { name: 'Bedrag' });
+    expect(within(panel).queryByLabelText('Boodschap (optioneel)')).toBeNull();
+    // The package allows a message: the field is back.
+    fireEvent.change(within(panel).getByLabelText('Product'), { target: { value: PACKAGE_ID } });
+    const message = within(panel).getByLabelText('Boodschap (optioneel)');
+    fireEvent.change(message, { target: { value: 'Proost!' } });
+    // Back to the gift card: what was typed is not sent.
+    fireEvent.change(within(panel).getByLabelText('Product'), { target: { value: PRODUCT_ID } });
+    expect(within(panel).queryByLabelText('Boodschap (optioneel)')).toBeNull();
+    fireEvent.change(within(panel).getByLabelText(/Naam van de koper/), { target: { value: 'Anna' } });
+    fireEvent.click(within(panel).getByRole('button', { name: /^Verkopen/ }));
+    await within(panel).findByTestId('gc-code');
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/gift-cards`)?.body).toMatchObject({
+      productId: PRODUCT_ID,
+      message: null,
+    });
+  });
+
   it('a free amount outside the product’s range cannot be sold', async () => {
     setup();
     renderApp(`/l/${LOC_A}/gift-cards`);
@@ -362,6 +402,33 @@ describe('Settings → Gift cards & packages', () => {
       active: true,
       reservationTypeId: TYPE_ID,
       expiryReminder: true,
+      designColour: null,
+      designImageId: null,
+      messageEnabled: true,
+    });
+  });
+
+  it('sends the voucher design: an own colour, a widget image and the message switch (DR-171 e)', async () => {
+    const api = setup({
+      [`PUT ${BASE}/gift-card-products/${PRODUCT_ID}`]: (body) => ok(product({ ...(body as object), version: 2 })),
+    });
+    renderApp(`/l/${LOC_A}/settings/gcards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadeaubon' }));
+    const editor = await screen.findByRole('dialog', { name: 'Cadeaubon' });
+    expect(within(editor).queryByLabelText('Kleur van de bon')).toBeNull();
+    fireEvent.click(within(editor).getByRole('switch', { name: 'Kleur van de boekingswidget gebruiken' }));
+    const colour = within(editor).getByLabelText('Kleur van de bon');
+    expect(colour).toHaveAttribute('type', 'color');
+    fireEvent.input(colour, { target: { value: '#aa3366' } });
+    fireEvent.click(await within(editor).findByRole('button', { name: 'Afbeelding 2 kiezen' }));
+    fireEvent.click(within(editor).getByRole('switch', { name: 'Persoonlijk bericht toestaan' }));
+    fireEvent.click(within(editor).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Cadeaubon is opgeslagen.');
+    expect(api.calls.find((c) => c.key === `PUT ${BASE}/gift-card-products/${PRODUCT_ID}`)?.body).toMatchObject({
+      designColour: '#AA3366',
+      designImageId: OTHER_IMAGE_ID,
+      messageEnabled: false,
+      version: 1,
     });
   });
 
@@ -385,6 +452,9 @@ describe('Settings → Gift cards & packages', () => {
     const editor = await screen.findByRole('dialog', { name: 'Arrangement toevoegen' });
     expect(within(editor).getByText('Geldt in elke locatie van de organisatie.')).toBeVisible();
     expect(within(editor).queryByLabelText('Reserveringstype')).toBeNull();
+    // No image for head office (DR-171 e): a hint instead of the image field.
+    expect(within(editor).getByText(/heeft geen afbeelding/)).toBeVisible();
+    expect(within(editor).queryByRole('group', { name: 'Afbeelding' })).toBeNull();
     fireEvent.change(within(editor).getByLabelText(/^Naam/), { target: { value: 'Proeverij overal' } });
     fireEvent.change(within(editor).getByLabelText(/^Prijs/), { target: { value: '65' } });
     fireEvent.change(within(editor).getByLabelText(/^Personen/), { target: { value: '2' } });
@@ -406,11 +476,16 @@ describe('Settings → Gift cards & packages', () => {
       active: true,
       reservationTypeId: null,
       expiryReminder: true,
+      designColour: null,
+      designImageId: null,
+      messageEnabled: true,
     });
     expect(call.headers['Idempotency-Key']).toBeTruthy();
     // Nothing went to the location's own product route, and no types were read.
     expect(api.count(`POST ${BASE}/gift-card-products`)).toBe(0);
     expect(api.count(`GET ${BASE}/reservation-types`)).toBe(0);
+    // Head office has no image store (DR-171 e): no widget images read.
+    expect(api.count(`GET ${BASE}/widget-assets`)).toBe(0);
   });
 
   it('is not in the menu without giftcard.manage', async () => {

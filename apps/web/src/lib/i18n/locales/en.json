@@ -4210,6 +4210,7 @@
   },
   "pub": {
     "voucher": {
+      "image": "Image of the voucher from {restaurant}",
       "documentTitle": "Your gift card",
       "loading": "Loading your voucher…",
       "invalid": {
@@ -5873,6 +5874,16 @@
       "redeem": "Redeem"
     },
     "products": {
+      "design": "Voucher design",
+      "designHint": "How the voucher looks on the voucher page and in the e-mail. The PDF shows the colour only.",
+      "colourWidget": "Use the booking widget colour",
+      "colourWidgetHint": "Off: choose a colour of its own for the voucher.",
+      "colour": "Voucher colour",
+      "image": "Image",
+      "imageChoose": "Or choose an image of your booking widget",
+      "imagePick": "Choose image {n}",
+      "message": "Allow a personal message",
+      "messageHint": "Off: no message can be added when the voucher is sold.",
       "guide": "Each product has its own validity. Archive a product you no longer sell: cards already sold stay valid.",
       "addGiftCard": "Add gift card",
       "addPackage": "Add package",
@@ -5921,12 +5932,16 @@
       "archived": "{name} has been archived."
     },
     "hq": {
+      "noImage": "A product for all locations has no image: images belong to one location. A colour of its own is possible.",
       "title": "Gift cards & packages for all locations",
       "sub": "Gift cards and packages valid in every location. Every location sells and redeems them; only head office changes them.",
       "editorHint": "Valid in every location of the organisation.",
       "noType": "A package for all locations has no reservation type: types belong to one location."
     },
     "errors": {
+      "GIFT_CARD_MESSAGE_OFF": "This product does not take a personal message.",
+      "GIFT_CARD_SHARED_NO_IMAGE": "A product for all locations cannot have an image.",
+      "WIDGET_IMAGE_UNKNOWN": "This image does not belong to this location or was refused by the virus check. Choose another one.",
       "GIFT_CARD_NOT_FOUND": "This code is not known here. Check the characters.",
       "GIFT_CARD_NOT_ACTIVE": "This card is no longer valid.",
       "GIFT_CARD_EXPIRED": "This card has expired.",

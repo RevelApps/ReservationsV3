@@ -1264,6 +1264,12 @@ carry `organisation_id` and row-level security.
   `reserved` claim (partial unique index). Notification template
   `gift_card_expiry_reminder`; `app_gift_card_locations()` (SECURITY DEFINER, ids and zone
   only) lists the locations the gift card sweep visits.
+- Voucher design (migration `20270101000000_gift_card_design.sql`; DR-171 e):
+  `gift_card_product.design_colour` (`#RRGGBB`, checked; null = the location's widget accent),
+  `design_image_id` (a `widget_asset` of the product's own location, checked by the API;
+  foreign key ON DELETE SET NULL; a check keeps it null on a shared product, `location_id`
+  null) and `message_enabled` (default on: whether a sale may carry a message). The design is
+  read from the product when a voucher is shown, not frozen on the card.
 
 ### Feature entities (defined in their specifications)
 ReservationType (FEAT-003 P1; built in block B29, above) · ReservationAttachment with scan state and object

@@ -95,7 +95,7 @@ export function useReservationGiftCard(reservationId: string | undefined, enable
 
 /** The gift card answers in words (`gc.errors.<CODE>`); anything else as every other screen says it. */
 export function giftCardProblem(error: unknown, t: TFunction): string {
-  if (error instanceof ApiError && error.code.startsWith('GIFT_CARD_')) {
+  if (error instanceof ApiError && (error.code.startsWith('GIFT_CARD_') || error.code === 'WIDGET_IMAGE_UNKNOWN')) {
     const text = t(`gc.errors.${error.code}`, { defaultValue: '' });
     if (text) return text;
   }

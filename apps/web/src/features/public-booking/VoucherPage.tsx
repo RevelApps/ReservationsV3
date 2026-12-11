@@ -1,4 +1,4 @@
-import type { Locale } from '@guestit/contracts';
+import { buttonTextColour, type Locale, type WidgetDesign } from '@guestit/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -73,7 +73,28 @@ export function VoucherPage() {
       <div className="pub-flow pub-voucher" data-status={v.status}>
         <h1>{t('pub.voucher.title', { restaurant: v.restaurant })}</h1>
         <p className="pub-hint">{t('pub.voucher.sub')}</p>
-        <div className="pub-voucher-card">
+        <div
+          className="pub-voucher-card"
+          // The product's colour (DR-171 e), with white or black text, whichever reads better.
+          style={
+            v.designColour
+              ? {
+                  background: v.designColour,
+                  color: buttonTextColour({
+                    buttonText: 'auto',
+                    palette: { button: v.designColour } as WidgetDesign['palette'],
+                  }),
+                }
+              : undefined
+          }
+        >
+          {v.hasImage ? (
+            <img
+              className="pub-voucher-image"
+              src={`${API_BASE}/public/vouchers/${encodeURIComponent(token)}/image`}
+              alt={t('pub.voucher.image', { restaurant: v.restaurant })}
+            />
+          ) : null}
           <p className="pub-voucher-kind">{t(v.kind === 'package' ? 'pub.voucher.package' : 'pub.voucher.giftCard')}</p>
           <p className="pub-voucher-amount">{v.kind === 'package' ? v.productName : money(v.balanceCents)}</p>
           {v.kind === 'package' ? (

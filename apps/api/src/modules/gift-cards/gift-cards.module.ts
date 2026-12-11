@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { encryptionKeyFromEnv } from '@guestit/backend';
 import { AuthorizationModule } from '../authorization/authorization.module';
+import { WidgetDesignModule } from '../widget-design/widget-design.module';
 import { GiftCardCodes } from './gift-card-codes';
 import {
   GiftCardProductsController,
@@ -18,7 +19,8 @@ import { GiftCardsService } from './gift-cards.service';
  * reading still works.
  */
 @Module({
-  imports: [AuthorizationModule],
+  // Widget images are the voucher design's image store (DR-171 e).
+  imports: [AuthorizationModule, WidgetDesignModule],
   controllers: [
     GiftCardProductsController,
     SharedGiftCardProductsController,

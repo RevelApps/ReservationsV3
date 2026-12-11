@@ -130,6 +130,10 @@ export interface EmailLayout {
     code: string;
     qrUrl: string;
     button: { label: string; url: string };
+    /** Voucher design (DR-171 e): the product's image on top of the card (http(s) only), or none. */
+    imageUrl?: string | null;
+    /** Voucher design: the product's colour (#RRGGBB only) for the card's border and title; else the look's accent. */
+    accent?: string | null;
   } | null;
 }
 
@@ -208,9 +212,15 @@ export function renderMessage(
       ? `<div style="margin:8px 0 20px">${button(extra.rate, strings.rate, look.button, look.buttonInk, corners)}</div>`
       : '';
   const card = extra?.voucher ?? null;
+  // A colour enters a style attribute only in the strict #RRGGBB form.
+  const cardAccent = card?.accent && /^#[0-9A-Fa-f]{6}$/.test(card.accent) ? card.accent : look.accent;
   const voucher = card
-    ? `<div style="margin:4px 0 20px;border:2px solid ${look.accent};border-radius:${corners}px;padding:20px">` +
-      `<div style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:${look.accent};margin:0 0 6px">${escapeHtml(card.title)}</div>` +
+    ? `<div style="margin:4px 0 20px;border:2px solid ${cardAccent};border-radius:${corners}px;padding:20px">` +
+      (card.imageUrl && safeUrl(card.imageUrl)
+        ? `<img src="${escapeHtml(card.imageUrl)}" alt="" width="476" style="display:block;width:100%;height:auto;` +
+          `border:0;border-radius:${Math.max(corners - 4, 0)}px;margin:0 0 16px">`
+        : '') +
+      `<div style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:${cardAccent};margin:0 0 6px">${escapeHtml(card.title)}</div>` +
       `<div style="font-size:24px;font-weight:bold;line-height:1.25;margin:0 0 10px;color:${look.heading}">${escapeHtml(card.headline)}</div>` +
       card.lines.map((line) => `<div style="margin:0 0 4px">${escapeHtml(line)}</div>`).join('') +
       `<div style="margin:16px 0 4px;font-size:13px">${escapeHtml(card.codeLabel)}</div>` +

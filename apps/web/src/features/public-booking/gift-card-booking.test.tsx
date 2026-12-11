@@ -186,7 +186,35 @@ describe('the public voucher page /bon/<token> (FEAT-025 § 4)', () => {
     message: 'Fijne verjaardag!',
     language: 'nl',
     bookingUrl: 'https://reserve.example.test/book/de-gouden-lepel',
+    designColour: null,
+    hasImage: false,
     ...overrides,
+  });
+
+  it('shows the product’s image on top of the card and its colour with readable text (DR-171 e)', async () => {
+    fakeApi({ [VOUCHER]: () => ok(voucher({ designColour: '#F5E6A1', hasImage: true })) });
+    renderPublic(`/bon/${TOKEN}`);
+    const image = await screen.findByRole('img', { name: 'Afbeelding bij de bon van De Gouden Lepel' });
+    expect(image).toHaveAttribute('src', expect.stringContaining(`/public/vouchers/${TOKEN}/image`));
+    const card = image.closest('.pub-voucher-card') as HTMLElement;
+    expect(card.firstElementChild).toBe(image);
+    // A light colour gets dark text; a dark one white text.
+    expect(card.style.background).toMatch(/245, 230, 161|#f5e6a1/i);
+    expect(card.style.color).toMatch(/0, 0, 0|#000000/i);
+  });
+
+  it('a dark design colour gets white text; without a design there is no image and the page accent stays', async () => {
+    fakeApi({ [VOUCHER]: () => ok(voucher({ designColour: '#1A2B3C' })) });
+    const { unmount } = renderPublic(`/bon/${TOKEN}`);
+    await screen.findByRole('heading', { name: 'Je cadeaubon van De Gouden Lepel', level: 1 });
+    const card = document.querySelector('.pub-voucher-card') as HTMLElement;
+    expect(card.style.color).toMatch(/255, 255, 255|#ffffff/i);
+    expect(screen.queryByRole('img', { name: /Afbeelding bij de bon/ })).toBeNull();
+    unmount();
+    fakeApi({ [VOUCHER]: () => ok(voucher()) });
+    renderPublic(`/bon/${TOKEN}`);
+    await screen.findByRole('heading', { name: 'Je cadeaubon van De Gouden Lepel', level: 1 });
+    expect((document.querySelector('.pub-voucher-card') as HTMLElement).getAttribute('style')).toBeNull();
   });
 
   it('shows the balance, the last day, the QR and the booking button; never the code', async () => {

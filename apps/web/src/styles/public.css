@@ -1845,6 +1845,17 @@
 .pub-voucher-card p {
   margin: 0 0 4px;
 }
+/* The product's design image (DR-171 e), edge to edge on top of the card. */
+.pub-voucher-image {
+  display: block;
+  width: calc(100% + 36px);
+  max-width: none;
+  height: auto;
+  max-height: 240px;
+  object-fit: cover;
+  margin: -18px -18px 14px;
+  border-radius: var(--pub-radius) var(--pub-radius) 0 0;
+}
 .pub-voucher-kind {
   font-size: 13px;
   letter-spacing: 0.06em;

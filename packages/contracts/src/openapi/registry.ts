@@ -5853,6 +5853,9 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       201: withRequestId('The product', 'GiftCardProduct'),
       ...write('giftcard.manage'),
       409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err(
+        'VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check)',
+      ),
     } as never,
   });
   registry.registerPath({
@@ -5870,7 +5873,7 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     responses: {
       200: withRequestId('The product', 'GiftCardProduct'),
       ...write('giftcard.manage'),
-      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN'),
     } as never,
   });
   registry.registerPath({
@@ -5926,7 +5929,7 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       ...write('giftcard.manage'),
       ...hqNotFound,
       409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
-      422: err('VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store)'),
     } as never,
   });
   registry.registerPath({
@@ -5944,7 +5947,7 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       200: withRequestId('The product', 'GiftCardProduct'),
       ...write('giftcard.manage'),
       ...hqNotFound,
-      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE'),
     } as never,
   });
   registry.registerPath({
@@ -6015,7 +6018,9 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
       200: withRequestId('The card and its code', 'SoldGiftCard'),
       201: withRequestId('The card and its code', 'SoldGiftCard'),
       ...write('giftcard.sell'),
-      422: err('VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE'),
+      422: err(
+        'VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE, GIFT_CARD_MESSAGE_OFF (a message for a product without the message field)',
+      ),
       503: err('No code key is configured (GIFT_CARDS_UNAVAILABLE)'),
     } as never,
   });
@@ -6222,6 +6227,30 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
         description: 'The QR code (PNG)',
         headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
         content: { 'image/png': { schema: { type: 'string', format: 'binary' } } },
+      },
+      ...voucher,
+    } as never,
+  });
+  // FEAT-025 voucher design (DR-171 e): the product's image on the voucher page and in the e-mail.
+  registry.registerPath({
+    method: 'get',
+    path: '/public/vouchers/{token}/image',
+    operationId: 'getPublicVoucherImage',
+    tags: ['public'],
+    summary:
+      'The design image of the voucher’s product (a widget image of the location that sold it), for the voucher ' +
+      'page and e-mail: only a clean image; no image, or one not (yet) clean, is 404. Cacheable, nosniff, sandboxed.',
+    parameters: params('VoucherToken'),
+    responses: {
+      200: {
+        description: 'The image',
+        headers: { [REQUEST_ID_HEADER]: { $ref: '#/components/headers/RequestId' } },
+        content: Object.fromEntries(
+          ['image/jpeg', 'image/png', 'image/webp'].map((type) => [
+            type,
+            { schema: { type: 'string', format: 'binary' } },
+          ]),
+        ),
       },
       ...voucher,
     } as never,

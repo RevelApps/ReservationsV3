@@ -4,6 +4,7 @@ import { qrPng, voucherPageUrl } from '@guestit/backend';
 import type { Response } from 'express';
 import { Public } from '../tenancy/access';
 import { GiftCardsService } from '../gift-cards/gift-cards.service';
+import { imageHeaders } from '../widget-design/widget-assets.controller';
 import { PublicKindOf, PublicScoped, type VoucherScope, VoucherTokenGuard } from './public-scope';
 
 /**
@@ -38,5 +39,22 @@ export class PublicVoucherController {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     return new StreamableFile(png, { type: 'image/png', length: png.length });
+  }
+
+  /**
+   * The design image of the voucher's product (DR-171 e), for the page and the
+   * voucher e-mail: a clean widget image of the location that sold the card,
+   * else 404. Like the QR it is loaded by mail clients on other sites.
+   */
+  @Get('image')
+  @PublicKindOf('voucher_view')
+  async image(
+    @PublicScoped() scope: VoucherScope,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.giftCards.publicVoucherImage(scope, scope.giftCardId);
+    imageHeaders(response, 'public, max-age=86400');
+    response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    return new StreamableFile(file.bytes, { type: file.contentType, length: file.bytes.length });
   }
 }

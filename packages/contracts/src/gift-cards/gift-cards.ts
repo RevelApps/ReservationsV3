@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Locale } from '../common/locale.ts';
+import { HexColour } from '../settings/settings.ts';
 
 /**
  * Gift cards and packages (FEAT-025 P1; register DR-164). A location sells a
@@ -77,6 +78,12 @@ export const GiftCardProduct = z.object({
   reservationTypeId: z.uuid().nullable(),
   /** Slice 3: remind the buyer 30 days before the last day. */
   expiryReminder: z.boolean(),
+  /** Voucher design (DR-171 e): the card colour #RRGGBB; null = the location's widget accent. */
+  designColour: z.string().nullable(),
+  /** Voucher design: a widget image of the product's own location; a shared product has none. */
+  designImageId: z.uuid().nullable(),
+  /** Voucher design: whether a sale may carry a personal message. */
+  messageEnabled: z.boolean(),
   /** Organisation-wide (made by HQ): valid in every location. */
   shared: z.boolean(),
   active: z.boolean(),
@@ -152,6 +159,11 @@ export const CreateGiftCardProductRequest = z
     active: z.boolean().default(true),
     reservationTypeId: z.uuid().nullable().default(null),
     expiryReminder: z.boolean().default(true),
+    /** Voucher design (DR-171 e): null = follow the location's widget accent. */
+    designColour: HexColour.nullable().default(null),
+    /** A widget image of this location (scanned or being scanned); a shared product (HQ) cannot have one. */
+    designImageId: z.uuid().nullable().default(null),
+    messageEnabled: z.boolean().default(true),
   })
   .superRefine(checkShape);
 export type CreateGiftCardProductRequest = z.infer<typeof CreateGiftCardProductRequest>;
@@ -165,6 +177,10 @@ export const UpdateGiftCardProductRequest = z
     reservationTypeId: z.uuid().nullable().optional(),
     /** Left out: unchanged. */
     expiryReminder: z.boolean().optional(),
+    /** Voucher design (DR-171 e), each left out: unchanged. */
+    designColour: HexColour.nullable().optional(),
+    designImageId: z.uuid().nullable().optional(),
+    messageEnabled: z.boolean().optional(),
     version: z.int().min(1),
   })
   .superRefine(checkShape);
@@ -384,6 +400,10 @@ export const PublicVoucher = z.object({
   language: Locale,
   /** The booking page of the location that sold it; null when it has none. */
   bookingUrl: z.string().nullable(),
+  /** Voucher design (DR-171 e): the product's card colour; null = the page's own accent. */
+  designColour: z.string().nullable(),
+  /** The product has a clean design image, served at /public/vouchers/<token>/image. */
+  hasImage: z.boolean(),
 });
 export type PublicVoucher = z.infer<typeof PublicVoucher>;
 

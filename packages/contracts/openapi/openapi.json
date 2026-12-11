@@ -44258,6 +44258,27 @@
           "expiryReminder": {
             "type": "boolean"
           },
+          "designColour": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "designImageId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messageEnabled": {
+            "type": "boolean"
+          },
           "shared": {
             "type": "boolean"
           },
@@ -44295,6 +44316,9 @@
           "validityMonths",
           "reservationTypeId",
           "expiryReminder",
+          "designColour",
+          "designImageId",
+          "messageEnabled",
           "shared",
           "active",
           "position",
@@ -44417,6 +44441,27 @@
                 "expiryReminder": {
                   "type": "boolean"
                 },
+                "designColour": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "designImageId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "messageEnabled": {
+                  "type": "boolean"
+                },
                 "shared": {
                   "type": "boolean"
                 },
@@ -44454,6 +44499,9 @@
                 "validityMonths",
                 "reservationTypeId",
                 "expiryReminder",
+                "designColour",
+                "designImageId",
+                "messageEnabled",
                 "shared",
                 "active",
                 "position",
@@ -44588,6 +44636,35 @@
           "expiryReminder": {
             "default": true,
             "type": "boolean"
+          },
+          "designColour": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designImageId": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messageEnabled": {
+            "default": true,
+            "type": "boolean"
           }
         },
         "required": [
@@ -44603,7 +44680,10 @@
           "validityMonths",
           "active",
           "reservationTypeId",
-          "expiryReminder"
+          "expiryReminder",
+          "designColour",
+          "designImageId",
+          "messageEnabled"
         ],
         "additionalProperties": false
       },
@@ -44722,6 +44802,32 @@
             ]
           },
           "expiryReminder": {
+            "type": "boolean"
+          },
+          "designColour": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "designImageId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messageEnabled": {
             "type": "boolean"
           },
           "version": {
@@ -46255,6 +46361,15 @@
               "string",
               "null"
             ]
+          },
+          "designColour": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasImage": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -46271,7 +46386,9 @@
           "recipientName",
           "message",
           "language",
-          "bookingUrl"
+          "bookingUrl",
+          "designColour",
+          "hasImage"
         ],
         "additionalProperties": false
       },
@@ -81351,7 +81468,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED",
+            "description": "VALIDATION_FAILED, WIDGET_IMAGE_UNKNOWN (designImageId: not a widget image of this location, or refused by the virus check)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -81499,7 +81616,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED, GIFT_CARD_KIND_FIXED",
+            "description": "VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, WIDGET_IMAGE_UNKNOWN",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -81883,7 +82000,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE",
+            "description": "VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE (HQ has no image store)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -82028,7 +82145,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE",
+            "description": "VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE, GIFT_CARD_SHARED_NO_IMAGE",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -82484,7 +82601,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE",
+            "description": "VALIDATION_FAILED, GIFT_CARD_AMOUNT_NOT_OFFERED, GIFT_CARD_PRODUCT_INACTIVE, GIFT_CARD_MESSAGE_OFF (a message for a product without the message field)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"
@@ -84046,6 +84163,80 @@
             },
             "content": {
               "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or cancelled (NOT_FOUND)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED (per IP, Retry-After)",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/vouchers/{token}/image": {
+      "get": {
+        "operationId": "getPublicVoucherImage",
+        "tags": [
+          "public"
+        ],
+        "summary": "The design image of the voucher’s product (a widget image of the location that sold it), for the voucher page and e-mail: only a clean image; no image, or one not (yet) clean, is 404. Cacheable, nosniff, sandboxed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/VoucherToken"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/RequestId"
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
