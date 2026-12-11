@@ -134,6 +134,7 @@ import {
   FeasibleDraftList,
   type FeasibleDraftRequest,
   FeasibleList,
+  GiftCardReport,
   LocationReport,
   TodayOverview,
   ConversationList,
@@ -860,6 +861,12 @@ export const api = {
   /** Every location side by side (report.read at organisation scope). */
   organisationReport: (organisationId: string, from: string, to: string) =>
     apiRequest('GET', `${org(organisationId)}/reports/summary${query({ from, to })}`, { schema: OrganisationReport }),
+  /** FEAT-025 item 12: gift cards and the outstanding liability of the location (report.read + giftcard.read). */
+  giftCardReport: (scope: Scope, from: string, to: string) =>
+    apiRequest('GET', at(scope, `/reports/gift-cards${query({ from, to })}`), { schema: GiftCardReport }),
+  /** The same for the whole organisation, with each location (both permissions organisation-wide). */
+  organisationGiftCardReport: (organisationId: string, from: string, to: string) =>
+    apiRequest('GET', `${org(organisationId)}/reports/gift-cards${query({ from, to })}`, { schema: GiftCardReport }),
   /** Bookings per reservation type (block B29; at most 90 days). */
   reservationTypeCounts: (scope: Scope, from: string, to: string) =>
     apiRequest('GET', at(scope, `/reports/reservation-types${query({ from, to })}`), { schema: ReservationTypeCounts }),

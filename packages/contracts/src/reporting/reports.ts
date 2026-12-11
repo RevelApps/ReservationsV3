@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { GiftCardKind } from '../gift-cards/gift-cards.ts';
 import { ReservationSource } from '../reservations/reservation.ts';
 import { LocalDateString } from '../services/service.ts';
 
@@ -181,3 +182,115 @@ export const DayStrip = z.object({
   ),
 });
 export type DayStrip = z.infer<typeof DayStrip>;
+
+// ---- FEAT-025 handover item 12: gift card reports and the outstanding liability (register DR-171 g) ----
+//
+//   GET /orgs/{orgId}/locations/{locationId}/reports/gift-cards?from&to   one location (report.read + giftcard.read)
+//   GET /orgs/{orgId}/reports/gift-cards?from&to                          the organisation (both, organisation-wide)
+//
+// Amounts are integer cents in `currency` (EUR in P1). Attribution (DR-171 g):
+// a sale, an expiry and a cancellation count at the location that sold the
+// card; a redemption and its reversal at the location where it was done; the
+// liability belongs to the location that sold the card. At organisation scope
+// every card and every entry counts once. VAT is not computed (FEATURE-PROMPT
+// § 3.6: Guestit does not file VAT; the bookkeeper accounts for sales and
+// redemptions).
+
+/** Count and value of the cards sold. */
+export const GiftCardSold = z.object({ count: z.int().min(0), cents: z.int() });
+export type GiftCardSold = z.infer<typeof GiftCardSold>;
+
+/** What happened in the period, by the attribution above. */
+export const GiftCardPeriodFigures = z.object({
+  soldGiftCards: GiftCardSold,
+  soldPackages: GiftCardSold,
+  /** Redemptions done here (gross; the reversals are apart). */
+  redeemedCents: z.int(),
+  /** Redemptions undone here. */
+  reversedCents: z.int(),
+  /** Written off at expiry, less what an extension of an expired card gave back. */
+  expiredCents: z.int(),
+  /** Written off by a cancellation. */
+  cancelledCents: z.int(),
+});
+export type GiftCardPeriodFigures = z.infer<typeof GiftCardPeriodFigures>;
+
+/**
+ * The liability at the end of `asOf` of the cards sold here (every card at
+ * organisation scope), over all time: outstanding = issued − redeemed +
+ * reversed − expired − cancelled (FEAT-025 acceptance 9). Here `redeemed` and
+ * `reversed` count those cards wherever they were used.
+ */
+export const GiftCardLiability = z.object({
+  asOf: LocalDateString,
+  issuedCents: z.int(),
+  redeemedCents: z.int(),
+  reversedCents: z.int(),
+  expiredCents: z.int(),
+  cancelledCents: z.int(),
+  outstandingCents: z.int(),
+});
+export type GiftCardLiability = z.infer<typeof GiftCardLiability>;
+
+/** One product: its sales, redemptions and expiry in the period, and what its cards still hold at the end. */
+export const GiftCardProductFigures = z.object({
+  productId: z.uuid(),
+  name: z.string(),
+  kind: GiftCardKind,
+  /** An organisation-wide product (DR-171 d). */
+  shared: z.boolean(),
+  sold: GiftCardSold,
+  /** Redeemed in the period, net of reversals (as the list totals count it). */
+  redeemedCents: z.int(),
+  expiredCents: z.int(),
+  outstandingCents: z.int(),
+});
+export type GiftCardProductFigures = z.infer<typeof GiftCardProductFigures>;
+
+/** One calendar month of the twelve up to and including the month of `to`; the last one ends at `to`. */
+export const GiftCardMonth = z.object({
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  soldCents: z.int(),
+  redeemedCents: z.int(),
+  reversedCents: z.int(),
+  expiredCents: z.int(),
+  cancelledCents: z.int(),
+  /** The liability at the month's end (at `to` for the last month). */
+  outstandingCents: z.int(),
+});
+export type GiftCardMonth = z.infer<typeof GiftCardMonth>;
+
+/** Packages booked through the booking page with their code (FEAT-025 slice 3; DR-170). */
+export const GiftCardPackageBookings = z.object({
+  /** Package claims made in the period (the local date of the booking, in the location's zone). */
+  booked: z.int().min(0),
+  /** Package claims redeemed in the period (on arrival, or by staff). */
+  redeemed: z.int().min(0),
+});
+export type GiftCardPackageBookings = z.infer<typeof GiftCardPackageBookings>;
+
+export const GiftCardReport = z.object({
+  /** The location; null at organisation scope. */
+  locationId: z.uuid().nullable(),
+  from: LocalDateString,
+  to: LocalDateString,
+  currency: z.string(),
+  period: GiftCardPeriodFigures,
+  liability: GiftCardLiability,
+  /** Products with anything to show, by name. */
+  products: z.array(GiftCardProductFigures),
+  /** Twelve months, oldest first. */
+  months: z.array(GiftCardMonth).length(12),
+  packages: GiftCardPackageBookings,
+  /** Organisation scope only: each location's figures (empty at location scope); they add up to the totals. */
+  locations: z.array(
+    z.object({
+      locationId: z.uuid(),
+      name: z.string(),
+      period: GiftCardPeriodFigures,
+      liability: GiftCardLiability,
+      packages: GiftCardPackageBookings,
+    }),
+  ),
+});
+export type GiftCardReport = z.infer<typeof GiftCardReport>;

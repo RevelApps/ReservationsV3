@@ -373,3 +373,244 @@ describe('Google as a channel (block B33; FEAT-009 P11)', () => {
     expect(screen.queryByRole('heading', { name: 'Google als kanaal', level: 2 })).toBeNull();
   });
 });
+
+describe('gift cards in the reports (FEAT-025 item 12; DR-171 g)', () => {
+  const GIFT = '0192f0a0-0000-7000-8000-0000000000f1';
+  const SHARED = '0192f0a0-0000-7000-8000-0000000000f2';
+  const zeroMonth = (month: string) => ({
+    month,
+    soldCents: 0,
+    redeemedCents: 0,
+    reversedCents: 0,
+    expiredCents: 0,
+    cancelledCents: 0,
+    outstandingCents: 0,
+  });
+  const months = (last: Partial<ReturnType<typeof zeroMonth>> = {}) => [
+    ...[
+      '2025-10',
+      '2025-11',
+      '2025-12',
+      '2026-01',
+      '2026-02',
+      '2026-03',
+      '2026-04',
+      '2026-05',
+      '2026-06',
+      '2026-07',
+      '2026-08',
+    ].map(zeroMonth),
+    { ...zeroMonth('2026-09'), ...last },
+  ];
+  const giftCardReport = (extra: Record<string, unknown> = {}) => ({
+    locationId: LOC_A,
+    from: '2026-09-16',
+    to: '2026-09-22',
+    currency: 'EUR',
+    period: {
+      soldGiftCards: { count: 3, cents: 17500 },
+      soldPackages: { count: 1, cents: 17900 },
+      redeemedCents: 3500,
+      reversedCents: 2000,
+      expiredCents: 3000,
+      cancelledCents: 2500,
+    },
+    liability: {
+      asOf: '2026-09-22',
+      issuedCents: 35400,
+      redeemedCents: 7500,
+      reversedCents: 2000,
+      expiredCents: 3000,
+      cancelledCents: 2500,
+      outstandingCents: 24400,
+    },
+    products: [
+      {
+        productId: SHARED,
+        name: 'Groepsbon',
+        kind: 'gift_card',
+        shared: true,
+        sold: { count: 1, cents: 10000 },
+        redeemedCents: 4000,
+        expiredCents: 0,
+        outstandingCents: 6000,
+      },
+      {
+        productId: GIFT,
+        name: 'Waardebon',
+        kind: 'gift_card',
+        shared: false,
+        sold: { count: 2, cents: 7500 },
+        redeemedCents: 1500,
+        expiredCents: 3000,
+        outstandingCents: 3500,
+      },
+    ],
+    months: months({ soldCents: 35400, redeemedCents: 3500, reversedCents: 2000, outstandingCents: 24400 }),
+    packages: { booked: 2, redeemed: 1 },
+    locations: [],
+    ...extra,
+  });
+  const withGiftCards = ['location.read', 'report.read', 'reservation.read', 'giftcard.read'];
+
+  it('totals, the liability reconciled, each product, twelve months, packages booked and the VAT note', async () => {
+    setup({
+      permissions: withGiftCards,
+      handlers: { [`GET ${BASE}/reports/gift-cards`]: () => ok(giftCardReport()) },
+    });
+    renderApp(`/l/${LOC_A}/reports`);
+    const card = (await screen.findByRole('heading', { name: 'Cadeaubonnen en arrangementen', level: 2 })).closest(
+      'section',
+    )!;
+    const tiles = within(card).getByRole('list', { name: 'Cijfers cadeaubonnen' });
+    const tile = (name: string) => within(tiles).getByText(name).closest('[role="listitem"]')!.textContent;
+    expect(tile('Verkocht')).toMatch(/€\s?354,00.*3 cadeaubonnen · 1 arrangement/);
+    expect(tile('Ingewisseld')).toMatch(/€\s?15,00.*€\s?20,00 teruggedraaid/);
+    expect(tile('Verlopen')).toMatch(/€\s?30,00.*plus €\s?25,00 geannuleerd/);
+    expect(tile('Staat nog open')).toMatch(/€\s?244,00/);
+    const liability = within(card).getByRole('table', { name: 'Openstaande verplichting' });
+    expect(within(liability).getByRole('row', { name: /Uitgegeven €\s?354,00/ })).toBeVisible();
+    expect(within(liability).getByRole('row', { name: /Teruggedraaid €\s?20,00/ })).toBeVisible();
+    expect(within(liability).getByRole('row', { name: /Staat open op .* €\s?244,00/ })).toBeVisible();
+    const products = within(card).getByRole('table', { name: 'Per product' });
+    expect(
+      within(products).getByRole('row', { name: /Groepsbon\s?· Cadeaubon · alle vestigingen 1 €\s?100,00/ }),
+    ).toBeVisible();
+    const series = within(card).getByRole('table', { name: 'Per maand' });
+    expect(within(series).getAllByRole('row')).toHaveLength(13);
+    // Newest month first; redeemed net of reversals.
+    expect(within(series).getAllByRole('row')[1]).toHaveTextContent(/sep.*2026.*€\s?354,00.*€\s?15,00.*€\s?244,00/);
+    expect(within(card).getByText('Arrangementen geboekt via de website: 2 · ingewisseld: 1')).toBeVisible();
+    expect(within(card).getByRole('note')).toHaveTextContent(/Btw wordt hier niet berekend/);
+  });
+
+  it('exports the gift card figures as CSV, amounts in euros', async () => {
+    setup({
+      permissions: withGiftCards,
+      handlers: { [`GET ${BASE}/reports/gift-cards`]: () => ok(giftCardReport()) },
+    });
+    let blob: Blob | undefined;
+    const createObjectURL = vi.fn((b: Blob) => {
+      blob = b;
+      return 'blob:gift-cards';
+    });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    renderApp(`/l/${LOC_A}/reports`);
+    const card = (await screen.findByRole('heading', { name: 'Cadeaubonnen en arrangementen', level: 2 })).closest(
+      'section',
+    )!;
+    fireEvent.click(within(card).getByRole('button', { name: 'Exporteren' }));
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+    const text = await blob!.text();
+    expect(text).toMatch(/Verkochte cadeaubonnen;3;175\.00/);
+    expect(text).toMatch(/Staat nog open;244\.00/);
+    expect(text).toMatch(/Waardebon;2;75\.00;15\.00;30\.00;35\.00/);
+  });
+
+  it('is hidden without giftcard.read, and is not even asked for', async () => {
+    const api = setup({ handlers: { [`GET ${BASE}/reports/gift-cards`]: () => ok(giftCardReport()) } });
+    renderApp(`/l/${LOC_A}/reports`);
+    await screen.findByRole('list', { name: 'Kerncijfers' });
+    expect(screen.queryByRole('heading', { name: 'Cadeaubonnen en arrangementen' })).toBeNull();
+    expect(api.count(`GET ${BASE}/reports/gift-cards`)).toBe(0);
+  });
+
+  it('stays out of the way for a location that never sold a card', async () => {
+    const empty = giftCardReport({
+      period: {
+        soldGiftCards: { count: 0, cents: 0 },
+        soldPackages: { count: 0, cents: 0 },
+        redeemedCents: 0,
+        reversedCents: 0,
+        expiredCents: 0,
+        cancelledCents: 0,
+      },
+      liability: {
+        asOf: '2026-09-22',
+        issuedCents: 0,
+        redeemedCents: 0,
+        reversedCents: 0,
+        expiredCents: 0,
+        cancelledCents: 0,
+        outstandingCents: 0,
+      },
+      products: [],
+      months: months(),
+      packages: { booked: 0, redeemed: 0 },
+    });
+    const api = setup({
+      permissions: withGiftCards,
+      handlers: { [`GET ${BASE}/reports/gift-cards`]: () => ok(empty) },
+    });
+    renderApp(`/l/${LOC_A}/reports`);
+    await waitFor(() => expect(api.count(`GET ${BASE}/reports/gift-cards`)).toBe(1));
+    expect(screen.queryByRole('heading', { name: 'Cadeaubonnen en arrangementen' })).toBeNull();
+  });
+
+  it('HQ: the organisation with each location, with giftcard.read at organisation scope', async () => {
+    const organisation = giftCardReport({
+      locationId: null,
+      locations: [
+        {
+          locationId: LOC_B,
+          name: 'Amersfoort',
+          period: {
+            ...giftCardReport().period,
+            soldGiftCards: { count: 1, cents: 3000 },
+            soldPackages: { count: 0, cents: 0 },
+            redeemedCents: 4000,
+            reversedCents: 0,
+          },
+          liability: { ...giftCardReport().liability, outstandingCents: 0 },
+          packages: { booked: 0, redeemed: 0 },
+        },
+        {
+          locationId: LOC_A,
+          name: 'Noord Utrecht',
+          period: giftCardReport().period,
+          liability: giftCardReport().liability,
+          packages: { booked: 2, redeemed: 1 },
+        },
+      ],
+    });
+    setup({
+      locationId: undefined,
+      permissions: withGiftCards,
+      handlers: {
+        [`GET /orgs/${ORG}/reports/summary`]: () =>
+          ok({ organisationId: ORG, from: '2026-09-16', to: '2026-09-22', locations: [], total: figures() }),
+        [`GET /orgs/${ORG}/reports/gift-cards`]: () => ok(organisation),
+      },
+    });
+    renderApp(`/l/${LOC_A}/hq/reports`);
+    const table = await screen.findByRole('table', { name: 'Bonnen per vestiging' });
+    expect(within(table).getByRole('row', { name: /Amersfoort €\s?30,00 €\s?40,00 €\s?0,00/ })).toBeVisible();
+    expect(within(table).getByRole('row', { name: /Noord Utrecht €\s?354,00 €\s?15,00 €\s?244,00/ })).toBeVisible();
+  });
+
+  it('HQ without giftcard.read: no gift card section', async () => {
+    const api = setup({
+      locationId: undefined,
+      handlers: {
+        [`GET /orgs/${ORG}/reports/summary`]: () =>
+          ok({ organisationId: ORG, from: '2026-09-16', to: '2026-09-22', locations: [], total: figures() }),
+      },
+    });
+    renderApp(`/l/${LOC_A}/hq/reports`);
+    await screen.findByRole('table', { name: 'Per vestiging' });
+    expect(screen.queryByRole('heading', { name: 'Cadeaubonnen en arrangementen' })).toBeNull();
+    expect(api.count(`GET /orgs/${ORG}/reports/gift-cards`)).toBe(0);
+  });
+
+  it('in English', async () => {
+    setup({
+      locale: 'en',
+      permissions: withGiftCards,
+      handlers: { [`GET ${BASE}/reports/gift-cards`]: () => ok(giftCardReport()) },
+    });
+    renderApp(`/l/${LOC_A}/reports`);
+    expect(await screen.findByRole('heading', { name: 'Gift cards and packages', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Outstanding liability' })).toBeInTheDocument();
+    expect(screen.getByText(/VAT is not calculated here/)).toBeInTheDocument();
+  });
+});

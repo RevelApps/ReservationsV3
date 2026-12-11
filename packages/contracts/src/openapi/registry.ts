@@ -313,6 +313,7 @@ import { HqDay, HqDayQuery, HqWeek, HqWeekQuery, SiblingLinks, UpdateSiblingLink
 import {
   DayStrip,
   DayStripQuery,
+  GiftCardReport,
   LocationReport,
   OrganisationReport,
   ReportQuery,
@@ -4057,6 +4058,7 @@ function registerReporting(registry: OpenAPIRegistry): void {
     Predictions,
     TodayOverview,
     DayStrip,
+    GiftCardReport,
   })) {
     registry.registerComponent('schemas', name, component(schema));
   }
@@ -4131,6 +4133,38 @@ function registerReporting(registry: OpenAPIRegistry): void {
     parameters: params('OrgId'),
     request: { query: ReportQuery as never },
     responses: { 200: withRequestId('The report', 'OrganisationReport'), ...read } as never,
+  });
+  // FEAT-025 handover item 12 (register DR-171 g): the gift card report and the outstanding liability.
+  const giftCardRead = { ...read, 403: err('In scope, but without report.read or giftcard.read (FORBIDDEN)') };
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/locations/{locationId}/reports/gift-cards',
+    operationId: 'getLocationGiftCardReport',
+    tags: ['reporting'],
+    summary:
+      'Gift cards and packages of the location over business dates `from`–`to` (report.read and giftcard.read; ' +
+      'FEAT-025 § 3.5, § 4): sold (gift cards and packages apart), redeemed, reversed, expired and cancelled in ' +
+      'the period; the outstanding liability at `to` with its reconciliation (issued − redeemed + reversed − ' +
+      'expired − cancelled); per product; twelve months up to `to`; packages booked with a code. Sales, expiry ' +
+      'and cancellations count where the card was sold, redemptions where they were done (DR-171 g). Cents, no VAT.',
+    security,
+    parameters: params('OrgId', 'LocationId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The report', 'GiftCardReport'), ...giftCardRead } as never,
+  });
+  registry.registerPath({
+    method: 'get',
+    path: '/orgs/{orgId}/reports/gift-cards',
+    operationId: 'getOrganisationGiftCardReport',
+    tags: ['reporting'],
+    summary:
+      'Gift cards and packages of the whole organisation (report.read and giftcard.read at organisation scope; ' +
+      'FEAT-025 acceptance 9): the same figures with every card and entry once, and each location’s figures, ' +
+      'which add up to the totals.',
+    security,
+    parameters: params('OrgId'),
+    request: { query: ReportQuery as never },
+    responses: { 200: withRequestId('The report', 'GiftCardReport'), ...giftCardRead } as never,
   });
   registry.registerPath({
     method: 'get',

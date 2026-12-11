@@ -133,6 +133,14 @@ organisation — in practice the Organisation Admin. A Location Manager, who
 holds it only at a location, gets `403` there, and every location reads the
 shared products but cannot change them (`404` on its own product routes).
 Another organisation is `404`.
+*Since FEAT-025 gift card reports (register DR-171 g):* the gift card report
+(`GET /orgs/:o/locations/:l/reports/gift-cards`, and the organisation's
+`GET /orgs/:o/reports/gift-cards`) needs `report.read`, like every report, and
+also `giftcard.read` in the same scope (the money of sold cards, which the gift
+card screens show only with that permission); without either it is `403`. The
+organisation report needs both held for the whole organisation, as REP-004. With
+the standard roles every holder of `report.read` also holds `giftcard.read`;
+Floor Staff hold `giftcard.read` only and do not see reports.
 
 *Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
 opens Reports → Log and the History tab of the reservation panel: every change

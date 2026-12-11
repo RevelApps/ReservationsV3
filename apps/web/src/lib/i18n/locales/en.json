@@ -5084,6 +5084,53 @@
       "arrivedGuests": "Guests who came",
       "expectedGuests": "Expected guests",
       "file": "report"
+    },
+    "gc": {
+      "title": "Gift cards and packages",
+      "sub": "Sold, redeemed, expired and what is still outstanding. Sales, expiry and cancellations count at the location that sold the card, redemptions at the location where they were made.",
+      "figures": "Gift card figures",
+      "tile": {
+        "sold": "Sold",
+        "redeemed": "Redeemed",
+        "expired": "Expired",
+        "outstanding": "Outstanding"
+      },
+      "soldDetail": "{cards, plural, one {# gift card} other {# gift cards}} · {packages, plural, one {# package} other {# packages}}",
+      "redeemedDetail": "net of reversals",
+      "redeemedReversed": "{amount} reversed",
+      "expiredDetail": "written off after the validity",
+      "cancelledDetail": "plus {amount} cancelled",
+      "outstandingDetail": "balance of the valid cards at the end of the period",
+      "liabilityTitle": "Outstanding liability",
+      "line": {
+        "issued": "Issued",
+        "redeemed": "Redeemed",
+        "reversed": "Reversed",
+        "expired": "Expired",
+        "cancelled": "Cancelled",
+        "outstanding": "Outstanding on {date}"
+      },
+      "locationsTitle": "Cards by location",
+      "productsTitle": "By product",
+      "monthsTitle": "By month",
+      "col": {
+        "product": "Product",
+        "count": "Number",
+        "sold": "Sold",
+        "redeemed": "Redeemed",
+        "expired": "Expired",
+        "outstanding": "Outstanding",
+        "month": "Month"
+      },
+      "shared": "all locations",
+      "packages": "Packages booked online: {booked} · redeemed: {redeemed}",
+      "vat": "VAT is not calculated here. The figures show sales and redemptions so your bookkeeper can account for VAT.",
+      "csv": {
+        "currency": "Currency",
+        "soldCards": "Gift cards sold",
+        "soldPackages": "Packages sold",
+        "file": "gift-cards"
+      }
     }
   },
   "predict": {
@@ -5406,10 +5453,10 @@
       "sizeTitle": "Reservations per party size",
       "sizeAverage": "On average {average} guests per reservation.",
       "size": {
+        "7": "7 or more people",
         "1-2": "1–2 people",
         "3-4": "3–4 people",
-        "5-6": "5–6 people",
-        "7": "7 or more people"
+        "5-6": "5–6 people"
       },
       "status": "Reservations per status"
     },

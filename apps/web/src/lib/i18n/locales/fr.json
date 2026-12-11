@@ -5084,6 +5084,53 @@
       "arrivedGuests": "Clients venus",
       "expectedGuests": "Clients attendus",
       "file": "rapport"
+    },
+    "gc": {
+      "title": "Bons cadeaux et formules",
+      "sub": "Vendus, utilisés, expirés et ce qui reste dû. Les ventes, expirations et annulations comptent pour l’établissement qui a vendu le bon, les utilisations pour l’établissement où elles ont eu lieu.",
+      "figures": "Chiffres des bons cadeaux",
+      "tile": {
+        "sold": "Vendus",
+        "redeemed": "Utilisés",
+        "expired": "Expirés",
+        "outstanding": "Encore dû"
+      },
+      "soldDetail": "{cards, plural, one {# bon cadeau} other {# bons cadeaux}} · {packages, plural, one {# formule} other {# formules}}",
+      "redeemedDetail": "après annulations d’utilisation",
+      "redeemedReversed": "{amount} annulés",
+      "expiredDetail": "passés en perte après la validité",
+      "cancelledDetail": "plus {amount} annulés",
+      "outstandingDetail": "solde des bons valides à la fin de la période",
+      "liabilityTitle": "Engagement en cours",
+      "line": {
+        "issued": "Émis",
+        "redeemed": "Utilisés",
+        "reversed": "Utilisations annulées",
+        "expired": "Expirés",
+        "cancelled": "Annulés",
+        "outstanding": "Encore dû au {date}"
+      },
+      "locationsTitle": "Bons par établissement",
+      "productsTitle": "Par produit",
+      "monthsTitle": "Par mois",
+      "col": {
+        "product": "Produit",
+        "count": "Nombre",
+        "sold": "Vendus",
+        "redeemed": "Utilisés",
+        "expired": "Expirés",
+        "outstanding": "Dû",
+        "month": "Mois"
+      },
+      "shared": "tous les établissements",
+      "packages": "Formules réservées en ligne : {booked} · utilisées : {redeemed}",
+      "vat": "La TVA n’est pas calculée ici. Les chiffres montrent les ventes et les utilisations pour que votre comptable puisse traiter la TVA.",
+      "csv": {
+        "currency": "Devise",
+        "soldCards": "Bons cadeaux vendus",
+        "soldPackages": "Formules vendues",
+        "file": "bons-cadeaux"
+      }
     }
   },
   "predict": {
@@ -5406,10 +5453,10 @@
       "sizeTitle": "Réservations par taille de groupe",
       "sizeAverage": "En moyenne {average} clients par réservation.",
       "size": {
+        "7": "7 personnes ou plus",
         "1-2": "1–2 personnes",
         "3-4": "3–4 personnes",
-        "5-6": "5–6 personnes",
-        "7": "7 personnes ou plus"
+        "5-6": "5–6 personnes"
       },
       "status": "Réservations par statut"
     },

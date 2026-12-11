@@ -5084,6 +5084,53 @@
       "arrivedGuests": "Gekomen gasten",
       "expectedGuests": "Verwachte gasten",
       "file": "rapportage"
+    },
+    "gc": {
+      "title": "Cadeaubonnen en arrangementen",
+      "sub": "Verkocht, ingewisseld, verlopen en wat er nog openstaat. Verkoop, verloop en annulering tellen bij de vestiging die de bon verkocht, inwisselingen bij de vestiging waar ze zijn gedaan.",
+      "figures": "Cijfers cadeaubonnen",
+      "tile": {
+        "sold": "Verkocht",
+        "redeemed": "Ingewisseld",
+        "expired": "Verlopen",
+        "outstanding": "Staat nog open"
+      },
+      "soldDetail": "{cards, plural, one {# cadeaubon} other {# cadeaubonnen}} · {packages, plural, one {# arrangement} other {# arrangementen}}",
+      "redeemedDetail": "na terugdraaiingen",
+      "redeemedReversed": "{amount} teruggedraaid",
+      "expiredDetail": "afgeschreven na de geldigheid",
+      "cancelledDetail": "plus {amount} geannuleerd",
+      "outstandingDetail": "saldo van de geldige bonnen aan het eind van de periode",
+      "liabilityTitle": "Openstaande verplichting",
+      "line": {
+        "issued": "Uitgegeven",
+        "redeemed": "Ingewisseld",
+        "reversed": "Teruggedraaid",
+        "expired": "Verlopen",
+        "cancelled": "Geannuleerd",
+        "outstanding": "Staat open op {date}"
+      },
+      "locationsTitle": "Bonnen per vestiging",
+      "productsTitle": "Per product",
+      "monthsTitle": "Per maand",
+      "col": {
+        "product": "Product",
+        "count": "Aantal",
+        "sold": "Verkocht",
+        "redeemed": "Ingewisseld",
+        "expired": "Verlopen",
+        "outstanding": "Open",
+        "month": "Maand"
+      },
+      "shared": "alle vestigingen",
+      "packages": "Arrangementen geboekt via de website: {booked} · ingewisseld: {redeemed}",
+      "vat": "Btw wordt hier niet berekend. De cijfers tonen verkoop en inwisseling, zodat je boekhouder de btw kan verwerken.",
+      "csv": {
+        "currency": "Valuta",
+        "soldCards": "Verkochte cadeaubonnen",
+        "soldPackages": "Verkochte arrangementen",
+        "file": "cadeaubonnen"
+      }
     }
   },
   "predict": {
@@ -5406,10 +5453,10 @@
       "sizeTitle": "Reserveringen per groepsgrootte",
       "sizeAverage": "Gemiddeld {average} gasten per reservering.",
       "size": {
+        "7": "7 of meer personen",
         "1-2": "1–2 personen",
         "3-4": "3–4 personen",
-        "5-6": "5–6 personen",
-        "7": "7 of meer personen"
+        "5-6": "5–6 personen"
       },
       "status": "Reserveringen per status"
     },

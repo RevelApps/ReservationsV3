@@ -7,6 +7,7 @@ import { api } from '../../lib/api/endpoints';
 import { addDays, businessDate, formatBusinessDate } from '../../lib/i18n';
 import { ErrorState, LoadingState } from '../../ui/States';
 import { FigureTiles } from './FigureTiles';
+import { GiftCardReportCard } from './GiftCardReportCard';
 import { number, PERIODS, type Period, percent } from './format';
 
 /**
@@ -99,6 +100,8 @@ export function HqReportsPage() {
               </table>
             </div>
           </section>
+          {/* FEAT-025 item 12: the organisation's gift cards, each location and the total (giftcard.read). */}
+          <GiftCardReportCard from={from} to={to} locale={locale} organisation />
           <div className="secguide" role="note">
             {t('reports.revenue')}
           </div>

@@ -2716,6 +2716,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orgs/{orgId}/locations/{locationId}/reports/gift-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gift cards and packages of the location over business dates `from`–`to` (report.read and giftcard.read; FEAT-025 § 3.5, § 4): sold (gift cards and packages apart), redeemed, reversed, expired and cancelled in the period; the outstanding liability at `to` with its reconciliation (issued − redeemed + reversed − expired − cancelled); per product; twelve months up to `to`; packages booked with a code. Sales, expiry and cancellations count where the card was sold, redemptions where they were done (DR-171 g). Cents, no VAT. */
+        get: operations["getLocationGiftCardReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orgs/{orgId}/reports/gift-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gift cards and packages of the whole organisation (report.read and giftcard.read at organisation scope; FEAT-025 acceptance 9): the same figures with every card and entry once, and each location’s figures, which add up to the totals. */
+        get: operations["getOrganisationGiftCardReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orgs/{orgId}/locations/{locationId}/reports/optimizer": {
         parameters: {
             query?: never;
@@ -10107,6 +10141,99 @@ export interface components {
                 reservations: number;
                 guests: number;
                 closed: boolean;
+            }[];
+        };
+        GiftCardReport: {
+            locationId: string | null;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            currency: string;
+            period: {
+                soldGiftCards: {
+                    count: number;
+                    cents: number;
+                };
+                soldPackages: {
+                    count: number;
+                    cents: number;
+                };
+                redeemedCents: number;
+                reversedCents: number;
+                expiredCents: number;
+                cancelledCents: number;
+            };
+            liability: {
+                /** Format: date */
+                asOf: string;
+                issuedCents: number;
+                redeemedCents: number;
+                reversedCents: number;
+                expiredCents: number;
+                cancelledCents: number;
+                outstandingCents: number;
+            };
+            products: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                /** @enum {string} */
+                kind: "gift_card" | "package";
+                shared: boolean;
+                sold: {
+                    count: number;
+                    cents: number;
+                };
+                redeemedCents: number;
+                expiredCents: number;
+                outstandingCents: number;
+            }[];
+            months: {
+                month: string;
+                soldCents: number;
+                redeemedCents: number;
+                reversedCents: number;
+                expiredCents: number;
+                cancelledCents: number;
+                outstandingCents: number;
+            }[];
+            packages: {
+                booked: number;
+                redeemed: number;
+            };
+            locations: {
+                /** Format: uuid */
+                locationId: string;
+                name: string;
+                period: {
+                    soldGiftCards: {
+                        count: number;
+                        cents: number;
+                    };
+                    soldPackages: {
+                        count: number;
+                        cents: number;
+                    };
+                    redeemedCents: number;
+                    reversedCents: number;
+                    expiredCents: number;
+                    cancelledCents: number;
+                };
+                liability: {
+                    /** Format: date */
+                    asOf: string;
+                    issuedCents: number;
+                    redeemedCents: number;
+                    reversedCents: number;
+                    expiredCents: number;
+                    cancelledCents: number;
+                    outstandingCents: number;
+                };
+                packages: {
+                    booked: number;
+                    redeemed: number;
+                };
             }[];
         };
         ConversationList: {
@@ -27999,6 +28126,139 @@ export interface operations {
                 };
             };
             /** @description In scope, but without report.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getLocationGiftCardReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+                locationId: components["parameters"]["LocationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardReport"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read or giftcard.read (FORBIDDEN) */
+            403: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Organisation or location outside the caller’s scope (NOT_FOUND) */
+            404: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description VALIDATION_FAILED: from after to, or more than 366 days */
+            422: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getOrganisationGiftCardReport: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path: {
+                orgId: components["parameters"]["OrgId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftCardReport"];
+                };
+            };
+            /** @description No valid session (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description In scope, but without report.read or giftcard.read (FORBIDDEN) */
             403: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

@@ -5084,6 +5084,53 @@
       "arrivedGuests": "Gekommene Gäste",
       "expectedGuests": "Erwartete Gäste",
       "file": "bericht"
+    },
+    "gc": {
+      "title": "Gutscheine und Arrangements",
+      "sub": "Verkauft, eingelöst, verfallen und was noch offen ist. Verkauf, Verfall und Stornierung zählen beim Standort, der den Gutschein verkauft hat, Einlösungen beim Standort, an dem sie erfolgt sind.",
+      "figures": "Gutscheinzahlen",
+      "tile": {
+        "sold": "Verkauft",
+        "redeemed": "Eingelöst",
+        "expired": "Verfallen",
+        "outstanding": "Noch offen"
+      },
+      "soldDetail": "{cards, plural, one {# Gutschein} other {# Gutscheine}} · {packages, plural, one {# Arrangement} other {# Arrangements}}",
+      "redeemedDetail": "nach Rückbuchungen",
+      "redeemedReversed": "{amount} zurückgebucht",
+      "expiredDetail": "nach Ablauf der Gültigkeit ausgebucht",
+      "cancelledDetail": "zuzüglich {amount} storniert",
+      "outstandingDetail": "Guthaben der gültigen Gutscheine am Ende des Zeitraums",
+      "liabilityTitle": "Offene Verbindlichkeit",
+      "line": {
+        "issued": "Ausgegeben",
+        "redeemed": "Eingelöst",
+        "reversed": "Zurückgebucht",
+        "expired": "Verfallen",
+        "cancelled": "Storniert",
+        "outstanding": "Offen am {date}"
+      },
+      "locationsTitle": "Gutscheine nach Standort",
+      "productsTitle": "Nach Produkt",
+      "monthsTitle": "Nach Monat",
+      "col": {
+        "product": "Produkt",
+        "count": "Anzahl",
+        "sold": "Verkauft",
+        "redeemed": "Eingelöst",
+        "expired": "Verfallen",
+        "outstanding": "Offen",
+        "month": "Monat"
+      },
+      "shared": "alle Standorte",
+      "packages": "Online gebuchte Arrangements: {booked} · eingelöst: {redeemed}",
+      "vat": "Die Mehrwertsteuer wird hier nicht berechnet. Die Zahlen zeigen Verkauf und Einlösung, damit Ihre Buchhaltung die Mehrwertsteuer verbuchen kann.",
+      "csv": {
+        "currency": "Währung",
+        "soldCards": "Verkaufte Gutscheine",
+        "soldPackages": "Verkaufte Arrangements",
+        "file": "gutscheine"
+      }
     }
   },
   "predict": {
@@ -5406,10 +5453,10 @@
       "sizeTitle": "Reservierungen nach Gruppengröße",
       "sizeAverage": "Durchschnittlich {average} Gäste pro Reservierung.",
       "size": {
+        "7": "7 oder mehr Personen",
         "1-2": "1–2 Personen",
         "3-4": "3–4 Personen",
-        "5-6": "5–6 Personen",
-        "7": "7 oder mehr Personen"
+        "5-6": "5–6 Personen"
       },
       "status": "Reservierungen nach Status"
     },

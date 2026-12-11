@@ -9,6 +9,7 @@ import {
   ErrorEnvelope,
   GIFT_CARD_LIMITS,
   GiftCardListQuery,
+  GiftCardReport,
   HealthResponse,
   IanaTimeZone,
   IdempotencyKey,
@@ -202,6 +203,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/locations/{locationId}/predictions',
       '/orgs/{orgId}/locations/{locationId}/reports/booking-experiences',
       '/orgs/{orgId}/locations/{locationId}/reports/channels',
+      '/orgs/{orgId}/locations/{locationId}/reports/gift-cards',
       '/orgs/{orgId}/locations/{locationId}/reports/optimizer',
       '/orgs/{orgId}/locations/{locationId}/reports/reservation-types',
       '/orgs/{orgId}/locations/{locationId}/reports/summary',
@@ -280,6 +282,7 @@ describe('contracts smoke', () => {
       '/orgs/{orgId}/offers',
       '/orgs/{orgId}/offers/{offerId}',
       '/orgs/{orgId}/optimizer/config',
+      '/orgs/{orgId}/reports/gift-cards',
       '/orgs/{orgId}/reports/summary',
       '/orgs/{orgId}/reservations',
       '/orgs/{orgId}/reservations/week',
@@ -557,6 +560,71 @@ describe('contracts smoke', () => {
     expect(JSON.stringify(shared?.post?.responses)).toContain('GIFT_CARD_SHARED_NO_TYPE');
     const listParams = JSON.stringify(doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-cards']?.get?.parameters);
     expect(listParams).toContain('productId');
+  });
+
+  it('gift cards: the report — twelve months, cents, both scopes, read-only, the report period (FEAT-025 item 12, DR-171 g)', () => {
+    const zero = { count: 0, cents: 0 };
+    const period = {
+      soldGiftCards: { count: 2, cents: 7500 },
+      soldPackages: zero,
+      redeemedCents: 2000,
+      reversedCents: 500,
+      expiredCents: 0,
+      cancelledCents: 0,
+    };
+    const liability = {
+      asOf: '2026-12-31',
+      issuedCents: 7500,
+      redeemedCents: 2000,
+      reversedCents: 500,
+      expiredCents: 0,
+      cancelledCents: 0,
+      outstandingCents: 6000,
+    };
+    const month = (m: string) => ({
+      month: m,
+      soldCents: 0,
+      redeemedCents: 0,
+      reversedCents: 0,
+      expiredCents: 0,
+      cancelledCents: 0,
+      outstandingCents: 0,
+    });
+    const months = Array.from({ length: 12 }, (_, i) => month(`2026-${String(i + 1).padStart(2, '0')}`));
+    const report = {
+      locationId: null,
+      from: '2026-12-01',
+      to: '2026-12-31',
+      currency: 'EUR',
+      period,
+      liability,
+      products: [],
+      months,
+      packages: { booked: 1, redeemed: 0 },
+      locations: [],
+    };
+    expect(GiftCardReport.safeParse(report).success).toBe(true);
+    expect(GiftCardReport.safeParse({ ...report, months: months.slice(1) }).success).toBe(false);
+    expect(GiftCardReport.safeParse({ ...report, months: [...months.slice(1), month('2026-1')] }).success).toBe(false);
+    expect(
+      GiftCardReport.safeParse({ ...report, period: { ...period, soldPackages: { count: -1, cents: 0 } } }).success,
+    ).toBe(false);
+    expect(GiftCardReport.safeParse({ ...report, liability: { ...liability, outstandingCents: 1.5 } }).success).toBe(
+      false,
+    );
+    const doc = buildOpenApiDocument('0.0.0-test');
+    for (const path of [
+      '/orgs/{orgId}/locations/{locationId}/reports/gift-cards',
+      '/orgs/{orgId}/reports/gift-cards',
+    ]) {
+      expect(Object.keys(doc.paths?.[path] ?? {}), path).toEqual(['get']);
+      const parameters = JSON.stringify(doc.paths?.[path]?.get?.parameters);
+      expect(parameters).toContain('from');
+      expect(parameters).toContain('to');
+      expect(JSON.stringify(doc.paths?.[path]?.get?.responses)).toContain('GiftCardReport');
+    }
+    const organisation = JSON.stringify(doc.paths?.['/orgs/{orgId}/reports/gift-cards']?.get?.parameters);
+    expect(organisation).not.toContain('LocationId');
   });
 
   it('gift cards: the voucher design — colour #RRGGBB, an image, the message switch (FEAT-025, DR-171 e)', () => {
