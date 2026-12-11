@@ -17,7 +17,7 @@ import { bytes, imageForPath, PHOTO_PNG, QR_PNG } from './preview-demo/fixtures/
  */
 
 /**
- * Serves book.html for /book/*, /manage/*, /embed/* and /bon/*, as
+ * Serves book.html for /book/*, /manage/*, /embed/*, /bon/* and /shop/*, as
  * vite.config.ts does (its plugin is not exported, so the rule is repeated here).
  */
 function publicEntry(): Plugin {
@@ -25,7 +25,7 @@ function publicEntry(): Plugin {
     name: 'preview-demo-public-entry',
     configureServer: (server) =>
       void server.middlewares.use((req, _res, next) => {
-        if (req.url && /^\/(book|manage|embed|bon)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
+        if (req.url && /^\/(book|manage|embed|bon|shop)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
           req.url = '/book.html';
         next();
       }),

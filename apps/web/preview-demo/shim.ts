@@ -14,7 +14,7 @@ import { publicRoutes } from './fixtures/public';
 import { quietRoutes } from './fixtures/quiet';
 import { reportRoutes } from './fixtures/reports';
 import { reservationRoutes } from './fixtures/reservations';
-import { handleShop, isShopPath } from './fixtures/shop';
+import { shopRoutes } from './fixtures/shop';
 import { staffRoutes } from './fixtures/staff';
 import { saveAll } from './store';
 
@@ -24,6 +24,7 @@ const routes: Route[] = [
   ...reservationRoutes,
   ...reportRoutes,
   ...publicRoutes,
+  ...shopRoutes,
   // Last: the quiet, empty answers of screens the preview does not show off.
   ...quietRoutes,
 ];
@@ -72,7 +73,6 @@ function checkContract(route: Route, ctx: Ctx, answer: Answer) {
 }
 
 function answer(ctx: Ctx): Answer {
-  if (isShopPath(ctx.path)) return handleShop(ctx);
   const found = find(routes, ctx.method, ctx.path);
   if (!found) {
     console.warn('[preview] unhandled', ctx.method, ctx.path);

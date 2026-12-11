@@ -8,6 +8,9 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const LOC = '0192f0a0-0000-7000-8000-0000000000b1';
 const BASE = `/l/${LOC}`;
+const API = `/orgs/0192f0a0-0000-7000-8000-0000000000a1/locations/${LOC}`;
+/** The product Cadeaubon of Utrecht (€ 25/50/75/100 or a free amount). */
+const GIFT_PRODUCT = '0192f0a0-0000-7000-8000-00d000000001';
 const VOUCHER = `/bon/${'DemoBonDeGoudenLepel010'.padEnd(43, 'x')}`;
 /** The voucher link of the seeded card ABCD-EFGH-JKLM-NPQR (€ 30 left of € 50). */
 const CARD_1_LINK = `/bon/${'DemoBonDeGoudenLepel001'.padEnd(43, 'x')}`;
@@ -94,10 +97,9 @@ for (const width of WIDTHS) {
       await page.getByLabel('Naam van de koper').fill(`Preview Koper ${width}`);
       const pin = page.getByRole('radio').first();
       if (!(await pin.isChecked())) await pin.check();
-      // The form is taller than a 900 px window and its footer cannot be scrolled
-      // to (an app layout issue outside the preview), so Enter submits it.
-      await expect(page.getByRole('button', { name: /^Verkopen · / })).toBeEnabled();
-      await page.getByLabel('Naam van de koper').press('Enter');
+      // The footer stays in view in a 900 px high window (the SellPanel fix of 52888e5).
+      await expect(page.getByRole('button', { name: /^Verkopen · / })).toBeInViewport();
+      await page.getByRole('button', { name: /^Verkopen · / }).click();
       await expect(page.getByText('Bon van € 25,00 verkocht.')).toBeVisible();
       await expect(page.getByText('Je ziet deze code alleen nu.', { exact: false })).toBeVisible();
       const code = (await page.getByTestId('gc-code').innerText()).trim();
@@ -241,6 +243,112 @@ for (const width of WIDTHS) {
       await page.getByRole('button', { name: 'Reserveren' }).click();
       await expect(page.getByRole('heading', { name: 'Je tafel staat klaar.', level: 1 })).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/booked-${width}.png`, fullPage: true });
+      await console.check();
+    });
+
+    test('the online shop: pay in the test checkout, the card is issued', async ({ page }) => {
+      const console = watch(page);
+      await fresh(page);
+      await page.goto('/shop/de-gouden-lepel');
+      await expect(page.getByRole('heading', { name: 'Cadeaubonnen van De Gouden Lepel' })).toBeVisible();
+      await expect(page.getByRole('note')).toHaveText('Testomgeving — er wordt niet echt betaald.');
+      await expect(page.getByText('Groepsbon alle vestigingen')).toBeVisible();
+      await page
+        .getByRole('radio', { name: /Cadeaubon/ })
+        .first()
+        .click();
+      await page
+        .getByRole('button', { name: /€\s50,00/ })
+        .first()
+        .click();
+      await page.getByLabel('Je naam').fill(`Online Koper ${width}`);
+      await page.getByLabel('Je e-mailadres').fill('koper@example.invalid');
+      await page.getByRole('checkbox', { name: /Ik ga akkoord met de voorwaarden/ }).check();
+      await page.screenshot({ path: `${SHOTS}/shop-${width}.png`, fullPage: true });
+      await page.getByRole('button', { name: 'Betalen' }).click();
+      await expect(page).toHaveURL(/\/shop\/de-gouden-lepel\/order\/[A-Za-z0-9_-]{43}\?simulated=1$/);
+      await expect(page.getByRole('heading', { name: 'Testbetaling' })).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/test-checkout-${width}.png`, fullPage: true });
+      await page.getByRole('button', { name: 'Betaling gelukt' }).click();
+      await expect(page.getByRole('heading', { name: 'Je bon is verstuurd' })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(/k\*\*\*@example\.invalid/)).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/shop-issued-${width}.png`, fullPage: true });
+      await console.check();
+      if (isPhone(width)) return; // the staff gift card list is not offered on a phone (DR-142)
+      await page.goto(`${BASE}/gift-cards`);
+      await expect(page.getByText(`Online Koper ${width}`)).toBeVisible();
+      await page.getByText(`Online Koper ${width}`).click();
+      await expect(page.getByText('Online betaald').first()).toBeVisible();
+      await console.check();
+    });
+
+    test('refund: the seeded online card, and a used one refused', async ({ page }) => {
+      test.skip(isPhone(width), 'not offered on a phone (DR-142)');
+      const console = watch(page);
+      await fresh(page);
+      await page.goto(`${BASE}/gift-cards`);
+      await page.getByText('Lisa Vos').click();
+      await page.getByLabel('Reden van de terugbetaling').fill('Gast zag af van de aankoop');
+      await page.getByRole('button', { name: 'Terugbetalen', exact: true }).last().click();
+      await expect(page.getByText('De bon is terugbetaald en geannuleerd.')).toBeVisible();
+      await expect(page.getByRole('dialog').getByText('Geannuleerd', { exact: true }).first()).toBeVisible();
+      await settled(page);
+      await page.screenshot({ path: `${SHOTS}/refunded-${width}.png` });
+      await console.check();
+
+      // A used online card: buy one in the shop, redeem part of it, then the refund
+      // answers 409 in the API's error envelope.
+      const answer = await page.evaluate(
+        async ({ api, product }) => {
+          const post = (path: string, body: unknown) =>
+            fetch(`/api${path}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+              body: JSON.stringify(body),
+            }).then((r) => r.json().then((json: unknown) => ({ status: r.status, json })));
+          const shop = '/public/shop/de-gouden-lepel';
+          const order = await post(`${shop}/orders`, {
+            productId: product,
+            amountCents: 5000,
+            buyerName: 'Gebruikte Bon',
+            buyerEmail: 'gebruikt@example.invalid',
+            termsAccepted: true,
+          });
+          const token = (order.json as { orderToken: string }).orderToken;
+          await post(`${shop}/orders/${token}/simulate`, { outcome: 'paid' });
+          const list = (await fetch(`/api${api}/gift-cards?q=Gebruikte`).then((r) => r.json())) as {
+            items: { id: string }[];
+          };
+          const card = list.items[0]!.id;
+          await post(`${api}/gift-cards/${card}/redemptions`, { amountCents: 1000 });
+          return post(`${api}/gift-cards/${card}/refund`, { reason: 'Test', version: 2 });
+        },
+        { api: API, product: GIFT_PRODUCT },
+      );
+      expect(answer).toMatchObject({
+        status: 409,
+        json: { error: { type: 'conflict', code: 'GIFT_CARD_REFUND_USED' } },
+      });
+    });
+
+    test('the shop switch: off closes the public shop', async ({ page }) => {
+      const console = watch(page);
+      await fresh(page);
+      await page.goto('/shop/de-gouden-lepel');
+      const shop = await page.evaluate(async (api) => {
+        const switchNow = (await fetch(`/api${api}/gift-card-shop`).then((r) => r.json())) as { version: number };
+        await fetch(`/api${api}/gift-card-shop`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: false, version: switchNow.version }),
+        });
+        return fetch('/api/public/shop/de-gouden-lepel').then((r) => r.json());
+      }, API);
+      expect(shop).toMatchObject({ open: false, products: [] });
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'De webshop is nu niet beschikbaar', level: 1 })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Naar de reserveringspagina' })).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/shop-closed-${width}.png`, fullPage: true });
       await console.check();
     });
 

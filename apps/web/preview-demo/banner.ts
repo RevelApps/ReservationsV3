@@ -26,6 +26,7 @@ const TEXT = {
     reservation: 'Reservering met arrangement',
     booking: 'Boekingspagina',
     voucher: 'Bonpagina',
+    shop: 'Webshop',
     codes: 'Codes: KERS-TARR-ANGE-MENT (arrangement), CADE-AUBO-N50E-URO2 (€ 50), ABCD-EFGH-JKLM-NPQR (inwisselen)',
     reset: 'Opnieuw beginnen',
     close: 'Inklappen',
@@ -44,6 +45,7 @@ const TEXT = {
     reservation: 'Booking with a package',
     booking: 'Booking page',
     voucher: 'Voucher page',
+    shop: 'Online shop',
     codes: 'Codes: KERS-TARR-ANGE-MENT (package), CADE-AUBO-N50E-URO2 (€ 50), ABCD-EFGH-JKLM-NPQR (redeem)',
     reset: 'Start again',
     close: 'Collapse',
@@ -65,9 +67,10 @@ const STAFF_LINKS: [Key, string][] = [
 const guestLinks = (): [Key, string][] => [
   ['booking', `/book/${SLUG_UTRECHT}`],
   ['voucher', `/bon/${demoVoucherToken()}`],
+  ['shop', `/shop/${SLUG_UTRECHT}`],
 ];
 
-const isPublic = (path: string) => /^\/(book|manage|embed|bon)(\/|$)/.test(path);
+const isPublic = (path: string) => /^\/(book|manage|embed|bon|shop)(\/|$)/.test(path);
 const OPEN_KEY = 'guestit.preview-demo.banner-open';
 
 const STYLE = `

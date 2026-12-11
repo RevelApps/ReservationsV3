@@ -5,7 +5,7 @@
  * banner clears it). Nothing is sent anywhere.
  */
 
-const KEY = 'guestit.preview-demo.v1';
+const KEY = 'guestit.preview-demo.v2';
 
 const registry = new Map<string, unknown>();
 

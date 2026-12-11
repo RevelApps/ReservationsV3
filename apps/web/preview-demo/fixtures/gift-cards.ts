@@ -7,6 +7,7 @@
 import {
   CreateGiftCardProductRequest,
   formatGiftCardCode,
+  GIFT_CARD_SHOP,
   GIFT_CARD_CODE_ALPHABET,
   type GiftCard,
   type GiftCardClaim,
@@ -20,6 +21,7 @@ import {
   normaliseGiftCardCode,
   PublicGiftCardCheck,
   PublicVoucher,
+  RefundGiftCardRequest,
   ReservationGiftCardLine,
   SellGiftCardRequest,
   SoldGiftCard,
@@ -30,6 +32,7 @@ import {
 import { type Answer, type Ctx, error, ok, route, SEG, type Route } from '../router';
 import { persisted } from '../store';
 import {
+  addDays,
   addMonths,
   ASSET_DISH,
   ASSET_TERRACE,
@@ -294,7 +297,8 @@ function seedCard(products: ProductRecord[], seed: Seed): StoredCard {
     entries: [],
     claims: [],
   };
-  entry(detail, 'issue', seed.cents, issuedAt);
+  // A card from the online shop is issued by the system once the payment is in.
+  entry(detail, 'issue', seed.cents, issuedAt, seed.pay === 'online' ? { actorUserId: null, actorName: null } : {});
   for (const op of seed.ops ?? []) {
     if (op.kind === 'redeem') {
       entry(detail, 'redeem', -op.cents, relAt(op.days, op.at), { reservationId: op.reservationId ?? null });
@@ -504,6 +508,18 @@ function seedCards(products: ProductRecord[]): StoredCard[] {
       pay: 'card',
       location: LOC_AMERSFOORT,
     },
+    {
+      // Bought in the online shop three days ago and unused: "Terugbetalen" can be tried at once.
+      n: 16,
+      product: P_GIFT,
+      cents: 5000,
+      issued: -3,
+      buyer: 'Lisa Vos',
+      email: 'lisa.vos@example.invalid',
+      recipient: 'Mama',
+      message: 'Fijne verjaardag!',
+      pay: 'online',
+    },
   ];
   const cards = seeds.map((s) => seedCard(products, s));
   // Today's bookings: the chef's menu reserved for a reservation, and card 1 noted on another.
@@ -673,6 +689,27 @@ function sell(ctx: Ctx): Answer {
     if (!fixed && !free) return error(409, 'GIFT_CARD_AMOUNT_NOT_OFFERED');
     cents = amount;
   }
+  const { detail, code } = issueCard(product, locationId, cents, body, body.paymentMethod);
+  if (key) state.sales[key] = detail.id;
+  return { status: 201, body: { code: formatGiftCardCode(code), card: detail } };
+}
+
+interface Buyer {
+  buyerName: string;
+  buyerEmail: string | null;
+  recipientName: string | null;
+  message: string | null;
+  language?: GiftCardDetail['language'] | undefined;
+}
+
+/** A new card with its issue entry, at the counter or (paymentMethod `online`) from the shop. */
+function issueCard(
+  product: GiftCardProduct,
+  locationId: string,
+  cents: number,
+  buyer: Buyer,
+  paymentMethod: GiftCardDetail['paymentMethod'],
+): StoredCard {
   const code = randomCode();
   const issuedOn = today();
   const at = nowIso();
@@ -688,26 +725,63 @@ function sell(ctx: Ctx): Answer {
     balanceCents: 0,
     issuedOn,
     expiresOn: addMonths(issuedOn, product.validityMonths),
-    buyerName: body.buyerName,
-    recipientName: body.recipientName,
-    language: body.language ?? 'nl',
+    buyerName: buyer.buyerName,
+    recipientName: buyer.recipientName,
+    language: buyer.language ?? 'nl',
     shared: product.shared,
     locationId,
     version: 0,
     createdAt: at,
-    buyerEmail: body.buyerEmail,
-    message: product.messageEnabled ? body.message : null,
+    buyerEmail: buyer.buyerEmail,
+    message: product.messageEnabled ? buyer.message : null,
     packageGuests: product.guests,
     packageIncludes: product.includes,
-    paymentMethod: body.paymentMethod,
+    paymentMethod,
     entries: [],
     claims: [],
   };
-  entry(detail, 'issue', cents, at, { actorName: 'Sanne Bakker' });
+  const online = paymentMethod === 'online';
+  entry(detail, 'issue', cents, at, online ? { actorUserId: null, actorName: null } : { actorName: 'Sanne Bakker' });
   const token = `DemoBon${freshId(0).slice(-12)}`.padEnd(43, 'x');
-  state.cards.push({ detail, code, token, ...designOf(product) });
-  if (key) state.sales[key] = detail.id;
-  return { status: 201, body: { code: formatGiftCardCode(code), card: detail } };
+  const stored = { detail, code, token, ...designOf(product) };
+  state.cards.push(stored);
+  return stored;
+}
+
+// ── The online shop's side (fixtures/shop.ts) ─────────────────────────────
+
+/** The products on sale in a location's shop: its own active ones and the shared ones. */
+export const shopProductsAt = (locationId: string): GiftCardProduct[] => productsAt(locationId).filter((p) => p.active);
+
+/** Issues the card of a paid shop order; answers its id. */
+export function issueOnlineCard(locationId: string, productId: string, cents: number, buyer: Buyer): string {
+  const product = state.products.find((p) => p.product.id === productId)!.product;
+  return issueCard(product, locationId, cents, buyer, 'online').detail.id;
+}
+
+/** A card's status, for the order page of the shop (a refunded card shows as cancelled there). */
+export const cardStatus = (id: string) => find(id)?.detail.status ?? null;
+
+/**
+ * Refund of a card bought online (FEAT-025 P2), as the backend's rules: online
+ * and sold here, active, unused, within the withdrawal period; the card is
+ * then cancelled with the reason.
+ */
+function refund(ctx: Ctx): Answer {
+  const card = find(ctx.params[2]!);
+  if (!card) return error(404, 'NOT_FOUND');
+  const parsed = RefundGiftCardRequest.safeParse(ctx.body);
+  if (!parsed.success) return validation(parsed.error.issues);
+  const d = card.detail;
+  if (d.paymentMethod !== 'online' || d.locationId !== ctx.params[1]) return error(409, 'GIFT_CARD_NOT_ONLINE');
+  if (d.status !== 'active') return error(409, 'GIFT_CARD_NOT_ACTIVE');
+  const used = d.entries.some((e) => e.kind === 'redeem' || e.kind === 'reverse');
+  if (used || d.claims.some((c) => c.status === 'reserved') || d.balanceCents !== d.initialCents)
+    return error(409, 'GIFT_CARD_REFUND_USED');
+  if (addDays(d.issuedOn, GIFT_CARD_SHOP.withdrawalDays) < today()) return error(409, 'GIFT_CARD_REFUND_PERIOD_OVER');
+  entry(d, 'cancel', -d.balanceCents, nowIso(), { reason: parsed.data.reason, actorName: 'Sanne Bakker' });
+  d.status = 'cancelled';
+  return ok(d);
 }
 
 function lookup(ctx: Ctx): Answer {
@@ -1039,6 +1113,7 @@ export const giftCardRoutes: Route[] = [
   route('POST', `${LOC}/gift-cards/${SEG}/reversals`, reverse, GiftCardDetail),
   route('POST', `${LOC}/gift-cards/${SEG}/extend`, extend, GiftCardDetail),
   route('POST', `${LOC}/gift-cards/${SEG}/cancel`, cancel, GiftCardDetail),
+  route('POST', `${LOC}/gift-cards/${SEG}/refund`, refund, GiftCardDetail),
   route('POST', `${LOC}/gift-cards/${SEG}/claims/${SEG}/release`, release, GiftCardDetail),
   route('POST', `${LOC}/gift-cards/${SEG}/voucher-email`, resend, GiftCardVoucherQueued),
   route('GET', `${LOC}/gift-cards/${SEG}/voucher\\.pdf`, pdf),
