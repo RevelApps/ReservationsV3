@@ -88,6 +88,53 @@ export class GiftCardProductsController {
   }
 }
 
+/**
+ * HQ's shared products (register DR-171 d): valid in every location of the
+ * organisation. An organisation route, so only an organisation-wide grant of
+ * giftcard.manage reaches it; with no location in scope the service writes
+ * location_id NULL, and a location reads them but cannot change them.
+ */
+@Controller('orgs/:orgId/gift-card-products')
+export class SharedGiftCardProductsController {
+  constructor(@Inject(GiftCardsService) private readonly giftCards: GiftCardsService) {}
+
+  @Get()
+  @RequirePermission('giftcard.manage')
+  list(@Ctx() ctx: RequestContext): Promise<GiftCardProductList> {
+    return this.giftCards.listProducts(ctx.scope);
+  }
+
+  @Post()
+  @RequirePermission('giftcard.manage')
+  create(
+    @Ctx() ctx: RequestContext,
+    @Body(new ZodBody(CreateGiftCardProductRequest)) body: CreateGiftCardProductRequest,
+  ): Promise<GiftCardProduct> {
+    return this.giftCards.createProduct(ctx.scope, body, staff(ctx));
+  }
+
+  @Put(':productId')
+  @RequirePermission('giftcard.manage')
+  update(
+    @Ctx() ctx: RequestContext,
+    @Param('productId', uuid) id: string,
+    @Body(new ZodBody(UpdateGiftCardProductRequest)) body: UpdateGiftCardProductRequest,
+  ): Promise<GiftCardProduct> {
+    return this.giftCards.updateProduct(ctx.scope, id, body, staff(ctx));
+  }
+
+  @Post(':productId/archive')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('giftcard.manage')
+  archive(
+    @Ctx() ctx: RequestContext,
+    @Param('productId', uuid) id: string,
+    @Body(new ZodBody(ArchiveGiftCardProductRequest)) body: ArchiveGiftCardProductRequest,
+  ): Promise<GiftCardProduct> {
+    return this.giftCards.archiveProduct(ctx.scope, id, body, staff(ctx));
+  }
+}
+
 /** Sold cards (FEAT-025 P1; register DR-164): read, sell, look up, redeem, reverse, extend, cancel. */
 @Controller('orgs/:orgId/locations/:locationId/gift-cards')
 export class GiftCardsController {

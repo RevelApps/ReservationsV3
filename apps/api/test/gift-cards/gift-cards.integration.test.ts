@@ -303,3 +303,178 @@ describe('the ledger is append-only (FEAT-025 § 3.2)', () => {
     ).rejects.toThrow(/balance_check/);
   });
 });
+
+describe('shared products made by HQ (FEAT-025 § 3.1; DR-171 d)', () => {
+  const hq = (suffix = '', orgId = r.scope.organisationId) => `/orgs/${orgId}/gift-card-products${suffix}`;
+  let sharedCard: GiftCardProduct;
+  let sharedPkg: GiftCardProduct;
+
+  it('HQ makes a shared gift card and package; HQ sees only the shared ones, a location sees them first', async () => {
+    const made = await r.admin.send(
+      'post',
+      hq(),
+      { ...giftCardProduct, name: 'Bon voor alle zaken' },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    sharedCard = GiftCardProduct.parse(made.body);
+    expect(sharedCard).toMatchObject({ shared: true, currency: 'EUR', reservationTypeId: null, version: 1 });
+    const pkgRes = await r.admin.send(
+      'post',
+      hq(),
+      { ...packageProduct, name: 'Proeverij overal' },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(pkgRes.status, JSON.stringify(pkgRes.body)).toBe(201);
+    sharedPkg = GiftCardProduct.parse(pkgRes.body);
+
+    const hqList = GiftCardProductList.parse((await r.admin.send('get', hq())).body);
+    expect(hqList.items.map((p) => p.id)).toEqual([sharedCard.id, sharedPkg.id]);
+    expect(hqList.items.every((p) => p.shared)).toBe(true);
+
+    const here = GiftCardProductList.parse((await r.admin.send('get', r.path('/gift-card-products'))).body);
+    expect(here.items.slice(0, 2).map((p) => p.id)).toEqual([sharedCard.id, sharedPkg.id]);
+    expect(here.items.slice(2).every((p) => !p.shared)).toBe(true);
+
+    const { rows } = await owner.query(`SELECT location_id FROM gift_card_product WHERE id = $1`, [sharedCard.id]);
+    expect(rows[0].location_id).toBeNull();
+    const audit = await owner.query(`SELECT action, location_id FROM audit_event WHERE entity_id = $1`, [
+      sharedCard.id,
+    ]);
+    expect(audit.rows).toEqual([{ action: 'gift_card_product.create', location_id: null }]);
+  });
+
+  it('HQ changes a shared product with its version and archives it; it leaves every list', async () => {
+    const body = { ...giftCardProduct, name: 'Bon voor alle zaken 2027', active: true, version: sharedCard.version };
+    const changed = await r.admin.send('put', hq(`/${sharedCard.id}`), body, { headers: idempotency() });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    sharedCard = GiftCardProduct.parse(changed.body);
+    expect(sharedCard).toMatchObject({ name: 'Bon voor alle zaken 2027', version: 2, shared: true });
+    const stale = await r.admin.send(
+      'put',
+      hq(`/${sharedCard.id}`),
+      { ...body, version: 1 },
+      { headers: idempotency() },
+    );
+    expect(stale.status).toBe(409);
+    expect(err(stale).code).toBe('STALE_VERSION');
+
+    const extra = GiftCardProduct.parse(
+      (await r.admin.send('post', hq(), { ...giftCardProduct, name: 'Tijdelijk' }, { headers: idempotency() })).body,
+    );
+    const archived = await r.admin.send(
+      'post',
+      hq(`/${extra.id}/archive`),
+      { version: extra.version },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+    for (const path of [hq(), r.path('/gift-card-products')]) {
+      const list = GiftCardProductList.parse((await r.admin.send('get', path)).body);
+      expect(
+        list.items.map((p) => p.id),
+        path,
+      ).not.toContain(extra.id);
+    }
+    const audit = await owner.query(`SELECT action FROM audit_event WHERE entity_id = $1 ORDER BY occurred_at`, [
+      sharedCard.id,
+    ]);
+    expect(audit.rows.map((row) => row.action)).toEqual(['gift_card_product.create', 'gift_card_product.update']);
+  });
+
+  it('a location cannot change a shared product, and HQ cannot reach a location’s own product', async () => {
+    const body = { ...giftCardProduct, name: 'Gekaapt', active: true, version: sharedCard.version };
+    const put = await r.admin.send('put', r.path(`/gift-card-products/${sharedCard.id}`), body, {
+      headers: idempotency(),
+    });
+    expect(put.status).toBe(404);
+    const archive = await r.admin.send(
+      'post',
+      r.path(`/gift-card-products/${sharedCard.id}/archive`),
+      { version: sharedCard.version },
+      { headers: idempotency() },
+    );
+    expect(archive.status).toBe(404);
+    // A product of one location is not a shared one.
+    const own = await r.admin.send(
+      'put',
+      hq(`/${card.id}`),
+      { ...giftCardProduct, active: true, version: card.version },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(own.status).toBe(404);
+    // A manager of one location holds giftcard.manage there, not for the organisation.
+    const manager = await r.staff('location_manager');
+    expect((await manager.send('get', hq())).status).toBe(403);
+    const made = await manager.send('post', hq(), giftCardProduct, { headers: idempotency() });
+    expect(made.status).toBe(403);
+    const { rows } = await owner.query(`SELECT name, version FROM gift_card_product WHERE id = $1`, [sharedCard.id]);
+    expect(rows[0]).toEqual({ name: 'Bon voor alle zaken 2027', version: 2 });
+  });
+
+  it('a shared package cannot carry a reservation type (types belong to one location)', async () => {
+    const type = '0192f0a0-0000-7000-8000-00000000000a';
+    const made = await r.admin.send(
+      'post',
+      hq(),
+      { ...packageProduct, reservationTypeId: type },
+      {
+        headers: idempotency(),
+      },
+    );
+    expect(made.status).toBe(422);
+    expect(err(made)).toMatchObject({
+      code: 'GIFT_CARD_SHARED_NO_TYPE',
+      details: [{ field: 'reservationTypeId', code: 'GIFT_CARD_SHARED_NO_TYPE' }],
+    });
+    const changed = await r.admin.send(
+      'put',
+      hq(`/${sharedPkg.id}`),
+      { ...packageProduct, active: true, reservationTypeId: type, version: sharedPkg.version },
+      { headers: idempotency() },
+    );
+    expect(changed.status).toBe(422);
+    expect(err(changed).code).toBe('GIFT_CARD_SHARED_NO_TYPE');
+  });
+
+  it('another organisation’s HQ gets 404 on every shared product route', async () => {
+    const other = await giftCardRestaurant(app, 'gc-int-other');
+    expect((await other.admin.send('get', hq())).status).toBe(404);
+    const made = await other.admin.send('post', hq(), giftCardProduct, { headers: idempotency() });
+    expect(made.status).toBe(404);
+    const body = { ...giftCardProduct, active: true, version: sharedCard.version };
+    expect((await other.admin.send('put', hq(`/${sharedCard.id}`), body, { headers: idempotency() })).status).toBe(404);
+    // Its own organisation route does not reach our product either.
+    const own = hq(`/${sharedCard.id}`, other.scope.organisationId);
+    expect((await other.admin.send('put', own, body, { headers: idempotency() })).status).toBe(404);
+    const archive = hq(`/${sharedCard.id}/archive`, other.scope.organisationId);
+    expect((await other.admin.send('post', archive, { version: 2 }, { headers: idempotency() })).status).toBe(404);
+    const theirs = GiftCardProductList.parse((await other.admin.send('get', other.path('/gift-card-products'))).body);
+    expect(theirs.items.map((p) => p.id)).not.toContain(sharedCard.id);
+  });
+
+  it('the card list filters by kind and by product (DR-164 § 4); the totals stay those of the location', async () => {
+    const sold = await sell(r, sharedPkg.id);
+    expect(sold.card.shared).toBe(true);
+    const all = GiftCardList.parse((await r.admin.send('get', r.path('/gift-cards'))).body);
+    const byProduct = GiftCardList.parse(
+      (await r.admin.send('get', r.path(`/gift-cards?productId=${sharedPkg.id}`))).body,
+    );
+    expect(byProduct.items.map((c) => c.id)).toEqual([sold.card.id]);
+    expect(byProduct.totals).toEqual(all.totals);
+    const packages = GiftCardList.parse((await r.admin.send('get', r.path('/gift-cards?kind=package'))).body);
+    expect(packages.items.every((c) => c.kind === 'package')).toBe(true);
+    expect(packages.items.map((c) => c.id)).toContain(sold.card.id);
+    const giftCards = GiftCardList.parse((await r.admin.send('get', r.path('/gift-cards?kind=gift_card'))).body);
+    expect(giftCards.items.map((c) => c.id)).not.toContain(sold.card.id);
+    expect((await r.admin.send('get', r.path('/gift-cards?productId=nope'))).status).toBe(422);
+  });
+});

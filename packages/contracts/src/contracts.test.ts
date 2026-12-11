@@ -6,6 +6,8 @@ import {
   CreateReservationRequest,
   DayAvailability,
   ErrorEnvelope,
+  GIFT_CARD_LIMITS,
+  GiftCardListQuery,
   HealthResponse,
   IanaTimeZone,
   IdempotencyKey,
@@ -102,6 +104,9 @@ describe('contracts smoke', () => {
       '/onboarding/settings',
       '/orgs/{orgId}/audit',
       '/orgs/{orgId}/export',
+      '/orgs/{orgId}/gift-card-products',
+      '/orgs/{orgId}/gift-card-products/{productId}',
+      '/orgs/{orgId}/gift-card-products/{productId}/archive',
       '/orgs/{orgId}/guest-merges/{mergeId}/undo',
       '/orgs/{orgId}/guests',
       '/orgs/{orgId}/guests/{guestId}',
@@ -527,5 +532,24 @@ describe('contracts smoke', () => {
     expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-01', to: '2027-02-28' }).success).toBe(true);
     expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-01', to: '2027-03-01' }).success).toBe(false);
     expect(ReservationTypeCountsQuery.safeParse({ from: '2026-12-02', to: '2026-12-01' }).success).toBe(false);
+  });
+
+  it('gift cards: the list filters by kind and product; HQ shares products at organisation level (FEAT-025, DR-171 d)', () => {
+    const product = '0192f0a0-0000-7000-8000-00000000000a';
+    expect(GiftCardListQuery.safeParse({ kind: 'package', productId: product }).success).toBe(true);
+    expect(GiftCardListQuery.safeParse({ productId: 'gift-1' }).success).toBe(false);
+    expect(GiftCardListQuery.safeParse({ kind: 'voucher' }).success).toBe(false);
+    expect(GIFT_CARD_LIMITS.sharedProducts).toBe(50);
+    const doc = buildOpenApiDocument('0.0.0-test');
+    const shared = doc.paths?.['/orgs/{orgId}/gift-card-products'];
+    expect(Object.keys(shared ?? {}).sort()).toEqual(['get', 'post']);
+    expect(Object.keys(doc.paths?.['/orgs/{orgId}/gift-card-products/{productId}'] ?? {})).toEqual(['put']);
+    expect(Object.keys(doc.paths?.['/orgs/{orgId}/gift-card-products/{productId}/archive'] ?? {})).toEqual(['post']);
+    // The shared routes have no location in the path.
+    const names = (shared?.post?.parameters ?? []).map((p) => JSON.stringify(p));
+    expect(names.some((n) => n.includes('LocationId'))).toBe(false);
+    expect(JSON.stringify(shared?.post?.responses)).toContain('GIFT_CARD_SHARED_NO_TYPE');
+    const listParams = JSON.stringify(doc.paths?.['/orgs/{orgId}/locations/{locationId}/gift-cards']?.get?.parameters);
+    expect(listParams).toContain('productId');
   });
 });

@@ -6,6 +6,7 @@ import {
   GiftCardProductsController,
   GiftCardsController,
   ReservationGiftCardController,
+  SharedGiftCardProductsController,
 } from './gift-cards.controller';
 import { GiftCardsService } from './gift-cards.service';
 
@@ -18,7 +19,12 @@ import { GiftCardsService } from './gift-cards.service';
  */
 @Module({
   imports: [AuthorizationModule],
-  controllers: [GiftCardProductsController, GiftCardsController, ReservationGiftCardController],
+  controllers: [
+    GiftCardProductsController,
+    SharedGiftCardProductsController,
+    GiftCardsController,
+    ReservationGiftCardController,
+  ],
   providers: [
     GiftCardsService,
     {

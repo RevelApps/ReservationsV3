@@ -5724,9 +5724,16 @@
       "label": "Zoek een bon",
       "placeholder": "Laatste 4 tekens of een naam"
     },
+    "tabs": {
+      "label": "Soort",
+      "gift_card": "Cadeaubonnen",
+      "package": "Arrangementen"
+    },
     "filter": {
       "label": "Status",
-      "all": "Alle"
+      "all": "Alle",
+      "product": "Product",
+      "allProducts": "Alle producten"
     },
     "col": {
       "card": "Bon",
@@ -5913,6 +5920,12 @@
       "archive": "Archiveren",
       "archived": "{name} is gearchiveerd."
     },
+    "hq": {
+      "title": "Cadeaubonnen & arrangementen voor alle locaties",
+      "sub": "Bonnen en arrangementen die in elke locatie gelden. Elke locatie verkoopt ze en wisselt ze in; alleen het hoofdkantoor wijzigt ze.",
+      "editorHint": "Geldt in elke locatie van de organisatie.",
+      "noType": "Een arrangement voor alle locaties heeft geen reserveringstype: types horen bij één locatie."
+    },
     "errors": {
       "GIFT_CARD_NOT_FOUND": "Deze code is hier niet bekend. Controleer de tekens.",
       "GIFT_CARD_NOT_ACTIVE": "Deze bon is niet meer geldig.",
@@ -5928,7 +5941,8 @@
       "GIFT_CARD_OTHER_LOCATION": "Deze bon hoort bij een andere vestiging.",
       "GIFT_CARD_NO_EMAIL": "Er is geen e-mailadres bij deze bon.",
       "GIFT_CARD_KIND_FIXED": "Een cadeaubon kan geen arrangement worden, en andersom.",
-      "GIFT_CARD_PRODUCT_LIMIT": "Je hebt het maximale aantal producten bereikt."
+      "GIFT_CARD_PRODUCT_LIMIT": "Je hebt het maximale aantal producten bereikt.",
+      "GIFT_CARD_SHARED_NO_TYPE": "Een arrangement voor alle locaties kan geen reserveringstype hebben."
     }
   }
 }

@@ -38,6 +38,34 @@ export function useGiftCardProducts(enabled = true) {
   });
 }
 
+/** DR-171 (d): HQ's shared products, made for every location of the organisation. */
+export function sharedProductsKey(organisationId: string) {
+  return ['settings', 'org', organisationId, 'gift-card-products'];
+}
+
+export function useSharedGiftCardProducts(enabled = true) {
+  const scope = useScope();
+  return useQuery({
+    queryKey: sharedProductsKey(scope.organisationId),
+    queryFn: () => api.sharedGiftCardProducts(scope.organisationId),
+    enabled,
+  });
+}
+
+/** After a change by HQ: its own list, and every location list that shows the shared products. */
+export function useRefreshSharedGiftCards() {
+  const queryClient = useQueryClient();
+  const scope = useScope();
+  return useCallback(
+    () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: sharedProductsKey(scope.organisationId) }),
+        queryClient.invalidateQueries({ queryKey: ['gift-cards'] }),
+      ]),
+    [queryClient, scope.organisationId],
+  );
+}
+
 export function useGiftCards(params: GiftCardListQuery) {
   const scope = useScope();
   return useQuery({

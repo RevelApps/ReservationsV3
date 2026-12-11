@@ -1,4 +1,11 @@
-import { type GiftCard, type GiftCardStatus, GiftCardStatus as Statuses, type Locale } from '@guestit/contracts';
+import {
+  type GiftCard,
+  type GiftCardKind,
+  GiftCardKind as Kinds,
+  type GiftCardStatus,
+  GiftCardStatus as Statuses,
+  type Locale,
+} from '@guestit/contracts';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBusinessDate } from '../../lib/i18n';
@@ -10,14 +17,16 @@ import { NotFoundPage } from '../system/NotFoundPage';
 import { GiftCardPanel } from './GiftCardPanel';
 import { RedeemPanel } from './RedeemPanel';
 import { SellPanel } from './SellPanel';
-import { STATUS_PILL, useGiftCards, useMoney } from './queries';
+import { STATUS_PILL, useGiftCardProducts, useGiftCards, useMoney } from './queries';
 
 type Open = { kind: 'card'; id: string } | { kind: 'sell' } | { kind: 'redeem' } | null;
 
 /**
  * `/l/:locationId/gift-cards` (FEAT-025 § 4; P1 slice 3b): the sold cards of
- * the location with the month's totals, a search on the last four of the code
- * or a name, a status filter, and *Bon verkopen* and *Inwisselen*. A card
+ * the location with the month's totals, two tabs — gift cards and packages
+ * (DR-164) — a search on the last four of the code or a name, a product and a
+ * status filter, and *Bon verkopen* and *Inwisselen*. The totals stay those of
+ * the whole location, whatever the tab or filter. A card
  * opens in the side panel. The server decides every permission and amount.
  */
 export function GiftCardsPage() {
@@ -28,13 +37,19 @@ export function GiftCardsPage() {
   const [q, setQ] = useState('');
   const search = useDeferredValue(q.trim());
   const [status, setStatus] = useState<GiftCardStatus | undefined>(undefined);
+  // DR-164: one menu item with two tabs, gift cards and packages; § 4: a product filter.
+  const [kind, setKind] = useState<GiftCardKind>('gift_card');
+  const [productId, setProductId] = useState('');
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [open, setOpen] = useState<Open>(null);
   const list = useGiftCards({
+    kind,
+    ...(productId ? { productId } : {}),
     ...(search ? { q: search } : {}),
     ...(status ? { status } : {}),
     ...(cursor ? { cursor } : {}),
   });
+  const products = useGiftCardProducts(can('giftcard.read'));
   useEffect(() => {
     document.title = `${t('gc.title')} · ${t('app.documentTitle')}`;
   }, [t]);
@@ -42,7 +57,8 @@ export function GiftCardsPage() {
   if (!can('giftcard.read')) return <NotFoundPage />;
   const totals = list.data?.totals;
   const items = list.data?.items ?? [];
-  const filtered = Boolean(search || status);
+  const filtered = Boolean(search || status || productId);
+  const ofKind = (products.data?.items ?? []).filter((p) => p.kind === kind);
   const close = () => setOpen(null);
   return (
     <div className="resscreen giftcards">
@@ -83,6 +99,25 @@ export function GiftCardsPage() {
         </div>
       ) : null}
 
+      <div className="pivot" role="tablist" aria-label={t('gc.tabs.label')} style={{ marginBottom: 10 }}>
+        {Kinds.options.map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={kind === k}
+            className={kind === k ? 'on' : undefined}
+            onClick={() => {
+              setKind(k);
+              setProductId('');
+              setCursor(undefined);
+            }}
+          >
+            {t(`gc.tabs.${k}`)}
+          </button>
+        ))}
+      </div>
+
       <div className="rowflex" style={{ flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
         <div className="srch" style={{ flex: '1 1 240px' }}>
           <Icon name="search" />
@@ -98,6 +133,21 @@ export function GiftCardsPage() {
             }}
           />
         </div>
+        <select
+          aria-label={t('gc.filter.product')}
+          value={productId}
+          onChange={(e) => {
+            setProductId(e.target.value);
+            setCursor(undefined);
+          }}
+        >
+          <option value="">{t('gc.filter.allProducts')}</option>
+          {ofKind.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.shared ? `${p.name} · ${t('gc.products.shared')}` : p.name}
+            </option>
+          ))}
+        </select>
         <div className="rowflex" role="group" aria-label={t('gc.filter.label')} style={{ flexWrap: 'wrap', gap: 6 }}>
           <button
             type="button"

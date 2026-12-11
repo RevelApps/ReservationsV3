@@ -86,6 +86,7 @@ describe('route scan (blocks B04–B16)', () => {
       'GET /onboarding/settings',
       'GET /orgs/:orgId/audit',
       'GET /orgs/:orgId/export',
+      'GET /orgs/:orgId/gift-card-products',
       'GET /orgs/:orgId/guests',
       'GET /orgs/:orgId/guests/:guestId',
       'GET /orgs/:orgId/locations',
@@ -215,6 +216,8 @@ describe('route scan (blocks B04–B16)', () => {
       'POST /onboarding/registrations/:registrationId/access-request',
       'POST /onboarding/registrations/:registrationId/provision',
       'POST /onboarding/registrations/:registrationId/verify',
+      'POST /orgs/:orgId/gift-card-products',
+      'POST /orgs/:orgId/gift-card-products/:productId/archive',
       'POST /orgs/:orgId/guest-merges/:mergeId/undo',
       'POST /orgs/:orgId/guests',
       'POST /orgs/:orgId/guests/:guestId/anonymise',
@@ -307,6 +310,7 @@ describe('route scan (blocks B04–B16)', () => {
       'PUT /auth/locale',
       'PUT /auth/password',
       'PUT /auth/pin',
+      'PUT /orgs/:orgId/gift-card-products/:productId',
       'PUT /orgs/:orgId/guests/:guestId',
       'PUT /orgs/:orgId/guests/:guestId/invoice-details',
       'PUT /orgs/:orgId/locations/:locationId',
@@ -503,6 +507,18 @@ describe('route scan (blocks B04–B16)', () => {
     for (const route of ['POST /orgs/:orgId/locations', 'PUT /orgs/:orgId/locations/:locationId']) {
       expect(byRoute.get(route), route).toEqual({ kind: 'permission', permission: 'location.manage' });
     }
+  });
+
+  it('shared gift card products (FEAT-025, DR-171 d) need giftcard.manage held for the whole organisation, not at a location', async () => {
+    const shared = (await routes()).filter((r) => r.route.split(' ')[1]!.startsWith('/orgs/:orgId/gift-card-products'));
+    expect(shared.map((r) => r.route).sort()).toEqual([
+      'GET /orgs/:orgId/gift-card-products',
+      'POST /orgs/:orgId/gift-card-products',
+      'POST /orgs/:orgId/gift-card-products/:productId/archive',
+      'PUT /orgs/:orgId/gift-card-products/:productId',
+    ]);
+    // No perLocation: a location grant does not reach an organisation route.
+    for (const r of shared) expect(r.rule, r.route).toEqual({ kind: 'permission', permission: 'giftcard.manage' });
   });
 
   it('inviting and revoking need user.manage and a step-up (block B06)', async () => {

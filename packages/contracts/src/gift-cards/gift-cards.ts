@@ -19,6 +19,8 @@ export const GIFT_CARD_LIMITS = {
   maxGuests: 50,
   maxValidityMonths: 120,
   productsPerLocation: 50,
+  /** Shared products HQ makes for the whole organisation (DR-171 d). */
+  sharedProducts: 50,
   pageSize: 50,
 } as const;
 
@@ -274,6 +276,8 @@ export const GiftCardListQuery = z.strictObject({
   q: z.string().trim().min(1).max(80).optional(),
   status: GiftCardStatus.optional(),
   kind: GiftCardKind.optional(),
+  /** Cards sold from one product (DR-164 § 4); the totals stay those of the whole location. */
+  productId: z.uuid().optional(),
   cursor: z.string().max(200).optional(),
 });
 export type GiftCardListQuery = z.infer<typeof GiftCardListQuery>;

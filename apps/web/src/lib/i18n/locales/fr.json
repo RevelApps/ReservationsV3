@@ -5724,9 +5724,16 @@
       "label": "Trouver un bon",
       "placeholder": "4 derniers caractères ou un nom"
     },
+    "tabs": {
+      "label": "Type",
+      "gift_card": "Bons cadeaux",
+      "package": "Formules"
+    },
     "filter": {
       "label": "Statut",
-      "all": "Tous"
+      "all": "Tous",
+      "product": "Produit",
+      "allProducts": "Tous les produits"
     },
     "col": {
       "card": "Bon",
@@ -5913,6 +5920,12 @@
       "archive": "Archiver",
       "archived": "{name} a été archivé."
     },
+    "hq": {
+      "title": "Bons cadeaux & formules pour tous les établissements",
+      "sub": "Des bons et des formules valables dans chaque établissement. Chaque établissement les vend et les encaisse ; seul le siège les modifie.",
+      "editorHint": "Valable dans chaque établissement de l'organisation.",
+      "noType": "Une formule pour tous les établissements n'a pas de type de réservation : les types appartiennent à un établissement."
+    },
     "errors": {
       "GIFT_CARD_NOT_FOUND": "Ce code n'est pas connu ici. Vérifiez les caractères.",
       "GIFT_CARD_NOT_ACTIVE": "Ce bon n'est plus valable.",
@@ -5928,7 +5941,8 @@
       "GIFT_CARD_OTHER_LOCATION": "Ce bon appartient à un autre établissement.",
       "GIFT_CARD_NO_EMAIL": "Ce bon n'a pas d'adresse e-mail.",
       "GIFT_CARD_KIND_FIXED": "Un bon cadeau ne peut pas devenir une formule, ni l'inverse.",
-      "GIFT_CARD_PRODUCT_LIMIT": "Vous avez atteint le nombre maximal de produits."
+      "GIFT_CARD_PRODUCT_LIMIT": "Vous avez atteint le nombre maximal de produits.",
+      "GIFT_CARD_SHARED_NO_TYPE": "Une formule pour tous les établissements ne peut pas avoir de type de réservation."
     }
   }
 }

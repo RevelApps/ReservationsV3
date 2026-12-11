@@ -210,6 +210,37 @@ describe('the Gift cards list (FEAT-025 § 4)', () => {
     expect(call.headers['Idempotency-Key']).toBeTruthy();
   });
 
+  it('has the tabs Cadeaubonnen and Arrangementen (DR-164) and a product filter (§ 4), both sent to the server', async () => {
+    setup();
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    await screen.findByText('Anna de Boer');
+    // Only the query string tells the requests apart: the fake API keys on the path.
+    const listQueries = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => new URL(String(input), 'http://localhost'))
+        .filter((url) => url.pathname.endsWith(`${BASE}/gift-cards`))
+        .map((url) => Object.fromEntries(url.searchParams));
+    const tabs = screen.getByRole('tablist', { name: 'Soort' });
+    expect(within(tabs).getByRole('tab', { name: 'Cadeaubonnen' })).toHaveAttribute('aria-selected', 'true');
+    expect(listQueries()[0]).toEqual({ kind: 'gift_card' });
+
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'Arrangementen' }));
+    expect(within(tabs).getByRole('tab', { name: 'Arrangementen' })).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(listQueries().at(-1)).toEqual({ kind: 'package' }));
+
+    // The filter offers the products of the open tab only.
+    const filter = screen.getByRole('combobox', { name: 'Product' });
+    await within(filter).findByRole('option', { name: 'Chef’s menu' });
+    expect(within(filter).queryByRole('option', { name: 'Cadeaubon' })).toBeNull();
+    fireEvent.change(filter, { target: { value: PACKAGE_ID } });
+    await waitFor(() => expect(listQueries().at(-1)).toEqual({ kind: 'package', productId: PACKAGE_ID }));
+
+    // Back to the other tab: the product filter is cleared.
+    fireEvent.click(within(tabs).getByRole('tab', { name: 'Cadeaubonnen' }));
+    await waitFor(() => expect(listQueries().at(-1)).toEqual({ kind: 'gift_card' }));
+  });
+
   it('without giftcard.read there is no menu item and the page is not found', async () => {
     setup({}, [...ALL_PERMISSIONS, 'settings.modify']);
     renderApp(`/l/${LOC_A}/gift-cards`);
@@ -332,6 +363,54 @@ describe('Settings → Gift cards & packages', () => {
       reservationTypeId: TYPE_ID,
       expiryReminder: true,
     });
+  });
+
+  it('HQ makes a package for all locations, without a reservation type (DR-171 d)', async () => {
+    const SHARED = `/orgs/${ORG}/gift-card-products`;
+    const api = fakeApi({
+      'GET /me': () => ok(me({ permissions: OWNER })),
+      [`GET /orgs/${ORG}/locations`]: () => ok({ items: [location(LOC_A, 'Noord Utrecht')] }),
+      [`GET /orgs/${ORG}/offers`]: () => ok({ items: [] }),
+      [`GET ${SHARED}`]: () => ok({ items: [product({ id: PRODUCT_ID, name: 'Bon voor alle zaken', shared: true })] }),
+      [`POST ${SHARED}`]: (body) => ok(product({ ...(body as object), id: PACKAGE_ID, shared: true })),
+    });
+    renderApp(`/l/${LOC_A}/settings/hq`);
+    const heading = await screen.findByRole('heading', {
+      name: 'Cadeaubonnen & arrangementen voor alle locaties',
+      level: 2,
+    });
+    const card = within(heading.closest('section')!);
+    expect(await card.findByText('Bon voor alle zaken')).toBeVisible();
+    fireEvent.click(card.getByRole('button', { name: 'Arrangement toevoegen' }));
+    const editor = await screen.findByRole('dialog', { name: 'Arrangement toevoegen' });
+    expect(within(editor).getByText('Geldt in elke locatie van de organisatie.')).toBeVisible();
+    expect(within(editor).queryByLabelText('Reserveringstype')).toBeNull();
+    fireEvent.change(within(editor).getByLabelText(/^Naam/), { target: { value: 'Proeverij overal' } });
+    fireEvent.change(within(editor).getByLabelText(/^Prijs/), { target: { value: '65' } });
+    fireEvent.change(within(editor).getByLabelText(/^Personen/), { target: { value: '2' } });
+    fireEvent.change(within(editor).getByLabelText(/Geldig \(maanden\)/), { target: { value: '12' } });
+    fireEvent.click(within(editor).getByRole('button', { name: 'Opslaan' }));
+    await screen.findByText('Proeverij overal is opgeslagen.');
+    const call = api.calls.find((c) => c.key === `POST ${SHARED}`)!;
+    expect(call.body).toEqual({
+      kind: 'package',
+      name: 'Proeverij overal',
+      description: null,
+      amountsCents: [],
+      customMinCents: null,
+      customMaxCents: null,
+      priceCents: 6500,
+      guests: 2,
+      includes: null,
+      validityMonths: 12,
+      active: true,
+      reservationTypeId: null,
+      expiryReminder: true,
+    });
+    expect(call.headers['Idempotency-Key']).toBeTruthy();
+    // Nothing went to the location's own product route, and no types were read.
+    expect(api.count(`POST ${BASE}/gift-card-products`)).toBe(0);
+    expect(api.count(`GET ${BASE}/reservation-types`)).toBe(0);
   });
 
   it('is not in the menu without giftcard.manage', async () => {

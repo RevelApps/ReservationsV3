@@ -5724,9 +5724,16 @@
       "label": "Find a card",
       "placeholder": "Last 4 characters or a name"
     },
+    "tabs": {
+      "label": "Kind",
+      "gift_card": "Gift cards",
+      "package": "Packages"
+    },
     "filter": {
       "label": "Status",
-      "all": "All"
+      "all": "All",
+      "product": "Product",
+      "allProducts": "All products"
     },
     "col": {
       "card": "Card",
@@ -5913,6 +5920,12 @@
       "archive": "Archive",
       "archived": "{name} has been archived."
     },
+    "hq": {
+      "title": "Gift cards & packages for all locations",
+      "sub": "Gift cards and packages valid in every location. Every location sells and redeems them; only head office changes them.",
+      "editorHint": "Valid in every location of the organisation.",
+      "noType": "A package for all locations has no reservation type: types belong to one location."
+    },
     "errors": {
       "GIFT_CARD_NOT_FOUND": "This code is not known here. Check the characters.",
       "GIFT_CARD_NOT_ACTIVE": "This card is no longer valid.",
@@ -5928,7 +5941,8 @@
       "GIFT_CARD_OTHER_LOCATION": "This card belongs to another location.",
       "GIFT_CARD_NO_EMAIL": "This card has no e-mail address.",
       "GIFT_CARD_KIND_FIXED": "A gift card cannot become a package, nor the other way round.",
-      "GIFT_CARD_PRODUCT_LIMIT": "You have reached the maximum number of products."
+      "GIFT_CARD_PRODUCT_LIMIT": "You have reached the maximum number of products.",
+      "GIFT_CARD_SHARED_NO_TYPE": "A package for all locations cannot have a reservation type."
     }
   }
 }

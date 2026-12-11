@@ -5724,9 +5724,16 @@
       "label": "Gutschein suchen",
       "placeholder": "Letzte 4 Zeichen oder ein Name"
     },
+    "tabs": {
+      "label": "Art",
+      "gift_card": "Gutscheine",
+      "package": "Arrangements"
+    },
     "filter": {
       "label": "Status",
-      "all": "Alle"
+      "all": "Alle",
+      "product": "Produkt",
+      "allProducts": "Alle Produkte"
     },
     "col": {
       "card": "Gutschein",
@@ -5913,6 +5920,12 @@
       "archive": "Archivieren",
       "archived": "{name} wurde archiviert."
     },
+    "hq": {
+      "title": "Gutscheine & Arrangements für alle Standorte",
+      "sub": "Gutscheine und Arrangements, die an jedem Standort gelten. Jeder Standort verkauft und löst sie ein; nur die Zentrale ändert sie.",
+      "editorHint": "Gilt an jedem Standort der Organisation.",
+      "noType": "Ein Arrangement für alle Standorte hat keinen Reservierungstyp: Typen gehören zu einem Standort."
+    },
     "errors": {
       "GIFT_CARD_NOT_FOUND": "Dieser Code ist hier nicht bekannt. Prüfen Sie die Zeichen.",
       "GIFT_CARD_NOT_ACTIVE": "Dieser Gutschein ist nicht mehr gültig.",
@@ -5928,7 +5941,8 @@
       "GIFT_CARD_OTHER_LOCATION": "Dieser Gutschein gehört zu einem anderen Standort.",
       "GIFT_CARD_NO_EMAIL": "Zu diesem Gutschein gibt es keine E-Mail-Adresse.",
       "GIFT_CARD_KIND_FIXED": "Ein Gutschein kann kein Arrangement werden und umgekehrt.",
-      "GIFT_CARD_PRODUCT_LIMIT": "Sie haben die maximale Anzahl an Produkten erreicht."
+      "GIFT_CARD_PRODUCT_LIMIT": "Sie haben die maximale Anzahl an Produkten erreicht.",
+      "GIFT_CARD_SHARED_NO_TYPE": "Ein Arrangement für alle Standorte kann keinen Reservierungstyp haben."
     }
   }
 }

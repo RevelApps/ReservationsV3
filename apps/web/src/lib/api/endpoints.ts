@@ -259,6 +259,7 @@ export const GIFT_CARD_ANSWERS = [
   'GIFT_CARD_NO_EMAIL',
   'GIFT_CARD_KIND_FIXED',
   'GIFT_CARD_PRODUCT_LIMIT',
+  'GIFT_CARD_SHARED_NO_TYPE',
 ] as const;
 
 /** One function per API route the staff app uses (blocks B05, B06, B16). */
@@ -703,6 +704,34 @@ export const api = {
     }),
   archiveGiftCardProduct: (scope: Scope, id: string, version: number) =>
     apiRequest('POST', at(scope, `/gift-card-products/${encodeURIComponent(id)}/archive`), {
+      body: { version },
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+    }),
+  // DR-171 (d): HQ's shared products, for every location of the organisation.
+  sharedGiftCardProducts: (organisationId: string) =>
+    apiRequest('GET', `${org(organisationId)}/gift-card-products`, { schema: GiftCardProductList }),
+  createSharedGiftCardProduct: (organisationId: string, body: CreateGiftCardProductRequest, keyed: Keyed = {}) =>
+    apiRequest('POST', `${org(organisationId)}/gift-card-products`, {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  updateSharedGiftCardProduct: (
+    organisationId: string,
+    id: string,
+    body: UpdateGiftCardProductRequest,
+    keyed: Keyed = {},
+  ) =>
+    apiRequest('PUT', `${org(organisationId)}/gift-card-products/${encodeURIComponent(id)}`, {
+      body,
+      schema: GiftCardProduct,
+      answers: GIFT_CARD_ANSWERS,
+      ...keyed,
+    }),
+  archiveSharedGiftCardProduct: (organisationId: string, id: string, version: number) =>
+    apiRequest('POST', `${org(organisationId)}/gift-card-products/${encodeURIComponent(id)}/archive`, {
       body: { version },
       schema: GiftCardProduct,
       answers: GIFT_CARD_ANSWERS,

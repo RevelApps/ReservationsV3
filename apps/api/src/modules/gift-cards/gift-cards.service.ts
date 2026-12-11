@@ -39,7 +39,7 @@ import {
   voucherPageUrl,
   voucherPdf,
 } from '@guestit/backend';
-import { type Selectable, sql, type Transaction } from 'kysely';
+import { type ExpressionBuilder, type Selectable, sql, type Transaction } from 'kysely';
 import { ApiError } from '../../common/api-error';
 import { Clock } from '../../common/clock';
 import { DATABASE } from '../../database/database.module';
@@ -91,31 +91,41 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
 
   // ── Products ──────────────────────────────────────────────────────────────
 
+  /**
+   * A location's list: its own products and the shared ones, shared first. With
+   * no location in scope (HQ, register DR-171 d): the shared products only.
+   */
   listProducts(scope: TenantContext): Promise<GiftCardProductList> {
     return this.inScope(scope, async (trx) => {
-      await ownLocation(trx, scope);
+      await productHome(trx, scope);
       const rows = await this.productRows(trx, scope).where('archived_at', 'is', null).execute();
       return { items: rows.map(toProduct) };
     });
   }
 
+  /** With no location in scope, HQ makes a shared product (location_id NULL, DR-171 d). */
   createProduct(scope: TenantContext, body: CreateGiftCardProductRequest, actor: AuditActor): Promise<GiftCardProduct> {
-    const location = locationOf(scope);
+    const location = scope.locationId ?? null;
     return this.inScope(scope, async (trx) => {
-      const { currency } = await ownLocation(trx, scope);
-      await ownReservationType(trx, scope, body.reservationTypeId);
-      await sql`SELECT pg_advisory_xact_lock(hashtext(${`gift-card-products:${location}`}))`.execute(trx);
+      const { currency } = await productHome(trx, scope);
+      if (location === null) refuseSharedType(body.reservationTypeId);
+      else await ownReservationType(trx, scope, body.reservationTypeId);
+      const lockKey = `gift-card-products:${location ?? `shared:${scope.organisationId}`}`;
+      await sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`.execute(trx);
       const count = await trx
         .selectFrom('gift_card_product')
         .select((eb) => [eb.fn.countAll<string>().as('n'), sql<number>`coalesce(max(position), -1)::int`.as('last')])
         .where('organisation_id', '=', scope.organisationId)
-        .where('location_id', '=', location)
+        .where((eb) => (location === null ? eb('location_id', 'is', null) : eb('location_id', '=', location)))
         .where('archived_at', 'is', null)
         .executeTakeFirstOrThrow();
-      if (Number(count.n) >= GIFT_CARD_LIMITS.productsPerLocation) {
+      const limit = location === null ? GIFT_CARD_LIMITS.sharedProducts : GIFT_CARD_LIMITS.productsPerLocation;
+      if (Number(count.n) >= limit) {
         throw ApiError.conflict(
           'GIFT_CARD_PRODUCT_LIMIT',
-          `A location can sell at most ${GIFT_CARD_LIMITS.productsPerLocation} gift cards and packages.`,
+          location === null
+            ? `An organisation can share at most ${limit} gift cards and packages.`
+            : `A location can sell at most ${limit} gift cards and packages.`,
         );
       }
       const now = this.clock.now();
@@ -158,12 +168,13 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
           [{ field: 'kind', code: 'GIFT_CARD_KIND_FIXED' }],
         );
       }
-      await ownReservationType(trx, scope, body.reservationTypeId);
+      if (scope.locationId) await ownReservationType(trx, scope, body.reservationTypeId);
+      else refuseSharedType(body.reservationTypeId);
       await trx
         .updateTable('gift_card_product')
         .set((eb) => ({ ...productColumns(body), updated_at: this.clock.now(), version: eb('version', '+', 1) }))
         .where('organisation_id', '=', scope.organisationId)
-        .where('location_id', '=', locationOf(scope))
+        .where((eb) => ownProduct(eb, scope))
         .where('id', '=', id)
         .execute();
       const after = await this.product(trx, scope, id);
@@ -186,7 +197,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
         .updateTable('gift_card_product')
         .set((eb) => ({ archived_at: now, active: false, updated_at: now, version: eb('version', '+', 1) }))
         .where('organisation_id', '=', scope.organisationId)
-        .where('location_id', '=', locationOf(scope))
+        .where((eb) => ownProduct(eb, scope))
         .where('id', '=', id)
         .execute();
       const after = await this.product(trx, scope, id, { archived: true });
@@ -204,6 +215,7 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       let rows = this.cardRows(trx, scope);
       if (query.status) rows = rows.where('c.status', '=', query.status);
       if (query.kind) rows = rows.where('c.kind', '=', query.kind);
+      if (query.productId) rows = rows.where('c.product_id', '=', query.productId);
       if (query.q) {
         const q = query.q;
         const pattern = likePattern(q);
@@ -707,13 +719,18 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     return this.codes;
   }
 
+  /** A location's own and the shared products; with no location in scope (HQ) the shared ones only. */
   private productRows(trx: Transaction<DB>, scope: TenantContext) {
-    const location = locationOf(scope);
+    const location = scope.locationId;
     return trx
       .selectFrom('gift_card_product')
       .selectAll()
       .where('organisation_id', '=', scope.organisationId)
-      .where((eb) => eb.or([eb('location_id', '=', location), eb('location_id', 'is', null)]))
+      .where((eb) =>
+        location
+          ? eb.or([eb('location_id', '=', location), eb('location_id', 'is', null)])
+          : eb('location_id', 'is', null),
+      )
       .orderBy(sql`location_id IS NOT NULL`)
       .orderBy('position')
       .orderBy('id');
@@ -727,8 +744,8 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
   ): Promise<GiftCardProduct> {
     let query = this.productRows(trx, scope).where('id', '=', id);
     if (!options.archived) query = query.where('archived_at', 'is', null);
-    // A shared product belongs to HQ: a location cannot change it.
-    if (options.own) query = query.where('location_id', '=', locationOf(scope));
+    // A shared product belongs to HQ: a location cannot change it (404).
+    if (options.own) query = query.where((eb) => ownProduct(eb, scope));
     if (options.lock) query = query.forUpdate();
     const row = await query.executeTakeFirst();
     if (!row) throw ApiError.notFound();
@@ -1074,7 +1091,8 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
       trx,
       {
         organisationId: scope.organisationId,
-        locationId: locationOf(scope),
+        // HQ's shared products are audited at organisation level.
+        locationId: scope.locationId ?? null,
         ...actor,
         action,
         entityType,
@@ -1229,6 +1247,38 @@ async function ownReservation(trx: Transaction<DB>, scope: TenantContext, id: st
     .where('id', '=', id)
     .executeTakeFirst();
   if (!row) throw ApiError.validation([{ field: 'reservationId', code: 'not_found' }]);
+}
+
+/**
+ * Where products are made: the location in scope, or — with none (HQ) — the
+ * organisation itself, whose shared products are in euro too (P1).
+ */
+async function productHome(trx: Transaction<DB>, scope: TenantContext): Promise<{ currency: string }> {
+  if (scope.locationId) return ownLocation(trx, scope);
+  const organisation = await trx
+    .selectFrom('organisation')
+    .select('id')
+    .where('id', '=', scope.organisationId)
+    .executeTakeFirst();
+  if (!organisation) throw ApiError.notFound();
+  return { currency: 'EUR' };
+}
+
+/** The products the scope may change: its own location's, or (HQ) the shared ones. */
+function ownProduct(eb: ExpressionBuilder<DB, 'gift_card_product'>, scope: TenantContext) {
+  return scope.locationId ? eb('location_id', '=', scope.locationId) : eb('location_id', 'is', null);
+}
+
+/** Reservation types belong to one location, so a shared package cannot carry one (DR-171 d). */
+function refuseSharedType(reservationTypeId: string | null | undefined): void {
+  if (!reservationTypeId) return;
+  throw new ApiError(
+    HttpStatus.UNPROCESSABLE_ENTITY,
+    'validation',
+    'GIFT_CARD_SHARED_NO_TYPE',
+    'A package for all locations cannot be booked with a reservation type; types belong to one location.',
+    [{ field: 'reservationTypeId', code: 'GIFT_CARD_SHARED_NO_TYPE' }],
+  );
 }
 
 function locationOf(scope: TenantContext): string {

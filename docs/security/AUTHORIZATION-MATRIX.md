@@ -126,6 +126,13 @@ cancels or corrects later; `giftcard.manage` sets up the products. Guestit
 roles only read: selling and redeeming are the restaurant's own acts. The
 code of a card is never shown again after the sale, never logged and never
 part of a URL.
+*Since FEAT-025 shared products (register DR-171 d):* the products shared with
+every location (`GET · POST /orgs/:o/gift-card-products`, `PUT …/:productId`,
+`POST …/:productId/archive`) need `giftcard.manage` held for the whole
+organisation — in practice the Organisation Admin. A Location Manager, who
+holds it only at a location, gets `403` there, and every location reads the
+shared products but cannot change them (`404` on its own product routes).
+Another organisation is `404`.
 
 *Since FEAT-016 (register DR-141, DR-150):* `audit.activity_read` ("view activity log")
 opens Reports → Log and the History tab of the reservation panel: every change

@@ -11,9 +11,21 @@ import { useToast } from '../../ui/Toast';
 import { useScope } from '../reservations/queries';
 import { Switch } from '../settings/controls';
 import { useReservationTypes } from '../settings/queries';
-import { centsText, giftCardProblem, parseCents, useGiftCardProducts, useMoney, useRefreshGiftCards } from './queries';
+import {
+  centsText,
+  giftCardProblem,
+  parseCents,
+  useGiftCardProducts,
+  useMoney,
+  useRefreshGiftCards,
+  useRefreshSharedGiftCards,
+  useSharedGiftCardProducts,
+} from './queries';
 
 type Editing = { kind: GiftCardKind; product: GiftCardProduct | null } | null;
+
+/** Whose products: one location's (with head office's shown read only), or head office's shared ones (DR-171 d). */
+export type ProductTarget = 'location' | 'hq';
 
 /**
  * Settings → Gift cards & packages (FEAT-025 § 4; P1 slice 3b): what the
@@ -21,17 +33,22 @@ type Editing = { kind: GiftCardKind; product: GiftCardProduct | null } | null;
  * price, guests, contents and the reservation type they are booked with,
  * the validity and the reminder switch. A product is archived, never
  * deleted: sold cards keep it. Products made by head office are shown, not
- * changed here. The server checks every rule again (giftcard.manage).
+ * changed here. With `target="hq"` the same list and editor manage head
+ * office's shared products, which have no reservation type (types belong to
+ * one location). The server checks every rule again (giftcard.manage).
  */
-export function ProductsPanel({ readOnly }: { readOnly: boolean }) {
+export function ProductsPanel({ readOnly, target = 'location' }: { readOnly: boolean; target?: ProductTarget }) {
   const { t } = useTranslation();
   const money = useMoney();
-  const query = useGiftCardProducts();
+  const hq = target === 'hq';
+  const own = useGiftCardProducts(!hq);
+  const shared = useSharedGiftCardProducts(hq);
+  const query = hq ? shared : own;
   const [editing, setEditing] = useState<Editing>(null);
   if (query.isPending) return <LoadingState />;
   if (query.error || !query.data) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   const products = query.data.items;
-  const full = products.length >= GIFT_CARD_LIMITS.productsPerLocation;
+  const full = products.length >= (hq ? GIFT_CARD_LIMITS.sharedProducts : GIFT_CARD_LIMITS.productsPerLocation);
   const price = (p: GiftCardProduct) =>
     p.kind === 'package'
       ? money(p.priceCents ?? 0, p.currency)
@@ -48,7 +65,7 @@ export function ProductsPanel({ readOnly }: { readOnly: boolean }) {
         ].join(' · ');
   return (
     <>
-      <div className="secguide">{t('gc.products.guide')}</div>
+      {hq ? null : <div className="secguide">{t('gc.products.guide')}</div>}
       {readOnly ? null : (
         <div className="rowflex" style={{ gap: 8, marginBottom: 12 }}>
           <button
@@ -99,7 +116,7 @@ export function ProductsPanel({ readOnly }: { readOnly: boolean }) {
                     </button>
                     <div className="t-sm ink3">
                       {t(`gc.kind.${p.kind}`)}
-                      {p.shared ? ` · ${t('gc.products.shared')}` : ''}
+                      {p.shared && !hq ? ` · ${t('gc.products.shared')}` : ''}
                     </div>
                   </td>
                   <td className="mono ink2 t-sm">{price(p)}</td>
@@ -127,7 +144,9 @@ export function ProductsPanel({ readOnly }: { readOnly: boolean }) {
             key={editing.product?.id ?? editing.kind}
             kind={editing.kind}
             product={editing.product}
-            readOnly={readOnly || Boolean(editing.product?.shared)}
+            // A location shows head office's products; only head office changes them.
+            readOnly={readOnly || (!hq && Boolean(editing.product?.shared))}
+            target={target}
             onClose={() => setEditing(null)}
           />
         </SlideOver>
@@ -136,23 +155,29 @@ export function ProductsPanel({ readOnly }: { readOnly: boolean }) {
   );
 }
 
-function ProductEditor({
+export function ProductEditor({
   kind,
   product,
   readOnly,
+  target = 'location',
   onClose,
 }: {
   kind: GiftCardKind;
   product: GiftCardProduct | null;
   readOnly: boolean;
+  target?: ProductTarget;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage ?? 'nl';
   const scope = useScope();
   const toast = useToast();
-  const refresh = useRefreshGiftCards();
-  const types = useReservationTypes();
+  const hq = target === 'hq';
+  const refreshOwn = useRefreshGiftCards();
+  const refreshShared = useRefreshSharedGiftCards();
+  const refresh = hq ? refreshShared : refreshOwn;
+  // A shared package has no reservation type: types belong to one location.
+  const types = useReservationTypes(!hq);
   const key = useSubmitKey();
   const id = useId();
   const [name, setName] = useState(product?.name ?? '');
@@ -187,7 +212,7 @@ function ProductEditor({
     includes: kind === 'package' ? includes.trim() || null : null,
     validityMonths: Number.parseInt(months, 10) || 0,
     active,
-    reservationTypeId: kind === 'package' ? typeId || null : null,
+    reservationTypeId: kind === 'package' && !hq ? typeId || null : null,
     expiryReminder: reminder,
   };
   const ready =
@@ -201,15 +226,22 @@ function ProductEditor({
         (!freeOn || (body.customMinCents !== null && body.customMaxCents !== null)));
 
   const save = useMutation({
-    mutationFn: () =>
-      product
-        ? api.updateGiftCardProduct(
-            scope,
-            product.id,
-            { ...body, version: product.version },
-            { idempotencyKey: key.current() },
-          )
-        : api.createGiftCardProduct(scope, body, { idempotencyKey: key.current() }),
+    mutationFn: () => {
+      const keyed = { idempotencyKey: key.current() };
+      if (hq) {
+        return product
+          ? api.updateSharedGiftCardProduct(
+              scope.organisationId,
+              product.id,
+              { ...body, version: product.version },
+              keyed,
+            )
+          : api.createSharedGiftCardProduct(scope.organisationId, body, keyed);
+      }
+      return product
+        ? api.updateGiftCardProduct(scope, product.id, { ...body, version: product.version }, keyed)
+        : api.createGiftCardProduct(scope, body, keyed);
+    },
     onSuccess: (saved) => {
       key.renew();
       toast.show(t('gc.products.saved', { name: saved.name }));
@@ -222,7 +254,10 @@ function ProductEditor({
     onSettled: refresh,
   });
   const archive = useMutation({
-    mutationFn: () => api.archiveGiftCardProduct(scope, product!.id, product!.version),
+    mutationFn: () =>
+      hq
+        ? api.archiveSharedGiftCardProduct(scope.organisationId, product!.id, product!.version)
+        : api.archiveGiftCardProduct(scope, product!.id, product!.version),
     onSuccess: (saved) => {
       toast.show(t('gc.products.archived', { name: saved.name }));
       onClose();
@@ -286,7 +321,11 @@ function ProductEditor({
       </div>
       <div className="edtitle">
         <h2>{product?.name ?? t(kind === 'package' ? 'gc.products.newPackage' : 'gc.products.newGiftCard')}</h2>
-        {product?.shared ? <p className="meta">{t('gc.products.sharedHint')}</p> : null}
+        {hq ? (
+          <p className="meta">{t('gc.hq.editorHint')}</p>
+        ) : product?.shared ? (
+          <p className="meta">{t('gc.products.sharedHint')}</p>
+        ) : null}
       </div>
       <div className="pbody">
         <div className="edsec">
@@ -322,20 +361,29 @@ function ProductEditor({
               {field('guests', t('gc.products.guests'), guests, setGuests, { required: true, max: 3 })}
             </div>
             {field('includes', t('gc.products.includes'), includes, setIncludes, { area: true })}
-            <div className="field" style={{ margin: 0 }}>
-              <label htmlFor={`${id}-type`}>{t('gc.products.type')}</label>
-              <select id={`${id}-type`} value={typeId} disabled={readOnly} onChange={(e) => setTypeId(e.target.value)}>
-                <option value="">{t('gc.products.typeNone')}</option>
-                {(types.data?.items ?? [])
-                  .filter((type) => type.active || type.id === typeId)
-                  .map((type) => (
-                    <option key={type.id} value={type.id}>
-                      {type.name}
-                    </option>
-                  ))}
-              </select>
-              <span className="hint">{t('gc.products.typeHint')}</span>
-            </div>
+            {hq ? (
+              <p className="hint">{t('gc.hq.noType')}</p>
+            ) : (
+              <div className="field" style={{ margin: 0 }}>
+                <label htmlFor={`${id}-type`}>{t('gc.products.type')}</label>
+                <select
+                  id={`${id}-type`}
+                  value={typeId}
+                  disabled={readOnly}
+                  onChange={(e) => setTypeId(e.target.value)}
+                >
+                  <option value="">{t('gc.products.typeNone')}</option>
+                  {(types.data?.items ?? [])
+                    .filter((type) => type.active || type.id === typeId)
+                    .map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {type.name}
+                      </option>
+                    ))}
+                </select>
+                <span className="hint">{t('gc.products.typeHint')}</span>
+              </div>
+            )}
           </div>
         )}
         <div className="edsec">

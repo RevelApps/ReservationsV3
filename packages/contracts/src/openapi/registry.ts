@@ -5887,6 +5887,84 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     responses: { 200: withRequestId('The product', 'GiftCardProduct'), ...write('giftcard.manage') } as never,
   });
 
+  // DR-171 (d): HQ's shared products, valid in every location of the organisation.
+  const sharedProducts = '/orgs/{orgId}/gift-card-products';
+  const hqChange = params('OrgId', 'IdempotencyKey', 'CsrfToken');
+  const hqOneProduct = params('OrgId', 'GiftCardProductId', 'IdempotencyKey', 'CsrfToken');
+  const hqNotFound = { 404: err('Organisation or shared product outside the caller’s scope, or unknown (NOT_FOUND)') };
+  registry.registerPath({
+    method: 'get',
+    path: sharedProducts,
+    operationId: 'listSharedGiftCardProducts',
+    tags,
+    summary:
+      'HQ: the gift cards and packages shared with every location of the organisation, in their order; archived ' +
+      'ones left out (giftcard.manage at organisation level).',
+    security,
+    parameters: params('OrgId'),
+    responses: {
+      200: withRequestId('The shared products', 'GiftCardProductList'),
+      ...read('giftcard.manage'),
+      ...hqNotFound,
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: sharedProducts,
+    operationId: 'createSharedGiftCardProduct',
+    tags,
+    summary:
+      'HQ: a new shared gift card or package at the end of the list (giftcard.manage at organisation level; at ' +
+      'most 50). A shared package has no reservation type (types belong to one location). Audited ' +
+      'gift_card_product.create.',
+    security,
+    parameters: hqChange,
+    request: { body: { required: true, content: json('CreateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      201: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      ...hqNotFound,
+      409: err('GIFT_CARD_PRODUCT_LIMIT, IDEMPOTENCY_MISMATCH, IDEMPOTENCY_IN_PROGRESS'),
+      422: err('VALIDATION_FAILED, GIFT_CARD_SHARED_NO_TYPE'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'put',
+    path: `${sharedProducts}/{productId}`,
+    operationId: 'updateSharedGiftCardProduct',
+    tags,
+    summary:
+      'HQ: changes a shared product (giftcard.manage at organisation level), version-checked; the kind stays. ' +
+      'A product of one location is not reached here (404). Audited gift_card_product.update.',
+    security,
+    parameters: hqOneProduct,
+    request: { body: { required: true, content: json('UpdateGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      ...hqNotFound,
+      422: err('VALIDATION_FAILED, GIFT_CARD_KIND_FIXED, GIFT_CARD_SHARED_NO_TYPE'),
+    } as never,
+  });
+  registry.registerPath({
+    method: 'post',
+    path: `${sharedProducts}/{productId}/archive`,
+    operationId: 'archiveSharedGiftCardProduct',
+    tags,
+    summary:
+      'HQ: stops selling a shared product in every location (giftcard.manage at organisation level); kept for ' +
+      'the cards already sold, never deleted. Audited gift_card_product.archive.',
+    security,
+    parameters: hqOneProduct,
+    request: { body: { required: true, content: json('ArchiveGiftCardProductRequest') } as never },
+    responses: {
+      200: withRequestId('The product', 'GiftCardProduct'),
+      ...write('giftcard.manage'),
+      ...hqNotFound,
+    } as never,
+  });
+
   registry.registerPath({
     method: 'get',
     path: cards,
@@ -5907,6 +5985,13 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
         schema: { type: 'string', enum: ['active', 'used', 'expired', 'cancelled'] },
       },
       { name: 'kind', in: 'query', required: false, schema: { type: 'string', enum: ['gift_card', 'package'] } },
+      {
+        name: 'productId',
+        in: 'query',
+        required: false,
+        description: 'Only cards sold from this product; the totals stay those of the whole location.',
+        schema: { type: 'string', format: 'uuid' },
+      },
       { name: 'cursor', in: 'query', required: false, schema: { type: 'string', maxLength: 200 } },
     ] as never,
     responses: {
