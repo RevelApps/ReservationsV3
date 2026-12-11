@@ -52,7 +52,7 @@ import { IdempotencyReplayers } from '../idempotency/idempotency';
 import { PermissionChecker } from '../tenancy/access';
 import { ScopedRepository } from '../tenancy/scoped-repository';
 import { WidgetAssetsService } from '../widget-design/widget-assets.service';
-import { GiftCardCodes } from './gift-card-codes';
+import { GiftCardCodes, voucherTokenHash } from './gift-card-codes';
 import {
   addMonths,
   checkSaleMessage,
@@ -304,11 +304,21 @@ export class GiftCardsService extends ScopedRepository implements IdempotencyRep
     });
   }
 
+  /**
+   * By the code, or by the link token of the voucher page (the QR; DR-171 f):
+   * matched on its stored hash, as the public page does, but in the staff
+   * scope — any status, so staff see why a card cannot be used. The token is
+   * never logged or audited, like the code.
+   */
   lookup(scope: TenantContext, body: LookupGiftCardRequest): Promise<GiftCardDetail> {
-    const codes = this.codesOrUnavailable();
+    // The token needs no key; the code needs the HMAC key (else 503 as before).
+    const match =
+      'token' in body
+        ? { column: 'c.public_token_hash' as const, value: voucherTokenHash(body.token) }
+        : { column: 'c.code_hmac' as const, value: this.codesOrUnavailable().hmac(body.code) };
     return this.inScope(scope, async (trx) => {
       await ownLocation(trx, scope);
-      const row = await this.cardRows(trx, scope).where('c.code_hmac', '=', codes.hmac(body.code)).executeTakeFirst();
+      const row = await this.cardRows(trx, scope).where(match.column, '=', match.value).executeTakeFirst();
       // Unknown and "sold elsewhere, not shared" are the same answer.
       if (!row) throw ApiError.notFound();
       return this.detail(trx, scope, row);

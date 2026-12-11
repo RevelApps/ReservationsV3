@@ -108,6 +108,7 @@ LABEL org.opencontainers.image.title="guestit-web" org.opencontainers.image.revi
 COPY apps/web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY apps/web/security-headers.conf /etc/nginx/guestit/security-headers.conf
 COPY apps/web/embed-headers.conf /etc/nginx/guestit/embed-headers.conf
+COPY apps/web/staff-headers.conf /etc/nginx/guestit/staff-headers.conf
 ENV API_UPSTREAM=http://api:3000 NGINX_RESOLVER=127.0.0.11
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

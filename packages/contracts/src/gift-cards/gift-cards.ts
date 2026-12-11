@@ -322,19 +322,42 @@ export type SellGiftCardRequest = z.input<typeof SellGiftCardRequest>;
 export const SoldGiftCard = z.object({ code: z.string().nullable(), card: GiftCardDetail });
 export type SoldGiftCard = z.infer<typeof SoldGiftCard>;
 
-export const LookupGiftCardRequest = z.strictObject({
-  code: z
-    .string()
-    .max(40)
-    .transform(normaliseGiftCardCode)
-    .pipe(
-      z
-        .string()
-        .length(GIFT_CARD_CODE_LENGTH)
-        .regex(/^[A-HJ-NP-Z2-9]+$/),
-    ),
-});
+const CodeField = z
+  .string()
+  .max(40)
+  .transform(normaliseGiftCardCode)
+  .pipe(
+    z
+      .string()
+      .length(GIFT_CARD_CODE_LENGTH)
+      .regex(/^[A-HJ-NP-Z2-9]+$/),
+  );
+
+/** The link token of the public voucher page: 256 bits, base64url (43 characters). */
+export const VOUCHER_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The staff lookup: exactly one of the code (typed) or the link token of the
+ * voucher page (FEAT-025 § 3.4: the QR holds the page URL, never the code;
+ * register DR-171 f). Both travel in the body, never in a URL.
+ */
+export const LookupGiftCardRequest = z.union([
+  z.strictObject({ code: CodeField }),
+  z.strictObject({ token: z.string().regex(VOUCHER_TOKEN_PATTERN) }),
+]);
 export type LookupGiftCardRequest = z.input<typeof LookupGiftCardRequest>;
+
+/**
+ * The voucher link token in what a person scanned, pasted or typed: the page
+ * URL (`…/bon/<token>`, with or without a query or fragment) or the bare
+ * token. Null when there is none — then the input is treated as a code.
+ */
+export function voucherTokenFromInput(input: string): string | null {
+  const text = input.trim();
+  if (VOUCHER_TOKEN_PATTERN.test(text)) return text;
+  const match = /\/bon\/([A-Za-z0-9_-]{43})(?=$|[/?#])/.exec(text);
+  return match ? match[1]! : null;
+}
 
 export const RedeemGiftCardRequest = z.strictObject({
   /** Gift card: the amount used, at most the balance. Package: leave out — it is used whole. */
@@ -377,9 +400,6 @@ export type ResendGiftCardVoucherRequest = z.infer<typeof ResendGiftCardVoucherR
 export const GiftCardVoucherQueued = z.object({ toMasked: z.string() });
 export type GiftCardVoucherQueued = z.infer<typeof GiftCardVoucherQueued>;
 
-/** The link token of the public voucher page: 256 bits, base64url (43 characters). */
-export const VOUCHER_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-
 /**
  * The public voucher page `/bon/<token>`: what the holder may see. Never the
  * code, the buyer or the ledger; a cancelled card is 404.
@@ -418,7 +438,7 @@ export const ReleaseGiftCardClaimRequest = z.strictObject({ version: z.int().min
 export type ReleaseGiftCardClaimRequest = z.infer<typeof ReleaseGiftCardClaimRequest>;
 
 /** A code as typed by a guest or staff: dashes and spaces ignored, case-insensitive. */
-export const GiftCardCode = LookupGiftCardRequest.shape.code;
+export const GiftCardCode = CodeField;
 
 /** The booking widget's code check (rate limited per IP and per location; a miss is counted). */
 export const PublicGiftCardCheckRequest = z.strictObject({ code: GiftCardCode });

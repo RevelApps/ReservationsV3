@@ -8,6 +8,7 @@ import {
   GiftCardProduct,
   GiftCardProductList,
   GiftCardVoucherQueued,
+  type LookupGiftCardRequest,
   type RedeemGiftCardRequest,
   ReservationGiftCardLine,
   type ReverseGiftCardEntryRequest,
@@ -744,9 +745,10 @@ export const api = {
   sellGiftCard: (scope: Scope, body: SellGiftCardRequest, keyed: Keyed = {}) =>
     apiRequest('POST', at(scope, '/gift-cards'), { body, schema: SoldGiftCard, answers: GIFT_CARD_ANSWERS, ...keyed }),
   /** A POST: the code travels in the body, never in a URL. */
-  lookupGiftCard: (scope: Scope, code: string) =>
+  /** By the typed code, or by the link token of the voucher QR (DR-171 f). */
+  lookupGiftCard: (scope: Scope, body: LookupGiftCardRequest) =>
     apiRequest('POST', at(scope, '/gift-cards/lookup'), {
-      body: { code },
+      body,
       schema: GiftCardDetail,
       answers: GIFT_CARD_ANSWERS,
     }),

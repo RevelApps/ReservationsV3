@@ -8,7 +8,7 @@ import {
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { ApiError } from '../../common/api-error';
-import { GiftCardCodes } from './gift-card-codes';
+import { GiftCardCodes, voucherTokenHash } from './gift-card-codes';
 import {
   addMonths,
   checkSaleMessage,
@@ -80,9 +80,27 @@ describe('gift card codes (FEAT-025 § 3.2)', () => {
   it('reads a typed code in any case, with spaces or dashes, and prints it in groups of four', () => {
     expect(normaliseGiftCardCode(' abcd-efgh jkLM-npqr ')).toBe('ABCDEFGHJKLMNPQR');
     expect(formatGiftCardCode('ABCDEFGHJKLMNPQR')).toBe('ABCD-EFGH-JKLM-NPQR');
-    expect(LookupGiftCardRequest.parse({ code: 'abcd efgh jklm npqr' }).code).toBe('ABCDEFGHJKLMNPQR');
+    expect(LookupGiftCardRequest.parse({ code: 'abcd efgh jklm npqr' })).toEqual({ code: 'ABCDEFGHJKLMNPQR' });
     expect(LookupGiftCardRequest.safeParse({ code: 'ABCD-EFGH-JKLM-NPQ0' }).success).toBe(false);
     expect(LookupGiftCardRequest.safeParse({ code: 'ABCD' }).success).toBe(false);
+  });
+
+  it('looks up by exactly one of the code or the voucher link token (DR-171 f)', () => {
+    const { token } = codes.newToken();
+    expect(LookupGiftCardRequest.parse({ token })).toEqual({ token });
+    // Both, neither, or a token of the wrong length or alphabet: refused.
+    expect(LookupGiftCardRequest.safeParse({ token, code: 'ABCDEFGHJKLMNPQR' }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({}).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ token: token.slice(1) }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ token: `${token.slice(1)}=` }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ token: `https://book.example/bon/${token}` }).success).toBe(false);
+  });
+
+  it('finds a card by the token the same way the public page does: the SHA-256 stored at the sale', () => {
+    const { token, hash } = codes.newToken();
+    expect(voucherTokenHash(token).equals(hash)).toBe(true);
+    expect(voucherTokenHash(token)).toHaveLength(32);
+    expect(voucherTokenHash(codes.newToken().token).equals(hash)).toBe(false);
   });
 });
 

@@ -54,6 +54,11 @@ export class GiftCardCodes {
   /** A new public-link token and its stored hash. */
   newToken(): { token: string; hash: Buffer } {
     const token = randomBytes(32).toString('base64url');
-    return { token, hash: createHash('sha256').update(token, 'utf8').digest() };
+    return { token, hash: voucherTokenHash(token) };
   }
+}
+
+/** The stored hash of a public-link token (no key: 256 random bits). */
+export function voucherTokenHash(token: string): Buffer {
+  return createHash('sha256').update(token, 'utf8').digest();
 }

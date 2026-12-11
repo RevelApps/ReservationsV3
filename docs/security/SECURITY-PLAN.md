@@ -49,7 +49,11 @@ See `AUTHORIZATION-MATRIX.md`: capability-based, server-side, scope per role,
   One exception (FEAT-021 part (b), DR-158): `/embed/<slug>` answers with
   `frame-ancestors` set to the location's allowed hosts and no
   `X-Frame-Options`; with no hosts it stays `'none'`; when the api cannot be
-  asked the web server answers 500 (fails closed). Widget images are scanned
+  asked the web server answers 500 (fails closed). A second exception
+  (FEAT-025, DR-171 f): the staff app answers `Permissions-Policy` with
+  `camera=(self)` (`apps/web/staff-headers.conf`) so staff can scan a voucher
+  QR; the public pages (`/book/`, `/embed/`, `/manage/`, `/bon/`) keep
+  `camera=()`. Test: `apps/web/src/public/staff-headers.test.ts`. Widget images are scanned
   before they show and served with `nosniff` and a sandbox policy. Tests:
   `apps/web/e2e/security-headers.e2e.ts`, `apps/web/e2e/widget-embed.e2e.ts`.
 

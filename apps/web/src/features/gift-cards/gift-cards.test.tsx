@@ -10,6 +10,10 @@ import { ALL_PERMISSIONS, DATE, floor, operationalDay, reservation } from '../..
 // panel with corrections; Settings → Gift cards & packages; and the line in
 // the reservation editor. The server decides; these tests check what is sent.
 
+// The QR decoder is loaded lazily by the camera view; here it is a stub the tests steer.
+const jsqr = vi.hoisted(() => ({ decode: vi.fn() }));
+vi.mock('jsqr', () => ({ default: jsqr.decode }));
+
 const BASE = `/orgs/${ORG}/locations/${LOC_A}`;
 const GC = ['giftcard.read', 'giftcard.sell', 'giftcard.redeem', 'giftcard.adjust', 'giftcard.manage'];
 const OWNER = [...ALL_PERMISSIONS, 'settings.modify', ...GC];
@@ -368,6 +372,145 @@ describe('redeeming by code (§ 3.4)', () => {
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
       'Deze code is hier niet bekend. Controleer de tekens.',
     );
+  });
+});
+
+describe('redeeming by the voucher QR (§ 3.4; DR-171 f)', () => {
+  const TOKEN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ-_01234';
+  const PAGE = `https://book.guestit.test/bon/${TOKEN}`;
+  const saved: [object, string, PropertyDescriptor | undefined][] = [];
+  const override = (target: object, key: string, descriptor: PropertyDescriptor) => {
+    saved.push([target, key, Object.getOwnPropertyDescriptor(target, key)]);
+    Object.defineProperty(target, key, { configurable: true, ...descriptor });
+  };
+
+  /** A camera that plays 640×480 frames, and a canvas that hands them to the (stubbed) decoder. */
+  function camera(open: () => Promise<unknown>) {
+    const track = { stop: vi.fn() };
+    const getUserMedia = vi.fn(open);
+    override(navigator, 'mediaDevices', { value: { getUserMedia } });
+    override(HTMLMediaElement.prototype, 'readyState', { get: () => 4 });
+    override(HTMLMediaElement.prototype, 'play', { value: () => Promise.resolve() });
+    override(HTMLVideoElement.prototype, 'videoWidth', { get: () => 640 });
+    override(HTMLVideoElement.prototype, 'videoHeight', { get: () => 480 });
+    override(HTMLCanvasElement.prototype, 'getContext', {
+      value: () => ({
+        drawImage: vi.fn(),
+        getImageData: (_x: number, _y: number, width: number, height: number) => ({
+          data: new Uint8ClampedArray(width * height * 4),
+          width,
+          height,
+        }),
+      }),
+    });
+    return { track, getUserMedia, stream: { getTracks: () => [track] } };
+  }
+
+  afterEach(() => {
+    for (const [target, key, descriptor] of saved.reverse()) {
+      if (descriptor) Object.defineProperty(target, key, descriptor);
+      else delete (target as Record<string, unknown>)[key];
+    }
+    saved.length = 0;
+    jsqr.decode.mockReset();
+  });
+
+  async function openRedeem() {
+    renderApp(`/l/${LOC_A}/gift-cards`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Inwisselen' }));
+    return screen.findByRole('dialog', { name: 'Inwisselen' });
+  }
+
+  it('scans the QR with the back camera, stops it and looks the card up by token', async () => {
+    const api = setup({ [`POST ${BASE}/gift-cards/lookup`]: () => ok(detail()) });
+    const cam = camera(() => Promise.resolve(cam.stream));
+    jsqr.decode.mockReturnValue({ data: PAGE });
+    const panel = await openRedeem();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Scan QR' }));
+    expect(within(panel).getByLabelText('Camerabeeld voor de QR-code van de bon').tagName).toBe('VIDEO');
+    await within(panel).findByLabelText('Bedrag dat de gast gebruikt', {}, { timeout: 3000 });
+    expect(cam.getUserMedia).toHaveBeenCalledWith({ video: { facingMode: 'environment' }, audio: false });
+    expect(api.calls.find((c) => c.key === `POST ${BASE}/gift-cards/lookup`)?.body).toEqual({ token: TOKEN });
+    expect(cam.track.stop).toHaveBeenCalled();
+    // The decoder read a frame of the camera's size, scaled to at most 640 wide.
+    expect(jsqr.decode).toHaveBeenCalledWith(expect.any(Uint8ClampedArray), 640, 480, {
+      inversionAttempts: 'dontInvert',
+    });
+  });
+
+  it('announces the active camera; another QR is ignored with a note and scanning goes on', async () => {
+    const api = setup({ [`POST ${BASE}/gift-cards/lookup`]: () => ok(detail()) });
+    const cam = camera(() => Promise.resolve(cam.stream));
+    jsqr.decode.mockReturnValue(null);
+    const panel = await openRedeem();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Scan QR' }));
+    expect(await within(panel).findByRole('status')).toHaveTextContent('Camera actief.');
+    jsqr.decode.mockReturnValue({ data: 'https://example.test/menu' });
+    await waitFor(() => expect(within(panel).getByRole('status')).toHaveTextContent('Dit is geen QR-code van een bon'));
+    expect(api.count(`POST ${BASE}/gift-cards/lookup`)).toBe(0);
+    expect(cam.track.stop).not.toHaveBeenCalled();
+  });
+
+  it('stops every camera track when the camera is closed, and when the panel closes', async () => {
+    setup();
+    const cam = camera(() => Promise.resolve(cam.stream));
+    jsqr.decode.mockReturnValue(null);
+    const panel = await openRedeem();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Scan QR' }));
+    await within(panel).findByText(/Camera actief/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Stop camera' }));
+    expect(cam.track.stop).toHaveBeenCalledTimes(1);
+    expect(within(panel).queryByTestId('gc-scanner')).toBeNull();
+    // Open it again and close the whole panel: the new track is stopped too.
+    const second = { stop: vi.fn() };
+    cam.getUserMedia.mockImplementation(() => Promise.resolve({ getTracks: () => [second] }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Scan QR' }));
+    await within(panel).findByText(/Camera actief/);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Sluiten' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Inwisselen' })).toBeNull());
+    expect(second.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refused permission says so and falls back to typing; no camera says that', async () => {
+    setup();
+    camera(() => Promise.reject(new DOMException('Permission denied', 'NotAllowedError')));
+    const panel = await openRedeem();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Scan QR' }));
+    expect(await within(panel).findByRole('alert')).toHaveTextContent(
+      'De camera mag niet worden gebruikt. Geef toestemming in de browser, of typ de code.',
+    );
+    expect(within(panel).queryByTestId('gc-scanner')).toBeNull();
+    expect(within(panel).getByLabelText('Code')).toHaveFocus();
+
+    override(navigator, 'mediaDevices', { value: undefined });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Scan QR' }));
+    await waitFor(() =>
+      expect(within(panel).getByRole('alert')).toHaveTextContent(
+        'Er is geen camera gevonden. Typ de code of gebruik een scanner.',
+      ),
+    );
+  });
+
+  it('a handheld scanner types the page URL: looked up by token; a bare token too; a code by code', async () => {
+    const api = setup({ [`POST ${BASE}/gift-cards/lookup`]: () => error(404, 'NOT_FOUND') });
+    const panel = await openRedeem();
+    const field = within(panel).getByLabelText('Code');
+    const bodies = () => api.calls.filter((c) => c.key === `POST ${BASE}/gift-cards/lookup`).map((c) => c.body);
+
+    fireEvent.change(field, { target: { value: PAGE } });
+    fireEvent.submit(field.closest('form')!);
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Deze bon is hier niet bekend.');
+    expect(bodies()).toEqual([{ token: TOKEN }]);
+
+    fireEvent.change(field, { target: { value: TOKEN } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Zoek bon' }));
+    await waitFor(() => expect(bodies()).toHaveLength(2));
+    expect(bodies()[1]).toEqual({ token: TOKEN });
+
+    fireEvent.change(field, { target: { value: 'ABCD-EFGH-JKLM-NPQR' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Zoek bon' }));
+    await waitFor(() => expect(bodies()).toHaveLength(3));
+    expect(bodies()[2]).toEqual({ code: 'ABCD-EFGH-JKLM-NPQR' });
   });
 });
 

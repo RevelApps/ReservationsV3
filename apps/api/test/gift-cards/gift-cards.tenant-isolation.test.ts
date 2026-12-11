@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { GiftCardDetail, GiftCardList } from '@guestit/contracts';
+import { createHash, randomBytes } from 'node:crypto';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { idempotency } from '../support/authz';
@@ -158,6 +159,67 @@ describe('gift cards across tenants (FEAT-025 AC-8)', () => {
         )
       ).status,
     ).toBe(202);
+  });
+
+  it('the voucher QR (DR-171 f): found by link token where it was sold, in another location only when shared, never in another organisation', async () => {
+    // A known token for each card: the sale draws a random one and only its hash is kept.
+    const withToken = async (cardId: string) => {
+      const token = randomBytes(32).toString('base64url');
+      await owner.query(`UPDATE gift_card SET public_token_hash = $1 WHERE id = $2`, [
+        createHash('sha256').update(token, 'utf8').digest(),
+        cardId,
+      ]);
+      return token;
+    };
+    const byToken = (r: GiftCardRestaurant, token: string, location?: string) =>
+      r.admin.send('post', r.path('/gift-cards/lookup', location), { token }, { headers: idempotency() });
+
+    const product = await createProduct(a, { ...giftCardProduct, name: 'Bon met QR' });
+    const own = await sell(a, product.id, { amountCents: 2500 });
+    const ownToken = await withToken(own.card.id);
+    const here = await byToken(a, ownToken);
+    expect(here.status, JSON.stringify(here.body)).toBe(200);
+    expect(GiftCardDetail.parse(here.body)).toMatchObject({ id: own.card.id, balanceCents: 2500, status: 'active' });
+    expect(JSON.stringify(here.body)).not.toContain(ownToken);
+    // Not shared: 404 in the other location, as by code.
+    expect((await byToken(a, ownToken, secondA)).status).toBe(404);
+
+    const { rows } = await owner.query<{ id: string }>(
+      `INSERT INTO gift_card_product (organisation_id, location_id, kind, name, amounts_cents, validity_months)
+       VALUES ($1, NULL, 'gift_card', 'Groepsbon met QR', '{5000}', 24) RETURNING id`,
+      [a.scope.organisationId],
+    );
+    const shared = await sell(a, rows[0]!.id, { amountCents: 5000 });
+    const sharedToken = await withToken(shared.card.id);
+    const there = await byToken(a, sharedToken, secondA);
+    expect(there.status, JSON.stringify(there.body)).toBe(200);
+    expect(GiftCardDetail.parse(there.body).id).toBe(shared.card.id);
+
+    // Another organisation: 404 for both, the same as an unknown token.
+    expect((await byToken(b, ownToken)).status).toBe(404);
+    expect((await byToken(b, sharedToken)).status).toBe(404);
+    expect((await byToken(a, randomBytes(32).toString('base64url'))).status).toBe(404);
+
+    // A cancelled card is still found, so staff see why it cannot be used (the public page is 404).
+    await a.admin.send(
+      'post',
+      a.path(`/gift-cards/${own.card.id}/cancel`),
+      { reason: 'Terugbetaald', version: own.card.version },
+      { headers: idempotency() },
+    );
+    const cancelled = await byToken(a, ownToken);
+    expect(cancelled.status).toBe(200);
+    expect(GiftCardDetail.parse(cancelled.body).status).toBe('cancelled');
+
+    // Both, or a malformed token: 422.
+    expect((await byToken(a, 'short')).status).toBe(422);
+    const both = await a.admin.send(
+      'post',
+      a.path('/gift-cards/lookup'),
+      { token: sharedToken, code: shared.code },
+      { headers: idempotency() },
+    );
+    expect(both.status).toBe(422);
   });
 
   it('row-level security alone hides another organisation’s cards and entries', async () => {

@@ -46130,19 +46130,36 @@
         "additionalProperties": false
       },
       "LookupGiftCardRequest": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "minLength": 16,
-            "maxLength": 16,
-            "pattern": "^[A-HJ-NP-Z2-9]+$"
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 16,
+                "maxLength": 16,
+                "pattern": "^[A-HJ-NP-Z2-9]+$"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "token": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              }
+            },
+            "required": [
+              "token"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [
-          "code"
-        ],
-        "additionalProperties": false
+        ]
       },
       "RedeemGiftCardRequest": {
         "type": "object",
@@ -82639,7 +82656,7 @@
         "tags": [
           "gift-cards"
         ],
-        "summary": "Finds a card by its code, sent in the body (giftcard.redeem). Unknown, or sold elsewhere and not shared, is the same 404. A POST, so it takes an Idempotency-Key and the CSRF token like every POST, although it changes nothing.",
+        "summary": "Finds a card by its code or by the link token of its voucher page (the QR holds the page URL; DR-171 f), exactly one of the two, sent in the body (giftcard.redeem). Any status is answered so staff see why a card cannot be used. Unknown, or sold elsewhere and not shared, is the same 404. A POST, so it takes an Idempotency-Key and the CSRF token like every POST, although it changes nothing.",
         "security": [
           {
             "session": []
@@ -82731,7 +82748,7 @@
             }
           },
           "422": {
-            "description": "VALIDATION_FAILED (not a code)",
+            "description": "VALIDATION_FAILED (not a code or a token, or both)",
             "headers": {
               "X-Request-Id": {
                 "$ref": "#/components/headers/RequestId"

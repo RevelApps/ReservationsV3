@@ -14,6 +14,7 @@ import {
   IdempotencyKey,
   JobScope,
   LoginRequest,
+  LookupGiftCardRequest,
   PinSwitchRequest,
   PublicReservationRequest,
   PublicVoucher,
@@ -24,6 +25,7 @@ import {
   UpdateGiftCardProductRequest,
   UpdateLocationRequest,
   UpdateReservationRequest,
+  voucherTokenFromInput,
 } from './index.ts';
 import { buildOpenApiDocument } from './openapi/registry.ts';
 import { ManageView, PublicLocation } from './public/public-booking.ts';
@@ -621,5 +623,36 @@ describe('contracts smoke', () => {
         bookingUrl: null,
       }).success,
     ).toBe(false);
+  });
+
+  it('looks a gift card up by exactly one of the code or the voucher link token (DR-171 f)', () => {
+    const token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ-_01234';
+    expect(token).toHaveLength(43);
+    expect(LookupGiftCardRequest.parse({ code: 'abcd-efgh-jklm-npqr' })).toEqual({ code: 'ABCDEFGHJKLMNPQR' });
+    expect(LookupGiftCardRequest.parse({ token })).toEqual({ token });
+    expect(LookupGiftCardRequest.safeParse({ code: 'ABCDEFGHJKLMNPQR', token }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({}).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ token: `${token}A` }).success).toBe(false);
+    expect(LookupGiftCardRequest.safeParse({ token: `${token.slice(1)}+` }).success).toBe(false);
+    const body = JSON.stringify(
+      buildOpenApiDocument('0.0.0-test').components?.schemas?.['LookupGiftCardRequest'] ?? null,
+    );
+    expect(body).toContain('"code"');
+    expect(body).toContain('"token"');
+  });
+
+  it('reads the voucher token from a scanned or pasted page URL, or a bare token; anything else is a code', () => {
+    const token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJ-_01234';
+    expect(voucherTokenFromInput(token)).toBe(token);
+    expect(voucherTokenFromInput(`  ${token}\n`)).toBe(token);
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}`)).toBe(token);
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}?utm=qr#top`)).toBe(token);
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}/`)).toBe(token);
+    // A code, a token one character too long or short, another path: no token.
+    expect(voucherTokenFromInput('ABCD-EFGH-JKLM-NPQR')).toBeNull();
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token}A`)).toBeNull();
+    expect(voucherTokenFromInput(`https://book.guestit.nl/bon/${token.slice(1)}`)).toBeNull();
+    expect(voucherTokenFromInput(`https://book.guestit.nl/manage/${token}`)).toBeNull();
+    expect(voucherTokenFromInput('')).toBeNull();
   });
 });

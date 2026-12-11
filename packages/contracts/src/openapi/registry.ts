@@ -6030,7 +6030,9 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     operationId: 'lookupGiftCard',
     tags,
     summary:
-      'Finds a card by its code, sent in the body (giftcard.redeem). Unknown, or sold elsewhere and not ' +
+      'Finds a card by its code or by the link token of its voucher page (the QR holds the page URL; DR-171 f), ' +
+      'exactly one of the two, sent in the body (giftcard.redeem). Any status is answered so staff see why a card ' +
+      'cannot be used. Unknown, or sold elsewhere and not ' +
       'shared, is the same 404. A POST, so it takes an Idempotency-Key and the CSRF token like every POST, although it changes nothing.',
     security,
     parameters: change,
@@ -6038,7 +6040,7 @@ function registerGiftCards(registry: OpenAPIRegistry): void {
     responses: {
       200: withRequestId('The card', 'GiftCardDetail'),
       ...read('giftcard.redeem'),
-      422: err('VALIDATION_FAILED (not a code)'),
+      422: err('VALIDATION_FAILED (not a code or a token, or both)'),
       503: err('No code key is configured (GIFT_CARDS_UNAVAILABLE)'),
     } as never,
   });

@@ -4032,7 +4032,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Finds a card by its code, sent in the body (giftcard.redeem). Unknown, or sold elsewhere and not shared, is the same 404. A POST, so it takes an Idempotency-Key and the CSRF token like every POST, although it changes nothing. */
+        /** Finds a card by its code or by the link token of its voucher page (the QR holds the page URL; DR-171 f), exactly one of the two, sent in the body (giftcard.redeem). Any status is answered so staff see why a card cannot be used. Unknown, or sold elsewhere and not shared, is the same 404. A POST, so it takes an Idempotency-Key and the CSRF token like every POST, although it changes nothing. */
         post: operations["lookupGiftCard"];
         delete?: never;
         options?: never;
@@ -12569,6 +12569,8 @@ export interface components {
         };
         LookupGiftCardRequest: {
             code: string;
+        } | {
+            token: string;
         };
         RedeemGiftCardRequest: {
             amountCents?: number;
@@ -35182,7 +35184,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description VALIDATION_FAILED (not a code) */
+            /** @description VALIDATION_FAILED (not a code or a token, or both) */
             422: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
