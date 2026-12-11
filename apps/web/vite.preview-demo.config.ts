@@ -1,0 +1,83 @@
+import { resolve } from 'node:path';
+import react from '@vitejs/plugin-react';
+import { defineConfig, type Plugin } from 'vite';
+import { bytes, imageForPath, PHOTO_PNG, QR_PNG } from './preview-demo/fixtures/images';
+
+/**
+ * DEMO ONLY — a clickable preview of the gift card features (FEAT-025) with
+ * made-up data and no backend, for the product owner:
+ *
+ *   npm -w @guestit/web exec -- vite --config vite.preview-demo.config.ts
+ *
+ * The real web app (both entries) runs on the dev server; a fetch shim
+ * (preview-demo/shim.ts), loaded as the first script of index.html and
+ * book.html, answers every /api request from in-memory fixtures. This config is
+ * separate from vite.config.ts and is never used for a build; nothing under
+ * src/ imports preview-demo.
+ */
+
+/**
+ * Serves book.html for /book/*, /manage/*, /embed/* and /bon/*, as
+ * vite.config.ts does (its plugin is not exported, so the rule is repeated here).
+ */
+function publicEntry(): Plugin {
+  return {
+    name: 'preview-demo-public-entry',
+    configureServer: (server) =>
+      void server.middlewares.use((req, _res, next) => {
+        if (req.url && /^\/(book|manage|embed|bon)(\/|$)/.test(req.url) && !req.url.split('?')[0]!.includes('.'))
+          req.url = '/book.html';
+        next();
+      }),
+  };
+}
+
+/** The fetch shim runs before anything else on both pages. */
+function injectShim(): Plugin {
+  return {
+    name: 'preview-demo-shim',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) =>
+        html.replace('<head>', '<head>\n    <script type="module" src="/preview-demo/shim.ts"></script>'),
+    },
+  };
+}
+
+/**
+ * Requests to /api that do not pass through fetch — an <img> of the voucher
+ * page, its QR, a widget image — get a made-up PNG; anything else a 404 in the
+ * API's error envelope. Nothing is proxied: there is no backend.
+ */
+function apiImages(): Plugin {
+  return {
+    name: 'preview-demo-api-images',
+    configureServer: (server) =>
+      void server.middlewares.use('/api', (req, res) => {
+        const image = imageForPath(req.url ?? '');
+        if (image) {
+          res.setHeader('Content-Type', 'image/png');
+          res.setHeader('Cache-Control', 'no-store');
+          res.end(Buffer.from(bytes(image === 'qr' ? QR_PNG : PHOTO_PNG)));
+          return;
+        }
+        res.statusCode = 404;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ error: { type: 'not_found', code: 'NOT_FOUND', message: 'NOT_FOUND' } }));
+      }),
+  };
+}
+
+export default defineConfig({
+  root: import.meta.dirname,
+  plugins: [react(), injectShim(), publicEntry(), apiImages()],
+  server: { host: '127.0.0.1', port: 4190, strictPort: true },
+  build: {
+    rollupOptions: {
+      input: {
+        staff: resolve(import.meta.dirname, 'index.html'),
+        public: resolve(import.meta.dirname, 'book.html'),
+      },
+    },
+  },
+});
